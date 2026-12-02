@@ -1,0 +1,13 @@
+# All paths are owned by the repository owner. On GitHub Free (private repo) CODEOWNERS
+# is advisory only: it requests review but cannot block a merge (decision A12).
+*                     @Nicky123-sud
+/risk/                @Nicky123-sud
+/engine/              @Nicky123-sud
+/watchdog/            @Nicky123-sud
+/libs/tradecore/      @Nicky123-sud
+/api/auth/            @Nicky123-sud
+/infra/               @Nicky123-sud
+/db/migrations/       @Nicky123-sud
+/.github/             @Nicky123-sud
+/CLAUDE.md            @Nicky123-sud
+/docs/decision-register.md @Nicky123-sud

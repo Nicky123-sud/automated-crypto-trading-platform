@@ -19,6 +19,16 @@ approves the final decision register, architecture, ADRs and Sprint 1 acceptance
 - Never change an Approved decision or the architecture without a written ADR and the owner's approval.
 - Never mark a task complete because code was generated; completion needs evidence.
 
+- Never place live orders, connect production credentials, deploy production infrastructure, or incur cloud costs without the owner's explicit written approval.
+- Never let ML bypass risk approval. Never treat paper-trading success as permission for live trading. Never increase trading capital automatically.
+- Never hide security findings, falsify test results, or claim an issue, task, test or approval exists when it does not.
+- Never install untrusted skills, packages, MCP servers or editor extensions. New tools need an entry in docs/tooling-inventory.md and owner approval.
+- Never make irreversible account or financial changes without the owner's consent.
+
+## Approved constraints
+Spot only; BTC/USDT and ETH/USDT; Python 3.12; no leverage or futures in v1; Grid excluded from v1;
+owner approval required for live config changes; independent security review required before live.
+
 ## Approved risk limits (do not use the original SDLC document's 1% / 3%)
 - Risk per trade 0.5% of equity; maximum drawdown 10% (floor = starting capital x 0.90); daily loss limit 2%.
 - Starting capital and small-live capital: undecided until Sprint 8. Profit split ratio: Open, no default.
@@ -31,6 +41,14 @@ approves the final decision register, architecture, ADRs and Sprint 1 acceptance
 - Risk engine coverage >= 80% (target 95% for financial calculations).
 - Workflow per task: read specs -> inspect code -> plan -> small increments -> tests -> lint/types ->
   security scans -> docs -> report.
+
+## GitHub workflow (GitHub Free: `main` cannot be technically protected, decision A12)
+- Never commit or push directly to `main`. Work only on a branch named `<type>/<issue-number>-<slug>`.
+- One GitHub issue per task; do not start work that has no issue the owner has approved.
+- Open a draft pull request using .github/pull_request_template.md; fill in every section.
+- Only the owner merges. Do not merge, approve, or mark your own work as reviewed.
+- CI results are informational on Free; a red check still blocks merge by rule. Report it, never hide it.
+- Where documents conflict, follow docs/decision-register.md and name the conflict in the PR.
 
 ## Report format (append to docs/progress-register.md after every task)
 Objective; implementation completed; files changed; tests executed; results; security findings;

@@ -1,6 +1,6 @@
 # Decision register
 
-Mirror of the Decision register tab in the planning blueprint (https://claude.ai/artifact/TTQWXFfixsuyBnsVKPe7zo). Last synced 2 Dec 2026.
+Mirror of the Decision register tab in the planning blueprint (https://claude.ai/artifact/TTQWXFfixsuyBnsVKPe7zo). Last updated 2 Dec 2026 from the owner's Master Project Instruction (Approved constraints) and the GitHub plan decision. The online tab will be synced to this file.
 **Approved** = stated in writing by the owner. **Provisional** = working assumption, not approved; never describe it as approved. **Open** = nobody may assume a value.
 
 | ID | Decision | Status | Value or position | Needed by |
@@ -16,17 +16,26 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | A9 | Documentation labelling | Approved | Approved / Provisional / Open on every decision | Done |
 | A10 | Roles and ownership | Approved | Nickson Onsombi holds every role; personal use, own funds; no third-party capital | Done |
 | A11 | Code repository | Approved | Private GitHub repository under Nicky123-sud; owner controls collaborators | Done |
+| A12 | GitHub plan and branch controls | Approved | Stay on GitHub Free. `main` cannot be protected on a private Free repo, so PR-only work is enforced by process (CLAUDE.md, PR template, owner-only merge), not by GitHub. Residual risk accepted (Phase 0 report G) | Done |
+| A13 | Trading pairs | Approved | BTC/USDT and ETH/USDT only in v1 (was P2) | Done |
+| A14 | Grid strategy | Approved | Excluded from v1 (was P8; ADR-006 remains the rationale) | Done |
+| A15 | Owner approval of live configuration changes | Approved | Required (FR-32 is Must) | Done |
+| A16 | Language runtime | Approved | Python 3.12 | Done |
+| A17 | Market and leverage | Approved | Spot only; leverage and futures prohibited in v1 | Done |
+| A18 | Independent security review before live | Approved | Required (with A7) | Before Gate G3 |
 | P1 | Exchange for development | Provisional | Binance spot testnet; Kraken evaluated (ADR-004) | Sprint 1 |
-| P2 | Trading pairs | Provisional | BTC/USDT, ETH/USDT | Sprint 3 |
 | P3 | Execution engine | Provisional | Freqtrade, pinned, dry-run only (ADR-001) | Sprint 1 |
 | P4 | Vault separation | Provisional | Trading sub-account; manual sweep by owner (ADR-002) | Sprint 4 |
 | P5 | Risk engine independence | Provisional | Separate fail-closed service (ADR-003) | Sprint 4 |
 | P6 | Watchdog authority | Provisional | Read-only exchange key; halt via our systems (ADR-004) | Sprint 6 |
 | P7 | Backtest realism layer | Provisional | Pessimistic fills, cost model, cost-doubling stress (ADR-005) | Sprint 3 |
-| P8 | Grid strategy | Provisional | Dropped from v1 (ADR-006) | Sprint 3 |
 | P9 | Kill-switch ladder parameters | Provisional | See ADR-007 | Sprint 4 |
-| P10 | Daily-loss reset | Provisional | 00:00 UTC | Sprint 4 |
 | P11 | Trade-permission gate thresholds | Provisional | Edge >= 1.5x round-trip cost; strategy pause after 2% or 5 straight losses (ADR-008) | Sprint 4 |
+| P12 | Hosting budget | Provisional | Up to $80 a month including the watchdog account (was part of O11) | Sprint 6 |
+| P13 | Range mean-reversion replaces Grid | Provisional | ADR-006 | Sprint 3 |
+| P14 | Staged kill switch, manual sweep, AWS architecture | Provisional | ADR-002, ADR-007, Architecture tab | Sprint 4 to 6 |
+| P15 | Static analysis without CodeQL | Provisional | Semgrep CE and Bandit replace CodeQL, which is unavailable on a private Free repo; gitleaks in pre-commit and CI replaces GitHub secret-scanning push protection | Sprint 1 |
+| P16 | Database hosting | Provisional | Self-hosted Postgres + TimescaleDB on EC2. Conflict found: the SDLC document's later "RDS" option does not support TimescaleDB on RDS for PostgreSQL | Sprint 6 |
 | O1 | Profit split ratio | Open | No default; owner's explicit written approval required | Sprint 4 |
 | O2 | Final exchange | Open | Must serve Kenya, sub-accounts, IP-locked keys; cancel-only preferred | Sprint 3 |
 | O3 | Starting and small-live capital | Open | Undecided by design | Sprint 8 |
@@ -36,4 +45,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | O8 | Penetration-test provider and budget | Open | Not named | Sprint 7 |
 | O9 | Tax treatment | Open | Not assessed | Sprint 8 |
 | O10 | Floor ratchet | Open | Not decided | Sprint 4 |
-| O11 | Hosting budget and Gate G3 tolerances | Open | Proposals: $80/month; paper within 30% of backtest, slippage within 2x model | Sprint 6 |
+| O11 | Gate G3 tolerances | Open | Proposal: paper within 30% of backtest, slippage within 2x model | Sprint 6 |
+| O12 | Daily-loss reset policy | Open | Proposal 00:00 UTC (was P10); Nairobi midnight is the alternative | Sprint 4 |
+| O13 | Maintenance procedures | Open | Who maintains, patch cadence, exchange-maintenance windows | Before Gate G3 |
+| O14 | Machine-user account for Claude Code | Open | Recommended so PRs are not authored as the owner and the owner can review them | Sprint 1 |
