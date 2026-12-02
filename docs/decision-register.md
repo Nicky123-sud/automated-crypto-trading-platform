@@ -16,7 +16,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | A9 | Documentation labelling | Approved | Approved / Provisional / Open on every decision | Done |
 | A10 | Roles and ownership | Approved | Nickson Onsombi holds every role; personal use, own funds; no third-party capital | Done |
 | A11 | Code repository | Approved | GitHub repository under Nicky123-sud; owner controls collaborators. **Changed to public by the owner on 2 Dec 2026** for GitHub integration | Done |
-| A12 | GitHub plan and branch controls | Approved | GitHub Free, public repository. `main` protected by the ruleset in `docs/governance/main-ruleset.json` (pull request + passing `governance-checks`, no force-push or deletion, squash only). **Owner must apply it in Settings; not yet active.** Earlier position (private, process-only) superseded 2 Dec 2026 | Sprint 1 day 1 |
+| A12 | GitHub plan and branch controls | Approved | GitHub Free, public repository. `main` protected by the ruleset in `docs/governance/main-ruleset.json` (pull request + passing `governance-checks`, no force-push or deletion, squash only). Applied by the owner and verified active (ruleset 28615675, no bypass) on 2 Dec 2026. Earlier position (private, process-only) superseded 2 Dec 2026 | Sprint 1 day 1 |
 | A13 | Trading pairs | Approved | BTC/USDT and ETH/USDT only in v1 (was P2) | Done |
 | A14 | Grid strategy | Approved | Excluded from v1 (was P8; ADR-006 remains the rationale) | Done |
 | A15 | Owner approval of live configuration changes | Approved | Required (FR-32 is Must) | Done |

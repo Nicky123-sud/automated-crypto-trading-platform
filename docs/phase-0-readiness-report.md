@@ -9,7 +9,7 @@ Labels used throughout: **Approved** (owner said so in writing), **Provisional**
 | Question | Answer |
 |---|---|
 | What exists | A **public** repo with a planning scaffold on `main` (1 commit), and on PR #1: the original SDLC document, the blueprint export, ADR-001 to 008, the decision register, the requirements mapping, governance templates, the tooling inventory, 12 Sprint 1 issue drafts and this report. 20 labels and 10 phase milestones exist on GitHub. |
-| What is missing | No application code, lock files or tests. One stdlib-only CI job (`governance-checks`). Required documents still missing: see section B. `main` is **not yet protected**: the ruleset is written but GitHub refused to let this session apply it, so the owner must import it. |
+| What is missing | No application code, lock files or tests. One stdlib-only CI job (`governance-checks`). Required documents still missing: see section B. `main` is protected by the owner-applied "Protect main" ruleset (verified active). |
 | What is correct | Risk limits 0.5% / 10% / 2% are consistent in CLAUDE.md, the register, ADRs and the blueprint. No secret, key, `.env` or live path exists anywhere in the repo. |
 | What needs correction | S1-01 now uses a ruleset with 0 required approvals (a single owner cannot approve their own PRs) plus a required CI check. S1-03 has CodeQL back, since it is free on public repos. The SDLC document's RDS option conflicts with TimescaleDB (P16). The scaffold commit `1ab1bab` went directly to `main` before the PR rule existed. |
 | What remains Provisional | 13 items: P1, P3 to P7, P9, P11 to P16 (exchange for development, Freqtrade, vault separation, risk service, watchdog, realism layer, kill-switch parameters, gate thresholds, hosting $80, range mean-reversion, staged kill switch and AWS design, CodeQL + Semgrep + Bandit, self-hosted Timescale). |
@@ -95,7 +95,7 @@ The earlier private-repository position (no protection possible, process control
 
 ## P. Public repository: configuration and security implications
 
-### Ruleset for `main` (prepared, not active)
+### Ruleset for `main` (active, verified 2 Dec 2026, ruleset id 28615675)
 File: `docs/governance/main-ruleset.json`. Apply it in **Settings → Rules → Rulesets → New ruleset → Import a ruleset**, then set it to Active.
 - Pull request required; 0 approvals; conversations must be resolved; squash merge only.
 - Required status check `governance-checks` (from GitHub Actions), branch must be up to date.
