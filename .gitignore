@@ -1,0 +1,15 @@
+.env
+.env.*
+*.pem
+*.key
+secrets/
+user_data/config*.json
+!user_data/config.example.json
+__pycache__/
+.venv/
+node_modules/
+.next/
+.terraform/
+*.tfstate*
+.coverage
+htmlcov/
