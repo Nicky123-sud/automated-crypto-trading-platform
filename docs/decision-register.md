@@ -15,8 +15,8 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | A8 | Hard safety rules | Approved | Spot only, no leverage, no withdrawal permission, testnet/public data only in development | Done |
 | A9 | Documentation labelling | Approved | Approved / Provisional / Open on every decision | Done |
 | A10 | Roles and ownership | Approved | Nickson Onsombi holds every role; personal use, own funds; no third-party capital | Done |
-| A11 | Code repository | Approved | Private GitHub repository under Nicky123-sud; owner controls collaborators | Done |
-| A12 | GitHub plan and branch controls | Approved | Stay on GitHub Free. `main` cannot be protected on a private Free repo, so PR-only work is enforced by process (CLAUDE.md, PR template, owner-only merge), not by GitHub. Residual risk accepted (Phase 0 report G) | Done |
+| A11 | Code repository | Approved | GitHub repository under Nicky123-sud; owner controls collaborators. **Changed to public by the owner on 2 Dec 2026** for GitHub integration | Done |
+| A12 | GitHub plan and branch controls | Approved | GitHub Free, public repository. `main` protected by the ruleset in `docs/governance/main-ruleset.json` (pull request + passing `governance-checks`, no force-push or deletion, squash only). **Owner must apply it in Settings; not yet active.** Earlier position (private, process-only) superseded 2 Dec 2026 | Sprint 1 day 1 |
 | A13 | Trading pairs | Approved | BTC/USDT and ETH/USDT only in v1 (was P2) | Done |
 | A14 | Grid strategy | Approved | Excluded from v1 (was P8; ADR-006 remains the rationale) | Done |
 | A15 | Owner approval of live configuration changes | Approved | Required (FR-32 is Must) | Done |
@@ -34,7 +34,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | P12 | Hosting budget | Provisional | Up to $80 a month including the watchdog account (was part of O11) | Sprint 6 |
 | P13 | Range mean-reversion replaces Grid | Provisional | ADR-006 | Sprint 3 |
 | P14 | Staged kill switch, manual sweep, AWS architecture | Provisional | ADR-002, ADR-007, Architecture tab | Sprint 4 to 6 |
-| P15 | Static analysis without CodeQL | Provisional | Semgrep CE and Bandit replace CodeQL, which is unavailable on a private Free repo; gitleaks in pre-commit and CI replaces GitHub secret-scanning push protection | Sprint 1 |
+| P15 | Static analysis | Provisional | Public repository makes CodeQL and GitHub secret scanning with push protection available free: CodeQL + Semgrep CE + Bandit, and gitleaks in pre-commit | Sprint 1 |
 | P16 | Database hosting | Provisional | Self-hosted Postgres + TimescaleDB on EC2. Conflict found: the SDLC document's later "RDS" option does not support TimescaleDB on RDS for PostgreSQL | Sprint 6 |
 | O1 | Profit split ratio | Open | No default; owner's explicit written approval required | Sprint 4 |
 | O2 | Final exchange | Open | Must serve Kenya, sub-accounts, IP-locked keys; cancel-only preferred | Sprint 3 |
@@ -48,4 +48,6 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | O11 | Gate G3 tolerances | Open | Proposal: paper within 30% of backtest, slippage within 2x model | Sprint 6 |
 | O12 | Daily-loss reset policy | Open | Proposal 00:00 UTC (was P10); Nairobi midnight is the alternative | Sprint 4 |
 | O13 | Maintenance procedures | Open | Who maintains, patch cadence, exchange-maintenance windows | Before Gate G3 |
+| O15 | Personal data in a public repository | Open | Owner's full name, country and plans are public. Keep, or pseudonymise documents going forward (history already public) | Sprint 1 |
+| O16 | Licence for a public repository | Open | No licence = all rights reserved. Strategies built on GPL-3.0 Freqtrade may carry GPL obligations once published; include in the legal review (O5) | Before strategy code is committed |
 | O14 | Machine-user account for Claude Code | Open | Recommended so PRs are not authored as the owner and the owner can review them | Sprint 1 |

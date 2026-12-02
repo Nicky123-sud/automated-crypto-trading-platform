@@ -32,8 +32,9 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 
 | Tool | Purpose | Status | Note on GitHub Free |
 |---|---|---|---|
-| gitleaks | Secret scanning in pre-commit and CI | Provisional | Replaces push protection, which a private Free repo lacks |
-| Semgrep CE | Static analysis (SAST) | Provisional (P15) | Replaces CodeQL (unavailable on private Free repos) |
+| gitleaks | Secret scanning in pre-commit and CI | Provisional | Complements GitHub secret scanning + push protection (free on public repos; owner to enable) |
+| CodeQL | Static analysis (SAST) | Provisional (P15) | Available free now that the repo is public |
+| Semgrep CE | Static analysis (SAST) | Provisional (P15) | Second independent ruleset |
 | Bandit | Python security lint | Provisional | |
 | pip-audit, pnpm audit | Dependency vulnerabilities | Provisional | |
 | Trivy | Container image scan | Provisional | |
@@ -46,11 +47,11 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Item | Status |
 |---|---|
 | GitHub Actions | Available on Free (private repos have a monthly minutes quota) |
-| Branch protection / rulesets on private repo | **Not available on Free** (API returned "Upgrade to GitHub Pro"). Decision A12: process controls |
-| CODEOWNERS | Advisory only on Free |
+| Rulesets / branch protection | Available on Free for public repos. Ruleset prepared in docs/governance/main-ruleset.json; owner applies it |
+| governance workflow | `.github/workflows/governance.yml`, stdlib-only checks; the required status check until S1-03 |
+| CODEOWNERS | Requests owner review; not set as required (approvals = 0, single owner) |
 
 ## Excluded or deferred
 
-- CodeQL: unavailable for a private personal repo on Free.
 - Any third-party Claude Code skills, MCP servers or VS Code extensions beyond the official Python, Ruff and Docker extensions: none approved.
 - NautilusTrader, Hummingbot: deferred (ADR-001, ADR-005, ADR-006).

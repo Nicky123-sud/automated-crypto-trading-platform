@@ -2,6 +2,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-02 Phase 0: re-audit after the repository was made public
+- **Objective:** Re-audit the now-public repository; configure `main` protection with GitHub Free features; update the Phase 0 report.
+- **Implementation completed:** Full-history scan for secrets and personal data (clean). Added `governance-checks` CI job (stdlib only), SECURITY.md, the "Protect main" ruleset definition, public-repo rules in CLAUDE.md; updated the decision register (A11, A12, P15, O15, O16), tooling inventory, S1-01 and S1-03 drafts and the Phase 0 report (section P).
+- **Files:** .github/workflows/governance.yml, .github/scripts/governance_check.py, SECURITY.md, docs/governance/main-ruleset.json, CLAUDE.md, docs/decision-register.md, docs/phase-0-readiness-report.md, docs/tooling-inventory.md, docs/blueprint/README.md, docs/sprint-1/issues/S1-01*, S1-03*
+- **Tests executed:** governance_check.py locally: pass on the branch (45 files, 0 problems); negative test with a tracked `dry_run: false` file: fails as intended. CI result: see PR #1 checks.
+- **Security findings:** No secrets, credentials or `.env` files in any commit. Personal data limited to the owner's name and handle (O15).
+- **Known limitations:** This session cannot write repository settings: the ruleset, merge settings, secret scanning, private vulnerability reporting and Actions permissions must be applied by the owner. gitleaks could not be run here.
+- **Outstanding dependencies:** Owner applies the ruleset and settings (report section P); decides O15 and O16.
+- **Next recommended task:** After the ruleset is active and the package approved, create the Sprint 1 issues.
+
 ## 2026-12-02 Phase 0: repository readiness (Assignments A to H)
 - **Objective:** Audit the repository and produce the Phase 0 readiness package. No Sprint 1 work.
 - **Implementation completed:** Documentation and governance files only. GitHub labels (20) and milestones (10) created. No issues created.

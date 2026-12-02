@@ -42,12 +42,18 @@ owner approval required for live config changes; independent security review req
 - Workflow per task: read specs -> inspect code -> plan -> small increments -> tests -> lint/types ->
   security scans -> docs -> report.
 
-## GitHub workflow (GitHub Free: `main` cannot be technically protected, decision A12)
+## Public repository (owner decision, 2 Dec 2026)
+This repository is PUBLIC. Everything committed, including history, is readable by anyone and may be copied.
+- Never commit tuned strategy parameters, trained models, backtest results with real balances, account identifiers, IP addresses, hostnames or personal data.
+- Never use `pull_request_target`, and never expose Actions secrets to workflows triggered by forks.
+- Exchange keys never go into GitHub Actions secrets; AWS access later uses OIDC only.
+
+## GitHub workflow (`main` protected by the "Protect main" ruleset once the owner applies it, decision A12)
 - Never commit or push directly to `main`. Work only on a branch named `<type>/<issue-number>-<slug>`.
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
 - Only the owner merges. Do not merge, approve, or mark your own work as reviewed.
-- CI results are informational on Free; a red check still blocks merge by rule. Report it, never hide it.
+- The `governance-checks` CI job must pass before merge. Never weaken, skip or remove a required check. Report a red check, never hide it.
 - Where documents conflict, follow docs/decision-register.md and name the conflict in the PR.
 
 ## Report format (append to docs/progress-register.md after every task)

@@ -1,6 +1,6 @@
 # Phase 0 readiness report
 
-Date: 2 Dec 2026. Scope: Master Project Instruction section 19, Assignments A to H. Prepared on branch `docs/review-package` (draft PR #1). **Sprint 1 has not started and no implementation issue has been created.**
+Date: 2 Dec 2026; **revised the same day after the owner made the repository public** (sections H, A, G and the new section P). Scope: Master Project Instruction section 19, Assignments A to H. Prepared on branch `docs/review-package` (draft PR #1). **Sprint 1 has not started and no implementation issue has been created.**
 
 Labels used throughout: **Approved** (owner said so in writing), **Provisional** (working assumption), **Open** (no value may be assumed). The decision register (`docs/decision-register.md`) wins over every other document.
 
@@ -8,33 +8,36 @@ Labels used throughout: **Approved** (owner said so in writing), **Provisional**
 
 | Question | Answer |
 |---|---|
-| What exists | A private repo with a planning scaffold on `main` (1 commit), and on PR #1: the original SDLC document, the blueprint export, ADR-001 to 008, the decision register, the requirements mapping, governance templates, the tooling inventory, 12 Sprint 1 issue drafts and this report. 20 labels and 10 phase milestones exist on GitHub. |
-| What is missing | No code, no CI, no lock files, no tests. Required documents still missing: see section B. `main` cannot be protected (GitHub Free). |
+| What exists | A **public** repo with a planning scaffold on `main` (1 commit), and on PR #1: the original SDLC document, the blueprint export, ADR-001 to 008, the decision register, the requirements mapping, governance templates, the tooling inventory, 12 Sprint 1 issue drafts and this report. 20 labels and 10 phase milestones exist on GitHub. |
+| What is missing | No application code, lock files or tests. One stdlib-only CI job (`governance-checks`). Required documents still missing: see section B. `main` is **not yet protected**: the ruleset is written but GitHub refused to let this session apply it, so the owner must import it. |
 | What is correct | Risk limits 0.5% / 10% / 2% are consistent in CLAUDE.md, the register, ADRs and the blueprint. No secret, key, `.env` or live path exists anywhere in the repo. |
-| What needs correction | S1-01 (branch protection) and S1-03 (CodeQL) were impossible on Free; both corrected in the issue drafts. The blueprint's "main is protected" lines are stale (noted, not edited). The SDLC document's RDS option conflicts with TimescaleDB (P16). The scaffold commit `1ab1bab` went directly to `main` before the PR rule existed. |
-| What remains Provisional | 13 items: P1, P3 to P7, P9, P11 to P16 (exchange for development, Freqtrade, vault separation, risk service, watchdog, realism layer, kill-switch parameters, gate thresholds, hosting $80, range mean-reversion, staged kill switch and AWS design, Semgrep/Bandit for CodeQL, self-hosted Timescale). |
-| What requires owner approval | 1) This Phase 0 package and the decision register as updated. 2) The Provisional items above, or a reply naming which stay Provisional. 3) Open items needed for Sprint 1: O14 machine-user account (recommended). 4) Repo settings in section G. 5) Approval to create the 12 Sprint 1 issues. |
-| Is Sprint 1 ready | **Not yet.** It is ready to start the day items 1, 4 and 5 are approved. Only S1-10's final testnet step also needs the owner's testnet key. |
+| What needs correction | S1-01 now uses a ruleset with 0 required approvals (a single owner cannot approve their own PRs) plus a required CI check. S1-03 has CodeQL back, since it is free on public repos. The SDLC document's RDS option conflicts with TimescaleDB (P16). The scaffold commit `1ab1bab` went directly to `main` before the PR rule existed. |
+| What remains Provisional | 13 items: P1, P3 to P7, P9, P11 to P16 (exchange for development, Freqtrade, vault separation, risk service, watchdog, realism layer, kill-switch parameters, gate thresholds, hosting $80, range mean-reversion, staged kill switch and AWS design, CodeQL + Semgrep + Bandit, self-hosted Timescale). |
+| What requires owner approval | 1) This Phase 0 package and the decision register as updated. 2) The Provisional items above, or a reply naming which stay Provisional. 3) Open items needed for Sprint 1: O14 machine-user account (recommended). 4) The ruleset and settings in section P (must be applied by you in GitHub). 6) O15 (personal data in a public repo) and O16 (licence). 5) Approval to create the 12 Sprint 1 issues. |
+| Is Sprint 1 ready | **Not yet.** It is ready to start once items 1, 4 and 5 are done and `main` is protected. Only S1-10's final testnet step also needs the owner's testnet key. |
 | Exact GitHub tasks to create | The 12 issues in `docs/sprint-1/README.md`, with the `gh issue create` commands listed there, all in milestone "Phase 1: Foundation and financial core". Not created. |
 
 ## A. Repository audit (facts checked 2 Dec 2026 via the GitHub API)
 
 | Item | Finding |
 |---|---|
-| Repository | `Nicky123-sud/automated-crypto-trading-platform`, private, default branch `main` |
+| Repository | `Nicky123-sud/automated-crypto-trading-platform`, **public** (changed by the owner on 2 Dec 2026), default branch `main` |
 | Commits on `main` | 1 (`1ab1bab`, planning scaffold, pushed directly before the PR-only rule) |
 | Open PRs / issues | PR #1 (draft, this work). No issues. |
 | Workflows | None |
-| Merge settings | Merge, squash and rebase all allowed; delete-branch-on-merge **off**. Recommended: squash only, delete on merge. |
+| Merge settings | Merge, squash and rebase all allowed; delete-branch-on-merge **off**. Recommended: squash only, delete on merge. This session is not permitted to change settings. |
+| Rulesets | None (`GET /rulesets` returns `[]`, now readable because the repo is public) |
+| Private vulnerability reporting | Off |
 | Wiki / Projects | Wiki off, Projects on |
 | Code | None. No `pyproject.toml`, lock files, Dockerfiles or Terraform |
-| Secrets in history | None found by manual review; gitleaks not yet installed (S1-02) |
+| Secrets in history | **None found.** Every blob in all 3 commits on both branches (53 file versions) scanned for AWS keys, private keys, GitHub/Slack/Telegram tokens, assigned secrets, long hex/base64 strings, emails, Kenyan phone numbers and IPv4 addresses. Only hits: two documentation URLs. The `.docx` was unzipped and checked: its metadata names the author (Nickson Onsombi); its two images are architecture and timeline diagrams with no personal data. No `.env`, key or credential file has ever been tracked. gitleaks could not be run (downloading it was blocked in this session); GitHub secret scanning will re-check once enabled. |
+| Personal data | The owner's full name and GitHub handle appear in CLAUDE.md, README, ADRs, the blueprint and the docx metadata; country (Kenya) and intent to trade own funds are described. No email, phone, address, account ID or IP address. |
 
 **Could not access from this session (stated plainly):**
-- Branch protection: API returned 403 "Resource not accessible by integration".
-- Rulesets: API returned 403 "Upgrade to GitHub Pro or make this repository public".
-- Collaborators list and Dependabot / vulnerability-alert state: not permitted through this session's GitHub access. The owner should check both in Settings.
-- `security_and_analysis` settings: not returned.
+- Classic branch protection, code-scanning setup: 403 "Resource not accessible by integration".
+- Creating a ruleset, changing merge settings, enabling secret scanning or private vulnerability reporting: refused ("writes are not permitted through this proxy"). This session can read but not change repository settings.
+- Actions permissions, collaborators, Dependabot alerts, secret-scanning alerts: refused ("not permitted through this proxy").
+- `security_and_analysis`: not returned.
 
 ## B. Documentation audit (against instruction section 16)
 
@@ -84,17 +87,44 @@ See `docs/tooling-inventory.md`. No tool has been installed; versions are pinned
 
 ## F. Sprint 1 issues
 
-See `docs/sprint-1/README.md`. 12 drafts with all 13 required sections, labels, milestone, priority and complexity. **None created.** Corrections from the approved acceptance criteria: S1-01 drops "main protected (CI pass and 1 human approval)" for process controls; S1-03 drops CodeQL for Semgrep CE and Bandit.
+See `docs/sprint-1/README.md`. 12 drafts with all 13 required sections, labels, milestone, priority and complexity. **None created.** Correction from the approved acceptance criteria: S1-01 requires a pull request and a passing check, with 0 approvals instead of 1, because the only human is also the PR author on GitHub. S1-03 is unchanged (CodeQL available again).
 
-## G. Governance on GitHub Free (Approved A12)
+## G. Governance (superseded by section P)
 
-What GitHub cannot enforce on a private Free repo: branch protection, rulesets, required reviews, required status checks, CODEOWNERS enforcement, secret-scanning push protection, CodeQL.
+The earlier private-repository position (no protection possible, process controls only) is superseded. The PR-author problem remains: PRs opened from this session appear as authored by Nicky123-sud, so the owner cannot formally approve them. Recommendation O14 (machine-user account for Claude Code) stands; with it, required approvals could be raised to 1.
 
-What replaces it:
-- CLAUDE.md forbids direct commits to `main`; every change goes through a PR using `.github/pull_request_template.md`; only the owner merges.
-- CI results are visible on every PR; a red check blocks merge by rule.
-- gitleaks in pre-commit and CI; Semgrep CE and Bandit for static analysis.
+## P. Public repository: configuration and security implications
 
-**Owner actions (Settings, about 5 minutes):** squash merge only; delete branch on merge; enable Dependabot alerts and security updates; confirm no other collaborators; hardware-key 2FA on the GitHub account.
+### Ruleset for `main` (prepared, not active)
+File: `docs/governance/main-ruleset.json`. Apply it in **Settings → Rules → Rulesets → New ruleset → Import a ruleset**, then set it to Active.
+- Pull request required; 0 approvals; conversations must be resolved; squash merge only.
+- Required status check `governance-checks` (from GitHub Actions), branch must be up to date.
+- No force pushes, no deletion, linear history. No bypass actors, so it applies to the owner too; the owner can still edit the ruleset in an emergency.
+- The check runs from `.github/workflows/governance.yml` on this PR, so PR #1 itself will need it green before merge.
 
-**PR-author problem.** PRs opened from this session appear as authored by Nicky123-sud, so GitHub will not let the owner "approve" them and the history cannot tell owner work from Claude's. Recommendation (O14): a separate machine-user GitHub account for Claude Code with write access only to this repo. Until then, Claude's commits are authored as "Claude" and every PR says so in its body.
+### Settings only the owner can change (this session was refused)
+| Setting | Where | Value |
+|---|---|---|
+| Merge buttons | Settings → General → Pull Requests | Squash only; auto-delete head branches on |
+| Secret scanning and push protection | Settings → Code security | Enable both (free on public repos) |
+| Dependabot alerts and security updates | Settings → Code security | Enable |
+| Private vulnerability reporting | Settings → Code security | Enable (SECURITY.md points to it) |
+| CodeQL | Settings → Code security | Leave until S1-03 adds code; then default setup |
+| Workflow permissions | Settings → Actions → General | Read repository contents only; do **not** allow Actions to create or approve pull requests |
+| Fork pull request workflows | Settings → Actions → General | Require approval for all external contributors |
+| Allowed actions | Settings → Actions → General | GitHub-owned actions only, plus any explicitly listed and SHA-pinned |
+| Collaborators | Settings → Collaborators | Confirm nobody else has access |
+| Interaction limits | Settings → Moderation | Optional: limit to prior contributors if spam appears |
+| Account security | GitHub account | Hardware-key 2FA |
+
+### Implications
+1. **History is permanent.** Anything ever pushed is public now and may already be cloned. The scan found nothing sensitive, so no history rewrite is needed. If a secret is ever pushed: revoke it first; rewriting history does not un-publish it.
+2. **Strategy edge.** Strategy code is readable by anyone. Tuned parameters, trained models and backtest outputs must stay out of the repo (CLAUDE.md rule added); they belong in private storage introduced in Sprint 3.
+3. **Personal exposure (O15, Open).** The documents tie a named person in Kenya to a crypto bot trading their own funds. That makes the owner a more likely target for phishing and social engineering. Options: accept, or pseudonymise documents going forward. Hardware-key 2FA on GitHub, AWS and the exchange is already required.
+4. **Outside contributions.** Anyone can open issues and PRs. Fork PRs get a read-only token and no secrets as long as `pull_request_target` is never used (rule added) and fork-workflow approval is on.
+5. **Secrets in CI.** Exchange keys must never be stored as Actions secrets. AWS deploys later use OIDC with no stored keys (already in the architecture).
+6. **Licence (O16, Open).** With no licence, the code is all rights reserved. Strategies that build on GPL-3.0 Freqtrade may carry GPL obligations once published; add this to the legal review.
+7. **Gains.** Rulesets, CodeQL, secret scanning with push protection and unlimited Actions minutes are free for public repos.
+
+### What Claude Code does now
+Feature branches named `<type>/<issue>-<slug>`, draft PRs using the template, never a direct push to `main` (CLAUDE.md). Once the ruleset is active, GitHub enforces this as well.

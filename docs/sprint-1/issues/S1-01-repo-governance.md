@@ -6,13 +6,14 @@ Labels: `priority:critical`, `type:governance`, `area:devops`. Milestone: Phase 
 Make the repository the single source of truth for the approved plan, with process controls that stand in for branch protection on GitHub Free.
 
 ## 2. Background
-Branch protection and rulesets are unavailable on a private Free repository (decision A12). The original S1-01 criterion required `main` protected with CI pass and 1 human approval; that criterion is corrected here.
+The repository is public on GitHub Free, so rulesets are available (A12). The original criterion required 1 human approval; with a single owner whose own PRs cannot be self-approved, approvals are set to 0 and the passing `governance-checks` job plus a PR are required instead.
 
 ## 3. Requirements
 - docs/ contains the original SDLC document, the blueprint export, ADR-001 to ADR-008, the decision register and the requirements mapping
 - CLAUDE.md contains the never-list, the GitHub workflow and the approved constraints
 - PR template, issue template and CODEOWNERS exist
-- Repository settings (owner action): squash merge only, delete branch on merge, Dependabot alerts on
+- "Protect main" ruleset active (docs/governance/main-ruleset.json)
+- Repository settings (owner action): squash merge only, delete branch on merge, Dependabot alerts, secret scanning and push protection, private vulnerability reporting, Actions hardening (see the Phase 0 report, section P)
 
 ## 4. Files or modules likely affected
 - docs/
@@ -38,13 +39,13 @@ A file-list check in CI that the required docs exist (added in S1-03).
 - All files listed in Requirements exist on `main`
 - Every decision in the register carries Approved, Provisional or Open
 - The settings screenshot shows squash-only and delete-branch-on-merge
-- No commit on `main` after this point arrives other than through a PR (checked in the Sprint 1 review)
+- A direct push to `main` is rejected by GitHub (evidence: the rejected push output)
 
 ## 10. Required evidence of completion
 File list, settings screenshot, PR link. Recorded in docs/progress-register.md. Generated code alone is not evidence.
 
 ## 11. Out of scope
-Any code. Upgrading to GitHub Pro.
+Any code. Upgrading to GitHub Pro. Making the repository private again (owner's decision).
 
 ## 12. Related requirements and ADRs
 A11, A12, NFR-10, NEW-5; S1-01 (corrected)
