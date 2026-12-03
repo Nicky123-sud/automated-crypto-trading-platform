@@ -1,6 +1,6 @@
 # Decision register
 
-Mirror of the Decision register tab in the planning blueprint (https://claude.ai/artifact/TTQWXFfixsuyBnsVKPe7zo). Last updated 2 Dec 2026 from the owner's Master Project Instruction (Approved constraints) and the GitHub plan decision. The online tab will be synced to this file.
+Mirror of the Decision register tab in the planning blueprint (https://claude.ai/artifact/TTQWXFfixsuyBnsVKPe7zo). Last updated 3 Dec 2026 from the owner's Master Project Instruction (Approved constraints) and the GitHub plan decision. The online tab will be synced to this file.
 **Approved** = stated in writing by the owner. **Provisional** = working assumption, not approved; never describe it as approved. **Open** = nobody may assume a value.
 
 | ID | Decision | Status | Value or position | Needed by |
@@ -24,7 +24,9 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | A17 | Market and leverage | Approved | Spot only; leverage and futures prohibited in v1 | Done |
 | A18 | Independent security review before live | Approved | Required (with A7) | Before Gate G3 |
 | A19 | Phase 0 package and Sprint 1 start | Approved | Owner approved the Phase 0 package and the start of Sprint 1 on 3 Dec 2026, asking for maximum automation. Sprint 1 only; later phases, risk-limit changes, real money, production credentials, infrastructure and cloud costs each need separate approval | Done |
-| A20 | Who merges Sprint 1 pull requests | Approved | Claude merges every Sprint 1 PR once CI is green (owner's choice, 3 Dec 2026). Exceptions in CLAUDE.md. Residual risk: no human reviews money or risk code before it reaches `main`; the external review before real capital (A7) is unchanged | Sprint 1 |
+| A20 | Who merges Sprint 1 pull requests | Superseded by A23 | Claude merges every Sprint 1 PR once CI is green (owner's choice, 3 Dec 2026). Exceptions in CLAUDE.md. Residual risk: no human reviews money or risk code before it reaches `main`; the external review before real capital (A7) is unchanged | Sprint 1 |
+| A23 | Merge authority | Approved | The owner keeps final merge authority for every pull request, on all branches and in all phases (owner, 3 Dec 2026, in writing at 04:40 UTC; supersedes A20 and the draft routine-merge policy recorded as A22 in PR #28, which was never approved). A21 and A22 are numbered by PR #28 (constitution; draft policy). Claude may review, run every test and security check, fix issues and recommend approval, but never merges without the owner's explicit approval. Passing CI is not owner approval. Routine low-risk changes: concise review summary and approval request. Trading engine, risk controls, capital accounting, exchange integration, security, credentials, deployment or financial calculations: detailed review, then wait for explicit approval | Done |
+| A24 | Repository visibility | Approved | **Public**, as A11 and A12 (owner, 3 Dec 2026, 05:34 UTC). The repository was private from 04:31 to about 05:00 UTC on 3 Dec; the owner first chose to keep it private, then made it public again and confirmed public. Verified via API at 05:33 UTC: `visibility: public`, ruleset 28615675 `enforcement: active`, `main` protected. No commit reached `main` during the private interval (`main` stayed at `ea723b6`). Residual risk: CodeQL and secret-scanning settings are not readable by Claude's token, so the owner confirms they are back on. The public-repository hygiene rules in CLAUDE.md apply | Done |
 | P1 | Exchange for development | Provisional | Binance spot testnet; Kraken evaluated (ADR-004) | Sprint 1 |
 | P3 | Execution engine | Provisional | Freqtrade, pinned, dry-run only (ADR-001) | Sprint 1 |
 | P4 | Vault separation | Provisional | Trading sub-account; manual sweep by owner (ADR-002) | Sprint 4 |
@@ -36,7 +38,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | P12 | Hosting budget | Provisional | Up to $80 a month including the watchdog account (was part of O11) | Sprint 6 |
 | P13 | Range mean-reversion replaces Grid | Provisional | ADR-006 | Sprint 3 |
 | P14 | Staged kill switch, manual sweep, AWS architecture | Provisional | ADR-002, ADR-007, Architecture tab | Sprint 4 to 6 |
-| P15 | Static analysis | Provisional | Public repository makes CodeQL and GitHub secret scanning with push protection available free: CodeQL + Semgrep CE + Bandit, and gitleaks in pre-commit | Sprint 1 |
+| P15 | Static analysis | Provisional | Public repository makes CodeQL and GitHub secret scanning with push protection available free: CodeQL + Semgrep CE + Bandit, and gitleaks in pre-commit. CodeQL default setup must be re-confirmed by the owner after the private interval on 3 Dec (A24) | Sprint 1 |
 | P16 | Database hosting | Provisional | Self-hosted Postgres + TimescaleDB on EC2. Conflict found: the SDLC document's later "RDS" option does not support TimescaleDB on RDS for PostgreSQL | Sprint 6 |
 | O1 | Profit split ratio | Open | No default; owner's explicit written approval required | Sprint 4 |
 | O2 | Final exchange | Open | Must serve Kenya, sub-accounts, IP-locked keys; cancel-only preferred | Sprint 3 |

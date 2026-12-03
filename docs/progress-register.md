@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 Governance: owner merge authority and repository visibility (issue #30)
+- **Objective:** Record the owner's rule that only the owner merges pull requests (A23, supersedes A20), and the repository visibility after the private interval on 3 Dec (A24).
+- **Implementation completed:** A20 marked superseded and A23 added (numbered after PR #28's A21 constitution and A22 draft policy, which A23 supersedes); A24 records that the repository is public with the ruleset enforced, and the 04:31 to 05:00 UTC private interval. CLAUDE.md merging rule replaced. A11, A12 and S1-01 unchanged.
+- **Files:** docs/decision-register.md, CLAUDE.md, docs/progress-register.md
+- **Tests executed:** `governance_check.py` locally; CI on the PR. GitHub API at 05:33 UTC: `visibility: public`, ruleset 28615675 `enforcement: active`, `main` protected at `ea723b6`.
+- **Results:** Pass locally.
+- **Security findings:** During the private interval GitHub did not enforce the ruleset; no commit reached `main` then. CodeQL and secret-scanning settings are not readable by Claude's token (HTTP 403); the owner confirms they are on.
+- **Known limitations:** None.
+- **Outstanding dependencies:** The owner merges this PR and confirms CodeQL and secret scanning are on.
+- **Next recommended task:** S1-09 evidence, then the Phase 1 completion report.
+
 ## 2026-12-03 S1-11 Spikes M18 and M19 (issue #12), M19 testnet probe outstanding
 - **Objective:** Show with evidence whether every Freqtrade entry path reaches the risk callback (M18), and how exchange-side stops work on the Binance spot testnet (M19).
 - **Implementation completed:** ADR-009 and ADR-010. `spikes/m18/trace_entry_paths.py` traces Freqtrade's source with `ast` and runs in CI inside the pinned image. Three entry paths skip `confirm_trade_entry` (position adjustment, force entry on an open trade, entry order replacement), and a callback exception lets the trade through (default True). Each has a mitigation; the guard now refuses `position_adjustment_enable` unless it is exactly false. `spikes/m19/stop_orders.py` has a public `info` mode and a testnet `probe` mode.
