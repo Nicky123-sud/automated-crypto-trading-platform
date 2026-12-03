@@ -1,0 +1,61 @@
+# [S4-13] Capital ledger and profit-split instruction
+
+| Field | Value |
+|---|---|
+| ID | S4-13 |
+| Phase | 4: Risk and execution |
+| GitHub | Not published |
+| Labels | `priority:high`, `type:feature`, `area:risk`, `needs:owner-decision` |
+| Depends on | S4-12; O1 (split ratio, no default) |
+| Requirements | FR-26, FR-27, ADR-002, P4 |
+
+## Objective
+Post realised P&L, fees and reconciliation adjustments to the append-only `capital_ledger`. Compute a weekly sweep *instruction* from realised, free USDT only. The owner executes and confirms the sweep by hand.
+
+## Business justification
+ADR-002 makes the vault physical and the sweep manual. The ledger must make the instruction safe: never ask to move money that is tied up in positions.
+
+## Technical requirements
+- Postings: `realised_pnl`, `fee`, `reconciliation_adjustment`, `reversal` (corrections are new rows, never edits).
+- Split instruction: `amount = min(realised_profit_since_last_sweep × ratio, free_usdt_in_sub_account)`, Decimal, rounded down to 0.01.
+  - `ratio` comes from `config/capital.toml` `profit_split_ratio`.
+  - **No default.** If it is unset, the job writes a `risk_events` warning "O1 undecided" and produces no instruction.
+- `sweep_instruction` row, then the owner records `sweep_confirmed` through the API with Owner step-up, entering the amount actually moved. The difference is visible.
+- The ledger balance is reconciled to the sub-account balance weekly; a difference triggers L2 via S4-12.
+
+## Implementation scope
+**In:** postings, instruction job, confirm endpoint, capital view data.
+**Out:** any automated transfer: no key with transfer permission exists (ADR-002, A8).
+
+## Files or components
+`risk/src/riskengine/ledger/*.py`, `api/src/tradeapi/capital/routes.py`, `config/capital.example.toml`, tests.
+
+## Dependencies
+S4-12; O1.
+
+## Security considerations
+No transfer permission anywhere. The instruction is advice; only the owner moves money.
+
+## Testing requirements
+- Arithmetic known answers.
+- Free USDT lower than the profit share means the instruction is capped.
+- Unset ratio means no instruction plus a warning.
+- Reversal postings.
+- `trading_app` cannot UPDATE or DELETE (already tested by S1-05; re-asserted here).
+
+## Acceptance criteria
+- The instruction is computed only from realised, free USDT (test).
+- The unset-ratio path is tested.
+- Confirmation is Owner-only.
+
+## Definition of done
+Global definition of done.
+
+## Documentation updates
+ADR-002 notes, `DATABASE_ARCHITECTURE.md`.
+
+## Pull request expectations
+Branch `feat/<issue>-ledger-split`; the PR states the O1 status.
+
+## Risks and rollback
+None to capital, because the output is advice. Rollback: revert.

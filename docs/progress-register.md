@@ -1,6 +1,45 @@
 # Progress register
 
+## Status (update with every entry)
+
+| Item | State (3 Dec 2026) |
+|---|---|
+| Current phase | Phase 1: Foundation and financial core (authorised, A19) |
+| Current issue | #27 S1-13 knowledge base (PR open) |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
+| Pending | S1-09 #10 (PR #26 green; 24 h evidence run 47004145959 in progress) |
+| Blocked on the owner | S1-01 #2 (settings evidence, rejected direct push); S1-10 #11 and S1-11 #12 (testnet runs on the owner's machine) |
+| Tests | Local 3 Dec 2026: 1,166 passed, 2 skipped (database tests run in CI); CI green on the latest PRs |
+| Open PRs | #26 (S1-09, draft); the #27 PR |
+| Security findings open | None in code. Repo settings fixed 3 Dec 2026 (secret scanning, push protection, Dependabot, private reporting and CodeQL were disabled; now enabled) |
+| Owner decisions outstanding | Phase 2 approval; O7, O14, O15, O16; C6 (capped DCA); later items in the roadmap, section 4 |
+
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-03 S1-13 Knowledge base, roadmap and backlog (issue #27)
+- **Objective:** Owner's Master Project Execution Directive, Tasks A–I. Audit the repository and GitHub; complete the knowledge base; write the complete roadmap and issue specifications for every phase; update CLAUDE.md; validate links; report readiness.
+- **Implementation completed:**
+  - Audit: the local checkout was 11 commits behind origin and was fast-forwarded.
+  - Owner-approved housekeeping: PR #20 closed; 13 merged or closed branches deleted; five GitHub security settings enabled and verified.
+  - Documentation: master specification, acceptance criteria, glossary; roadmap with the directive-phase mapping; 9 phase plans; 72 issue specs (Phases 2–9); architecture (system, risk, database, exchange, ML); security (threat model, controls, secrets, incident response); development (setup, standards, Git workflow and review, testing, CI/CD); operations index and local-stack runbook; docs index; development readiness report.
+  - Process: README rewritten (it was stale); Sprint 1 README updated; 16-field issue template; CLAUDE.md session-start and workflow sections.
+  - Tooling: `governance_check.py` link check plus new required docs; `publish_phase_issues.sh`.
+- **Files:** CLAUDE.md, README.md, .github/ISSUE_TEMPLATE/implementation-task.md, .github/scripts/{governance_check.py,publish_phase_issues.sh}, docs/README.md, docs/project/, docs/roadmap/, docs/architecture/, docs/security/, docs/development/, docs/operations/, docs/reports/2026-12-03-development-readiness.md, docs/sprint-1/README.md, docs/progress-register.md
+- **Tests executed:**
+  - `governance_check.py`: pass, 0 problems.
+  - Negative test (a planted broken link is flagged; inline code, anchors and URLs are ignored).
+  - The publish script in dry run for Phases 2 and 8 (correct titles, labels and milestones; nothing created).
+  - A script check that all 72 specs have the 16 fields and appear in the index.
+  - Full suite, ruff and mypy (see the PR).
+- **Results:** All pass. The new link check found 12 broken links already on `main` (`docs/sprint-1/README.md`), fixed here.
+- **Security findings:** Before this task, secret scanning, push protection, Dependabot security updates, private vulnerability reporting (which `SECURITY.md` told reporters to use) and CodeQL were all disabled. All are now enabled (owner-approved). No secrets in any new file.
+- **Known limitations:**
+  - Later-phase specs are plans, to be re-baselined after Phase 1.
+  - `LICENSE` is not added because O16 is Open.
+  - CodeQL's first result was pending at the time of writing.
+  - Issue specs are not published to GitHub, by owner decision.
+- **Outstanding dependencies:** Owner actions for #2, #11 and #12; the recorder run for #10; owner review of this PR (it changes CLAUDE.md, so the owner merges).
+- **Next recommended task:** S1-09 evidence and the PR #26 merge once the 24-hour run completes; then the Phase 1 completion report.
 
 ## 2026-12-03 S1-11 Spikes M18 and M19 (issue #12), M19 testnet probe outstanding
 - **Objective:** Show with evidence whether every Freqtrade entry path reaches the risk callback (M18), and how exchange-side stops work on the Binance spot testnet (M19).

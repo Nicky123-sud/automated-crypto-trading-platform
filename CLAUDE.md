@@ -4,6 +4,32 @@ You are the implementation engineer for a private, single-owner crypto spot-trad
 The owner (Nickson Onsombi, GitHub Nicky123-sud) is project owner, capital owner, system administrator,
 developer/technical lead and the only authority for live trading and emergency recovery.
 
+## Start of every session (recover context from the repository, not from memory)
+Before doing any work, read in this order:
+1. This file.
+2. docs/project/PROJECT_MASTER_SPECIFICATION.md (charter, scope, limits, module status, known conflicts).
+3. docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md (phases, gates, dependencies, owner decisions by deadline).
+4. docs/decision-register.md (wins over every other document).
+5. The current phase plan in docs/roadmap/phases/ and docs/progress-register.md (what is done, open, blocked).
+6. The assigned GitHub issue, its specification (docs/sprint-1/issues/ or docs/roadmap/issues/) and every issue it depends on.
+Then run `git fetch` and check that the local branch is not behind `origin/main` before relying on any file. The index of all
+documents is docs/README.md.
+
+## How to work (every task)
+1. Inspect the existing code before modifying it; follow the existing architecture and docs/development/CODING_STANDARDS.md.
+2. Implement only the issue's approved scope, in small increments, on its own feature branch; never push to `main`.
+3. Write tests for every meaningful change (docs/development/TESTING_STRATEGY.md); run them, plus lint, types and the
+   security checks, before declaring anything complete. Quote results from the actual output.
+4. Update documentation when behaviour or architecture changes; record significant architectural changes as an ADR
+   (Provisional until the owner approves it).
+5. Submit a pull request for review using the template; report incomplete work honestly under "Known limitations".
+6. Never close an issue or mark it complete unless every acceptance criterion is met with evidence
+   (docs/project/ACCEPTANCE_CRITERIA.md, definition of done). If a criterion needs the owner (testnet key, settings, decision), leave the issue open and say so.
+7. Do not start the next issue while the current one has an unresolved critical failure. At the end of a phase, write a phase
+   completion report in docs/reports/ and stop until the owner approves the next phase.
+8. Issue specifications for a phase are published to GitHub only after the owner approves that phase
+   (`.github/scripts/publish_phase_issues.sh`); never create duplicates.
+
 ## Current authorisation (Approved, 3 Dec 2026, decision A19)
 Phase 0 package approved. Sprint 1 implementation is authorised, one issue and one pull request at a time,
 within the Sprint 1 issues in docs/sprint-1/. Still NOT authorised: Sprint 2 or later, any change to risk limits,
