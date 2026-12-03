@@ -9,16 +9,46 @@
   "stake_amount": "unlimited",
   "timeframe": "5m",
   "strategy": "NoSignalStrategy",
-  "entry_pricing": { "price_side": "same", "use_order_book": true, "order_book_top": 1 },
-  "exit_pricing": { "price_side": "same", "use_order_book": true, "order_book_top": 1 },
+  "entry_pricing": {
+    "price_side": "same",
+    "use_order_book": true,
+    "order_book_top": 1
+  },
+  "exit_pricing": {
+    "price_side": "same",
+    "use_order_book": true,
+    "order_book_top": 1
+  },
   "exchange": {
     "name": "binance",
     "key": "",
     "secret": "",
-    "pair_whitelist": ["BTC/USDT", "ETH/USDT"],
+    "$comment": "Public market data comes from data-api.binance.vision, Binance's documented market-data-only host; api.binance.com returns HTTP 451 to GitHub-hosted runners. Spot markets only.",
+    "ccxt_config": {
+      "urls": {
+        "api": {
+          "public": "https://data-api.binance.vision/api/v3"
+        }
+      },
+      "options": {
+        "fetchMarkets": {
+          "types": [
+            "spot"
+          ]
+        }
+      }
+    },
+    "pair_whitelist": [
+      "BTC/USDT",
+      "ETH/USDT"
+    ],
     "pair_blacklist": []
   },
-  "pairlists": [{ "method": "StaticPairList" }],
+  "pairlists": [
+    {
+      "method": "StaticPairList"
+    }
+  ],
   "api_server": {
     "enabled": true,
     "listen_ip_address": "0.0.0.0",
@@ -30,5 +60,7 @@
     "jwt_secret_key": "",
     "CORS_origins": []
   },
-  "internals": { "process_throttle_secs": 5 }
+  "internals": {
+    "process_throttle_secs": 5
+  }
 }
