@@ -3,12 +3,12 @@
 One entry per task, newest first, in the format required by CLAUDE.md.
 
 ## 2026-12-03 Governance: owner merge authority and private repository (issue #30)
-- **Objective:** Record the owner's rule that only the owner merges pull requests (A21, supersedes A20), and the owner's choice to keep the repository private (A22, replaces the public stance in A11 and A12).
-- **Implementation completed:** A20 marked superseded and A21 added; A11 and A12 marked superseded and A22 added with its residual risk; P15 updated (CodeQL and push protection unavailable while private). CLAUDE.md merging rule replaced and the visibility and workflow headings corrected. S1-01's rejected-push criterion carries a proposed rewording, marked for owner approval.
+- **Objective:** Record the owner's rule that only the owner merges pull requests (A23, supersedes A20), and the owner's choice to keep the repository private (A24, replaces the public stance in A11 and A12).
+- **Implementation completed:** A20 marked superseded and A23 added (numbered after PR #28's A21 constitution and A22 draft policy, which A23 supersedes); A11 and A12 marked superseded and A24 added with its residual risk; P15 updated (CodeQL and push protection unavailable while private). CLAUDE.md merging rule replaced and the visibility and workflow headings corrected. S1-01's rejected-push criterion carries a proposed rewording, marked for owner approval.
 - **Files:** docs/decision-register.md, CLAUDE.md, docs/sprint-1/issues/S1-01-repo-governance.md, docs/progress-register.md
 - **Tests executed:** `governance_check.py` locally; CI on the PR. Repository state checked through the API: `"private": true`; rulesets 403 "Upgrade to GitHub Pro or make this repository public"; code scanning 403 "not enabled".
 - **Results:** Pass locally.
-- **Security findings:** Branch protection, CodeQL and secret-scanning push protection are no longer enforced by GitHub (A22 residual risk). Issue #29's two CodeQL alerts can no longer be viewed or dismissed in GitHub; the code-side fix (option 2) is still possible and is proposed.
+- **Security findings:** Branch protection, CodeQL and secret-scanning push protection are no longer enforced by GitHub (A24 residual risk). Issue #29's two CodeQL alerts can no longer be viewed or dismissed in GitHub; the code-side fix (option 2) is still possible and is proposed.
 - **Known limitations:** Protection of `main` is process-only. S1-01's original "direct push rejected" evidence cannot be produced while the repository is private on Free.
 - **Outstanding dependencies:** The owner merges this PR, approves or changes the S1-01 rewording, and decides issue #29.
 - **Next recommended task:** S1-09 evidence, then the Phase 1 completion report.
