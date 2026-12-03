@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-08 Public candle downloader (issue #9)
+- **Objective:** Download public spot candles for BTC/USDT and ETH/USDT with a gap report; a rerun inserts nothing.
+- **Implementation completed:** `engine/downloader/`: monthly kline archives from data.binance.vision (no key), each SHA-256 checked against Binance's published checksum before parsing; retries with exponential backoff on 429 and 5xx; 404 means a month is not published yet. Rows are keyed on exchange, pair, timeframe and exchange open time and inserted with `ON CONFLICT DO NOTHING`. Gaps are found with `generate_series`.
+- **Files:** engine/downloader/, engine/tests/test_binance_vision.py, db/tests/test_candle_store.py, .github/workflows/evidence-candles.yml
+- **Tests executed:** Unit tests with recorded archive rows (URLs, checksum match and mismatch, retries, 404, millisecond and microsecond timestamps); database tests for idempotent insert and gap detection in the CI `database` job; one real public run of 3 years (Dec 2023 to Nov 2026) in GitHub Actions (evidence-candles run 47004143076, 3 Dec 2026), then a second run.
+- **Results:** First run inserted 3,737,396 rows. Per pair (BTC/USDT and ETH/USDT identical): 1m 1,535,040; 5m 307,008; 1h 25,584; 1d 1,066. 35 of 36 monthly archives were present for every series. Gap report: one gap per series, all of November 2026 (43,200 1m / 8,640 5m / 720 1h / 30 1d candles), because Binance had not yet published the November monthly archive on 3 Dec 2026. No other gaps. Second run: "Total rows inserted: 0" (the workflow asserts it).
+- **Security findings:** None. Public data only, no key.
+- **Known limitations:** The current and most recent month come from monthly archives only after Binance publishes them; filling recent days from daily archives or the REST klines endpoint is a follow-up.
+- **Outstanding dependencies:** None.
+- **Next recommended task:** S1-09 recorder.
+
 ## 2026-12-03 S1-10 Exchange key permission checker (issue #11), testnet step outstanding
 - **Objective:** Refuse any exchange key that can do more than read and trade spot; fail closed when permissions cannot be read.
 - **Implementation completed:** `tradecore.keycheck`: `check_key` accepts only read plus spot trade; refuses withdrawal, internal or universal transfer, margin, futures, options and portfolio margin; any missing or non-boolean field is refused; production keys must also be IP-restricted. Adapters for Binance `/sapi/v1/account/apiRestrictions` (production shape) and `/api/v3/account` (spot testnet). `python -m engine.keycheck` checks a spot testnet key read from the environment; the host is fixed to the testnet and only the verdict is printed.
