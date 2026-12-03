@@ -26,6 +26,8 @@ def test_repository_config_passes() -> None:
         ({"dry_run": False}, "dry_run"),
         ({"dry_run": "true"}, "dry_run"),
         ({"force_entry_enable": True}, "force_entry_enable"),
+        ({"position_adjustment_enable": True}, "position_adjustment_enable"),
+        ({"position_adjustment_enable": None}, "position_adjustment_enable"),
         ({"trading_mode": "futures"}, "trading_mode"),
         ({"margin_mode": "isolated"}, "margin_mode"),
     ],
@@ -79,3 +81,9 @@ def test_main_refuses_bad_files(tmp_path: Path, content: str) -> None:
 def test_main_usage_and_missing_file(tmp_path: Path) -> None:
     assert main([]) == 1
     assert main([str(tmp_path / "missing.json")]) == 1
+
+
+def test_position_adjustment_missing_is_refused() -> None:
+    config = load()
+    del config["position_adjustment_enable"]
+    assert any("position_adjustment_enable" in p for p in problems(config))

@@ -153,6 +153,12 @@ jobs:
           [ "$code" -ne 0 ] || { echo "::error::live config was not refused"; exit 1; }
           grep -q "REFUSED: dry_run must be exactly true" "$RUNNER_TEMP/refused.log"
           ! grep -q "Starting freqtrade" "$RUNNER_TEMP/refused.log"
+      - name: M18 entry paths in the pinned Freqtrade match ADR-009
+        shell: bash  # -eo pipefail, so a mismatch is not hidden by tee
+        run: |
+          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T \
+            -v "$PWD/spikes:/spikes:ro" --entrypoint python freqtrade /spikes/m18/trace_entry_paths.py \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Stop stack
         if: always()
         run: docker compose -f infra/compose/compose.yaml down -v

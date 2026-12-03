@@ -4,6 +4,7 @@
   "dry_run_wallet": 1000,
   "trading_mode": "spot",
   "force_entry_enable": false,
+  "position_adjustment_enable": false,
   "max_open_trades": 1,
   "stake_currency": "USDT",
   "stake_amount": "unlimited",

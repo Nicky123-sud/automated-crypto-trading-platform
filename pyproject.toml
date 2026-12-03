@@ -50,7 +50,7 @@ ignore = ["PLR2004"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/tests", "db"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/tests", "spikes", "db"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
