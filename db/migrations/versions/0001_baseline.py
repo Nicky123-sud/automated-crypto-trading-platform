@@ -46,15 +46,19 @@ CREATE TABLE candles (
 );
 SELECT create_hypertable('candles', by_range('open_time', INTERVAL '30 days'));
 
+-- Binance spot depth snapshots carry no event time. exchange_ts is the exchange server's clock
+-- from the HTTP Date header (one-second resolution) and last_update_id is the exchange's book
+-- sequence number, which orders snapshots exactly.
 CREATE TABLE orderbook_snapshots (
-    exchange    TEXT        NOT NULL,
-    symbol      TEXT        NOT NULL,
-    exchange_ts TIMESTAMPTZ NOT NULL,
-    received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    depth       INTEGER     NOT NULL CHECK (depth > 0),
-    bids        JSONB       NOT NULL,
-    asks        JSONB       NOT NULL,
-    PRIMARY KEY (exchange, symbol, exchange_ts)
+    exchange       TEXT        NOT NULL,
+    symbol         TEXT        NOT NULL,
+    exchange_ts    TIMESTAMPTZ NOT NULL,
+    last_update_id BIGINT      NOT NULL,
+    received_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    depth          INTEGER     NOT NULL CHECK (depth > 0),
+    bids           JSONB       NOT NULL,
+    asks           JSONB       NOT NULL,
+    PRIMARY KEY (exchange, symbol, exchange_ts, last_update_id)
 );
 SELECT create_hypertable('orderbook_snapshots', by_range('exchange_ts', INTERVAL '1 day'));
 
