@@ -7,7 +7,7 @@
 | Current phase | Phase 1: Foundation and financial core (authorised, A19), in closeout |
 | READY ticket | CO-3: read-only testnet key-checker run on the owner's machine (#11). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md) |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
-| In review | PR #31 (A23, A24); PR #33 (contains PR #28); PR #26 (S1-09, evidence pending) |
+| In review | PR #34 (CO-7, CodeQL #29; O20); PR #26 (S1-09, evidence pending). PR #31 and PR #33 merged 3 Dec |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-2 (merges); O19, O20 |
 | Blocked on time | CO-5: recorder run 47004145959, segment 1 of 5 succeeded at 05:23 UTC; ends at about 01:30 UTC on 4 Dec |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 |
@@ -17,6 +17,17 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-03 CO-7: CodeQL clear-text-logging alerts, fix-forward (issue #29)
+- **Objective:** Resolve the two `py/clear-text-logging-sensitive-data` alerts by changing the code so the scanner no longer infers taint, with printed output unchanged (option 2, recommended; the owner decides O20).
+- **Implementation completed:** `engine/keycheck/__main__.py` prints a fixed literal `_MISSING_ENV_MESSAGE` instead of an f-string built from `_SECRET_VAR`. In `.github/scripts/governance_check.py`, `SECRET_PATTERNS` was renamed `LEAK_DETECTORS`. No behaviour change.
+- **Files:** engine/keycheck/__main__.py, .github/scripts/governance_check.py, engine/tests/test_keycheck_cli.py, engine/tests/test_governance_check.py, docs/progress-register.md
+- **Tests executed:** New tests: exact missing-variable message; no value echoed; governance check reports only label and path for a planted fake key (built at run time) and passes on a clean repository. `uv run pytest -q`: 1170 passed, 2 skipped. ruff, format, mypy, bandit (CI command), pre-commit and governance check all clean.
+- **Results:** Pass locally (VERIFIED). Alert closure: NOT VERIFIED until CodeQL analyses `main` after the merge; this token cannot read the alerts API (HTTP 403).
+- **Security findings:** None new. No suppression was added. Bandit B105 still flags the detector regexes by their key names, and the existing `nosec B105` remains, with its reason.
+- **Known limitations:** If CodeQL still flags the governance-check label after the merge, option 1 (dismiss with the written reason in #29) is the remaining path. That is the owner's decision.
+- **Outstanding dependencies:** Owner decision O20 and merge; the owner confirms the alerts closed.
+- **Next recommended task:** CO-3 (READY, owner's machine).
 
 ## 2026-12-03 S1-13 Project execution system (issue #32)
 - **Objective:** Install the repository-resident execution system from the owner's master instructions: baseline audit, reconciled register and decision queue, execution protocol, backlog with one READY ticket, closeout tickets, traceability, financial safety spec, runbook, environment policy and definition of done. No feature work.
