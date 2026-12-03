@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-07 Metrics library (issue #8)
+- **Objective:** One metrics library used identically by backtest, paper, live and dashboard.
+- **Implementation completed:** `tradecore.metrics.compute_metrics`: net P&L after fees, total fees, trade count, win rate (reported only with the rest), profit factor, expectancy, max drawdown and its duration, CAGR, Sharpe, Sortino, Calmar, exposure, turnover. Undefined values return None, never infinity. Conventions documented in the module.
+- **Files:** libs/tradecore/src/tradecore/metrics.py, libs/tradecore/tests/test_metrics.py
+- **Tests executed:** Known-answer tests on a hand-worked reference series (equity 100, 110, 99, 108.9; trades +30, -10, +20, -5), annualisation, no trades, all wins, all losses, flat curve, invalid inputs.
+- **Results:** All pass; tradecore coverage above 95%. Two expected values were first written from rounded hand arithmetic (Calmar 0.288280, annualised Sharpe 5.515130); the exact values are 0.288276 and 5.5151307, and the tests now use the exact values with the working shown.
+- **Security findings:** None.
+- **Known limitations:** Deflated Sharpe ratio is Sprint 3 (FR-17). Regime and per-pair splits come with the backtester.
+- **Outstanding dependencies:** None.
+- **Next recommended task:** S1-04 local stack.
+
 ## 2026-12-03 S1-06 Money core and position sizing (issue #7)
 - **Objective:** Decimal-only money types, exchange rounding and stop-distance sizing that read the approved 0.5% from config.
 - **Implementation completed:** `tradecore.money` (to_decimal refuses float, bool, NaN, infinity; tick, step and minimum-notional rules; quantities always round down), `tradecore.config` (loads `config/risk.toml`; refuses values above the approved ceilings 0.5% / 10% / 2%, floats, unknown keys), `tradecore.sizing` (size = equity x risk / per-unit loss including fees; capped at what equity can buy; rejects below exchange minimum), `tradecore.nofloat` AST check in pre-commit and CI.
