@@ -44,14 +44,15 @@ owner approval required for live config changes; independent security review req
 - Workflow per task: read specs -> inspect code -> plan -> small increments -> tests -> lint/types ->
   security scans -> docs -> report.
 
-## Public repository (owner decision, 2 Dec 2026)
-This repository is PUBLIC. Everything committed, including history, is readable by anyone and may be copied.
+## Repository visibility (decision A22, 3 Dec 2026)
+The repository is PRIVATE again, but it was public from 2 to 3 Dec 2026 and its history may already be copied.
+Keep the public-repository hygiene rules below, so it can be made public again safely.
 - Never commit tuned strategy parameters, trained models, backtest results with real balances, account identifiers, IP addresses, hostnames or personal data.
 - Never use `pull_request_target`, and never expose Actions secrets to workflows triggered by forks.
 - Exchange keys never go into GitHub Actions secrets; AWS access later uses OIDC only.
 
-## GitHub workflow (`main` protected by the active "Protect main" ruleset, decision A12)
-- Never commit or push directly to `main`. Work only on a branch named `<type>/<issue-number>-<slug>`.
+## GitHub workflow (decision A22: GitHub Free does not enforce the "Protect main" ruleset on a private repository, so these rules are enforced by process only)
+- Never commit, push or force-push directly to `main`, even though GitHub will not stop it. Work only on a branch named `<type>/<issue-number>-<slug>`.
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
 - Merging (decision A21, supersedes A20): the owner keeps final merge authority for every PR, on all branches and in all phases.
