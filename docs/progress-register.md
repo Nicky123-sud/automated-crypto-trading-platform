@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-10 Exchange key permission checker (issue #11), testnet step outstanding
+- **Objective:** Refuse any exchange key that can do more than read and trade spot; fail closed when permissions cannot be read.
+- **Implementation completed:** `tradecore.keycheck`: `check_key` accepts only read plus spot trade; refuses withdrawal, internal or universal transfer, margin, futures, options and portfolio margin; any missing or non-boolean field is refused; production keys must also be IP-restricted. Adapters for Binance `/sapi/v1/account/apiRestrictions` (production shape) and `/api/v3/account` (spot testnet). `python -m engine.keycheck` checks a spot testnet key read from the environment; the host is fixed to the testnet and only the verdict is printed.
+- **Files:** libs/tradecore/src/tradecore/keycheck.py, libs/tradecore/tests/test_keycheck.py, engine/keycheck/, engine/tests/test_keycheck_cli.py, pyproject.toml
+- **Tests executed:** All 1,024 combinations of the ten permission flags, plus unknown and malformed values; runner tests with mocked HTTP (signature, testnet host, key never printed, network errors fail closed).
+- **Results:** All pass locally; CI on this PR.
+- **Security findings:** None. No key exists in the repository, CI or logs.
+- **Known limitations:** The spot testnet cannot report transfer, futures, options or IP restriction, so the testnet check treats those as unknown by design; production keys go through the full `apiRestrictions` check, which is not run until a live phase is approved.
+- **Outstanding dependencies:** Acceptance criterion "Testnet run passes" needs the owner to create a spot testnet key (read and spot trade only) and run `python -m engine.keycheck` on their own machine. Exchange keys never go into Actions secrets, so this cannot run in CI. Issue #11 stays open until then.
+- **Next recommended task:** S1-08 candle downloader.
+
 ## 2026-12-03 S1-05 Database schema and migrations (issue #6)
 - **Objective:** Versioned schema for market data, audit, risk events, capital ledger and the persistent halt, created only through migrations.
 - **Implementation completed:** Alembic (`db/alembic.ini`, `db/migrations/`), one transaction per migration, URL from `DATABASE_URL` only. Baseline `0001`: TimescaleDB extension; hypertables `candles`, `orderbook_snapshots` (with the exchange `last_update_id`) and `public_trades`; append-only `audit_log`, `risk_events` and `capital_ledger` (money columns `NUMERIC`; the application role `trading_app` gets INSERT and SELECT only); singleton `halt_state`, seeded halted, with a trigger that stops `trading_app` from clearing a halt.
