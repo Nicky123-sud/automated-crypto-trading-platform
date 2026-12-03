@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-05 Database schema and migrations (issue #6)
+- **Objective:** Versioned schema for market data, audit, risk events, capital ledger and the persistent halt, created only through migrations.
+- **Implementation completed:** Alembic (`db/alembic.ini`, `db/migrations/`), one transaction per migration, URL from `DATABASE_URL` only. Baseline `0001`: TimescaleDB extension; hypertables `candles`, `orderbook_snapshots` (with the exchange `last_update_id`) and `public_trades`; append-only `audit_log`, `risk_events` and `capital_ledger` (money columns `NUMERIC`; the application role `trading_app` gets INSERT and SELECT only); singleton `halt_state`, seeded halted, with a trigger that stops `trading_app` from clearing a halt.
+- **Files:** db/alembic.ini, db/migrations/{env.py,script.py.mako,versions/0001_baseline.py}, db/tests/{conftest.py,test_migrations.py}, .github/workflows/ci.yml (database job; stack job halt-restart step), pyproject.toml
+- **Tests executed:** CI `database` job against the pinned TimescaleDB image: upgrade, downgrade, upgrade round trip; hypertables exist; UPDATE and DELETE on audit, risk and ledger tables are denied to `trading_app`; `trading_app` cannot clear the halt; NUMERIC values round-trip exactly; duplicate candles are rejected. CI `stack` job: halt state survives a database restart.
+- **Results:** Database tests skip locally (no TimescaleDB in this session) and are forced on in CI with `REQUIRE_DB=1`; evidence is the CI run on this PR.
+- **Security findings:** None. CI database credentials are throwaway values for a service container that exists only for the job.
+- **Known limitations:** Only the owner role can clear a halt; the owner-only clear procedure and its audit entry come with the Sprint 4 risk service. Retention and compression policies are deferred until data volumes are known.
+- **Outstanding dependencies:** None.
+- **Next recommended task:** S1-10 key permission checker.
+
 ## 2026-12-03 S1-04 Local stack, dry-run only (issue #5)
 - **Objective:** One command brings up Postgres with TimescaleDB, Redis and pinned Freqtrade; the stack refuses to start in live mode.
 - **Implementation completed:** `infra/compose/compose.yaml` (TimescaleDB 2.32.2-pg16, Redis 8.12.0, Freqtrade 2026.11, each pinned by digest; ports bound to 127.0.0.1; secrets from a gitignored `.env`). `engine/guard/validate_config.py` runs before the bot and refuses non-dry-run, force-entry, non-spot, margin, credentials in config, and pairs outside BTC/USDT and ETH/USDT. `--dry-run` is also forced on the command line. Placeholder `NoSignalStrategy` never trades.
