@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-06 Money core and position sizing (issue #7)
+- **Objective:** Decimal-only money types, exchange rounding and stop-distance sizing that read the approved 0.5% from config.
+- **Implementation completed:** `tradecore.money` (to_decimal refuses float, bool, NaN, infinity; tick, step and minimum-notional rules; quantities always round down), `tradecore.config` (loads `config/risk.toml`; refuses values above the approved ceilings 0.5% / 10% / 2%, floats, unknown keys), `tradecore.sizing` (size = equity x risk / per-unit loss including fees; capped at what equity can buy; rejects below exchange minimum), `tradecore.nofloat` AST check in pre-commit and CI.
+- **Files:** config/risk.toml, libs/tradecore/src/tradecore/{money,config,sizing,nofloat}.py, libs/tradecore/tests/test_{money,config,sizing,nofloat}.py, .pre-commit-config.yaml, .github/workflows/ci.yml
+- **Tests executed:** `uv run pytest --cov` (unit, known-answer and Hypothesis property tests: risk at stop never exceeds budget, quantity is a step multiple, notional plus fees never exceeds equity); ruff; mypy strict; no-float check.
+- **Results:** All pass. tradecore coverage above 95% (see CI). Known answer: 10,000 USDT equity, entry 60,000, stop 58,800 -> 0.04166 BTC, 49.992 USDT at risk.
+- **Security findings:** None.
+- **Known limitations:** Long entries only (spot). Exposure caps, daily-loss and floor checks belong to the Sprint 4 risk service. The ceilings in `tradecore.config` restate the approved limits as a fail-closed guard; raising them needs an ADR and owner approval.
+- **Outstanding dependencies:** None.
+- **Next recommended task:** S1-07 metrics.
+
 ## 2026-12-03 S1-03 CI and security scans (issue #4)
 - **Objective:** Every PR runs lint, types, tests with coverage gates and independent security scanners; a deliberately vulnerable branch fails.
 - **Implementation completed:** `.github/workflows/ci.yml` with `quality`, `security` and the required `governance-checks` job, which fails unless both succeed. gitleaks, Bandit, pip-audit (locked deps), Semgrep (`p/python`, `p/secrets`, isolated and pinned). Coverage gate 95% on tradecore.
