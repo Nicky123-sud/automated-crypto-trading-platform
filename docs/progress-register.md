@@ -5,12 +5,12 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 ## 2026-12-03 S1-11 Spikes M18 and M19 (issue #12), M19 testnet probe outstanding
 - **Objective:** Show with evidence whether every Freqtrade entry path reaches the risk callback (M18), and how exchange-side stops work on the Binance spot testnet (M19).
 - **Implementation completed:** ADR-009 and ADR-010. `spikes/m18/trace_entry_paths.py` traces Freqtrade's source with `ast` and runs in CI inside the pinned image. Three entry paths skip `confirm_trade_entry` (position adjustment, force entry on an open trade, entry order replacement), and a callback exception lets the trade through (default True). Each has a mitigation; the guard now refuses `position_adjustment_enable` unless it is exactly false. `spikes/m19/stop_orders.py` has a public `info` mode and a testnet `probe` mode.
-- **Files:** docs/adr/ADR-009-freqtrade-entry-paths.md, docs/adr/ADR-010-testnet-stop-orders.md, docs/adr/README.md, spikes/m18/, spikes/m19/, engine/guard/validate_config.py, engine/config/config.dry-run.json, engine/tests/test_guard.py, .github/workflows/ci.yml (M18 step), .github/workflows/evidence-spikes.yml, pyproject.toml (mypy now also covers engine/keycheck and spikes)
+- **Files:** docs/adr/ADR-009-freqtrade-entry-paths.md, docs/adr/ADR-010-testnet-stop-orders.md, docs/adr/README.md, spikes/m18/, spikes/m19/, engine/guard/validate_config.py, engine/config/config.dry-run.json, engine/tests/test_guard.py, .github/workflows/ci.yml (M18 step), pyproject.toml (mypy now also covers engine/keycheck and spikes)
 - **Tests executed:** M18 trace against Freqtrade 2026.11 (wheel from PyPI, SHA-256 checked) locally: matches ADR-009. Guard tests for the new rule. Full suite, ruff, mypy strict.
 - **Results:** Trace matches; 1,177 tests pass locally. CI runs the trace in the pinned image on this PR.
 - **Security findings:** Freqtrade fails open when `confirm_trade_entry` raises. Recorded in ADR-009 with a mitigation for Sprint 4; no strategy exists yet, so nothing is exposed today.
 - **Known limitations:** Two mitigations (fail-closed callback, no order-price overrides) are Sprint 4 strategy-base work. M19 behaviour on the testnet is not yet evidenced.
-- **Outstanding dependencies:** M19 probe needs the owner's spot testnet key, run on the owner's machine. Issue #12 stays open until then.
+- **Outstanding dependencies:** Both M19 commands must run on the owner's machine: Binance's spot testnet answers HTTP 451 to GitHub-hosted runners (evidence run 47005494689), and `probe` needs the owner's testnet key. Issue #12 stays open until then.
 - **Next recommended task:** S1-01 close-out.
 
 ## 2026-12-03 S1-12 Terraform skeleton (issue #13)
