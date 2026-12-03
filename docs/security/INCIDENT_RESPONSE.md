@@ -15,7 +15,7 @@ Applies now to the repository and the local and test environments. It extends to
 ### 2.1 Secret committed or pushed (applies now)
 1. **Revoke** the secret at its source (exchange, AWS, Telegram, GitHub) before anything else.
 2. If it is an exchange key: check the exchange order and withdrawal history; halt the system.
-3. Remove it from the branch through a PR. History cleaning is optional, because the repo was public from 2 to 3 Dec 2026 (and may be again), so any pushed secret must be assumed copied.
+3. Remove it from the branch through a PR. History cleaning is optional, because the repo is public and the secret must be assumed copied.
 4. Write an incident note in the progress register: what, when, the blast radius, the fix, and how detection failed.
 
 ### 2.2 Suspected exchange key compromise (testnet now; production in Phase 8)

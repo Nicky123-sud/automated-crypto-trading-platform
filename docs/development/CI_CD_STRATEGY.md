@@ -15,7 +15,7 @@ Triggered on pull requests and pushes to `main`.
 Other workflows:
 - `evidence-candles` (on `main`) produces S1-08 evidence.
 - `evidence-recorder` and `evidence-spikes` run from evidence branches for S1-09 and S1-11.
-- CodeQL default setup was enabled on 3 Dec 2026 while the repository was public; it is unavailable while the repository is private on GitHub Free (A24).
+- CodeQL default setup is managed by GitHub (enabled 3 Dec 2026).
 
 ## 2. CI rules
 - Actions and hooks are SHA-pinned; images are pinned by digest; `permissions: contents: read` unless a job needs more.

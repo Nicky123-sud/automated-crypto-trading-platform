@@ -79,7 +79,7 @@ The owner chose to keep the approved phase structure and map the directive onto 
 - One issue and one PR at a time; branch `<type>/<issue>-<slug>`; template complete; CI green before merge.
 - The owner merges every PR, in every phase (A23). Claude reviews, tests and recommends approval.
 - Every new tool goes in [docs/tooling-inventory.md](../tooling-inventory.md) with owner approval.
-- Results, tuned parameters, trained models and real balances never go into this repository (it was public, may be again, and its history may be copied).
+- Results, tuned parameters, trained models and real balances never go into this public repository.
 - At the end of each phase: write a phase completion report in `docs/reports/`, then stop and wait for approval.
 
 ## 6. Issue specifications

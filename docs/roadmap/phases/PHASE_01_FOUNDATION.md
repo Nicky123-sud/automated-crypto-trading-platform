@@ -41,8 +41,8 @@ None. There is no HTTP API in Phase 1. Freqtrade's local web API is bound to 127
 
 ## 9. Security requirements
 - gitleaks in pre-commit and CI;
-- Bandit, Semgrep, pip-audit and Checkov in CI;
-- CodeQL, and secret scanning with push protection, were enabled on 3 Dec 2026 but are unavailable while the repository is private on GitHub Free (A24);
+- Bandit, Semgrep, pip-audit and Checkov in CI; CodeQL default setup enabled 3 Dec 2026;
+- secret scanning with push protection, and Dependabot (enabled 3 Dec 2026; owner to re-confirm after the private interval, A24);
 - the key checker refuses withdrawal, transfer, margin, futures and options permissions;
 - no exchange key in CI secrets.
 
@@ -92,6 +92,5 @@ All 13 issues closed with evidence; completion report written; owner approves Ph
 ## 18. Risks and unresolved decisions
 - The testnet is geo-blocked for CI (HTTP 451). Every testnet step depends on the owner's machine.
 - The owner merges every PR (A23), but the owner is not an independent reviewer of Claude's code. The external review (O7) is required before real capital.
-- `main` protection is process-only while the repository is private on GitHub Free (A24 residual risk).
 - O14 (machine user), O15 (personal data) and O16 (licence) are Open; O16 must be decided before strategy code is committed.
 - Velocity is unmeasured. Re-baseline the roadmap at phase exit.

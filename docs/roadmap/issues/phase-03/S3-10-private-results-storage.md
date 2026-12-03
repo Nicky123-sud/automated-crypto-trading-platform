@@ -13,7 +13,7 @@
 Give backtest results, tuned parameters and (later) trained models a private, versioned, integrity-checked home outside the public Git repository.
 
 ## Business justification
-The repo was public (A11) and may be again (A24); treat everything committed as public. Committing tuned parameters or results would publish the strategy edge and, later, balances.
+The repo is public (A11). Committing tuned parameters or results would publish the strategy edge and, later, balances.
 
 ## Technical requirements
 - The owner chooses one option:

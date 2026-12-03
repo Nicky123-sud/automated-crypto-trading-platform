@@ -18,7 +18,7 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 ## 2. Adversaries
 - Remote attacker on the internet (dashboard, API, phishing the owner).
 - A malicious dependency, or a compromised GitHub Action (supply chain).
-- Outside contributors via fork PRs, if the repository is made public again.
+- Outside contributors to the public repository (fork PRs).
 - A bug in our own or AI-written code. Treated as an adversary, because the owner merges but is not an independent reviewer (A23).
 - An attacker who has taken over one of the owner's credentials.
 
@@ -51,7 +51,6 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 
 ## 4. Accepted residual risks (owner-visible)
 - No independent human reviews money code before merge; the owner merges (A23). External review is mandatory before real capital (A7, O7).
-- GitHub does not enforce `main` protection, CodeQL or push protection while the repository is private on Free (A24).
 - The floor is a trigger, not a guaranteed maximum loss (ADR-007).
 - Strategy code shares a process with the trade key (ADR-003); mitigated, not eliminated.
 - Personal exposure from a public repo (O15, Open).
