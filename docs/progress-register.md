@@ -2,20 +2,55 @@
 
 ## Status (update with every entry)
 
-| Item | State (3 Dec 2026) |
+| Item | State (3 Dec 2026, 06:00 UTC; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
-| Current phase | Phase 1: Foundation and financial core (authorised, A19) |
-| Current issue | #27 S1-13 knowledge base (PR open) |
+| Current phase | Phase 1: Foundation and financial core (authorised, A19), in closeout |
+| READY ticket | CO-3: read-only testnet key-checker run on the owner's machine (#11). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md) |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
-| Pending | S1-09 #10 (PR #26 green; 24 h evidence run 47004145959 in progress) |
-| Blocked on the owner | S1-01 #2 (settings evidence, rejected direct push); S1-10 #11 and S1-11 #12 (testnet runs on the owner's machine) |
-| Tests | Local 3 Dec 2026: 1,166 passed, 2 skipped (database tests run in CI); CI green on the latest PRs |
-| Open PRs | #26 (S1-09, draft); the #27 PR |
-| Security findings open | #29: CodeQL's first run raised 2 `py/clear-text-logging-sensitive-data` alerts (keycheck CLI, governance check). Assessed as false positives (only variable or pattern *names* are printed); left open for the owner's decision. Repo settings fixed 3 Dec 2026 (secret scanning, push protection, Dependabot, private reporting and CodeQL were disabled; now enabled) |
-| Repository protection | **Not enforced: the repo is private on GitHub Free (found 3 Dec 2026).** The ruleset exists but GitHub does not apply it; secret scanning, push protection and CodeQL are unavailable. Owner to confirm |
-| Owner decisions outstanding | A22 merge policy (and notes I1–I4); repository visibility; Phase 2 approval; O7, O14, O15, O16; C6 (capped DCA); later items in the roadmap, section 4 |
+| In review | PR #31 (A23, A24); the issue #32 PR (contains PR #28); PR #26 (S1-09, evidence pending) |
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-2 (merges); O19, O20 |
+| Blocked on time | CO-5: recorder run 47004145959, segment 1 of 5 succeeded at 05:23 UTC; ends at about 01:30 UTC on 4 Dec |
+| Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 |
+| Tests | `main` at `ea723b6`: 1,166 passed, 2 skipped (database suites run in CI); ruff, format and mypy clean; governance check 0 problems (05:34 UTC) |
+| Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
+| Security findings open | #29 (2 CodeQL alerts assessed as false positives; O20). CodeQL and secret-scanning state not readable by Claude's token: owner to confirm |
+| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-03 S1-13 Project execution system (issue #32)
+- **Objective:** Install the repository-resident execution system from the owner's master instructions: baseline audit, reconciled register and decision queue, execution protocol, backlog with one READY ticket, closeout tickets, traceability, financial safety spec, runbook, environment policy and definition of done. No feature work.
+- **Implementation completed:**
+  - New documents:
+    - docs/reports/BASELINE_AUDIT_2026-12-03.md;
+    - docs/EXECUTION_PROTOCOL.md;
+    - docs/roadmap/BACKLOG.md;
+    - docs/roadmap/TRACEABILITY_MATRIX.md;
+    - docs/architecture/FINANCIAL_SAFETY_SPEC.md;
+    - docs/operations/RUNBOOK.md;
+    - docs/quality/DEFINITION_OF_DONE.md;
+    - docs/sprint-1/closeout/ (CO-1 to CO-9);
+    - TD-01.
+  - Updated:
+    - decision register: O17 to O20, C6, numbering note and owner decision queue;
+    - roadmap: status, gates and approval checkpoints, with G4 pending (O17);
+    - ACCEPTANCE_CRITERIA.md: G4 marked pending (O17); the definition of done moved to docs/quality/;
+    - ADR index;
+    - SECRETS_MANAGEMENT.md: environment separation;
+    - CLAUDE.md: session start, READY-only rule and claim labels;
+    - the docs index and its requested-path map;
+    - every Phase 2 to 9 specification, with a State row.
+  - Contains PR #28 and PR #31.
+- **Files:** As listed above.
+- **Tests executed:** `governance_check.py` (link check included) locally; CI on the PR. Baseline: see the audit, section 3.
+- **Results:** Pass locally.
+- **Security findings:** None new. The audit lists the unverifiable security settings.
+- **Known limitations:**
+  - Phase 2 to 9 tickets stay in the 16-field SPEC form until their phase is approved (the refinement rule).
+  - Code paths in the traceability matrix exist only for Phase 1.
+  - CodeQL and secret-scanning state were not verified.
+- **Outstanding dependencies:** Owner merges PR #31, then this PR (closing PR #28 as superseded); the owner decision queue.
+- **Next recommended task:** CO-3 (READY).
 
 ## 2026-12-03 Governance: owner merge authority and repository visibility (issue #30)
 - **Objective:** Record the owner's rule that only the owner merges pull requests (A23, supersedes A20), and the repository visibility after the private interval on 3 Dec (A24).

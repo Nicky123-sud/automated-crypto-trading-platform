@@ -4,6 +4,7 @@
 |---|---|
 | ID | S4-10 |
 | Phase | 4: Risk and execution |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | S4-01, S4-02; owner's testnet trade key (read plus spot trade), held outside Git and CI; **explicit owner authorisation for the order-generating testnet runs (A21)** |

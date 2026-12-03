@@ -4,6 +4,7 @@
 |---|---|
 | ID | S4-11 |
 | Phase | 4: Risk and execution |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | S1-11 M19 probe completed by the owner (ADR-010 evidenced); S4-10; **explicit owner authorisation for the order-generating testnet runs (A21)** |

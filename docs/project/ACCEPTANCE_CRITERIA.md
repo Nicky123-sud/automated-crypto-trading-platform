@@ -2,20 +2,9 @@
 
 Status: gate thresholds G1 and G2 are taken from the SDLC document section 7.3 as amended by the blueprint (A1). G3 tolerances are **Open** (O11). Nothing on this page authorises the next phase; every phase needs the owner's separate written approval.
 
-## 1. Definition of done (every issue)
+## 1. Definition of done
 
-An issue is done only when all of these hold. Generated code is not evidence.
-
-1. Every acceptance criterion in the issue specification is met, and the evidence is linked: CI run, test output, log or screenshot.
-2. Tests were added for the new behaviour and ran. The result is quoted from the output, not summarised from memory.
-3. `quality`, `security`, `database`, `stack`, `terraform` and `governance-checks` are green on the PR. Nothing was skipped, suppressed or deleted to get there.
-4. Coverage gates hold: `libs/tradecore` ≥ 95%; risk-engine code ≥ 80%, with a 95% target on financial calculations.
-5. Money and quantities use `Decimal`; the no-float check passes.
-6. No secret, `.env`, key or live configuration is committed; `dry_run` stays true.
-7. Documentation is updated where behaviour or architecture changed. An ADR is written for any architectural decision.
-8. A `docs/progress-register.md` entry is added in the CLAUDE.md report format.
-9. The PR uses the template with every section filled in. Any conflict between documents is named.
-10. Anything not done is listed under "Known limitations". The issue stays open if an acceptance criterion is unmet.
+Moved to [quality/DEFINITION_OF_DONE.md](../quality/DEFINITION_OF_DONE.md) (ticket, phase and release levels).
 
 ## 2. Phase exit criteria
 
@@ -29,7 +18,7 @@ An issue is done only when all of these hold. Generated code is not evidence.
 | 6 Paper and monitoring | Paper bot runs 24/7 in the cloud in dry-run; alerts arrive within 60 s; emergency stop survives restart and redeploy; watchdog drills pass; restore drill passes | Owner approves Phase 7 |
 | 7 System validation | Gate G3 readiness report: 4+ weeks of paper results within O11 tolerances, zero unhandled errors, external review (O7) and pen test (O8) complete with criticals fixed | Owner decides on G3 |
 | 8 Small live | Separate owner decision. Requires A7 (security verification, legal opinion, watchdog testing, pen test), O3 capital and O9 tax | Owner only |
-| 9 Controlled operation | Separate owner decision after G4 | Owner only |
+| 9 Controlled operation | Separate owner decision after Phase 8 (and G4 if kept, O17) | Owner only |
 
 ## 3. Strategy gates (SDLC document section 7.3, amended)
 
@@ -38,7 +27,7 @@ An issue is done only when all of these hold. Generated code is not evidence.
 | G1 Backtest → walk-forward | At least 3 years of data, including the 2022 bear market and a sideways period. Profit factor > 1.2 after fees, spread and slippage (ADR-005 model). Still profitable with costs doubled. Maximum drawdown below the approved 10%. 100+ trades. Full metric set reported; win rate never shown alone. | Developer, recorded; owner sees the report |
 | G2 Walk-forward → paper | At least 5 rolling in-sample/out-of-sample windows. Profitable in most out-of-sample windows. Stable parameters. Deflated Sharpe ratio reported. Monte Carlo worst-case drawdown within the limit. | Developer, recorded; owner sees the report |
 | G3 Paper → small live | 4+ weeks of paper trading. Results within the O11 tolerance of backtest (proposal: net return within 30%, slippage within 2× the model). Zero unhandled errors. Kill-switch and watchdog drills passed. External review and pen test complete. Legal opinion received. | **Owner signs** |
-| G4 Small live → scale | 4+ weeks live with small capital; slippage and fees as modelled; limits behaved as designed | **Owner signs** |
+| G4 Small live → scale (**pending owner decision O17**: keep as the Phase 8 to 9 gate, or fold into Phase 9 acceptance) | 4+ weeks live with small capital; slippage and fees as modelled; limits behaved as designed | **Owner signs** |
 
 Passing a gate lowers risk; it does not guarantee future profit. Paper-trading success is never permission for live trading.
 

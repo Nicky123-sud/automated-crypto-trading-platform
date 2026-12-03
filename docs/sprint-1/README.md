@@ -33,3 +33,7 @@ gh issue create --title "[S1-10] Exchange key permission checker" --body-file do
 gh issue create --title "[S1-11] Spikes: Freqtrade entry paths (M18) and testnet stop orders (M19)" --body-file docs/sprint-1/issues/S1-11-spikes.md --label "priority:high,type:research,area:trading" --milestone "Phase 1: Foundation and financial core"
 gh issue create --title "[S1-12] Terraform skeleton for platform and watchdog accounts" --body-file docs/sprint-1/issues/S1-12-terraform-skeleton.md --label "priority:medium,type:feature,area:infrastructure" --milestone "Phase 1: Foundation and financial core"
 ```
+
+
+## Closeout
+The remaining Phase 1 work is defined as tickets CO-1 to CO-9 in [closeout/](closeout/README.md). Their states are in [BACKLOG.md](../roadmap/BACKLOG.md).

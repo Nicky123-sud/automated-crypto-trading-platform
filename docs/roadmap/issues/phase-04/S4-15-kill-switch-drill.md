@@ -4,6 +4,7 @@
 |---|---|
 | ID | S4-15 |
 | Phase | 4: Risk and execution |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:testing`, `area:risk` |
 | Depends on | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** |

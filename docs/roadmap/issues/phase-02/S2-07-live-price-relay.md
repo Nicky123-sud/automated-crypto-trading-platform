@@ -4,6 +4,7 @@
 |---|---|
 | ID | S2-07 |
 | Phase | 2: Backend and owner dashboard |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:high`, `type:feature`, `area:trading`, `area:backend` |
 | Depends on | S2-01; S1-09 recorder patterns |

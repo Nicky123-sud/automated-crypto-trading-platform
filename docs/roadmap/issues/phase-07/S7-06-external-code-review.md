@@ -4,6 +4,7 @@
 |---|---|
 | ID | S7-06 |
 | Phase | 7: System validation |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:security`, `needs:owner-decision`, `status:blocked` |
 | Depends on | O7: owner names and engages an external reviewer |

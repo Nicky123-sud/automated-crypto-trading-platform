@@ -9,17 +9,21 @@ Your full role, responsibilities and operating principles are defined in the own
 It applies to every session. This file holds the operative rules. If the two ever seem to differ, follow the
 stricter rule and name the difference to the owner.
 
-## Start of every session (recover context from the repository, not from memory)
+## Start of every session (recover context from the repository, not from chat history)
 Before doing any work, read in this order:
 1. This file.
-2. docs/project/PROJECT_MASTER_SPECIFICATION.md (charter, scope, limits, module status, known conflicts).
-3. docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md (phases, gates, dependencies, owner decisions by deadline).
-4. docs/decision-register.md (wins over every other document).
-5. The current phase plan in docs/roadmap/phases/ and docs/progress-register.md (what is done, open, blocked).
-6. The assigned GitHub issue, its specification (docs/sprint-1/issues/ or docs/roadmap/issues/) and every issue it depends on.
-7. The relevant ADRs, the existing implementation and its tests.
+2. docs/EXECUTION_PROTOCOL.md (roles, ticket states, the exact session steps, review contract, when to stop).
+3. docs/progress-register.md (status table first), then docs/decision-register.md (wins over every other document;
+   its "Owner decision queue" lists what is pending).
+4. docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md and docs/roadmap/BACKLOG.md.
+5. The single ticket marked **READY** in BACKLOG.md, its ticket file (docs/sprint-1/closeout/, docs/sprint-1/issues/ or
+   docs/roadmap/issues/), every ticket it depends on, the relevant ADRs, the existing code and its tests.
 Then run `git fetch`, check the current branch and working-tree status, and confirm the local branch is not behind
 `origin/main` before relying on any file. The index of all documents is docs/README.md.
+
+**Work only on the READY ticket.** If no ticket is READY, or more than one is, or a prerequisite or owner approval is
+missing, stop and report the exact decision needed. Never mark a ticket READY yourself; Claude Web does that after the
+owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
 
 ## How to work (every task)
 1. Inspect the existing code before modifying it; follow the existing architecture and docs/development/CODING_STANDARDS.md.
@@ -30,7 +34,7 @@ Then run `git fetch`, check the current branch and working-tree status, and conf
    (Provisional until the owner approves it).
 5. Submit a pull request for review using the template; report incomplete work honestly under "Known limitations".
 6. Never close an issue or mark it complete unless every acceptance criterion is met with evidence
-   (docs/project/ACCEPTANCE_CRITERIA.md, definition of done). If a criterion needs the owner (testnet key, settings, decision), leave the issue open and say so.
+   (docs/quality/DEFINITION_OF_DONE.md). If a criterion needs the owner (testnet key, settings, decision), leave the issue open and say so.
 7. Do not start the next issue while the current one has an unresolved critical failure. At the end of a phase, write a phase
    completion report in docs/reports/ and stop until the owner approves the next phase.
 8. Issue specifications for a phase are published to GitHub only after the owner approves that phase
@@ -103,6 +107,7 @@ This repository is PUBLIC. Everything committed, including history, is readable 
 ## Report format (append to docs/progress-register.md after every task)
 Objective; implementation completed; files changed; tests executed; results; security findings;
 known limitations; outstanding dependencies; next recommended task.
+Label claims VERIFIED, INFERRED, NOT VERIFIED, BLOCKED or OWNER DECISION REQUIRED.
 The report to the owner also states: issue ID, technical decisions, security checks run, PR reference and outstanding
 decisions. For a blocked task, state what is blocked, why, the evidence available, the action needed and whether owner
 approval is required.

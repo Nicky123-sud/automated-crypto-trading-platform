@@ -45,6 +45,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S3-09](phase-03/S3-09-config-approval.md) | Owner-approved strategy configuration with 24-hour delay | critical |
 | [S3-10](phase-03/S3-10-private-results-storage.md) | Private storage for results and parameters | high |
 | [S3-11](phase-03/S3-11-backtest-ui-gate-report.md) | Backtest pages and G1/G2 gate report | medium |
+| [TD-01](phase-03/TD-01-downloader-cli-tests.md) | Unit tests for the candle downloader CLI and store (debt from the baseline audit) | medium |
 
 ## Phase 4: Risk and execution (15)
 | ID | Title | Priority |
@@ -119,4 +120,6 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S9-02](phase-09/S9-02-scheduled-retraining.md) | Scheduled retraining under the promotion policy | medium |
 | [S9-03](phase-09/S9-03-maintenance-handover.md) | Maintenance plan and handover | high |
 
-**Total:** 72 specifications for Phases 2–9, plus 13 Phase 1 issues on GitHub.
+**Total:** 73 specifications for Phases 2–9 (72 plus TD-01), 13 Phase 1 issues on GitHub, and 9 Sprint 1 closeout tickets in [docs/sprint-1/closeout/](../../sprint-1/closeout/).
+
+**States** are not kept here. [BACKLOG.md](../BACKLOG.md) is the single list of ticket states, and every spec's State row points to it. The full ticket standard and the refinement rule are in [EXECUTION_PROTOCOL.md](../../EXECUTION_PROTOCOL.md), section 6.

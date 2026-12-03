@@ -2,12 +2,41 @@
 
 Start here. A new session or contributor should read in this order:
 
-1. [CLAUDE.md](../CLAUDE.md): rules, authorisation, never-list; it points to the owner's [Engineering Operating Constitution](governance/CLAUDE_CODE_CONSTITUTION.md) (A21)
-2. [Project master specification](project/PROJECT_MASTER_SPECIFICATION.md): charter, scope, limits, status
-3. [Complete development roadmap](roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md): phases, gates, dependencies
-4. [Decision register](decision-register.md): **wins over every other document**
-5. The current phase plan in [roadmap/phases/](roadmap/phases/), then the assigned issue spec
-6. [Progress register](progress-register.md): what is done, open and blocked
+1. [CLAUDE.md](../CLAUDE.md): rules, authorisation and the never-list. It points to the owner's [Engineering Operating Constitution](governance/CLAUDE_CODE_CONSTITUTION.md) (A21)
+2. [EXECUTION_PROTOCOL.md](EXECUTION_PROTOCOL.md): roles, ticket states, the session steps and the review contract
+3. [Progress register](progress-register.md): what is done, open and blocked
+4. [Decision register](decision-register.md): **wins over every other document**, and includes the owner decision queue
+5. [Complete development roadmap](roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md) and [backlog](roadmap/BACKLOG.md), which holds the single READY ticket
+6. [Project master specification](project/PROJECT_MASTER_SPECIFICATION.md): charter, scope, limits
+7. The READY ticket, its phase plan in [roadmap/phases/](roadmap/phases/), and its ADRs
+
+Latest audit: [reports/BASELINE_AUDIT_2026-12-03.md](reports/BASELINE_AUDIT_2026-12-03.md).
+
+## Map from the master project instructions (3 Dec 2026) to actual files
+
+The master instructions say to adapt to existing conventions rather than create duplicates. The requested paths on the left; the canonical file on the right.
+
+| Requested | Canonical file |
+|---|---|
+| `CLAUDE.md` | [CLAUDE.md](../CLAUDE.md) |
+| `docs/PROJECT_CHARTER.md` | [project/PROJECT_MASTER_SPECIFICATION.md](project/PROJECT_MASTER_SPECIFICATION.md), section 1 |
+| `docs/PRODUCT_REQUIREMENTS.md` | [requirements-mapping.md](requirements-mapping.md) (FR-01..34, NFR-01..10, NEW-1..7, with the source IDs kept) |
+| `docs/architecture/SYSTEM_ARCHITECTURE.md` | [architecture/SYSTEM_ARCHITECTURE.md](architecture/SYSTEM_ARCHITECTURE.md) |
+| `docs/architecture/DATA_MODEL.md` | [architecture/DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md) |
+| `docs/architecture/SECURITY_AND_THREAT_MODEL.md` | [security/THREAT_MODEL.md](security/THREAT_MODEL.md) and [security/SECURITY_CONTROLS.md](security/SECURITY_CONTROLS.md) |
+| `docs/architecture/FINANCIAL_SAFETY_SPEC.md` | [architecture/FINANCIAL_SAFETY_SPEC.md](architecture/FINANCIAL_SAFETY_SPEC.md) (new) |
+| `docs/architecture/ADR_INDEX.md` | [adr/README.md](adr/README.md) (index added) |
+| `docs/roadmap/MASTER_ROADMAP.md` | [roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md](roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md) |
+| `docs/roadmap/TRACEABILITY_MATRIX.md` | [roadmap/TRACEABILITY_MATRIX.md](roadmap/TRACEABILITY_MATRIX.md) (new) |
+| `docs/decisions/DECISION_REGISTER.md` | [decision-register.md](decision-register.md) |
+| `docs/progress/PROGRESS_REGISTER.md` | [progress-register.md](progress-register.md) |
+| `docs/quality/DEFINITION_OF_DONE.md` | [quality/DEFINITION_OF_DONE.md](quality/DEFINITION_OF_DONE.md) (new) |
+| `docs/quality/TEST_STRATEGY.md` | [development/TESTING_STRATEGY.md](development/TESTING_STRATEGY.md) |
+| `docs/operations/RUNBOOK.md` | [operations/RUNBOOK.md](operations/RUNBOOK.md) (new; links the local runbook and incident response) |
+| `docs/security/SECRETS_AND_ENVIRONMENT_POLICY.md` | [security/SECRETS_MANAGEMENT.md](security/SECRETS_MANAGEMENT.md), section 6 added |
+| `docs/EXECUTION_PROTOCOL.md` | [EXECUTION_PROTOCOL.md](EXECUTION_PROTOCOL.md) (new) |
+| `docs/tickets/README.md` and ticket files | [roadmap/BACKLOG.md](roadmap/BACKLOG.md) (states); tickets in [sprint-1/closeout/](sprint-1/closeout/), [sprint-1/issues/](sprint-1/issues/) and [roadmap/issues/](roadmap/issues/) |
+| `docs/reports/BASELINE_AUDIT_<date>.md` | [reports/BASELINE_AUDIT_2026-12-03.md](reports/BASELINE_AUDIT_2026-12-03.md) (new) |
 
 ## Map from the owner's proposed layout (3 Dec 2026 directive) to actual files
 

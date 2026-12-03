@@ -37,3 +37,30 @@ Private research data goes to the store in S3-10.
 ## 5. Rotation
 - Testnet keys: rotate whenever exposed, and at least every 90 days.
 - Production keys (Phase 8+): every 90 days and after any incident, following the key ceremony (S8-02).
+
+## 6. Environment separation (issue #32)
+
+Five environments exist, or are planned. Nothing moves from one to the next without the owner approval named here. Every displayed value is labelled live, testnet, simulated (dry-run) or unavailable.
+
+| Environment | Exists? | Exchange access | Credentials | Orders | Approval to use |
+|---|---|---|---|---|---|
+| **Local development** | Yes | Public data only (`data-api.binance.vision`, `data.binance.vision`, `data-stream.binance.vision`) | `infra/compose/.env` with random local passwords | None. Freqtrade is forced to dry-run by the guard and the `--dry-run` flag | Sprint 1 authorisation (A19) |
+| **CI (GitHub Actions)** | Yes | Public data only. The testnet and `api.binance.com` answer HTTP 451 to runners | Throwaway database password in the workflow (`ci-throwaway`); no exchange keys, ever | None | Same |
+| **Testnet** (owner's machine) | Yes, for read-only checks | `testnet.binance.vision`, hard-coded in `engine/keycheck` and `spikes/m19` | Owner-created testnet HMAC key, set in the local shell only | Read-only by default. **Any order-placing experiment needs the owner's explicit authorisation for that experiment** (O18, S4-10, S4-11, S4-15) | Per experiment |
+| **Paper (cloud dry-run)** | No (Phase 6) | Public data; simulated fills | Secrets Manager in the platform account; OIDC for deploys | Simulated only | Phase 6 approval and spend (P12, S6-01) |
+| **Live (small capital)** | No (Phase 8) | Production trading sub-account | Production trade-only key, created and pasted by the owner in the key ceremony (S8-02); IP-locked (NFR-04) | Real | G3 signed, then Phase 8 approval, O3 capital and the live-start record (S8-03). Never automatic |
+
+### Environment variables (names only; values never committed)
+
+| Variable | Used by | Environment |
+|---|---|---|
+| `DATABASE_URL` | Migrations, database tests, downloader, recorder | Local, CI |
+| `REQUIRE_DB` | Makes database tests fail instead of skip | Local, CI |
+| `POSTGRES_PASSWORD`, `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD`, `FREQTRADE_JWT_SECRET` | Local compose stack (`infra/compose/.env`) | Local |
+| `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | `engine.keycheck`, `spikes/m19 probe` | Testnet, owner's shell only |
+
+### Separation rules
+- A testnet host and a production host never appear in the same configuration. The testnet host is a constant in the code and cannot be overridden by configuration.
+- Production credentials never exist on a development machine, in CI or in any Claude session.
+- `dry_run` stays true in every committed configuration. Live mode needs the S8-03 approval record, which only the owner can merge.
+- A new environment variable that holds a secret is added to this table (by name) in the PR that introduces it.

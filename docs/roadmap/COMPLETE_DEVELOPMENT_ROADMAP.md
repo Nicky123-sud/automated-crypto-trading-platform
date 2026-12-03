@@ -16,7 +16,7 @@ Each phase is one two-week sprint for one part-time owner plus Claude Code. The 
 | 5 | [PHASE_05](phases/PHASE_05_MACHINE_LEARNING.md) | Conditional ML signal filter and regime detector | FR-12..15 | Beats unfiltered strategy out of sample, or dropped | [S5-01..S5-09](issues/phase-05/) |
 | 6 | [PHASE_06](phases/PHASE_06_PAPER_MONITORING.md) | Cloud dry-run deployment, alerts, emergency stop, watchdog, backups; paper trading starts | FR-18, FR-28, FR-29, NEW-1, NFR-01, NFR-04, NFR-07, NFR-09 | Watchdog and restore drills | [S6-01..S6-10](issues/phase-06/) |
 | 7 | [PHASE_07](phases/PHASE_07_SYSTEM_VALIDATION.md) | Paper continues; calibration; chaos and security hardening; external review and pen test; G3 readiness report | FR-30, NEW-2 calibration, NEW-5, A7, A18 | G3 readiness report (owner decides) | [S7-01..S7-08](issues/phase-07/) |
-| 8 | [PHASE_08](phases/PHASE_08_SMALL_LIVE_READINESS.md) | **Separate owner decision.** Preparation for small live capital | A6, A7, O3, O5, O9 | G4 (owner signs) | [S8-01..S8-04](issues/phase-08/) |
+| 8 | [PHASE_08](phases/PHASE_08_SMALL_LIVE_READINESS.md) | **Separate owner decision.** Preparation for small live capital | A6, A7, O3, O5, O9 | G4 (owner signs; **pending O17**) | [S8-01..S8-04](issues/phase-08/) |
 | 9 | [PHASE_09](phases/PHASE_09_CONTROLLED_OPERATION.md) | **Separate owner decision.** Controlled operation, handover, maintenance | O13, FR-14 automation | Owner acceptance | [S9-01..S9-03](issues/phase-09/) |
 
 ## 2. Dependency graph
@@ -32,7 +32,7 @@ flowchart LR
   P5 -.-> P6
   P6 --> P7[Phase 7 Validation<br/>calibration, pen test, external review]
   P7 -->|G3: owner signs| P8[Phase 8 Small live<br/>separate decision]
-  P8 -->|G4: owner signs| P9[Phase 9 Operation<br/>separate decision]
+  P8 -->|G4 if kept, O17: owner signs| P9[Phase 9 Operation<br/>separate decision]
 ```
 
 **Critical path:** foundation → API (halt and Owner approvals) → risk service → paper trading with watchdog → validation → G3. Nothing reaches real money without the watchdog drills, the external review, the pen test and the legal opinion (A7).
@@ -82,6 +82,30 @@ The owner chose to keep the approved phase structure and map the directive onto 
 - Results, tuned parameters, trained models and real balances never go into this public repository.
 - At the end of each phase: write a phase completion report in `docs/reports/`, then stop and wait for approval.
 
-## 6. Issue specifications
+## 6. Status and gates (3 Dec 2026, from the [baseline audit](../reports/BASELINE_AUDIT_2026-12-03.md))
 
-The index is in [issues/README.md](issues/README.md). Phase 1 specifications live in [docs/sprint-1/issues/](../sprint-1/issues/). Issues for a later phase are published to GitHub only when that phase is approved (owner decision, 3 Dec 2026).
+| Phase | State | Approval checkpoint before it starts |
+|---|---|---|
+| 0 | DONE (PR #1, A19) | Done |
+| 1 | IN CLOSEOUT: 8 of 13 tasks done; CO-1 to CO-9 remain ([BACKLOG.md](BACKLOG.md)) | Approved (A19) |
+| 2 | NOT AUTHORISED | Phase 1 report (CO-9), then written Phase 2 approval; O14 recommended |
+| 3 | NOT AUTHORISED | Phase 3 approval; O15, O16, O2; C6 for S3-07 |
+| 4 | NOT AUTHORISED | Phase 4 approval; ADR-001, -003, -007, -009 approved; O1, O4, O10, O12 |
+| 5 | NOT AUTHORISED | Phase 5 approval |
+| 6 | NOT AUTHORISED | Phase 6 approval; P12 spend and `terraform apply` (S6-01); O11 |
+| 7 | NOT AUTHORISED | Phase 7 approval; O7, O8 engaged |
+| 8 | NOT AUTHORISED, **separate decision** | G3 signed; O3, O5, O9; live-start record (S8-03) |
+| 9 | NOT AUTHORISED, **separate decision** | Owner decision (G4 if kept, O17); O13 |
+
+| Gate | Where | Criteria | Signs |
+|---|---|---|---|
+| G1 | End of Phase 3 | [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md), section 3: PF > 1.2 after costs, profitable with doubled costs, max drawdown < 10%, 100+ trades, 3+ years of data | Recorded; the owner reviews |
+| G2 | End of Phase 3 | 5+ walk-forward windows, profitable in most, stable parameters, deflated Sharpe, Monte Carlo drawdown within the limit | Recorded; the owner reviews |
+| G3 | End of Phase 7 | 4+ weeks paper within O11, zero unhandled errors, drills passed, external review, pen test, legal opinion | **Owner** |
+| G4 | End of Phase 8 | 4+ weeks small live as modelled. **Place pending O17** | **Owner** |
+
+Estimate: about 16 more two-week sprints at best for one part-time owner. Low confidence; re-baselined in the Phase 1 report (CO-9).
+
+## 7. Issue specifications
+
+The index is in [issues/README.md](issues/README.md), and the state of every ticket is in [BACKLOG.md](BACKLOG.md). Phase 1 specifications live in [docs/sprint-1/issues/](../sprint-1/issues/). Issues for a later phase are published to GitHub only when that phase is approved (owner decision, 3 Dec 2026).

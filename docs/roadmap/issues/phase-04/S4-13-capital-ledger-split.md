@@ -4,6 +4,7 @@
 |---|---|
 | ID | S4-13 |
 | Phase | 4: Risk and execution |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:high`, `type:feature`, `area:risk`, `needs:owner-decision` |
 | Depends on | S4-12; O1 (split ratio, no default) |

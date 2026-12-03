@@ -4,6 +4,7 @@
 |---|---|
 | ID | S4-06 |
 | Phase | 4: Risk and execution |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:feature`, `area:risk`, `area:frontend` |
 | Depends on | S4-04, S3-03 (cost model), S3-09 (approved configs) |

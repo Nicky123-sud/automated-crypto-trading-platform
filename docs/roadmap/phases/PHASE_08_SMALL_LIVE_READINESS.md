@@ -52,7 +52,7 @@ Run on the testnet with a simulated "live" approval record, to prove the mechani
 The approval expires mid-run, and entries stop; the key is revoked at the exchange, and the system halts and alerts.
 
 ## 14. Acceptance criteria
-G4 in [ACCEPTANCE_CRITERIA.md](../../project/ACCEPTANCE_CRITERIA.md) after at least 4 weeks of small live trading. The owner signs.
+G4 in [ACCEPTANCE_CRITERIA.md](../../project/ACCEPTANCE_CRITERIA.md) after at least 4 weeks of small live trading. The owner signs. **G4's place is pending owner decision O17** (keep it as the Phase 8 to 9 gate, or fold it into Phase 9 acceptance).
 
 ## 15. Deliverables
 The live-start mechanism (owner-merged), the key-ceremony runbook, the daily review procedure, and the G4 report.

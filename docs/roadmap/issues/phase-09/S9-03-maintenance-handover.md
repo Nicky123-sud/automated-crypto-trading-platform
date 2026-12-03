@@ -4,6 +4,7 @@
 |---|---|
 | ID | S9-03 |
 | Phase | 9: Controlled operation (separate owner decision) |
+| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | Not published |
 | Labels | `priority:high`, `type:documentation`, `needs:owner-decision` |
 | Depends on | O13 (who maintains, patch cadence, exchange maintenance windows) |
