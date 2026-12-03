@@ -51,7 +51,7 @@ Listed in the [master specification, section 8](../project/PROJECT_MASTER_SPECIF
 - Issue specs for Phases 2–9 are plans, not commitments. Scope will be re-baselined after Phase 1 with measured velocity, and Phase 4 is likely to need more than one sprint.
 - Architecture documents describe planned components as **Planned**. They must be updated by the issue that builds each component.
 - Diagrams are Mermaid; the blueprint's original diagrams remain only in the online planning document.
-- CodeQL's first analysis was started (run 47030380371); its result was not yet available when this report was written.
+- CodeQL's first analysis (run 47030380371) succeeded for Python and Actions and raised 2 high-severity `py/clear-text-logging-sensitive-data` alerts. Both print only a variable or pattern *name*, never a secret value, so I assess them as false positives. They are filed as #29 and left open: dismissing or fixing them is the owner's call.
 - Hardware-key 2FA, Actions fork-approval and allowed-actions settings cannot be read via the API; the owner should confirm them.
 
 ## 7. Recommended next steps

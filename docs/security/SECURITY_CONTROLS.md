@@ -13,7 +13,7 @@ Four independent layers (blueprint A4); none relies only on the AI that wrote th
 | No-float check | Floats in financial code | CI `quality`; pre-commit | **Active** |
 | Bandit | Python security lint | CI `security` | **Active** |
 | Semgrep CE (`p/python`, `p/secrets`) | SAST, isolated tool environment | CI `security` | **Active**; registry rules not version-pinned (known limitation) |
-| CodeQL default setup | SAST | GitHub | **Enabled 3 Dec 2026** (first run 47030380371) |
+| CodeQL default setup | SAST (Python, Actions) | GitHub | **Enabled 3 Dec 2026**; first run 47030380371 raised 2 alerts, tracked in #29 |
 | pip-audit | Known vulnerabilities in locked deps | CI `security` | **Active** |
 | Dependabot alerts and security updates | Dependency advisories | GitHub | **Enabled 3 Dec 2026** |
 | Checkov 3.4.14 | Terraform misconfiguration | CI `terraform` | **Active** (38 passed, 0 failed) |

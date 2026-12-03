@@ -11,7 +11,7 @@
 | Blocked on the owner | S1-01 #2 (settings evidence, rejected direct push); S1-10 #11 and S1-11 #12 (testnet runs on the owner's machine) |
 | Tests | Local 3 Dec 2026: 1,166 passed, 2 skipped (database tests run in CI); CI green on the latest PRs |
 | Open PRs | #26 (S1-09, draft); the #27 PR |
-| Security findings open | None in code. Repo settings fixed 3 Dec 2026 (secret scanning, push protection, Dependabot, private reporting and CodeQL were disabled; now enabled) |
+| Security findings open | #29: CodeQL's first run raised 2 `py/clear-text-logging-sensitive-data` alerts (keycheck CLI, governance check). Assessed as false positives (only variable or pattern *names* are printed); left open for the owner's decision. Repo settings fixed 3 Dec 2026 (secret scanning, push protection, Dependabot, private reporting and CodeQL were disabled; now enabled) |
 | Owner decisions outstanding | Phase 2 approval; O7, O14, O15, O16; C6 (capped DCA); later items in the roadmap, section 4 |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
@@ -36,7 +36,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:**
   - Later-phase specs are plans, to be re-baselined after Phase 1.
   - `LICENSE` is not added because O16 is Open.
-  - CodeQL's first result was pending at the time of writing.
+  - CodeQL's first run (47030380371) succeeded and raised 2 alerts, filed as #29 (assessed as false positives, left open for the owner).
   - Issue specs are not published to GitHub, by owner decision.
 - **Outstanding dependencies:** Owner actions for #2, #11 and #12; the recorder run for #10; owner review of this PR (it changes CLAUDE.md, so the owner merges).
 - **Next recommended task:** S1-09 evidence and the PR #26 merge once the 24-hour run completes; then the Phase 1 completion report.
