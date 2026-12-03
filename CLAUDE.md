@@ -42,7 +42,7 @@ owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
    that phase. A published issue is not authorisation. Publish new specs with `.github/scripts/publish_phase_issues.sh`; never create duplicates.
 
 ## Current authorisation (Approved, 3 Dec 2026, decisions A19 and A26)
-Phase 0 package approved. Sprint 1 (A19) and Phase 2, Sprint 2 (A26: backend and owner dashboard, S2-01 to S2-12) are authorised,
+Phase 0 package approved. Sprint 1 (A19) and Phase 2, Sprint 2 (A26: backend and dashboard, S2-01 to S2-14) are authorised,
 one READY ticket and one pull request at a time. Still NOT authorised: Phase 3 (Sprint 3) or later, any change to risk limits,
 real money, production credentials, live deployment, `terraform apply` or any cloud cost. Each phase gate
 needs the owner's separate written approval.
