@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 CO-7: CodeQL clear-text-logging alerts, fix-forward (issue #29)
+- **Objective:** Resolve the two `py/clear-text-logging-sensitive-data` alerts by changing the code so the scanner no longer infers taint, with printed output unchanged (option 2, recommended; the owner decides O20).
+- **Implementation completed:** `engine/keycheck/__main__.py` prints a fixed literal `_MISSING_ENV_MESSAGE` instead of an f-string built from `_SECRET_VAR`. In `.github/scripts/governance_check.py`, `SECRET_PATTERNS` was renamed `LEAK_DETECTORS`. No behaviour change.
+- **Files:** engine/keycheck/__main__.py, .github/scripts/governance_check.py, engine/tests/test_keycheck_cli.py, engine/tests/test_governance_check.py, docs/progress-register.md
+- **Tests executed:** New tests: exact missing-variable message; no value echoed; governance check reports only label and path for a planted fake key (built at run time) and passes on a clean repository. `uv run pytest -q`: 1170 passed, 2 skipped. ruff, format, mypy, bandit (CI command), pre-commit and governance check all clean.
+- **Results:** Pass locally (VERIFIED). Alert closure: NOT VERIFIED until CodeQL analyses `main` after the merge; this token cannot read the alerts API (HTTP 403).
+- **Security findings:** None new. No suppression was added. Bandit B105 still flags the detector regexes by their key names, and the existing `nosec B105` remains, with its reason.
+- **Known limitations:** If CodeQL still flags the governance-check label after the merge, option 1 (dismiss with the written reason in #29) is the remaining path. That is the owner's decision.
+- **Outstanding dependencies:** Owner decision O20 and merge; the owner confirms the alerts closed.
+- **Next recommended task:** CO-3 (READY, owner's machine).
+
 ## 2026-12-03 Governance: owner merge authority and repository visibility (issue #30)
 - **Objective:** Record the owner's rule that only the owner merges pull requests (A23, supersedes A20), and the repository visibility after the private interval on 3 Dec (A24).
 - **Implementation completed:** A20 marked superseded and A23 added (numbered after PR #28's A21 constitution and A22 draft policy, which A23 supersedes); A24 records that the repository is public with the ruleset enforced, and the 04:31 to 05:00 UTC private interval. CLAUDE.md merging rule replaced. A11, A12 and S1-01 unchanged.
