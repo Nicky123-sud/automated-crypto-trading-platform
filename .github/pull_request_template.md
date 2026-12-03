@@ -21,10 +21,10 @@ Closes #
 
 ## Known limitations
 
-## Merge eligibility (docs/governance/MERGE_POLICY.md, A22)
-<!-- State "Routine (Claude may merge)" or "Owner approval required: <category>". List the changed paths checked against section 4 of the policy. -->
+## Owner review (A23: the owner merges every PR)
+<!-- State "Routine: concise review" or "Detailed review: <category>" (engine, risk, capital, exchange, security, credentials, deployment, financial calculations). -->
 - Classification:
-- Conditions 1–9 evidence (checks, security results, open alerts, review state, acceptance criteria, ruleset enforced):
+- Evidence (checks, security results, acceptance criteria):
 
 ## Documentation updated
 - [ ] docs/progress-register.md entry added

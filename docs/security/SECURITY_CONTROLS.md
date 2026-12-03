@@ -25,7 +25,7 @@ The S1-03 canary PR #15 proved that the pipeline fails on vulnerable code: Ruff 
 
 ## 2. Human review
 - External independent reviewer for risk, execution, key and auth code before real capital (O7, S7-06). **Open.**
-- The owner reviews every PR that changes a risk limit, enables live mode, adds credentials or costs money (CLAUDE.md, A20 exceptions).
+- The owner approves and merges every PR (A23), with a detailed review for engine, risk, capital, exchange, security, credential, deployment and financial-calculation changes.
 
 ## 3. Adversarial tests
 A separate suite with stated attacker goals (S4-14), extended in S5-07, S8-03 and S9-01.

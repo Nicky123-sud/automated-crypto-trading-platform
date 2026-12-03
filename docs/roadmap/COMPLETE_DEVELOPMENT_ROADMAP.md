@@ -8,7 +8,7 @@ Each phase is one two-week sprint for one part-time owner plus Claude Code. The 
 
 | Phase | Plan | Objective | Key requirements | Exit gate | Issues |
 |---|---|---|---|---|---|
-| 0 | (done) | Governance, plan approval | A1–A20 | Owner approval (A19) | PR #1 |
+| 0 | (done) | Governance, plan approval | A1–A24 | Owner approval (A19) | PR #1 |
 | 1 | [PHASE_01](phases/PHASE_01_FOUNDATION.md) | Engineering foundation and financial core; public market data | FR-03..06, FR-21 math, FR-31 grants, NEW-3, NEW-5, NEW-6, NFR-10 | Sprint 1 exit evidence | S1-01..S1-13 |
 | 2 | [PHASE_02](phases/PHASE_02_BACKEND_DASHBOARD.md) | API with auth, RBAC and audit; live public prices; owner dashboard (read-only) | FR-01, FR-02, FR-05 relay, FR-07, FR-31, NFR-03, NFR-08 | Phase approval | [S2-01..S2-12](issues/phase-02/) |
 | 3 | [PHASE_03](phases/PHASE_03_RESEARCH_BACKTESTING.md) | Strategy framework, realism backtester, walk-forward, owner-approved config | FR-10, FR-11, FR-16, FR-17, FR-32, NEW-2 | G1, G2 | [S3-01..S3-11](issues/phase-03/) |
@@ -77,9 +77,9 @@ The owner chose to keep the approved phase structure and map the directive onto 
 ## 5. Cross-cutting rules for every phase
 
 - One issue and one PR at a time; branch `<type>/<issue>-<slug>`; template complete; CI green before merge.
-- Phase 1 PRs are merged by Claude once green (A20), with the CLAUDE.md exceptions. Merge rights for later phases are decided when each phase is approved.
+- The owner merges every PR, in every phase (A23). Claude reviews, tests and recommends approval.
 - Every new tool goes in [docs/tooling-inventory.md](../tooling-inventory.md) with owner approval.
-- Results, tuned parameters, trained models and real balances never go into this public repository.
+- Results, tuned parameters, trained models and real balances never go into this repository (it was public, may be again, and its history may be copied).
 - At the end of each phase: write a phase completion report in `docs/reports/`, then stop and wait for approval.
 
 ## 6. Issue specifications

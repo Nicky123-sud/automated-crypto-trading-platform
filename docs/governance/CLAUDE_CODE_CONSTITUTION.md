@@ -663,7 +663,7 @@ This constitution applies to every Claude Code session operating in this reposit
 
 # AMENDMENT 1: PULL-REQUEST MERGE AUTHORITY (owner, 3 Dec 2026, decision A22)
 
-*Status: awaiting the owner's explicit approval in PR #28; until recorded, the earlier rule (A20) applies.*
+*Status: **not adopted**. The owner's written rule of 3 Dec 2026, 04:40 UTC (decision A23), keeps final merge authority with the owner for every PR; Claude Code never merges. Kept as a record.*
 
 Claude Code is authorised to merge eligible routine engineering pull requests after all required conditions have been satisfied. This supersedes the previous blanket owner-only merge rule for eligible routine engineering PRs.
 
@@ -679,7 +679,7 @@ The full policy is in [MERGE_POLICY.md](MERGE_POLICY.md):
 | Constitution | Existing repository position | Resolution |
 |---|---|---|
 | §3, §8: "G1–G3 structure" | The SDLC document (section 7.3) and docs/project/ACCEPTANCE_CRITERIA.md also define **G4** (small live → scale, owner signs) | G4 kept: it adds an owner sign-off and removes nothing. Owner to confirm or remove |
-| §5: no self-merge unless the owner authorised it | A20: Claude merges Sprint 1 PRs when CI is green, with exceptions | Consistent: A20 was that authorisation. Superseded by Amendment 1 / A22 once the owner approves it |
+| §5: no self-merge unless the owner authorised it | A20: Claude merges Sprint 1 PRs when CI is green, with exceptions | A20 was that authorisation. Superseded by A23 (owner merges every PR); Amendment 1 / A22 not adopted |
 | §10: explicit authorisation for any order-generating testnet experiment | Not previously stated | Added to CLAUDE.md. S1-11 `probe` is run by the owner; Phase 4 testnet issues (S4-10, S4-11, S4-15) each need explicit authorisation before Claude runs them |
 | §4.3: live, testnet, simulated and **unavailable** data | Docs had three badges (DRY-RUN, TESTNET, LIVE) | `UNAVAILABLE` added to the system architecture and S2-08/S2-10 |
 | Header: Claude Web for project management and oversight | Not previously recorded | Recorded; the repository stays the source of truth for both |

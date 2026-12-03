@@ -41,7 +41,7 @@ docker compose -f infra/compose/compose.yaml up -d --wait
 ## 4. Database tests and migrations
 
 ```sh
-export DATABASE_URL=postgresql+psycopg://postgres:<password>@127.0.0.1:5432/postgres
+export DATABASE_URL=postgresql+psycopg://trading_owner:<POSTGRES_PASSWORD>@127.0.0.1:5432/trading   # user and db from infra/compose/compose.yaml
 uv run alembic -c db/alembic.ini upgrade head
 REQUIRE_DB=1 uv run pytest db/tests -v --no-cov
 ```

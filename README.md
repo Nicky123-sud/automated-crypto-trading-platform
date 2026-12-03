@@ -1,6 +1,6 @@
 # Crypto Trading Platform
 
-Single-owner automated crypto **spot** trading platform: personal use with the owner's own funds only. The repository is public for transparency and tooling (decision A11); it is not a product and accepts no third-party money.
+Single-owner automated crypto **spot** trading platform: personal use with the owner's own funds only. The repository is private (decision A24; it was public from 2 to 3 Dec 2026); it is not a product and accepts no third-party money.
 
 **Current phase:** Phase 1, Foundation and financial core (Sprint 1, authorised 3 Dec 2026, decision A19). Everything runs in **dry-run or on public and testnet data**. No real-money trading, production credentials, live deployment or cloud infrastructure is authorised.
 

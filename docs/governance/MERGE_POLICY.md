@@ -1,6 +1,8 @@
 # Pull-request merge authority policy
 
-Decision register **A22** (owner, 3 Dec 2026). **Status: written in PR #28, awaiting the owner's explicit approval of this initial change. Not in effect until that approval is recorded.** It supersedes **A20** (Sprint 1 blanket self-merge), which stays in the register as a historical record. It amends constitution section 5 (see the constitution's Amendment 1).
+**Not adopted (3 Dec 2026).** The owner's written rule of 04:40 UTC, decision A23 (PR #31), keeps final merge authority with the owner for every PR, on all branches and in all phases. Claude Code never merges. This draft is kept only as a record.
+
+Decision register **A22** (draft, 3 Dec 2026). Originally: written in PR #28, awaiting the owner's explicit approval; never approved. It supersedes **A20** (Sprint 1 blanket self-merge), which stays in the register as a historical record. It amends constitution section 5 (see the constitution's Amendment 1).
 
 ## 1. Eligible routine PRs: Claude Code may merge when ALL of these hold
 

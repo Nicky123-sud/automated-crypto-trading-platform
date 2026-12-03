@@ -13,7 +13,7 @@
 An external engineer reviews the risk, execution, key-handling and auth code. Every finding is tracked to closure or to the owner's written acceptance.
 
 ## Business justification
-Claude writes the code and the owner cannot be an independent reviewer of it. A20 records the residual risk until this review happens.
+Claude writes the code and the owner cannot be an independent reviewer of it. A23 (owner merges) does not remove that risk until this review happens.
 
 ## Technical requirements
 Claude prepares the review package:

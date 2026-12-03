@@ -51,8 +51,8 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 
 | Tool | Purpose | Status | Note on GitHub Free |
 |---|---|---|---|
-| gitleaks | Secret scanning in pre-commit and CI | Provisional | Complements GitHub secret scanning + push protection (free on public repos; owner to enable) |
-| CodeQL | Static analysis (SAST) | Provisional (P15) | Available free now that the repo is public |
+| gitleaks | Secret scanning in pre-commit and CI | Provisional | Complements GitHub secret scanning + push protection (free only on public repos; unavailable while private, A24) |
+| CodeQL | Static analysis (SAST) | Provisional (P15) | Unavailable while the repo is private on GitHub Free (A24); was enabled 3 Dec 2026 while public |
 | Semgrep CE | Static analysis (SAST) | Provisional (P15) | Second independent ruleset |
 | Bandit | Python security lint | Provisional | |
 | pip-audit, pnpm audit | Dependency vulnerabilities | Provisional | |
@@ -66,7 +66,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Item | Status |
 |---|---|
 | GitHub Actions | Available on Free (private repos have a monthly minutes quota) |
-| Rulesets / branch protection | Available on Free for public repos. Ruleset prepared in docs/governance/main-ruleset.json; owner applies it |
+| Rulesets / branch protection | Enforced on Free only for public repos. Ruleset 28615675 (docs/governance/main-ruleset.json) exists but is inactive while private (A24) |
 | governance workflow | `.github/workflows/governance.yml`, stdlib-only checks; the required status check until S1-03 |
 | CODEOWNERS | Requests owner review; not set as required (approvals = 0, single owner) |
 

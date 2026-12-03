@@ -32,7 +32,7 @@ Auth code is in the external-review scope (A7). A prepared package shortens and 
 All other S2 issues.
 
 ## Security considerations
-The repository is public: describe the vulnerability class of an unfixed finding, not a working exploit, until it is fixed.
+The repository may be made public again and its history copied: describe the vulnerability class of an unfixed finding, not a working exploit, until it is fixed.
 
 ## Testing requirements
 Each threat row links to an existing test, or to an issue that will add one.

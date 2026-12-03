@@ -1,7 +1,7 @@
 # Git workflow and code review
 
-## 1. Rules (enforced by ruleset 28615675 and CLAUDE.md)
-- `main` accepts changes only through a pull request with a green `governance-checks` check. Squash merge only, linear history, no force-push or deletion, no bypass actors.
+## 1. Rules (CLAUDE.md; enforced by process only while the repository is private on GitHub Free, decision A24)
+- `main` accepts changes only through a pull request with a green `governance-checks` check. Squash merge only, linear history, no force-push or deletion, no bypass actors. Ruleset 28615675 encodes these rules but GitHub does not enforce it on a private Free repository.
 - One GitHub issue per task. Do not start work that has no issue the owner has approved.
 - Branch name: `<type>/<issue-number>-<slug>`, where type is one of `feat`, `fix`, `docs`, `ci`, `chore`, `test`, `research`, `security` (examples: `feat/7-money-core`, `docs/27-knowledge-base`).
 - Small increments, each with tests.
@@ -13,7 +13,7 @@
 - Add a `docs/progress-register.md` entry in the CLAUDE.md report format.
 
 ## 3. Merging
-Policy: [MERGE_POLICY.md](../governance/MERGE_POLICY.md) (A22, pending the owner's approval; A20 applies until then).
+Decision A23 (owner, 3 Dec 2026): **the owner merges every PR**, on all branches and in all phases. Claude reviews, tests, fixes and recommends approval; passing CI is not approval. The draft policy in [MERGE_POLICY.md](../governance/MERGE_POLICY.md) (A22) was not adopted, and the table below is kept only as a record of it.
 
 | PR type | Who merges | Conditions |
 |---|---|---|
@@ -39,4 +39,4 @@ Claude never marks its own work as reviewed. Risk, execution, key and auth code 
 Imperative summary with the issue ID (`S2-03: password and TOTP login`). Body explains why. Claude adds its co-author line.
 
 ## 6. Hotfixes
-There are no direct pushes, even in an emergency. Halt the system first (safe state), then fix through a PR. The ruleset has no bypass; the owner can edit it in a true emergency, and that edit must be recorded in the progress register.
+There are no direct pushes, even in an emergency. Halt the system first (safe state), then fix through a PR. While the repository is private, GitHub would not block a direct push, so this rule depends on discipline. The ruleset has no bypass; the owner can edit it in a true emergency, and that edit must be recorded in the progress register.

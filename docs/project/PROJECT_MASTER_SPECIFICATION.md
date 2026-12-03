@@ -12,8 +12,8 @@ Last updated: 3 Dec 2026 (issue #27). Labels: **Approved** (owner said so in wri
 | Owner | Nickson Onsombi (GitHub `Nicky123-sud`) holds every role: project owner, capital owner, system administrator, developer/technical lead, and the only authority for live trading and emergency recovery. | Approved (A10) |
 | Capital | The owner's own funds only. No investors, clients, customer accounts or third-party money. No multi-tenancy. | Approved (A10) |
 | Engineering | Claude Code is the implementation engineer. It never holds production credentials or the Owner role. | Approved (CLAUDE.md) |
-| Current authorisation | Sprint 1 (Phase 1) only, one issue and one PR at a time. Each later phase needs the owner's separate written approval. | Approved (A19, A20) |
-| Repository | Public on GitHub Free. `main` is protected by ruleset 28615675 (PR plus a green `governance-checks`, squash only, no bypass). | Approved (A11, A12) |
+| Current authorisation | Sprint 1 (Phase 1) only, one issue and one PR at a time. Each later phase needs the owner's separate written approval. | Approved (A19); the owner merges every PR (A23) |
+| Repository | Private on GitHub Free. Ruleset 28615675 is defined but not enforced, so the `main` rules (PR plus a green `governance-checks`, squash only, owner merges) are process-only. | Approved (A24, supersedes A11, A12) |
 
 ## 2. Scope
 
