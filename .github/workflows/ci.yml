@@ -157,10 +157,37 @@ jobs:
         if: always()
         run: docker compose -f infra/compose/compose.yaml down -v
 
+  terraform:
+    name: terraform (validate, Checkov; never apply)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TF_IMAGE: hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475
+      UV_VERSION: "0.11.32"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: terraform fmt and validate (no credentials, no backend, no apply)
+        run: |
+          for root in envs/platform envs/watchdog; do
+            docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" fmt -check -recursive /tf
+            docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" init -backend=false -input=false
+            docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" validate
+            echo "--- $root/.terraform.lock.hcl"; cat "infra/terraform/$root/.terraform.lock.hcl"
+          done
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Checkov (pinned, isolated)
+        run: uvx --python 3.12 checkov@3.4.14 -d infra/terraform --framework terraform --compact --skip-download
+
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, database, stack]
+    needs: [quality, security, database, stack, terraform]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
