@@ -1,0 +1,60 @@
+name: evidence-candles
+
+# S1-08 evidence: download 3 years of public candles into a throwaway TimescaleDB, publish the
+# row counts and gap report, then prove a rerun inserts zero rows. Runs only when the
+# evidence branch is pushed; nothing is kept except the report artifact.
+on:
+  push:
+    branches: ["evidence/s1-08-candles"]
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+
+jobs:
+  candles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    services:
+      db:
+        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - run: uv sync --locked --python 3.12
+      - run: uv run --locked alembic -c db/alembic.ini upgrade head
+      - name: First run (3 years, Dec 2023 to Nov 2026)
+        run: |
+          uv run --locked python -m engine.downloader --start 2023-12 --end 2026-11 \
+            --report reports/candles-run1.md
+          cat reports/candles-run1.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Rerun must insert zero rows
+        run: |
+          uv run --locked python -m engine.downloader --start 2023-12 --end 2026-11 \
+            --report reports/candles-run2.md
+          cat reports/candles-run2.md >> "$GITHUB_STEP_SUMMARY"
+          grep -q "^Total rows inserted: 0$" reports/candles-run2.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: candle-reports
+          path: reports/

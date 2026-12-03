@@ -30,13 +30,6 @@ def alembic_config() -> Config:
     return Config(str(ALEMBIC_INI))
 
 
-@pytest.fixture(scope="module", autouse=True)
-def migrated() -> Iterator[None]:
-    command.upgrade(alembic_config(), "head")
-    yield
-    command.downgrade(alembic_config(), "base")
-
-
 @pytest.fixture
 def conn() -> Iterator[Connection]:
     assert URL is not None
