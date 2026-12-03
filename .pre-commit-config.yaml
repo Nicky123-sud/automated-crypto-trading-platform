@@ -22,6 +22,12 @@ repos:
         language: system
         pass_filenames: false
         types_or: [python, pyi]
+      - id: no-floats
+        name: no floats in financial code
+        entry: uv run --locked python -m tradecore.nofloat libs/tradecore/src
+        language: system
+        pass_filenames: false
+        types: [python]
       - id: governance-check
         name: governance check
         entry: python3 .github/scripts/governance_check.py
