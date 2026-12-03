@@ -172,9 +172,8 @@ jobs:
         run: |
           for root in envs/platform envs/watchdog; do
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" fmt -check -recursive /tf
-            docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" init -backend=false -input=false
+            docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" init -backend=false -input=false -lockfile=readonly
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" validate
-            echo "--- $root/.terraform.lock.hcl"; cat "infra/terraform/$root/.terraform.lock.hcl"
           done
       - name: Install uv (pinned, from PyPI)
         run: |
