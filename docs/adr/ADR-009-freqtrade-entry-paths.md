@@ -1,0 +1,45 @@
+# ADR-009 Freqtrade entry paths and the risk callback (spike M18)
+
+**Status:** Provisional, 3 Dec 2026. Evidence for Freqtrade 2026.11 (the pinned image, `freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7…`). Answers spike M18 for ADR-001 and ADR-003.
+
+**Context.** ADR-003 puts the risk engine behind Freqtrade's `confirm_trade_entry` callback: no approval, no trade. That only holds if every way Freqtrade can place an entry order runs the callback. The question was answered from the source, not from documentation.
+
+**Evidence.** `spikes/m18/trace_entry_paths.py` parses the installed Freqtrade source with Python's `ast` module (it never imports or runs it). The CI `stack` job runs it inside the pinned image on every pull request, and it fails if the source no longer matches this record. Reproduce with:
+
+```
+docker compose -f infra/compose/compose.yaml run --rm --no-deps -T \
+  -v "$PWD/spikes:/spikes:ro" --entrypoint python freqtrade /spikes/m18/trace_entry_paths.py
+```
+
+What it finds in 2026.11:
+
+1. Entry orders are created in exactly one place, `FreqtradeBot.execute_entry` (`freqtradebot.py`). The only other `self.exchange.create_order` call is in `execute_trade_exit`.
+2. Inside `execute_entry`, the callback runs only when `mode == "initial"`.
+3. If the callback raises, `strategy_safe_wrapper(..., default_retval=True)` returns **True**, so the entry goes ahead. Freqtrade fails open on a callback error.
+4. Four callers reach `execute_entry`:
+
+| Path | Caller | Mode | Callback runs? |
+|---|---|---|---|
+| Strategy signal | `create_trade` | `initial` | **Yes** |
+| Force entry (REST API, Telegram), new trade | `RPC._rpc_force_entry` | `initial` | **Yes**, but gated by `force_entry_enable` |
+| Force entry on an already open trade | `RPC._rpc_force_entry` | `pos_adjust` | **No** |
+| Position adjustment (DCA) | `check_and_call_adjust_trade_position` | `pos_adjust` | **No** |
+| Entry order replacement | `handle_replace_order` (from `adjust_order_price` / `adjust_entry_price`) | `replace` | **No** |
+
+**Decision.** Keep Freqtrade (ADR-001) and close each bypass:
+
+| Bypass | Mitigation | Where | Status |
+|---|---|---|---|
+| Callback error allows the trade | Our `confirm_trade_entry` catches every exception itself and returns False; a 1-second timeout returns False (ADR-003). A test raises inside the risk client and asserts False. | Strategy base class, Sprint 4 | To build |
+| Position adjustment | Config must set `position_adjustment_enable` to exactly `false` (config overrides the strategy attribute). The pre-start guard refuses anything else. | `engine/guard/validate_config.py`, this PR | **Done** |
+| Force entry, including on an open trade | `force_entry_enable` must be false; the guard refuses anything else. | Guard (S1-04) | **Done** |
+| Entry order replacement | Our strategy base class does not override `adjust_entry_price` or `adjust_order_price`; Freqtrade's default keeps the existing order, so no replacement happens. A test fails if a strategy overrides them. Even if it did, the replacement re-uses the remaining stake of an order that was already approved. | Strategy base class, Sprint 4 | To build |
+| A future Freqtrade release adds a path | The trace runs in CI and fails on any difference, so an upgrade cannot pass without this record being reviewed. | CI `stack` job, this PR | **Done** |
+
+**Rationale.** The owner asked for evidence, not opinion. The trace makes the finding checkable on every pull request, and the two config-level bypasses are closed now by the guard, before any strategy exists.
+
+**Alternatives considered.**
+- *Patch Freqtrade to call the callback in every mode:* out of scope for S1-11 (no forks of Freqtrade), and it would need re-applying on every upgrade.
+- *Check risk in `custom_stake_amount` instead:* it is not called on the replacement path either, and it cannot refuse cleanly (returning 0 is treated as "no stake").
+
+**Consequences.** Dollar-cost averaging and order repricing are unavailable in v1. Two mitigations are Sprint 4 work and are listed in the requirements mapping. The exchange-side stop and exits are not affected, because exits never pass through the risk callback (ADR-003: exits reduce risk).

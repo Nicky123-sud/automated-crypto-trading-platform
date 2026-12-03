@@ -25,6 +25,11 @@ def problems(config: dict[str, Any]) -> list[str]:
         found.append("force_entry_enable must be false; every entry goes through the risk engine")
     if config.get("trading_mode", "spot") != "spot":
         found.append("trading_mode must be spot; leverage and futures are prohibited in v1")
+    if config.get("position_adjustment_enable") is not False:
+        # ADR-009: position adjustment entries skip confirm_trade_entry (the risk callback).
+        found.append(
+            "position_adjustment_enable must be exactly false; it bypasses the risk callback"
+        )
     if config.get("margin_mode"):
         found.append("margin_mode must not be set; spot only")
     exchange = config.get("exchange")
