@@ -21,6 +21,11 @@ Closes #
 
 ## Known limitations
 
+## Merge eligibility (docs/governance/MERGE_POLICY.md, A22)
+<!-- State "Routine (Claude may merge)" or "Owner approval required: <category>". List the changed paths checked against section 4 of the policy. -->
+- Classification:
+- Conditions 1–9 evidence (checks, security results, open alerts, review state, acceptance criteria, ruleset enforced):
+
 ## Documentation updated
 - [ ] docs/progress-register.md entry added
 - [ ] Decision register / ADR updated if a decision changed

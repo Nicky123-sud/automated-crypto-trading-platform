@@ -30,6 +30,8 @@ REQUIRED = [
     "docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md",
     "docs/security/THREAT_MODEL.md",
     "docs/governance/CLAUDE_CODE_CONSTITUTION.md",
+    "docs/governance/MERGE_POLICY.md",
+    "docs/governance/MERGE_LOG.md",
     ".github/pull_request_template.md",
 ]
 # Relative Markdown links must resolve to a tracked file or directory. The source conversion and the

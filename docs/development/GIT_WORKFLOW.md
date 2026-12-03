@@ -13,11 +13,13 @@
 - Add a `docs/progress-register.md` entry in the CLAUDE.md report format.
 
 ## 3. Merging
-| Phase | Who merges | Conditions |
+Policy: [MERGE_POLICY.md](../governance/MERGE_POLICY.md) (A22, pending the owner's approval; A20 applies until then).
+
+| PR type | Who merges | Conditions |
 |---|---|---|
-| Phase 1 (A20) | Claude squash-merges its own PR | Every check green (not pending or skipped); template complete |
-| Any phase: exceptions | **Owner only** | PR changes a risk limit, enables live mode, adds credentials, or adds infrastructure that costs money |
-| Phase 2+ | Decided when the owner approves each phase | Default: owner merges until stated otherwise |
+| Eligible routine | Claude, squash merge | All nine policy conditions with evidence in the PR; logged in [MERGE_LOG.md](../governance/MERGE_LOG.md) |
+| Restricted (policy sections 2 and 4) | **Owner's explicit approval first** | Strategies or execution, orders, risk, capital or ledger, auth or security architecture, credentials or API permissions, deployment or spend, scope, architecture or governance |
+| Any PR while branch protection is not enforced | **No automatic merge** | Condition 8 (see policy note I2) |
 
 Claude never marks its own work as reviewed. Risk, execution, key and auth code still needs the external review (O7) before real capital.
 

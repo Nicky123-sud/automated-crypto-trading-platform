@@ -86,14 +86,23 @@ This repository is PUBLIC. Everything committed, including history, is readable 
 - Never use `pull_request_target`, and never expose Actions secrets to workflows triggered by forks.
 - Exchange keys never go into GitHub Actions secrets; AWS access later uses OIDC only.
 
-## GitHub workflow (`main` protected by the active "Protect main" ruleset, decision A12)
+## GitHub workflow (`main` protected by the "Protect main" ruleset, decision A12)
+**Verified 3 Dec 2026: the repository is currently PRIVATE on GitHub Free, so GitHub does not enforce the ruleset and secret
+scanning, push protection and CodeQL are unavailable. Owner to confirm whether this is intended (MERGE_POLICY.md I2).**
+Follow every rule below as if the protection were enforced, and make no automatic merge while it is not.
 - Never commit or push directly to `main`. Work only on a branch named `<type>/<issue-number>-<slug>`.
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
-- Merging (decision A20): in Sprint 1, Claude squash-merges its own PR once `governance-checks` and every other check is green
-  and the PR template is complete. Never merge on a red, pending or skipped check. Never merge a PR that changes a risk limit,
-  enables live mode, adds credentials or infrastructure that costs money; those wait for the owner. Do not mark your own work as reviewed:
-  risk, execution, key and auth code still needs the external review (A7, O7) before any real capital.
+- Merging (decision A22, docs/governance/MERGE_POLICY.md; supersedes A20 once the owner approves it in PR #28; until then
+  A20 applies). Claude may squash-merge an **eligible routine** PR only when all nine policy conditions hold, including:
+  every required check passing (never pending or skipped), no unresolved critical or high security finding, no unresolved
+  review comments, every acceptance criterion met, and branch protection enforced. **Stop and get the owner's explicit
+  approval** for any PR involving strategies or execution, order placement or cancellation, risk, sizing or limits, capital,
+  balances or ledger, auth or security architecture, credentials, secrets or API permissions, deployment or spend, or scope,
+  architecture or governance (policy section 4 maps these to paths; when in doubt, it is restricted). A passing CI run is never
+  approval for a restricted change. Log every automatic merge in docs/governance/MERGE_LOG.md and update the issue, roadmap and docs.
+  Do not mark your own work as independently reviewed: risk, execution, key and auth code still needs the external review
+  (A7, O7) before any real capital.
 - The `governance-checks` CI job must pass before merge. Never weaken, skip or remove a required check. Report a red check, never hide it.
 - Where documents conflict, follow docs/decision-register.md and name the conflict in the PR.
 

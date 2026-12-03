@@ -12,9 +12,33 @@
 | Tests | Local 3 Dec 2026: 1,166 passed, 2 skipped (database tests run in CI); CI green on the latest PRs |
 | Open PRs | #26 (S1-09, draft); the #27 PR |
 | Security findings open | #29: CodeQL's first run raised 2 `py/clear-text-logging-sensitive-data` alerts (keycheck CLI, governance check). Assessed as false positives (only variable or pattern *names* are printed); left open for the owner's decision. Repo settings fixed 3 Dec 2026 (secret scanning, push protection, Dependabot, private reporting and CodeQL were disabled; now enabled) |
-| Owner decisions outstanding | Phase 2 approval; O7, O14, O15, O16; C6 (capped DCA); later items in the roadmap, section 4 |
+| Repository protection | **Not enforced: the repo is private on GitHub Free (found 3 Dec 2026).** The ruleset exists but GitHub does not apply it; secret scanning, push protection and CodeQL are unavailable. Owner to confirm |
+| Owner decisions outstanding | A22 merge policy (and notes I1–I4); repository visibility; Phase 2 approval; O7, O14, O15, O16; C6 (capped DCA); later items in the roadmap, section 4 |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-03 S1-13 addendum: merge authority policy A22 (pending the owner's approval); repository found private
+- **Objective:** Record the owner's new merge authority policy consistently in the constitution, CLAUDE.md and the decision register, keeping A20 and A21 as historical records. Do not merge PR #28 until the owner approves.
+- **Implementation completed:**
+  - `docs/governance/MERGE_POLICY.md`: the owner's policy, plus a restricted-path mapping, the merge procedure and interpretation notes I1–I4.
+  - `docs/governance/MERGE_LOG.md`.
+  - Constitution Amendment 1, with a marker in section 5.
+  - CLAUDE.md merging rule replaced; A20 applies until A22 is approved.
+  - Decision register: A22 added as pending; A20 marked to be superseded.
+  - PR template "Merge eligibility" section; Git workflow merge table; the governance check requires the policy and log files.
+- **Files:** docs/governance/{MERGE_POLICY.md,MERGE_LOG.md,CLAUDE_CODE_CONSTITUTION.md}, CLAUDE.md, docs/decision-register.md, docs/development/GIT_WORKFLOW.md, docs/README.md, .github/pull_request_template.md, .github/scripts/governance_check.py, docs/progress-register.md
+- **Tests executed:** Governance and link check, ruff, mypy, pytest (see the PR #28 update).
+- **Security findings:** **The repository was found PRIVATE (3 Dec 2026, verified via the API).** On GitHub Free:
+  - the "Protect main" ruleset is not enforced (API: "Upgrade to GitHub Pro or make this repository public");
+  - `main` reports `protected: false`;
+  - secret scanning, push protection, CodeQL and private vulnerability reporting are unavailable.
+  
+  Claude did not make this change. A11, A12 and the CLAUDE.md public-repository section are left unchanged pending the owner's confirmation. Under A22 condition 8, no automatic merge is possible while this lasts.
+- **Known limitations:** The open CodeQL alerts in #29 cannot be re-read while code scanning is unavailable. Under the literal reading of condition 3 (I1) they block automatic merges until resolved.
+- **Outstanding dependencies:**
+  - Owner approves or amends A22 and notes I1–I4.
+  - Owner confirms the repository visibility and chooses one: public again; GitHub Pro (enforces the ruleset; CodeQL and secret scanning on private repos need GitHub Advanced Security, a separate cost); or private without enforcement (no automatic merges).
+- **Next recommended task:** Wait for the owner's confirmation.
 
 ## 2026-12-03 S1-13 addendum: owner's Engineering Operating Constitution adopted (issue #27, A21)
 - **Objective:** Make the owner's permanent role definition apply to every Claude Code session, by recording it in the repository.
