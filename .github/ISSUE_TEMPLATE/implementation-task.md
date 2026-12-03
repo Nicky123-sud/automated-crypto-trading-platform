@@ -1,34 +1,44 @@
 ---
 name: Implementation task
-about: One unit of implementation work for Claude Code or the owner
+about: One self-contained unit of implementation work (see docs/roadmap/issues/README.md)
 title: "[S?-??] "
 labels: []
 ---
 
-## 1. Objective
+| Field | Value |
+|---|---|
+| ID | S?-?? |
+| Phase | |
+| Labels | |
+| Depends on | |
+| Requirements | FR-/NFR-/NEW-/ADR- references |
 
-## 2. Background
+## Objective
 
-## 3. Requirements
+## Business justification
 
-## 4. Files or modules likely affected
+## Technical requirements
 
-## 5. Dependencies
+## Implementation scope
+**In:**
+**Out:**
 
-## 6. Security considerations
+## Files or components
 
-## 7. Implementation instructions
+## Dependencies
 
-## 8. Testing requirements
+## Security considerations
 
-## 9. Acceptance criteria
+## Testing requirements
 
-## 10. Required evidence of completion
+## Acceptance criteria
 
-## 11. Out of scope
+## Definition of done
+Global definition of done in docs/project/ACCEPTANCE_CRITERIA.md, plus:
 
-## 12. Related requirements and ADRs
+## Documentation updates
 
-## 13. Priority and complexity
-Priority: 
-Complexity: 
+## Pull request expectations
+Branch `<type>/<issue>-<slug>`; draft PR with every template section filled; CI green.
+
+## Risks and rollback

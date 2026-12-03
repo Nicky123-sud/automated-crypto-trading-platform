@@ -8,23 +8,38 @@ full scanner suite (gitleaks, Semgrep, Bandit, CodeQL ...) lands in S1-03.
 
 from __future__ import annotations
 
+import posixpath
 import re
 
 # Bandit B404/B603/B607: subprocess runs a fixed argv (`git ls-files -z`), no user input.
 import subprocess  # nosec B404
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 REQUIRED = [
     "CLAUDE.md",
     "SECURITY.md",
+    "docs/README.md",
     "docs/decision-register.md",
     "docs/progress-register.md",
     "docs/phase-0-readiness-report.md",
     "docs/source/2026-11-01-sdlc-project-document.docx",
     "docs/blueprint/engineering-blueprint.md",
+    "docs/project/PROJECT_MASTER_SPECIFICATION.md",
+    "docs/project/ACCEPTANCE_CRITERIA.md",
+    "docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md",
+    "docs/security/THREAT_MODEL.md",
+    "docs/governance/CLAUDE_CODE_CONSTITUTION.md",
+    "docs/governance/MERGE_POLICY.md",
+    "docs/governance/MERGE_LOG.md",
     ".github/pull_request_template.md",
 ]
+# Relative Markdown links must resolve to a tracked file or directory. The source conversion and the
+# blueprint export are historical copies that must not be edited, so they are not link-checked.
+LINK_CHECK_EXEMPT = ("docs/source/", "docs/blueprint/")
+MD_LINK = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+FENCED_CODE = re.compile(r"```.*?```", re.DOTALL)
+INLINE_CODE = re.compile(r"`[^`\n]*`")
 FORBIDDEN_NAMES = re.compile(
     r"(^|/)(\.env(\..*)?|.*\.pem|.*\.key|.*\.p12|.*\.pfx|id_rsa.*|id_ed25519.*|credentials(\.json)?|.*secret.*\.(json|ya?ml|txt))$",
     re.IGNORECASE,
@@ -50,9 +65,28 @@ def tracked_files() -> list[str]:
     return [p for p in out.decode().split("\0") if p]
 
 
+def broken_links(path: str, text: str, files: set[str], dirs: set[str]) -> list[str]:
+    """Return one problem per relative Markdown link in ``text`` that points at nothing tracked."""
+    problems: list[str] = []
+    prose = INLINE_CODE.sub("", FENCED_CODE.sub("", text))
+    base = PurePosixPath(path).parent
+    for target in MD_LINK.findall(prose):
+        if target.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        rel = target.split("#", 1)[0]
+        if not rel:
+            continue
+        resolved = posixpath.normpath(str(base / rel))
+        if resolved not in files and resolved.rstrip("/") not in dirs:
+            problems.append(f"broken link in {path}: {target}")
+    return problems
+
+
 def main() -> int:
     problems: list[str] = []
     files = tracked_files()
+    file_set = set(files)
+    dir_set = {str(parent) for f in files for parent in PurePosixPath(f).parents}
     for req in REQUIRED:
         if req not in files:
             problems.append(f"missing required file: {req}")
@@ -74,6 +108,8 @@ def main() -> int:
         is_test = "/tests/" in f"/{path}"
         if not path.endswith(".md") and not is_test and LIVE_MODE.search(text):
             problems.append(f"live mode (dry_run false) in {path}")
+        if path.endswith(".md") and not path.startswith(LINK_CHECK_EXEMPT):
+            problems.extend(broken_links(path, text, file_set, dir_set))
     for p in problems:
         print(f"::error::{p}")
     print(f"checked {len(files)} tracked files; {len(problems)} problem(s)")
