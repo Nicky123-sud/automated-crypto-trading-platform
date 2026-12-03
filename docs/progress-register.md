@@ -17,6 +17,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 Governance: owner merge authority and repository visibility (issue #30)
+- **Objective:** Record the owner's rule that only the owner merges pull requests (A23, supersedes A20), and the repository visibility after the private interval on 3 Dec (A24).
+- **Implementation completed:** A20 marked superseded and A23 added (numbered after PR #28's A21 constitution and A22 draft policy, which A23 supersedes); A24 records that the repository is public with the ruleset enforced, and the 04:31 to 05:00 UTC private interval. CLAUDE.md merging rule replaced. A11, A12 and S1-01 unchanged.
+- **Files:** docs/decision-register.md, CLAUDE.md, docs/progress-register.md
+- **Tests executed:** `governance_check.py` locally; CI on the PR. GitHub API at 05:33 UTC: `visibility: public`, ruleset 28615675 `enforcement: active`, `main` protected at `ea723b6`.
+- **Results:** Pass locally.
+- **Security findings:** During the private interval GitHub did not enforce the ruleset; no commit reached `main` then. CodeQL and secret-scanning settings are not readable by Claude's token (HTTP 403); the owner confirms they are on.
+- **Known limitations:** None.
+- **Outstanding dependencies:** The owner merges this PR and confirms CodeQL and secret scanning are on.
+- **Next recommended task:** S1-09 evidence, then the Phase 1 completion report.
 ## 2026-12-03 S1-13 addendum: merge authority policy A22 (pending the owner's approval); repository found private
 - **Objective:** Record the owner's new merge authority policy consistently in the constitution, CLAUDE.md and the decision register, keeping A20 and A21 as historical records. Do not merge PR #28 until the owner approves.
 - **Implementation completed:**
