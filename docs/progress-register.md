@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-03 CI and security scans (issue #4)
+- **Objective:** Every PR runs lint, types, tests with coverage gates and independent security scanners; a deliberately vulnerable branch fails.
+- **Implementation completed:** `.github/workflows/ci.yml` with `quality`, `security` and the required `governance-checks` job, which fails unless both succeed. gitleaks, Bandit, pip-audit (locked deps), Semgrep (`p/python`, `p/secrets`, isolated and pinned). Coverage gate 95% on tradecore.
+- **Files:** .github/workflows/ci.yml (replaces governance.yml), .github/scripts/governance_check.py (Bandit annotations), pyproject.toml, uv.lock
+- **Tests executed:** Green run on PR #16: https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/47001362744 . Canary PR #15 (shell=True, eval, hard-coded fake key): https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/47001650050
+- **Results:** Green run: all three jobs pass. Canary: `quality` failed at Ruff lint, `security` failed at Bandit, `governance-checks` failed because upstream failed. gitleaks did **not** flag the generic fake key (it ran and passed before Bandit); Ruff S105, Bandit and the governance script do. Semgrep did not run on the canary because the job stops at the first failure.
+- **Security findings:** Semgrep 1.188.0 pins mcp 1.29.0 (CVE-2026-116686, CVE-2026-115563) and wcmatch 8.5.2 (CVE-2026-132276). Semgrep is kept out of project dependencies and runs in an isolated tool environment.
+- **Known limitations:** CodeQL needs the owner to enable default setup in Settings. Trivy waits for S1-04 images; Checkov for S1-12 Terraform. Semgrep registry rules are not version-pinned. The canary branch `ci/4-canary-vulnerable` could not be deleted from this session (owner can delete it; PR #15 is closed, never merged).
+- **Outstanding dependencies:** Owner enables CodeQL default setup.
+- **Next recommended task:** S1-06 money core.
+
 ## 2026-12-03 S1-02 Tooling (issue #3)
 - **Objective:** Pinned, reproducible Python and web tooling with strict linting and a local secret block.
 - **Implementation completed:** uv workspace (Python 3.12, `uv.lock`) with `libs/tradecore` member; pnpm workspace with `pnpm-lock.yaml` and pinned pnpm; ruff and mypy strict; pre-commit with gitleaks (SHA-pinned), ruff, mypy and the governance check.

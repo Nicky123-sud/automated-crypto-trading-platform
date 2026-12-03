@@ -9,7 +9,9 @@ full scanner suite (gitleaks, Semgrep, Bandit, CodeQL ...) lands in S1-03.
 from __future__ import annotations
 
 import re
-import subprocess
+
+# Bandit B404/B603/B607: subprocess runs a fixed argv (`git ls-files -z`), no user input.
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
@@ -28,7 +30,8 @@ FORBIDDEN_NAMES = re.compile(
     re.IGNORECASE,
 )
 ALLOWED_NAMES = {".env.example"}
-SECRET_PATTERNS = {
+# Bandit B105: the strings below are detection regexes, not secrets.
+SECRET_PATTERNS = {  # nosec B105
     "aws_access_key": r"(A3T[A-Z0-9]|AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}",
     "private_key": r"-----BEGIN [A-Z ]*PRIVATE KEY",
     "github_token": r"gh[pousr]_[A-Za-z0-9]{30,}",
@@ -43,7 +46,7 @@ LIVE_MODE = re.compile(r"""["']?dry_run["']?\s*[:=]\s*(false|False|0)\b""")
 
 
 def tracked_files() -> list[str]:
-    out = subprocess.check_output(["git", "ls-files", "-z"])
+    out = subprocess.check_output(["git", "ls-files", "-z"])  # nosec B603 B607
     return [p for p in out.decode().split("\0") if p]
 
 
