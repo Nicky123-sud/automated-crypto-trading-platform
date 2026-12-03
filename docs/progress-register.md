@@ -1,5 +1,21 @@
 # Progress register
 
+## Status (update with every entry)
+
+| Item | State (3 Dec 2026, 06:00 UTC; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
+|---|---|
+| Current phase | Phase 1: Foundation and financial core (authorised, A19), in closeout |
+| READY ticket | CO-3: read-only testnet key-checker run on the owner's machine (#11). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md) |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
+| In review | PR #34 (CO-7, CodeQL #29; O20); PR #26 (S1-09, evidence pending). PR #31 and PR #33 merged 3 Dec |
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-2 (merges); O19, O20 |
+| Blocked on time | CO-5: recorder run 47004145959, segment 1 of 5 succeeded at 05:23 UTC; ends at about 01:30 UTC on 4 Dec |
+| Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 |
+| Tests | `main` at `ea723b6`: 1,166 passed, 2 skipped (database suites run in CI); ruff, format and mypy clean; governance check 0 problems (05:34 UTC) |
+| Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
+| Security findings open | #29 (2 CodeQL alerts assessed as false positives; O20). CodeQL and secret-scanning state not readable by Claude's token: owner to confirm |
+| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
+
 One entry per task, newest first, in the format required by CLAUDE.md.
 
 ## 2026-12-03 CO-7: CodeQL clear-text-logging alerts, fix-forward (issue #29)
@@ -13,6 +29,40 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** Owner decision O20 and merge; the owner confirms the alerts closed.
 - **Next recommended task:** CO-3 (READY, owner's machine).
 
+## 2026-12-03 S1-13 Project execution system (issue #32)
+- **Objective:** Install the repository-resident execution system from the owner's master instructions: baseline audit, reconciled register and decision queue, execution protocol, backlog with one READY ticket, closeout tickets, traceability, financial safety spec, runbook, environment policy and definition of done. No feature work.
+- **Implementation completed:**
+  - New documents:
+    - docs/reports/BASELINE_AUDIT_2026-12-03.md;
+    - docs/EXECUTION_PROTOCOL.md;
+    - docs/roadmap/BACKLOG.md;
+    - docs/roadmap/TRACEABILITY_MATRIX.md;
+    - docs/architecture/FINANCIAL_SAFETY_SPEC.md;
+    - docs/operations/RUNBOOK.md;
+    - docs/quality/DEFINITION_OF_DONE.md;
+    - docs/sprint-1/closeout/ (CO-1 to CO-9);
+    - TD-01.
+  - Updated:
+    - decision register: O17 to O20, C6, numbering note and owner decision queue;
+    - roadmap: status, gates and approval checkpoints, with G4 pending (O17);
+    - ACCEPTANCE_CRITERIA.md: G4 marked pending (O17); the definition of done moved to docs/quality/;
+    - ADR index;
+    - SECRETS_MANAGEMENT.md: environment separation;
+    - CLAUDE.md: session start, READY-only rule and claim labels;
+    - the docs index and its requested-path map;
+    - every Phase 2 to 9 specification, with a State row.
+  - Contains PR #28 and PR #31.
+- **Files:** As listed above.
+- **Tests executed:** `governance_check.py` (link check included) locally; CI on the PR. Baseline: see the audit, section 3.
+- **Results:** Pass locally.
+- **Security findings:** None new. The audit lists the unverifiable security settings.
+- **Known limitations:**
+  - Phase 2 to 9 tickets stay in the 16-field SPEC form until their phase is approved (the refinement rule).
+  - Code paths in the traceability matrix exist only for Phase 1.
+  - CodeQL and secret-scanning state were not verified.
+- **Outstanding dependencies:** Owner merges PR #31, then this PR (closing PR #28 as superseded); the owner decision queue.
+- **Next recommended task:** CO-3 (READY).
+
 ## 2026-12-03 Governance: owner merge authority and repository visibility (issue #30)
 - **Objective:** Record the owner's rule that only the owner merges pull requests (A23, supersedes A20), and the repository visibility after the private interval on 3 Dec (A24).
 - **Implementation completed:** A20 marked superseded and A23 added (numbered after PR #28's A21 constitution and A22 draft policy, which A23 supersedes); A24 records that the repository is public with the ruleset enforced, and the 04:31 to 05:00 UTC private interval. CLAUDE.md merging rule replaced. A11, A12 and S1-01 unchanged.
@@ -23,6 +73,74 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** None.
 - **Outstanding dependencies:** The owner merges this PR and confirms CodeQL and secret scanning are on.
 - **Next recommended task:** S1-09 evidence, then the Phase 1 completion report.
+## 2026-12-03 S1-13 addendum: merge authority policy A22 (pending the owner's approval); repository found private
+- **Objective:** Record the owner's new merge authority policy consistently in the constitution, CLAUDE.md and the decision register, keeping A20 and A21 as historical records. Do not merge PR #28 until the owner approves.
+- **Implementation completed:**
+  - `docs/governance/MERGE_POLICY.md`: the owner's policy, plus a restricted-path mapping, the merge procedure and interpretation notes I1–I4.
+  - `docs/governance/MERGE_LOG.md`.
+  - Constitution Amendment 1, with a marker in section 5.
+  - CLAUDE.md merging rule replaced; A20 applies until A22 is approved.
+  - Decision register: A22 added as pending; A20 marked to be superseded.
+  - PR template "Merge eligibility" section; Git workflow merge table; the governance check requires the policy and log files.
+- **Files:** docs/governance/{MERGE_POLICY.md,MERGE_LOG.md,CLAUDE_CODE_CONSTITUTION.md}, CLAUDE.md, docs/decision-register.md, docs/development/GIT_WORKFLOW.md, docs/README.md, .github/pull_request_template.md, .github/scripts/governance_check.py, docs/progress-register.md
+- **Tests executed:** Governance and link check, ruff, mypy, pytest (see the PR #28 update).
+- **Security findings:** **The repository was found PRIVATE (3 Dec 2026, verified via the API).** On GitHub Free:
+  - the "Protect main" ruleset is not enforced (API: "Upgrade to GitHub Pro or make this repository public");
+  - `main` reports `protected: false`;
+  - secret scanning, push protection, CodeQL and private vulnerability reporting are unavailable.
+  
+  Claude did not make this change. A11, A12 and the CLAUDE.md public-repository section are left unchanged pending the owner's confirmation. Under A22 condition 8, no automatic merge is possible while this lasts.
+- **Known limitations:** The open CodeQL alerts in #29 cannot be re-read while code scanning is unavailable. Under the literal reading of condition 3 (I1) they block automatic merges until resolved.
+- **Outstanding dependencies:**
+  - Owner approves or amends A22 and notes I1–I4.
+  - Owner confirms the repository visibility and chooses one: public again; GitHub Pro (enforces the ruleset; CodeQL and secret scanning on private repos need GitHub Advanced Security, a separate cost); or private without enforcement (no automatic merges).
+- **Next recommended task:** Wait for the owner's confirmation.
+
+## 2026-12-03 S1-13 addendum: owner's Engineering Operating Constitution adopted (issue #27, A21)
+- **Objective:** Make the owner's permanent role definition apply to every Claude Code session, by recording it in the repository.
+- **Implementation completed:**
+  - Constitution stored unchanged in `docs/governance/CLAUDE_CODE_CONSTITUTION.md`, with reconciliation notes.
+  - CLAUDE.md points to it and adds the rules it lacked:
+    - explicit owner authorisation for any order-generating testnet experiment;
+    - live/testnet/simulated/unavailable data labels;
+    - no force-push of shared branches, and no deleting branches with required unmerged work;
+    - ADRs, implementation and tests added to the session-start reading, with a branch and working-tree check;
+    - report fields for completed and blocked tasks.
+  - Decision register A21.
+  - Data labels updated in the system architecture and S2-08/S2-10.
+  - S4-08, S4-10, S4-11 and S4-15 now depend on explicit authorisation for their testnet order runs.
+  - The governance check requires the constitution file.
+- **Files:** docs/governance/CLAUDE_CODE_CONSTITUTION.md, CLAUDE.md, docs/decision-register.md, docs/README.md, docs/architecture/SYSTEM_ARCHITECTURE.md, docs/roadmap/issues/phase-02/S2-08*, S2-10*, docs/roadmap/issues/phase-04/S4-08*, S4-10*, S4-11*, S4-15*, .github/scripts/governance_check.py, docs/progress-register.md
+- **Tests executed:** governance and link check, ruff, mypy, pytest (results in the PR #28 update).
+- **Security findings:** None.
+- **Known limitations:** The constitution says "G1–G3"; the SDLC document and the acceptance criteria also define G4 (small live → scale, owner signs). G4 is kept pending the owner's confirmation.
+- **Outstanding dependencies:** Owner merges PR #28 (it changes CLAUDE.md).
+- **Next recommended task:** Unchanged: S1-09 evidence once the recorder run ends; owner testnet runs for #11 and #12.
+
+## 2026-12-03 S1-13 Knowledge base, roadmap and backlog (issue #27)
+- **Objective:** Owner's Master Project Execution Directive, Tasks A–I. Audit the repository and GitHub; complete the knowledge base; write the complete roadmap and issue specifications for every phase; update CLAUDE.md; validate links; report readiness.
+- **Implementation completed:**
+  - Audit: the local checkout was 11 commits behind origin and was fast-forwarded.
+  - Owner-approved housekeeping: PR #20 closed; 13 merged or closed branches deleted; five GitHub security settings enabled and verified.
+  - Documentation: master specification, acceptance criteria, glossary; roadmap with the directive-phase mapping; 9 phase plans; 72 issue specs (Phases 2–9); architecture (system, risk, database, exchange, ML); security (threat model, controls, secrets, incident response); development (setup, standards, Git workflow and review, testing, CI/CD); operations index and local-stack runbook; docs index; development readiness report.
+  - Process: README rewritten (it was stale); Sprint 1 README updated; 16-field issue template; CLAUDE.md session-start and workflow sections.
+  - Tooling: `governance_check.py` link check plus new required docs; `publish_phase_issues.sh`.
+- **Files:** CLAUDE.md, README.md, .github/ISSUE_TEMPLATE/implementation-task.md, .github/scripts/{governance_check.py,publish_phase_issues.sh}, docs/README.md, docs/project/, docs/roadmap/, docs/architecture/, docs/security/, docs/development/, docs/operations/, docs/reports/2026-12-03-development-readiness.md, docs/sprint-1/README.md, docs/progress-register.md
+- **Tests executed:**
+  - `governance_check.py`: pass, 0 problems.
+  - Negative test (a planted broken link is flagged; inline code, anchors and URLs are ignored).
+  - The publish script in dry run for Phases 2 and 8 (correct titles, labels and milestones; nothing created).
+  - A script check that all 72 specs have the 16 fields and appear in the index.
+  - Full suite, ruff and mypy (see the PR).
+- **Results:** All pass. The new link check found 12 broken links already on `main` (`docs/sprint-1/README.md`), fixed here.
+- **Security findings:** Before this task, secret scanning, push protection, Dependabot security updates, private vulnerability reporting (which `SECURITY.md` told reporters to use) and CodeQL were all disabled. All are now enabled (owner-approved). No secrets in any new file.
+- **Known limitations:**
+  - Later-phase specs are plans, to be re-baselined after Phase 1.
+  - `LICENSE` is not added because O16 is Open.
+  - CodeQL's first run (47030380371) succeeded and raised 2 alerts, filed as #29 (assessed as false positives, left open for the owner).
+  - Issue specs are not published to GitHub, by owner decision.
+- **Outstanding dependencies:** Owner actions for #2, #11 and #12; the recorder run for #10; owner review of this PR (it changes CLAUDE.md, so the owner merges).
+- **Next recommended task:** S1-09 evidence and the PR #26 merge once the 24-hour run completes; then the Phase 1 completion report.
 
 ## 2026-12-03 S1-11 Spikes M18 and M19 (issue #12), M19 testnet probe outstanding
 - **Objective:** Show with evidence whether every Freqtrade entry path reaches the risk callback (M18), and how exchange-side stops work on the Binance spot testnet (M19).

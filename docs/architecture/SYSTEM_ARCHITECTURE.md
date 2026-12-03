@@ -1,0 +1,119 @@
+# System architecture
+
+Status: **Provisional** (P3, P5, P6, P14, P16). It describes what exists (marked **Built**) and what is planned (marked **Planned**, with the phase). Decision sources: ADR-001 to ADR-010 and the [blueprint](../blueprint/architecture-and-kill-switch.md). The decision register wins over this document.
+
+## 1. Principles
+
+1. **Strategies emit signals; nothing else trades.** Every entry passes the independent risk service (ADR-003). Exits and stops are never blocked.
+2. **Fail closed.** Missing data, timeouts and errors mean no new entry.
+3. **Cash is the default state.** The trade-permission gate must pass first (ADR-008).
+4. **The exchange is authoritative** for balances and orders. Our database records intent and reconciles to the exchange (S4-01).
+5. **Decimal only** for money and quantities; floats are banned by lint in financial code.
+6. **Persistent halt.** It is set easily, cleared only by the Owner with a hardware key.
+7. **Separation by credentials and contexts.** One person holds every role (A10), so the system separates keys, accounts and login contexts instead.
+
+## 2. Trust zones and context
+
+```mermaid
+flowchart TB
+  subgraph Owner["Owner zone (human)"]
+    O[Owner: hardware keys<br/>master account + vault]
+  end
+  subgraph Platform["Platform AWS account (Phase 6)"]
+    E[Freqtrade engine<br/>dry-run only]
+    R[Risk service<br/>fail closed]
+    A[API: auth, RBAC, audit, halt]
+    W[Web dashboard]
+    D[(Postgres + TimescaleDB)]
+    X[(Redis)]
+  end
+  subgraph Watch["Watchdog AWS account (Phase 6)"]
+    WD[Watchdog Lambda<br/>read-only key]
+  end
+  EX[(Exchange trading sub-account)]
+  E -- approval request --> R
+  E -- spot orders (testnet) --> EX
+  R --> D
+  A --> D
+  E --> X --> A --> W
+  WD -- read only --> EX
+  WD -- set halt only --> A
+  O -- manual sweep --> EX
+  O -- WebAuthn step-up --> A
+```
+
+| Zone | Holds | Cannot |
+|---|---|---|
+| Platform | The engine (trade key: read and spot trade, IP-locked), risk service, API, data | Transfer or withdraw (no such key exists, A8); read the vault |
+| Watchdog | Read-only exchange key; may set the halt; may stop the engine via one narrow role | Place, cancel or increase orders on Binance (ADR-004); clear a halt |
+| Owner | Master account, vault, hardware keys, Owner role | Nothing is automated here; sweeps are manual (ADR-002) |
+
+## 3. Components
+
+| Component | Path | Responsibility | State |
+|---|---|---|---|
+| tradecore | `libs/tradecore` | Decimal money, exchange rounding, sizing, risk ceilings, metrics, key-permission checks, no-float lint | **Built** (S1-06, S1-07, S1-10) |
+| Engine guard | `engine/guard` | Refuses any config that is live, force-entry, position-adjustment, non-spot, margin, has credentials, or uses pairs outside BTC/USDT and ETH/USDT | **Built** (S1-04, S1-11) |
+| Candle downloader | `engine/downloader` | Public monthly archives, SHA-256 verified, idempotent insert, gap report | **Built** (S1-08) |
+| Order-book recorder | `engine/recorder` | Public diff-depth plus trades, sequence-checked local book, snapshots | PR #26 (S1-09) |
+| Key-check CLI | `engine/keycheck` | Testnet key verdict, fail closed | **Built** (S1-10) |
+| Database | `db/` | Alembic migrations, roles, grants | **Built**: baseline 0001 |
+| Local stack | `infra/compose` | TimescaleDB, Redis, Freqtrade (dry-run), pinned by digest, bound to 127.0.0.1 | **Built** (S1-04) |
+| Terraform | `infra/terraform` | Platform and watchdog account skeletons; validate only | **Built** (S1-12), never applied |
+| API | `api/` | FastAPI: auth, RBAC, audit, market/portfolio/halt endpoints, control | Planned (Phase 2) |
+| Dashboard | `web/` | Next.js, phone-first owner UI | Planned (Phase 2) |
+| Market feed | `engine/marketfeed` | Public tickers into Redis | Planned (S2-07) |
+| Strategy base | `engine/strategy_base.py` | Signals only; fail-closed risk callback | Planned (S3-01, S4-09) |
+| Backtest realism | `backtest/` | Fill rules, cost model, walk-forward | Planned (Phase 3) |
+| Risk service | `risk/` | Approvals, gate, limits, halt, kill switch, reconciler, ledger | Planned (Phase 4); see [RISK_ENGINE_ARCHITECTURE.md](RISK_ENGINE_ARCHITECTURE.md) |
+| ML | `ml/` | Features, labels, registry, filter, drift, regime | Planned (Phase 5); see [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) |
+| Watchdog | `watchdog/` | Independent detection and halt | Planned (Phase 6) |
+
+## 4. Backend (API) architecture (planned, Phase 2)
+
+- FastAPI app factory, Pydantic v2 contracts, SQLAlchemy Core (async), structlog JSON logs with redaction, and one error model `{code, message, request_id}`.
+- Versioned `/api/v1`. Every route declares a minimum role; an undeclared route stops the app from starting (S2-04).
+- Database role `api_app`: least privilege; INSERT and SELECT only on the audit log.
+- Owner actions: a WebAuthn assertion bound to `{action, payload hash}`, plus a typed confirmation (S2-05).
+- The OpenAPI schema is exported to `api/openapi.json` and drives the typed web client.
+
+## 5. Frontend architecture (planned, Phase 2)
+
+- Next.js App Router with strict TypeScript and a generated API client.
+- Strict CSP with no inline script, `frame-ancestors 'none'`.
+- Phone-first (NFR-08). Every money value is rendered from Decimal strings.
+- Every figure carries a data-source badge (`LIVE`, `TESTNET`, `SIMULATED` for dry-run or backtest, `UNAVAILABLE` when there is no fresh value); sources are never mixed in a total. A value that cannot be obtained is shown as unavailable, never as zero or a stale number (constitution section 4.3).
+- Halt banner, "not trading because" panel and emergency stop (Phases 4 and 6).
+
+## 6. Infrastructure
+
+| Environment | Where | State |
+|---|---|---|
+| Local | Docker Compose on the owner's machine; ports on 127.0.0.1 | **Built** |
+| CI | GitHub Actions: `quality`, `security`, `database`, `stack`, `terraform`, `governance-checks` (required) | **Built** |
+| Cloud dry-run | Platform account: one Graviton EC2 with an Elastic IP, Secrets Manager, CloudWatch, SES, encrypted S3 backups; watchdog account: Lambda and SNS | Planned (Phase 6); needs written spend approval (S6-01) |
+
+- Deploys use GitHub OIDC to SSM: no SSH and no stored AWS keys.
+- Self-hosted Postgres with TimescaleDB on EC2 (P16), because TimescaleDB is not available on RDS for PostgreSQL.
+- The Terraform state backend is decided in S6-01.
+
+## 7. Data contracts between services
+
+| From → to | Contract | Status |
+|---|---|---|
+| Engine → risk | `ApprovalRequest` / `ApprovalResponse` v1, Decimal strings, 1 s timeout, refuse on any failure | Planned (S4-02) |
+| Market feed → API | Redis `prices.<symbol>`: `{symbol, bid, ask, last, exchange_ts, received_ts, source}` | Planned (S2-07) |
+| API → web | OpenAPI `api/openapi.json`; every payload has `source` and `as_of` | Planned (S2-08) |
+| Watchdog → API | Set-halt-only credential | Planned (S6-07) |
+| Everyone → database | Migrations only; role-scoped grants | **Built** (0001) |
+
+## 8. Separation of financial data responsibilities
+
+| Data | System of record | Notes |
+|---|---|---|
+| Balances, open orders, fills | Exchange | Reconciled on start, every 60 s and on every fill |
+| Signals, approvals, client order IDs | `risk_approvals`, `orders` (ours) | Trace order → approval → signal → config → model |
+| Freqtrade trades database | Cache only | Never used for risk or ledger decisions |
+| Capital history | `capital_ledger` (append-only) | Reconciles to the exchange; corrections are new rows |
+| Audit trail | `audit_log` (append-only, hash-chained from S2-06) | |
+| Halt | `halt_state` singleton | The app can set but not clear |

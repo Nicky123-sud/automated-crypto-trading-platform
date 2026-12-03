@@ -21,6 +21,11 @@ Closes #
 
 ## Known limitations
 
+## Owner review (A23: the owner merges every PR)
+<!-- State "Routine: concise review" or "Detailed review: <category>" (engine, risk, capital, exchange, security, credentials, deployment, financial calculations). -->
+- Classification:
+- Evidence (checks, security results, acceptance criteria):
+
 ## Documentation updated
 - [ ] docs/progress-register.md entry added
 - [ ] Decision register / ADR updated if a decision changed
