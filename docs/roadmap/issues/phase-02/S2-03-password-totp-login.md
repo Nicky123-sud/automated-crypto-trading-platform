@@ -5,7 +5,7 @@
 | ID | S2-03 |
 | Phase | 2: Backend and owner dashboard |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #37 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-02; argon2-cffi and pyotp approved in the tooling inventory |
 | Requirements | FR-01, NFR-03 |

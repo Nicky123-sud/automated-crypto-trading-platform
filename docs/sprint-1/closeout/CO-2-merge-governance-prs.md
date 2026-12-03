@@ -6,7 +6,7 @@
 |---|---|
 | ID | CO-2 |
 | Phase / sprint | Phase 1 / Sprint 1 closeout |
-| State | BLOCKED: owner merges |
+| State | DONE: the owner merged PR #31 and PR #33 on 3 Dec 2026 (PR #28 closed as superseded) |
 | GitHub | #30 (PR #31); #27 and #32 (PR #33, which contains PR #28) |
 | Owner approvals | The merge is the approval |
 

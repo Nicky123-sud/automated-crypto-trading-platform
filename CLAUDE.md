@@ -37,8 +37,8 @@ owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
    (docs/quality/DEFINITION_OF_DONE.md). If a criterion needs the owner (testnet key, settings, decision), leave the issue open and say so.
 7. Do not start the next issue while the current one has an unresolved critical failure. At the end of a phase, write a phase
    completion report in docs/reports/ and stop until the owner approves the next phase.
-8. Issue specifications for a phase are published to GitHub only after the owner approves that phase
-   (`.github/scripts/publish_phase_issues.sh`); never create duplicates.
+8. Every phase's issue specifications are published on GitHub (A25), labelled `status:not-authorised` until the owner approves
+   that phase. A published issue is not authorisation. Publish new specs with `.github/scripts/publish_phase_issues.sh`; never create duplicates.
 
 ## Current authorisation (Approved, 3 Dec 2026, decision A19)
 Phase 0 package approved. Sprint 1 implementation is authorised, one issue and one pull request at a time,

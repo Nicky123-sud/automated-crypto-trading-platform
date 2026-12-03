@@ -5,7 +5,7 @@
 | ID | S2-05 |
 | Phase | 2: Backend and owner dashboard |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #39 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-04; py_webauthn approved in the tooling inventory |
 | Requirements | FR-01 (Provisional hardware-key step-up), NFR-03 |

@@ -5,7 +5,7 @@
 | ID | TD-01 (technical debt found in the 3 Dec 2026 baseline audit) |
 | Phase | 3: Trading research and backtesting (prerequisite) |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #58 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:medium`, `type:testing` |
 | Depends on | Owner approval of Phase 3 |
 | Requirements | FR-06, NFR-10 |

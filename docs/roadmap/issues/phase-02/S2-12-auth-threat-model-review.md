@@ -5,7 +5,7 @@
 | ID | S2-12 |
 | Phase | 2: Backend and owner dashboard |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #46 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:security`, `type:documentation` |
 | Depends on | S2-01..S2-11 |
 | Requirements | NEW-5, A18 (preparation) |

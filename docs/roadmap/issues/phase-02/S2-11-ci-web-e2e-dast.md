@@ -5,7 +5,7 @@
 | ID | S2-11 |
 | Phase | 2: Backend and owner dashboard |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #45 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:security`, `area:devops` |
 | Depends on | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory |
 | Requirements | NEW-5, NFR-10 |

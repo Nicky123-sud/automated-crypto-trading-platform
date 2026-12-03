@@ -7,16 +7,27 @@
 | Current phase | Phase 1: Foundation and financial core (authorised, A19), in closeout |
 | READY ticket | CO-3: read-only testnet key-checker run on the owner's machine (#11). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md) |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
-| In review | PR #31 (A23, A24); PR #33 (contains PR #28); PR #26 (S1-09, evidence pending) |
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-2 (merges); O19, O20 |
+| In review | PR #34 (CO-7, CodeQL #29; O20; green and mergeable); PR #26 (S1-09, evidence pending); issue #108 (this entry). PR #31 and PR #33 merged 3 Dec |
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); O19, O20, O21; Phase 2 approval |
 | Blocked on time | CO-5: recorder run 47004145959, segment 1 of 5 succeeded at 05:23 UTC; ends at about 01:30 UTC on 4 Dec |
-| Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 |
+| Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 (published as issues #35 to #107, label `status:not-authorised`, A25) |
 | Tests | `main` at `ea723b6`: 1,166 passed, 2 skipped (database suites run in CI); ruff, format and mypy clean; governance check 0 problems (05:34 UTC) |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
 | Security findings open | #29 (2 CodeQL alerts assessed as false positives; O20). CodeQL and secret-scanning state not readable by Claude's token: owner to confirm |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-03 GOV: publish Phase 2 to 9 issues (issue #108)
+- **Objective:** On the owner's instruction (06:30 UTC), put every remaining ticket on GitHub so Claude Code can pick up work as phases are approved.
+- **Implementation completed:** 73 specifications published as issues #35 to #107 through the REST API, each with its spec's labels, its phase milestone, the new label `status:not-authorised` and a status banner. Each spec's GitHub row and BACKLOG.md now name the issue. A25 records the rule change; O21 records the open user-model question. CLAUDE.md rule 8, the issues README and the publish script updated. BACKLOG: CO-2, CO-6, S1-13 and #30 DONE (PRs #31 and #33 merged); CO-7 IN REVIEW (PR #34).
+- **Files:** 73 specs under docs/roadmap/issues/, docs/roadmap/BACKLOG.md, docs/roadmap/issues/README.md, docs/decision-register.md, docs/progress-register.md, docs/sprint-1/closeout/CO-2-merge-governance-prs.md, CLAUDE.md, .github/scripts/publish_phase_issues.sh
+- **Tests executed:** duplicate-title check before publishing (no match); `governance_check.py`; CI on the PR.
+- **Results:** 73 of 73 issues created (VERIFIED, API responses). Governance check 0 problems (VERIFIED).
+- **Security findings:** None. Issue bodies are the committed specs; no secrets or account data.
+- **Known limitations:** Issue bodies are copies; when a spec is refined, its issue body must be updated too. Relative links in issue bodies do not resolve on GitHub. Phase 2 specs may change after O21.
+- **Outstanding dependencies:** Owner: O21 (user model), O20 (PR #34), Phase 2 approval.
+- **Next recommended task:** CO-3 (READY, owner's machine).
 
 ## 2026-12-03 S1-13 Project execution system (issue #32)
 - **Objective:** Install the repository-resident execution system from the owner's master instructions: baseline audit, reconciled register and decision queue, execution protocol, backlog with one READY ticket, closeout tickets, traceability, financial safety spec, runbook, environment policy and definition of done. No feature work.

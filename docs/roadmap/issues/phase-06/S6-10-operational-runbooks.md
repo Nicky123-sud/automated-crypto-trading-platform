@@ -5,7 +5,7 @@
 | ID | S6-10 |
 | Phase | 6: Paper trading and operational monitoring |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #92 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:documentation`, `area:infrastructure` |
 | Depends on | S6-02..S6-08 |
 | Requirements | SDLC document section 9.3; Phase 0 report section B (runbooks missing) |

@@ -5,7 +5,7 @@
 | ID | S5-04 |
 | Phase | 5: Machine learning (conditional) |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #77 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:research`, `area:ml` |
 | Depends on | S5-02, S5-03, S3-05 |
 | Requirements | FR-13 (ship only if it beats the unfiltered strategy out of sample), FR-14 |
