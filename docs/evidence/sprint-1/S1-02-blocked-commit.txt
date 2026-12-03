@@ -1,0 +1,30 @@
+# S1-02 evidence: commit of a planted FAKE GitHub token, blocked by pre-commit on 3 Dec 2026.
+# Token value redacted in this record. Hooks that failed: gitleaks v8.30.0 ("leaks found: 1"), ruff S105, governance check.
+# Final line "commit exit: 1" = git refused the commit; no commit was created.
+
+12:05AM WRN leaks found: 1
+
+ruff check...............................................................Failed
+- hook id: ruff-check
+- exit code: 1
+
+warning: The `UV_NATIVE_TLS` environment variable is deprecated and will be removed in a future release. Use `UV_SYSTEM_CERTS` instead.
+S105 Possible hardcoded password assigned to: "GITHUB_TOKEN"
+ --> planted_fake_key.py:1:16
+  |
+1 | GITHUB_TOKEN = "ghp_[REDACTED-FAKE]"
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Found 1 error.
+
+ruff format..............................................................Passed
+mypy (strict)............................................................Passed
+governance check.........................................................Failed
+- hook id: governance-check
+- exit code: 1
+
+::error::possible github_token in planted_fake_key.py
+::error::possible assigned_secret in planted_fake_key.py
+checked 57 tracked files; 2 problem(s)
+
+commit exit: 1

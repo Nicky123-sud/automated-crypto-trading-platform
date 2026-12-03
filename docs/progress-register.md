@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-02 Tooling (issue #3)
+- **Objective:** Pinned, reproducible Python and web tooling with strict linting and a local secret block.
+- **Implementation completed:** uv workspace (Python 3.12, `uv.lock`) with `libs/tradecore` member; pnpm workspace with `pnpm-lock.yaml` and pinned pnpm; ruff and mypy strict; pre-commit with gitleaks (SHA-pinned), ruff, mypy and the governance check.
+- **Files:** pyproject.toml, uv.lock, .python-version, libs/tradecore/, package.json, pnpm-workspace.yaml, pnpm-lock.yaml, .pre-commit-config.yaml, .gitignore, .github/scripts/governance_check.py (lint fixes only), docs/tooling-inventory.md, docs/evidence/sprint-1/S1-02-blocked-commit.txt
+- **Tests executed:** `uv sync --locked`; `pnpm install`; `ruff check`, `ruff format --check`, `mypy` (strict), `pytest` (1 test); `pre-commit run --all-files`; commit with a planted fake token.
+- **Results:** All checks pass. The planted-token commit was refused (gitleaks: 1 leak; ruff S105; governance check). Evidence file attached.
+- **Security findings:** None.
+- **Known limitations:** `pnpm install --frozen-lockfile` from a clean clone not yet run in CI (S1-03). The web workspace has no packages until Sprint 2.
+- **Outstanding dependencies:** None.
+- **Next recommended task:** S1-03 CI and security scans.
+
 ## 2026-12-03 Phase 0 closed
 - **Objective:** Record the owner's approval of the Phase 0 package and the start of Sprint 1.
 - **Implementation completed:** Decision A19; CLAUDE.md authorisation updated.

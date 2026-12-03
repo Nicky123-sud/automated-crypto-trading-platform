@@ -4,6 +4,22 @@ Status: **Provisional** until the owner approves this file. Nothing listed here 
 
 Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list is installed without an entry here and the owner's approval. Sources must be the official project or registry.
 
+## Pinned versions (recorded at installation, S1-02, 3 Dec 2026)
+
+| Tool | Version | Pinned by |
+|---|---|---|
+| Python | 3.12.x (`==3.12.*`; 3.12.3 locally) | `pyproject.toml`, `.python-version` |
+| uv | 0.11.32 (local) | lock format in `uv.lock` |
+| ruff | 0.17.6 | `uv.lock` |
+| mypy | 2.4.1 | `uv.lock` |
+| pytest | 9.2.0 | `uv.lock` |
+| pytest-cov | 7.1.0 | `uv.lock` |
+| hypothesis | 6.170.27 | `uv.lock` |
+| pre-commit | 4.7.0 | `uv.lock` |
+| gitleaks | v8.30.0 | `.pre-commit-config.yaml`, commit SHA 2ca41cc1 |
+| Node.js | 22.x | `package.json` engines |
+| pnpm | 10.28.0 | `package.json` packageManager, `pnpm-lock.yaml` |
+
 ## Runtime and build
 
 | Tool | Purpose | Source | Status | Notes |
