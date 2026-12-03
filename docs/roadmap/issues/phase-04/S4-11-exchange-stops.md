@@ -6,7 +6,7 @@
 | Phase | 4: Risk and execution |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
-| Depends on | S1-11 M19 probe completed by the owner (ADR-010 evidenced); S4-10 |
+| Depends on | S1-11 M19 probe completed by the owner (ADR-010 evidenced); S4-10; **explicit owner authorisation for the order-generating testnet runs (A21)** |
 | Requirements | FR-20, ADR-010 |
 
 ## Objective

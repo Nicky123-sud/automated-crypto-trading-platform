@@ -6,7 +6,7 @@
 | Phase | 4: Risk and execution |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:testing`, `area:risk` |
-| Depends on | S4-07, S4-08, S4-12; the owner's machine and testnet key |
+| Depends on | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** |
 | Requirements | ADR-007 drill criteria, A7 (watchdog and kill-switch testing) |
 
 ## Objective

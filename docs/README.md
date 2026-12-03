@@ -2,7 +2,7 @@
 
 Start here. A new session or contributor should read in this order:
 
-1. [CLAUDE.md](../CLAUDE.md): rules, authorisation, never-list
+1. [CLAUDE.md](../CLAUDE.md): rules, authorisation, never-list; it points to the owner's [Engineering Operating Constitution](governance/CLAUDE_CODE_CONSTITUTION.md) (A21)
 2. [Project master specification](project/PROJECT_MASTER_SPECIFICATION.md): charter, scope, limits, status
 3. [Complete development roadmap](roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md): phases, gates, dependencies
 4. [Decision register](decision-register.md): **wins over every other document**

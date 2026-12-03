@@ -6,7 +6,7 @@
 | Phase | 4: Risk and execution |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:feature`, `area:risk`, `area:trading`, `needs:owner-decision` |
-| Depends on | S4-07, S4-10, S4-11; O4 (testnet default option A, Provisional) |
+| Depends on | S4-07, S4-10, S4-11; O4 (testnet default option A, Provisional); **explicit owner authorisation for the order-generating testnet runs (A21)** |
 | Requirements | FR-23 (A4), ADR-007, P9 |
 
 ## Objective

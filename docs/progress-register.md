@@ -16,6 +16,27 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-13 addendum: owner's Engineering Operating Constitution adopted (issue #27, A21)
+- **Objective:** Make the owner's permanent role definition apply to every Claude Code session, by recording it in the repository.
+- **Implementation completed:**
+  - Constitution stored unchanged in `docs/governance/CLAUDE_CODE_CONSTITUTION.md`, with reconciliation notes.
+  - CLAUDE.md points to it and adds the rules it lacked:
+    - explicit owner authorisation for any order-generating testnet experiment;
+    - live/testnet/simulated/unavailable data labels;
+    - no force-push of shared branches, and no deleting branches with required unmerged work;
+    - ADRs, implementation and tests added to the session-start reading, with a branch and working-tree check;
+    - report fields for completed and blocked tasks.
+  - Decision register A21.
+  - Data labels updated in the system architecture and S2-08/S2-10.
+  - S4-08, S4-10, S4-11 and S4-15 now depend on explicit authorisation for their testnet order runs.
+  - The governance check requires the constitution file.
+- **Files:** docs/governance/CLAUDE_CODE_CONSTITUTION.md, CLAUDE.md, docs/decision-register.md, docs/README.md, docs/architecture/SYSTEM_ARCHITECTURE.md, docs/roadmap/issues/phase-02/S2-08*, S2-10*, docs/roadmap/issues/phase-04/S4-08*, S4-10*, S4-11*, S4-15*, .github/scripts/governance_check.py, docs/progress-register.md
+- **Tests executed:** governance and link check, ruff, mypy, pytest (results in the PR #28 update).
+- **Security findings:** None.
+- **Known limitations:** The constitution says "G1–G3"; the SDLC document and the acceptance criteria also define G4 (small live → scale, owner signs). G4 is kept pending the owner's confirmation.
+- **Outstanding dependencies:** Owner merges PR #28 (it changes CLAUDE.md).
+- **Next recommended task:** Unchanged: S1-09 evidence once the recorder run ends; owner testnet runs for #11 and #12.
+
 ## 2026-12-03 S1-13 Knowledge base, roadmap and backlog (issue #27)
 - **Objective:** Owner's Master Project Execution Directive, Tasks A–I. Audit the repository and GitHub; complete the knowledge base; write the complete roadmap and issue specifications for every phase; update CLAUDE.md; validate links; report readiness.
 - **Implementation completed:**

@@ -25,7 +25,7 @@ This is the owner's daily window into the system. It must make simulated versus 
 ## Technical requirements
 - Price tiles subscribe to `/ws/prices`; stale values are greyed with "stale since …".
 - Candle chart (library approved in the tooling inventory) for 1m, 5m, 1h and 1d.
-- Portfolio card shows `source` as a badge: `DRY-RUN`, `TESTNET`, and later `LIVE` in a different colour. Totals are never mixed.
+- Portfolio card shows `source` as a badge: `SIMULATED` (dry-run), `TESTNET`, later `LIVE` in a different colour, and `UNAVAILABLE` when there is no fresh value (never shown as zero). Totals are never mixed.
 - Halt banner whenever `halt_state.halted`, showing level and reason.
 - Metrics strip: net P&L, max drawdown, profit factor, Sharpe. Win rate is never shown alone (blueprint A5).
 - Layout works at 375 px width.

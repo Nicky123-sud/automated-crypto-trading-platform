@@ -82,7 +82,7 @@ flowchart TB
 - Next.js App Router with strict TypeScript and a generated API client.
 - Strict CSP with no inline script, `frame-ancestors 'none'`.
 - Phone-first (NFR-08). Every money value is rendered from Decimal strings.
-- Every figure carries a data-source badge (`DRY-RUN`, `TESTNET`, `LIVE`); sources are never mixed in a total.
+- Every figure carries a data-source badge (`LIVE`, `TESTNET`, `SIMULATED` for dry-run or backtest, `UNAVAILABLE` when there is no fresh value); sources are never mixed in a total. A value that cannot be obtained is shown as unavailable, never as zero or a stale number (constitution section 4.3).
 - Halt banner, "not trading because" panel and emergency stop (Phases 4 and 6).
 
 ## 6. Infrastructure

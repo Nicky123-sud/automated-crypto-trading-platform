@@ -42,7 +42,7 @@ Viewer may read everything here. Input validation on symbols, timeframes and ran
 - Matrix tests (S2-04) extended to the new routes.
 
 ## Acceptance criteria
-- Each response has `source` and `as_of`.
+- Each response has `source` (`live`, `testnet`, `simulated` or `unavailable`) and `as_of`. When a value cannot be obtained, the response says `unavailable`; it never substitutes zero or a cached value without saying so.
 - Invalid symbols return 422.
 - A stale `openapi.json` fails CI.
 

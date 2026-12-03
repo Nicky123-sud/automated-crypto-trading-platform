@@ -6,7 +6,7 @@
 | Phase | 4: Risk and execution |
 | GitHub | Not published |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
-| Depends on | S4-01, S4-02; owner's testnet trade key (read plus spot trade), held outside Git and CI |
+| Depends on | S4-01, S4-02; owner's testnet trade key (read plus spot trade), held outside Git and CI; **explicit owner authorisation for the order-generating testnet runs (A21)** |
 | Requirements | FR-19, NEW-6, NFR-05 |
 
 ## Objective
