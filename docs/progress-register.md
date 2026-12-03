@@ -12,8 +12,8 @@
 | Tests | Local 3 Dec 2026: 1,166 passed, 2 skipped (database tests run in CI); CI green on the latest PRs |
 | Open PRs | #26 (S1-09, draft); the #27 PR |
 | Security findings open | #29: CodeQL's first run raised 2 `py/clear-text-logging-sensitive-data` alerts (keycheck CLI, governance check). Assessed as false positives (only variable or pattern *names* are printed); left open for the owner's decision. Repo settings fixed 3 Dec 2026 (secret scanning, push protection, Dependabot, private reporting and CodeQL were disabled; now enabled) |
-| Repository protection | **Not enforced: the repo is private on GitHub Free (found 3 Dec 2026).** The ruleset exists but GitHub does not apply it; secret scanning, push protection and CodeQL are unavailable. Owner to confirm |
-| Owner decisions outstanding | A22 merge policy (and notes I1–I4); repository visibility; Phase 2 approval; O7, O14, O15, O16; C6 (capped DCA); later items in the roadmap, section 4 |
+| Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC on 3 Dec; A24, recorded in PR #31). It was private from 04:31 to about 05:00 UTC |
+| Owner decisions outstanding | Merge PR #31 (A23, A24); repository visibility settled (public); Phase 2 approval; O7, O14, O15, O16; C6 (capped DCA); G4 placement; later items in the roadmap, section 4 |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
