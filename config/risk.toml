@@ -1,0 +1,6 @@
+# Risk limits read by libs/tradecore (S1-06). Values are strings so they parse exactly as Decimal.
+# Approved by the owner on 2 Dec 2026 (decision register A3, A4, A5). Changing any value needs a
+# written ADR and the owner's approval; values above the approved ceilings are refused at load time.
+risk_per_trade = "0.005"   # 0.5% of equity (A3)
+max_drawdown = "0.10"      # 10%; floor = starting capital x 0.90 (A4)
+daily_loss_limit = "0.02"  # 2% of start-of-day equity (A5)
