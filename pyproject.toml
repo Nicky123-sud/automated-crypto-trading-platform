@@ -3,7 +3,12 @@ name = "trading-platform"
 version = "0.0.0"
 description = "Private single-owner crypto spot-trading platform (workspace root)"
 requires-python = "==3.12.*"
-dependencies = ["tradecore"]
+dependencies = [
+    "alembic>=1.20.1",
+    "psycopg[binary]>=3.3.9",
+    "sqlalchemy>=2.1.9",
+    "tradecore",
+]
 
 [dependency-groups]
 dev = [
@@ -44,11 +49,11 @@ ignore = ["PLR2004"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", ".github/scripts", "engine/guard", "engine/tests"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", ".github/scripts", "engine/guard", "engine/tests", "db"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
-testpaths = ["libs/tradecore/tests", "engine/tests"]
+testpaths = ["libs/tradecore/tests", "engine/tests", "db/tests"]
 pythonpath = ["."]
 
 [tool.coverage.run]

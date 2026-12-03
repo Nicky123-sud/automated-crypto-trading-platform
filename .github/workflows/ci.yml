@@ -74,6 +74,39 @@ jobs:
       - name: Semgrep (isolated tool environment, pinned)
         run: uvx --from "semgrep==${SEMGREP_VERSION}" semgrep scan --config p/python --config p/secrets --error --metrics=off
 
+  database:
+    name: database (migrations, grants)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      db:
+        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+      REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Sync locked environment
+        run: uv sync --locked --python 3.12
+      - name: Migration tests (apply, roll back, grants, halt guard)
+        run: uv run --locked pytest db/tests -v --no-cov
+
   stack:
     name: stack (compose health, dry-run guard)
     runs-on: ubuntu-24.04
@@ -94,6 +127,20 @@ jobs:
         run: |
           docker compose -f infra/compose/compose.yaml ps
           docker compose -f infra/compose/compose.yaml logs --no-color --tail 60 freqtrade
+      - name: Halt state survives a database restart
+        run: |
+          set -a; . infra/compose/.env; set +a
+          export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"
+          python3 -m venv "$RUNNER_TEMP/uv" && "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          "$RUNNER_TEMP/uv/bin/uv" sync --locked --python 3.12
+          "$RUNNER_TEMP/uv/bin/uv" run --locked alembic -c db/alembic.ini upgrade head
+          q() { docker compose -f infra/compose/compose.yaml exec -T db psql -U trading_owner -d trading -tAc "$1"; }
+          q "UPDATE halt_state SET reason = 'restart drill', set_by = 'ci' WHERE id = 1"
+          docker compose -f infra/compose/compose.yaml restart db
+          docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 120 db
+          result=$(q "SELECT halted || '|' || reason FROM halt_state WHERE id = 1")
+          echo "after restart: $result"
+          [ "$result" = "true|restart drill" ]
       - name: Guard refuses a live (dry_run false) config
         run: |
           python3 -c "import json;c=json.load(open('engine/config/config.dry-run.json'));c['dry_run']=False;json.dump(c,open('$RUNNER_TEMP/live.json','w'))"
@@ -113,7 +160,7 @@ jobs:
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, stack]
+    needs: [quality, security, database, stack]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
