@@ -16,6 +16,9 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | pytest-cov | 7.1.0 | `uv.lock` |
 | hypothesis | 6.170.27 | `uv.lock` |
 | pre-commit | 4.7.0 | `uv.lock` |
+| Terraform | 1.17.2 | `hashicorp/terraform` image digest in `ci.yml` (validate only, S1-12) |
+| AWS provider | 6.72.0 (exact) | `required_providers` in `infra/terraform` |
+| Checkov | 3.4.14 | `uvx checkov@3.4.14` in `ci.yml`, isolated from project deps |
 | gitleaks | v8.30.0 | `.pre-commit-config.yaml`, commit SHA 2ca41cc1 |
 | Node.js | 22.x | `package.json` engines |
 | pnpm | 10.28.0 | `package.json` packageManager, `pnpm-lock.yaml` |
