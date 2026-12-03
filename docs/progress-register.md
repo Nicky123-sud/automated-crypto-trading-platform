@@ -7,7 +7,7 @@
 | Current phase | Phase 1: Foundation and financial core (authorised, A19), in closeout |
 | READY ticket | CO-3: read-only testnet key-checker run on the owner's machine (#11). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md) |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
-| In review | PR #31 (A23, A24); the issue #32 PR (contains PR #28); PR #26 (S1-09, evidence pending) |
+| In review | PR #31 (A23, A24); PR #33 (contains PR #28); PR #26 (S1-09, evidence pending) |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-2 (merges); O19, O20 |
 | Blocked on time | CO-5: recorder run 47004145959, segment 1 of 5 succeeded at 05:23 UTC; ends at about 01:30 UTC on 4 Dec |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 |

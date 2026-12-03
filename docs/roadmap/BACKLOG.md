@@ -10,7 +10,7 @@ Last updated: 3 Dec 2026 (issue #32). Update this file in the same PR as any sta
 |---|---|
 | **READY** | [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md): read-only testnet run of the key checker (issue #11). It runs on the owner's machine, with the owner setting a testnet key locally |
 | Next, in order | CO-4 (after CO-3 merges); CO-5 (after the recorder run, about 01:30 UTC on 4 Dec, and O19); CO-1 (owner actions); CO-7 (O20); CO-9 |
-| Owner actions that unblock tickets | Merge PR #31, then the issue #32 PR (CO-2); confirm CodeQL and secret scanning are on (CO-1); decide O19 and O20 |
+| Owner actions that unblock tickets | Merge PR #31, then PR #33 (CO-2); confirm CodeQL and secret scanning are on (CO-1); decide O19 and O20 |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 2 to 9 |
 
 ## Phase 1: Foundation and financial core (authorised, A19)

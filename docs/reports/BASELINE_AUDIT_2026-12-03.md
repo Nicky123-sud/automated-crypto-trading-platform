@@ -36,7 +36,7 @@ All of these were checked with `gh api repos/Nicky123-sud/automated-crypto-tradi
 | PR | State | Content | Finding |
 |---|---|---|---|
 | #31 | Open, ready, green | Decisions A23 (owner merges every PR) and A24 (visibility) | Awaiting the owner's merge |
-| #28 | Open, draft, green | S1-13 knowledge base: roadmap, 72 specs for Phases 2 to 9, architecture, security and operations documents, constitution (A21) | Merge-rule and visibility text corrected on 3 Dec. Superseded by the issue #32 PR, which contains it |
+| #28 | Open, draft, green | S1-13 knowledge base: roadmap, 72 specs for Phases 2 to 9, architecture, security and operations documents, constitution (A21) | Merge-rule and visibility text corrected on 3 Dec. Superseded by PR #33, which contains it |
 | #26 | Open, draft, green | S1-09 order-book and trade recorder | Evidence run in progress (section 4) |
 | #25, #24, #23, #22, #21, #19, #18, #17, #16, #14 | Merged | S1-11, S1-12, S1-08, S1-10, S1-05, S1-04, S1-07, S1-06, S1-03, S1-02 | Merged by Claude under A20, which was in force at the time |
 | #20, #15 | Closed, unmerged | Stale evidence branch; the S1-03 canary (failed on purpose) | Correct |

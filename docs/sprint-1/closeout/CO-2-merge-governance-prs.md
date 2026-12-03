@@ -7,7 +7,7 @@
 | ID | CO-2 |
 | Phase / sprint | Phase 1 / Sprint 1 closeout |
 | State | BLOCKED: owner merges |
-| GitHub | #30 (PR #31); #27 and #32 (the issue #32 PR, which contains PR #28) |
+| GitHub | #30 (PR #31); #27 and #32 (PR #33, which contains PR #28) |
 | Owner approvals | The merge is the approval |
 
 ## Business outcome
@@ -15,7 +15,7 @@ Puts the merge rule (A23), the visibility record (A24), the knowledge base and t
 
 ## Scope and order
 1. Merge **PR #31** (A23, A24). It is small, and its CI is green.
-2. Merge the **issue #32 PR**. It already contains everything in PR #28, so close #28 as superseded, unmerged. If the owner prefers to merge #28 first, Claude updates the #32 branch from `main` afterwards; nothing is lost either way.
+2. Merge the **PR #33**. It already contains everything in PR #28, so close #28 as superseded, unmerged. If the owner prefers to merge #28 first, Claude updates the #32 branch from `main` afterwards; nothing is lost either way.
 
 Claude fixes any conflict in `docs/progress-register.md` after each merge. Claude never merges.
 

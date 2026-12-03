@@ -6,7 +6,7 @@
 |---|---|
 | ID | CO-6 |
 | Phase / sprint | Phase 1 / Sprint 1 closeout |
-| State | IN REVIEW (the issue #32 PR) |
+| State | IN REVIEW (PR #33) |
 | GitHub | #27 (PR #28), #32 |
 | Owner approvals | Merge; O17 (G4) can be decided later without blocking the merge |
 
@@ -19,7 +19,7 @@ Gives the repository one durable plan:
 Claude Code then works ticket by ticket from the repository.
 
 ## Scope
-Everything listed in the issue #32 PR description. It is documentation only.
+Everything listed in PR #33 description. It is documentation only.
 
 ## Acceptance criteria
 - No document contradicts A23 or A24, or the register.
