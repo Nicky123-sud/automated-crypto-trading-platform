@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-10 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #44 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #44 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:feature`, `area:frontend` |
 | Depends on | S2-09 |
-| Requirements | FR-07, FR-08 (view, partial), NFR-08 |
+| Requirements | FR-07, FR-08 (view, partial), NFR-08, NEW-8 |
 
 ## Objective
 Build the Overview page:
@@ -30,6 +30,11 @@ This is the owner's daily window into the system. It must make simulated versus 
 - Halt banner whenever `halt_state.halted`, showing level and reason.
 - Metrics strip: net P&L, max drawdown, profit factor, Sharpe. Win rate is never shown alone (blueprint A5).
 - Layout works at 375 px width.
+
+
+## Multi-user requirements (ADR-012, A27)
+- Every number is for the active account only and labelled with it. Platform totals across accounts are never shown on the Overview; that would mix different people's money.
+- The halt banner shows the account halt and the platform-wide halt distinctly.
 
 ## Implementation scope
 **In:** Overview page.

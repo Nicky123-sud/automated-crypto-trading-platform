@@ -8,9 +8,9 @@ Last updated: 3 Dec 2026 (issue #27). Labels: **Approved** (owner said so in wri
 
 | Item | Position | Status |
 |---|---|---|
-| Purpose | A self-hosted, unattended crypto **spot** trading system for one capital owner. It caps losses at written limits and ring-fences profits. It is not a product and does not promise that capital cannot be lost. | Approved (A1, A10) |
-| Owner | Nickson Onsombi (GitHub `Nicky123-sud`) holds every role: project owner, capital owner, system administrator, developer/technical lead, and the only authority for live trading and emergency recovery. | Approved (A10) |
-| Capital | The owner's own funds only. No investors, clients, customer accounts or third-party money. No multi-tenancy. | Approved (A10) |
+| Purpose | A self-hosted, unattended crypto **spot** trading system used by the owner and invited users, each trading their own exchange account. It caps losses at written limits per account and ring-fences profits. It is not offered to the public and does not promise that capital cannot be lost. | Approved (A1, A27) |
+| Owner | Nickson Onsombi (GitHub `Nicky123-sud`) is project owner, platform owner, system administrator, developer/technical lead, and the only authority for live trading and emergency recovery. He invites and disables users. | Approved (A10, A27) |
+| Users and capital | Multi-user, non-custodial, invite-only. Each user connects their own exchange account and key, and trades their own funds. The platform never pools, holds or moves anyone's money; no investors or managed funds. Data, keys, risk limits and halts are separated per account ([ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Real money for users other than the owner also needs O22 | Approved (A27), supersedes A10's single-user scope |
 | Engineering | Claude Code is the implementation engineer. It never holds production credentials or the Owner role. | Approved (CLAUDE.md) |
 | Current authorisation | Sprint 1 (Phase 1) only, one issue and one PR at a time. Each later phase needs the owner's separate written approval. | Approved (A19); the owner merges every PR (A23) |
 | Repository | Public on GitHub Free. `main` is protected by ruleset 28615675 (PR plus a green `governance-checks`, squash only, no bypass); the owner merges. | Approved (A11, A12, A24) |

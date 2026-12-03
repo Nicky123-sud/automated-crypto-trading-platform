@@ -18,7 +18,8 @@
 | Halt (persistent) | Singleton `halt_state` row, seeded halted. The application role can set a halt but cannot clear it (migration 0001). Survives restarts and redeploys. |
 | L1 / L2 / L3 | Kill-switch levels (ADR-007). L1 pauses entries; L2 persistent halt and cancel entries; L3 persistent halt and exit ladder. |
 | Ledger | Append-only `capital_ledger` table. It reconciles to the exchange, which is authoritative. |
-| Owner / Admin / Viewer | Three login contexts held by the one owner (A10). Only Owner, with a hardware key, approves live trading, raises risk, restarts after a halt or records sweeps. |
+| Platform owner / Platform admin / Account owner / Viewer | Roles under A27 and ADR-012. The platform owner invites users and can halt every account. The platform admin runs operations without seeing any account's money or keys. An account owner manages their own account, with a hardware key for step-up actions. A viewer has read-only access to one account. |
+| Account | The tenancy unit: one user's exchange connection, key, ledger, risk settings and halt. Data never crosses accounts. |
 | Paper trading | Dry-run on live public prices using the backtest fill model (FR-18). It is not testnet trading and never permission for live trading. |
 | Realism layer | Pessimistic fills, cost model and exact exchange precision wrapped around Freqtrade's backtester (ADR-005). |
 | Reconciliation | Comparing exchange balances and orders with our database on start, every minute and on every fill; an unexplained difference triggers L2. |

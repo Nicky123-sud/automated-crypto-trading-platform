@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-09 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #43 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #43 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:feature`, `area:frontend` |
 | Depends on | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory |
-| Requirements | FR-07, NFR-08 |
+| Requirements | FR-07, NFR-08, NEW-8 |
 
 ## Objective
 Create the `web/` package with strict TypeScript, a typed API client generated from `api/openapi.json`, the authentication pages and secure headers.
@@ -22,6 +22,10 @@ A typed client prevents drift between API and UI. Secure defaults prevent XSS an
 - Pages: `/login` (password, then TOTP), `/` (protected shell), `/logout`.
 - Headers: CSP without `unsafe-inline` for scripts, `frame-ancestors 'none'`, HSTS (prod), Referrer-Policy, Permissions-Policy.
 - Money is displayed from Decimal strings with no float parsing.
+
+
+## Multi-user requirements (ADR-012, A27)
+- The layout shows the active account's name and, when the user has more than one account, an account switcher. A platform owner or admin sees platform views separately from any account's views.
 
 ## Implementation scope
 **In:** scaffold, client, auth pages, headers, Dockerfile.

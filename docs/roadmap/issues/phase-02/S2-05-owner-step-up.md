@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-05 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #39 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #39 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-04; py_webauthn approved in the tooling inventory |
-| Requirements | FR-01 (Provisional hardware-key step-up), NFR-03 |
+| Requirements | FR-01 (Provisional hardware-key step-up), NFR-03, NEW-8 |
 
 ## Objective
 Owner actions require a FIDO2 hardware-key assertion for *each* action plus a typed confirmation. They are not covered by a long-lived Owner session.
@@ -22,6 +22,13 @@ Owner actions in later phases (approve config, clear a halt, approve live) move 
 - Typed confirmation: the client sends the exact phrase shown (for example `CLEAR HALT`).
 - The sign-count check rejects cloned authenticators.
 - Every step-up is audited with the action and payload hash.
+
+
+## Multi-user requirements (ADR-012, A27)
+- Step-up applies to two kinds of action. Each user registers their own hardware keys.
+  - Account-owner actions on their own account: clear their halt, change their risk settings, submit or replace their exchange key.
+  - Platform-owner actions: the platform-wide halt and changes to platform maximums.
+- A challenge is bound to `{user_id, account_id, action, payload_hash}`. An assertion from one user or account cannot approve an action for another.
 
 ## Implementation scope
 **In:** registration, challenge and verify, a dependency `owner_step_up(action)`, a test-only endpoint `POST /api/v1/owner/ping`.

@@ -9,8 +9,8 @@ Last updated: 3 Dec 2026, 22:00 UTC (issue #108; Phase 2 approved, A26). Update 
 | | |
 |---|---|
 | **READY** | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md): API service skeleton (issue #35). Branch `feat/35-api-skeleton` |
-| Next, in order | S2-02 after S2-01 merges and O21 is decided. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (after the recorder run and O19), CO-1 (owner actions), CO-9 |
-| Owner actions that unblock tickets | Merge PR #109 (also approves the S2-01 tooling entries); decide O21 before S2-02; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
+| Next, in order | S2-02 after S2-01 merges (multi-user, ADR-012). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (after the recorder run and O19), CO-1 (owner actions), CO-9 |
+| Owner actions that unblock tickets | Merge PR #109 (also approves the S2-01 tooling entries); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
 
 ## Phase 1: Foundation and financial core (authorised, A19)
@@ -48,7 +48,7 @@ Last updated: 3 Dec 2026, 22:00 UTC (issue #108; Phase 2 approved, A26). Update 
 
 ## Phases 2 to 9
 
-**Phase 2 is approved (A26, 3 Dec 2026).** Its tickets are refined one at a time before each becomes READY. Every ticket in Phases 3 to 9 is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
+**Phase 2 is approved (A26, 3 Dec 2026)** and is multi-user from the start (A27, [ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Its tickets are refined one at a time before each becomes READY. Every ticket in Phases 3 to 9 is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
 
 
 ### Phase 2: Backend and owner dashboard
@@ -66,7 +66,9 @@ Last updated: 3 Dec 2026, 22:00 UTC (issue #108; Phase 2 approved, A26). Update 
 | [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
 | [S2-10](issues/phase-02/S2-10-overview-screens.md) #44 | Overview screens, phone-first | high | S2-09 | FR-07, FR-08 (view, partial), NFR-08 |
 | [S2-11](issues/phase-02/S2-11-ci-web-e2e-dast.md) #45 | CI: web checks, Playwright, Trivy, ZAP | critical | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory | NEW-5, NFR-10 |
-| [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth threat-model update and phase security review | high | S2-01..S2-11 | NEW-5, A18 (preparation) |
+| [S2-13](issues/phase-02/S2-13-invitations-user-admin.md) ⚠ #110 | Invitations and user administration (multi-user) | critical | S2-04, S2-05 | NEW-8, FR-01, FR-02 |
+| [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check | critical | S2-02, S2-05, S2-13 | NEW-8, FR-03, FR-04, NFR-03 |
+| [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 
@@ -171,7 +173,7 @@ flowchart LR
   CO[Sprint 1 closeout CO-1..CO-9] --> P2[Phase 2 approval]
   P2 --> S201[S2-01 API] --> S202[S2-02 auth schema] --> S203[S2-03 login] --> S204[S2-04 RBAC] --> S205[S2-05 step-up]
   S201 --> S206[S2-06 audit chain]
-  S201 --> S207[S2-07 price relay] --> S208[S2-08 read endpoints] --> S209[S2-09 web] --> S210[S2-10 screens] --> S211[S2-11 CI web/E2E] --> S212[S2-12 security review]
+  S201 --> S207[S2-07 price relay] --> S208[S2-08 read endpoints] --> S209[S2-09 web] --> S210[S2-10 screens] --> S211[S2-11 CI web/E2E] --> S213[S2-13 invitations] --> S214[S2-14 user keys] --> S212[S2-12 security review]
   S212 --> P3[Phase 3 approval, O15, O16, O2]
   P3 --> TD01[TD-01] --> S301[S3-01 strategy base] --> S302[S3-02 fills] --> S303[S3-03 costs] --> S304[S3-04 runner] --> S305[S3-05 walk-forward] --> G12{G1, G2}
   G12 --> P4[Phase 4 approval, ADRs, O1, O4, O10, O12]

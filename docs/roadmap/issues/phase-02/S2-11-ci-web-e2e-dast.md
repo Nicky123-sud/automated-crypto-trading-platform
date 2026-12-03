@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-11 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #45 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #45 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:devops` |
 | Depends on | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory |
-| Requirements | NEW-5, NFR-10 |
+| Requirements | NEW-5, NFR-10, NEW-8 |
 
 ## Objective
 Extend CI so the web app, end-to-end flows and container images are tested and scanned on every PR, and make `governance-checks` require the new jobs.
@@ -23,6 +23,10 @@ Independent scanners (NEW-5) must cover the new attack surface before Phase 3 ad
 - Job `dast`: ZAP baseline against the local stack; fails on High.
 - `governance-checks` lists every new job under `needs:`.
 - All actions SHA-pinned; `permissions: contents: read`.
+
+
+## Multi-user requirements (ADR-012, A27)
+- The e2e suite runs with two seeded test accounts and proves that user A cannot see or act on user B's account in the UI or the API.
 
 ## Implementation scope
 **In:** CI jobs, configuration.

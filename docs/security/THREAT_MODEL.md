@@ -9,6 +9,7 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 | Exchange master account and vault | Total loss of protected profits |
 | Trading sub-account key (read plus spot trade) | Trading losses up to the sub-account balance; no withdrawal (A8, ADR-002) |
 | Owner role and hardware keys | Can clear halts, approve risk increases and (later) live trading |
+| Other users' exchange keys and personal data (A27) | One user's losses or privacy breach caused by the platform; legal and reputational harm to the owner |
 | Risk limits and the halt | Losses beyond approved limits |
 | Ledger and audit log | Wrong decisions; no trustworthy incident record |
 | AWS accounts | Infrastructure takeover, cost abuse, key exfiltration |
@@ -48,6 +49,10 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 | E4 | Elevation of privilege: key with withdrawal or transfer permission accepted | Exchange | `tradecore.keycheck` refuses it; fails closed | **Built**: 1,024-combination test |
 | E5 | Elevation of privilege: live mode enabled | Platform | Guard refuses `dry_run: false`; governance scan of tracked files; CLAUDE.md never-list; live path only via an owner-merged ADR (S8-03) | **Built**: `engine/tests/test_guard.py`, `governance_check.py` |
 | E6 | Elevation of privilege: watchdog places orders | Watchdog | Read-only key; no order code reachable | Planned S6-06 |
+| I5 | Information disclosure: one user reads another user's balances, orders, audit or key status | Platform | Account taken from the session only; row-level security forced on every per-account table; cross-account tests (ADR-012) | Planned S2-02, S2-04, S2-14 |
+| E7 | Elevation of privilege: one user acts on another account (halt, settings, key) | Platform | Scoped RBAC; step-up bound to user and account; RLS on writes | Planned S2-04, S2-05 |
+| I6 | Information disclosure: platform admin or owner reads a user's exchange secret | Platform | Envelope encryption with account-bound data; no endpoint returns secrets; decrypt only in the execution path | Planned S2-14, S4-10 |
+| D4 | Denial of service: one account exhausts the shared exchange rate limit or worker capacity | Platform | Per-account rate budgets; fair scheduling | Planned S4-10 |
 
 ## 4. Accepted residual risks (owner-visible)
 - No independent human reviews money code before merge; the owner merges (A23). External review is mandatory before real capital (A7, O7).

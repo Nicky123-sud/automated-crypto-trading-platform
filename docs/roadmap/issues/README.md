@@ -29,6 +29,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S2-09](phase-02/S2-09-web-foundation.md) | Next.js dashboard foundation | high |
 | [S2-10](phase-02/S2-10-overview-screens.md) | Overview screens, phone-first | high |
 | [S2-11](phase-02/S2-11-ci-web-e2e-dast.md) | CI: web checks, Playwright, Trivy, ZAP | critical |
+| [S2-13](phase-02/S2-13-invitations-user-admin.md) | Invitations and user administration (multi-user) | critical |
+| [S2-14](phase-02/S2-14-user-exchange-key-storage.md) | Per-user exchange key storage with permission check | critical |
 | [S2-12](phase-02/S2-12-auth-threat-model-review.md) | Auth threat-model update and phase security review | high |
 
 ## Phase 3: Trading research and backtesting (11)

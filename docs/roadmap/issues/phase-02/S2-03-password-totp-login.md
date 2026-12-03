@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-03 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #37 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #37 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-02; argon2-cffi and pyotp approved in the tooling inventory |
-| Requirements | FR-01, NFR-03 |
+| Requirements | FR-01, NFR-03, NEW-8 |
 
 ## Objective
 Implement login with email, password (Argon2id) and TOTP, account lockout, rate limiting and server-side sessions held in secure cookies.
@@ -29,6 +29,13 @@ The dashboard will later control halts and approve live configuration; a weak lo
 - Session lifetimes: Viewer 7 days, Admin 12 hours (blueprint).
 - Owner bootstrap: a CLI `python -m tradeapi.bootstrap_owner` run once locally. It prints a TOTP provisioning URI to the terminal only and never logs it.
 - Every login success, failure, lockout and context switch is written to the audit log.
+
+
+## Multi-user requirements (ADR-012, A27)
+- Users join only by invitation (S2-13); there is no public sign-up endpoint. The platform owner is created with the bootstrap CLI.
+- After TOTP, the session's `active_account_id` is the user's only account, or the one they choose from their memberships (`POST /api/v1/auth/account`). Switching account re-checks membership and is audited.
+- Lockout, rate limits and audit apply per user. One user's lockout never affects another user.
+- Responses never reveal whether an email belongs to a registered user.
 
 ## Implementation scope
 **In:** endpoints, hashing, TOTP, lockout, rate limits, sessions, CSRF, bootstrap CLI.

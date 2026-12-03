@@ -17,7 +17,7 @@ Prepare and evidence everything needed so that the **owner** can choose to run t
 - The production key is created by the owner in the exchange app on the trading sub-account (read plus spot trade, IP-locked, no withdrawal or transfer), pasted directly into Secrets Manager, and checked by `tradecore.keycheck` in production mode.
 
 ## 4. Technical architecture
-No new services. An ADR (ADR-012 or later) records the live-start mechanism and is approved by the owner.
+No new services. An ADR (ADR-013 or later) records the live-start mechanism and is approved by the owner.
 
 ## 5. Dependencies
 - G3 signed by the owner.

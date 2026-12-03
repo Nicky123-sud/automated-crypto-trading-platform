@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-12 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #46 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #46 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:security`, `type:documentation` |
 | Depends on | S2-01..S2-11 |
-| Requirements | NEW-5, A18 (preparation) |
+| Requirements | NEW-5, A18 (preparation), NEW-8 |
 
 ## Objective
 Update the threat model for the new API and dashboard surface, run an internal review against it, and prepare the package for the external reviewer (O7).
@@ -21,6 +21,10 @@ Auth code is in the external-review scope (A7). A prepared package shortens and 
 - Internal review checklist (OWASP ASVS Level 2 sections V2 authentication, V3 session management, V4 access control, V7 errors and logging); every item marked pass, fail or N/A with evidence.
 - Every finding is filed as a GitHub issue (`type:security`); nothing is hidden.
 - `docs/reports/SECURITY_REPORTS/phase-02-review.md`.
+
+
+## Multi-user requirements (ADR-012, A27)
+- The threat model and review cover tenant isolation: cross-account reads and writes, key exposure between users, RLS bypass, invitation abuse and account switching (ASVS V4 multi-tenant items).
 
 ## Implementation scope
 **In:** documentation, checklist, findings filed as issues.

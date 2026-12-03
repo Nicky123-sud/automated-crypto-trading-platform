@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-06 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #40 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #40 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-02 |
-| Requirements | FR-31 (Provisional: grants plus hash-chaining) |
+| Requirements | FR-31 (Provisional: grants plus hash-chaining), NEW-8 |
 
 ## Objective
 Make `audit_log` tamper-evident: each row stores the hash of the previous row, computed in the database, with a verifier that detects any edit, deletion or reorder.
@@ -21,6 +21,11 @@ Grants stop the application from editing history (S1-05), but a database superus
 - Canonical JSON: sorted keys, UTC ISO timestamps, no floats (the writer rejects them).
 - `python -m tradeapi.audit.verify` walks the chain and reports the first broken link.
 - `tradeapi.audit.write(actor, action, details)` is the only writer.
+
+
+## Multi-user requirements (ADR-012, A27)
+- Every audit row records the actor `user_id` and the `account_id` (NULL for platform events).
+- One global chain covers all accounts, so tampering anywhere is detectable. Reads are filtered by row-level security: a user sees only their own account's entries; the platform owner sees all.
 
 ## Implementation scope
 **In:** migration, trigger, writer, verifier, verification in CI against the test database.
