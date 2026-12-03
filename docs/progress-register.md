@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-04 Local stack, dry-run only (issue #5)
+- **Objective:** One command brings up Postgres with TimescaleDB, Redis and pinned Freqtrade; the stack refuses to start in live mode.
+- **Implementation completed:** `infra/compose/compose.yaml` (TimescaleDB 2.32.2-pg16, Redis 8.12.0, Freqtrade 2026.11, each pinned by digest; ports bound to 127.0.0.1; secrets from a gitignored `.env`). `engine/guard/validate_config.py` runs before the bot and refuses non-dry-run, force-entry, non-spot, margin, credentials in config, and pairs outside BTC/USDT and ETH/USDT. `--dry-run` is also forced on the command line. Placeholder `NoSignalStrategy` never trades.
+- **Files:** infra/compose/compose.yaml, infra/compose/.env.example, engine/guard/, engine/config/config.dry-run.json, engine/user_data/strategies/no_signal_strategy.py, engine/tests/test_guard.py, .github/workflows/ci.yml (stack job), .github/scripts/governance_check.py (test fixtures exempt from the live-mode scan), .gitignore, pyproject.toml
+- **Tests executed:** Guard unit tests (every refusal reason). CI `stack` job: compose up with health checks, then a live config run through the real container entrypoint must be refused.
+- **Results:** Unit tests pass locally. Compose could not run in this session (no Docker daemon); evidence is the CI `stack` job on this PR.
+- **Security findings:** None. No exchange credentials anywhere; API credentials for Freqtrade's local web API are random per environment.
+- **Known limitations:** Freqtrade reads public Binance data; GitHub's US-hosted runners may be geo-blocked by Binance, which would make the trade-mode health check fail in CI (see CI result).
+- **Outstanding dependencies:** None.
+- **Next recommended task:** S1-05 migrations.
+
 ## 2026-12-03 S1-07 Metrics library (issue #8)
 - **Objective:** One metrics library used identically by backtest, paper, live and dashboard.
 - **Implementation completed:** `tradecore.metrics.compute_metrics`: net P&L after fees, total fees, trade count, win rate (reported only with the rest), profit factor, expectancy, max drawdown and its duration, CAGR, Sharpe, Sortino, Calmar, exposure, turnover. Undefined values return None, never infinity. Conventions documented in the module.

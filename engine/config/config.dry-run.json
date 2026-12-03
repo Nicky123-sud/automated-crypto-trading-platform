@@ -1,0 +1,66 @@
+{
+  "$comment": "Dry-run only (ADR-001). Validated by engine/guard/validate_config.py before start. No credentials here: public market data only.",
+  "dry_run": true,
+  "dry_run_wallet": 1000,
+  "trading_mode": "spot",
+  "force_entry_enable": false,
+  "max_open_trades": 1,
+  "stake_currency": "USDT",
+  "stake_amount": "unlimited",
+  "timeframe": "5m",
+  "strategy": "NoSignalStrategy",
+  "entry_pricing": {
+    "price_side": "same",
+    "use_order_book": true,
+    "order_book_top": 1
+  },
+  "exit_pricing": {
+    "price_side": "same",
+    "use_order_book": true,
+    "order_book_top": 1
+  },
+  "exchange": {
+    "name": "binance",
+    "key": "",
+    "secret": "",
+    "$comment": "Public market data comes from data-api.binance.vision, Binance's documented market-data-only host; api.binance.com returns HTTP 451 to GitHub-hosted runners. Spot markets only.",
+    "ccxt_config": {
+      "urls": {
+        "api": {
+          "public": "https://data-api.binance.vision/api/v3"
+        }
+      },
+      "options": {
+        "fetchMarkets": {
+          "types": [
+            "spot"
+          ]
+        }
+      }
+    },
+    "pair_whitelist": [
+      "BTC/USDT",
+      "ETH/USDT"
+    ],
+    "pair_blacklist": []
+  },
+  "pairlists": [
+    {
+      "method": "StaticPairList"
+    }
+  ],
+  "api_server": {
+    "enabled": true,
+    "listen_ip_address": "0.0.0.0",
+    "listen_port": 8080,
+    "verbosity": "error",
+    "enable_openapi": false,
+    "username": "",
+    "password": "",
+    "jwt_secret_key": "",
+    "CORS_origins": []
+  },
+  "internals": {
+    "process_throttle_secs": 5
+  }
+}
