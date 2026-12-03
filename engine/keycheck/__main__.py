@@ -29,6 +29,11 @@ __all__ = ["TESTNET_HOST", "fetch_account", "main", "signed_query"]
 TESTNET_HOST = "https://testnet.binance.vision"
 _KEY_VAR = "BINANCE_TESTNET_API_KEY"
 _SECRET_VAR = "BINANCE_TESTNET_API_SECRET"  # noqa: S105 - name of an environment variable
+# A fixed literal (issue #29): CodeQL infers taint from identifiers named "secret", so the
+# message must not be built from _SECRET_VAR even though it holds only a variable name.
+_MISSING_ENV_MESSAGE = (
+    "REFUSED: set BINANCE_TESTNET_API_KEY and BINANCE_TESTNET_API_SECRET (testnet key only)\n"
+)
 
 
 def signed_query(secret: str, timestamp_ms: int) -> str:
@@ -61,7 +66,7 @@ def main(
     env = os.environ if env is None else env
     key, secret = env.get(_KEY_VAR, ""), env.get(_SECRET_VAR, "")
     if not key or not secret:
-        sys.stderr.write(f"REFUSED: set {_KEY_VAR} and {_SECRET_VAR} (testnet key only)\n")
+        sys.stderr.write(_MISSING_ENV_MESSAGE)
         return 1
     try:
         account = fetch_account(key, secret, opener=opener)

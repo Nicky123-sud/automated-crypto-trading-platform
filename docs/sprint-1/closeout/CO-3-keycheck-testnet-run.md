@@ -6,7 +6,7 @@
 |---|---|
 | ID | CO-3 (closes acceptance criterion "Testnet run passes" of S1-10) |
 | Phase / sprint | Phase 1 / Sprint 1 closeout |
-| State | **READY** |
+| State | BLOCKED: waiting for the owner at their machine. S2-01 holds the single READY slot since 3 Dec 2026 (A26); CO-3 can run whenever the owner is ready |
 | GitHub | Issue #11 |
 | Source requirements | FR-03, FR-04 (extended: refuse withdrawal, transfer, margin, futures and options), NFR-03 |
 | Branch | `docs/11-keycheck-testnet-evidence` |

@@ -88,7 +88,7 @@ The owner chose to keep the approved phase structure and map the directive onto 
 |---|---|---|
 | 0 | DONE (PR #1, A19) | Done |
 | 1 | IN CLOSEOUT: 8 of 13 tasks done; CO-1 to CO-9 remain ([BACKLOG.md](BACKLOG.md)) | Approved (A19) |
-| 2 | NOT AUTHORISED | Phase 1 report (CO-9), then written Phase 2 approval; O14 recommended |
+| 2 | APPROVED (A26, 3 Dec 2026); S2-01 READY. Runs alongside the Phase 1 closeout | Approved; O14 (machine user) still recommended |
 | 3 | NOT AUTHORISED | Phase 3 approval; O15, O16, O2; C6 for S3-07 |
 | 4 | NOT AUTHORISED | Phase 4 approval; ADR-001, -003, -007, -009 approved; O1, O4, O10, O12 |
 | 5 | NOT AUTHORISED | Phase 5 approval |

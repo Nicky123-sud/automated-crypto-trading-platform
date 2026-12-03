@@ -2,16 +2,16 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY`.** Claude Code works only on that ticket.
 
-Last updated: 3 Dec 2026 (issue #108). Update this file in the same PR as any state change.
+Last updated: 3 Dec 2026, 22:00 UTC (issue #108; Phase 2 approved, A26). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
-| **READY** | [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md): read-only testnet run of the key checker (issue #11). It runs on the owner's machine, with the owner setting a testnet key locally |
-| Next, in order | CO-4 (after CO-3 merges); CO-5 (after the recorder run, about 01:30 UTC on 4 Dec, and O19); CO-1 (owner actions); CO-7 (O20); CO-9 |
-| Owner actions that unblock tickets | Decide O20 (PR #34 is green and mergeable); confirm CodeQL and secret scanning are on (CO-1); decide O19 and O21; approve Phase 2 when ready |
-| Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 2 to 9 (published as issues #35 to #107 with the label `status:not-authorised`, A25) |
+| **READY** | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md): API service skeleton (issue #35). Branch `feat/35-api-skeleton` |
+| Next, in order | S2-02 after S2-01 merges and O21 is decided. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (after the recorder run and O19), CO-1 (owner actions), CO-9 |
+| Owner actions that unblock tickets | Merge PR #109 (also approves the S2-01 tooling entries); decide O21 before S2-02; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
+| Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
 
 ## Phase 1: Foundation and financial core (authorised, A19)
 
@@ -26,11 +26,11 @@ Last updated: 3 Dec 2026 (issue #108). Update this file in the same PR as any st
 | S1-07 Metrics | #8 / #18 | DONE | Deflated Sharpe is S3-05 |
 | S1-08 Candles | #9 / #23 | DONE | Unit-test debt: TD-01 |
 | S1-09 Recorder | #10 / #26 | IN REVIEW | Evidence through CO-5 |
-| S1-10 Key checker | #11 / #22 | BLOCKED | Closes through CO-3 (READY) |
+| S1-10 Key checker | #11 / #22 | BLOCKED | Closes through CO-3 |
 | S1-11 Spikes | #12 / #25 | BLOCKED | CO-4; CO-8 not authorised |
 | S1-12 Terraform skeleton | #13 / #24 | DONE | Never applied |
 | S1-13 Knowledge base | #27, #32 / #33 | DONE | CO-6; merged by the owner 3 Dec (PR #28 superseded) |
-| #29 CodeQL alerts | #29 / #34 | IN REVIEW | CO-7, O20 |
+| #29 CodeQL alerts | #29 / #34 | BLOCKED | PR #34 merged 3 Dec (O20: fix-forward); the owner confirms both alerts closed |
 | #30 Merge rule | #30 / #31 | DONE | CO-2 |
 
 ### Closeout tickets
@@ -38,17 +38,17 @@ Last updated: 3 Dec 2026 (issue #108). Update this file in the same PR as any st
 |---|---|---|
 | [CO-1](../sprint-1/closeout/CO-1-governance-evidence.md) | BLOCKED | Owner actions |
 | [CO-2](../sprint-1/closeout/CO-2-merge-governance-prs.md) | DONE | Owner merged PR #31 and PR #33 on 3 Dec |
-| [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md) | **READY** | None (needs the owner present) |
+| [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md) | BLOCKED | The owner at their machine with a testnet key. Becomes READY again when S2-01 is not READY, or on the owner's request |
 | [CO-4](../sprint-1/closeout/CO-4-m19-info-evidence.md) | REFINED | CO-3 |
 | [CO-5](../sprint-1/closeout/CO-5-recorder-evidence.md) | BLOCKED | Run 47004145959; O19 |
 | [CO-6](../sprint-1/closeout/CO-6-knowledge-base-merge.md) | DONE | PR #33 merged 3 Dec |
-| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | IN REVIEW | PR #34; O20 |
+| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | BLOCKED | PR #34 merged; the owner confirms the alerts closed |
 | [CO-8](../sprint-1/closeout/CO-8-m19-probe.md) | NOT AUTHORISED | O18 |
 | [CO-9](../sprint-1/closeout/CO-9-phase-1-report.md) | BLOCKED | CO-1, CO-3, CO-4, CO-5, CO-7 |
 
 ## Phases 2 to 9
 
-Every ticket below is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
+**Phase 2 is approved (A26, 3 Dec 2026).** Its tickets are refined one at a time before each becomes READY. Every ticket in Phases 3 to 9 is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
 
 
 ### Phase 2: Backend and owner dashboard

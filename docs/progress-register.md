@@ -2,21 +2,32 @@
 
 ## Status (update with every entry)
 
-| Item | State (3 Dec 2026, 06:00 UTC; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
+| Item | State (3 Dec 2026, 22:00 UTC; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
-| Current phase | Phase 1: Foundation and financial core (authorised, A19), in closeout |
-| READY ticket | CO-3: read-only testnet key-checker run on the owner's machine (#11). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md) |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
-| In review | PR #34 (CO-7, CodeQL #29; O20; green and mergeable); PR #26 (S1-09, evidence pending); issue #108 (this entry). PR #31 and PR #33 merged 3 Dec |
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); O19, O20, O21; Phase 2 approval |
-| Blocked on time | CO-5: recorder run 47004145959, segment 1 of 5 succeeded at 05:23 UTC; ends at about 01:30 UTC on 4 Dec |
-| Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 (published as issues #35 to #107, label `status:not-authorised`, A25) |
-| Tests | `main` at `ea723b6`: 1,166 passed, 2 skipped (database suites run in CI); ruff, format and mypy clean; governance check 0 problems (05:34 UTC) |
+| Current phase | Phase 2: Backend and owner dashboard (approved by the owner 3 Dec 2026, 21:56 UTC, A26). Phase 1 closeout continues alongside |
+| READY ticket | S2-01: API service skeleton (#35). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec |
+| In review | PR #109 (issues #35 to #107 published, Phase 2 approval, S2-01 READY); PR #26 (S1-09, evidence pending) |
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O19, O21 (before S2-02); confirm the #29 alerts closed |
+| Blocked on time | CO-5: recorder run 47004145959; ends at about 01:30 UTC on 4 Dec |
+| Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
+| Tests | `main` at `c490963` (PR #34): 1,170 passed, 2 skipped locally on the PR head; CI green on all jobs |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
-| Security findings open | #29 (2 CodeQL alerts assessed as false positives; O20). CodeQL and secret-scanning state not readable by Claude's token: owner to confirm |
+| Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-03 GOV: Phase 2 approved, S2-01 READY (issue #108)
+- **Objective:** Record the owner's approval of Phase 2 and the O20 outcome, and make the first Phase 2 ticket READY.
+- **Implementation completed:** A26 (Phase 2 approved; Phase 1 closeout continues in parallel; Phases 3 to 9 still not authorised). O20 set to Decided (fix-forward, PR #34 merged). CLAUDE.md current authorisation updated. S2-01 refined to the full ticket standard (EXECUTION_PROTOCOL.md section 6) and set READY; CO-3 set to BLOCKED until the owner is at their machine, so only one ticket is READY. S2-01's libraries added to the tooling inventory as Proposed; the owner's merge of this PR approves them. Phase 2 issues #35 to #46 had the `status:not-authorised` label removed.
+- **Files:** CLAUDE.md, docs/decision-register.md, docs/progress-register.md, docs/roadmap/BACKLOG.md, docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md, docs/roadmap/issues/phase-02/S2-01-api-service-skeleton.md, docs/sprint-1/closeout/CO-3-keycheck-testnet-run.md, docs/sprint-1/closeout/CO-7-codeql-29.md, docs/tooling-inventory.md
+- **Tests executed:** `governance_check.py`; CI on the PR.
+- **Results:** See the PR checks.
+- **Security findings:** None.
+- **Known limitations:** Phase 1 exit criteria are not yet all met (CO-1, CO-3, CO-4, CO-5, CO-9); the owner approved running Phase 2 alongside. S2-02 to S2-04 wait on O21 (user model). Library versions are pinned in `uv.lock` when S2-01 is implemented.
+- **Outstanding dependencies:** Owner merges this PR (it also approves the S2-01 tooling entries); O21 before S2-02.
+- **Next recommended task:** S2-01 (READY), in Claude Code.
 
 ## 2026-12-03 GOV: publish Phase 2 to 9 issues (issue #108)
 - **Objective:** On the owner's instruction (06:30 UTC), put every remaining ticket on GitHub so Claude Code can pick up work as phases are approved.
@@ -26,8 +37,20 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Results:** 73 of 73 issues created (VERIFIED, API responses). Governance check 0 problems (VERIFIED).
 - **Security findings:** None. Issue bodies are the committed specs; no secrets or account data.
 - **Known limitations:** Issue bodies are copies; when a spec is refined, its issue body must be updated too. Relative links in issue bodies do not resolve on GitHub. Phase 2 specs may change after O21.
-- **Outstanding dependencies:** Owner: O21 (user model), O20 (PR #34), Phase 2 approval.
-- **Next recommended task:** CO-3 (READY, owner's machine).
+- **Outstanding dependencies:** Owner: O21 (user model). Phase 2 approval and O20 followed at 21:56 UTC (next entry).
+- **Next recommended task:** S2-01.
+
+## 2026-12-03 CO-7: CodeQL clear-text-logging alerts, fix-forward (issue #29)
+- **Objective:** Resolve the two `py/clear-text-logging-sensitive-data` alerts by changing the code so the scanner no longer infers taint, with printed output unchanged (option 2, recommended; the owner decides O20).
+- **Implementation completed:** `engine/keycheck/__main__.py` prints a fixed literal `_MISSING_ENV_MESSAGE` instead of an f-string built from `_SECRET_VAR`. In `.github/scripts/governance_check.py`, `SECRET_PATTERNS` was renamed `LEAK_DETECTORS`. No behaviour change.
+- **Files:** engine/keycheck/__main__.py, .github/scripts/governance_check.py, engine/tests/test_keycheck_cli.py, engine/tests/test_governance_check.py, docs/progress-register.md
+- **Tests executed:** New tests: exact missing-variable message; no value echoed; governance check reports only label and path for a planted fake key (built at run time) and passes on a clean repository. `uv run pytest -q`: 1170 passed, 2 skipped. ruff, format, mypy, bandit (CI command), pre-commit and governance check all clean.
+- **Results:** Pass locally (VERIFIED). Alert closure: NOT VERIFIED until CodeQL analyses `main` after the merge; this token cannot read the alerts API (HTTP 403).
+- **Security findings:** None new. No suppression was added. Bandit B105 still flags the detector regexes by their key names, and the existing `nosec B105` remains, with its reason.
+- **Known limitations:** If CodeQL still flags the governance-check label after the merge, option 1 (dismiss with the written reason in #29) is the remaining path. That is the owner's decision.
+- **Outstanding dependencies:** Owner decision O20 and merge; the owner confirms the alerts closed.
+- **Next recommended task:** CO-3 (owner's machine).
+- **Outcome:** The owner chose fix-forward (O20) and asked for the merge at 21:56 UTC; squash-merged as `c490963`.
 
 ## 2026-12-03 S1-13 Project execution system (issue #32)
 - **Objective:** Install the repository-resident execution system from the owner's master instructions: baseline audit, reconciled register and decision queue, execution protocol, backlog with one READY ticket, closeout tickets, traceability, financial safety spec, runbook, environment policy and definition of done. No feature work.

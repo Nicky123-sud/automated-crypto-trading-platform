@@ -77,3 +77,16 @@ def test_missing_key_and_network_errors_fail_closed(capsys: pytest.CaptureFixtur
     err = capsys.readouterr().err
     assert "URLError" in err
     assert "signature" not in err
+
+
+def test_missing_env_message_is_unchanged(capsys: pytest.CaptureFixture[str]) -> None:
+    """Issue #29: the message became a literal; its text must not change."""
+    assert main({}) == 1
+    assert capsys.readouterr().err == (
+        "REFUSED: set BINANCE_TESTNET_API_KEY and BINANCE_TESTNET_API_SECRET (testnet key only)\n"
+    )
+
+
+def test_missing_env_message_never_contains_a_value(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main({"BINANCE_TESTNET_API_SECRET": FAKE_SECRET}) == 1
+    assert FAKE_SECRET not in capsys.readouterr().err
