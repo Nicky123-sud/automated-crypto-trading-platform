@@ -2,6 +2,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 Phase 0 closed
+- **Objective:** Record the owner's approval of the Phase 0 package and the start of Sprint 1.
+- **Implementation completed:** Decision A19; CLAUDE.md authorisation updated.
+- **Files:** CLAUDE.md, docs/decision-register.md, docs/phase-0-readiness-report.md, docs/progress-register.md
+- **Tests executed:** governance_check.py (see PR #1 CI).
+- **Security findings:** None.
+- **Known limitations:** GitHub security settings (section P) are the owner's to enable; not verifiable from this session.
+- **Outstanding dependencies:** Owner's testnet key for the last step of S1-10.
+- **Next recommended task:** Create the Sprint 1 issues; start S1-02.
+
 ## 2026-12-02 Phase 0: re-audit after the repository was made public
 - **Objective:** Re-audit the now-public repository; configure `main` protection with GitHub Free features; update the Phase 0 report.
 - **Implementation completed:** Full-history scan for secrets and personal data (clean). Added `governance-checks` CI job (stdlib only), SECURITY.md, the "Protect main" ruleset definition, public-repo rules in CLAUDE.md; updated the decision register (A11, A12, P15, O15, O16), tooling inventory, S1-01 and S1-03 drafts and the Phase 0 report (section P).
