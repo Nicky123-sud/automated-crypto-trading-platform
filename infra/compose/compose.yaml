@@ -1,0 +1,65 @@
+# Local development stack (S1-04). Images pinned by digest (tag kept for readability).
+# Nothing here is exposed beyond 127.0.0.1. Secrets come from infra/compose/.env (gitignored);
+# copy .env.example and fill it with random values. No exchange credentials are used.
+name: tradeplat
+
+services:
+  db:
+    image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+    environment:
+      POSTGRES_DB: trading
+      POSTGRES_USER: trading_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/compose/.env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trading_owner -d trading"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  freqtrade:
+    image: freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      FREQTRADE__API_SERVER__USERNAME: ${FREQTRADE_API_USERNAME:?set in .env}
+      FREQTRADE__API_SERVER__PASSWORD: ${FREQTRADE_API_PASSWORD:?set in .env}
+      FREQTRADE__API_SERVER__JWT_SECRET_KEY: ${FREQTRADE_JWT_SECRET:?set in .env}
+      FT_CONFIG: /freqtrade/config/config.dry-run.json
+    volumes:
+      - ../../engine/config:/freqtrade/config:ro
+      - ../../engine/guard:/guard:ro
+      - ../../engine/user_data/strategies:/freqtrade/user_data/strategies:ro
+    # The guard runs first and the bot only starts if it passes. --dry-run is also forced on
+    # the command line, so live mode needs two independent mistakes.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        python /guard/validate_config.py "$$FT_CONFIG" &&
+        exec freqtrade trade --dry-run --config "$$FT_CONFIG" --strategy NoSignalStrategy
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/api/v1/ping',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+volumes:
+  db-data:

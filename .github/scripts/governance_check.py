@@ -70,7 +70,9 @@ def main() -> int:
         for label, pattern in SECRET_PATTERNS.items():
             if re.search(pattern, text):
                 problems.append(f"possible {label} in {path}")
-        if not path.endswith(".md") and LIVE_MODE.search(text):
+        # Tests deliberately build live configs to prove they are refused; docs describe the rule.
+        is_test = "/tests/" in f"/{path}"
+        if not path.endswith(".md") and not is_test and LIVE_MODE.search(text):
             problems.append(f"live mode (dry_run false) in {path}")
     for p in problems:
         print(f"::error::{p}")

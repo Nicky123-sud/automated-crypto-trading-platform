@@ -37,17 +37,19 @@ ignore = ["PLR2004"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "PLR2004"]
+"engine/user_data/strategies/**" = ["ARG002"]  # Freqtrade hook signatures are fixed
 ".github/scripts/**" = ["S603", "S607", "T201"]  # CI script: git subprocess and console output are intended
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", ".github/scripts"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", ".github/scripts", "engine/guard", "engine/tests"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
-testpaths = ["libs/tradecore/tests"]
+testpaths = ["libs/tradecore/tests", "engine/tests"]
+pythonpath = ["."]
 
 [tool.coverage.run]
 source = ["tradecore"]

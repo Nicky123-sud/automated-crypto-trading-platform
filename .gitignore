@@ -18,3 +18,4 @@ htmlcov/
 .pytest_cache/
 htmlcov/
 coverage.xml
+!.env.example
