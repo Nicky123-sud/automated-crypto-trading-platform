@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 S1-12 Terraform skeleton (issue #13)
+- **Objective:** Model the platform and watchdog AWS accounts as code without applying anything.
+- **Implementation completed:** `infra/terraform/modules/platform-account` (KMS key with rotation, encrypted engine log group kept 365 days, one role the watchdog may assume that can only update or describe the engine ECS service) and `modules/watchdog-account` (KMS key, encrypted SNS alert topic and log group, a watchdog role that can only publish alerts and assume that stop role). One root per account in `envs/`, local state only, no backend. Account IDs, role ARNs and region are variables supplied at plan time and never committed.
+- **Files:** infra/terraform/, .github/workflows/ci.yml (`terraform` job, required by `governance-checks`), .gitignore (`*.tfvars`, `*.tfplan`), docs/tooling-inventory.md
+- **Tests executed:** Checkov 3.4.14 locally: 38 passed, 0 failed, 0 skipped. CI `terraform` job: `fmt -check`, `init -backend=false`, `validate` in the pinned `hashicorp/terraform:1.17.2` image, and Checkov.
+- **Results:** Locally Checkov is clean; `terraform validate` runs only in CI because this session cannot download Terraform. See checks on this PR.
+- **Security findings:** None. No AWS credentials anywhere; nothing applied; no AWS resources exist.
+- **Known limitations:** No `.terraform.lock.hcl` yet; the provider is pinned to an exact version and the CI log prints the lock file so it can be committed in a follow-up. No S3, network or compute modelled yet. Region is an owner decision.
+- **Outstanding dependencies:** `terraform apply`, a remote backend and AWS account creation all need the owner's written approval (cloud cost).
+- **Next recommended task:** S1-11 spikes.
+
 ## 2026-12-03 S1-08 Public candle downloader (issue #9)
 - **Objective:** Download public spot candles for BTC/USDT and ETH/USDT with a gap report; a rerun inserts nothing.
 - **Implementation completed:** `engine/downloader/`: monthly kline archives from data.binance.vision (no key), each SHA-256 checked against Binance's published checksum before parsing; retries with exponential backoff on 429 and 5xx; 404 means a month is not published yet. Rows are keyed on exchange, pair, timeframe and exchange open time and inserted with `ON CONFLICT DO NOTHING`. Gaps are found with `generate_series`.
