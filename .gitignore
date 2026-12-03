@@ -13,3 +13,8 @@ node_modules/
 *.tfstate*
 .coverage
 htmlcov/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+coverage.xml

@@ -1,0 +1,30 @@
+# Hooks run local tools from the uv lock file, plus gitleaks pinned by commit SHA.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 2ca41cc1372d1e939a6a879f18cdc19fc1cac1ce  # frozen: v8.30.0
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --locked ruff format --check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: mypy
+        name: mypy (strict)
+        entry: uv run --locked mypy
+        language: system
+        pass_filenames: false
+        types_or: [python, pyi]
+      - id: governance-check
+        name: governance check
+        entry: python3 .github/scripts/governance_check.py
+        language: system
+        pass_filenames: false
+        always_run: true

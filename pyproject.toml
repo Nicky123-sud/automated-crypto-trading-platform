@@ -1,0 +1,48 @@
+[project]
+name = "trading-platform"
+version = "0.0.0"
+description = "Private single-owner crypto spot-trading platform (workspace root)"
+requires-python = "==3.12.*"
+dependencies = ["tradecore"]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "mypy",
+    "pytest",
+    "pytest-cov",
+    "hypothesis",
+    "pre-commit",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["libs/tradecore"]
+
+[tool.uv.sources]
+tradecore = { workspace = true }
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["libs/tradecore/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "N", "SIM", "PL", "RUF", "DTZ", "T20"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "PLR2004"]
+".github/scripts/**" = ["S603", "S607", "T201"]  # CI script: git subprocess and console output are intended
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+files = ["libs/tradecore/src", "libs/tradecore/tests", ".github/scripts"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["libs/tradecore/tests"]

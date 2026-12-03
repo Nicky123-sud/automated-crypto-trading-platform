@@ -5,6 +5,7 @@ common credential patterns, if a non-documentation file enables live trading,
 or if a required planning document is missing. This is a stop-gap until the
 full scanner suite (gitleaks, Semgrep, Bandit, CodeQL ...) lands in S1-03.
 """
+
 from __future__ import annotations
 
 import re
@@ -33,7 +34,10 @@ SECRET_PATTERNS = {
     "github_token": r"gh[pousr]_[A-Za-z0-9]{30,}",
     "slack_token": r"xox[abpr]-[A-Za-z0-9-]{10,}",
     "telegram_bot_token": r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b",
-    "assigned_secret": r"(?i)(api[_-]?key|api[_-]?secret|secret[_-]?key|password|passwd|token)\s*[:=]\s*[\"']?[A-Za-z0-9/+_\-]{16,}",
+    "assigned_secret": (
+        r"(?i)(api[_-]?key|api[_-]?secret|secret[_-]?key|password|passwd|token)"
+        r"\s*[:=]\s*[\"']?[A-Za-z0-9/+_\-]{16,}"
+    ),
 }
 LIVE_MODE = re.compile(r"""["']?dry_run["']?\s*[:=]\s*(false|False|0)\b""")
 
