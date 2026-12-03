@@ -39,7 +39,7 @@ A file-list check in CI that the required docs exist (added in S1-03).
 - All files listed in Requirements exist on `main`
 - Every decision in the register carries Approved, Provisional or Open
 - The settings screenshot shows squash-only and delete-branch-on-merge
-- A direct push to `main` is rejected by GitHub (evidence: the rejected push output). **Proposed rewording for owner approval (A24, repository private on Free, so GitHub cannot reject the push):** "The ruleset definition is committed in docs/governance/main-ruleset.json; `main` history since this issue shows only squash merges of PRs with a green `governance-checks` run, each merged by the owner (evidence: `git log --first-parent main` cross-checked against the merged PR list). The rejected-push proof is restored if the repository becomes public again or moves to GitHub Pro."
+- A direct push to `main` is rejected by GitHub (evidence: the rejected push output)
 
 ## 10. Required evidence of completion
 File list, settings screenshot, PR link. Recorded in docs/progress-register.md. Generated code alone is not evidence.
