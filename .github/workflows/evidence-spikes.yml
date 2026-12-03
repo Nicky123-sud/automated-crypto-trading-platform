@@ -1,0 +1,28 @@
+name: evidence-spikes
+
+# S1-11 evidence: public, key-free M19 query of the Binance spot testnet (order types and
+# filters). Runs only when the evidence branch is pushed. No credentials.
+on:
+  push:
+    branches: ["evidence/s1-11-spikes"]
+
+permissions:
+  contents: read
+
+jobs:
+  m19-info:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Testnet order types and filters (public)
+        shell: bash
+        run: |
+          python3 -I spikes/m19/stop_orders.py info | tee m19-info.json
+          { echo '```json'; cat m19-info.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: m19-info
+          path: m19-info.json
