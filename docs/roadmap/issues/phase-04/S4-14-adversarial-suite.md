@@ -5,7 +5,7 @@
 | ID | S4-14 |
 | Phase | 4: Risk and execution |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #72 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:security`, `type:testing` |
 | Depends on | S4-02..S4-13 |
 | Requirements | NEW-5 (adversarial layer), blueprint A4 |

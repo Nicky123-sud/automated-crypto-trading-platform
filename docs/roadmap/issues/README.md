@@ -2,7 +2,7 @@
 
 Every issue is a self-contained engineering assignment with these 16 fields: ID, phase, title, objective, business justification, technical requirements, implementation scope, files, dependencies, security considerations, testing requirements, acceptance criteria, definition of done, documentation updates, PR expectations, and risks and rollback.
 
-**Publication rule (owner decision, 3 Dec 2026).** Specifications for a phase are published to GitHub only after the owner approves that phase in writing. Until then, the "GitHub" row reads "Not published". Publish with:
+**Publication rule (A25, 3 Dec 2026).** On the owner's instruction, every Phase 2 to 9 specification is published as a GitHub issue (#35 to #107) labelled `status:not-authorised`. Publishing is not approval: a phase still needs the owner's written approval, and a ticket is refined before it can be READY. The repository file is the master; when a spec changes, update its issue body too. To publish a new spec, use:
 
 ```sh
 .github/scripts/publish_phase_issues.sh <phase>          # dry run: lists what would be created
@@ -29,6 +29,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S2-09](phase-02/S2-09-web-foundation.md) | Next.js dashboard foundation | high |
 | [S2-10](phase-02/S2-10-overview-screens.md) | Overview screens, phone-first | high |
 | [S2-11](phase-02/S2-11-ci-web-e2e-dast.md) | CI: web checks, Playwright, Trivy, ZAP | critical |
+| [S2-13](phase-02/S2-13-invitations-user-admin.md) | Invitations and user administration (multi-user) | critical |
+| [S2-14](phase-02/S2-14-user-exchange-key-storage.md) | Per-user exchange key storage with permission check | critical |
 | [S2-12](phase-02/S2-12-auth-threat-model-review.md) | Auth threat-model update and phase security review | high |
 
 ## Phase 3: Trading research and backtesting (11)

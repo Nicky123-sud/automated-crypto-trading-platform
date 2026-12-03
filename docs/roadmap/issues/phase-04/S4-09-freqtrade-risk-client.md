@@ -5,7 +5,7 @@
 | ID | S4-09 |
 | Phase | 4: Risk and execution |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #67 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:security`, `area:trading`, `area:risk` |
 | Depends on | S3-01, S4-04 |
 | Requirements | ADR-003, ADR-009, NFR-02 |

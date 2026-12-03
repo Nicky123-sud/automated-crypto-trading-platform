@@ -10,7 +10,7 @@ Status: **Provisional** (P3, P5, P6, P14, P16). It describes what exists (marked
 4. **The exchange is authoritative** for balances and orders. Our database records intent and reconciles to the exchange (S4-01).
 5. **Decimal only** for money and quantities; floats are banned by lint in financial code.
 6. **Persistent halt.** It is set easily, cleared only by the Owner with a hardware key.
-7. **Separation by credentials and contexts.** One person holds every role (A10), so the system separates keys, accounts and login contexts instead.
+7. **Separation by credentials, contexts and accounts.** Several users share the platform (A27, [ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Each user's data, exchange key, risk limits and halt belong to their own account, isolated by row-level security in the database as well as in code. Login contexts still separate everyday use from step-up actions.
 
 ## 2. Trust zones and context
 

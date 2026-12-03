@@ -5,7 +5,7 @@
 | ID | S3-03 |
 | Phase | 3: Trading research and backtesting |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #49 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | S3-02; order-book data from S1-09 |
 | Requirements | FR-16, NEW-2, ADR-005 |

@@ -5,7 +5,7 @@
 | ID | S6-06 |
 | Phase | 6: Paper trading and operational monitoring |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #88 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:infrastructure`, `type:security` |
 | Depends on | S6-01 (watchdog account), S6-02; owner creates a **read-only** testnet key for the watchdog |
 | Requirements | NEW-1, ADR-004, P6 |

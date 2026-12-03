@@ -63,5 +63,6 @@ Generated from the specifications on 3 Dec 2026, then checked by hand.
 | NEW-5 | Independent security verification | Provisional | CI, process | S1-03, S2-11, S2-12, S4-14, S7-03 | `.github/workflows/ci.yml` (security job), CodeQL | Canary PR #15 | PR #16 | G3 (A7, A18) |
 | NEW-6 | Decimal arithmetic and idempotent orders | Provisional | libs/tradecore, engine/ | S1-06, S4-04, S4-10 | `tradecore/money.py`, `tradecore/nofloat.py` | `test_money.py`, `test_nofloat.py` | PR #17; idempotent orders S4-10 | Phase exit |
 | NEW-7 | Persistent halt needing Owner restart | Provisional | risk/, api/ | S1-05 (seeded halt), S4-07, S6-05 | `0001_baseline.py` (`halt_state`, trigger) | `db/tests/test_migrations.py`; CI `stack` job (survives restart) | Owner-only clear: S4-07 | Phase exit |
+| NEW-8 | Multi-user, non-custodial, invite-only | Approved (A27) | db/, api/, web/, risk/, engine/ | S2-02, S2-03, S2-04, S2-05, S2-06, S2-08, S2-10, S2-11, S2-12, S2-13, S2-14; per-account work in Phases 3 to 9 (ADR-012) | Planned | `db/tests/test_isolation.py` (S2-02); RBAC matrix (S2-04) | Planned | Phase 2 exit |
 
 **Must requirements with no ticket:** none.

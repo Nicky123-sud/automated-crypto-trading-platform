@@ -5,7 +5,7 @@
 | ID | S8-01 |
 | Phase | 8: Small-live readiness (separate owner decision) |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #101 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:governance`, `needs:owner-decision`, `status:blocked` |
 | Depends on | G3 signed by the owner; owner approval of Phase 8 |
 | Requirements | A7, O5, O9, O16 |

@@ -5,7 +5,7 @@
 | ID | S5-07 |
 | Phase | 5: Machine learning (conditional) |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #80 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:security`, `area:ml`, `area:trading` |
 | Depends on | S5-05, S4-09; ML ship decision |
 | Requirements | FR-13; CLAUDE.md "ML never bypasses risk approval" |

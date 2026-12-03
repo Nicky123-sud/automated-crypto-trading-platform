@@ -50,7 +50,8 @@ Phase 1 complete. Owner approval of Phase 2. New tools must be added to the tool
 - CORS locked to the dashboard origin.
 - Secrets come from the environment, never from config files.
 - ZAP baseline with no high findings; Trivy with no critical or high vulnerabilities that have a fix available.
-- Threat model updated for the auth surface (S2-12).
+- Threat model updated for the auth surface and tenant isolation (S2-12).
+- Multi-user (A27, ADR-012): two invited test users cannot see or affect each other's accounts, in the API, the database (row-level security) and the UI.
 
 ## 10. Unit tests
 Password and TOTP verification; lockout counters; the permission matrix for every endpoint × role; hash-chain computation and verification; Pydantic contract validation; redaction in the log formatter.
@@ -88,6 +89,8 @@ All S2 issues closed with evidence; ZAP and Trivy clean; owner has logged in on 
 | [S2-09](../issues/phase-02/S2-09-web-foundation.md) | Next.js dashboard foundation |
 | [S2-10](../issues/phase-02/S2-10-overview-screens.md) | Overview screens, phone-first |
 | [S2-11](../issues/phase-02/S2-11-ci-web-e2e-dast.md) | CI: web checks, Playwright, Trivy, ZAP |
+| [S2-13](../issues/phase-02/S2-13-invitations-user-admin.md) | Invitations and user administration (multi-user, ADR-012) |
+| [S2-14](../issues/phase-02/S2-14-user-exchange-key-storage.md) | Per-user exchange key storage with permission check |
 | [S2-12](../issues/phase-02/S2-12-auth-threat-model-review.md) | Auth threat-model update and phase security review |
 
 ## 18. Risks and unresolved decisions

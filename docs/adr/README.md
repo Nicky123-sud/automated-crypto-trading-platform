@@ -1,6 +1,6 @@
 # Architecture decision records
 
-All records are **Provisional**. They are my recommendations, and none becomes Approved until you say so. None of them changes an Approved decision: the risk limits (0.5%, 10%, 2%), the single-owner model and the no-live-trading restriction are inputs to every record, not outputs. Each record uses the same six parts: status, context, decision, rationale, alternatives considered and consequences.
+All records are **Provisional**. They are my recommendations, and none becomes Approved until you say so. None of them changes an Approved decision: the risk limits (0.5%, 10%, 2%), the user model (A27: multiple users, non-custodial) and the no-live-trading restriction are inputs to every record, not outputs. Each record uses the same six parts: status, context, decision, rationale, alternatives considered and consequences.
 
 ## Index
 
@@ -15,6 +15,7 @@ All records are **Provisional**. They are my recommendations, and none becomes A
 | [ADR-007](ADR-007-staged-kill-switch.md) | Staged kill switch | Provisional | P9 | Sprint 4 start | Exit rule O4 |
 | [ADR-008](ADR-008-cash-default-permission-gate.md) | Cash is the default state (permission gate) | Provisional | P11 | Sprint 4 start | |
 | [ADR-009](ADR-009-freqtrade-entry-paths.md) | Freqtrade entry paths and the risk callback (M18) | Provisional, evidenced | P3 | Sprint 4 start | **Critical pre-live hazard:** the callback fails open, and three entry paths bypass it. Mitigations S4-09; CI trace guards upgrades |
+| [ADR-012](ADR-012-multi-user-non-custodial.md) | Multiple users, each trading their own exchange account (non-custodial) | Direction **Approved (A27)**; details Provisional until merged | A27, O21 | Phase 2 (now) | Supersedes A10's single-user scope |
 | [ADR-010](ADR-010-testnet-stop-orders.md) | Exchange-side stop orders on Binance spot (M19) | Provisional, partly evidenced | P3 | Sprint 4 | Evidence item 2 via CO-4; item 3 needs O18 |
 
 Planned:

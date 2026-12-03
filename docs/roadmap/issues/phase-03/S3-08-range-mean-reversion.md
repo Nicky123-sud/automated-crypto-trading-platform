@@ -5,7 +5,7 @@
 | ID | S3-08 |
 | Phase | 3: Trading research and backtesting |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #54 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:research`, `area:trading` |
 | Depends on | S3-01, S3-05 |
 | Requirements | FR-10 (Grid replacement), ADR-006, P13 |

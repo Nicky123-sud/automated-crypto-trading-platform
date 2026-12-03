@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-08 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #42 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:feature`, `area:backend` |
 | Depends on | S2-04, S2-07 |
-| Requirements | FR-07, FR-08 (data), FR-09 (read only) |
+| Requirements | FR-07, FR-08 (data), FR-09 (read only), NEW-8 |
 
 ## Objective
 Provide typed read endpoints for candles, prices, portfolio, metrics and halt state. Each value carries its source, so simulated data is never shown as live.
@@ -22,6 +22,12 @@ The dashboard's honesty depends on the API declaring where every number comes fr
 - `GET /api/v1/halt`: the `halt_state` row (Viewer+).
 - `GET /api/v1/metrics?scope=dry-run`: `tradecore.metrics` over dry-run trades.
 - Pydantic response models. CI exports the OpenAPI schema to `api/openapi.json` for the web client (S2-09) and fails if the committed copy is stale.
+
+
+## Multi-user requirements (ADR-012, A27)
+- `portfolio`, `halt` and `metrics` are account-scoped: they return only the session's active account. `candles` is shared market data.
+- `GET /api/v1/halt` returns the account's halt and the platform-wide halt separately.
+- Cross-account tests: user A's session never receives user B's values, including through query parameters.
 
 ## Implementation scope
 **In:** read endpoints and contracts.

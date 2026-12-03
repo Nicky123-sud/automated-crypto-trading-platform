@@ -2,16 +2,16 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY`.** Claude Code works only on that ticket.
 
-Last updated: 3 Dec 2026 (issue #32). Update this file in the same PR as any state change.
+Last updated: 3 Dec 2026, 22:00 UTC (issue #108; Phase 2 approved, A26). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
-| **READY** | [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md): read-only testnet run of the key checker (issue #11). It runs on the owner's machine, with the owner setting a testnet key locally |
-| Next, in order | CO-4 (after CO-3 merges); CO-5 (after the recorder run, about 01:30 UTC on 4 Dec, and O19); CO-1 (owner actions); CO-7 (O20); CO-9 |
-| Owner actions that unblock tickets | Merge PR #31, then PR #33 (CO-2); confirm CodeQL and secret scanning are on (CO-1); decide O19 and O20 |
-| Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 2 to 9 |
+| **READY** | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md): API service skeleton (issue #35). Branch `feat/35-api-skeleton` |
+| Next, in order | S2-02 after S2-01 merges (multi-user, ADR-012). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (after the recorder run and O19), CO-1 (owner actions), CO-9 |
+| Owner actions that unblock tickets | Merge PR #109 (also approves the S2-01 tooling entries); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
+| Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
 
 ## Phase 1: Foundation and financial core (authorised, A19)
 
@@ -26,143 +26,145 @@ Last updated: 3 Dec 2026 (issue #32). Update this file in the same PR as any sta
 | S1-07 Metrics | #8 / #18 | DONE | Deflated Sharpe is S3-05 |
 | S1-08 Candles | #9 / #23 | DONE | Unit-test debt: TD-01 |
 | S1-09 Recorder | #10 / #26 | IN REVIEW | Evidence through CO-5 |
-| S1-10 Key checker | #11 / #22 | BLOCKED | Closes through CO-3 (READY) |
+| S1-10 Key checker | #11 / #22 | BLOCKED | Closes through CO-3 |
 | S1-11 Spikes | #12 / #25 | BLOCKED | CO-4; CO-8 not authorised |
 | S1-12 Terraform skeleton | #13 / #24 | DONE | Never applied |
-| S1-13 Knowledge base | #27, #32 | IN REVIEW | CO-6 |
-| #29 CodeQL alerts | #29 | BLOCKED | CO-7, O20 |
-| #30 Merge rule | #30 / #31 | IN REVIEW | CO-2 |
+| S1-13 Knowledge base | #27, #32 / #33 | DONE | CO-6; merged by the owner 3 Dec (PR #28 superseded) |
+| #29 CodeQL alerts | #29 / #34 | BLOCKED | PR #34 merged 3 Dec (O20: fix-forward); the owner confirms both alerts closed |
+| #30 Merge rule | #30 / #31 | DONE | CO-2 |
 
 ### Closeout tickets
 | Ticket | State | Blocked by |
 |---|---|---|
 | [CO-1](../sprint-1/closeout/CO-1-governance-evidence.md) | BLOCKED | Owner actions |
-| [CO-2](../sprint-1/closeout/CO-2-merge-governance-prs.md) | BLOCKED | Owner merges |
-| [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md) | **READY** | None (needs the owner present) |
+| [CO-2](../sprint-1/closeout/CO-2-merge-governance-prs.md) | DONE | Owner merged PR #31 and PR #33 on 3 Dec |
+| [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md) | BLOCKED | The owner at their machine with a testnet key. Becomes READY again when S2-01 is not READY, or on the owner's request |
 | [CO-4](../sprint-1/closeout/CO-4-m19-info-evidence.md) | REFINED | CO-3 |
 | [CO-5](../sprint-1/closeout/CO-5-recorder-evidence.md) | BLOCKED | Run 47004145959; O19 |
-| [CO-6](../sprint-1/closeout/CO-6-knowledge-base-merge.md) | IN REVIEW | Owner merge |
-| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | BLOCKED | O20; CO-1 |
+| [CO-6](../sprint-1/closeout/CO-6-knowledge-base-merge.md) | DONE | PR #33 merged 3 Dec |
+| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | BLOCKED | PR #34 merged; the owner confirms the alerts closed |
 | [CO-8](../sprint-1/closeout/CO-8-m19-probe.md) | NOT AUTHORISED | O18 |
-| [CO-9](../sprint-1/closeout/CO-9-phase-1-report.md) | BLOCKED | CO-1 to CO-7 |
+| [CO-9](../sprint-1/closeout/CO-9-phase-1-report.md) | BLOCKED | CO-1, CO-3, CO-4, CO-5, CO-7 |
 
 ## Phases 2 to 9
 
-Every ticket below is **NOT AUTHORISED** until the owner approves its phase in writing. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
+**Phase 2 is approved (A26, 3 Dec 2026)** and is multi-user from the start (A27, [ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Its tickets are refined one at a time before each becomes READY. Every ticket in Phases 3 to 9 is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
 
 
 ### Phase 2: Backend and owner dashboard
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S2-01](issues/phase-02/S2-01-api-service-skeleton.md) | API service skeleton: settings, logging, errors, health | critical | Phase 1 complete; owner approval of Phase 2; FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), asyncpg, structlog and uvicorn added to the tooling inventory and approved | NFR-03, NFR-10 |
-| [S2-02](issues/phase-02/S2-02-auth-schema.md) | Auth schema migration and `api_app` role | critical | S2-01 | FR-01, FR-02, NFR-03 |
-| [S2-03](issues/phase-02/S2-03-password-totp-login.md) ⚠ | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02; argon2-cffi and pyotp approved in the tooling inventory | FR-01, NFR-03 |
-| [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ | RBAC with deny-by-default and permission-matrix tests | critical | S2-03 | FR-02 |
-| [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ | Owner step-up with a hardware key (WebAuthn) | high | S2-04; py_webauthn approved in the tooling inventory | FR-01 (Provisional hardware-key step-up), NFR-03 |
-| [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ | Hash-chained audit log and verifier | critical | S2-02 | FR-31 (Provisional: grants plus hash-chaining) |
-| [S2-07](issues/phase-02/S2-07-live-price-relay.md) | Public live-price relay through Redis | high | S2-01; S1-09 recorder patterns | FR-05 (live prices by WebSocket) |
-| [S2-08](issues/phase-02/S2-08-read-endpoints.md) | Read-only market, portfolio and halt endpoints | high | S2-04, S2-07 | FR-07, FR-08 (data), FR-09 (read only) |
-| [S2-09](issues/phase-02/S2-09-web-foundation.md) | Next.js dashboard foundation | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
-| [S2-10](issues/phase-02/S2-10-overview-screens.md) | Overview screens, phone-first | high | S2-09 | FR-07, FR-08 (view, partial), NFR-08 |
-| [S2-11](issues/phase-02/S2-11-ci-web-e2e-dast.md) | CI: web checks, Playwright, Trivy, ZAP | critical | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory | NEW-5, NFR-10 |
-| [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) | Auth threat-model update and phase security review | high | S2-01..S2-11 | NEW-5, A18 (preparation) |
+| [S2-01](issues/phase-02/S2-01-api-service-skeleton.md) #35 | API service skeleton: settings, logging, errors, health | critical | Phase 1 complete; owner approval of Phase 2; FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), asyncpg, structlog and uvicorn added to the tooling inventory and approved | NFR-03, NFR-10 |
+| [S2-02](issues/phase-02/S2-02-auth-schema.md) #36 | Auth schema migration and `api_app` role | critical | S2-01 | FR-01, FR-02, NFR-03 |
+| [S2-03](issues/phase-02/S2-03-password-totp-login.md) ⚠ #37 | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02; argon2-cffi and pyotp approved in the tooling inventory | FR-01, NFR-03 |
+| [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests | critical | S2-03 | FR-02 |
+| [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn) | high | S2-04; py_webauthn approved in the tooling inventory | FR-01 (Provisional hardware-key step-up), NFR-03 |
+| [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier | critical | S2-02 | FR-31 (Provisional: grants plus hash-chaining) |
+| [S2-07](issues/phase-02/S2-07-live-price-relay.md) #41 | Public live-price relay through Redis | high | S2-01; S1-09 recorder patterns | FR-05 (live prices by WebSocket) |
+| [S2-08](issues/phase-02/S2-08-read-endpoints.md) #42 | Read-only market, portfolio and halt endpoints | high | S2-04, S2-07 | FR-07, FR-08 (data), FR-09 (read only) |
+| [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
+| [S2-10](issues/phase-02/S2-10-overview-screens.md) #44 | Overview screens, phone-first | high | S2-09 | FR-07, FR-08 (view, partial), NFR-08 |
+| [S2-11](issues/phase-02/S2-11-ci-web-e2e-dast.md) #45 | CI: web checks, Playwright, Trivy, ZAP | critical | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory | NEW-5, NFR-10 |
+| [S2-13](issues/phase-02/S2-13-invitations-user-admin.md) ⚠ #110 | Invitations and user administration (multi-user) | critical | S2-04, S2-05 | NEW-8, FR-01, FR-02 |
+| [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check | critical | S2-02, S2-05, S2-13 | NEW-8, FR-03, FR-04, NFR-03 |
+| [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S3-01](issues/phase-03/S3-01-strategy-base.md) | Strategy base class: signals only, ADR-009 guards | critical | Phase 2 complete; owner approval of Phase 3; O16 licence decided before strategy code is committed | FR-10, ADR-001, ADR-003, ADR-009 |
-| [S3-02](issues/phase-03/S3-02-fill-rules.md) | Realism layer: pessimistic fill rules | critical | S3-01 | FR-16, NEW-2, ADR-005 |
-| [S3-03](issues/phase-03/S3-03-cost-model.md) | Realism layer: fee, spread and slippage cost model | critical | S3-02; order-book data from S1-09 | FR-16, NEW-2, ADR-005 |
-| [S3-04](issues/phase-03/S3-04-backtest-runner.md) | Backtest runner, baselines and doubled-cost reports | high | S3-02, S3-03, S3-10 | FR-16, A5 (blueprint metrics) |
-| [S3-05](issues/phase-03/S3-05-walk-forward.md) | Walk-forward, deflated Sharpe and Monte Carlo | high | S3-04 | FR-17, G2 |
-| [S3-06](issues/phase-03/S3-06-trend-strategy.md) | Candidate: EMA/RSI trend | high | S3-01, S3-05 | FR-10 |
-| [S3-07](issues/phase-03/S3-07-capped-dca-decision.md) | Capped DCA under ADR-009 (owner decision first) | medium | Owner decision on conflict C6 | FR-10 (capped DCA) |
-| [S3-08](issues/phase-03/S3-08-range-mean-reversion.md) | Candidate: range mean-reversion | high | S3-01, S3-05 | FR-10 (Grid replacement), ADR-006, P13 |
-| [S3-09](issues/phase-03/S3-09-config-approval.md) ⚠ | Owner-approved strategy configuration with 24-hour delay | critical | S2-05 (Owner step-up), S2-06 (audit) | FR-11, FR-32 (Must, A15) |
-| [S3-10](issues/phase-03/S3-10-private-results-storage.md) | Private storage for results and parameters | high | Owner decision on the storage location | CLAUDE.md public-repository rule |
-| [S3-11](issues/phase-03/S3-11-backtest-ui-gate-report.md) | Backtest pages and G1/G2 gate report | medium | S3-04, S3-05, S3-10 | FR-16 (reports in the UI), FR-17 |
-| [TD-01](issues/phase-03/TD-01-downloader-cli-tests.md) | Unit tests for the candle downloader CLI and store | medium | Owner approval of Phase 3 | FR-06, NFR-10 |
+| [S3-01](issues/phase-03/S3-01-strategy-base.md) #47 | Strategy base class: signals only, ADR-009 guards | critical | Phase 2 complete; owner approval of Phase 3; O16 licence decided before strategy code is committed | FR-10, ADR-001, ADR-003, ADR-009 |
+| [S3-02](issues/phase-03/S3-02-fill-rules.md) #48 | Realism layer: pessimistic fill rules | critical | S3-01 | FR-16, NEW-2, ADR-005 |
+| [S3-03](issues/phase-03/S3-03-cost-model.md) #49 | Realism layer: fee, spread and slippage cost model | critical | S3-02; order-book data from S1-09 | FR-16, NEW-2, ADR-005 |
+| [S3-04](issues/phase-03/S3-04-backtest-runner.md) #50 | Backtest runner, baselines and doubled-cost reports | high | S3-02, S3-03, S3-10 | FR-16, A5 (blueprint metrics) |
+| [S3-05](issues/phase-03/S3-05-walk-forward.md) #51 | Walk-forward, deflated Sharpe and Monte Carlo | high | S3-04 | FR-17, G2 |
+| [S3-06](issues/phase-03/S3-06-trend-strategy.md) #52 | Candidate: EMA/RSI trend | high | S3-01, S3-05 | FR-10 |
+| [S3-07](issues/phase-03/S3-07-capped-dca-decision.md) #53 | Capped DCA under ADR-009 (owner decision first) | medium | Owner decision on conflict C6 | FR-10 (capped DCA) |
+| [S3-08](issues/phase-03/S3-08-range-mean-reversion.md) #54 | Candidate: range mean-reversion | high | S3-01, S3-05 | FR-10 (Grid replacement), ADR-006, P13 |
+| [S3-09](issues/phase-03/S3-09-config-approval.md) ⚠ #55 | Owner-approved strategy configuration with 24-hour delay | critical | S2-05 (Owner step-up), S2-06 (audit) | FR-11, FR-32 (Must, A15) |
+| [S3-10](issues/phase-03/S3-10-private-results-storage.md) #56 | Private storage for results and parameters | high | Owner decision on the storage location | CLAUDE.md public-repository rule |
+| [S3-11](issues/phase-03/S3-11-backtest-ui-gate-report.md) #57 | Backtest pages and G1/G2 gate report | medium | S3-04, S3-05, S3-10 | FR-16 (reports in the UI), FR-17 |
+| [TD-01](issues/phase-03/TD-01-downloader-cli-tests.md) #58 | Unit tests for the candle downloader CLI and store | medium | Owner approval of Phase 3 | FR-06, NFR-10 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S4-01](issues/phase-04/S4-01-source-of-truth-adr.md) | ADR-011: exchange as source of truth; reconciliation model | critical | Owner approval of Phase 4 | FR-19, FR-09, NFR-06; Phase 0 report section C1 |
-| [S4-02](issues/phase-04/S4-02-risk-service-skeleton.md) ⚠ | Risk service skeleton and approval contract (fail closed) | critical | S4-01; S2-01 patterns | ADR-003 (P5), FR-21, NFR-02, NFR-06 |
-| [S4-03](issues/phase-04/S4-03-equity-capital-state.md) ⚠ | Equity, start-of-day snapshot and capital floor | critical | S4-02; owner decision O12 (daily reset time; default 00:00 UTC, Provisional) and O10 (floor ratchet; default off) | FR-22, FR-23, A4, A5 |
-| [S4-04](issues/phase-04/S4-04-pre-trade-checks.md) ⚠ | Pre-trade checks: sizing, exposure caps, stop validation | critical | S4-03 | FR-21 (0.5%, A3), FR-24, NEW-6 |
-| [S4-05](issues/phase-04/S4-05-daily-loss-l1.md) ⚠ | Daily loss limit and L1 pause | critical | S4-03, S4-04; O12 | FR-22 (2%, A5), ADR-007 L1 |
-| [S4-06](issues/phase-04/S4-06-permission-gate.md) ⚠ | Trade-permission gate and "not trading because" | critical | S4-04, S3-03 (cost model), S3-09 (approved configs) | NEW-4, FR-25, ADR-008, P11 |
-| [S4-07](issues/phase-04/S4-07-persistent-halt-l2.md) ⚠ | Persistent halt, L2, Owner-only clear | critical | S4-02, S2-05, S2-06 | NEW-7, FR-29 (persistence), ADR-007 L2 |
-| [S4-08](issues/phase-04/S4-08-l3-exit-ladder.md) ⚠ | L3 kill switch exit ladder (ADR-007, O4) | critical | S4-07, S4-10, S4-11; O4 (testnet default option A, Provisional); **explicit owner authorisation for the order-generating testnet runs (A21)** | FR-23 (A4), ADR-007, P9 |
-| [S4-09](issues/phase-04/S4-09-freqtrade-risk-client.md) ⚠ | Freqtrade risk client: fail-closed callback, stake from approval | critical | S3-01, S4-04 | ADR-003, ADR-009, NFR-02 |
-| [S4-10](issues/phase-04/S4-10-order-lifecycle.md) ⚠ | Order lifecycle, deterministic IDs, retries, partial fills | critical | S4-01, S4-02; owner's testnet trade key (read plus spot trade), held outside Git and CI; **explicit owner authorisation for the order-generating testnet runs (A21)** | FR-19, NEW-6, NFR-05 |
-| [S4-11](issues/phase-04/S4-11-exchange-stops.md) ⚠ | Exchange-side stop on every entry | critical | S1-11 M19 probe completed by the owner (ADR-010 evidenced); S4-10; **explicit owner authorisation for the order-generating testnet runs (A21)** | FR-20, ADR-010 |
-| [S4-12](issues/phase-04/S4-12-reconciler.md) ⚠ | Reconciler and order trace | critical | S4-01 (ADR-011), S4-10, S4-11 | FR-19 (reconcile), FR-09, NFR-06, CLAUDE.md reconciliation rule |
-| [S4-13](issues/phase-04/S4-13-capital-ledger-split.md) ⚠ | Capital ledger and profit-split instruction | high | S4-12; O1 (split ratio, no default) | FR-26, FR-27, ADR-002, P4 |
-| [S4-14](issues/phase-04/S4-14-adversarial-suite.md) | Adversarial test suite | critical | S4-02..S4-13 | NEW-5 (adversarial layer), blueprint A4 |
-| [S4-15](issues/phase-04/S4-15-kill-switch-drill.md) ⚠ | Kill-switch drill on testnet | critical | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** | ADR-007 drill criteria, A7 (watchdog and kill-switch testing) |
+| [S4-01](issues/phase-04/S4-01-source-of-truth-adr.md) #59 | ADR-011: exchange as source of truth; reconciliation model | critical | Owner approval of Phase 4 | FR-19, FR-09, NFR-06; Phase 0 report section C1 |
+| [S4-02](issues/phase-04/S4-02-risk-service-skeleton.md) ⚠ #60 | Risk service skeleton and approval contract (fail closed) | critical | S4-01; S2-01 patterns | ADR-003 (P5), FR-21, NFR-02, NFR-06 |
+| [S4-03](issues/phase-04/S4-03-equity-capital-state.md) ⚠ #61 | Equity, start-of-day snapshot and capital floor | critical | S4-02; owner decision O12 (daily reset time; default 00:00 UTC, Provisional) and O10 (floor ratchet; default off) | FR-22, FR-23, A4, A5 |
+| [S4-04](issues/phase-04/S4-04-pre-trade-checks.md) ⚠ #62 | Pre-trade checks: sizing, exposure caps, stop validation | critical | S4-03 | FR-21 (0.5%, A3), FR-24, NEW-6 |
+| [S4-05](issues/phase-04/S4-05-daily-loss-l1.md) ⚠ #63 | Daily loss limit and L1 pause | critical | S4-03, S4-04; O12 | FR-22 (2%, A5), ADR-007 L1 |
+| [S4-06](issues/phase-04/S4-06-permission-gate.md) ⚠ #64 | Trade-permission gate and "not trading because" | critical | S4-04, S3-03 (cost model), S3-09 (approved configs) | NEW-4, FR-25, ADR-008, P11 |
+| [S4-07](issues/phase-04/S4-07-persistent-halt-l2.md) ⚠ #65 | Persistent halt, L2, Owner-only clear | critical | S4-02, S2-05, S2-06 | NEW-7, FR-29 (persistence), ADR-007 L2 |
+| [S4-08](issues/phase-04/S4-08-l3-exit-ladder.md) ⚠ #66 | L3 kill switch exit ladder (ADR-007, O4) | critical | S4-07, S4-10, S4-11; O4 (testnet default option A, Provisional); **explicit owner authorisation for the order-generating testnet runs (A21)** | FR-23 (A4), ADR-007, P9 |
+| [S4-09](issues/phase-04/S4-09-freqtrade-risk-client.md) ⚠ #67 | Freqtrade risk client: fail-closed callback, stake from approval | critical | S3-01, S4-04 | ADR-003, ADR-009, NFR-02 |
+| [S4-10](issues/phase-04/S4-10-order-lifecycle.md) ⚠ #68 | Order lifecycle, deterministic IDs, retries, partial fills | critical | S4-01, S4-02; owner's testnet trade key (read plus spot trade), held outside Git and CI; **explicit owner authorisation for the order-generating testnet runs (A21)** | FR-19, NEW-6, NFR-05 |
+| [S4-11](issues/phase-04/S4-11-exchange-stops.md) ⚠ #69 | Exchange-side stop on every entry | critical | S1-11 M19 probe completed by the owner (ADR-010 evidenced); S4-10; **explicit owner authorisation for the order-generating testnet runs (A21)** | FR-20, ADR-010 |
+| [S4-12](issues/phase-04/S4-12-reconciler.md) ⚠ #70 | Reconciler and order trace | critical | S4-01 (ADR-011), S4-10, S4-11 | FR-19 (reconcile), FR-09, NFR-06, CLAUDE.md reconciliation rule |
+| [S4-13](issues/phase-04/S4-13-capital-ledger-split.md) ⚠ #71 | Capital ledger and profit-split instruction | high | S4-12; O1 (split ratio, no default) | FR-26, FR-27, ADR-002, P4 |
+| [S4-14](issues/phase-04/S4-14-adversarial-suite.md) #72 | Adversarial test suite | critical | S4-02..S4-13 | NEW-5 (adversarial layer), blueprint A4 |
+| [S4-15](issues/phase-04/S4-15-kill-switch-drill.md) ⚠ #73 | Kill-switch drill on testnet | critical | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** | ADR-007 drill criteria, A7 (watchdog and kill-switch testing) |
 
 ### Phase 5: Machine learning (conditional)
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S5-01](issues/phase-05/S5-01-ml-stack-evaluation.md) | ML stack evaluation (FreqAI versus standalone LightGBM) and dependency approval | high | Owner approval of Phase 5; at least one strategy with a G2 pass | FR-13, owner directive (validate technology before locking it in) |
-| [S5-02](issues/phase-05/S5-02-features-no-leakage.md) | Point-in-time feature pipeline with leakage tests | critical | S5-01 | FR-13, owner directive (data leakage prevention) |
-| [S5-03](issues/phase-05/S5-03-triple-barrier-labels.md) | Triple-barrier labelling | high | S5-02 | FR-13 (SDLC document 5.4) |
-| [S5-04](issues/phase-05/S5-04-walk-forward-evaluation.md) | Walk-forward training and filtered-versus-unfiltered evaluation | critical | S5-02, S5-03, S3-05 | FR-13 (ship only if it beats the unfiltered strategy out of sample), FR-14 |
-| [S5-05](issues/phase-05/S5-05-model-registry.md) | Model registry, artefact verification, rollback | high | S5-04 (only if ML ships), S3-10 | FR-15 |
-| [S5-06](issues/phase-05/S5-06-promotion-policy.md) | Promotion policy and guarded retraining | high | S5-05 | FR-14 |
-| [S5-07](issues/phase-05/S5-07-filter-integration.md) ⚠ | Signal filter integration (veto only) | critical | S5-05, S4-09; ML ship decision | FR-13; CLAUDE.md "ML never bypasses risk approval" |
-| [S5-08](issues/phase-05/S5-08-drift-monitoring.md) | Drift monitoring feeding the permission gate | high | S5-07, S4-06 | ADR-008 ("no ML drift"), owner directive (model drift monitoring) |
-| [S5-09](issues/phase-05/S5-09-regime-detector.md) | Regime detector (FR-12) | high | S4-06, S3-04 | FR-12 (Provisional: raised to Must), ADR-008 |
+| [S5-01](issues/phase-05/S5-01-ml-stack-evaluation.md) #74 | ML stack evaluation (FreqAI versus standalone LightGBM) and dependency approval | high | Owner approval of Phase 5; at least one strategy with a G2 pass | FR-13, owner directive (validate technology before locking it in) |
+| [S5-02](issues/phase-05/S5-02-features-no-leakage.md) #75 | Point-in-time feature pipeline with leakage tests | critical | S5-01 | FR-13, owner directive (data leakage prevention) |
+| [S5-03](issues/phase-05/S5-03-triple-barrier-labels.md) #76 | Triple-barrier labelling | high | S5-02 | FR-13 (SDLC document 5.4) |
+| [S5-04](issues/phase-05/S5-04-walk-forward-evaluation.md) #77 | Walk-forward training and filtered-versus-unfiltered evaluation | critical | S5-02, S5-03, S3-05 | FR-13 (ship only if it beats the unfiltered strategy out of sample), FR-14 |
+| [S5-05](issues/phase-05/S5-05-model-registry.md) #78 | Model registry, artefact verification, rollback | high | S5-04 (only if ML ships), S3-10 | FR-15 |
+| [S5-06](issues/phase-05/S5-06-promotion-policy.md) #79 | Promotion policy and guarded retraining | high | S5-05 | FR-14 |
+| [S5-07](issues/phase-05/S5-07-filter-integration.md) ⚠ #80 | Signal filter integration (veto only) | critical | S5-05, S4-09; ML ship decision | FR-13; CLAUDE.md "ML never bypasses risk approval" |
+| [S5-08](issues/phase-05/S5-08-drift-monitoring.md) #81 | Drift monitoring feeding the permission gate | high | S5-07, S4-06 | ADR-008 ("no ML drift"), owner directive (model drift monitoring) |
+| [S5-09](issues/phase-05/S5-09-regime-detector.md) #82 | Regime detector (FR-12) | high | S4-06, S3-04 | FR-12 (Provisional: raised to Must), ADR-008 |
 
 ### Phase 6: Paper trading and operational monitoring
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S6-01](issues/phase-06/S6-01-cloud-spend-approval.md) | Owner approval: AWS accounts, budget, state backend, `terraform apply` | critical | Owner approval of Phase 6 | P12 (budget), NFR-09, CLAUDE.md (no cloud cost without written approval) |
-| [S6-02](issues/phase-06/S6-02-platform-deployment.md) ⚠ | Platform deployment in dry-run via OIDC and SSM | critical | S6-01 approval recorded | NFR-01, NFR-03, NFR-04, NFR-10, P16 |
-| [S6-03](issues/phase-06/S6-03-backups-restore.md) | Encrypted backups and restore drill | high | S6-02 | NFR-07 (daily encrypted backups, 90 days; Provisional quarterly restore test) |
-| [S6-04](issues/phase-06/S6-04-monitoring-alerts.md) | Monitoring, heartbeats, Telegram and email alerts | critical | S6-02; owner provides alert recipients (M16) and creates the Telegram bot token, stored in Secrets Manager | FR-28, NFR-01, ADR-007 escalation |
-| [S6-05](issues/phase-06/S6-05-emergency-stop.md) ⚠ | Emergency stop (web and Telegram), persistent | critical | S4-07, S6-04 | FR-29, NEW-7 |
-| [S6-06](issues/phase-06/S6-06-watchdog-service.md) ⚠ | Watchdog service in the separate account | critical | S6-01 (watchdog account), S6-02; owner creates a **read-only** testnet key for the watchdog | NEW-1, ADR-004, P6 |
-| [S6-07](issues/phase-06/S6-07-watchdog-halt-escalation.md) ⚠ | Watchdog halt path and escalation | critical | S6-06, S4-07 | NEW-1, ADR-004 |
-| [S6-08](issues/phase-06/S6-08-watchdog-drills.md) | Watchdog drills | critical | S6-06, S6-07, S6-04 | A7 (watchdog testing before real capital), ADR-004 |
-| [S6-09](issues/phase-06/S6-09-paper-trading-run.md) | Paper trading run and calibration capture | high | S6-02..S6-08; at least one G2-passing strategy with an approved configuration | FR-18, NEW-2 |
-| [S6-10](issues/phase-06/S6-10-operational-runbooks.md) | Operational runbooks | high | S6-02..S6-08 | SDLC document section 9.3; Phase 0 report section B (runbooks missing) |
+| [S6-01](issues/phase-06/S6-01-cloud-spend-approval.md) #83 | Owner approval: AWS accounts, budget, state backend, `terraform apply` | critical | Owner approval of Phase 6 | P12 (budget), NFR-09, CLAUDE.md (no cloud cost without written approval) |
+| [S6-02](issues/phase-06/S6-02-platform-deployment.md) ⚠ #84 | Platform deployment in dry-run via OIDC and SSM | critical | S6-01 approval recorded | NFR-01, NFR-03, NFR-04, NFR-10, P16 |
+| [S6-03](issues/phase-06/S6-03-backups-restore.md) #85 | Encrypted backups and restore drill | high | S6-02 | NFR-07 (daily encrypted backups, 90 days; Provisional quarterly restore test) |
+| [S6-04](issues/phase-06/S6-04-monitoring-alerts.md) #86 | Monitoring, heartbeats, Telegram and email alerts | critical | S6-02; owner provides alert recipients (M16) and creates the Telegram bot token, stored in Secrets Manager | FR-28, NFR-01, ADR-007 escalation |
+| [S6-05](issues/phase-06/S6-05-emergency-stop.md) ⚠ #87 | Emergency stop (web and Telegram), persistent | critical | S4-07, S6-04 | FR-29, NEW-7 |
+| [S6-06](issues/phase-06/S6-06-watchdog-service.md) ⚠ #88 | Watchdog service in the separate account | critical | S6-01 (watchdog account), S6-02; owner creates a **read-only** testnet key for the watchdog | NEW-1, ADR-004, P6 |
+| [S6-07](issues/phase-06/S6-07-watchdog-halt-escalation.md) ⚠ #89 | Watchdog halt path and escalation | critical | S6-06, S4-07 | NEW-1, ADR-004 |
+| [S6-08](issues/phase-06/S6-08-watchdog-drills.md) #90 | Watchdog drills | critical | S6-06, S6-07, S6-04 | A7 (watchdog testing before real capital), ADR-004 |
+| [S6-09](issues/phase-06/S6-09-paper-trading-run.md) #91 | Paper trading run and calibration capture | high | S6-02..S6-08; at least one G2-passing strategy with an approved configuration | FR-18, NEW-2 |
+| [S6-10](issues/phase-06/S6-10-operational-runbooks.md) #92 | Operational runbooks | high | S6-02..S6-08 | SDLC document section 9.3; Phase 0 report section B (runbooks missing) |
 
 ### Phase 7: System validation Exit: G3 readiness report (owner signs G3).
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S7-01](issues/phase-07/S7-01-calibration-report.md) | Paper-versus-backtest calibration report | critical | S6-09 running for at least 4 weeks; O11 tolerances decided | NEW-2, G3, O11 |
-| [S7-02](issues/phase-07/S7-02-chaos-suite.md) | Long-running reliability and chaos suite | critical | Phase 6 complete | NFR-01, NFR-05; owner directive (failure simulation, recovery and restart testing) |
-| [S7-03](issues/phase-07/S7-03-security-hardening.md) | Security hardening and threat-model validation | critical | Phase 6 complete | NEW-5, NFR-03, NFR-04, A18 |
-| [S7-04](issues/phase-07/S7-04-audit-integrity.md) | Audit-log integrity verification and tamper tests | high | S2-06, S6-03 | FR-31, owner directive (audit-log integrity) |
-| [S7-05](issues/phase-07/S7-05-monthly-report.md) | Monthly PDF/CSV report (FR-30) | medium | S4-13, S6-09 | FR-30 |
-| [S7-06](issues/phase-07/S7-06-external-code-review.md) | External independent code review (O7) | critical | O7: owner names and engages an external reviewer | A7, A18, blueprint A4 (human review from outside) |
-| [S7-07](issues/phase-07/S7-07-penetration-test.md) | External penetration test (O8) | critical | O8: owner names the provider and budget | A7, blueprint A4 / D8 |
-| [S7-08](issues/phase-07/S7-08-g3-readiness-report.md) | Gate G3 readiness report | critical | S7-01..S7-07 | G3, A7, A18 |
+| [S7-01](issues/phase-07/S7-01-calibration-report.md) #93 | Paper-versus-backtest calibration report | critical | S6-09 running for at least 4 weeks; O11 tolerances decided | NEW-2, G3, O11 |
+| [S7-02](issues/phase-07/S7-02-chaos-suite.md) #94 | Long-running reliability and chaos suite | critical | Phase 6 complete | NFR-01, NFR-05; owner directive (failure simulation, recovery and restart testing) |
+| [S7-03](issues/phase-07/S7-03-security-hardening.md) #95 | Security hardening and threat-model validation | critical | Phase 6 complete | NEW-5, NFR-03, NFR-04, A18 |
+| [S7-04](issues/phase-07/S7-04-audit-integrity.md) #96 | Audit-log integrity verification and tamper tests | high | S2-06, S6-03 | FR-31, owner directive (audit-log integrity) |
+| [S7-05](issues/phase-07/S7-05-monthly-report.md) #97 | Monthly PDF/CSV report (FR-30) | medium | S4-13, S6-09 | FR-30 |
+| [S7-06](issues/phase-07/S7-06-external-code-review.md) #98 | External independent code review (O7) | critical | O7: owner names and engages an external reviewer | A7, A18, blueprint A4 (human review from outside) |
+| [S7-07](issues/phase-07/S7-07-penetration-test.md) #99 | External penetration test (O8) | critical | O8: owner names the provider and budget | A7, blueprint A4 / D8 |
+| [S7-08](issues/phase-07/S7-08-g3-readiness-report.md) #100 | Gate G3 readiness report | critical | S7-01..S7-07 | G3, A7, A18 |
 
 ### Phase 8: Small-live readiness (separate owner decision) Exit: G4 if kept (O17).
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S8-01](issues/phase-08/S8-01-legal-tax-prerequisites.md) | Legal opinion and tax treatment (owner) | critical | G3 signed by the owner; owner approval of Phase 8 | A7, O5, O9, O16 |
-| [S8-02](issues/phase-08/S8-02-live-key-ceremony.md) ⚠ | Production key ceremony runbook (owner executes) | critical | S8-01; owner approval of Phase 8 | FR-03, FR-04, ADR-002, A8 |
-| [S8-03](issues/phase-08/S8-03-live-approval-mechanism.md) ⚠ | Live-start approval record and guard (owner merges) | critical | G3 signed; owner approval of Phase 8; an ADR approved by the owner; O3 (capital) | FR-32, A15 |
-| [S8-04](issues/phase-08/S8-04-small-live-review.md) | Small-live daily review procedure and G4 report | high | S8-03 merged by the owner; the owner has chosen to start small live | G4 |
+| [S8-01](issues/phase-08/S8-01-legal-tax-prerequisites.md) #101 | Legal opinion and tax treatment (owner) | critical | G3 signed by the owner; owner approval of Phase 8 | A7, O5, O9, O16 |
+| [S8-02](issues/phase-08/S8-02-live-key-ceremony.md) ⚠ #102 | Production key ceremony runbook (owner executes) | critical | S8-01; owner approval of Phase 8 | FR-03, FR-04, ADR-002, A8 |
+| [S8-03](issues/phase-08/S8-03-live-approval-mechanism.md) ⚠ #103 | Live-start approval record and guard (owner merges) | critical | G3 signed; owner approval of Phase 8; an ADR approved by the owner; O3 (capital) | FR-32, A15 |
+| [S8-04](issues/phase-08/S8-04-small-live-review.md) #104 | Small-live daily review procedure and G4 report | high | S8-03 merged by the owner; the owner has chosen to start small live | G4 |
 
 ### Phase 9: Controlled operation (separate owner decision)
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S9-01](issues/phase-09/S9-01-capital-change-procedure.md) ⚠ | Capital-change procedure (owner-only, never automatic) | high | G4 signed | CLAUDE.md "never increase trading capital automatically" |
-| [S9-02](issues/phase-09/S9-02-scheduled-retraining.md) | Scheduled retraining under the promotion policy | medium | ML shipped (S5-04 decision); S5-06; G4 | FR-14 |
-| [S9-03](issues/phase-09/S9-03-maintenance-handover.md) | Maintenance plan and handover | high | O13 (who maintains, patch cadence, exchange maintenance windows) | SDLC document section 9, O13 |
+| [S9-01](issues/phase-09/S9-01-capital-change-procedure.md) ⚠ #105 | Capital-change procedure (owner-only, never automatic) | high | G4 signed | CLAUDE.md "never increase trading capital automatically" |
+| [S9-02](issues/phase-09/S9-02-scheduled-retraining.md) #106 | Scheduled retraining under the promotion policy | medium | ML shipped (S5-04 decision); S5-06; G4 | FR-14 |
+| [S9-03](issues/phase-09/S9-03-maintenance-handover.md) #107 | Maintenance plan and handover | high | O13 (who maintains, patch cadence, exchange maintenance windows) | SDLC document section 9, O13 |
 
 ## Dependency order (critical path)
 
@@ -171,7 +173,7 @@ flowchart LR
   CO[Sprint 1 closeout CO-1..CO-9] --> P2[Phase 2 approval]
   P2 --> S201[S2-01 API] --> S202[S2-02 auth schema] --> S203[S2-03 login] --> S204[S2-04 RBAC] --> S205[S2-05 step-up]
   S201 --> S206[S2-06 audit chain]
-  S201 --> S207[S2-07 price relay] --> S208[S2-08 read endpoints] --> S209[S2-09 web] --> S210[S2-10 screens] --> S211[S2-11 CI web/E2E] --> S212[S2-12 security review]
+  S201 --> S207[S2-07 price relay] --> S208[S2-08 read endpoints] --> S209[S2-09 web] --> S210[S2-10 screens] --> S211[S2-11 CI web/E2E] --> S213[S2-13 invitations] --> S214[S2-14 user keys] --> S212[S2-12 security review]
   S212 --> P3[Phase 3 approval, O15, O16, O2]
   P3 --> TD01[TD-01] --> S301[S3-01 strategy base] --> S302[S3-02 fills] --> S303[S3-03 costs] --> S304[S3-04 runner] --> S305[S3-05 walk-forward] --> G12{G1, G2}
   G12 --> P4[Phase 4 approval, ADRs, O1, O4, O10, O12]

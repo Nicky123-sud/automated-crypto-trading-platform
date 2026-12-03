@@ -9,7 +9,7 @@ All 44 requirements from the SDLC document (1 Nov 2026) are mapped below, plus s
 | ID | Requirement (SDLC document) | Doc priority | Proposed change and status | Module | Sprint | Completion evidence |
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-01 | Admin login with email, password and TOTP 2FA | Must | Provisional: add hardware-key step-up for Owner actions | api/, web/ | 2 | Auth tests, including lockout and rate limit; Playwright login with 2FA |
-| FR-02 | Role-based access: Owner and Admin | Must | Provisional: three roles for one person (Viewer, Admin, Owner), per A10 | api/ | 2 | Permission matrix tests: every endpoint × role |
+| FR-02 | Role-based access: Owner and Admin | Must | Provisional: platform owner, platform admin, account owner and viewer, scoped per account (A27, ADR-012) | api/ | 2 | Permission matrix tests: every endpoint × role × own or other account |
 | FR-03 | One exchange account through a trade-only key, encrypted at rest | Must | Provisional: key belongs to the trading sub-account (ADR-002) | engine/, infra/ | 1 (checker), 4 | Key stored only in Secrets Manager; IAM test that the Admin role is denied reading it |
 | FR-04 | Check key permissions on connect; refuse withdrawal-enabled keys | Must | Provisional: also refuse transfer and margin permissions | libs/tradecore | 1 | S1-10 tests for every permission combination |
 | FR-05 | Live prices by WebSocket; store 1m, 5m, 1h, 1d candles | Must | Provisional: add L2 order-book recording (ADR-005) | engine/, db/ | 1 | S1-08 and S1-09 row counts and logs |
@@ -69,3 +69,4 @@ All 44 requirements from the SDLC document (1 Nov 2026) are mapped below, plus s
 | NEW-5 | Independent security verification | Your addition 4; A7 | CI, process | 1 onward | Scanner results; external reviewer sign-off; penetration test report |
 | NEW-6 | Decimal arithmetic and idempotent orders | Directive section 5 | libs/tradecore, engine/ | 1, 4 | Lint rule banning floats; duplicate-order tests |
 | NEW-7 | Persistent halt needing Owner restart | Directive section 5; ADR-007 | risk/, api/ | 4 | Restart and redeploy tests: halt survives |
+| NEW-8 | Multi-user, non-custodial, invite-only; per-account isolation, keys, risk limits and halts | Owner, 3 Dec 2026 (A27); ADR-012 | db/, api/, web/, risk/, engine/ | 2 onward | Row-level security and cross-account tests on every per-account table and endpoint |

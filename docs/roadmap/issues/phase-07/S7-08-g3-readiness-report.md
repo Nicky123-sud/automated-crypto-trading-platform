@@ -5,7 +5,7 @@
 | ID | S7-08 |
 | Phase | 7: System validation |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #100 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:documentation`, `type:governance` |
 | Depends on | S7-01..S7-07 |
 | Requirements | G3, A7, A18 |

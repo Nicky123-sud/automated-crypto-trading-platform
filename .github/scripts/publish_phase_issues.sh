@@ -7,8 +7,8 @@
 # whose title does not already exist (open or closed), with the labels and milestone from the spec,
 # then prints the issue URL so the number can be recorded in the spec's "GitHub" row.
 #
-# Run it only after the owner has approved the phase in writing (decision register). Specs are in
-# docs/roadmap/issues/phase-NN/. Phase 1 issues already exist on GitHub (#2-#13, #27).
+# A25 (3 Dec 2026): every Phase 2-9 spec is already published (#35-#107, label status:not-authorised).
+# Use this for new specs only; it skips existing titles. Publishing never authorises work.
 set -eu
 
 phase="${1:?usage: publish_phase_issues.sh <phase-number> [--apply]}"
@@ -38,7 +38,7 @@ for spec in "$dir"/S*.md; do
     continue
   fi
   if [ "$apply" = "--apply" ]; then
-    gh issue create --title "$title" --body-file "$spec" --label "$labels" --milestone "$milestone"
+    gh issue create --title "$title" --body-file "$spec" --label "$labels,status:not-authorised" --milestone "$milestone"
   else
     echo "would create: $title  [labels: $labels] [milestone: $milestone]"
   fi

@@ -5,7 +5,7 @@
 | ID | S4-08 |
 | Phase | 4: Risk and execution |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| GitHub | #66 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk`, `area:trading`, `needs:owner-decision` |
 | Depends on | S4-07, S4-10, S4-11; O4 (testnet default option A, Provisional); **explicit owner authorisation for the order-generating testnet runs (A21)** |
 | Requirements | FR-23 (A4), ADR-007, P9 |

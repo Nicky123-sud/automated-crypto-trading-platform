@@ -6,7 +6,7 @@
 |---|---|
 | ID | CO-7 |
 | Phase / sprint | Phase 1 / Sprint 1 closeout |
-| State | BLOCKED: owner decision O20, and the owner confirms CodeQL runs again (CO-1) |
+| State | BLOCKED: PR #34 merged on 3 Dec 2026 (O20: fix-forward). Closes when the owner confirms CodeQL shows both alerts fixed on `main` |
 | GitHub | Issue #29 |
 | Source requirements | NEW-5 |
 | Branch | `security/29-codeql-taint-names` (option 2) |

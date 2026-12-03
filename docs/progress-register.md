@@ -2,21 +2,64 @@
 
 ## Status (update with every entry)
 
-| Item | State (3 Dec 2026, 06:00 UTC; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
+| Item | State (3 Dec 2026, 22:00 UTC; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
-| Current phase | Phase 1: Foundation and financial core (authorised, A19), in closeout |
-| READY ticket | CO-3: read-only testnet key-checker run on the owner's machine (#11). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md) |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13 |
-| In review | PR #34 (CO-7, CodeQL #29; O20); PR #26 (S1-09, evidence pending). PR #31 and PR #33 merged 3 Dec |
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-2 (merges); O19, O20 |
-| Blocked on time | CO-5: recorder run 47004145959, segment 1 of 5 succeeded at 05:23 UTC; ends at about 01:30 UTC on 4 Dec |
-| Not authorised | CO-8 (M19 order probe, O18); all of Phases 2 to 9 |
-| Tests | `main` at `ea723b6`: 1,166 passed, 2 skipped (database suites run in CI); ruff, format and mypy clean; governance check 0 problems (05:34 UTC) |
+| Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
+| READY ticket | S2-01: API service skeleton (#35). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec |
+| In review | PR #109 (issues published, Phase 2 approval, S2-01 READY, multi-user ADR-012); PR #26 (S1-09, evidence pending) |
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O19; O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
+| Blocked on time | CO-5: recorder run 47004145959; ends at about 01:30 UTC on 4 Dec |
+| Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
+| Tests | `main` at `c490963` (PR #34): 1,170 passed, 2 skipped locally on the PR head; CI green on all jobs |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
-| Security findings open | #29 (2 CodeQL alerts assessed as false positives; O20). CodeQL and secret-scanning state not readable by Claude's token: owner to confirm |
+| Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-03 GOV: multi-user, non-custodial platform (A27, ADR-012; issue #108)
+- **Objective:** Record the owner's choice of "Many users from Sprint 2" (decision card, 22:17 UTC), restated in the project chat: "The system should allow multiusers as other users will use the system in their trading". Rework Phase 2 for it.
+- **Implementation completed:**
+  - ADR-012: non-custodial accounts; tenancy by `account_id` with PostgreSQL row-level security; scoped roles; per-account risk limits capped at the approved maximums; per-account halt plus a platform-wide halt; per-user encrypted exchange keys checked by `engine.keycheck`; invite-only onboarding; extra conditions before other users trade real money.
+  - Decision register: A27 added (A10's single-user scope superseded); O21 decided; O22 opened (legal and data protection for other users).
+  - Updated CLAUDE.md (description, a new Never rule, constraints, limits as platform maximums), the master specification, SYSTEM_ARCHITECTURE principle 7, the glossary, requirements mapping and traceability (NEW-8), and the threat model (assets, I5, I6, E7, D4).
+  - Phase 2 specs: S2-02 rewritten (accounts, memberships, invitations, `account_id` backfill, RLS, `NOBYPASSRLS` role). S2-03 to S2-12 each gained a multi-user section.
+  - New tickets: S2-13 (invitations and user administration, #110) and S2-14 (per-user exchange key storage, #111, high risk).
+  - Phase 2 issue bodies on GitHub updated to match.
+- **Files:** docs/adr/ADR-012-multi-user-non-custodial.md (new), docs/adr/README.md, docs/decision-register.md, CLAUDE.md, docs/project/PROJECT_MASTER_SPECIFICATION.md, docs/project/GLOSSARY.md, docs/architecture/SYSTEM_ARCHITECTURE.md, docs/requirements-mapping.md, docs/roadmap/TRACEABILITY_MATRIX.md, docs/security/THREAT_MODEL.md, docs/roadmap/BACKLOG.md, docs/roadmap/issues/README.md, docs/roadmap/phases/PHASE_02_BACKEND_DASHBOARD.md, docs/roadmap/phases/PHASE_08_SMALL_LIVE_READINESS.md, the Phase 2 specs, docs/progress-register.md
+- **Tests executed:** `governance_check.py`: 0 problems on 246 files (VERIFIED); CI on the PR.
+- **Results:** Documentation only; no code changed.
+- **Security findings:** None. New risks are recorded in the threat model (cross-account access, key exposure, shared rate limits).
+- **Known limitations:**
+  - S2-01 is unchanged; the skeleton has no user model.
+  - Later phases (3 to 9) are refined for multi-user when each is approved, per the impact list in ADR-012.
+  - The SDLC source document still lists "a public multi-user product" as out of scope. ADR-012 narrows that: invite-only and non-custodial is in scope; public and custodial are not.
+  - Data-protection and licensing questions are not answered here (O22).
+- **Outstanding dependencies:** The owner merges PR #109; O22 before any other user trades real money.
+- **Next recommended task:** S2-01 (READY).
+
+## 2026-12-03 GOV: Phase 2 approved, S2-01 READY (issue #108)
+- **Objective:** Record the owner's approval of Phase 2 and the O20 outcome, and make the first Phase 2 ticket READY.
+- **Implementation completed:** A26 (Phase 2 approved; Phase 1 closeout continues in parallel; Phases 3 to 9 still not authorised). O20 set to Decided (fix-forward, PR #34 merged). CLAUDE.md current authorisation updated. S2-01 refined to the full ticket standard (EXECUTION_PROTOCOL.md section 6) and set READY; CO-3 set to BLOCKED until the owner is at their machine, so only one ticket is READY. S2-01's libraries added to the tooling inventory as Proposed; the owner's merge of this PR approves them. Phase 2 issues #35 to #46 had the `status:not-authorised` label removed.
+- **Files:** CLAUDE.md, docs/decision-register.md, docs/progress-register.md, docs/roadmap/BACKLOG.md, docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md, docs/roadmap/issues/phase-02/S2-01-api-service-skeleton.md, docs/sprint-1/closeout/CO-3-keycheck-testnet-run.md, docs/sprint-1/closeout/CO-7-codeql-29.md, docs/tooling-inventory.md
+- **Tests executed:** `governance_check.py`; CI on the PR.
+- **Results:** See the PR checks.
+- **Security findings:** None.
+- **Known limitations:** Phase 1 exit criteria are not yet all met (CO-1, CO-3, CO-4, CO-5, CO-9); the owner approved running Phase 2 alongside. S2-02 to S2-04 wait on O21 (user model). Library versions are pinned in `uv.lock` when S2-01 is implemented.
+- **Outstanding dependencies:** Owner merges this PR (it also approves the S2-01 tooling entries); O21 before S2-02.
+- **Next recommended task:** S2-01 (READY), in Claude Code.
+
+## 2026-12-03 GOV: publish Phase 2 to 9 issues (issue #108)
+- **Objective:** On the owner's instruction (06:30 UTC), put every remaining ticket on GitHub so Claude Code can pick up work as phases are approved.
+- **Implementation completed:** 73 specifications published as issues #35 to #107 through the REST API, each with its spec's labels, its phase milestone, the new label `status:not-authorised` and a status banner. Each spec's GitHub row and BACKLOG.md now name the issue. A25 records the rule change; O21 records the open user-model question. CLAUDE.md rule 8, the issues README and the publish script updated. BACKLOG: CO-2, CO-6, S1-13 and #30 DONE (PRs #31 and #33 merged); CO-7 IN REVIEW (PR #34).
+- **Files:** 73 specs under docs/roadmap/issues/, docs/roadmap/BACKLOG.md, docs/roadmap/issues/README.md, docs/decision-register.md, docs/progress-register.md, docs/sprint-1/closeout/CO-2-merge-governance-prs.md, CLAUDE.md, .github/scripts/publish_phase_issues.sh
+- **Tests executed:** duplicate-title check before publishing (no match); `governance_check.py`; CI on the PR.
+- **Results:** 73 of 73 issues created (VERIFIED, API responses). Governance check 0 problems (VERIFIED).
+- **Security findings:** None. Issue bodies are the committed specs; no secrets or account data.
+- **Known limitations:** Issue bodies are copies; when a spec is refined, its issue body must be updated too. Relative links in issue bodies do not resolve on GitHub. Phase 2 specs may change after O21.
+- **Outstanding dependencies:** Owner: O21 (user model). Phase 2 approval and O20 followed at 21:56 UTC (next entry).
+- **Next recommended task:** S2-01.
 
 ## 2026-12-03 CO-7: CodeQL clear-text-logging alerts, fix-forward (issue #29)
 - **Objective:** Resolve the two `py/clear-text-logging-sensitive-data` alerts by changing the code so the scanner no longer infers taint, with printed output unchanged (option 2, recommended; the owner decides O20).
@@ -27,7 +70,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Security findings:** None new. No suppression was added. Bandit B105 still flags the detector regexes by their key names, and the existing `nosec B105` remains, with its reason.
 - **Known limitations:** If CodeQL still flags the governance-check label after the merge, option 1 (dismiss with the written reason in #29) is the remaining path. That is the owner's decision.
 - **Outstanding dependencies:** Owner decision O20 and merge; the owner confirms the alerts closed.
-- **Next recommended task:** CO-3 (READY, owner's machine).
+- **Next recommended task:** CO-3 (owner's machine).
+- **Outcome:** The owner chose fix-forward (O20) and asked for the merge at 21:56 UTC; squash-merged as `c490963`.
 
 ## 2026-12-03 S1-13 Project execution system (issue #32)
 - **Objective:** Install the repository-resident execution system from the owner's master instructions: baseline audit, reconciled register and decision queue, execution protocol, backlog with one READY ticket, closeout tickets, traceability, financial safety spec, runbook, environment policy and definition of done. No feature work.

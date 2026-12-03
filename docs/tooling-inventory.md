@@ -36,6 +36,13 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Redis | Live prices, pub/sub | official image | Provisional | |
 | Alembic | Migrations | PyPI | Provisional | S1-05 |
 | Terraform | Infrastructure as code (validate only) | hashicorp | Provisional | S1-12; nothing applied |
+| FastAPI | API service (S2-01) | PyPI (fastapi) | Proposed: approved when the owner merges PR #109 (A26) | Version pinned in `uv.lock` at S2-01 |
+| Pydantic v2 + pydantic-settings | Request models and typed settings (S2-01) | PyPI | Proposed: as above | |
+| SQLAlchemy 2 (async) | Database access from the API (S2-01) | PyPI | Proposed: as above | Uses the already-pinned psycopg 3 driver; no asyncpg |
+| redis (redis-py) | Readiness check and live prices (S2-01, S2-07) | PyPI | Proposed: as above | |
+| structlog | JSON logging with redaction (S2-01) | PyPI | Proposed: as above | |
+| uvicorn | ASGI server (S2-01) | PyPI | Proposed: as above | |
+| httpx | Test client for the API (S2-01, dev only) | PyPI | Proposed: as above | |
 
 ## Quality
 

@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-07 |
 | Phase | 2: Backend and owner dashboard |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | Not published |
+| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| GitHub | #41 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:feature`, `area:trading`, `area:backend` |
 | Depends on | S2-01; S1-09 recorder patterns |
-| Requirements | FR-05 (live prices by WebSocket) |
+| Requirements | FR-05 (live prices by WebSocket), NEW-8 |
 
 ## Objective
 Stream public BTC/USDT and ETH/USDT tickers from the exchange's market-data WebSocket into Redis pub/sub and on to browsers through an authenticated API WebSocket, with explicit staleness.
@@ -24,6 +24,10 @@ The owner needs to see live prices. The same feed later drives the 30-second sta
 - Reconnect with capped exponential backoff; log each reconnect.
 - `GET /api/v1/ws/prices` (Viewer+) relays messages and adds `stale: true` when `now - exchange_ts > 30s`.
 - Pairs outside BTC/USDT and ETH/USDT are refused (A13).
+
+
+## Multi-user requirements (ADR-012, A27)
+- Prices are public market data, shared by all users. The WebSocket still requires a logged-in session of any role. Nothing account-specific is sent on this channel.
 
 ## Implementation scope
 **In:** publisher, relay, staleness flag, compose service.
