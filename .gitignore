@@ -19,3 +19,7 @@ htmlcov/
 htmlcov/
 coverage.xml
 !.env.example
+
+# Terraform variable files and plans never committed (public repository; may hold account IDs)
+*.tfvars
+*.tfplan
