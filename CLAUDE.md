@@ -54,7 +54,10 @@ This repository is PUBLIC. Everything committed, including history, is readable 
 - Never commit or push directly to `main`. Work only on a branch named `<type>/<issue-number>-<slug>`.
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
-- Only the owner merges. Do not merge, approve, or mark your own work as reviewed.
+- Merging (decision A20): in Sprint 1, Claude squash-merges its own PR once `governance-checks` and every other check is green
+  and the PR template is complete. Never merge on a red, pending or skipped check. Never merge a PR that changes a risk limit,
+  enables live mode, adds credentials or infrastructure that costs money; those wait for the owner. Do not mark your own work as reviewed:
+  risk, execution, key and auth code still needs the external review (A7, O7) before any real capital.
 - The `governance-checks` CI job must pass before merge. Never weaken, skip or remove a required check. Report a red check, never hide it.
 - Where documents conflict, follow docs/decision-register.md and name the conflict in the PR.
 

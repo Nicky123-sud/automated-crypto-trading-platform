@@ -24,6 +24,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | A17 | Market and leverage | Approved | Spot only; leverage and futures prohibited in v1 | Done |
 | A18 | Independent security review before live | Approved | Required (with A7) | Before Gate G3 |
 | A19 | Phase 0 package and Sprint 1 start | Approved | Owner approved the Phase 0 package and the start of Sprint 1 on 3 Dec 2026, asking for maximum automation. Sprint 1 only; later phases, risk-limit changes, real money, production credentials, infrastructure and cloud costs each need separate approval | Done |
+| A20 | Who merges Sprint 1 pull requests | Approved | Claude merges every Sprint 1 PR once CI is green (owner's choice, 3 Dec 2026). Exceptions in CLAUDE.md. Residual risk: no human reviews money or risk code before it reaches `main`; the external review before real capital (A7) is unchanged | Sprint 1 |
 | P1 | Exchange for development | Provisional | Binance spot testnet; Kraken evaluated (ADR-004) | Sprint 1 |
 | P3 | Execution engine | Provisional | Freqtrade, pinned, dry-run only (ADR-001) | Sprint 1 |
 | P4 | Vault separation | Provisional | Trading sub-account; manual sweep by owner (ADR-002) | Sprint 4 |
