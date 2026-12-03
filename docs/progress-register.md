@@ -2,6 +2,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-03 Governance: owner merge authority (issue #30)
+- **Objective:** Record the owner's rule that only the owner merges pull requests (decision A21, supersedes A20).
+- **Implementation completed:** Decision register A20 marked superseded and A21 added (Approved); CLAUDE.md merging rule replaced. No other rule changed.
+- **Files:** docs/decision-register.md, CLAUDE.md, docs/progress-register.md
+- **Tests executed:** `governance_check.py` locally (0 problems); CI on the PR.
+- **Results:** Pass locally.
+- **Security findings:** None.
+- **Known limitations:** None.
+- **Outstanding dependencies:** The owner merges this PR.
+- **Next recommended task:** S1-09 evidence, then the Phase 1 completion report.
+
 ## 2026-12-03 S1-11 Spikes M18 and M19 (issue #12), M19 testnet probe outstanding
 - **Objective:** Show with evidence whether every Freqtrade entry path reaches the risk callback (M18), and how exchange-side stops work on the Binance spot testnet (M19).
 - **Implementation completed:** ADR-009 and ADR-010. `spikes/m18/trace_entry_paths.py` traces Freqtrade's source with `ast` and runs in CI inside the pinned image. Three entry paths skip `confirm_trade_entry` (position adjustment, force entry on an open trade, entry order replacement), and a callback exception lets the trade through (default True). Each has a mitigation; the guard now refuses `position_adjustment_enable` unless it is exactly false. `spikes/m19/stop_orders.py` has a public `info` mode and a testnet `probe` mode.
