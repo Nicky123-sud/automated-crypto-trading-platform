@@ -5,9 +5,9 @@
 | Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
-| READY ticket | None. S2-02 (#36) is IN REVIEW (CRITICAL: security; waiting for the owner). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| READY ticket | S2-03 (#37) password and TOTP login, branch `feat/37-login` (CRITICAL: security). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC) |
-| In review | S2-02 (#36, PR #116, branch `feat/36-accounts-auth-schema`; CRITICAL, waiting for the owner) |
+| In review | None |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
@@ -17,6 +17,19 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-04 Claude Web: S2-02 review and merge, A28, S2-03 refined and READY (issues #36, #37, #115)
+- **Objective:** Review PR #116 in detail, record the user-scoped sessions decision, merge on the owner's instruction, and refine S2-03 so Claude Code can start it.
+- **Implementation completed:**
+  - Detailed review of PR #116 (VERIFIED in the code and CI): RLS forced and fail-closed on six tables; per-table cross-account tests and the meta-test; `api_app` and `trading_app` NOBYPASSRLS and own no tables; halt clearing allowed only to the table owner; exact downgrade. No blocker or high finding. MEDIUM: `api_app` had table-wide UPDATE on `users` and `login_attempts` (fixed by S2-03's migration 0003).
+  - PR #116 merged as `84010b4` and PR #117 (A28, S1-09 and CO-5 DONE) merged, both on the owner's message "merge 116 , merge 117" (4 Dec 2026, 20:38 UTC).
+  - S2-03 refined to the full standard: #115 resolved with a hash-scoped session policy (no SECURITY DEFINER read path); auth audit through one narrow `record_auth_event` function so the API never sets platform scope before S2-04; grants narrowed; AES-256-GCM TOTP secrets with the user id as associated data; HMAC for email and IP; replay protection; three libraries proposed.
+- **Files:** S2-03 ticket, S2-02 ticket, BACKLOG, tooling inventory, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py` (see the PR). Documentation only.
+- **Security findings:** none new; the MEDIUM finding above is scheduled in S2-03.
+- **Known limitations:** the owner's local login (S2-03 definition of done) needs the owner at their machine.
+- **Outstanding dependencies:** the owner's merge of this PR approves argon2-cffi, pyotp and cryptography.
+- **Next recommended task:** S2-03 in Claude Code.
 
 ## 2026-12-04 S2-02 Accounts, auth schema, row-level security and `api_app` role (issue #36)
 - **Objective:** Add migration 0002 with the account and auth tables, scope every per-account table to `account_id` under forced RLS (ADR-012), and create the least-privilege `api_app` role and `api_login` login role.
