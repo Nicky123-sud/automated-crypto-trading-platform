@@ -6,6 +6,7 @@ skip, unless REQUIRE_DB=1 (set in CI), in which case they fail.
 
 from __future__ import annotations
 
+import hashlib
 import os
 from collections.abc import Iterator
 from decimal import Decimal
@@ -42,12 +43,111 @@ def conn() -> Iterator[Connection]:
 
 
 def as_app(conn: Connection) -> None:
+    """trading_app acting on platform rows (S2-02: RLS needs app.scope for account_id IS NULL)."""
+    conn.execute(text("SELECT set_config('app.scope', 'platform', true)"))
     conn.execute(text("SET LOCAL ROLE trading_app"))
+
+
+# Normalised to LF so the hash is the same on Windows and Linux checkouts.
+BASELINE_SHA256 = "8028eda28504e014f44b09bbcec62eeee4ff42116421f9f8d467de6dc4847e41"
+BASELINE = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "0001_baseline.py"
+
+# Everything that defines the public schema's shape: columns (in order), constraints, indexes,
+# triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
+SCHEMA_SHAPE = """
+SELECT 'column', format('%s.%s #%s %s null=%s default=%s', table_name, column_name,
+       ordinal_position, data_type, is_nullable, column_default)
+  FROM information_schema.columns WHERE table_schema = 'public'
+UNION ALL SELECT 'constraint', format('%s.%s %s', conrelid::regclass, conname,
+       pg_get_constraintdef(oid)) FROM pg_constraint WHERE connamespace = 'public'::regnamespace
+UNION ALL SELECT 'index', indexdef FROM pg_indexes WHERE schemaname = 'public'
+UNION ALL SELECT 'trigger', format('%s.%s', tgrelid::regclass, tgname)
+  FROM pg_trigger WHERE NOT tgisinternal
+UNION ALL SELECT 'grant', format('%s %s %s', grantee, table_name, privilege_type)
+  FROM information_schema.role_table_grants WHERE table_schema = 'public'
+UNION ALL SELECT 'column grant', format('%s %s.%s %s', grantee, table_name, column_name,
+       privilege_type) FROM information_schema.column_privileges WHERE table_schema = 'public'
+UNION ALL SELECT 'rls', format('%s %s %s', relname, relrowsecurity, relforcerowsecurity)
+  FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
+UNION ALL SELECT 'policy', format('%s.%s', polrelid::regclass, polname) FROM pg_policy
+UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
+  FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
+       rolbypassrls, rolcanlogin) FROM pg_roles WHERE rolname IN ('trading_app', 'api_app')
+ORDER BY 1, 2
+"""
+
+
+def schema_shape() -> list[tuple[str, str]]:
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.connect() as connection:
+        rows = [(str(kind), str(item)) for kind, item in connection.execute(text(SCHEMA_SHAPE))]
+    engine.dispose()
+    return rows
+
+
+def owner_execute(sql: str) -> list[tuple[object, ...]]:
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.begin() as connection:
+        result = connection.execute(text(sql))
+        rows = [tuple(r) for r in result] if result.returns_rows else []
+    engine.dispose()
+    return rows
 
 
 def test_round_trip() -> None:
     command.downgrade(alembic_config(), "base")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0001")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_baseline_migration_is_unchanged() -> None:
+    content = BASELINE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == BASELINE_SHA256
+
+
+def test_downgrade_restores_the_0001_shape_exactly() -> None:
+    command.downgrade(alembic_config(), "0001")
+    try:
+        at_0001 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0001  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0001")
+        assert schema_shape() == at_0001
+        assert owner_execute("SELECT id, halted, level FROM halt_state") == [(1, True, "L2")]
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_upgrade_backfills_existing_rows_and_keeps_the_halt_as_the_platform_row() -> None:
+    command.downgrade(alembic_config(), "0001")
+    try:
+        owner_execute(
+            "INSERT INTO capital_ledger (entry_type, amount, currency)"
+            " VALUES ('deposit', 10.5, 'USDT');"
+            " INSERT INTO risk_events (event_type, severity) VALUES ('probe', 'info');"
+            " UPDATE halt_state SET reason = 'kept across 0002' WHERE id = 1"
+        )
+        command.upgrade(alembic_config(), "head")
+        owner_account = owner_execute("SELECT id FROM accounts WHERE display_name = 'owner'")
+        assert len(owner_account) == 1
+        (account_id,) = owner_account[0]
+        assert owner_execute("SELECT account_id FROM capital_ledger") == [(account_id,)]
+        assert owner_execute("SELECT account_id FROM risk_events") == [(account_id,)]
+        halts = owner_execute(
+            "SELECT account_id, halted, reason FROM halt_state ORDER BY account_id NULLS FIRST"
+        )
+        assert halts == [
+            (None, True, "kept across 0002"),
+            (account_id, True, "new account: halted until the owner clears it"),
+        ]
+    finally:
+        command.downgrade(alembic_config(), "0001")
+        owner_execute("TRUNCATE capital_ledger, risk_events")
+        command.upgrade(alembic_config(), "head")
 
 
 def test_hypertables_exist(conn: Connection) -> None:
@@ -58,7 +158,10 @@ def test_hypertables_exist(conn: Connection) -> None:
 
 
 def test_starts_halted(conn: Connection) -> None:
-    assert conn.execute(text("SELECT halted FROM halt_state WHERE id = 1")).scalar_one() is True
+    rows = conn.execute(text("SELECT halted FROM halt_state")).scalars().all()
+    assert rows == [True, True]  # the platform row and the owner account's row
+    platform = conn.execute(text("SELECT halted FROM halt_state WHERE account_id IS NULL"))
+    assert platform.scalar_one() is True
 
 
 @pytest.mark.parametrize("table", ["audit_log", "risk_events", "capital_ledger"])
@@ -80,14 +183,20 @@ def test_app_role_can_append_audit(conn: Connection) -> None:
 
 def test_app_role_can_set_but_not_clear_halt(conn: Connection) -> None:
     as_app(conn)
-    conn.execute(text("UPDATE halt_state SET reason = 'engine re-asserted halt' WHERE id = 1"))
+    updated = conn.execute(
+        text("UPDATE halt_state SET reason = 'engine re-asserted halt' WHERE account_id IS NULL")
+    )
+    assert updated.rowcount == 1
     with pytest.raises(DBAPIError, match="only the owner role may clear the halt"):
-        conn.execute(text("UPDATE halt_state SET halted = FALSE WHERE id = 1"))
+        conn.execute(text("UPDATE halt_state SET halted = FALSE WHERE account_id IS NULL"))
 
 
 def test_owner_can_clear_halt(conn: Connection) -> None:
-    conn.execute(text("UPDATE halt_state SET halted = FALSE, set_by = 'owner' WHERE id = 1"))
-    assert conn.execute(text("SELECT halted FROM halt_state")).scalar_one() is False
+    conn.execute(
+        text("UPDATE halt_state SET halted = FALSE, set_by = 'owner' WHERE account_id IS NULL")
+    )
+    platform = conn.execute(text("SELECT halted FROM halt_state WHERE account_id IS NULL"))
+    assert platform.scalar_one() is False
 
 
 def test_app_role_cannot_delete_halt_row(conn: Connection) -> None:

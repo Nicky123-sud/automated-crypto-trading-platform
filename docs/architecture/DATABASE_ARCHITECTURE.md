@@ -2,34 +2,93 @@
 
 Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/compose/compose.yaml`). Hosting: local now; self-hosted on EC2 in Phase 6 (P16, Provisional). Schema changes happen **only** through Alembic migrations in `db/migrations/versions/`. The URL comes from `DATABASE_URL` only, and each migration runs in one transaction.
 
-## 1. Current schema (migration 0001, built)
+## 1. Current schema (migrations 0001 and 0002, built)
 
 | Table | Kind | Key | Notes |
 |---|---|---|---|
-| `candles` | Hypertable (30-day chunks) | (exchange, symbol, timeframe, open_time) | Timeframes 1m, 5m, 1h, 1d. NUMERIC(38,18) OHLCV with sanity CHECKs. 3,737,396 rows loaded in CI evidence (S1-08) |
-| `orderbook_snapshots` | Hypertable (1-day) | (exchange, symbol, exchange_ts, last_update_id) | Bids and asks as JSONB; `last_update_id` orders snapshots exactly |
-| `public_trades` | Hypertable (1-day) | (exchange, symbol, trade_id, exchange_ts) | Public trades for slippage calibration |
-| `audit_log` | Append-only | identity | actor, action, details JSONB |
-| `risk_events` | Append-only | identity | severity in info, warning, critical |
-| `capital_ledger` | Append-only | identity | Entry types: deposit, withdrawal, realised_pnl, fee, sweep_instruction, sweep_confirmed, reconciliation_adjustment, reversal. NUMERIC amounts |
-| `halt_state` | Singleton (id = 1) | id | **Seeded halted** (L2, "halted until the owner clears it"). Trigger `halt_state_guard` raises if `trading_app` tries to clear it |
+| `candles` | Hypertable (30-day chunks) | (exchange, symbol, timeframe, open_time) | Timeframes 1m, 5m, 1h, 1d. NUMERIC(38,18) OHLCV with sanity CHECKs. 3,737,396 rows loaded in CI evidence (S1-08). Shared market data: no `account_id` (ADR-012) |
+| `orderbook_snapshots` | Hypertable (1-day) | (exchange, symbol, exchange_ts, last_update_id) | Bids and asks as JSONB; `last_update_id` orders snapshots exactly. Shared |
+| `public_trades` | Hypertable (1-day) | (exchange, symbol, trade_id, exchange_ts) | Public trades for slippage calibration. Shared |
+| `accounts` | Tenancy unit (0002) | UUID | `display_name`, `status` active or disabled. Migration 0002 creates one account named `owner`. Trigger `account_halt_row` gives every new account a halted row in `halt_state` |
+| `users` | Auth (0002) | UUID | `email` unique and lower-case, `password_hash`, `platform_role` owner, admin or none, `disabled_at`. No user row is created by a migration (S2-03 bootstraps the owner) |
+| `account_memberships` | Auth (0002) | (account_id, user_id) | `role` account_owner or viewer; at most one account_owner per account |
+| `invitations` | Auth (0002) | UUID | `email_hash`, `token_hash` (unique); never the raw email or token (S2-13) |
+| `totp_secrets` | Auth (0002) | user_id | `ciphertext`, `nonce`, `key_version`: encrypted by the application, never plaintext |
+| `webauthn_credentials` | Auth (0002) | credential_id | `public_key`, `sign_count` |
+| `sessions` | Auth (0002) | id_hash | The session token is never stored, only its hash. `active_account_id` is nullable |
+| `login_attempts` | Auth (0002) | identity | `email_hash` and `ip_hash`, never a raw email or IP |
+| `audit_log` | Append-only | identity | actor, action, details JSONB; `account_id` (NULL = a platform event) and `actor_user_id` (0002) |
+| `risk_events` | Append-only | identity | severity in info, warning, critical; `account_id NOT NULL` (0002) |
+| `capital_ledger` | Append-only | identity | Entry types: deposit, withdrawal, realised_pnl, fee, sweep_instruction, sweep_confirmed, reconciliation_adjustment, reversal. NUMERIC amounts; `account_id NOT NULL` (0002) |
+| `halt_state` | One row per account plus one platform row (0002) | unique `account_id` (NULLS NOT DISTINCT) | **Every row is seeded halted.** The platform row (`account_id IS NULL`) is the 0001 row. Trigger `halt_state_guard` refuses a clear by anyone but the table owner |
 
-## 2. Roles and grants
+## 2. Roles, grants and tenant isolation
 
-| Role | Grants (0001) | Purpose |
+### 2.1 Roles
+
+| Role | Attributes | Grants | Purpose |
+|---|---|---|---|
+| `trading_app` | NOLOGIN, NOBYPASSRLS (explicit since 0002) | SELECT, INSERT on market data, `audit_log`, `risk_events`, `capital_ledger`; SELECT on `halt_state`; UPDATE (set only, enforced by the trigger) on `halt_state` columns | Engine-side writers. RLS applies to them: they set `app.account_id` per operation |
+| `api_app` | NOLOGIN, NOBYPASSRLS, owns nothing (0002) | SELECT, INSERT, UPDATE on `users`, `account_memberships`, `invitations`, `totp_secrets`, `webauthn_credentials`, `sessions`, `login_attempts`; SELECT, INSERT on `audit_log`; SELECT on `accounts`, `halt_state`, `alembic_version`, `candles`. **No DELETE anywhere, and nothing on `capital_ledger` or `risk_events`** | The API's privileges |
+| `api_login` | LOGIN, NOBYPASSRLS, INHERIT, member of `api_app`; no other rights | Inherited from `api_app` | The role the API connects as. Created outside migrations by `python -m db.roles provision-api-login` ([RUNBOOK](../operations/RUNBOOK.md) section 6.1). Its password comes only from `API_DB_PASSWORD`, and the server receives a SCRAM-SHA-256 verifier, never the plaintext |
+| Owner role | Superuser in development; a dedicated owner role in the cloud (S6-02) | Owns every table | Runs migrations; the only role that may clear a halt |
+| `risk_app` | Planned in 0005 (S4-02) | | Risk service |
+
+### 2.2 Row-level security (ADR-012)
+
+`ENABLE` and `FORCE ROW LEVEL SECURITY` are on every table with an account column. The policies read transaction settings through three SQL helpers, and all of them **fail closed**: an unset or empty setting becomes NULL, so no row matches and no write passes. A malformed UUID raises an error.
+
+| Setting (per transaction) | Helper | Meaning |
 |---|---|---|
-| `trading_app` (NOLOGIN) | SELECT, INSERT on market data, `audit_log`, `risk_events`, `capital_ledger`; SELECT on `halt_state`; UPDATE (to set only, enforced by the trigger) on `halt_state` | Engine-side writers |
-| Owner role | Superuser in development; a dedicated owner role in the cloud (S6-02) | The only role that may clear a halt |
-| `api_app` | Planned in 0002 (S2-02) | API |
-| `risk_app` | Planned in 0005 (S4-02) | Risk service |
+| `app.account_id` | `app_account_id()` | The account the transaction acts for |
+| `app.user_id` | `app_user_id()` | The signed-in user (owner decision, 4 Dec 2026) |
+| `app.scope = 'platform'` (exact value) | `app_platform_scope()` | Platform rows (`account_id IS NULL`). Who may set it is the API's decision (S2-04); the database only enforces it |
 
-**Tested in CI (`database` job):** UPDATE and DELETE on the audit, risk and ledger tables are denied to `trading_app`; `trading_app` cannot clear the halt; NUMERIC values round-trip exactly; duplicate candles are rejected; upgrade, downgrade and upgrade succeed. The `stack` job shows the halt surviving a database restart.
+| Table | Read | Write |
+|---|---|---|
+| `capital_ledger`, `risk_events` | `account_id = app_account_id()` | the same (`WITH CHECK`) |
+| `audit_log`, `halt_state` | own account rows, plus platform rows when `app.scope = 'platform'` | the same. A transaction may set both, for example to read its account's halt and the platform halt |
+| `account_memberships` | `user_id = app_user_id()` **or** `account_id = app_account_id()` (a user lists their memberships before choosing an account) | only `account_id = app_account_id()` |
+| `sessions` | `user_id = app_user_id()` | the same |
+
+The other auth tables (`users`, `invitations`, `totp_secrets`, `webauthn_credentials`, `login_attempts`) are not account-scoped, because a user can belong to several accounts. Grants protect them.
+
+```mermaid
+flowchart LR
+  API[API request] -->|connects as| L[api_login]
+  L -->|member of| R[api_app: NOBYPASSRLS]
+  R -->|SET LOCAL app.account_id, app.user_id, app.scope| P{RLS policies}
+  P -->|account_id = app.account_id| A[(per-account rows)]
+  P -->|account_id IS NULL and scope = platform| PF[(platform rows)]
+  P -->|setting missing| N[no rows, no writes]
+```
+
+### 2.3 Halt guard
+
+Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true to false raises unless `current_user` is the role that owns `halt_state`. This refuses `trading_app`, `api_app`, `api_login` and any role added later, even one that has been granted UPDATE.
+
+**Tested in CI (`database` job):**
+- `db/tests/test_migrations.py`:
+  - upgrade, downgrade and upgrade;
+  - the downgrade restores the 0001 shape exactly (columns, constraints, indexes, triggers, grants, RLS, policies and functions are compared);
+  - the backfill and the platform halt row;
+  - 0001 is byte-for-byte unchanged;
+  - the S1-05 grants and guard.
+- `db/tests/test_isolation.py`:
+  - per-table cross-account isolation (read, insert, update, delete, move) with a full-privilege probe role, so a pass reflects the policies, not missing grants;
+  - the platform and user scopes;
+  - every denied `api_app` grant;
+  - the guard for `trading_app`, `api_app`, `api_login` and the probe;
+  - the new-account trigger;
+  - `api_login` logging in, surviving a downgrade and upgrade, and being re-provisioned;
+  - a **meta-test** that fails if any table with an `account_id` or `*_account_id` column lacks forced RLS and a policy.
+- The `stack` job: the halt survives a database restart, and the API reaches `/ready` 200 as `api_login`.
 
 ## 3. Planned migrations
 
 | Migration | Phase / issue | Adds |
 |---|---|---|
-| 0002 | S2-02 | `users`, `user_roles`, `totp_secrets` (encrypted), `webauthn_credentials`, `sessions`, `login_attempts`; `api_app` |
+| 0002 | S2-02 (built) | See sections 1 and 2 |
 | 0003 | S2-06 | `audit_log.prev_hash`, `audit_log.hash`, hash-chain trigger |
 | 0004 | S3-09 | `strategy_configs`, `config_approvals`, `backtest_runs` (hashes only) |
 | 0005 | S4-02..S4-12 | `risk_approvals`, `equity_snapshots`, `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
@@ -43,5 +102,6 @@ Numbers are provisional; the actual order follows merge order.
 - Money and quantities are `NUMERIC`; never `float` or `double precision`.
 - Append-only tables never receive UPDATE or DELETE grants. Corrections are new rows (`reversal`, `reconciliation_adjustment`).
 - Retention and compression policies are deferred until data volumes are known (S1-05 limitation); they need a migration.
-- No personal data beyond the owner's login identity; IPs and emails in `login_attempts` are hashed (S2-02).
+- Personal data is limited to users' login identities (ADR-012). Emails and IPs in `login_attempts`, and emails in `invitations`, are hashed. Fixtures use `example.invalid` addresses only.
+- Every new table with per-account rows carries `account_id`, with forced RLS and a policy. The meta-test enforces this.
 - Backups: daily, encrypted, 90 days, restore-tested (S6-03).

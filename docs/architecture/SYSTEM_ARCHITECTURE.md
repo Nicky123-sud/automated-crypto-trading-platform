@@ -83,7 +83,7 @@ A uv workspace member (`api/pyproject.toml`). It has no user model yet: accounts
 | `health.py` | `GET /api/v1/health`: liveness with no dependencies. `GET /api/v1/ready`: database `SELECT 1`, Redis `PING` and Alembic revision equal to the script head, run concurrently with a per-check timeout of at most 2 s. Returns 200 `ready` or 503 `not_ready`, reporting only `ok` or `fail` per check |
 | `app.py` | `create_app(settings, checks=None)` and `create_app_from_env()` for `uvicorn --factory`. The lifespan owns the async engine (psycopg) and the Redis client |
 
-Runtime: `api/Dockerfile` is a multi-stage build on a digest-pinned `python:3.12` slim image, running as non-root uid 10001. The compose service `api` publishes `127.0.0.1:8000` with a read-only root filesystem, all capabilities dropped and `no-new-privileges`. Until S2-02 adds the `api_app` login role, it connects as `trading_owner` in the local stack only.
+Runtime: `api/Dockerfile` is a multi-stage build on a digest-pinned `python:3.12` slim image, running as non-root uid 10001. The compose service `api` publishes `127.0.0.1:8000` with a read-only root filesystem, all capabilities dropped and `no-new-privileges`. Since S2-02 it connects as `api_login` (NOBYPASSRLS, member of `api_app`), never as the owner role. See DATABASE_ARCHITECTURE.md section 2.
 
 ### 4.2 Planned
 
@@ -132,4 +132,4 @@ Runtime: `api/Dockerfile` is a multi-stage build on a digest-pinned `python:3.12
 | Freqtrade trades database | Cache only | Never used for risk or ledger decisions |
 | Capital history | `capital_ledger` (append-only) | Reconciles to the exchange; corrections are new rows |
 | Audit trail | `audit_log` (append-only, hash-chained from S2-06) | |
-| Halt | `halt_state` singleton | The app can set but not clear |
+| Halt | `halt_state`: one row per account plus the platform row (S2-02) | Only the table owner can clear a halt (allow-list guard) |

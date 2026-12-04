@@ -36,8 +36,8 @@ docker compose -f infra/compose/compose.yaml up -d --wait
 
 - Services: TimescaleDB (`db`), Redis, Freqtrade 2026.11. All are pinned by digest and bound to 127.0.0.1.
 - Freqtrade starts through `engine/guard/validate_config.py`, which refuses anything but dry-run, and `--dry-run` is also forced on the command line.
-- The halt state is seeded **halted**.
-- The API (`api`, S2-01) is built from `api/Dockerfile` and published on `127.0.0.1:8000`. Its readiness needs the migrations at head, so run `uv run alembic -c db/alembic.ini upgrade head` (section 4) after the first `up`.
+- Every halt row (one per account plus the platform row) is seeded **halted**.
+- The API (`api`, S2-01) is built from `api/Dockerfile` and published on `127.0.0.1:8000`. It connects as the `api_login` role (S2-02). Its readiness needs the migrations at head and that role, so after the first `up` run `uv run alembic -c db/alembic.ini upgrade head` (section 4) and then `uv run python -m db.roles provision-api-login` ([RUNBOOK](../operations/RUNBOOK.md) section 6.1).
 
 ### 3.1 API service (S2-01)
 
@@ -50,7 +50,7 @@ docker compose -f infra/compose/compose.yaml logs api   # redacted JSON lines
 To run it outside Docker against the local stack, set the environment variables. No `.env` file is read:
 
 ```sh
-export DATABASE_URL=postgresql+psycopg://trading_owner:<POSTGRES_PASSWORD>@127.0.0.1:5432/trading
+export DATABASE_URL=postgresql+psycopg://api_login:<API_DB_PASSWORD>@127.0.0.1:5432/trading   # never the owner role
 export REDIS_URL=redis://127.0.0.1:6379/0       # publish Redis first; compose keeps it internal
 export API_ENV=local                            # serves the OpenAPI docs at /api/docs; any other value hides them
 uv run uvicorn tradeapi.app:create_app_from_env --factory --host 127.0.0.1 --port 8000 --no-access-log

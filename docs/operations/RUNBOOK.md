@@ -54,6 +54,27 @@ Every incident gets a report in `docs/reports/incidents/`, with the timeline, ca
 ## 6. Key rotation
 **Current:** testnet keys are rotated by the owner whenever exposed, and at least every 90 days ([SECRETS_MANAGEMENT.md](../security/SECRETS_MANAGEMENT.md), section 5).
 
+### 6.1 Database login role for the API (Current, S2-02)
+
+The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. No migration creates it, so no password is ever in the repository. The operator creates it once, and the same command rotates its password.
+
+1. Run the migrations with the owner connection: `uv run alembic -c db/alembic.ini upgrade head`.
+2. Choose a random, URL-safe password of 16 to 128 characters, for example `python3 -c "import secrets; print(secrets.token_urlsafe(24))"`. Put it in `API_DB_PASSWORD` in `infra/compose/.env`, which is gitignored.
+3. Provision the role with the owner connection:
+   ```sh
+   set -a; . infra/compose/.env; set +a
+   export DATABASE_URL=postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading
+   uv run python -m db.roles provision-api-login      # prints "api_login created" or "api_login updated"
+   ```
+   - The command never prints the password, and it sends the server only a SCRAM-SHA-256 verifier.
+   - It exits 2 if `API_DB_PASSWORD` or `DATABASE_URL` is missing or invalid, naming only the variable.
+   - It exits 3 if the migrations have not run yet.
+4. Restart the API: `docker compose -f infra/compose/compose.yaml up -d api`. `/api/v1/ready` returns 200 once the role exists.
+
+**Rotation:** change `API_DB_PASSWORD`, then repeat steps 3 and 4.
+
+**After an Alembic downgrade below 0002** (which drops `api_app`), repeat step 3 after upgrading again so that `api_login` rejoins `api_app`.
+
 **Planned:**
 - The production key ceremony (S8-02), for an owner-only key: create the new key, run the key checker, store it in Secrets Manager, revoke the old key.
 - The watchdog read-only key (S6-06).

@@ -5,18 +5,51 @@
 | Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
-| READY ticket | S2-02: accounts, auth schema, row-level security (#36). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| READY ticket | None. S2-02 (#36) is IN REVIEW (CRITICAL: security; waiting for the owner). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec) |
-| In review | PR #26 (S1-09, evidence pending); the PR that makes S2-02 READY |
+| In review | S2-02 (#36, branch `feat/36-accounts-auth-schema`); PR #26 (S1-09, evidence pending). PR #114 (S2-02 READY) merged 4 Dec, 01:29 UTC |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O19; O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | CO-5: recorder run 47004145959; ends at about 01:30 UTC on 4 Dec |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
-| Tests | `main` at `644b923` (S2-01 merged): CI green on all 9 checks; 88 API tests pass, `tradeapi` coverage 100% |
+| Tests | `feat/36-accounts-auth-schema`: 102 database tests pass against TimescaleDB 2.32.2-pg16 locally; full suite 1,271 passed, 3 skipped without a database. `main` at `1daa74c`: CI green |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
 | Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-04 S2-02 Accounts, auth schema, row-level security and `api_app` role (issue #36)
+- **Objective:** Add migration 0002 with the account and auth tables, scope every per-account table to `account_id` under forced RLS (ADR-012), and create the least-privilege `api_app` role and `api_login` login role.
+- **Owner decisions taken before coding (4 Dec 2026):**
+  - (1) CI `stack` job edits approved: a random `API_DB_PASSWORD`, a provisioning step, and the halt drill now uses `WHERE account_id IS NULL`. No check was added or removed.
+  - (2) `sessions` and `account_memberships` use a new `app.user_id` scope instead of the ticket's account-only policy. Login must read them before an account is chosen.
+- **Implementation completed:**
+  - `db/migrations/versions/0002_accounts_auth.py`:
+    - eight new tables and one `owner` account;
+    - `account_id` on `capital_ledger` and `risk_events` (NOT NULL, backfilled) and on `audit_log` (nullable), plus `actor_user_id`;
+    - `halt_state` reshaped to one row per account plus the platform row, with the new-account halted-row trigger;
+    - the halt guard rewritten as an allow-list (table owner only);
+    - FORCE RLS on six tables through the helpers `app_account_id()`, `app_user_id()` and `app_platform_scope()`, all failing closed;
+    - `api_app` (NOBYPASSRLS) grants; `trading_app` set to NOBYPASSRLS explicitly.
+    - The downgrade rebuilds the exact 0001 shape. Migration 0001 is unchanged.
+  - `db/roles.py provision-api-login`: idempotent. The password comes from the environment only, is never printed, and reaches the server only as a SCRAM-SHA-256 verifier.
+  - Compose: the API connects as `api_login`; `.env.example` documents `API_DB_PASSWORD`.
+- **Files:** `db/migrations/versions/0002_accounts_auth.py`, `db/roles.py`, `db/tests/test_isolation.py` (new), `db/tests/test_roles.py` (new), `db/tests/test_migrations.py`, `infra/compose/compose.yaml`, `infra/compose/.env.example`, `.github/workflows/ci.yml` (stack job, as approved), docs/architecture/DATABASE_ARCHITECTURE.md, docs/architecture/SYSTEM_ARCHITECTURE.md, docs/operations/RUNBOOK.md (6.1), docs/operations/LOCAL_STACK_RUNBOOK.md, docs/development/DEVELOPMENT_SETUP.md, docs/project/GLOSSARY.md, docs/roadmap/BACKLOG.md, docs/roadmap/TRACEABILITY_MATRIX.md, the S2-02 ticket file, this register.
+- **Tests executed (local, VERIFIED):**
+  - `REQUIRE_DB=1 pytest db/tests` against a disposable TimescaleDB 2.32.2-pg16 (the same pinned image as CI): 102 passed.
+  - `ruff check .`: all passed. `ruff format --check .`: 225 files. `mypy`: no issues in 53 files.
+  - Full `pytest --cov`: 1,271 passed, 3 skipped (no `DATABASE_URL`).
+  - `governance_check.py`: 0 problems.
+- **Results:** Every acceptance criterion has a database test. The `/ready` 200 as `api_login` criterion is evidenced by the CI `stack` job. The local compose run was stopped by Claude Code because the machine was critically low on memory, so it is NOT VERIFIED locally.
+- **Security findings:**
+  - Local tests caught two downgrade defects before commit, both fixed: a comment set on a dropped column, and a constraint-name collision that the exact-shape test detected.
+  - Opened #115: with user-scoped RLS on `sessions`, a request holding only a cookie cannot find its session. This fails closed (no one is logged in); S2-03 must choose a lookup path first.
+- **Known limitations:**
+  - Any role can set `app.scope = 'platform'`, so authorising that scope is the API's job (S2-04), as the ticket states.
+  - After a downgrade below 0002, `provision-api-login` must be re-run (tested; RUNBOOK 6.1).
+  - `invitations` has no `account_id` yet; S2-13 defines how an invitation names its account.
+- **Outstanding dependencies:** The owner's detailed review and merge (CRITICAL). #115 must be decided before S2-03 is READY.
+- **Next recommended task:** S2-03 after #115 is decided; TD-02 (#113) before S2-14.
 
 ## 2026-12-04 Review of S2-01, S2-02 refined and READY, TD-02 added (issue #36)
 - **Objective:** Review PR #112 (S2-01), merged on the owner's instruction "merge 112" (01:08 UTC); refine S2-02 to the full ticket standard against the code; record the review finding.

@@ -12,8 +12,8 @@ Generated from the specifications on 3 Dec 2026, then checked by hand.
 
 | Req | Requirement | Priority | Component | Tickets | Code on `main` | Tests | Evidence | Gate |
 |---|---|---|---|---|---|---|---|---|
-| FR-01 | Admin login with email, password and TOTP 2FA | Must | api/, web/ | S2-02, S2-03, S2-05 | Planned | Planned | Auth tests, including lockout and rate limit; Playwright login with 2FA | Phase exit |
-| FR-02 | Role-based access: Owner and Admin | Must | api/ | S2-02, S2-04 | Planned | Planned | Permission matrix tests: every endpoint × role | Phase exit |
+| FR-01 | Admin login with email, password and TOTP 2FA | Must | api/, web/ | S2-02, S2-03, S2-05 | Schema: `0002_accounts_auth.py` (users, totp_secrets, webauthn_credentials, sessions, login_attempts; S2-02). Login logic planned (S2-03) | `db/tests/test_isolation.py` (sessions scoped to their user; S2-02) | Auth tests, including lockout and rate limit; Playwright login with 2FA | Phase exit |
+| FR-02 | Role-based access: Owner and Admin | Must | api/ | S2-02, S2-04 | Schema and database roles: `users.platform_role`, `account_memberships`, `api_app`/`api_login` (S2-02). API RBAC planned (S2-04) | `test_api_app_is_denied` and the grant tests (S2-02) | Permission matrix tests: every endpoint × role | Phase exit |
 | FR-03 | One exchange account through a trade-only key, encrypted at rest | Must | engine/, infra/ | S1-10, S8-02 | `libs/tradecore/src/tradecore/keycheck.py`, `engine/keycheck/` | `test_keycheck.py`, `test_keycheck_cli.py` | PR #22 (mocked); testnet run CO-3 | Phase exit |
 | FR-04 | Check key permissions on connect; refuse withdrawal-enabled keys | Must | libs/tradecore | S1-10, S8-02 | `libs/tradecore/src/tradecore/keycheck.py` | `libs/tradecore/tests/test_keycheck.py` (1,024 combinations) | PR #22; testnet run CO-3 | Phase exit |
 | FR-05 | Live prices by WebSocket; store 1m, 5m, 1h, 1d candles | Must | engine/, db/ | S1-08, S1-09, S2-07 | `engine/downloader/`, `engine/recorder/` (PR #26) | `test_binance_vision.py`; `test_recorder.py` (PR #26) | Run 47004143076; recorder run 47004145959 (CO-5) | Phase exit |
@@ -63,6 +63,6 @@ Generated from the specifications on 3 Dec 2026, then checked by hand.
 | NEW-5 | Independent security verification | Provisional | CI, process | S1-03, S2-11, S2-12, S4-14, S7-03 | `.github/workflows/ci.yml` (security job), CodeQL | Canary PR #15 | PR #16 | G3 (A7, A18) |
 | NEW-6 | Decimal arithmetic and idempotent orders | Provisional | libs/tradecore, engine/ | S1-06, S4-04, S4-10 | `tradecore/money.py`, `tradecore/nofloat.py` | `test_money.py`, `test_nofloat.py` | PR #17; idempotent orders S4-10 | Phase exit |
 | NEW-7 | Persistent halt needing Owner restart | Provisional | risk/, api/ | S1-05 (seeded halt), S4-07, S6-05 | `0001_baseline.py` (`halt_state`, trigger) | `db/tests/test_migrations.py`; CI `stack` job (survives restart) | Owner-only clear: S4-07 | Phase exit |
-| NEW-8 | Multi-user, non-custodial, invite-only | Approved (A27) | db/, api/, web/, risk/, engine/ | S2-02, S2-03, S2-04, S2-05, S2-06, S2-08, S2-10, S2-11, S2-12, S2-13, S2-14; per-account work in Phases 3 to 9 (ADR-012) | Planned | `db/tests/test_isolation.py` (S2-02); RBAC matrix (S2-04) | Planned | Phase 2 exit |
+| NEW-8 | Multi-user, non-custodial, invite-only | Approved (A27) | db/, api/, web/, risk/, engine/ | S2-02, S2-03, S2-04, S2-05, S2-06, S2-08, S2-10, S2-11, S2-12, S2-13, S2-14; per-account work in Phases 3 to 9 (ADR-012) | `accounts`, `account_id` with forced RLS on every per-account table, `api_app` NOBYPASSRLS (`0002_accounts_auth.py`, S2-02) | `db/tests/test_isolation.py` (S2-02); RBAC matrix (S2-04) | Planned | Phase 2 exit |
 
 **Must requirements with no ticket:** none.

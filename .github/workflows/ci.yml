@@ -119,7 +119,7 @@ jobs:
           persist-credentials: false
       - name: Random local secrets (never stored)
         run: |
-          for k in POSTGRES_PASSWORD FREQTRADE_API_USERNAME FREQTRADE_API_PASSWORD FREQTRADE_JWT_SECRET; do
+          for k in POSTGRES_PASSWORD API_DB_PASSWORD FREQTRADE_API_USERNAME FREQTRADE_API_PASSWORD FREQTRADE_JWT_SECRET; do
             echo "$k=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
           done > infra/compose/.env
       - name: Start stack and wait for health checks
@@ -137,11 +137,13 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/uv" && "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
           "$RUNNER_TEMP/uv/bin/uv" sync --locked --python 3.12
           "$RUNNER_TEMP/uv/bin/uv" run --locked alembic -c db/alembic.ini upgrade head
+          # S2-02: the API connects as api_login, which exists only once provisioned.
+          "$RUNNER_TEMP/uv/bin/uv" run --locked python -m db.roles provision-api-login
           q() { docker compose -f infra/compose/compose.yaml exec -T db psql -U trading_owner -d trading -tAc "$1"; }
-          q "UPDATE halt_state SET reason = 'restart drill', set_by = 'ci' WHERE id = 1"
+          q "UPDATE halt_state SET reason = 'restart drill', set_by = 'ci' WHERE account_id IS NULL"
           docker compose -f infra/compose/compose.yaml restart db
           docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 120 db
-          result=$(q "SELECT halted || '|' || reason FROM halt_state WHERE id = 1")
+          result=$(q "SELECT halted || '|' || reason FROM halt_state WHERE account_id IS NULL")
           echo "after restart: $result"
           [ "$result" = "true|restart drill" ]
       - name: API readiness follows the database (S2-01)
