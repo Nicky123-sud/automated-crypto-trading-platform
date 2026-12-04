@@ -7,7 +7,7 @@
 | State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
 | GitHub | #111 (published 3 Dec 2026; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `type:feature`, `area:backend`, `area:trading` |
-| Depends on | S2-02, S2-05, S2-13; a crypto library approved in the tooling inventory |
+| Depends on | S2-02, S2-05, S2-13, TD-02 (free-text log redaction); a crypto library approved in the tooling inventory |
 | Requirements | NEW-8 (multi-user, ADR-012), FR-03, FR-04, NFR-03 |
 
 ## Objective
