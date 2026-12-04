@@ -48,14 +48,14 @@ Generated from the specifications on 3 Dec 2026, then checked by hand.
 | FR-34 | Second exchange | Could | none | — | Planned | Planned | Not applicable | Phase exit |
 | NFR-01 | 99.5% monthly uptime; auto-restart; reconcile after restart | Must | infra/, engine/ | S6-02, S6-04, S7-02 | Planned | Planned | Uptime from monitoring over the paper period; restart drill | G3 |
 | NFR-02 | Signal to order under 2 s | Must | engine/, risk/ | S4-02, S4-09 | Planned | Planned | Latency percentiles on testnet, including the risk call | Phase exit |
-| NFR-03 | Secrets Manager, TLS, 2FA, least-privilege IAM, no withdrawals | Must | infra/, api/ | S1-03, S1-12, S2-01, S2-02, S2-03, S2-05, S6-02, S7-03 | CI scanners; `infra/terraform/` | Checkov 38/0 in CI | PR #16, #24 | Phase exit |
+| NFR-03 | Secrets Manager, TLS, 2FA, least-privilege IAM, no withdrawals | Must | infra/, api/ | S1-03, S1-12, S2-01, S2-02, S2-03, S2-05, S6-02, S7-03 | CI scanners; `infra/terraform/`; `api/src/tradeapi/logging.py` (log redaction, S2-01) | Checkov 38/0 in CI; `api/tests/test_api_logging.py` and `test_authorization_header_never_reaches_the_log` (S2-01) | PR #16, #24; S2-01 PR (in review) | Phase exit |
 | NFR-04 | Key locked to the server's static IP | Must | infra/ | S6-02, S7-03 | Planned | Planned | Testnet call from another IP is rejected | Phase exit |
 | NFR-05 | NTP; rate limits; retries with backoff | Must | engine/ | S4-10, S7-02 | Planned | Planned | Rate-limit and retry tests with a mocked exchange | Phase exit |
 | NFR-06 | Every trade traceable to signal, model version and config | Must | db/, risk/ | S4-01, S4-02, S4-12 | Planned | Planned | Trace query from an order back to its signal and approval | Phase exit |
 | NFR-07 | Daily encrypted backups to S3, kept 90 days | Must | infra/ | S6-03 | Planned | Planned | Restore drill log | Phase 6 |
 | NFR-08 | Usable on a phone; key numbers visible without scrolling | Must | web/ | S2-09, S2-10 | Planned | Planned | Playwright at phone width | Phase exit |
 | NFR-09 | AWS under $60 a month | Must | infra/ | S6-01 | Planned | Planned | Monthly AWS bill | Phase exit |
-| NFR-10 | Dockerised; infrastructure as code; 80%+ risk-module coverage | Must | all | S1-02, S1-03, S1-04, S2-01, S2-11, TD-01, S6-02 | `pyproject.toml`, `uv.lock`, `infra/compose/`, CI coverage gate | CI `quality` (95% tradecore gate) | PR #14, #16, #19 | Phase exit |
+| NFR-10 | Dockerised; infrastructure as code; 80%+ risk-module coverage | Must | all | S1-02, S1-03, S1-04, S2-01, S2-11, TD-01, S6-02 | `pyproject.toml`, `uv.lock`, `infra/compose/`, CI coverage gate; `api/Dockerfile` and compose `api` (S2-01) | CI `quality` (95% tradecore gate; 90% `tradeapi` gate, S2-01); CI `stack` (api healthy, S2-01) | PR #14, #16, #19; S2-01 PR (in review) | Phase exit |
 | NEW-1 | Independent watchdog on separate infrastructure | Provisional | watchdog/, infra/ | S6-06, S6-07 | Planned | Planned | Watchdog drills passed (A7) | G3 (A7) |
 | NEW-2 | Execution realism and calibration | Provisional | backtest/ | S3-02, S3-03, S6-09, S7-01 | Planned | Planned | Calibration report: modelled against actual paper fills | G3 |
 | NEW-3 | Full performance metrics | Provisional | libs/tradecore | S1-07 | `libs/tradecore/src/tradecore/metrics.py` | `test_metrics.py` (known answers) | PR #18 | Phase exit |

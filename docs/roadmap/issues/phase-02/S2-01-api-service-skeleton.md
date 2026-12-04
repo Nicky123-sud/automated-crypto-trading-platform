@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-01 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (refined to the full ticket standard on 3 Dec 2026 after the owner approved Phase 2, A26) |
+| State | **IN REVIEW** (4 Dec 2026; draft PR from `feat/35-api-skeleton`). It was READY on 3 Dec 2026, refined to the full ticket standard after the owner approved Phase 2 (A26) |
 | GitHub | #35 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:feature`, `area:backend` |
 | Depends on | Owner approval of Phase 2 (A26, given). Phase 1 closeout runs in parallel by the owner's choice; S2-01 uses none of the open closeout work. Tooling entries in docs/tooling-inventory.md (approved when the owner merges PR #109) |
@@ -113,3 +113,14 @@ Branch `feat/<issue>-api-skeleton`; one PR; template complete; CI green; the PR 
 
 ## Risks and rollback
 Low. Rollback: revert the PR. No migration is involved.
+
+## Evidence (4 Dec 2026, branch `feat/35-api-skeleton`)
+
+| Acceptance criterion | Evidence |
+|---|---|
+| `docker compose up` brings `api` to healthy | CI `stack` job: "Start stack and wait for health checks" (`up -d --wait`, api healthcheck on `/api/v1/health`). Run link in the PR |
+| `/ready` returns 503 when the database is stopped and 200 when it is back | Unit: `test_ready_returns_503_naming_the_failing_check`, `test_ready_goes_from_503_to_200_when_the_database_returns`, `test_hanging_dependency_fails_within_the_timeout`, `test_real_checks_fail_closed_when_nothing_is_listening`. CI `stack`: "API readiness follows the database (S2-01)" stops and restarts `db` |
+| A log line from a request with `Authorization: Bearer ...` contains no token | Unit: `test_authorization_header_never_reaches_the_log`, `test_every_sensitive_key_pattern_is_redacted` (one case per pattern), `test_credentials_inside_text_are_scrubbed`, `test_traceback_is_scrubbed`. CI `stack`: "API logs never contain a bearer token" greps the container log for a random token |
+| An unhandled exception returns `{"code":"internal_error",...}` with a request ID and no traceback | Unit: `test_unhandled_exception_returns_internal_error_without_traceback` |
+
+Local results: 87 API tests passed, `tradeapi` coverage 100% (gate 90%); full suite 1,257 passed, 2 skipped; ruff, mypy strict, Bandit, pip-audit and governance all clean.

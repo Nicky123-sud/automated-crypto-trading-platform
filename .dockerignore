@@ -1,0 +1,18 @@
+# Keep secrets and local state out of every Docker build context (S2-01).
+**/.env
+**/.env.*
+!**/.env.example
+**/*.pem
+**/*.key
+**/secrets/
+.git/
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.pytest_cache/
+**/.terraform/
+**/*.tfstate*
+.coverage
+htmlcov/
