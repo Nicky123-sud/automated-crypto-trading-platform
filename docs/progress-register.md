@@ -8,7 +8,7 @@
 | READY ticket | S2-02: accounts, auth schema, row-level security (#36). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec) |
 | In review | PR #26 (S1-09 recorder: 24 h evidence recorded; O19 and the owner's merge) |
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O19; O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
 | Tests | `main` at `644b923` (S2-01 merged): CI green on all 9 checks; 88 API tests pass, `tradeapi` coverage 100% |
@@ -42,7 +42,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:**
   - Not one continuous process: there are four handovers of under 50 s each, and each segment starts with a fresh database (a runner limit).
   - The row counts come from each segment's own report; the databases were discarded with the runners.
-- **Outstanding dependencies:** OWNER DECISION REQUIRED: O19 (accept segmented evidence). Then the owner merges PR #26, which closes S1-09 (#10).
+- **Outstanding dependencies:** O19 decided: accepted by the owner (4 Dec 2026, 01:54 UTC). The owner merges PR #26, which closes S1-09 (#10).
 - **Next recommended task:** S2-02 (READY).
 
 ## 2026-12-04 Review of S2-01, S2-02 refined and READY, TD-02 added (issue #36)
