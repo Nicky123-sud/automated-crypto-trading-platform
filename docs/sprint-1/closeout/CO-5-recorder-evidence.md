@@ -6,7 +6,7 @@
 |---|---|
 | ID | CO-5 |
 | Phase / sprint | Phase 1 / Sprint 1 closeout |
-| State | BLOCKED: run 47004145959 still running (segment 1 of 5 finished at 05:23 UTC on 3 Dec; the run ends at about 01:30 UTC on 4 Dec). The owner decides O19 |
+| State | IN REVIEW: run 47004145959 finished on 4 Dec 2026 at 00:47 UTC with all five segments successful; evidence on PR #26. The owner decides O19 |
 | GitHub | Issue #10, PR #26 |
 | Source requirements | FR-05 (L2 order book, ADR-005), NEW-2 (calibration data) |
 | Branch | `feat/10-orderbook-recorder`, the existing PR |

@@ -6,10 +6,10 @@
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
 | READY ticket | None. S2-02 (#36) is IN REVIEW (CRITICAL: security; waiting for the owner). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec) |
-| In review | S2-02 (#36, branch `feat/36-accounts-auth-schema`); PR #26 (S1-09, evidence pending). PR #114 (S2-02 READY) merged 4 Dec, 01:29 UTC |
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O19; O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
-| Blocked on time | CO-5: recorder run 47004145959; ends at about 01:30 UTC on 4 Dec |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC) |
+| In review | S2-02 (#36, PR #116, branch `feat/36-accounts-auth-schema`; CRITICAL, waiting for the owner) |
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
+| Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
 | Tests | `feat/36-accounts-auth-schema`: 102 database tests pass against TimescaleDB 2.32.2-pg16 locally; full suite 1,271 passed, 3 skipped without a database. `main` at `1daa74c`: CI green |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
@@ -50,6 +50,33 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   - `invitations` has no `account_id` yet; S2-13 defines how an invitation names its account.
 - **Outstanding dependencies:** The owner's detailed review and merge (CRITICAL). #115 must be decided before S2-03 is READY.
 - **Next recommended task:** S2-03 after #115 is decided; TD-02 (#113) before S2-14.
+
+## 2026-12-04 S1-09 recorder: 24-hour evidence (CO-5, issue #10)
+- **Objective:** Meet the S1-09 acceptance criteria ("24 hours unattended; reconnects logged; snapshots stored with exchange timestamps") with evidence, using GitHub Actions run 47004145959 (branch `evidence/s1-09-recorder`, workflow `evidence-recorder.yml`). Runners cap a job at 6 hours, so the run uses five chained segments.
+- **Implementation completed:** No code change in this entry. Main was merged into `feat/10-orderbook-recorder` (one `pyproject.toml` conflict in the mypy file list, resolved by keeping both `api/` and `engine/recorder`).
+- **Evidence (VERIFIED from the jobs API and job logs):**
+
+  | Segment | Recorder started (UTC) | Finished (UTC) | Elapsed | Snapshots | Trades | Reconnects | Book resyncs |
+  |---|---|---|---|---|---|---|---|
+  | 1 | 3 Dec 00:33:24 | 05:23:31 | 4:50:07 | 6,960 | 356,408 | 0 | 0 |
+  | 2 | 05:24:15 | 10:14:21 | 4:50:06 | 6,960 | 1,978,559 | 0 | 0 |
+  | 3 | 10:15:09 | 15:05:19 | 4:50:10 | 6,960 | 2,195,270 | 0 | 0 |
+  | 4 | 15:05:57 | 19:56:07 | 4:50:10 | 6,960 | 1,307,616 | 0 | 0 |
+  | 5 | 19:56:51 | 4 Dec 00:47:00 | 4:50:09 | 6,960 | 1,170,836 | 0 | 0 |
+  | **Total** | 3 Dec 00:33:24 | 4 Dec 00:47:00 | 24:13:36 wall clock; 24:10:42 recording | **34,800** | **7,008,689** | **0** | **0** |
+
+  - Handover gaps between segments (no recording): 44 s, 48 s, 38 s and 44 s, 2 min 54 s in total.
+  - All five jobs concluded `success`. The recorder logged no WARNING or ERROR line in any segment.
+  - The only `ERROR` lines in the logs come from the TimescaleDB container's background worker at start-up ("trying to connect to template database"). They are benign and unrelated to the recorder.
+  - Snapshots: 6,960 per segment (2 symbols × one every 5 s × 4 h 50 min). Each is stored with the exchange timestamp and `last_update_id` (schema S1-05).
+- **Tests executed:** On the merged branch: `uv run pytest -q`: 1,269 passed, 2 skipped; mypy (55 files), ruff and format clean.
+- **Results:** The criteria are met if the owner accepts segmented evidence (O19). Reconnect logging was exercised by unit tests only, because no reconnect happened during the run (INFERRED from the 0 count; the code path is tested in `engine/tests/test_recorder.py`).
+- **Security findings:** None. Public market data only; no key.
+- **Known limitations:**
+  - Not one continuous process: there are four handovers of under 50 s each, and each segment starts with a fresh database (a runner limit).
+  - The row counts come from each segment's own report; the databases were discarded with the runners.
+- **Outstanding dependencies:** O19 decided: accepted by the owner (4 Dec 2026, 01:54 UTC). The owner merges PR #26, which closes S1-09 (#10).
+- **Next recommended task:** S2-02 (READY).
 
 ## 2026-12-04 Review of S2-01, S2-02 refined and READY, TD-02 added (issue #36)
 - **Objective:** Review PR #112 (S2-01), merged on the owner's instruction "merge 112" (01:08 UTC); refine S2-02 to the full ticket standard against the code; record the review finding.
