@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-01 |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN REVIEW** (4 Dec 2026; draft PR from `feat/35-api-skeleton`). It was READY on 3 Dec 2026, refined to the full ticket standard after the owner approved Phase 2 (A26) |
+| State | **DONE**: merged by the owner as PR #112 (`644b923`, 4 Dec 2026), all 9 CI checks green. Post-merge review: no BLOCKER or HIGH; one MEDIUM (free-text redaction) filed as TD-02 (#113) |
 | GitHub | #35 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:feature`, `area:backend` |
 | Depends on | Owner approval of Phase 2 (A26, given). Phase 1 closeout runs in parallel by the owner's choice; S2-01 uses none of the open closeout work. Tooling entries in docs/tooling-inventory.md (approved when the owner merges PR #109) |

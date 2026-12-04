@@ -2,16 +2,15 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY`.** Claude Code works only on that ticket.
 
-Last updated: 4 Dec 2026 (S2-01 set to IN REVIEW, issue #35). Update this file in the same PR as any state change.
+Last updated: 4 Dec 2026, 01:15 UTC (S2-01 DONE, PR #112; S2-02 READY, issue #36). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
-| **READY** | None. Claude Web marks the next ticket READY after the owner merges the S2-01 PR |
-| **IN REVIEW** | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md): API service skeleton (issue #35). Branch `feat/35-api-skeleton`, draft PR open, waiting for the owner's review and merge (A23) |
-| Next, in order | S2-02 after S2-01 merges (multi-user, ADR-012). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (after the recorder run and O19), CO-1 (owner actions), CO-9 |
-| Owner actions that unblock tickets | Review and merge the S2-01 PR; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
+| **READY** | [S2-02](issues/phase-02/S2-02-auth-schema.md): accounts, auth schema, row-level security and `api_app` role (issue #36). Branch `feat/36-accounts-auth-schema`. Detailed review (security); the owner merges |
+| Next, in order | S2-03 (login) after S2-02 merges; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (recorder evidence, O19), CO-1 (owner actions), CO-9 |
+| Owner actions that unblock tickets | Review and merge the S2-02 PR when it opens (critical: security); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
 
 ## Phase 1: Foundation and financial core (authorised, A19)
@@ -68,7 +67,8 @@ Last updated: 4 Dec 2026 (S2-01 set to IN REVIEW, issue #35). Update this file i
 | [S2-10](issues/phase-02/S2-10-overview-screens.md) #44 | Overview screens, phone-first | high | S2-09 | FR-07, FR-08 (view, partial), NFR-08 |
 | [S2-11](issues/phase-02/S2-11-ci-web-e2e-dast.md) #45 | CI: web checks, Playwright, Trivy, ZAP | critical | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory | NEW-5, NFR-10 |
 | [S2-13](issues/phase-02/S2-13-invitations-user-admin.md) ⚠ #110 | Invitations and user administration (multi-user) | critical | S2-04, S2-05 | NEW-8, FR-01, FR-02 |
-| [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check | critical | S2-02, S2-05, S2-13 | NEW-8, FR-03, FR-04, NFR-03 |
+| [TD-02](issues/phase-02/TD-02-free-text-log-redaction.md) #113 | Log redaction: name=value secrets in free text, and `signature` | high | S2-01 | NFR-03 |
+| [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
@@ -174,7 +174,7 @@ flowchart LR
   CO[Sprint 1 closeout CO-1..CO-9] --> P2[Phase 2 approval]
   P2 --> S201[S2-01 API] --> S202[S2-02 auth schema] --> S203[S2-03 login] --> S204[S2-04 RBAC] --> S205[S2-05 step-up]
   S201 --> S206[S2-06 audit chain]
-  S201 --> S207[S2-07 price relay] --> S208[S2-08 read endpoints] --> S209[S2-09 web] --> S210[S2-10 screens] --> S211[S2-11 CI web/E2E] --> S213[S2-13 invitations] --> S214[S2-14 user keys] --> S212[S2-12 security review]
+  S201 --> S207[S2-07 price relay] --> S208[S2-08 read endpoints] --> S209[S2-09 web] --> S210[S2-10 screens] --> S211[S2-11 CI web/E2E] --> S213[S2-13 invitations] --> TD02[TD-02 redaction] --> S214[S2-14 user keys] --> S212[S2-12 security review]
   S212 --> P3[Phase 3 approval, O15, O16, O2]
   P3 --> TD01[TD-01] --> S301[S3-01 strategy base] --> S302[S3-02 fills] --> S303[S3-03 costs] --> S304[S3-04 runner] --> S305[S3-05 walk-forward] --> G12{G1, G2}
   G12 --> P4[Phase 4 approval, ADRs, O1, O4, O10, O12]
