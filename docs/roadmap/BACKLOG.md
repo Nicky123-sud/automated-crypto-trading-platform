@@ -2,16 +2,15 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY`.** Claude Code works only on that ticket.
 
-Last updated: 4 Dec 2026 (S2-01 set to IN REVIEW, issue #35). Update this file in the same PR as any state change.
+Last updated: 4 Dec 2026, 01:15 UTC (S2-01 DONE, PR #112; S2-02 READY, issue #36). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
-| **READY** | None. Claude Web marks the next ticket READY after the owner merges the S2-01 PR |
-| **IN REVIEW** | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md): API service skeleton (issue #35). Branch `feat/35-api-skeleton`, draft PR open, waiting for the owner's review and merge (A23) |
-| Next, in order | S2-02 after S2-01 merges (multi-user, ADR-012). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (after the recorder run and O19), CO-1 (owner actions), CO-9 |
-| Owner actions that unblock tickets | Review and merge the S2-01 PR; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
+| **READY** | [S2-02](issues/phase-02/S2-02-auth-schema.md): accounts, auth schema, row-level security and `api_app` role (issue #36). Branch `feat/36-accounts-auth-schema`. Detailed review (security); the owner merges |
+| Next, in order | S2-03 (login) after S2-02 merges; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-5 (recorder evidence, O19), CO-1 (owner actions), CO-9 |
+| Owner actions that unblock tickets | Review and merge the S2-02 PR when it opens (critical: security); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1); decide O19 |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
 
 ## Phase 1: Foundation and financial core (authorised, A19)

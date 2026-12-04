@@ -5,18 +5,44 @@
 | Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
-| READY ticket | None. S2-01 (#35) is IN REVIEW. See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC |
-| In review | S2-01 API skeleton (#35, branch `feat/35-api-skeleton`); PR #26 (S1-09, evidence pending) |
+| READY ticket | S2-02: accounts, auth schema, row-level security (#36). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec) |
+| In review | PR #26 (S1-09, evidence pending); the PR that makes S2-02 READY |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O19; O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | CO-5: recorder run 47004145959; ends at about 01:30 UTC on 4 Dec |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
-| Tests | `feat/35-api-skeleton` (S2-01): 1,258 passed, 2 skipped locally (database tests run in CI); `tradeapi` coverage 100%. `main` at `1aedb5d`: CI green |
+| Tests | `main` at `644b923` (S2-01 merged): CI green on all 9 checks; 88 API tests pass, `tradeapi` coverage 100% |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
 | Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-04 Review of S2-01, S2-02 refined and READY, TD-02 added (issue #36)
+- **Objective:** Review PR #112 (S2-01), merged on the owner's instruction "merge 112" (01:08 UTC); refine S2-02 to the full ticket standard against the code; record the review finding.
+- **Implementation completed:**
+  - PR #112 reviewed before the merge:
+    - CI: 9 of 9 checks green on `827a05a` (VERIFIED). 88 API tests pass locally (VERIFIED).
+    - `errors.py`: no traceback or input echo; request ID on every response; the access log records the route template only.
+    - Compose: binds to 127.0.0.1; non-root UID 10001; pinned image digest; read-only filesystem.
+    - One MEDIUM finding: `name=value` secrets inside free text, and `signature`, are not redacted. Reproduced (VERIFIED); filed as TD-02 (#113), required before S2-14. One LOW: `HTTPException.detail` strings pass through to clients, so later handlers must not put internal data in `detail`.
+  - Squash-merged as `644b923`.
+  - S2-02 refined to the 19-item standard against `main`:
+    - accounts and auth tables;
+    - `account_id` on `capital_ledger`, `risk_events`, `audit_log` and `halt_state`;
+    - `halt_state` reshaped to one row per account plus a platform row;
+    - the halt guard changed from a deny-list to an owner-only allow-list;
+    - forced RLS with a fail-closed setting;
+    - `api_app` (`NOBYPASSRLS`) and an `api_login` role provisioned from the environment;
+    - a meta-test for forgotten tables.
+  - S2-02 set READY; S2-01 set DONE.
+- **Files:** docs/roadmap/issues/phase-02/S2-02-auth-schema.md, docs/roadmap/issues/phase-02/TD-02-free-text-log-redaction.md (new), docs/roadmap/issues/phase-02/S2-14-user-exchange-key-storage.md, docs/roadmap/issues/phase-02/S2-01-api-service-skeleton.md, docs/roadmap/BACKLOG.md, docs/roadmap/issues/README.md, docs/progress-register.md
+- **Tests executed:** the redaction probe (7 cases; 3 leaked); `uv run pytest -q api/tests`: 88 passed; `governance_check.py`.
+- **Results:** As above.
+- **Security findings:** TD-02 (MEDIUM, open). The LOW finding is noted here.
+- **Known limitations:** The S2-02 file list is a hypothesis until Claude Code verifies it.
+- **Outstanding dependencies:** The owner merges this PR so that S2-02 is READY on `main`.
+- **Next recommended task:** S2-02 (Claude Code).
 
 ## 2026-12-04 S2-01 API service skeleton (issue #35)
 - **Objective:** Create the `api/` service that later endpoints build on: typed settings, JSON logging with secret redaction, one error model, and health and readiness endpoints, running in the local stack. There is no user model: per-account work starts at S2-02 (ADR-012).
