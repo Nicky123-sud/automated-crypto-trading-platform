@@ -37,6 +37,26 @@ docker compose -f infra/compose/compose.yaml up -d --wait
 - Services: TimescaleDB (`db`), Redis, Freqtrade 2026.11. All are pinned by digest and bound to 127.0.0.1.
 - Freqtrade starts through `engine/guard/validate_config.py`, which refuses anything but dry-run, and `--dry-run` is also forced on the command line.
 - The halt state is seeded **halted**.
+- The API (`api`, S2-01) is built from `api/Dockerfile` and published on `127.0.0.1:8000`. Its readiness needs the migrations at head, so run `uv run alembic -c db/alembic.ini upgrade head` (section 4) after the first `up`.
+
+### 3.1 API service (S2-01)
+
+```sh
+curl -s http://127.0.0.1:8000/api/v1/health     # {"status":"ok"}: liveness, no dependencies
+curl -s http://127.0.0.1:8000/api/v1/ready      # 200 when database, Redis and migrations are ok; 503 names the failing check
+docker compose -f infra/compose/compose.yaml logs api   # redacted JSON lines
+```
+
+To run it outside Docker against the local stack, set the environment variables. No `.env` file is read:
+
+```sh
+export DATABASE_URL=postgresql+psycopg://trading_owner:<POSTGRES_PASSWORD>@127.0.0.1:5432/trading
+export REDIS_URL=redis://127.0.0.1:6379/0       # publish Redis first; compose keeps it internal
+export API_ENV=local                            # serves the OpenAPI docs at /api/docs; any other value hides them
+uv run uvicorn tradeapi.app:create_app_from_env --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+If a required setting is missing or invalid, the process exits with status 2 and names the setting, never its value. The API tests need no services: `uv run pytest api/tests --cov=tradeapi --cov-fail-under=90`.
 
 ## 4. Database tests and migrations
 
