@@ -9,23 +9,30 @@ docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300
 docker compose -f infra/compose/compose.yaml ps        # every service "healthy"
 ```
 
+On a fresh volume, the API reports `/api/v1/ready` 503 until the migrations have run and its login role exists. Do this once, as described in [RUNBOOK.md](RUNBOOK.md), section 6.1:
+
+```sh
+uv run alembic -c db/alembic.ini upgrade head              # with DATABASE_URL for trading_owner
+uv run python -m db.roles provision-api-login              # needs API_DB_PASSWORD from infra/compose/.env
+```
+
 Freqtrade's entrypoint runs `engine/guard/validate_config.py` first. If it prints a refusal, the configuration tried something forbidden (live mode, force entry, position adjustment, a non-spot market, credentials, or a pair other than BTC/USDT or ETH/USDT). Fix the config. **Never** bypass the guard.
 
 ## Inspect the halt
 
 ```sh
 docker compose -f infra/compose/compose.yaml exec db \
-  psql -U postgres -c "SELECT halted, level, reason, set_by, set_at FROM halt_state;"
+  psql -U trading_owner -d trading -c "SELECT account_id, halted, level, reason, set_by, set_at FROM halt_state;"
 ```
 
-The migration seeds the halt as **halted**. That is the intended starting state.
+Since S2-02 there is one row per account plus the platform row (`account_id` empty). Every row is seeded **halted**, which is the intended starting state. The owner role is a superuser locally, so it sees every row despite row-level security.
 
 ## Clear the halt (local development only)
-Locally, only the database superuser (the owner) can clear the halt. `trading_app` is blocked by the `halt_state_guard` trigger. Phase 4 replaces this with the Owner-only API, which needs an incident report.
+Locally, only the role that owns `halt_state` (`trading_owner`) can clear a halt. The `halt_state_guard` trigger refuses every other role, including `trading_app`, `api_app` and `api_login`. Phase 4 replaces this with the Owner-only API, which needs an incident report.
 
 ```sh
-docker compose -f infra/compose/compose.yaml exec db psql -U postgres -c \
-  "UPDATE halt_state SET halted = FALSE, level = NULL, reason = 'local dev clear', set_by = 'owner (local)', set_at = now();"
+docker compose -f infra/compose/compose.yaml exec db psql -U trading_owner -d trading -c \
+  "UPDATE halt_state SET halted = FALSE, level = NULL, reason = 'local dev clear', set_by = 'owner (local)', set_at = now() WHERE account_id IS NULL;"
 ```
 
 ## Stop and reset

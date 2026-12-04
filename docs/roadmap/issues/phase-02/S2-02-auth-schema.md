@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-02 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (refined to the full ticket standard on 4 Dec 2026, after S2-01 merged; A26, A27) |
+| State | **IN REVIEW** (4 Dec 2026; draft PR from `feat/36-accounts-auth-schema`). It was READY on 4 Dec 2026, refined after S2-01 merged (A26, A27) |
 | GitHub | #36 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:feature`, `type:security`, `area:backend` |
 | Depends on | S2-01 (PR #112, merged). No new library: Alembic, SQLAlchemy and psycopg are already pinned |

@@ -1,0 +1,513 @@
+"""Tenant isolation, grants and the halt guard against a real TimescaleDB (S2-02, ADR-012).
+
+Isolation is tested with a throwaway probe role that has every privilege but cannot bypass RLS, so
+a pass proves the policies themselves, not missing grants. The real roles (trading_app, api_app,
+api_login) are then tested for their grants and the halt guard.
+
+Every test runs inside a transaction that is rolled back (roles created inside it vanish too),
+except the api_login login test, which must commit and cleans up after itself.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import uuid
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Connection, create_engine, make_url, text
+from sqlalchemy.exc import DBAPIError
+
+from db import roles
+
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+URL = os.environ.get("DATABASE_URL")
+if not URL:
+    if os.environ.get("REQUIRE_DB") == "1":
+        raise RuntimeError("REQUIRE_DB=1 but DATABASE_URL is not set")
+    pytest.skip("DATABASE_URL not set; database tests run in CI", allow_module_level=True)
+
+RLS_ERROR = "row-level security policy"
+GUARD_ERROR = "only the owner role may clear the halt"
+CLEAR_ACCOUNT_HALT = "UPDATE halt_state SET halted = FALSE WHERE account_id = :a"
+CLEAR_PLATFORM_HALT = "UPDATE halt_state SET halted = FALSE WHERE account_id IS NULL"
+DENIED = "permission denied"
+
+# Every table that holds per-account rows, with an insert for account :a and a harmless update.
+PER_ACCOUNT = {
+    "capital_ledger": (
+        "INSERT INTO capital_ledger (account_id, entry_type, amount, currency)"
+        " VALUES (:a, 'deposit', 1, 'USDT')",
+        "currency = currency",
+    ),
+    "risk_events": (
+        "INSERT INTO risk_events (account_id, event_type, severity) VALUES (:a, 'probe', 'info')",
+        "severity = severity",
+    ),
+    "audit_log": (
+        "INSERT INTO audit_log (account_id, actor, action) VALUES (:a, 'probe', 'probe')",
+        "action = action",
+    ),
+    "halt_state": (
+        "INSERT INTO halt_state (account_id, halted, set_by) VALUES (:a, TRUE, 'probe')",
+        "reason = reason",
+    ),
+    "account_memberships": (
+        "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
+        "role = role",
+    ),
+}
+EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions"}
+
+
+def on(table: str, template: str) -> str:
+    """Fill ``{table}`` and ``{assignment}`` from the fixed PER_ACCOUNT allow-list only."""
+    if table not in PER_ACCOUNT:
+        raise ValueError(table)
+    return template.replace("{table}", table).replace("{assignment}", PER_ACCOUNT[table][1])
+
+
+@dataclass(frozen=True)
+class World:
+    a: str
+    b: str
+    user_a: str
+    user_b: str
+    probe: str
+
+
+@pytest.fixture
+def conn() -> Iterator[Connection]:
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        yield connection
+        transaction.rollback()
+    engine.dispose()
+
+
+def scalar(conn: Connection, sql: str, **params: object) -> object:
+    return conn.execute(text(sql), params).scalar_one()
+
+
+def account(conn: Connection, name: str) -> str:
+    return str(scalar(conn, "INSERT INTO accounts (display_name) VALUES (:n) RETURNING id", n=name))
+
+
+def user(conn: Connection) -> str:
+    email = f"{uuid.uuid4().hex}@example.invalid"
+    return str(
+        scalar(
+            conn,
+            "INSERT INTO users (email, password_hash) VALUES (:e, 'not-a-real-hash') RETURNING id",
+            e=email,
+        )
+    )
+
+
+def settings(conn: Connection, **values: str) -> None:
+    """Set app.* for the rest of the transaction; omitted names are cleared."""
+    for name in ("account_id", "user_id", "scope"):
+        conn.execute(
+            text("SELECT set_config(:k, :v, true)"),
+            {"k": f"app.{name}", "v": values.get(name, "")},
+        )
+
+
+def act_as(conn: Connection, role: str, **values: str) -> None:
+    conn.execute(text("RESET ROLE"))
+    settings(conn, **values)
+    conn.execute(text(f'SET LOCAL ROLE "{role}"'))
+
+
+def raises(conn: Connection, match: str, sql: str, **params: object) -> None:
+    savepoint = conn.begin_nested()
+    with pytest.raises(DBAPIError, match=match):
+        conn.execute(text(sql), params)
+    savepoint.rollback()
+
+
+@pytest.fixture
+def world(conn: Connection) -> World:
+    """Two accounts with one row each in every per-account table, and a probe role."""
+    a, b = account(conn, "probe-a"), account(conn, "probe-b")
+    user_a, user_b = user(conn), user(conn)
+    for table, (insert, _) in PER_ACCOUNT.items():
+        if table == "halt_state":
+            continue  # the accounts trigger already created one halted row each
+        conn.execute(text(insert), {"a": a, "u": user_a})
+        conn.execute(text(insert), {"a": b, "u": user_b})
+    probe = f"rls_probe_{uuid.uuid4().hex[:12]}"
+    conn.execute(text(f'CREATE ROLE "{probe}" NOLOGIN NOBYPASSRLS'))
+    conn.execute(text(f'GRANT USAGE ON SCHEMA public TO "{probe}"'))
+    conn.execute(text(f'GRANT ALL ON ALL TABLES IN SCHEMA public TO "{probe}"'))
+    return World(a, b, user_a, user_b, probe)
+
+
+# Cross-account isolation, per table --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("table", sorted(PER_ACCOUNT))
+def test_sees_only_its_own_account(conn: Connection, world: World, table: str) -> None:
+    act_as(conn, world.probe, account_id=world.a)
+    seen = {
+        str(r) for r in conn.execute(text(on(table, "SELECT account_id FROM {table}"))).scalars()
+    }
+    assert seen == {world.a}
+
+
+@pytest.mark.parametrize("table", sorted(PER_ACCOUNT))
+def test_cannot_insert_for_another_account(conn: Connection, world: World, table: str) -> None:
+    act_as(conn, world.probe, account_id=world.a)
+    insert, _ = PER_ACCOUNT[table]
+    other_user = user_for_insert(conn, world)
+    raises(conn, RLS_ERROR, insert, a=world.b, u=other_user)
+
+
+def user_for_insert(conn: Connection, world: World) -> str:
+    """A user with no membership in account B yet (account_memberships is keyed on the pair)."""
+    conn.execute(text("RESET ROLE"))
+    fresh = user(conn)
+    conn.execute(text(f'SET LOCAL ROLE "{world.probe}"'))
+    return fresh
+
+
+@pytest.mark.parametrize("table", sorted(PER_ACCOUNT))
+def test_cannot_update_or_delete_another_account(
+    conn: Connection, world: World, table: str
+) -> None:
+    act_as(conn, world.probe, account_id=world.a)
+    update = on(table, "UPDATE {table} SET {assignment} WHERE account_id = :b")
+    updated = conn.execute(text(update), {"b": world.b})
+    assert updated.rowcount == 0
+    if table != "halt_state":  # halt rows are never deleted; covered by the grant tests
+        delete = on(table, "DELETE FROM {table} WHERE account_id = :b")
+        deleted = conn.execute(text(delete), {"b": world.b})
+        assert deleted.rowcount == 0
+    conn.execute(text("RESET ROLE"))
+    count = on(table, "SELECT count(*) FROM {table} WHERE account_id = :b")
+    assert scalar(conn, count, b=world.b) == 1
+
+
+@pytest.mark.parametrize("table", sorted(PER_ACCOUNT))
+def test_cannot_move_a_row_to_another_account(conn: Connection, world: World, table: str) -> None:
+    act_as(conn, world.probe, account_id=world.a)
+    move = on(table, "UPDATE {table} SET account_id = :b WHERE account_id = :a")
+    raises(conn, RLS_ERROR, move, a=world.a, b=world.b)
+
+
+@pytest.mark.parametrize("table", sorted(PER_ACCOUNT))
+def test_without_account_setting_nothing_is_visible_or_writable(
+    conn: Connection, world: World, table: str
+) -> None:
+    act_as(conn, world.probe)
+    assert scalar(conn, on(table, "SELECT count(*) FROM {table}")) == 0
+    insert, _ = PER_ACCOUNT[table]
+    raises(conn, RLS_ERROR, insert, a=world.a, u=user_for_insert(conn, world))
+
+
+# Platform rows ---------------------------------------------------------------------------------
+
+
+def test_platform_rows_need_platform_scope(conn: Connection, world: World) -> None:
+    conn.execute(text("INSERT INTO audit_log (actor, action) VALUES ('probe', 'platform event')"))
+    act_as(conn, world.probe, account_id=world.a)
+    assert scalar(conn, "SELECT count(*) FROM halt_state WHERE account_id IS NULL") == 0
+    assert scalar(conn, "SELECT count(*) FROM audit_log WHERE account_id IS NULL") == 0
+    raises(conn, RLS_ERROR, "INSERT INTO audit_log (actor, action) VALUES ('probe', 'x')")
+    to_platform = "UPDATE halt_state SET account_id = NULL WHERE account_id = :a"
+    raises(conn, RLS_ERROR, to_platform, a=world.a)
+
+
+def test_platform_scope_sees_platform_rows_only(conn: Connection, world: World) -> None:
+    act_as(conn, world.probe, scope="platform")
+    rows = conn.execute(text("SELECT account_id, halted FROM halt_state")).all()
+    assert rows == [(None, True)]
+    assert scalar(conn, "SELECT count(*) FROM capital_ledger") == 0
+    conn.execute(text("INSERT INTO audit_log (actor, action) VALUES ('probe', 'platform event')"))
+    assert {r for r in conn.execute(text("SELECT account_id FROM audit_log")).scalars()} == {None}
+    raises(conn, RLS_ERROR, PER_ACCOUNT["audit_log"][0], a=world.a)
+
+
+def test_account_and_platform_scope_together(conn: Connection, world: World) -> None:
+    act_as(conn, world.probe, account_id=world.a, scope="platform")
+    seen = {r for r in conn.execute(text("SELECT account_id FROM halt_state")).scalars()}
+    assert {None if r is None else str(r) for r in seen} == {None, world.a}
+
+
+@pytest.mark.parametrize("value", ["Platform", "platform ", "true", "1"])
+def test_only_the_exact_platform_value_counts(conn: Connection, world: World, value: str) -> None:
+    act_as(conn, world.probe, scope=value)
+    assert scalar(conn, "SELECT count(*) FROM halt_state") == 0
+
+
+def test_malformed_account_setting_fails_closed(conn: Connection, world: World) -> None:
+    act_as(conn, world.probe, account_id="not-a-uuid")
+    raises(conn, "invalid input syntax for type uuid", "SELECT count(*) FROM capital_ledger")
+
+
+# User-scoped tables (owner decision, 4 Dec 2026) -------------------------------------------------
+
+
+def test_user_sees_own_memberships_across_accounts(conn: Connection, world: World) -> None:
+    conn.execute(
+        text(
+            "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:b, :u, 'viewer')"
+        ),
+        {"b": world.b, "u": world.user_a},
+    )
+    act_as(conn, world.probe, user_id=world.user_a)
+    rows = conn.execute(text("SELECT account_id, user_id FROM account_memberships")).all()
+    assert {(str(a), str(u)) for a, u in rows} == {(world.a, world.user_a), (world.b, world.user_a)}
+    # The user scope reads only: writes still need the account.
+    raises(conn, RLS_ERROR, PER_ACCOUNT["account_memberships"][0], a=world.b, u=world.user_b)
+
+
+def test_sessions_are_visible_only_to_their_user(conn: Connection, world: World) -> None:
+    insert = (
+        "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
+        " VALUES (:h, :u, 'account', now() + interval '1 hour')"
+    )
+    conn.execute(text(insert), {"h": secrets.token_hex(16), "u": world.user_a})
+    conn.execute(text(insert), {"h": secrets.token_hex(16), "u": world.user_b})
+    act_as(conn, world.probe, user_id=world.user_a)
+    assert [str(u) for u in conn.execute(text("SELECT user_id FROM sessions")).scalars()] == [
+        world.user_a
+    ]
+    raises(conn, RLS_ERROR, insert, h=secrets.token_hex(16), u=world.user_b)
+    updated = conn.execute(
+        text("UPDATE sessions SET revoked_at = now() WHERE user_id = :u"), {"u": world.user_b}
+    )
+    assert updated.rowcount == 0
+    act_as(conn, world.probe, account_id=world.a)
+    assert scalar(conn, "SELECT count(*) FROM sessions") == 0
+    raises(conn, RLS_ERROR, insert, h=secrets.token_hex(16), u=world.user_a)
+
+
+# Meta-test: a future table with an account column must have forced RLS ---------------------------
+
+
+def test_every_account_table_has_forced_rls_and_a_policy(conn: Connection) -> None:
+    rows = conn.execute(
+        text(
+            """
+            SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
+                   (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid)
+            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+              AND EXISTS (
+                  SELECT 1 FROM pg_attribute a
+                  WHERE a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+                    AND (a.attname = 'account_id' OR a.attname LIKE '%\\_account\\_id')
+              )
+            """
+        )
+    ).all()
+    problems = [name for name, rls, forced, policies in rows if not (rls and forced and policies)]
+    assert problems == [], f"account tables without forced RLS and a policy: {problems}"
+    assert {name for name, *_ in rows} == EXPECTED_RLS_TABLES
+
+
+def test_application_roles_cannot_bypass_rls_or_own_tables(conn: Connection) -> None:
+    rows = conn.execute(
+        text(
+            "SELECT rolname, rolsuper, rolbypassrls, rolcanlogin FROM pg_roles"
+            " WHERE rolname IN ('trading_app', 'api_app') ORDER BY 1"
+        )
+    ).all()
+    assert rows == [("api_app", False, False, False), ("trading_app", False, False, False)]
+    owned = scalar(
+        conn,
+        "SELECT count(*) FROM pg_class WHERE relowner IN"
+        " (SELECT oid FROM pg_roles WHERE rolname IN ('trading_app', 'api_app'))",
+    )
+    assert owned == 0
+
+
+# Grants ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "DELETE FROM users",
+        "DELETE FROM accounts",
+        "INSERT INTO accounts (display_name) VALUES ('x')",
+        "UPDATE accounts SET status = 'disabled'",
+        "UPDATE audit_log SET action = 'rewritten'",
+        "DELETE FROM audit_log",
+        "SELECT count(*) FROM capital_ledger",
+        "INSERT INTO capital_ledger (account_id, entry_type, amount, currency)"
+        " VALUES (gen_random_uuid(), 'deposit', 1, 'USDT')",
+        "SELECT count(*) FROM risk_events",
+        "UPDATE halt_state SET halted = FALSE",
+        "DELETE FROM halt_state",
+        "DELETE FROM sessions",
+        "DELETE FROM account_memberships",
+        "INSERT INTO candles (exchange, symbol, timeframe, open_time,"
+        " open, high, low, close, volume) VALUES ('x', 'BTC/USDT', '1m', now(), 1, 1, 1, 1, 0)",
+    ],
+)
+def test_api_app_is_denied(conn: Connection, world: World, statement: str) -> None:
+    act_as(conn, "api_app", account_id=world.a, scope="platform")
+    raises(conn, DENIED, statement)
+
+
+def test_api_app_allowed_reads_and_writes(conn: Connection, world: World) -> None:
+    act_as(conn, "api_app", account_id=world.a)
+    assert scalar(conn, "SELECT count(*) FROM accounts") >= 2  # type: ignore[operator]
+    assert scalar(conn, "SELECT count(*) FROM alembic_version") == 1
+    assert scalar(conn, "SELECT count(*) FROM candles") == 0
+    conn.execute(text(PER_ACCOUNT["audit_log"][0]), {"a": world.a})
+    seen = {str(r) for r in conn.execute(text("SELECT account_id FROM audit_log")).scalars()}
+    assert seen == {world.a}
+    conn.execute(
+        text("INSERT INTO login_attempts (email_hash, ip_hash, success) VALUES ('h1', 'h2', false)")
+    )
+    conn.execute(text("UPDATE users SET disabled_at = now() WHERE id = :u"), {"u": world.user_a})
+
+
+def test_trading_app_is_scoped_by_rls(conn: Connection, world: World) -> None:
+    act_as(conn, "trading_app", account_id=world.a)
+    seen = {str(r) for r in conn.execute(text("SELECT account_id FROM capital_ledger")).scalars()}
+    assert seen == {world.a}
+    raises(conn, RLS_ERROR, PER_ACCOUNT["capital_ledger"][0], a=world.b)
+    raises(conn, DENIED, "SELECT count(*) FROM users")
+
+
+# Halt guard: an allow-list (only the table owner clears a halt) ---------------------------------
+
+
+def test_trading_app_cannot_clear_any_halt(conn: Connection, world: World) -> None:
+    act_as(conn, "trading_app", account_id=world.a, scope="platform")
+    conn.execute(text("UPDATE halt_state SET reason = 'engine re-asserted halt'"))
+    raises(conn, GUARD_ERROR, CLEAR_ACCOUNT_HALT, a=world.a)
+    raises(conn, GUARD_ERROR, CLEAR_PLATFORM_HALT)
+
+
+@pytest.mark.parametrize("role", ["api_app", "api_login"])
+def test_api_roles_cannot_clear_a_halt_even_if_granted_update(
+    conn: Connection, world: World, role: str
+) -> None:
+    if role == "api_login":
+        provision_in_transaction(conn)
+    act_as(conn, role, account_id=world.a, scope="platform")
+    raises(conn, DENIED, "UPDATE halt_state SET halted = FALSE")
+    conn.execute(text("RESET ROLE"))
+    conn.execute(text("GRANT UPDATE ON halt_state TO api_app"))  # rolled back with the test
+    act_as(conn, role, account_id=world.a, scope="platform")
+    raises(conn, GUARD_ERROR, CLEAR_ACCOUNT_HALT, a=world.a)
+    raises(conn, GUARD_ERROR, CLEAR_PLATFORM_HALT)
+
+
+def test_a_non_owner_probe_with_every_privilege_cannot_clear_a_halt(
+    conn: Connection, world: World
+) -> None:
+    act_as(conn, world.probe, account_id=world.a)
+    raises(conn, GUARD_ERROR, CLEAR_ACCOUNT_HALT, a=world.a)
+
+
+def test_table_owner_can_clear_a_halt(conn: Connection, world: World) -> None:
+    conn.execute(text("UPDATE halt_state SET halted = FALSE WHERE account_id = :a"), {"a": world.a})
+    assert scalar(conn, "SELECT halted FROM halt_state WHERE account_id = :a", a=world.a) is False
+
+
+# New-account halt trigger ----------------------------------------------------------------------
+
+
+def test_a_new_account_starts_halted(conn: Connection) -> None:
+    new = account(conn, "probe-new")
+    row = conn.execute(
+        text("SELECT halted, level FROM halt_state WHERE account_id = :a"), {"a": new}
+    ).one()
+    assert tuple(row) == (True, "L2")
+
+
+def test_trigger_works_for_a_non_owner_and_restores_the_callers_setting(
+    conn: Connection, world: World
+) -> None:
+    act_as(conn, world.probe, account_id=world.a)
+    new = str(scalar(conn, "INSERT INTO accounts (display_name) VALUES ('probe-c') RETURNING id"))
+    assert scalar(conn, "SELECT current_setting('app.account_id', true)") == world.a
+    conn.execute(text("RESET ROLE"))
+    assert scalar(conn, "SELECT halted FROM halt_state WHERE account_id = :a", a=new) is True
+
+
+def test_one_halt_row_per_account_and_one_platform_row(conn: Connection, world: World) -> None:
+    raises(conn, "duplicate key", PER_ACCOUNT["halt_state"][0], a=world.a)
+    raises(conn, "duplicate key", "INSERT INTO halt_state (halted, set_by) VALUES (TRUE, 'x')")
+
+
+def test_one_account_owner_per_account(conn: Connection, world: World) -> None:
+    owner_sql = (
+        "INSERT INTO account_memberships (account_id, user_id, role)"
+        " VALUES (:a, :u, 'account_owner')"
+    )
+    conn.execute(text(owner_sql), {"a": world.a, "u": user(conn)})
+    raises(conn, "duplicate key", owner_sql, a=world.a, u=user(conn))
+
+
+def test_emails_are_stored_lower_case(conn: Connection) -> None:
+    raises(
+        conn,
+        "check constraint",
+        "INSERT INTO users (email, password_hash) VALUES ('Mixed@example.invalid', 'h')",
+    )
+
+
+# api_login: the login role the API uses -----------------------------------------------------------
+
+
+def provision_in_transaction(conn: Connection) -> None:
+    driver = conn.connection.driver_connection
+    assert isinstance(driver, psycopg.Connection)
+    with driver.cursor() as cur:
+        roles.provision_api_login(cur, "probe-" + secrets.token_urlsafe(24))
+
+
+def test_api_login_role_attributes(conn: Connection) -> None:
+    provision_in_transaction(conn)
+    row = conn.execute(
+        text(
+            "SELECT rolcanlogin, rolbypassrls, rolsuper, rolinherit,"
+            " pg_has_role(oid, 'api_app', 'MEMBER')"
+            " FROM pg_roles WHERE rolname = 'api_login'"
+        )
+    ).one()
+    assert tuple(row) == (True, False, False, True, True)
+
+
+def test_api_login_can_log_in_and_survives_a_migration_round_trip() -> None:
+    """Commits: provisions api_login through the CLI, logs in with the password, then cleans up."""
+    assert URL is not None
+    password = "probe-" + secrets.token_urlsafe(24)
+    env = {"DATABASE_URL": URL, "API_DB_PASSWORD": password}
+    login_url = make_url(URL).set(username="api_login", password=password, drivername="postgresql")
+    dsn = login_url.render_as_string(hide_password=False)
+    owner = create_engine(URL)
+    try:
+        assert roles.main(["provision-api-login"], env) == 0
+        assert roles.main(["provision-api-login"], env) == 0  # idempotent
+        with psycopg.connect(dsn) as login, login.cursor() as cur:
+            cur.execute("SELECT current_user, count(*) FROM halt_state")
+            assert cur.fetchone() == ("api_login", 0)  # no account setting, nothing visible
+            cur.execute("SELECT count(*) FROM alembic_version")  # what /ready reads
+            assert cur.fetchone() == (1,)
+        # A downgrade drops api_app even while api_login is a member; re-provisioning restores it.
+        command.downgrade(Config(str(ALEMBIC_INI)), "0001")
+        command.upgrade(Config(str(ALEMBIC_INI)), "head")
+        assert roles.main(["provision-api-login"], env) == 0
+        with psycopg.connect(dsn) as login, login.cursor() as cur:
+            cur.execute("SELECT count(*) FROM alembic_version")
+            assert cur.fetchone() == (1,)
+    finally:
+        with owner.begin() as c:
+            c.execute(text("DROP ROLE IF EXISTS api_login"))
+        owner.dispose()
