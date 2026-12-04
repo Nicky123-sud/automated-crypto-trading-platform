@@ -1,0 +1,40 @@
+# API service image (S2-01). Build from the repository root:
+#   docker build -f api/Dockerfile -t tradeplat-api:local .
+# Multi-stage: dependencies are installed from uv.lock in the build stage; the runtime stage holds
+# only the virtual environment and the migration scripts (read by the readiness check), and runs as
+# a non-root user. No secrets are baked in: every setting comes from the environment at run time.
+
+ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+
+FROM ${PYTHON_IMAGE} AS build
+ENV UV_VERSION=0.11.32 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN pip install --no-cache-dir "uv==${UV_VERSION}"
+WORKDIR /src
+# The whole workspace definition is needed for `uv sync --locked` to verify the lock file.
+COPY pyproject.toml uv.lock ./
+COPY libs/tradecore libs/tradecore
+COPY api api
+RUN uv sync --locked --no-dev --package tradeapi --no-editable
+
+FROM ${PYTHON_IMAGE} AS runtime
+RUN groupadd --system --gid 10001 api \
+    && useradd --system --uid 10001 --gid api --no-create-home --shell /usr/sbin/nologin api
+COPY --from=build /opt/venv /opt/venv
+COPY db/migrations /app/db/migrations
+WORKDIR /app
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    API_MIGRATIONS_DIR=/app/db/migrations
+USER 10001:10001
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 \
+    CMD ["python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3)"]
+# 0.0.0.0 inside the container only, so the published port works; compose publishes it on
+# 127.0.0.1. uvicorn's access log is off: the API writes its own redacted access line.
+CMD ["uvicorn", "tradeapi.app:create_app_from_env", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-server-header"]

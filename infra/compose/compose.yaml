@@ -61,5 +61,39 @@ services:
       retries: 18
       start_period: 30s
 
+  api:
+    build:
+      context: ../..
+      dockerfile: api/Dockerfile
+    image: tradeplat-api:local
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      # Local stack only: the API reaches Postgres as the owner role until S2-02 adds a login role
+      # for the application. POSTGRES_PASSWORD must be URL-safe (token_urlsafe output is).
+      DATABASE_URL: postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in infra/compose/.env}@db:5432/trading
+      REDIS_URL: redis://redis:6379/0
+      # "local" serves the OpenAPI docs at /api/docs; any other value hides them.
+      API_ENV: ${API_ENV:-production}
+      API_LOG_LEVEL: ${API_LOG_LEVEL:-INFO}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
 volumes:
   db-data:

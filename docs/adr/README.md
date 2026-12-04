@@ -1,3 +1,26 @@
 # Architecture decision records
 
-All records are **Provisional**. They are my recommendations, and none becomes Approved until you say so. None of them changes an Approved decision: the risk limits (0.5%, 10%, 2%), the single-owner model and the no-live-trading restriction are inputs to every record, not outputs. Each record uses the same six parts: status, context, decision, rationale, alternatives considered and consequences.
+All records are **Provisional**. They are my recommendations, and none becomes Approved until you say so. None of them changes an Approved decision: the risk limits (0.5%, 10%, 2%), the user model (A27: multiple users, non-custodial) and the no-live-trading restriction are inputs to every record, not outputs. Each record uses the same six parts: status, context, decision, rationale, alternatives considered and consequences.
+
+## Index
+
+| ADR | Title | Status | Register | Owner approval needed by | Notes |
+|---|---|---|---|---|---|
+| [ADR-001](ADR-001-freqtrade-execution-engine.md) | Freqtrade as the execution engine | Provisional | P3 | Sprint 4 start | Must be read with ADR-009 |
+| [ADR-002](ADR-002-vault-physical-separation.md) | Physical separation of protected profits | Provisional | P4 | Sprint 4 | Split ratio stays Open (O1) |
+| [ADR-003](ADR-003-risk-engine-separate-service.md) | Risk engine as a separate, fail-closed service | Provisional | P5 | Sprint 4 start | |
+| [ADR-004](ADR-004-watchdog-authority.md) | Watchdog authority, per exchange | Provisional | P6 | Sprint 6 | Depends on O2 |
+| [ADR-005](ADR-005-backtest-realism-layer.md) | Execution-realism layer for backtesting | Provisional | P7 | Sprint 3 start | |
+| [ADR-006](ADR-006-grid-dropped-v1.md) | Grid strategy dropped from v1 | Provisional, but the decision itself is **Approved (A14)** | P8, A14 | Done | Grid must not be reintroduced |
+| [ADR-007](ADR-007-staged-kill-switch.md) | Staged kill switch | Provisional | P9 | Sprint 4 start | Exit rule O4 |
+| [ADR-008](ADR-008-cash-default-permission-gate.md) | Cash is the default state (permission gate) | Provisional | P11 | Sprint 4 start | |
+| [ADR-009](ADR-009-freqtrade-entry-paths.md) | Freqtrade entry paths and the risk callback (M18) | Provisional, evidenced | P3 | Sprint 4 start | **Critical pre-live hazard:** the callback fails open, and three entry paths bypass it. Mitigations S4-09; CI trace guards upgrades |
+| [ADR-012](ADR-012-multi-user-non-custodial.md) | Multiple users, each trading their own exchange account (non-custodial) | Direction **Approved (A27)**; details Provisional until merged | A27, O21 | Phase 2 (now) | Supersedes A10's single-user scope |
+| [ADR-010](ADR-010-testnet-stop-orders.md) | Exchange-side stop orders on Binance spot (M19) | Provisional, partly evidenced | P3 | Sprint 4 | Evidence item 2 via CO-4; item 3 needs O18 |
+
+Planned:
+- ADR-011, source of truth and reconciliation (S4-01);
+- the ML stack ADR (S5-01);
+- C6, capped DCA (S3-07).
+
+A new ADR takes the next number, starts as Provisional, and gets a row in this index and in the decision register in the same PR. An ADR is never edited to reverse its decision silently: a change is a new ADR that supersedes the old one.

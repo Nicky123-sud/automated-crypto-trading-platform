@@ -1,0 +1,76 @@
+# Risk engine architecture
+
+Status: math core **Built** (Phase 1); service **Planned** (Phase 4). Decisions: ADR-003 (separate fail-closed service), ADR-007 (staged kill switch), ADR-008 (permission gate), ADR-009 (entry paths). Approved limits: 0.5% / 10% / 2% (A3–A5).
+
+## 1. What exists today (Phase 1)
+
+| Piece | Where | Guarantees |
+|---|---|---|
+| Risk limits | `config/risk.toml` | Quoted decimal strings: `risk_per_trade = "0.005"`, `max_drawdown = "0.10"`, `daily_loss_limit = "0.02"` |
+| Ceiling guard | `tradecore.config.load_risk_config` | Refuses values above the approved ceilings, floats, non-positive values, unknown keys and missing keys. Raising a ceiling needs an ADR and owner approval. |
+| Money | `tradecore.money` | `to_decimal` refuses float, bool, NaN and infinity. Tick, step and minimum notional enforced. Quantities always round **down**. |
+| Sizing | `tradecore.sizing` | size = equity × risk ÷ per-unit loss including fees; capped at what equity can buy; rejects below the exchange minimum. Property-tested: risk at stop ≤ budget. Known answer: 10,000 USDT equity, entry 60,000, stop 58,800 gives 0.04166 BTC and 49.992 USDT at risk. |
+| No-float lint | `tradecore.nofloat` | AST check in pre-commit and CI over `libs/tradecore/src` |
+| Halt state | migration 0001 | Seeded halted; `trading_app` can set but not clear (trigger) |
+| Entry-path guard | `engine/guard` | `force_entry_enable` and `position_adjustment_enable` must be false (ADR-009) |
+
+## 2. Request flow (Phase 4)
+
+```mermaid
+sequenceDiagram
+  participant S as Strategy (signal)
+  participant B as Strategy base (confirm_trade_entry)
+  participant R as Risk service
+  participant F as Freqtrade
+  participant X as Exchange (testnet)
+  S->>B: entry signal + stop
+  B->>B: halt? ML veto? (fail closed)
+  B->>R: ApprovalRequest (1 s timeout)
+  R->>R: halt → gate → stop check → sizing → caps → filters → client ID
+  R-->>B: approve(qty, client_order_id) | refuse(reasons)
+  B-->>F: True / False (any error → False)
+  F->>X: order with client_order_id
+  X-->>F: fill
+  F->>X: stop_loss_limit (exchange-side)
+  Note over R,X: reconciler: start, every 60 s, every fill
+```
+
+## 3. Pipeline order inside the risk service
+
+Each step can only refuse. The first refusal ends the request, and the reason is recorded.
+
+1. **Halt.** Any persistent halt (L2 or L3) or L1 pause refuses.
+2. **Trade-permission gate** (ADR-008), 8 conditions: validated strategy with an approved config; strategy not in its own pause; regime validated; volatility in band; spread and depth; fresh data and healthy exchange; no ML drift; edge ≥ 1.5 × round-trip cost.
+3. **Stop validation.** The stop is present, below entry, and its distance is within the allowed band.
+4. **Sizing** at `risk_per_trade` (≤ 0.5%) of current equity.
+5. **Exposure caps** per pair and in total (values need owner approval; S4-04).
+6. **Exchange filters.**
+7. **Deterministic client order ID**, persisted with the approval.
+
+## 4. Limits and responses (ADR-007)
+
+| Level | Trigger | Response | Clear |
+|---|---|---|---|
+| L1 | Daily loss ≥ 2% of start-of-day equity; data older than 30 s; exchange error burst; gate fails | No new entries; exits and stops continue | Automatic when the condition clears (daily: next reset, O12) |
+| L2 | Emergency stop; watchdog anomaly; engine silent 2 min; unexplained order or balance | Persistent halt; cancel open entry orders; keep stops | Owner with hardware key, plus an incident report |
+| L3 | Equity ≤ floor (C0 × 0.90) or Owner Flatten | Persistent halt plus the exit ladder, then the O4 rule (testnet default A) | Owner only, after an incident report |
+
+**The floor is a trigger, not a guaranteed maximum loss.** A fast market, a gap or an exchange outage can produce a larger loss.
+
+## 5. Fail-closed rules
+- Risk service unreachable, slow (> 1 s), erroring or returning malformed data: the entry is refused (S4-09).
+- Equity unknown (stale marks, exchange unreachable): entries refused, daily limit treated as breached.
+- C0 not configured: everything refused.
+- Profit-split ratio unset (O1): no sweep instruction.
+- ML unavailable or drifted: the entry is vetoed or the gate fails.
+- **Exits are never blocked** by any of the above.
+
+## 6. Independence
+- Separate process and database role (`risk_app`). It holds no trade key.
+- Strategies cannot override the callback (enforced at class creation) and cannot import network or exchange modules (test).
+- ML can only veto a signal before the request. Its score is logged but never read by the decision (S5-07 structural test).
+- The watchdog independently checks that every exchange order has an approval record (S6-06).
+- Residual risk (ADR-003): strategy code shares a process with the trade key. Mitigations: code review, the import guard, and the watchdog check.
+
+## 7. Coverage
+At least 80% on risk code, with a 95% target on financial calculations. `tradecore` is gated at 95% in CI today.
