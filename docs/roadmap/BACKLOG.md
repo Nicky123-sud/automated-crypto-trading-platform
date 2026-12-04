@@ -25,7 +25,7 @@ Last updated: 4 Dec 2026, 01:15 UTC (S2-01 DONE, PR #112; S2-02 READY, issue #36
 | S1-06 Money core and sizing | #7 / #17 | DONE | Runtime limit checks are Phase 4 |
 | S1-07 Metrics | #8 / #18 | DONE | Deflated Sharpe is S3-05 |
 | S1-08 Candles | #9 / #23 | DONE | Unit-test debt: TD-01 |
-| S1-09 Recorder | #10 / #26 | IN REVIEW | 24 h evidence recorded (run 47004145959, five segments, all green); waits for O19 and the owner's merge |
+| S1-09 Recorder | #10 / #26 | DONE | 24 h evidence (run 47004145959, five segments) accepted under O19; PR #26 merged by the owner on 4 Dec 2026 (`07c183c`) |
 | S1-10 Key checker | #11 / #22 | BLOCKED | Closes through CO-3 |
 | S1-11 Spikes | #12 / #25 | BLOCKED | CO-4; CO-8 not authorised |
 | S1-12 Terraform skeleton | #13 / #24 | DONE | Never applied |
@@ -40,7 +40,7 @@ Last updated: 4 Dec 2026, 01:15 UTC (S2-01 DONE, PR #112; S2-02 READY, issue #36
 | [CO-2](../sprint-1/closeout/CO-2-merge-governance-prs.md) | DONE | Owner merged PR #31 and PR #33 on 3 Dec |
 | [CO-3](../sprint-1/closeout/CO-3-keycheck-testnet-run.md) | BLOCKED | The owner at their machine with a testnet key. Becomes READY again when S2-01 is not READY, or on the owner's request |
 | [CO-4](../sprint-1/closeout/CO-4-m19-info-evidence.md) | REFINED | CO-3 |
-| [CO-5](../sprint-1/closeout/CO-5-recorder-evidence.md) | IN REVIEW | Evidence on PR #26; the owner decides O19 and merges |
+| [CO-5](../sprint-1/closeout/CO-5-recorder-evidence.md) | DONE | O19 accepted; PR #26 merged on 4 Dec 2026 |
 | [CO-6](../sprint-1/closeout/CO-6-knowledge-base-merge.md) | DONE | PR #33 merged 3 Dec |
 | [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | BLOCKED | PR #34 merged; the owner confirms the alerts closed |
 | [CO-8](../sprint-1/closeout/CO-8-m19-probe.md) | NOT AUTHORISED | O18 |
