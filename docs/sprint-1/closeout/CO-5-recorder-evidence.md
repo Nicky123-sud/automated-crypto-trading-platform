@@ -6,7 +6,7 @@
 |---|---|
 | ID | CO-5 |
 | Phase / sprint | Phase 1 / Sprint 1 closeout |
-| State | IN REVIEW: run 47004145959 finished on 4 Dec 2026 at 00:47 UTC with all five segments successful; evidence on PR #26. The owner decides O19 |
+| State | **DONE** (4 Dec 2026): run 47004145959 finished at 00:47 UTC with all five segments successful; the owner accepted the format (O19, 01:54 UTC) and merged PR #26 at 02:00 UTC (`07c183c`) |
 | GitHub | Issue #10, PR #26 |
 | Source requirements | FR-05 (L2 order book, ADR-005), NEW-2 (calibration data) |
 | Branch | `feat/10-orderbook-recorder`, the existing PR |
