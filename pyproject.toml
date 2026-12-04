@@ -9,6 +9,7 @@ dependencies = [
     "sqlalchemy>=2.1.9",
     "tradeapi",
     "tradecore",
+    "websockets>=17.4",
 ]
 
 [dependency-groups]
@@ -52,7 +53,7 @@ ignore = ["PLR2004"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/downloader", "engine/keycheck", "engine/tests", "spikes", "db"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/tests", "spikes", "db"]
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"

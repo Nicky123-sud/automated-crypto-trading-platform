@@ -1,0 +1,76 @@
+name: evidence-recorder
+
+# S1-09 evidence: run the public WebSocket recorder unattended for 24 hours as five chained
+# segments of 4 h 50 min (GitHub-hosted jobs stop at 6 h). Each segment records into its own
+# throwaway TimescaleDB and publishes row counts, coverage and every logged reconnect or resync.
+# Runs only when the evidence branch is pushed. No credentials: public market data only.
+on:
+  push:
+    branches: ["evidence/s1-09-recorder"]
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.11.32"
+
+jobs:
+  segment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 320
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        segment: [1, 2, 3, 4, 5]
+    services:
+      db:
+        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - run: uv sync --locked --python 3.12
+      - run: uv run --locked alembic -c db/alembic.ini upgrade head
+      - name: Record for 4 h 50 min
+        shell: bash  # bash -eo pipefail, so a recorder failure is not hidden by tee
+        env:
+          SEGMENT: ${{ matrix.segment }}
+        run: |
+          mkdir -p reports
+          uv run --locked python -m engine.recorder --duration-hours 4.8333 --interval 5 \
+            --report "reports/segment-${SEGMENT}.md" 2>&1 | tee "reports/segment-${SEGMENT}.log"
+      - name: Row counts, coverage and logged reconnects
+        if: always()
+        env:
+          SEGMENT: ${{ matrix.segment }}
+        run: |
+          out="reports/segment-${SEGMENT}.md"
+          uv run --locked python -m engine.recorder.report >> "$out"
+          {
+            echo; echo "## Logged reconnects and resyncs"; echo; echo '```'
+            grep -E "connected to|reconnect|resync" "reports/segment-${SEGMENT}.log" || echo "(none)"
+            echo '```'
+          } >> "$out"
+          cat "$out" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: recorder-segment-${{ matrix.segment }}
+          path: reports/

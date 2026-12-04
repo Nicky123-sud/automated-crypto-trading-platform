@@ -62,7 +62,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | O14 | Machine-user account for Claude Code | Open | Recommended so PRs are not authored as the owner and the owner can review them | Sprint 1 |
 | O17 | Gate G4 (small live to scale-up) | Open | The SDLC document defines G4; the owner's instructions name G1 to G3. Options: keep G4 as the Phase 8 to 9 gate, or fold it into Phase 9 acceptance | Before Phase 8 |
 | O18 | M19 testnet order probe | Open | `spikes/m19/stop_orders.py probe` places and cancels testnet orders. Not authorised; needs a separate explicit owner message (constitution section 10) | Sprint 4 (ADR-010 stays Provisional until then) |
-| O19 | Recorder evidence format | Open | Five chained 4 h 50 min segments with fresh databases and 1 to 2 minute handovers, instead of one 24-hour process. Accept as meeting S1-09 "24 hours unattended", or require a single run on the owner's machine | Sprint 1 closeout (CO-5) |
+| O19 | Recorder evidence format | Decided | Accepted: the owner chose "Accept (O19)" on 4 Dec 2026, 01:54 UTC. Five chained segments (run 47004145959; 24 h 13 min, gaps of 38 to 48 s at four handovers) meet S1-09 "24 hours unattended" | Done (PR #26) |
 | O20 | Issue #29 CodeQL alerts | Decided | Fix-forward: the owner chose the code fix and asked for the merge of PR #34 (3 Dec 2026, 21:56 UTC); merged as `c490963` | Done; the owner confirms the alerts closed (CO-7) |
 | O21 | User model (single owner or multiple users) | Decided (A27) | Many users from Sprint 2, each on their own exchange account (owner, 3 Dec 2026, 22:17 UTC) | Done |
 | O22 | Legal and data protection for other users | Open | Before any user other than the owner trades real money: (a) the legal opinion (S8-01) covers offering the platform to third parties in Kenya, including whether it needs a licence; (b) personal-data obligations for users' data, for example registration with Kenya's Office of the Data Protection Commissioner under the Data Protection Act 2019, a privacy notice and user terms. Testnet and paper use by invited users can start earlier | Before the first other user's live start (Phase 8) |
@@ -76,7 +76,6 @@ Ordered by deadline. A recommendation is Claude's advice, never an approval. Onl
 
 | ID | Decision | Options | Recommendation | If delayed | Deadline | Blocks |
 |---|---|---|---|---|---|---|
-| O19 | Accept segmented recorder evidence | Accept five segments; or require one 24 h run locally | Accept, with the handover gaps listed in the evidence | S1-09 and Phase 1 stay open | Sprint 1 closeout | CO-5, CO-9 |
 | O22 | Legal and data protection for other users | Commission the legal opinion to cover third-party users and data protection, or keep other users on testnet and paper only | Cover both in the S8-01 legal opinion; keep other users off real money until then | Other users cannot go live | Before Phase 8 | Live start for other users |
 | O17 | G4 disposition | Keep G4 as Phase 8 to 9 gate; fold into Phase 9 acceptance | Keep G4 as written in the SDLC document | Documentation inconsistency only | Before Phase 8 | Nothing now |
 | O18 | M19 order probe | Authorise in a separate message; defer to Sprint 4 | Defer to Sprint 4 unless ADR-010 evidence is wanted earlier | ADR-010 stays Provisional | Sprint 4 | S4-11 design confidence |
