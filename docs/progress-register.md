@@ -2,21 +2,40 @@
 
 ## Status (update with every entry)
 
-| Item | State (3 Dec 2026, 22:00 UTC; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
+| Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
-| READY ticket | S2-01: API service skeleton (#35). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec |
-| In review | PR #109 (issues published, Phase 2 approval, S2-01 READY, multi-user ADR-012); PR #26 (S1-09, evidence pending) |
+| READY ticket | None. S2-01 (#35) is IN REVIEW. See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC |
+| In review | S2-01 API skeleton (#35, branch `feat/35-api-skeleton`); PR #26 (S1-09, evidence pending) |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O19; O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | CO-5: recorder run 47004145959; ends at about 01:30 UTC on 4 Dec |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
-| Tests | `main` at `c490963` (PR #34): 1,170 passed, 2 skipped locally on the PR head; CI green on all jobs |
+| Tests | `feat/35-api-skeleton` (S2-01): 1,258 passed, 2 skipped locally (database tests run in CI); `tradeapi` coverage 100%. `main` at `1aedb5d`: CI green |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
 | Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-04 S2-01 API service skeleton (issue #35)
+- **Objective:** Create the `api/` service that later endpoints build on: typed settings, JSON logging with secret redaction, one error model, and health and readiness endpoints, running in the local stack. There is no user model: per-account work starts at S2-02 (ADR-012).
+- **Implementation completed:**
+  - `api/` uv workspace member, package `tradeapi`: `settings.py`, `logging.py`, `errors.py`, `health.py`, `app.py` (see SYSTEM_ARCHITECTURE section 4.1).
+  - `GET /api/v1/health` (no dependencies) and `GET /api/v1/ready` (database, Redis, Alembic head; 2 s per-check timeout; returns only `ok` or `fail` per check).
+  - Error body `{code, message, request_id}` for every error. `X-Request-ID` on every response.
+  - `api/Dockerfile`: multi-stage, digest-pinned base, non-root. Compose `api` on 127.0.0.1:8000, read-only, `cap_drop: ALL`. `.dockerignore` keeps `.env` files and keys out of build contexts.
+  - CI: `quality` runs the `tradeapi` tests with a 90% coverage gate; `security` adds `api` to Bandit; `stack` checks api health, `/ready` 200 → 503 (database stopped) → 200, and that a bearer token never reaches the API log. No required check was added or removed.
+- **Files:** `.dockerignore`, `.github/workflows/ci.yml`, `api/` (Dockerfile, pyproject, 6 modules, 4 test files and conftest), `infra/compose/compose.yaml`, `infra/compose/.env.example` (optional API settings, commented placeholders), `pyproject.toml`, `uv.lock`, docs/architecture/SYSTEM_ARCHITECTURE.md, docs/development/DEVELOPMENT_SETUP.md, docs/tooling-inventory.md, docs/roadmap/BACKLOG.md, docs/roadmap/TRACEABILITY_MATRIX.md, the S2-01 ticket file, this register.
+- **Tests executed (local, Windows 10, VERIFIED):** `uv sync --frozen`; `ruff check .`: all passed; `ruff format --check .`: 220 files formatted; `mypy`: no issues in 49 files; `pytest api/tests --cov=tradeapi --cov-fail-under=90`: 88 passed, coverage 100%; `pytest --cov` (full): 1,258 passed, 2 skipped (database tests need `DATABASE_URL`), 99.09% against the 95% gate; `governance_check.py`: 0 problems on 262 files; Bandit on `libs api .github/scripts`: no issues; pip-audit on the locked export: no known vulnerabilities; pre-commit: gitleaks, ruff, ruff format, mypy and no-float passed.
+- **Results:** Every acceptance criterion has a unit test. The compose and database-stop criteria are evidenced by the CI `stack` job (link in the PR). Docker is not available on this machine (NOT VERIFIED locally).
+- **Security findings:** Found and fixed on this branch: the first CI `stack` run (47234333332) showed that a token placed in a URL path reached the API log through uvicorn's access logger, which `configure_logging` had re-enabled. `uvicorn.access` is now silenced; regression test `test_uvicorn_access_log_with_raw_path_is_never_written`. Settings errors name the variable, never its value. Readiness never returns connection strings or error text. The access log records the route template, not the raw path.
+- **Known limitations:**
+  - Locally, the pre-commit `governance-check` hook could not start: `python3` resolves to the Windows Store alias (exit 9009). This is an environment issue. The script passes when run directly, and CI runs it on Linux.
+  - In the local stack the API connects as `trading_owner` until S2-02 adds the `api_app` login role.
+  - Starlette warns that `httpx` with its TestClient is deprecated in favour of `httpx2`. No dependency was changed; it is a candidate for a later tooling-inventory entry.
+- **Outstanding dependencies:** The owner reviews and merges the PR (A23).
+- **Next recommended task:** S2-02 (auth schema, multi-user), once the owner merges S2-01 and Claude Web marks it READY.
 
 ## 2026-12-03 GOV: multi-user, non-custodial platform (A27, ADR-012; issue #108)
 - **Objective:** Record the owner's choice of "Many users from Sprint 2" (decision card, 22:17 UTC), restated in the project chat: "The system should allow multiusers as other users will use the system in their trading". Rework Phase 2 for it.

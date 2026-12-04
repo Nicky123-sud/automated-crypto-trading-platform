@@ -36,13 +36,13 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Redis | Live prices, pub/sub | official image | Provisional | |
 | Alembic | Migrations | PyPI | Provisional | S1-05 |
 | Terraform | Infrastructure as code (validate only) | hashicorp | Provisional | S1-12; nothing applied |
-| FastAPI | API service (S2-01) | PyPI (fastapi) | Proposed: approved when the owner merges PR #109 (A26) | Version pinned in `uv.lock` at S2-01 |
-| Pydantic v2 + pydantic-settings | Request models and typed settings (S2-01) | PyPI | Proposed: as above | |
-| SQLAlchemy 2 (async) | Database access from the API (S2-01) | PyPI | Proposed: as above | Uses the already-pinned psycopg 3 driver; no asyncpg |
-| redis (redis-py) | Readiness check and live prices (S2-01, S2-07) | PyPI | Proposed: as above | |
-| structlog | JSON logging with redaction (S2-01) | PyPI | Proposed: as above | |
-| uvicorn | ASGI server (S2-01) | PyPI | Proposed: as above | |
-| httpx | Test client for the API (S2-01, dev only) | PyPI | Proposed: as above | |
+| FastAPI | API service (S2-01) | PyPI (fastapi) | Approved (A26; the owner merged PR #109 on 3 Dec 2026) | 0.165.1 in `uv.lock` (Starlette 1.10.0 with it) |
+| Pydantic v2 + pydantic-settings | Request models and typed settings (S2-01) | PyPI | Approved (as above) | pydantic 2.14.4, pydantic-settings 2.16.4. No `.env` file is loaded (`env_file=None`), although `python-dotenv` is installed as a transitive dependency |
+| SQLAlchemy 2 (async) | Database access from the API (S2-01) | PyPI | Approved (as above) | 2.1.9 with the `asyncio` extra; uses the already-pinned psycopg 3.3.9 driver; no asyncpg |
+| redis (redis-py) | Readiness check and live prices (S2-01, S2-07) | PyPI | Approved (as above) | 8.2.0 |
+| structlog | JSON logging with redaction (S2-01) | PyPI | Approved (as above) | 26.1.0 |
+| uvicorn | ASGI server (S2-01) | PyPI | Approved (as above) | 0.55.0 |
+| httpx | Test client for the API (S2-01, dev only) | PyPI | Approved (as above) | 0.29.0, dev group only |
 
 ## Quality
 

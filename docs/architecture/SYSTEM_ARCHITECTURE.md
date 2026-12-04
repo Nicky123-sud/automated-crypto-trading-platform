@@ -69,7 +69,23 @@ flowchart TB
 | ML | `ml/` | Features, labels, registry, filter, drift, regime | Planned (Phase 5); see [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) |
 | Watchdog | `watchdog/` | Independent detection and halt | Planned (Phase 6) |
 
-## 4. Backend (API) architecture (planned, Phase 2)
+## 4. Backend (API) architecture (Phase 2; skeleton built in S2-01)
+
+### 4.1 Built (S2-01): `api/`, package `tradeapi`
+
+A uv workspace member (`api/pyproject.toml`). It has no user model yet: accounts, memberships and row-level security start at S2-02 (ADR-012).
+
+| Module | Responsibility |
+|---|---|
+| `settings.py` | `Settings` (pydantic-settings), read from the environment only, never a `.env` file. Required: `DATABASE_URL` (`postgresql+psycopg://` only) and `REDIS_URL`, both held as `SecretStr`. Optional: `API_ENV` (`local`, `test` or `production`; the default `production` hides the OpenAPI docs), `API_LOG_LEVEL`, `API_MIGRATIONS_DIR` and `API_READINESS_TIMEOUT_SECONDS` (at most 2). A missing or invalid setting exits with status 2, and the message names the setting, never its value |
+| `logging.py` | structlog JSON lines for structlog and standard-library (uvicorn) records. Redaction runs after exception formatting. It masks any key matching `secret\|token\|password\|key\|authorization\|cookie`, at any depth and in ASGI header lists, and scrubs `Bearer`/`Basic` credentials and URL passwords inside text |
+| `errors.py` | One error body, `{code, message, request_id}`; unhandled errors return `internal_error` with no traceback. `RequestContextMiddleware` is the outermost layer. It accepts a supplied `X-Request-ID` only if it is 1 to 64 characters of `[A-Za-z0-9-]`, otherwise generates one, and sets the header on every response. It writes one access line (`request_id`, `method`, `route` template, `status`, `latency_ms`) |
+| `health.py` | `GET /api/v1/health`: liveness with no dependencies. `GET /api/v1/ready`: database `SELECT 1`, Redis `PING` and Alembic revision equal to the script head, run concurrently with a per-check timeout of at most 2 s. Returns 200 `ready` or 503 `not_ready`, reporting only `ok` or `fail` per check |
+| `app.py` | `create_app(settings, checks=None)` and `create_app_from_env()` for `uvicorn --factory`. The lifespan owns the async engine (psycopg) and the Redis client |
+
+Runtime: `api/Dockerfile` is a multi-stage build on a digest-pinned `python:3.12` slim image, running as non-root uid 10001. The compose service `api` publishes `127.0.0.1:8000` with a read-only root filesystem, all capabilities dropped and `no-new-privileges`. Until S2-02 adds the `api_app` login role, it connects as `trading_owner` in the local stack only.
+
+### 4.2 Planned
 
 - FastAPI app factory, Pydantic v2 contracts, SQLAlchemy Core (async), structlog JSON logs with redaction, and one error model `{code, message, request_id}`.
 - Versioned `/api/v1`. Every route declares a minimum role; an undeclared route stops the app from starting (S2-04).
