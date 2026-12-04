@@ -96,10 +96,17 @@ def configure_logging(level: str = "INFO", stream: TextIO | None = None) -> None
     root.handlers[:] = [handler]
     root.setLevel(level)
     # uvicorn's own handlers would bypass redaction; route its records through the root handler.
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in ("uvicorn", "uvicorn.error"):
         named = logging.getLogger(name)
         named.handlers.clear()
         named.propagate = True
+    # uvicorn's access line carries the raw request path, which may hold caller data (a token in a
+    # URL). The API writes its own access line with the route template instead, so this logger is
+    # silenced whatever uvicorn was told (re-enabling propagation would undo --no-access-log).
+    access = logging.getLogger("uvicorn.access")
+    access.handlers.clear()
+    access.propagate = False
+    access.disabled = True
 
     structlog.configure(
         processors=[

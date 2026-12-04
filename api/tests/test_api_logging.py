@@ -114,6 +114,14 @@ def test_standard_library_records_are_json_and_redacted(logs: LogCapture) -> Non
     assert TOKEN not in logs.text
 
 
+def test_uvicorn_access_log_with_raw_path_is_never_written(logs: LogCapture) -> None:
+    # Regression (CI stack job, PR #112): uvicorn's access line carries the raw path, so a token
+    # placed in a URL reached the log. The API's own access line logs the route template only.
+    logging.getLogger("uvicorn.access").info('"GET /no-such-route/%s HTTP/1.1" 404', TOKEN)
+    assert TOKEN not in logs.text
+    assert logs.text == ""
+
+
 def test_bound_context_is_merged_and_redacted(logs: LogCapture) -> None:
     with structlog.contextvars.bound_contextvars(request_id="req-1", session_token=TOKEN):
         get_logger("t").info("event")

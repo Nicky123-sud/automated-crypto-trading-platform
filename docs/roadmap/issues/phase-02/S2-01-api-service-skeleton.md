@@ -123,4 +123,4 @@ Low. Rollback: revert the PR. No migration is involved.
 | A log line from a request with `Authorization: Bearer ...` contains no token | Unit: `test_authorization_header_never_reaches_the_log`, `test_every_sensitive_key_pattern_is_redacted` (one case per pattern), `test_credentials_inside_text_are_scrubbed`, `test_traceback_is_scrubbed`. CI `stack`: "API logs never contain a bearer token" greps the container log for a random token |
 | An unhandled exception returns `{"code":"internal_error",...}` with a request ID and no traceback | Unit: `test_unhandled_exception_returns_internal_error_without_traceback` |
 
-Local results: 87 API tests passed, `tradeapi` coverage 100% (gate 90%); full suite 1,257 passed, 2 skipped; ruff, mypy strict, Bandit, pip-audit and governance all clean.
+Local results: 88 API tests passed, `tradeapi` coverage 100% (gate 90%); full suite 1,258 passed, 2 skipped; ruff, mypy strict, Bandit, pip-audit and governance all clean.
