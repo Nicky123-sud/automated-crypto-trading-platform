@@ -25,7 +25,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   - PR #116 merged as `84010b4` and PR #117 (A28, S1-09 and CO-5 DONE) merged, both on the owner's message "merge 116 , merge 117" (4 Dec 2026, 20:38 UTC).
   - S2-03 refined to the full standard: #115 resolved with a hash-scoped session policy (no SECURITY DEFINER read path); auth audit through one narrow `record_auth_event` function so the API never sets platform scope before S2-04; grants narrowed; AES-256-GCM TOTP secrets with the user id as associated data; HMAC for email and IP; replay protection; three libraries proposed.
 - **Files:** S2-03 ticket, S2-02 ticket, BACKLOG, tooling inventory, this register.
-- **Tests executed:** `python .github/scripts/governance_check.py` (see the PR). Documentation only.
+- **Tests executed:** `python .github/scripts/governance_check.py` : 0 problem(s). Documentation only.
 - **Security findings:** none new; the MEDIUM finding above is scheduled in S2-03.
 - **Known limitations:** the owner's local login (S2-03 definition of done) needs the owner at their machine.
 - **Outstanding dependencies:** the owner's merge of this PR approves argon2-cffi, pyotp and cryptography.
@@ -293,7 +293,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   - Negative test (a planted broken link is flagged; inline code, anchors and URLs are ignored).
   - The publish script in dry run for Phases 2 and 8 (correct titles, labels and milestones; nothing created).
   - A script check that all 72 specs have the 16 fields and appear in the index.
-  - Full suite, ruff and mypy (see the PR).
+  - Full suite, ruff and mypy : 0 problem(s).
 - **Results:** All pass. The new link check found 12 broken links already on `main` (`docs/sprint-1/README.md`), fixed here.
 - **Security findings:** Before this task, secret scanning, push protection, Dependabot security updates, private vulnerability reporting (which `SECURITY.md` told reporters to use) and CodeQL were all disabled. All are now enabled (owner-approved). No secrets in any new file.
 - **Known limitations:**
