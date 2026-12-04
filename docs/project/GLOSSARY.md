@@ -15,7 +15,7 @@
 | Exposure cap | Limit on total and per-pair position value as a share of equity (FR-24). Values are set in Phase 4. |
 | Fail closed | When a check cannot be done (timeout, error, missing data), the answer is "no new entry". Exits are never blocked. |
 | Gate G1–G4 | Strategy and release gates; see [ACCEPTANCE_CRITERIA.md](ACCEPTANCE_CRITERIA.md). |
-| Halt (persistent) | Singleton `halt_state` row, seeded halted. The application role can set a halt but cannot clear it (migration 0001). Survives restarts and redeploys. |
+| Halt (persistent) | A `halt_state` row, seeded halted: one per account plus one platform row (migration 0002, ADR-012). Application roles can set a halt but only the table owner can clear one. Survives restarts and redeploys. |
 | L1 / L2 / L3 | Kill-switch levels (ADR-007). L1 pauses entries; L2 persistent halt and cancel entries; L3 persistent halt and exit ladder. |
 | Ledger | Append-only `capital_ledger` table. It reconciles to the exchange, which is authoritative. |
 | Platform owner / Platform admin / Account owner / Viewer | Roles under A27 and ADR-012. The platform owner invites users and can halt every account. The platform admin runs operations without seeing any account's money or keys. An account owner manages their own account, with a hardware key for step-up actions. A viewer has read-only access to one account. |
