@@ -177,3 +177,8 @@ def test_unapproved_symbols_are_refused() -> None:
 def test_backoff_is_exponential_and_capped() -> None:
     assert [backoff(n) for n in (1, 2, 3, 4)] == [1.0, 2.0, 4.0, 8.0]
     assert backoff(20) == 60.0
+
+
+def test_bnb_symbol_maps_to_its_pair() -> None:
+    # A30 (ADR-013).
+    assert pair_for("BNBUSDT") == "BNB/USDT"

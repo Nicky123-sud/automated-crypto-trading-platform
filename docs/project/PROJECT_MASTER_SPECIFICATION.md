@@ -9,7 +9,7 @@ Last updated: 3 Dec 2026 (issue #27). Labels: **Approved** (owner said so in wri
 | Item | Position | Status |
 |---|---|---|
 | Purpose | A self-hosted, unattended crypto **spot** trading system used by the owner and invited users, each trading their own exchange account. It caps losses at written limits per account and ring-fences profits. It is not offered to the public and does not promise that capital cannot be lost. | Approved (A1, A27) |
-| Owner | Nickson Onsombi (GitHub `Nicky123-sud`) is project owner, platform owner, system administrator, developer/technical lead, and the only authority for live trading and emergency recovery. He invites and disables users. | Approved (A10, A27) |
+| Owner | The owner (GitHub `Nicky123-sud`) is project owner, platform owner, system administrator, developer/technical lead, and the only authority for live trading and emergency recovery. He invites and disables users. | Approved (A10, A27) |
 | Users and capital | Multi-user, non-custodial, invite-only. Each user connects their own exchange account and key, and trades their own funds. The platform never pools, holds or moves anyone's money; no investors or managed funds. Data, keys, risk limits and halts are separated per account ([ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Real money for users other than the owner also needs O22 | Approved (A27), supersedes A10's single-user scope |
 | Engineering | Claude Code is the implementation engineer. It never holds production credentials or the Owner role. | Approved (CLAUDE.md) |
 | Current authorisation | Sprint 1 (Phase 1) only, one issue and one PR at a time. Each later phase needs the owner's separate written approval. | Approved (A19); the owner merges every PR (A23) |
@@ -19,7 +19,7 @@ Last updated: 3 Dec 2026 (issue #27). Labels: **Approved** (owner said so in wri
 
 **In scope for v1**
 - Spot trading only, on one exchange. Development uses the Binance spot testnet and public data (P1). The final exchange is Open (O2).
-- Pairs: BTC/USDT and ETH/USDT only (A13).
+- Pairs: BTC/USDT, ETH/USDT and BNB/USDT (A13, amended by A30 and ADR-013).
 - Strategies emit signals only. Candidates are EMA/RSI trend, capped DCA (subject to the ADR-009 constraint, see section 8) and range mean-reversion (ADR-006).
 - An independent, fail-closed risk and capital engine (ADR-003) with a trade-permission gate (ADR-008).
 - A staged kill switch with a persistent halt (ADR-007).

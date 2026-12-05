@@ -12,7 +12,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__all__ = ["main", "problems"]
+__all__ = ["APPROVED_PAIRS", "main", "problems"]
+
+# Decisions A13 and A30 (ADR-013). Kept identical to the downloader and recorder lists by a test.
+APPROVED_PAIRS = frozenset({"BTC/USDT", "ETH/USDT", "BNB/USDT"})
 
 _CREDENTIAL_FIELDS = ("key", "secret", "password", "uid", "private_key")
 
@@ -39,7 +42,7 @@ def problems(config: dict[str, Any]) -> list[str]:
     for field in _CREDENTIAL_FIELDS:
         if exchange.get(field):
             found.append(f"exchange.{field} must be empty; no credentials in development")
-    allowed = {"BTC/USDT", "ETH/USDT"}
+    allowed = APPROVED_PAIRS
     pairs = set(exchange.get("pair_whitelist", []))
     if not pairs or not pairs <= allowed:
         found.append(f"pair_whitelist must be a subset of {sorted(allowed)}, got {sorted(pairs)}")
