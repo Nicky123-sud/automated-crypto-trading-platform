@@ -44,6 +44,9 @@ from engine.strategy.risk_client import (
 )
 
 STRATEGIES = Path(__file__).resolve().parent / "strategies"
+# The repository's dry-run config, mounted read-only by compose. Its ccxt_config sends public
+# market requests to data-api.binance.vision: api.binance.com answers HTTP 451 to CI runners.
+DRY_RUN_CONFIG = Path("/freqtrade/config/config.dry-run.json")
 RISK_CEILING = Decimal("0.005")  # the approved risk per trade (A3)
 EQUITY = 1000.0  # dry_run_wallet of the synthetic backtests (no real account)
 FEE = 0.001
@@ -362,6 +365,7 @@ class BacktestTests(unittest.TestCase):
                 "name": "binance",
                 "key": "",
                 "secret": "",
+                "ccxt_config": json.loads(DRY_RUN_CONFIG.read_text())["exchange"]["ccxt_config"],
                 "pair_whitelist": ["BTC/USDT"],
                 "pair_blacklist": [],
             },
