@@ -17,7 +17,7 @@ from engine.recorder.binance_public import (
 
 __all__ = ["APPROVED_PAIRS", "RecorderSession", "pair_for"]
 
-APPROVED_PAIRS = ("BTC/USDT", "ETH/USDT")
+APPROVED_PAIRS = ("BTC/USDT", "ETH/USDT", "BNB/USDT")  # A13, A30 (ADR-013)
 _PAIR_BY_SYMBOL = {p.replace("/", ""): p for p in APPROVED_PAIRS}
 log = logging.getLogger("recorder")
 

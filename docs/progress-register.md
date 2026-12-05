@@ -14,9 +14,19 @@
 | Tests | `feat/36-accounts-auth-schema`: 102 database tests pass against TimescaleDB 2.32.2-pg16 locally; full suite 1,271 passed, 3 skipped without a database. `main` at `1daa74c`: CI green |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
 | Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
-| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: O23 (BNB/USDT); A29 approves Phase 3 research in parallel, gated on O15 and O16 |
+| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel, gated on O15 and O16 |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-05 BNB/USDT added as a third pair (A30, ADR-013)
+- **Objective:** Apply the owner's approval "Add also BNB" (5 Dec 2026, 12:20 UTC), which answers O23.
+- **Implementation completed:** A30 recorded (amends A13); ADR-013 added. The guard now exports `APPROVED_PAIRS` (BTC/USDT, ETH/USDT, BNB/USDT); the downloader and recorder lists and the dry-run Freqtrade whitelist match it. CLAUDE.md, the master specification, the financial safety spec and the system architecture name three pairs.
+- **Files:** engine/guard/validate_config.py, engine/downloader/__main__.py, engine/recorder/session.py, engine/config/config.dry-run.json, engine/tests/test_guard.py, engine/tests/test_recorder.py, docs/adr/ADR-013-bnb-usdt-third-pair.md (new), docs/adr/README.md, docs/decision-register.md, CLAUDE.md, docs/project/PROJECT_MASTER_SPECIFICATION.md, docs/architecture/FINANCIAL_SAFETY_SPEC.md, docs/architecture/SYSTEM_ARCHITECTURE.md, this register.
+- **Tests executed (VERIFIED):** `uv run pytest -q`: 1,289 passed, 3 skipped (no database). New: BNB/USDT accepted; the four pair lists are identical; BNB/USDC, BNB/BTC, BNBUSDT and bnb/usdt refused; BNBUSDT maps to BNB/USDT. `ruff check .` and `ruff format --check .` clean; `mypy`: no issues in 59 files; the guard accepts the repository config; `governance_check.py`: 0 problems.
+- **Security findings:** None. Dry-run stays enforced; no credentials; risk limits unchanged.
+- **Known limitations:** No BNB data has been downloaded or recorded yet. An allowed pair is not a validated pair: BNB/USDT must pass G1/G2 on its own before it is traded.
+- **Outstanding dependencies:** The owner's merge (risk-control-adjacent change: detailed review).
+- **Next recommended task:** S2-03 (#37).
 
 ## 2026-12-05 Project alignment audit (owner's alignment directive, 5 Dec 2026)
 - **Objective:** Audit the repository against the owner's final product (a fully autonomous spot-trading bot), classify every component, and name the continuation point. Documentation only; no code or decision changed.
@@ -26,7 +36,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Results:** The groundwork is real and tested; no trading-lifecycle code exists yet (no strategy, decision, risk service, execution, positions or ML). Direction aligned; sequence puts 12 Phase 2 tickets before any strategy research.
 - **Security findings:** None new.
 - **Known limitations:** The owner's local clone was not inspected (no folder shared with this session); local unpushed work, if any, is not covered.
-- **Outstanding dependencies:** OWNER DECISION REQUIRED: O23. O24 decided on 5 Dec 2026, 12:19 UTC ("Yes, run research in parallel"), recorded as A29; O15 and O16 must be decided before S3-01 can be READY.
+- **Outstanding dependencies:** O23 decided on 5 Dec 2026, 12:20 UTC (A30, add BNB/USDT). O24 decided on 5 Dec 2026, 12:19 UTC ("Yes, run research in parallel"), recorded as A29; O15 and O16 must be decided before S3-01 can be READY.
 - **Next recommended task:** S2-03 (#37), the READY ticket.
 
 ## 2026-12-04 Claude Web: S2-02 review and merge, A28, S2-03 refined and READY (issues #36, #37, #115)

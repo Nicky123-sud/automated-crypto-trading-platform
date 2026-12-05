@@ -19,7 +19,7 @@ Last updated: 3 Dec 2026 (issue #27). Labels: **Approved** (owner said so in wri
 
 **In scope for v1**
 - Spot trading only, on one exchange. Development uses the Binance spot testnet and public data (P1). The final exchange is Open (O2).
-- Pairs: BTC/USDT and ETH/USDT only (A13).
+- Pairs: BTC/USDT, ETH/USDT and BNB/USDT (A13, amended by A30 and ADR-013).
 - Strategies emit signals only. Candidates are EMA/RSI trend, capped DCA (subject to the ADR-009 constraint, see section 8) and range mean-reversion (ADR-006).
 - An independent, fail-closed risk and capital engine (ADR-003) with a trade-permission gate (ADR-008).
 - A staged kill switch with a persistent halt (ADR-007).

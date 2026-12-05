@@ -73,7 +73,7 @@ needs the owner's separate written approval.
 - Never force-push a shared branch, and never delete a branch that holds required unmerged work.
 
 ## Approved constraints
-Spot only; BTC/USDT and ETH/USDT; Python 3.12; multi-user, non-custodial and invite-only (A27); no leverage or futures in v1; Grid excluded from v1;
+Spot only; BTC/USDT, ETH/USDT and BNB/USDT (A30, ADR-013); Python 3.12; multi-user, non-custodial and invite-only (A27); no leverage or futures in v1; Grid excluded from v1;
 owner approval required for live config changes; independent security review required before live.
 
 ## Approved risk limits (do not use the original SDLC document's 1% / 3%)

@@ -4,7 +4,10 @@ from typing import Any
 
 import pytest
 
+from engine.downloader.__main__ import APPROVED_PAIRS as DOWNLOADER_PAIRS
+from engine.guard.validate_config import APPROVED_PAIRS as GUARD_PAIRS
 from engine.guard.validate_config import main, problems
+from engine.recorder.session import APPROVED_PAIRS as RECORDER_PAIRS
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG = REPO_ROOT / "engine" / "config" / "config.dry-run.json"
@@ -87,3 +90,26 @@ def test_position_adjustment_missing_is_refused() -> None:
     config = load()
     del config["position_adjustment_enable"]
     assert any("position_adjustment_enable" in p for p in problems(config))
+
+
+def test_bnb_usdt_is_an_approved_pair() -> None:
+    # A30 (ADR-013): BNB/USDT was added to the approved pairs on 5 Dec 2026.
+    config = load()
+    config["exchange"]["pair_whitelist"] = ["BNB/USDT"]
+    assert problems(config) == []
+
+
+def test_all_pair_allowlists_are_identical() -> None:
+    # One approved set (A13, A30) in four places; a drift in any of them fails here.
+    expected = {"BTC/USDT", "ETH/USDT", "BNB/USDT"}
+    assert set(GUARD_PAIRS) == expected
+    assert set(DOWNLOADER_PAIRS) == expected
+    assert set(RECORDER_PAIRS) == expected
+    assert set(load()["exchange"]["pair_whitelist"]) == expected
+
+
+@pytest.mark.parametrize("pair", ["BNB/USDC", "BNB/BTC", "BNBUSDT", "bnb/usdt"])
+def test_near_miss_bnb_pairs_are_refused(pair: str) -> None:
+    config = load()
+    config["exchange"]["pair_whitelist"] = [pair]
+    assert any("pair_whitelist" in p for p in problems(config))
