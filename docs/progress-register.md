@@ -5,9 +5,9 @@
 | Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
-| READY ticket | Research track (A29): S3-01 (#47) strategy base, branch `feat/47-strategy-base`. Phase 2 track: S2-03 (#37) password and TOTP login, branch `feat/37-login` (CRITICAL: security). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| READY ticket | Research track (A29): none (S3-01 in review). Phase 2 track: S2-03 (#37) password and TOTP login, branch `feat/37-login` (CRITICAL: security). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC) |
-| In review | None |
+| In review | Research track: S3-01 (#47), draft PR from `feat/47-strategy-base` (detailed review: trading engine) |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
@@ -17,6 +17,35 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel, gated on O15 and O16 |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-05 S3-01 Strategy base class: signals only, ADR-009 guards (issue #47, research track)
+- **Objective:** Provide the base every strategy inherits: strategies only emit signals and a stop; sizing and the risk callback are final and fail closed; forbidden overrides and imports are refused (ADR-003, ADR-009).
+- **Implementation completed (the ticket's five increments, in order):**
+  1. `engine/strategy/risk_client.py`: `EntryRequest`, `RiskDecision`, `RiskClient`, `RefuseAllRiskClient` (default outside backtesting), `BacktestRiskClient` (tradecore sizing at the `config/risk.toml` ceiling; approves only up to the sized quantity), `is_approved` (exact `RiskDecision` with `approved is True` only). Decimal only; no Freqtrade or pandas import.
+  2. `engine/strategy/guards.py`: `check_strategy_class` (the ticket's eight callbacks, the base's internal helpers and cached state; the three flags; every class before the base in the MRO, mixins included) and `banned_imports` (AST; the ticket's modules and Freqtrade areas, plus `__import__` and `import_module`; `Trade` allowed only under `TYPE_CHECKING`).
+  3. `engine/strategy/base.py` (`TradeSignalStrategy`): final `custom_stake_amount` (0 on any error), `confirm_trade_entry` (False on any error or non-approved result), `order_filled` (stores the approved stop), `custom_stoploss` (enforces it; -10% backstop). `NoSignalStrategy` moved onto the base. Compose: read-only mounts of `engine/strategy`, `tradecore` and `config/risk.toml`, `PYTHONPATH=/opt:/opt/tradecore`.
+  4. `engine/strategy/container_tests/` (standard-library `unittest` in the pinned image): 28 tests, including real Freqtrade backtests on generated synthetic candles; one new CI `stack` step runs them.
+  5. Docs: ADR-009 (two mitigations Done, with test names), RISK_ENGINE_ARCHITECTURE section 1, SYSTEM_ARCHITECTURE (engine component row), TRACEABILITY (FR-10), BACKLOG (IN REVIEW), the ticket, this register.
+- **Files:** the above, plus `pyproject.toml` (mypy file list; coverage `omit` for the two image-only parts), `.pre-commit-config.yaml` and the CI `quality` no-float step (the two pure modules added), `infra/compose/compose.yaml`, `.github/workflows/ci.yml`.
+- **Tests executed (local, VERIFIED):**
+  - `uv sync --frozen`: checked 81 packages. `ruff check .`: all checks passed. `ruff format --check .`: 243 files already formatted. `mypy`: no issues in 65 source files.
+  - `pytest -q engine/tests --cov=engine.strategy --cov-fail-under=95`: 172 passed; coverage 99.47% (`risk_client.py` 100%, `guards.py` 99%).
+  - `python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py`: exit 0.
+  - Container `unittest` in the pinned Freqtrade 2026.11 image: Ran 28 tests, OK. The main backtest: 11 trades, 8 closed at the approved 2% stop (none at the 10% backstop), worst risk at the stop including fees 0.495% of equity (ceiling 0.5%). No-stop, stop-above-entry, NaN-stop, raising-client and refuse-all backtests: 0 trades.
+  - The dry-run bot started with the migrated `NoSignalStrategy` (strategy resolved, API server up, heartbeat, no errors).
+  - Full suite `pytest --cov`: 1,399 passed, 3 skipped; tradecore coverage 99.09%.
+  - `governance_check.py`: 0 problems. `pre-commit run --all-files`: every hook passed except `governance-check`, which cannot start `python3` on this Windows machine (Microsoft Store alias, exit 9009); the script run directly reports 0 problems.
+- **Results:** every acceptance criterion has a passing test (mapped in the ticket's evidence section). CI evidence: NOT VERIFIED until the PR's run.
+- **Security findings:** none open. Found and fixed during the work, by tests written for them: a mixin listed before the base could have shadowed a final callback; a bare `import_module(...)` call escaped the import guard; a class attribute named like the base's cached client could have pre-empted client selection.
+- **Known limitations:**
+  - In-process guards are compensating controls: code that monkeypatches the class after import, or a deliberately malicious strategy, is not stopped by them. The independent control is the watchdog's approval-record check (S6-06), as ADR-003 states.
+  - `BacktestRiskClient` uses generic 1e-8 precision and no exchange minimum until the realism layer (S3-02) supplies per-symbol rules; the fee assumption is the larger of 0.1% and any configured fee until the cost model (S3-03).
+  - The stake requested is 0.9999 of the approved quantity, so Freqtrade's float round trip never exceeds it; positions are about 0.01% smaller than the ceiling allows.
+  - Freqtrade's backtester sets `stoploss_on_exchange` to False by mutating the strategy's `order_types` in place; harmless (one mode per process), and the container test reads the declared value first.
+  - The ticket's container test command used `/engine/strategy/...`; with the ticket's own `PYTHONPATH=/opt:/opt/tradecore`, the package must be mounted at `/opt/engine/strategy`, so the working command is `-s /opt/engine/strategy/container_tests -t /opt`. The verbatim command fails with "Start directory is not importable" (run and recorded).
+  - External review (O7) is still pending for this code before any real capital.
+- **Outstanding dependencies:** detailed review (trading engine) and the owner's merge.
+- **Next recommended task:** S3-02 (realism layer) in the research track, after this merges and Claude Web marks it READY.
 
 ## 2026-12-05 A31, A32 recorded; S3-01 refined and READY in the research track (issue #47)
 - **Objective:** Record the owner's answers to O15 and O16 (decision cards, 13:48 UTC) and open the A29 research track with its first ticket.

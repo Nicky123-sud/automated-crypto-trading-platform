@@ -41,10 +41,17 @@ services:
       FREQTRADE__API_SERVER__PASSWORD: ${FREQTRADE_API_PASSWORD:?set in .env}
       FREQTRADE__API_SERVER__JWT_SECRET_KEY: ${FREQTRADE_JWT_SECRET:?set in .env}
       FT_CONFIG: /freqtrade/config/config.dry-run.json
+      # S3-01: strategies import engine.strategy (the base) and tradecore (Decimal sizing).
+      PYTHONPATH: /opt:/opt/tradecore
+      TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
     volumes:
       - ../../engine/config:/freqtrade/config:ro
       - ../../engine/guard:/guard:ro
       - ../../engine/user_data/strategies:/freqtrade/user_data/strategies:ro
+      # S3-01, all read-only: the strategy base, tradecore, and the approved risk ceiling.
+      - ../../engine/strategy:/opt/engine/strategy:ro
+      - ../../libs/tradecore/src/tradecore:/opt/tradecore/tradecore:ro
+      - ../../config/risk.toml:/opt/config/risk.toml:ro
     # The guard runs first and the bot only starts if it passes. --dry-run is also forced on
     # the command line, so live mode needs two independent mistakes.
     entrypoint: ["/bin/sh", "-c"]

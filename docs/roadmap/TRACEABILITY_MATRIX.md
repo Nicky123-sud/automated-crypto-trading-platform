@@ -21,7 +21,7 @@ Generated from the specifications on 3 Dec 2026, then checked by hand.
 | FR-07 | Price tiles, candlestick charts, portfolio value, open trades | Must | web/ | S2-08, S2-09, S2-10 | Planned | Planned | Playwright screens with testnet data | Phase exit |
 | FR-08 | Performance view: equity, P&L, win rate, drawdown | Must | web/, libs/tradecore | S2-08, S2-10 | Planned | Planned | S1-07 known-answer tests; dashboard check | Phase exit |
 | FR-09 | Capital view: start capital, trading balance, ring-fenced profits, kill-switch level | Must | web/, risk/ | S2-08, S4-01, S4-12 | Planned | Planned | Reconciliation test: ledger matches the exchange | Phase exit |
-| FR-10 | Built-in Grid, capped DCA, trend strategies | Must | engine/strategies | S3-01, S3-06, S3-07, S3-08 | Planned | Planned | Each strategy passes Gate G1 under ADR-005 costs | G1 |
+| FR-10 | Built-in Grid, capped DCA, trend strategies | Must | engine/strategies | S3-01, S3-06, S3-07, S3-08 | Strategy base: `engine/strategy/` (S3-01); strategies planned (S3-06, S3-08) | `engine/tests/test_strategy_*.py`; `engine/strategy/container_tests/` in the CI `stack` job (S3-01) | Each strategy passes Gate G1 under ADR-005 costs | G1 |
 | FR-11 | Configure strategy pairs, parameters and allocation from the UI | Must | api/, web/ | S3-09 | Planned | Planned | Tests that an unapproved change has no live effect | Phase exit |
 | FR-12 | Regime detector enabling or pausing strategies | Should | risk/, ml/ | S5-09 | Planned | Planned | Backtest report by regime | Phase exit |
 | FR-13 | ML scores each signal; trade only above threshold | Must | ml/ | S5-01, S5-02, S5-03, S5-04, S5-07 | Planned | Planned | Walk-forward comparison report | Phase 5 exit |

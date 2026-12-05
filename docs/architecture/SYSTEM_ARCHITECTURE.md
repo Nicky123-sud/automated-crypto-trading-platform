@@ -63,7 +63,7 @@ flowchart TB
 | API | `api/` | FastAPI: auth, RBAC, audit, market/portfolio/halt endpoints, control | Planned (Phase 2) |
 | Dashboard | `web/` | Next.js, phone-first owner UI | Planned (Phase 2) |
 | Market feed | `engine/marketfeed` | Public tickers into Redis | Planned (S2-07) |
-| Strategy base | `engine/strategy_base.py` | Signals only; fail-closed risk callback | Planned (S3-01, S4-09) |
+| Strategy base | `engine/strategy/` (`base.py`, `risk_client.py`, `guards.py`) | Signals only; final, fail-closed sizing and risk callbacks; every entry carries an enforced stop; forbidden overrides and imports refused. Refuses every entry outside backtesting until the risk-service client (S4-09) | **Built** (S3-01); risk-service client planned (S4-09) |
 | Backtest realism | `backtest/` | Fill rules, cost model, walk-forward | Planned (Phase 3) |
 | Risk service | `risk/` | Approvals, gate, limits, halt, kill switch, reconciler, ledger | Planned (Phase 4); see [RISK_ENGINE_ARCHITECTURE.md](RISK_ENGINE_ARCHITECTURE.md) |
 | ML | `ml/` | Features, labels, registry, filter, drift, regime | Planned (Phase 5); see [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) |

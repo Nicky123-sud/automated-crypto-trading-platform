@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-01 |
 | Phase | 3: Trading research and backtesting (research track, A29) |
-| State | **READY** in the research track (5 Dec 2026), once the PR that carries this refinement is merged. Refined to the full standard against `main` at `c641966` and the Freqtrade 2026.11 source |
+| State | **IN REVIEW** in the research track (5 Dec 2026, draft PR from `feat/47-strategy-base`). Was READY from 5 Dec 2026. Refined to the full standard against `main` at `c641966` and the Freqtrade 2026.11 source |
 | GitHub | #47 (published 3 Dec 2026, A25) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | A29 (research track approved), A31 (O15 decided), A32 (O16 decided: framework public, strategies private). No other ticket. No new dependency |
@@ -133,3 +133,20 @@ Branch `feat/47-strategy-base`. Detailed review (trading engine and risk boundar
 
 ## Risks and rollback
 A Freqtrade upgrade may rename callbacks or change call order; the M18 trace and the container test catch it. A too-strict guard only refuses entries (fails closed). Rollback: revert the PR; `NoSignalStrategy` returns to `IStrategy`.
+
+## Implementation evidence (Claude Code, 5 Dec 2026)
+
+| Acceptance criterion | Test(s) | Local |
+|---|---|---|
+| 1. Each forbidden override or flag fails at import | `engine/tests/test_strategy_guards.py::test_each_forbidden_override_fails_at_class_creation` (16 names), `test_an_override_in_a_mixin_is_caught`, `test_each_forbidden_flag_fails_at_class_creation`; inside the image `ContractTests.test_every_forbidden_override_fails_at_import`, `test_every_forbidden_flag_fails_at_import`, `test_the_forbidden_names_exist_on_the_base` | VERIFIED |
+| 2. `confirm_trade_entry` False and `custom_stake_amount` 0 when the client raises or returns anything but an approved `RiskDecision` | `RiskClientFailureTests.test_a_raising_client_means_no_entry`, `test_anything_but_an_approved_decision_means_no_entry`, `test_broken_wallets_mean_no_entry`; `test_strategy_risk_client.py::test_only_an_exact_approved_decision_counts` | VERIFIED |
+| 3. An entry without a valid stop is never placed (container backtest) | `BacktestTests.test_entries_without_a_valid_stop_are_never_placed` (no stop, stop above entry, NaN stop: 0 trades each); `SizingAndApprovalTests.test_bad_stops_are_refused` (8 cases) | VERIFIED |
+| 4. An approved entry risks at most 0.5% of equity at its stop, fees included (container backtest) | `BacktestTests.test_approved_entries_risk_at_most_the_ceiling_at_their_stop`: 11 trades, worst 0.495%; 8 stop exits at the approved 2% stop; property test `test_size_never_exceeds_the_risk_ceiling_or_equity` | VERIFIED |
+| 5. In dry-run (not backtest) a signalling strategy places no entry | `ClientSelectionTests.test_dry_run_with_a_signal_places_no_entry`, `test_every_other_mode_refuses_all` | VERIFIED |
+| 6. The import guard fails on each banned module | `test_strategy_imports.py::test_each_banned_module_is_caught` (9 modules x 3 forms), `test_each_banned_freqtrade_area_is_caught` (3 areas), `test_indirect_and_runtime_forms_are_caught`; every strategy module scanned clean | VERIFIED |
+| 7. `engine.strategy` coverage >= 95%; the pure modules pass the no-float scan | 99.47%; `tradecore.nofloat` exit 0 (pre-commit and the CI `quality` step now scan both files) | VERIFIED |
+| 8. ADR-009 shows "Done" for both mitigations, with test names | `docs/adr/ADR-009-freqtrade-entry-paths.md` | VERIFIED |
+
+**Test command note:** the "Test commands" section's container line uses `/engine/strategy/container_tests`. With this ticket's `PYTHONPATH=/opt:/opt/tradecore` the package is mounted at `/opt/engine/strategy`, so the working command (also used by CI) is `... freqtrade -m unittest discover -s /opt/engine/strategy/container_tests -t /opt -v`. The verbatim command was run and fails with "Start directory is not importable".
+
+**Image-only code:** `base.py` and `container_tests/` import Freqtrade, which exists only in the pinned image, so they are excluded from the host mypy run and from the `engine.strategy` coverage measure (`pyproject.toml`), and are exercised by the 28 container tests in the CI `stack` job instead.
