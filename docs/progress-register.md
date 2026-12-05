@@ -14,9 +14,20 @@
 | Tests | `feat/36-accounts-auth-schema`: 102 database tests pass against TimescaleDB 2.32.2-pg16 locally; full suite 1,271 passed, 3 skipped without a database. `main` at `1daa74c`: CI green |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
 | Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
-| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
+| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: O23 (BNB/USDT), O24 (Phase 3 research in parallel) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-05 Project alignment audit (owner's alignment directive, 5 Dec 2026)
+- **Objective:** Audit the repository against the owner's final product (a fully autonomous spot-trading bot), classify every component, and name the continuation point. Documentation only; no code or decision changed.
+- **Implementation completed:** [reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md](reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md) (11 sections). Owner decisions O23 (BNB/USDT) and O24 (Phase 3 research in parallel with Phase 2) added to the decision register and its queue as Open. docs/README.md points to the new report.
+- **Files:** docs/reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md (new), docs/decision-register.md, docs/README.md, this register.
+- **Tests executed (VERIFIED, audit environment, `main` at `c641966`):** `uv run pytest -q`: 1,282 passed, 3 skipped (no database). `tradecore` coverage 99% (`money.py`, `sizing.py` 100%). `ruff check .`: all passed. `mypy`: no issues in 59 files. CI on `c641966`: 8 of 8 checks success. Database tests NOT VERIFIED here (no Docker); CI `database` job is the evidence. `governance_check.py` on this branch: see the PR.
+- **Results:** The groundwork is real and tested; no trading-lifecycle code exists yet (no strategy, decision, risk service, execution, positions or ML). Direction aligned; sequence puts 12 Phase 2 tickets before any strategy research.
+- **Security findings:** None new.
+- **Known limitations:** The owner's local clone was not inspected (no folder shared with this session); local unpushed work, if any, is not covered.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: O23, O24. O15 and O16 gate O24.
+- **Next recommended task:** S2-03 (#37), the READY ticket.
 
 ## 2026-12-04 Claude Web: S2-02 review and merge, A28, S2-03 refined and READY (issues #36, #37, #115)
 - **Objective:** Review PR #116 in detail, record the user-scoped sessions decision, merge on the owner's instruction, and refine S2-03 so Claude Code can start it.

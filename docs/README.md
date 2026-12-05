@@ -10,7 +10,7 @@ Start here. A new session or contributor should read in this order:
 6. [Project master specification](project/PROJECT_MASTER_SPECIFICATION.md): charter, scope, limits
 7. The READY ticket, its phase plan in [roadmap/phases/](roadmap/phases/), and its ADRs
 
-Latest audit: [reports/BASELINE_AUDIT_2026-12-03.md](reports/BASELINE_AUDIT_2026-12-03.md).
+Latest audit: [reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md](reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md) (product alignment against the owner's 5 Dec directive). Earlier: [reports/BASELINE_AUDIT_2026-12-03.md](reports/BASELINE_AUDIT_2026-12-03.md).
 
 ## Map from the master project instructions (3 Dec 2026) to actual files
 
