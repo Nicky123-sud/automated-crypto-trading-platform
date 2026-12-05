@@ -63,6 +63,9 @@ pythonpath = ["."]
 [tool.coverage.run]
 source = ["tradecore"]
 branch = true
+# SQLAlchemy asyncio runs I/O through greenlets; without this, every line after an awaited
+# query is reported as missed (S2-03). Measurement only: no threshold changes.
+concurrency = ["greenlet", "thread"]
 
 [tool.coverage.report]
 # NFR-10 / CLAUDE.md: 95% target for financial calculations in libs/tradecore.

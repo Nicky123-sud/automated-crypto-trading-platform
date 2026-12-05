@@ -1,14 +1,17 @@
 [project]
 name = "tradeapi"
 version = "0.0.0"
-description = "API service: settings, structured logging, error model, health and readiness (S2-01)"
+description = "API service: settings, logging, errors, health (S2-01); login, TOTP and sessions (S2-03)"
 requires-python = "==3.12.*"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi==25.1.0",
+    "cryptography==50.0.2",
     "fastapi>=0.165.1",
     "psycopg[binary]>=3.3.9",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pyotp==2.12.1",
     "redis>=8.2.0",
     "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",

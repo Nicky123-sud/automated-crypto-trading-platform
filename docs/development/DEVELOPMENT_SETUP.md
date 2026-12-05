@@ -56,7 +56,34 @@ export API_ENV=local                            # serves the OpenAPI docs at /ap
 uv run uvicorn tradeapi.app:create_app_from_env --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
-If a required setting is missing or invalid, the process exits with status 2 and names the setting, never its value. The API tests need no services: `uv run pytest api/tests --cov=tradeapi --cov-fail-under=90`.
+If a required setting is missing or invalid, the process exits with status 2 and names the setting, never its value.
+
+Since S2-03 the API also needs `TOTP_KEK` and `AUTH_HMAC_KEY` (generation commands in `infra/compose/.env.example`). Outside Docker, export the same values as in `infra/compose/.env`.
+
+**Windows:** async psycopg cannot run on Windows' default Proactor event loop, so the API's database calls fail when uvicorn runs natively on Windows. Use the compose stack (a Linux container) there. The tests handle this themselves (`api/tests/auth/conftest.py`).
+
+### 3.2 Owner bootstrap and login (S2-03)
+
+Create the platform owner once, with the owner database connection ([RUNBOOK](../operations/RUNBOOK.md) section 6.2):
+
+```sh
+set -a; . infra/compose/.env; set +a
+export DATABASE_URL=postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading
+uv run python -m tradeapi.bootstrap_owner --email you@example.com   # asks for the password twice
+```
+
+It prints an `otpauth://` URI once: add it to an authenticator app. Then log in with `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login` and `POST /api/v1/auth/totp`. Every POST needs the `X-CSRF-Token` header equal to the `__Host-csrf` cookie.
+
+### 3.3 API tests
+
+Without services, `uv run pytest api/tests` skips the database-backed auth tests. CI runs them against TimescaleDB and Redis. Locally, with the owner connection to a throwaway database and a Redis:
+
+```sh
+DATABASE_URL=postgresql+psycopg://<owner>:<pw>@127.0.0.1:5432/<db> REDIS_URL=redis://127.0.0.1:6379/0 REQUIRE_DB=1 \
+  uv run pytest api/tests --cov=tradeapi --cov-fail-under=90
+```
+
+The tests migrate the database, provision `api_login` with a random password and run the app as that role.
 
 ## 4. Database tests and migrations
 
