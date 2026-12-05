@@ -10,7 +10,7 @@ Last updated: 5 Dec 2026, 14:00 UTC (A29 research track; S3-01 READY in that tra
 |---|---|
 | **READY** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Branch `feat/37-login`. CRITICAL (security): detailed review; the owner merges |
 | **READY (research track, A29)** | [S3-01](issues/phase-03/S3-01-strategy-base.md): strategy base class, signals only, ADR-009 guards (issue #47). Branch `feat/47-strategy-base`. CRITICAL (trading engine): detailed review; the owner merges |
-| Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track (S2-03) |
+| Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
 | **IN REVIEW** | None |
 | Next, in order | S2-04 (RBAC) after S2-03 merges, then S2-05, S2-06, S2-07; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Run the S2-03 local bootstrap and login before merging it; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
