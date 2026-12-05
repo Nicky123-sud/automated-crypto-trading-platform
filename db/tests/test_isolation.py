@@ -64,6 +64,10 @@ PER_ACCOUNT = {
     ),
 }
 EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions"}
+SESSION_INSERT = (
+    "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
+    " VALUES (:h, :u, 'viewer', now() + interval '1 hour')"
+)
 
 
 def on(table: str, template: str) -> str:
@@ -273,7 +277,7 @@ def test_user_sees_own_memberships_across_accounts(conn: Connection, world: Worl
 def test_sessions_are_visible_only_to_their_user(conn: Connection, world: World) -> None:
     insert = (
         "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
-        " VALUES (:h, :u, 'account', now() + interval '1 hour')"
+        " VALUES (:h, :u, 'viewer', now() + interval '1 hour')"
     )
     conn.execute(text(insert), {"h": secrets.token_hex(16), "u": world.user_a})
     conn.execute(text(insert), {"h": secrets.token_hex(16), "u": world.user_b})
@@ -361,17 +365,33 @@ def test_api_app_is_denied(conn: Connection, world: World, statement: str) -> No
 
 
 def test_api_app_allowed_reads_and_writes(conn: Connection, world: World) -> None:
-    act_as(conn, "api_app", account_id=world.a)
+    """What api_app keeps after 0003 (S2-03): reads, login attempts, sessions, the TOTP step."""
+    conn.execute(
+        text(
+            "INSERT INTO totp_secrets (user_id, ciphertext, nonce, key_version)"
+            " VALUES (:u, '\\x00', '\\x00', 1)"
+        ),
+        {"u": world.user_a},
+    )
+    act_as(conn, "api_app", account_id=world.a, user_id=world.user_a)
     assert scalar(conn, "SELECT count(*) FROM accounts") >= 2  # type: ignore[operator]
     assert scalar(conn, "SELECT count(*) FROM alembic_version") == 1
     assert scalar(conn, "SELECT count(*) FROM candles") == 0
-    conn.execute(text(PER_ACCOUNT["audit_log"][0]), {"a": world.a})
+    assert scalar(conn, "SELECT count(*) FROM users WHERE id = :u", u=world.user_a) == 1
     seen = {str(r) for r in conn.execute(text("SELECT account_id FROM audit_log")).scalars()}
     assert seen == {world.a}
     conn.execute(
         text("INSERT INTO login_attempts (email_hash, ip_hash, success) VALUES ('h1', 'h2', false)")
     )
-    conn.execute(text("UPDATE users SET disabled_at = now() WHERE id = :u"), {"u": world.user_a})
+    step = conn.execute(
+        text("UPDATE totp_secrets SET last_used_step = 1 WHERE user_id = :u"), {"u": world.user_a}
+    )
+    assert step.rowcount == 1
+    conn.execute(text(SESSION_INSERT), {"h": secrets.token_hex(16), "u": world.user_a})
+    revoked = conn.execute(
+        text("UPDATE sessions SET revoked_at = now() WHERE user_id = :u"), {"u": world.user_a}
+    )
+    assert revoked.rowcount == 1
 
 
 def test_trading_app_is_scoped_by_rls(conn: Connection, world: World) -> None:
@@ -511,3 +531,241 @@ def test_api_login_can_log_in_and_survives_a_migration_round_trip() -> None:
         with owner.begin() as c:
             c.execute(text("DROP ROLE IF EXISTS api_login"))
         owner.dispose()
+
+
+# Migration 0003 (S2-03): session lookup by hash (#115) --------------------------------------------
+
+
+def lookup_as(conn: Connection, role: str, session_hash: str = "", **values: str) -> None:
+    """Act as ``role`` with ``app.session_hash`` set (or cleared) alongside the app.* settings."""
+    act_as(conn, role, **values)
+    conn.execute(text("SELECT set_config('app.session_hash', :h, true)"), {"h": session_hash})
+
+
+@pytest.fixture
+def three_sessions(conn: Connection, world: World) -> tuple[str, str, str]:
+    """Two sessions for user A and one for user B, inserted as the owner."""
+    hashes = (secrets.token_hex(32), secrets.token_hex(32), secrets.token_hex(32))
+    for h, u in zip(hashes, (world.user_a, world.user_a, world.user_b), strict=True):
+        conn.execute(text(SESSION_INSERT), {"h": h, "u": u})
+    return hashes
+
+
+@pytest.mark.parametrize("role", ["api_app", "probe"])
+def test_a_session_hash_shows_exactly_its_own_row(
+    conn: Connection, world: World, three_sessions: tuple[str, str, str], role: str
+) -> None:
+    a1, _, b1 = three_sessions
+    who = world.probe if role == "probe" else role
+    lookup_as(conn, who, a1)
+    rows = conn.execute(text("SELECT id_hash, user_id FROM sessions")).all()
+    assert [(h, str(u)) for h, u in rows] == [(a1, world.user_a)]
+    lookup_as(conn, who, b1)
+    rows = conn.execute(text("SELECT id_hash, user_id FROM sessions")).all()
+    assert [(h, str(u)) for h, u in rows] == [(b1, world.user_b)]
+
+
+@pytest.mark.parametrize("session_hash", ["", "0" * 64, "not-a-hash"])
+def test_a_wrong_or_missing_hash_shows_nothing(
+    conn: Connection, world: World, three_sessions: tuple[str, str, str], session_hash: str
+) -> None:
+    lookup_as(conn, "api_app", session_hash)
+    assert scalar(conn, "SELECT count(*) FROM sessions") == 0
+    updated = conn.execute(text("UPDATE sessions SET revoked_at = now()"))
+    assert updated.rowcount == 0
+
+
+def test_a_hash_with_a_user_setting_never_shows_another_users_sessions(
+    conn: Connection, world: World, three_sessions: tuple[str, str, str]
+) -> None:
+    a1, a2, _ = three_sessions
+    lookup_as(conn, "api_app", a1, user_id=world.user_a)
+    assert set(conn.execute(text("SELECT id_hash FROM sessions")).scalars()) == {a1, a2}
+    seen_b = scalar(conn, "SELECT count(*) FROM sessions WHERE user_id = :u", u=world.user_b)
+    assert seen_b == 0
+
+
+def test_a_hash_revokes_only_its_own_session(
+    conn: Connection, world: World, three_sessions: tuple[str, str, str]
+) -> None:
+    a1, a2, b1 = three_sessions
+    lookup_as(conn, "api_app", a1)
+    assert conn.execute(text("UPDATE sessions SET revoked_at = now()")).rowcount == 1
+    conn.execute(text("RESET ROLE"))
+    revoked = conn.execute(
+        text(
+            "SELECT id_hash FROM sessions WHERE revoked_at IS NOT NULL AND id_hash IN (:a, :b, :c)"
+        ),
+        {"a": a1, "b": a2, "c": b1},
+    ).scalars()
+    assert list(revoked) == [a1]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE sessions SET expires_at = now() + interval '1 year'",
+        "UPDATE sessions SET user_id = :other",
+        "UPDATE sessions SET role_context = 'admin'",
+        "UPDATE sessions SET active_account_id = :account",
+        "UPDATE sessions SET id_hash = 'x'",
+        "UPDATE sessions SET created_at = now()",
+    ],
+)
+def test_revoked_at_is_the_only_updatable_session_column(
+    conn: Connection, world: World, three_sessions: tuple[str, str, str], statement: str
+) -> None:
+    lookup_as(conn, "api_app", three_sessions[0], user_id=world.user_a)
+    raises(conn, DENIED, statement, other=world.user_b, account=world.a)
+
+
+def test_a_hash_alone_cannot_insert_a_session(conn: Connection, world: World) -> None:
+    h = secrets.token_hex(32)
+    lookup_as(conn, "api_app", h)
+    raises(conn, RLS_ERROR, SESSION_INSERT, h=h, u=world.user_a)
+
+
+@pytest.mark.parametrize("context", ["account", "owner", "", "Viewer"])
+def test_role_context_is_one_of_the_s2_03_values(
+    conn: Connection, world: World, context: str
+) -> None:
+    raises(
+        conn,
+        "check constraint",
+        "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
+        " VALUES (:h, :u, :c, now() + interval '1 hour')",
+        h=secrets.token_hex(32),
+        u=world.user_a,
+        c=context,
+    )
+
+
+# Migration 0003: least-privilege grants for api_app ---------------------------------------------
+
+NARROWED = [
+    "INSERT INTO users (email, password_hash) VALUES ('x@example.invalid', 'h')",
+    "UPDATE users SET disabled_at = now()",
+    "UPDATE users SET platform_role = 'owner'",
+    "UPDATE users SET password_hash = 'h'",
+    "UPDATE login_attempts SET success = TRUE",
+    "INSERT INTO totp_secrets (user_id, ciphertext, nonce, key_version)"
+    " VALUES (gen_random_uuid(), '\\x00', '\\x00', 1)",
+    "UPDATE totp_secrets SET ciphertext = '\\x00'",
+    "UPDATE totp_secrets SET key_version = 2",
+    "INSERT INTO webauthn_credentials (credential_id, user_id, public_key)"
+    " VALUES ('\\x00', gen_random_uuid(), '\\x00')",
+    "UPDATE webauthn_credentials SET sign_count = 1",
+    "INSERT INTO account_memberships (account_id, user_id, role)"
+    " VALUES (gen_random_uuid(), gen_random_uuid(), 'viewer')",
+    "UPDATE account_memberships SET role = 'account_owner'",
+    "INSERT INTO invitations (email_hash, token_hash, invited_by, account_role, expires_at)"
+    " VALUES ('e', 't', gen_random_uuid(), 'viewer', now())",
+    "UPDATE invitations SET used_at = now()",
+    "INSERT INTO audit_log (account_id, actor, action) VALUES (gen_random_uuid(), 'api', 'x')",
+    "INSERT INTO audit_log (actor, action) VALUES ('api', 'auth.forged')",
+    "DELETE FROM login_attempts",
+    "DELETE FROM totp_secrets",
+]
+
+
+@pytest.mark.parametrize("statement", NARROWED)
+def test_narrowed_grant_is_denied_to_api_app(
+    conn: Connection, world: World, statement: str
+) -> None:
+    act_as(conn, "api_app", account_id=world.a, user_id=world.user_a, scope="platform")
+    raises(conn, DENIED, statement)
+
+
+# Migration 0003: record_auth_event --------------------------------------------------------------
+
+RECORD = "SELECT record_auth_event(:u, :action, CAST(:details AS jsonb))"
+
+
+@pytest.fixture
+def mark(conn: Connection) -> int:
+    """The highest audit id before the test: other suites may have committed platform rows."""
+    highest: int = conn.execute(text("SELECT coalesce(max(id), 0) FROM audit_log")).scalar_one()
+    return highest
+
+
+def platform_audit(conn: Connection, since: int) -> list[tuple[object, ...]]:
+    conn.execute(text("RESET ROLE"))
+    rows = conn.execute(
+        text(
+            "SELECT account_id, actor, action, actor_user_id, details FROM audit_log"
+            " WHERE account_id IS NULL AND id > :since ORDER BY id"
+        ),
+        {"since": since},
+    ).all()
+    return [tuple(r) for r in rows]
+
+
+def test_record_auth_event_writes_a_platform_row(conn: Connection, world: World, mark: int) -> None:
+    act_as(conn, "api_app", account_id=world.a, scope="caller-value")
+    conn.execute(
+        text(RECORD), {"u": world.user_a, "action": "auth.login.success", "details": '{"n": 1}'}
+    )
+    # The caller's scope is restored, so the platform row is not visible to it afterwards.
+    assert scalar(conn, "SELECT current_setting('app.scope', true)") == "caller-value"
+    assert scalar(conn, "SELECT count(*) FROM audit_log WHERE account_id IS NULL") == 0
+    rows = platform_audit(conn, mark)
+    assert [(a, actor, act, str(u), d) for a, actor, act, u, d in rows] == [
+        (None, "api", "auth.login.success", world.user_a, {"n": 1})
+    ]
+
+
+def test_record_auth_event_accepts_no_user_and_no_details(conn: Connection, mark: int) -> None:
+    act_as(conn, "api_app")
+    conn.execute(text(RECORD), {"u": None, "action": "auth.login.failure", "details": None})
+    assert platform_audit(conn, mark) == [(None, "api", "auth.login.failure", None, {})]
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        "risk.halt.clear",
+        "",
+        "auth",
+        "authx.login",
+        "AUTH.login",
+        " auth.x",
+        None,
+        "auth." + "x" * 60,
+    ],
+)
+def test_record_auth_event_refuses_other_actions(
+    conn: Connection, world: World, mark: int, action: str | None
+) -> None:
+    act_as(conn, "api_app", account_id=world.a)
+    raises(conn, "only auth", RECORD, u=world.user_a, action=action, details="{}")
+    assert platform_audit(conn, mark) == []
+
+
+@pytest.mark.parametrize("role", ["trading_app", "probe"])
+def test_other_roles_cannot_record_auth_events(conn: Connection, world: World, role: str) -> None:
+    act_as(conn, world.probe if role == "probe" else role)
+    raises(conn, DENIED, RECORD, u=None, action="auth.logout", details="{}")
+
+
+def test_api_login_records_auth_events_through_api_app(conn: Connection, mark: int) -> None:
+    provision_in_transaction(conn)
+    act_as(conn, "api_login")
+    conn.execute(text(RECORD), {"u": None, "action": "auth.logout", "details": "{}"})
+    assert len(platform_audit(conn, mark)) == 1
+
+
+def test_record_auth_event_is_security_definer_with_a_fixed_search_path(conn: Connection) -> None:
+    row = conn.execute(
+        text(
+            "SELECT prosecdef, proconfig, pg_get_userbyid(proowner) = ("
+            "  SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'audit_log'::regclass)"
+            " FROM pg_proc WHERE proname = 'record_auth_event'"
+        )
+    ).one()
+    assert tuple(row) == (True, ["search_path=pg_catalog, public"], True)
+    public_execute = scalar(
+        conn,
+        "SELECT has_function_privilege('public', 'record_auth_event(uuid, text, jsonb)',"
+        " 'EXECUTE')",
+    )
+    assert public_execute is False

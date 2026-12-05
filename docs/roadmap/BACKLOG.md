@@ -2,14 +2,14 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY`.** Claude Code works only on that ticket.
 
-Last updated: 4 Dec 2026, 21:00 UTC (S2-02 DONE, PR #116; S2-03 READY, issue #37). Update this file in the same PR as any state change.
+Last updated: 5 Dec 2026 (S2-03 IN REVIEW, draft PR from `feat/37-login`; A29). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
-| **READY** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Branch `feat/37-login`. CRITICAL (security): detailed review; the owner merges |
-| **IN REVIEW** | None |
+| **READY** | None (S2-04 is refined and marked READY by Claude Web after S2-03 merges) |
+| **IN REVIEW** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Draft PR from `feat/37-login`. CRITICAL (security): detailed review; the owner merges after the local bootstrap and login |
 | Next, in order | S2-04 (RBAC) after S2-03 merges, then S2-05, S2-06, S2-07; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Run the S2-03 local bootstrap and login before merging it; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
@@ -58,7 +58,7 @@ Last updated: 4 Dec 2026, 21:00 UTC (S2-02 DONE, PR #116; S2-03 READY, issue #37
 |---|---|---|---|---|
 | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md) #35 | API service skeleton: settings, logging, errors, health | critical | Phase 1 complete; owner approval of Phase 2; FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), asyncpg, structlog and uvicorn added to the tooling inventory and approved | NFR-03, NFR-10 |
 | [S2-02](issues/phase-02/S2-02-auth-schema.md) #36 ✅ DONE (PR #116, `84010b4`) | Auth schema migration and `api_app` role | critical | S2-01 | FR-01, FR-02, NFR-03 |
-| [S2-03](issues/phase-02/S2-03-password-totp-login.md) ⚠ #37 | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02 (DONE); argon2-cffi, pyotp and cryptography approved by the merge of the READY PR | FR-01, NFR-03 |
+| [S2-03](issues/phase-02/S2-03-password-totp-login.md) ⚠ #37 IN REVIEW | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02 (DONE); argon2-cffi, pyotp and cryptography approved by the merge of the READY PR | FR-01, NFR-03 |
 | [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests | critical | S2-03 | FR-02 |
 | [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn) | high | S2-04; py_webauthn approved in the tooling inventory | FR-01 (Provisional hardware-key step-up), NFR-03 |
 | [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier | critical | S2-02 | FR-31 (Provisional: grants plus hash-chaining) |

@@ -51,6 +51,9 @@ def as_app(conn: Connection) -> None:
 # Normalised to LF so the hash is the same on Windows and Linux checkouts.
 BASELINE_SHA256 = "8028eda28504e014f44b09bbcec62eeee4ff42116421f9f8d467de6dc4847e41"
 BASELINE = Path(__file__).resolve().parents[1] / "migrations" / "versions" / "0001_baseline.py"
+# S2-03: 0002 is frozen too now that 0003 builds on it (the file as merged in 84010b4).
+ACCOUNTS_SHA256 = "d0ec0ca85deebc1cabfb1bd6000816a8fbba9532a1ac1831036d4dcdba4b0605"
+ACCOUNTS = BASELINE.with_name("0002_accounts_auth.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -102,11 +105,31 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0001")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0002")
+    command.upgrade(alembic_config(), "head")
 
 
 def test_baseline_migration_is_unchanged() -> None:
     content = BASELINE.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == BASELINE_SHA256
+
+
+def test_accounts_migration_is_unchanged() -> None:
+    content = ACCOUNTS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ACCOUNTS_SHA256
+
+
+def test_downgrade_restores_the_0002_shape_exactly() -> None:
+    """S2-03: 0003's downgrade puts back every 0002 grant, policy, column and function."""
+    command.downgrade(alembic_config(), "0002")
+    try:
+        at_0002 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0002  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0002")
+        assert schema_shape() == at_0002
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_restores_the_0001_shape_exactly() -> None:
