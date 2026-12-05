@@ -25,7 +25,7 @@ Related documents:
 | Strategy pause | After a 2% strategy loss or 5 straight losses | Provisional (P11) | S4-06 | Not built |
 | Stale-data threshold | 30 s | Provisional (ADR-007) | S4-06, watchdog | Not built |
 | Risk-service timeout | 1 s, then refuse | Provisional (ADR-003, ADR-009) | S4-09 | Not built |
-| Pairs | BTC/USDT, ETH/USDT | **Approved (A13)** | Guard, recorder, downloader | Built |
+| Pairs | BTC/USDT, ETH/USDT, BNB/USDT | **Approved (A13, A30)** | Guard, recorder, downloader | Built |
 | Market | Spot only; no leverage, margin or futures | **Approved (A8, A17)** | Guard; key checker | Built |
 | Key permissions | Read and spot trade only. Refuse withdrawal, transfer, margin, futures and options | **Approved (A8)** | `tradecore.keycheck` | Built (mocked; testnet run CO-3) |
 

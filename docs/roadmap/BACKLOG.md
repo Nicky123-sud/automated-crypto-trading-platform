@@ -1,6 +1,6 @@
 # Backlog and ticket states
 
-The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY`.** Claude Code works only on that ticket.
+The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY` per track** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track). Claude Code works only on that ticket.
 
 Last updated: 4 Dec 2026, 21:00 UTC (S2-02 DONE, PR #116; S2-03 READY, issue #37). Update this file in the same PR as any state change.
 
@@ -49,7 +49,7 @@ Last updated: 4 Dec 2026, 21:00 UTC (S2-02 DONE, PR #116; S2-03 READY, issue #37
 
 ## Phases 2 to 9
 
-**Phase 2 is approved (A26, 3 Dec 2026)** and is multi-user from the start (A27, [ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Its tickets are refined one at a time before each becomes READY. Every ticket in Phases 3 to 9 is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
+**Phase 2 is approved (A26, 3 Dec 2026)** and is multi-user from the start (A27, [ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Its tickets are refined one at a time before each becomes READY. **A29 (5 Dec 2026):** the Phase 3 research tickets S3-01 to S3-06 and S3-08 are approved to run as a parallel track once O15 and O16 are decided; S3-07, S3-09, S3-10, S3-11 and TD-01 keep their own gates. Every other ticket in Phases 3 to 9 is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
 
 
 ### Phase 2: Backend and owner dashboard

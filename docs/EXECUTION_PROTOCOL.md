@@ -23,7 +23,7 @@ Every ticket has exactly one state. [roadmap/BACKLOG.md](roadmap/BACKLOG.md) rec
 | `NOT AUTHORISED` | Its phase is not approved by the owner | Default for every later phase |
 | `SPEC` | Written in the 16-field format, but not yet refined to the full standard (section 6) | Claude Web |
 | `REFINED` | Meets the full ticket standard; waiting for prerequisites or its turn | Claude Web |
-| `READY` | Next to be implemented. **At most one ticket at a time** | Claude Web, only when the phase is approved, every prerequisite is met and every owner approval the ticket needs is recorded |
+| `READY` | Next to be implemented. **At most one ticket at a time per track** (two tracks since A29: Phase 2 and Phase 3 research) | Claude Web, only when the phase is approved, every prerequisite is met and every owner approval the ticket needs is recorded |
 | `IN PROGRESS` | Claude Code is working on it | Claude Code, when it starts |
 | `IN REVIEW` | A draft PR is open and the evidence is attached | Claude Code |
 | `BLOCKED` | Waiting on an owner action, an owner decision, time or an external service. The blocker is named | Anyone, with the reason |

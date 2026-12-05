@@ -53,7 +53,7 @@ flowchart TB
 | Component | Path | Responsibility | State |
 |---|---|---|---|
 | tradecore | `libs/tradecore` | Decimal money, exchange rounding, sizing, risk ceilings, metrics, key-permission checks, no-float lint | **Built** (S1-06, S1-07, S1-10) |
-| Engine guard | `engine/guard` | Refuses any config that is live, force-entry, position-adjustment, non-spot, margin, has credentials, or uses pairs outside BTC/USDT and ETH/USDT | **Built** (S1-04, S1-11) |
+| Engine guard | `engine/guard` | Refuses any config that is live, force-entry, position-adjustment, non-spot, margin, has credentials, or uses pairs outside BTC/USDT, ETH/USDT and BNB/USDT (A30) | **Built** (S1-04, S1-11) |
 | Candle downloader | `engine/downloader` | Public monthly archives, SHA-256 verified, idempotent insert, gap report | **Built** (S1-08) |
 | Order-book recorder | `engine/recorder` | Public diff-depth plus trades, sequence-checked local book, snapshots | PR #26 (S1-09) |
 | Key-check CLI | `engine/keycheck` | Testnet key verdict, fail closed | **Built** (S1-10) |
