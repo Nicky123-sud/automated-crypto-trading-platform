@@ -7,7 +7,7 @@
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
 | READY ticket | Research track (A29): S3-01 (#47) strategy base, branch `feat/47-strategy-base`. Phase 2 track: none (S2-03 is in review; S2-04 follows after its merge). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC) |
-| In review | S2-03 (#37), draft PR from `feat/37-login`: detailed security review, then the owner's local bootstrap and login, then the owner's merge |
+| In review | S2-03 (#37), draft PR #120 from `feat/37-login`: detailed security review, then the owner's local bootstrap and login, then the owner's merge |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
@@ -34,10 +34,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   - `REQUIRE_DB=1 pytest api/tests --cov=tradeapi --cov-fail-under=90` with services: 210 passed; coverage 98.94%.
   - `REQUIRE_DB=1 pytest db/tests`: 154 passed (102 before this ticket). Also passes after the API suite in the same database (160 passed), after a fix to one helper.
   - `governance_check.py`: 0 problems. Bandit: 0 issues. pip-audit `--strict` on the locked requirements: no known vulnerabilities.
-  - `pre-commit run --all-files`: every hook passed except `governance-check`, which could not start `python3` on this Windows machine (the Microsoft Store alias, exit 9009); the same script run directly reports 0 problems. Semgrep was not run locally (no native Windows support): NOT VERIFIED until CI.
+  - `pre-commit run --all-files`: every hook passed except `governance-check`, which could not start `python3` on this Windows machine (the Microsoft Store alias, exit 9009); the same script run directly reports 0 problems. Semgrep could not be installed locally (uv hardlinks fail in the OneDrive-synced profile); CI runs it.
+  - CI, PR #120, first run (47522246092): `quality`, `database`, `stack`, `terraform` and CodeQL passed; `security` failed on Semgrep (below), so `governance-checks` failed. The rerun is recorded in the PR.
   - Stack rehearsal: bootstrap 0; csrf, login, totp, account, logout 200; the old cookie 401; no secret or email in the API log.
 - **Results:** every acceptance criterion has a passing test (mapped in the ticket's evidence section). CI evidence: NOT VERIFIED until the PR's run.
-- **Security findings:** none open. Found and fixed during the work: the bootstrap CLI had no database connect timeout (a refused connection took 130 s on Windows).
+- **Security findings:** none open. Found and fixed during the work: (1) Semgrep `avoid-sqlalchemy-text`, 2 blocking, in `auth/sessions.py`: `text()` built by concatenating two constants. Not exploitable (constant text, bound parameters), fixed by using single literals, not suppressed. (2) The bootstrap CLI had no database connect timeout (a refused connection took 130 s on Windows).
 - **Known limitations:**
   - Lockout is per email, so a distributed attacker can keep the owner locked; recovery is `bootstrap_owner --reset` (RUNBOOK 6.2).
   - Argon2 parameters are not upgraded on login (no UPDATE on `users`, by design).

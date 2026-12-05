@@ -90,9 +90,6 @@ async def db_now(conn: AsyncConnection) -> datetime:
     return now
 
 
-_USER_SELECT = "SELECT id, email, password_hash, platform_role, disabled_at IS NOT NULL FROM users"
-
-
 def _user(row: Sequence[object] | None) -> UserRow | None:
     if row is None:
         return None
@@ -108,7 +105,10 @@ def _user(row: Sequence[object] | None) -> UserRow | None:
 
 async def user_by_email(conn: AsyncConnection, email: str) -> UserRow | None:
     result = await conn.execute(
-        text(_USER_SELECT + " WHERE email = :e"),
+        text(
+            "SELECT id, email, password_hash, platform_role, disabled_at IS NOT NULL"
+            " FROM users WHERE email = :e"
+        ),
         {"e": email},
     )
     return _user(result.one_or_none())
@@ -116,7 +116,10 @@ async def user_by_email(conn: AsyncConnection, email: str) -> UserRow | None:
 
 async def user_by_id(conn: AsyncConnection, user_id: UUID) -> UserRow | None:
     result = await conn.execute(
-        text(_USER_SELECT + " WHERE id = :u"),
+        text(
+            "SELECT id, email, password_hash, platform_role, disabled_at IS NOT NULL"
+            " FROM users WHERE id = :u"
+        ),
         {"u": user_id},
     )
     return _user(result.one_or_none())
