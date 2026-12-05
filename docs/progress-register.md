@@ -5,7 +5,7 @@
 | Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
-| READY ticket | S2-03 (#37) password and TOTP login, branch `feat/37-login` (CRITICAL: security). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| READY ticket | Research track (A29): S3-01 (#47) strategy base, branch `feat/47-strategy-base`. Phase 2 track: S2-03 (#37) password and TOTP login, branch `feat/37-login` (CRITICAL: security). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC) |
 | In review | None |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
@@ -17,6 +17,16 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel, gated on O15 and O16 |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-05 A31, A32 recorded; S3-01 refined and READY in the research track (issue #47)
+- **Objective:** Record the owner's answers to O15 and O16 (decision cards, 13:48 UTC) and open the A29 research track with its first ticket.
+- **Implementation completed:** A31 (pseudonymise from now on): the owner's name removed from the four documents this PR edits (CLAUDE.md, EXECUTION_PROTOCOL.md, decision register A10, master specification); history not rewritten. A32 (framework public, strategies private; licence settled in the legal review O5). S3-01 refined to the full standard against `main` at `c641966` and the Freqtrade 2026.11 source (downloaded from PyPI and read, not run): pure Decimal risk-client and guard modules tested by `uv run pytest`, a thin Freqtrade adapter tested with standard-library `unittest` inside the pinned image (no new dependency), fail-closed `custom_stake_amount` (0) and `confirm_trade_entry` (False), a mandatory `stop_price` per entry enforced through `custom_stoploss`, and `RefuseAllRiskClient` as the default outside backtests. CLAUDE.md, EXECUTION_PROTOCOL and BACKLOG: one READY ticket per track; a session takes the one the owner names, else the Phase 2 track.
+- **Files:** docs/roadmap/issues/phase-03/S3-01-strategy-base.md, docs/roadmap/BACKLOG.md, docs/decision-register.md, CLAUDE.md, docs/EXECUTION_PROTOCOL.md, docs/project/PROJECT_MASTER_SPECIFICATION.md, docs/reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md, this register.
+- **Tests executed:** `governance_check.py`: see the PR. Documentation only.
+- **Security findings:** None.
+- **Known limitations:** Freqtrade facts in the ticket come from reading the 2026.11 source, not from running it; increment 4 (container tests) verifies them. GitHub issue #47 keeps its `status:not-authorised` label until this PR merges.
+- **Outstanding dependencies:** The owner's merge makes S3-01 READY on `main`.
+- **Next recommended task:** S3-01 (research track) or S2-03 (Phase 2 track), whichever the owner names.
 
 ## 2026-12-05 BNB/USDT added as a third pair (A30, ADR-013)
 - **Objective:** Apply the owner's approval "Add also BNB" (5 Dec 2026, 12:20 UTC), which answers O23.

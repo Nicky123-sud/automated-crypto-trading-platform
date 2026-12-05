@@ -8,7 +8,7 @@ This document defines how work moves from plan to merged code without prompts be
 
 | Role | Owns | Never |
 |---|---|---|
-| **Owner** (Nickson Onsombi) | Product decisions, risk limits, spending, credentials, every merge (A23), testnet order-probe authorisation, phase and gate approvals, releases | Shares secrets in chat; approves a gate without reading its evidence |
+| **Owner** | Product decisions, risk limits, spending, credentials, every merge (A23), testnet order-probe authorisation, phase and gate approvals, releases | Shares secrets in chat; approves a gate without reading its evidence |
 | **Claude Web** (planning and review: the claude.ai project) | Repository audits, architecture, requirements, roadmap, ticket quality and refinement, PR review, documentation consistency, gate-readiness reports | Merges, bypasses checks, invents an owner approval, authorises live trading |
 | **Claude Code** (implementation: a CLI session in the repository) | The one READY ticket: code, tests, docs, branch, commit, draft PR, evidence | Pushes to `main`, merges, expands scope, weakens a control, starts a ticket that is not READY |
 
@@ -37,9 +37,9 @@ A ticket that needs the owner's machine or key (for example testnet runs) can be
 Claude Code reads the repository instead of relying on chat history.
 
 1. Read [CLAUDE.md](../CLAUDE.md), then this protocol, [progress-register.md](progress-register.md), [decision-register.md](decision-register.md), [roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md](roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md) and [roadmap/BACKLOG.md](roadmap/BACKLOG.md).
-2. Find the single ticket marked `READY`, then open its ticket file and every ticket it depends on.
+2. Find the ticket marked `READY` (see the track rule below), then open its ticket file and every ticket it depends on.
    - If no ticket is READY, stop and report: "No READY ticket", followed by the top item of the owner decision queue.
-   - If more than one ticket is READY, stop and report the conflict.
+   - Since A29 there are two tracks (Phase 2 and the Phase 3 research track), each with at most one READY ticket. Take the one the owner names; if the owner names none, take the Phase 2 track. If one track has more than one READY ticket, stop and report the conflict.
 3. Run `git fetch origin`, check the branch, the working-tree status and `git log -1`, and confirm the branch is not behind `origin/main`. Never discard someone else's uncommitted changes. If the tree is dirty, stop and ask.
 4. Confirm the ticket's prerequisites and owner approvals are present in the registers. If one is missing, set the ticket to `BLOCKED` in the report and stop.
 5. Create the branch named in the ticket (`<type>/<issue-number>-<slug>`).

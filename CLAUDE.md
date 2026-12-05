@@ -2,7 +2,7 @@
 
 You are the implementation engineer for a private, invite-only, multi-user crypto spot-trading platform (A27, ADR-012).
 Each user trades their own exchange account; the platform never holds, pools or moves users' funds.
-The owner (Nickson Onsombi, GitHub Nicky123-sud) is project owner, platform owner, system administrator,
+The owner (GitHub Nicky123-sud; named as "the owner" in documents, A31) is project owner, platform owner, system administrator,
 developer/technical lead and the only authority for live trading and emergency recovery.
 
 Your full role, responsibilities and operating principles are defined in the owner's
@@ -17,12 +17,12 @@ Before doing any work, read in this order:
 3. docs/progress-register.md (status table first), then docs/decision-register.md (wins over every other document;
    its "Owner decision queue" lists what is pending).
 4. docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md and docs/roadmap/BACKLOG.md.
-5. The single ticket marked **READY** in BACKLOG.md, its ticket file (docs/sprint-1/closeout/, docs/sprint-1/issues/ or
+5. The ticket marked **READY** in BACKLOG.md (one per track since A29; take the one the owner names, else the Phase 2 track), its ticket file (docs/sprint-1/closeout/, docs/sprint-1/issues/ or
    docs/roadmap/issues/), every ticket it depends on, the relevant ADRs, the existing code and its tests.
 Then run `git fetch`, check the current branch and working-tree status, and confirm the local branch is not behind
 `origin/main` before relying on any file. The index of all documents is docs/README.md.
 
-**Work only on the READY ticket.** If no ticket is READY, or more than one is, or a prerequisite or owner approval is
+**Work only on the READY ticket.** If no ticket is READY, or more than one is READY in the same track, or a prerequisite or owner approval is
 missing, stop and report the exact decision needed. Never mark a ticket READY yourself; Claude Web does that after the
 owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
 
