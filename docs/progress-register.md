@@ -5,9 +5,9 @@
 | Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
 |---|---|
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
-| READY ticket | S2-03 (#37) password and TOTP login, branch `feat/37-login` (CRITICAL: security). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
+| READY ticket | None. S2-03 is in review; S2-04 follows after its merge. CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC) |
-| In review | None |
+| In review | S2-03 (#37), draft PR #120 from `feat/37-login`: detailed security review, then the owner's local bootstrap and login, then the owner's merge |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
@@ -17,6 +17,37 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-05 S2-03 Password and TOTP login, lockout, rate limits, sessions (issue #37, resolves #115)
+- **Objective:** Implement email, password (Argon2id) and TOTP login with lockout, per-IP rate limits, server-side sessions in `__Host-` cookies, CSRF, the owner bootstrap CLI, and migration 0003 (session lookup by hash, auth audit function, least-privilege grants).
+- **Owner decisions this session:** carry the uncommitted dependency pins from `main` onto the branch; **A29**: TimescaleDB and Redis services for the `quality` job's API coverage step.
+- **Implementation completed:**
+  - `db/migrations/versions/0003_auth_hardening.py`: `session_by_hash` and `revoke_by_hash` policies (#115, no SECURITY DEFINER read path); `role_context` CHECK; `totp_secrets.last_used_step`; `record_auth_event` (SECURITY DEFINER, `auth.*` only, platform rows, fixed `search_path`, EXECUTE for `api_app` only); `api_app` narrowed to what S2-03 uses. Exact downgrade to 0002.
+  - `api/src/tradeapi/auth/`: `passwords` (RFC 9106 low-memory Argon2id, dummy-hash verification for unknown emails), `totp` (RFC 6238, +/-1 step, replay refusal), `crypto` (AES-256-GCM with the user id as associated data; HMAC-SHA-256 for emails and IPs; token hashing), `lockout` (pure rule over the append-only log), `ratelimit` (Redis fixed window, fail closed), `csrf`, `audit`, `sessions`, `routes` (`/csrf`, `/login`, `/totp`, `/account`, `/context`, `/logout`).
+  - `api/src/tradeapi/bootstrap_owner.py`: create, `--reset` (revokes sessions, clears failed logins), exit codes 2, 3, 4, 10 s connect timeout.
+  - Settings `TOTP_KEK` and `AUTH_HMAC_KEY` (required, validated, never echoed); compose and `.env.example`; CI: `quality` services (A29), stack secrets and a bootstrap-and-login step (`.github/scripts/stack_auth_smoke.py`).
+  - Coverage configuration: `concurrency = ["greenlet", "thread"]`, so lines after awaited SQLAlchemy queries are measured (without it they were all reported missed). No threshold changed.
+- **Files:** the migration; `api/src/tradeapi/{app,errors,settings,bootstrap_owner}.py`; `api/src/tradeapi/auth/*`; `api/tests/conftest.py`, `api/tests/test_api_settings.py`, `api/tests/auth/*`; `db/tests/test_isolation.py`, `db/tests/test_migrations.py`; `api/pyproject.toml`, `uv.lock`, `pyproject.toml`; `infra/compose/compose.yaml`, `infra/compose/.env.example`; `.github/workflows/ci.yml`, `.github/scripts/stack_auth_smoke.py`; docs: SECURITY_CONTROLS (5.1), DEVELOPMENT_SETUP (3.2, 3.3), RUNBOOK (6.2), DATABASE_ARCHITECTURE, tooling inventory, TRACEABILITY (FR-01), BACKLOG, decision register (A29), the ticket, this register.
+- **Tests executed (local, VERIFIED; TimescaleDB 2.32.2-pg16 and Redis 8.12.0-alpine, the CI images):**
+  - `ruff check .`: all checks passed. `ruff format --check .`: 254 files already formatted. `mypy`: no issues in 82 source files.
+  - `pytest --cov` without services: 1,362 passed, 5 skipped (the service-backed modules); tradecore coverage 99.09%.
+  - `REQUIRE_DB=1 pytest api/tests --cov=tradeapi --cov-fail-under=90` with services: 210 passed; coverage 98.94%.
+  - `REQUIRE_DB=1 pytest db/tests`: 154 passed (102 before this ticket). Also passes after the API suite in the same database (160 passed), after a fix to one helper.
+  - `governance_check.py`: 0 problems. Bandit: 0 issues. pip-audit `--strict` on the locked requirements: no known vulnerabilities.
+  - `pre-commit run --all-files`: every hook passed except `governance-check`, which could not start `python3` on this Windows machine (the Microsoft Store alias, exit 9009); the same script run directly reports 0 problems. Semgrep could not be installed locally (uv hardlinks fail in the OneDrive-synced profile); CI runs it.
+  - CI, PR #120, first run (47522246092): `quality`, `database`, `stack`, `terraform` and CodeQL passed; `security` failed on Semgrep (below), so `governance-checks` failed. The rerun is recorded in the PR.
+  - Stack rehearsal: bootstrap 0; csrf, login, totp, account, logout 200; the old cookie 401; no secret or email in the API log.
+- **Results:** every acceptance criterion has a passing test (mapped in the ticket's evidence section). CI evidence: NOT VERIFIED until the PR's run.
+- **Security findings:** none open. Found and fixed during the work: (1) Semgrep `avoid-sqlalchemy-text`, 2 blocking, in `auth/sessions.py`: `text()` built by concatenating two constants. Not exploitable (constant text, bound parameters), fixed by using single literals, not suppressed. (2) The bootstrap CLI had no database connect timeout (a refused connection took 130 s on Windows).
+- **Known limitations:**
+  - Lockout is per email, so a distributed attacker can keep the owner locked; recovery is `bootstrap_owner --reset` (RUNBOOK 6.2).
+  - Argon2 parameters are not upgraded on login (no UPDATE on `users`, by design).
+  - `api_app` could set `sessions.revoked_at` back to NULL on a row it can see by hash; the API never does. A trigger forbidding it would be a small follow-up.
+  - Async psycopg cannot run on Windows' default event loop, so the API must run in the Linux container (documented); the tests use a selector loop on Windows.
+  - One Hypothesis property test (`test_arbitrary_input_never_raises`) has its per-example deadline disabled after a timing overrun on this memory-starved machine; all its assertions still run.
+  - External security review (A7, O7) is still pending before any real capital.
+- **Outstanding dependencies:** the owner's local bootstrap and login (definition of done); the detailed review and the owner's merge.
+- **Next recommended task:** S2-04 (RBAC), after this merges and Claude Web marks it READY.
 
 ## 2026-12-04 Claude Web: S2-02 review and merge, A28, S2-03 refined and READY (issues #36, #37, #115)
 - **Objective:** Review PR #116 in detail, record the user-scoped sessions decision, merge on the owner's instruction, and refine S2-03 so Claude Code can start it.

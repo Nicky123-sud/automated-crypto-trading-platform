@@ -22,6 +22,27 @@ jobs:
     name: quality (lint, types, tests, coverage)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # S2-03 (owner decision, 5 Dec 2026): the API coverage step also runs the auth tests against a
+    # real TimescaleDB and Redis. Only that step gets their URLs; every other step is unchanged.
+    services:
+      db:
+        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -44,6 +65,10 @@ jobs:
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REDIS_URL: redis://127.0.0.1:6379/0
+          REQUIRE_DB: "1"
         run: uv run --locked pytest api/tests --cov=tradeapi --cov-fail-under=90 --cov-report=term-missing
       - name: pnpm lock file is consistent
         run: |
@@ -122,6 +147,9 @@ jobs:
           for k in POSTGRES_PASSWORD API_DB_PASSWORD FREQTRADE_API_USERNAME FREQTRADE_API_PASSWORD FREQTRADE_JWT_SECRET; do
             echo "$k=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
           done > infra/compose/.env
+          # S2-03 auth secrets: base64 of 32 random bytes, and a random HMAC key.
+          echo "TOTP_KEK=$(python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')" >> infra/compose/.env
+          echo "AUTH_HMAC_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> infra/compose/.env
       - name: Start stack and wait for health checks
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300
       - name: Show health
@@ -191,6 +219,23 @@ jobs:
             echo "::error::the bearer token reached the API log"; exit 1
           fi
           echo "api log lines: $(wc -l < "$RUNNER_TEMP/api.log"); token absent"
+      - name: Owner bootstrap and login through the API (S2-03)
+        run: |
+          set -a; . infra/compose/.env; set +a
+          export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"
+          # Prints HTTP statuses only: no password, code, token, cookie or provisioning URI.
+          "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/stack_auth_smoke.py | tee -a "$GITHUB_STEP_SUMMARY"
+          docker compose -f infra/compose/compose.yaml logs --no-color api > "$RUNNER_TEMP/api-auth.log"
+          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD"; do
+            if grep -qF -- "$secret" "$RUNNER_TEMP/api-auth.log"; then
+              echo "::error::a secret reached the API log"; exit 1
+            fi
+          done
+          grep -q '"event": "auth_event"' "$RUNNER_TEMP/api-auth.log" || { echo "::error::no auth events logged"; exit 1; }
+          if grep -qF 'owner@example.invalid' "$RUNNER_TEMP/api-auth.log"; then
+            echo "::error::an email reached the API log"; exit 1
+          fi
+          echo "api log: no secret, no email"
       - name: Guard refuses a live (dry_run false) config
         run: |
           python3 -c "import json;c=json.load(open('engine/config/config.dry-run.json'));c['dry_run']=False;json.dump(c,open('$RUNNER_TEMP/live.json','w'))"

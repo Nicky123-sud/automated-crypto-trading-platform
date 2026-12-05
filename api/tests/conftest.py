@@ -9,7 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from tradeapi.app import create_app
+from tradeapi.app import Resources, create_app
 from tradeapi.health import Check
 from tradeapi.logging import configure_logging
 from tradeapi.settings import Settings
@@ -17,9 +17,14 @@ from tradeapi.settings import Settings
 # Placeholders only: nothing listens on these and the password is not a real credential.
 DB_URL = "postgresql+psycopg://api_test:placeholder-pw@127.0.0.1:1/none"
 REDIS_URL = "redis://127.0.0.1:1/0"
+# Placeholders, deliberately not random: base64 of 32 zero bytes, and a labelled filler string.
+TOTP_KEK = "A" * 43 + "="
+AUTH_HMAC_KEY = "placeholder-hmac-key-for-tests-only"
 SETTING_VARS = (
     "DATABASE_URL",
     "REDIS_URL",
+    "TOTP_KEK",
+    "AUTH_HMAC_KEY",
     "API_ENV",
     "API_LOG_LEVEL",
     "API_MIGRATIONS_DIR",
@@ -38,10 +43,18 @@ def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def settings_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", DB_URL)
     monkeypatch.setenv("REDIS_URL", REDIS_URL)
+    monkeypatch.setenv("TOTP_KEK", TOTP_KEK)
+    monkeypatch.setenv("AUTH_HMAC_KEY", AUTH_HMAC_KEY)
 
 
 def make_settings(**overrides: Any) -> Settings:
-    values: dict[str, Any] = {"DATABASE_URL": DB_URL, "REDIS_URL": REDIS_URL, "env": "test"}
+    values: dict[str, Any] = {
+        "DATABASE_URL": DB_URL,
+        "REDIS_URL": REDIS_URL,
+        "TOTP_KEK": TOTP_KEK,
+        "AUTH_HMAC_KEY": AUTH_HMAC_KEY,
+        "env": "test",
+    }
     values.update(overrides)
     return Settings.model_validate(values)
 
@@ -93,8 +106,13 @@ def client_for(logs: LogCapture) -> Iterator[AppFactory]:
         checks: Mapping[str, Check] | None = None,
         settings: Settings | None = None,
         extra: Callable[[FastAPI], None] | None = None,
+        resources: Resources | None = None,
     ) -> TestClient:
-        app = create_app(settings or make_settings(), checks=all_ok() if checks is None else checks)
+        app = create_app(
+            settings or make_settings(),
+            checks=all_ok() if checks is None else checks,
+            resources=resources,
+        )
         configure_logging("INFO", stream=logs.stream)
         if extra is not None:
             extra(app)

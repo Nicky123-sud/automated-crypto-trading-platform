@@ -47,6 +47,16 @@ class ErrorBody(BaseModel):
     request_id: str
 
 
+class ApiError(Exception):
+    """An expected error with a fixed code and message (never caller data or internal detail)."""
+
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(code)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
 def accept_request_id(supplied: str | None) -> str:
     """Use the caller's request ID only if it is 1-64 characters of ``[A-Za-z0-9-]``."""
     if supplied is not None and VALID_REQUEST_ID.fullmatch(supplied):
@@ -94,9 +104,16 @@ async def _validation_exception(request: Request, exc: Exception) -> JSONRespons
     )
 
 
+async def _api_error(request: Request, exc: Exception) -> JSONResponse:
+    if not isinstance(exc, ApiError):  # registered for this type only
+        raise exc
+    return error_response(exc.status, exc.code, exc.message, request_id_of(request))
+
+
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, _http_exception)
     app.add_exception_handler(RequestValidationError, _validation_exception)
+    app.add_exception_handler(ApiError, _api_error)
 
 
 class RequestContextMiddleware:
