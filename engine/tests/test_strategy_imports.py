@@ -1,0 +1,79 @@
+"""Import guard (S3-01): strategy code never imports a network, process or exchange-side module.
+
+Modules are parsed, never imported. ``engine/strategy/container_tests`` is excluded: it is test
+code that drives Freqtrade inside its image and is never loaded as a strategy.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from engine.strategy.guards import BANNED_MODULES, BANNED_PREFIXES, banned_imports
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCANNED = [REPO_ROOT / "engine" / "user_data" / "strategies", REPO_ROOT / "engine" / "strategy"]
+EXCLUDED = REPO_ROOT / "engine" / "strategy" / "container_tests"
+
+
+def strategy_modules() -> list[Path]:
+    files = [f for root in SCANNED for f in sorted(root.rglob("*.py"))]
+    return [f for f in files if EXCLUDED not in f.parents]
+
+
+def test_the_scan_covers_the_base_and_the_strategies() -> None:
+    names = {f.name for f in strategy_modules()}
+    assert {"base.py", "risk_client.py", "guards.py", "no_signal_strategy.py"} <= names
+
+
+@pytest.mark.parametrize("path", strategy_modules(), ids=lambda p: p.name)
+def test_strategy_modules_import_nothing_banned(path: Path) -> None:
+    assert banned_imports(path.read_text(encoding="utf-8"), str(path)) == []
+
+
+@pytest.mark.parametrize("module", sorted(BANNED_MODULES))
+def test_each_banned_module_is_caught(module: str) -> None:
+    for source in (f"import {module}", f"import {module}.sub as x", f"from {module} import thing"):
+        assert banned_imports(source) != [], source
+
+
+@pytest.mark.parametrize("prefix", BANNED_PREFIXES)
+def test_each_banned_freqtrade_area_is_caught(prefix: str) -> None:
+    for source in (f"import {prefix}", f"from {prefix} import Something", f"import {prefix}.x"):
+        assert banned_imports(source) != [], source
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from freqtrade import exchange",
+        "from freqtrade import rpc, strategy",
+        "__import__('ccxt')",
+        "import importlib\nimportlib.import_module('requests')",
+        "from importlib import import_module\nimport_module('socket')",
+        # Trade is allowed only for type hints; at run time it is refused.
+        "from freqtrade.persistence import Trade",
+        "if TYPE_CHECKING:\n    from freqtrade.persistence import Order",
+        "if TYPE_CHECKING:\n    from freqtrade.persistence import Trade, Order",
+    ],
+)
+def test_indirect_and_runtime_forms_are_caught(source: str) -> None:
+    assert banned_imports(source) != []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from freqtrade.strategy import IStrategy",
+        "from freqtrade.enums import RunMode",
+        "import pandas as pd",
+        "from decimal import Decimal",
+        "if TYPE_CHECKING:\n    from freqtrade.persistence import Trade",
+        "import typing\nif typing.TYPE_CHECKING:\n    from freqtrade.persistence import Trade",
+        "from .risk_client import EntryRequest",
+        "import httpxlike",  # a different module that merely shares a prefix
+    ],
+)
+def test_allowed_imports_pass(source: str) -> None:
+    assert banned_imports(source) == []

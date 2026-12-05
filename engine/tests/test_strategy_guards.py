@@ -1,0 +1,98 @@
+"""Forbidden overrides and flags fail at class creation (S3-01, ADR-009).
+
+A stand-in base runs the same ``__init_subclass__`` hook as the real one (which is tested inside
+the Freqtrade image), so this exercises :func:`check_strategy_class` exactly as the base calls it.
+"""
+
+from __future__ import annotations
+
+from typing import Any, ClassVar
+
+import pytest
+
+from engine.strategy.guards import (
+    FORBIDDEN_FLAGS,
+    FORBIDDEN_OVERRIDES,
+    StrategyContractError,
+    check_strategy_class,
+)
+
+
+class StandInBase:
+    can_short: ClassVar[bool] = False
+    position_adjustment_enable: ClassVar[bool] = False
+    use_custom_stoploss: ClassVar[bool] = True
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        check_strategy_class(cls, StandInBase)
+
+
+def make(name: str, namespace: dict[str, object], base: type = StandInBase) -> type:
+    return type(name, (base,), namespace)
+
+
+def test_a_well_behaved_strategy_is_accepted() -> None:
+    strategy = make("Good", {"populate_entry_trend": lambda self, df, md: df, "timeframe": "5m"})
+    assert issubclass(strategy, StandInBase)
+
+
+@pytest.mark.parametrize("name", FORBIDDEN_OVERRIDES)
+def test_each_forbidden_override_fails_at_class_creation(name: str) -> None:
+    with pytest.raises(StrategyContractError, match=name):
+        make("Bad", {name: lambda *args, **kwargs: True})
+
+
+@pytest.mark.parametrize("name", FORBIDDEN_OVERRIDES)
+def test_an_override_in_a_mixin_is_caught(name: str) -> None:
+    # A mixin that does not inherit from the base, listed before it, would shadow its method.
+    mixin = type("Mixin", (), {name: lambda *a, **k: True})
+    with pytest.raises(StrategyContractError, match=name):
+        type("Child", (mixin, StandInBase), {})
+
+
+def test_classes_after_the_base_are_not_checked() -> None:
+    # The base's own parents (IStrategy in the real base) define these callbacks legitimately.
+    parent = type("Parent", (), {"confirm_trade_entry": lambda *a, **k: True})
+    base = type("Base", (parent,), {})
+    check_strategy_class(type("Child", (base,), {}), base)
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("can_short", True),
+        ("position_adjustment_enable", True),
+        ("use_custom_stoploss", False),
+        ("can_short", 1),  # truthy but not the allowed object
+        ("use_custom_stoploss", 1),
+    ],
+)
+def test_each_forbidden_flag_fails_at_class_creation(flag: str, value: object) -> None:
+    with pytest.raises(StrategyContractError, match=flag):
+        make("Bad", {flag: value})
+
+
+def test_the_flags_cover_the_ticket() -> None:
+    assert FORBIDDEN_FLAGS == {
+        "can_short": False,
+        "position_adjustment_enable": False,
+        "use_custom_stoploss": True,
+    }
+    assert set(FORBIDDEN_OVERRIDES) >= {
+        "confirm_trade_entry",
+        "custom_stake_amount",
+        "custom_stoploss",
+        "order_filled",
+        "adjust_entry_price",
+        "adjust_order_price",
+        "adjust_trade_position",
+        "custom_entry_price",
+    }
+
+
+def test_the_message_names_the_class_and_the_item() -> None:
+    with pytest.raises(StrategyContractError) as raised:
+        make("SneakyStrategy", {"confirm_trade_entry": lambda *a, **k: True})
+    assert "SneakyStrategy" in str(raised.value)
+    assert "confirm_trade_entry" in str(raised.value)

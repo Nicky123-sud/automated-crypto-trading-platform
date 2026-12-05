@@ -1,19 +1,17 @@
-"""Placeholder strategy for the Sprint 1 local stack: it never emits a signal.
+"""Placeholder strategy for the local stack: it never emits a signal.
 
-Strategies are out of scope in Sprint 1. Freqtrade requires one to start, so this one keeps the
-engine running on public data without ever creating an entry or exit.
+Freqtrade needs a strategy to start, so this one keeps the dry-run engine running on public data
+without ever creating an entry or exit. Since S3-01 it inherits the strategy base, so even a
+signal would go through the risk client (which refuses everything outside backtesting).
 """
 
-from freqtrade.strategy import IStrategy
+from engine.strategy.base import TradeSignalStrategy
 from pandas import DataFrame
 
 
-class NoSignalStrategy(IStrategy):
-    INTERFACE_VERSION = 3
+class NoSignalStrategy(TradeSignalStrategy):
     timeframe = "5m"
     minimal_roi = {"0": 10}  # noqa: RUF012 - Freqtrade reads these as class attributes
-    stoploss = -0.02
-    can_short = False
 
     def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:  # type: ignore[type-arg]
         return dataframe

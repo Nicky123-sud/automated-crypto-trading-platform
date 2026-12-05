@@ -53,7 +53,9 @@ ignore = ["PLR2004"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/tests", "spikes", "db"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "spikes", "db"]
+# engine/strategy/base.py and its container_tests import freqtrade, which exists only in the pinned
+# image; they are type-checked by use there (S3-01).
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
@@ -63,6 +65,9 @@ pythonpath = ["."]
 [tool.coverage.run]
 source = ["tradecore"]
 branch = true
+# S3-01: the Freqtrade adapter and its tests run only inside the pinned image (CI `stack` job);
+# `--cov=engine.strategy` measures the pure modules that run here.
+omit = ["*/engine/strategy/base.py", "*/engine/strategy/container_tests/*"]
 
 [tool.coverage.report]
 # NFR-10 / CLAUDE.md: 95% target for financial calculations in libs/tradecore.

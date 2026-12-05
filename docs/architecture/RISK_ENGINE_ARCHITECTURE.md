@@ -10,9 +10,12 @@ Status: math core **Built** (Phase 1); service **Planned** (Phase 4). Decisions:
 | Ceiling guard | `tradecore.config.load_risk_config` | Refuses values above the approved ceilings, floats, non-positive values, unknown keys and missing keys. Raising a ceiling needs an ADR and owner approval. |
 | Money | `tradecore.money` | `to_decimal` refuses float, bool, NaN and infinity. Tick, step and minimum notional enforced. Quantities always round **down**. |
 | Sizing | `tradecore.sizing` | size = equity × risk ÷ per-unit loss including fees; capped at what equity can buy; rejects below the exchange minimum. Property-tested: risk at stop ≤ budget. Known answer: 10,000 USDT equity, entry 60,000, stop 58,800 gives 0.04166 BTC and 49.992 USDT at risk. |
-| No-float lint | `tradecore.nofloat` | AST check in pre-commit and CI over `libs/tradecore/src` |
+| No-float lint | `tradecore.nofloat` | AST check in pre-commit and CI over `libs/tradecore/src`, `engine/strategy/risk_client.py` and `engine/strategy/guards.py` (S3-01) |
 | Halt state | migration 0001 | Seeded halted; `trading_app` can set but not clear (trigger) |
 | Entry-path guard | `engine/guard` | `force_entry_enable` and `position_adjustment_enable` must be false (ADR-009) |
+| Strategy base (S3-01) | `engine/strategy/base.py` | Every strategy inherits `TradeSignalStrategy` and only emits signals plus a `stop_price`. Final `custom_stake_amount` sizes through the risk client (0 on any error); final `confirm_trade_entry` approves the exact amount (False on any error or anything but an approved `RiskDecision`); the approved stop is stored on fill and enforced by `custom_stoploss` (backstop -10%). Runs inside the pinned Freqtrade image; tested there |
+| Risk client contract (S3-01) | `engine/strategy/risk_client.py` | `EntryRequest`, `RiskDecision`, `RiskClient`. `RefuseAllRiskClient` everywhere except backtest and hyperopt; `BacktestRiskClient` sizes with `tradecore.sizing` at the `config/risk.toml` ceiling and approves only up to the sized quantity. Decimal only, no-float scanned. S4-09 replaces the implementation with the risk-service client, not the contract |
+| Strategy guards (S3-01) | `engine/strategy/guards.py` | A strategy defining a base-owned callback or helper, or setting `can_short`, `position_adjustment_enable` or `use_custom_stoploss` to a risky value, fails at import. An AST import guard refuses network, process and exchange-side imports in strategy code |
 
 ## 2. Request flow (Phase 4)
 

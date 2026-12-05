@@ -1,0 +1,150 @@
+"""Compensating controls for the strategy boundary (S3-01, ADR-003, ADR-009).
+
+Strategy code shares a process with Freqtrade (and, from Phase 8, the exchange key), so these
+checks make the base class's guarantees hard to undo by accident:
+
+- :func:`check_strategy_class` refuses, at import, a strategy that overrides a callback the base
+  owns or sets a flag that bypasses the risk callback (ADR-009).
+- :func:`banned_imports` parses a module (never imports it) and lists imports of network, process
+  or exchange-side modules. A test runs it over every strategy module.
+
+The independent control is the watchdog's approval-record check (S6-06). This module imports
+neither Freqtrade nor pandas.
+"""
+
+from __future__ import annotations
+
+import ast
+from typing import Final
+
+__all__ = [
+    "BANNED_MODULES",
+    "BANNED_PREFIXES",
+    "FORBIDDEN_FLAGS",
+    "FORBIDDEN_OVERRIDES",
+    "StrategyContractError",
+    "banned_imports",
+    "check_strategy_class",
+]
+
+# Callbacks the base owns (ADR-009: the risk callback, sizing, the stop, and entry repricing),
+# then the base's internal helpers, which a subclass could otherwise replace to skip the checks.
+FORBIDDEN_OVERRIDES: Final = (
+    "confirm_trade_entry",
+    "custom_stake_amount",
+    "custom_stoploss",
+    "order_filled",
+    "adjust_entry_price",
+    "adjust_order_price",
+    "adjust_trade_position",
+    "custom_entry_price",
+    "_risk_client",
+    "_select_risk_client",
+    "_signal_stop",
+    "_entry_request",
+    "_fee_rate",
+    "_pending_stops",
+    # Instance state the base caches; a class attribute of the same name would pre-empt it.
+    "_selected_client",
+    "_approved_stops",
+)
+
+# Attribute -> the only value allowed.
+FORBIDDEN_FLAGS: Final[dict[str, bool]] = {
+    "can_short": False,
+    "position_adjustment_enable": False,
+    "use_custom_stoploss": True,
+}
+
+BANNED_MODULES: Final = frozenset(
+    {
+        "ccxt",
+        "requests",
+        "httpx",
+        "aiohttp",
+        "socket",
+        "urllib",
+        "http",
+        "websockets",
+        "subprocess",
+    }
+)
+BANNED_PREFIXES: Final = ("freqtrade.exchange", "freqtrade.rpc", "freqtrade.persistence")
+# Allowed only for type hints in the base: ``from freqtrade.persistence import Trade`` inside
+# ``if TYPE_CHECKING:``, which never runs.
+TYPE_ONLY_IMPORT: Final = ("freqtrade.persistence", frozenset({"Trade"}))
+
+
+class StrategyContractError(TypeError):
+    """A strategy class breaks the base class contract. The message names the item."""
+
+
+def check_strategy_class(cls: type, base: type) -> None:
+    """Raise if ``cls`` (a subclass of ``base``) overrides a forbidden name or sets a flag.
+
+    Every class before ``base`` in the method resolution order is checked, including mixins that
+    do not inherit from it: any of them would shadow the base's method.
+    """
+    for klass in cls.__mro__:
+        if klass is base:
+            break
+        for name in FORBIDDEN_OVERRIDES:
+            if name in vars(klass):
+                raise StrategyContractError(
+                    f"{cls.__name__} must not define {name!r}; the strategy base owns it"
+                )
+    for flag, allowed in FORBIDDEN_FLAGS.items():
+        if getattr(cls, flag, allowed) is not allowed:
+            raise StrategyContractError(f"{cls.__name__}.{flag} must be {allowed}")
+
+
+def _banned(module: str) -> bool:
+    root = module.split(".", maxsplit=1)[0]
+    return root in BANNED_MODULES or any(
+        module == prefix or module.startswith(prefix + ".") for prefix in BANNED_PREFIXES
+    )
+
+
+def _type_checking_nodes(tree: ast.AST) -> set[int]:
+    """ids of the statements inside ``if TYPE_CHECKING:`` blocks."""
+    inside: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and (
+            (isinstance(node.test, ast.Name) and node.test.id == "TYPE_CHECKING")
+            or (isinstance(node.test, ast.Attribute) and node.test.attr == "TYPE_CHECKING")
+        ):
+            for statement in node.body:
+                inside.update(id(child) for child in ast.walk(statement))
+    return inside
+
+
+def banned_imports(source: str, filename: str = "<string>") -> list[str]:
+    """Every banned import in ``source``, as ``file:line: module``."""
+    tree = ast.parse(source, filename=filename)
+    type_only = _type_checking_nodes(tree)
+    found: list[str] = []
+    for node in ast.walk(tree):
+        modules: list[str] = []
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            module, allowed_names = TYPE_ONLY_IMPORT
+            names = {alias.name for alias in node.names}
+            if node.module == module and id(node) in type_only and names <= allowed_names:
+                continue
+            modules = [node.module, *(f"{node.module}.{name}" for name in sorted(names))]
+        elif isinstance(node, ast.Call) and _is_dynamic_import(node):
+            found.append(f"{filename}:{node.lineno}: dynamic import")
+            continue
+        for module in modules:
+            if _banned(module):
+                found.append(f"{filename}:{getattr(node, 'lineno', 0)}: {module}")
+                break
+    return found
+
+
+def _is_dynamic_import(node: ast.Call) -> bool:
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id in {"__import__", "import_module"}
+    return isinstance(func, ast.Attribute) and func.attr == "import_module"

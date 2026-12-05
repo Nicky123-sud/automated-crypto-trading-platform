@@ -1,0 +1,247 @@
+"""The base every strategy inherits: strategies only emit signals (S3-01, ADR-003, ADR-009).
+
+A subclass implements ``populate_indicators``, ``populate_entry_trend`` and
+``populate_exit_trend``, and writes a ``stop_price`` on every row where ``enter_long == 1``.
+Everything that turns a signal into an order belongs to this class:
+
+- ``custom_stake_amount`` sizes the entry through the risk client; any error means a stake of 0,
+  which Freqtrade treats as "no trade" (never its proposed stake).
+- ``confirm_trade_entry`` asks the risk client to approve the exact amount and rate; any error
+  or anything but an approved ``RiskDecision`` means False. Freqtrade's own wrapper fails open
+  (ADR-009), so this method never lets an exception reach it.
+- ``order_filled`` stores the approved stop on the trade, and ``custom_stoploss`` enforces it.
+  The class ``stoploss`` (-10%) is only a backstop, wider than any approved stop.
+
+These callbacks, the risky flags and the internal helpers cannot be overridden: the guard runs
+in ``__init_subclass__``, so a bad strategy fails at import, before Freqtrade starts.
+
+Freqtrade passes floats. They are converted once, here, with ``Decimal(str(x))``; all decisions
+are made in Decimal by ``engine.strategy.risk_client``. This module runs only inside the pinned
+Freqtrade image and is tested there (``container_tests``).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar, Final, final
+
+from freqtrade.enums import RunMode
+from freqtrade.strategy import IStrategy, stoploss_from_absolute
+
+from engine.strategy.guards import check_strategy_class
+from engine.strategy.risk_client import (
+    BacktestRiskClient,
+    EntryRequest,
+    RefuseAllRiskClient,
+    RiskClient,
+    is_approved,
+)
+from tradecore.money import MoneyError, to_decimal
+
+if TYPE_CHECKING:
+    from freqtrade.persistence import Trade
+
+__all__ = ["DEFAULT_FEE_RATE", "RISK_CONFIG_ENV", "TradeSignalStrategy"]
+
+log = logging.getLogger(__name__)
+
+RISK_CONFIG_ENV: Final = "TRADEPLAT_RISK_CONFIG"
+DEFAULT_RISK_CONFIG: Final = "/opt/config/risk.toml"
+# Binance spot taker fee without discounts. A higher configured fee is used if set; a lower one
+# never is, so the fee assumption can only make sizing more conservative.
+DEFAULT_FEE_RATE: Final = Decimal("0.001")
+# Freqtrade turns the stake back into an amount in floating point. Asking for slightly less than
+# the approved quantity keeps that amount from ever exceeding it; it only reduces risk.
+STAKE_MARGIN: Final = Decimal("0.9999")
+BACKTEST_MODES: Final = frozenset({RunMode.BACKTEST, RunMode.HYPEROPT})
+STOP_KEY: Final = "stop_price"
+
+
+def _dec(value: object, name: str) -> Decimal:
+    """Freqtrade's float (or int or str) as a finite Decimal; NaN and infinity raise."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str | Decimal):
+        raise MoneyError(f"{name} has an unexpected type")
+    return to_decimal(str(value), name=name)
+
+
+class TradeSignalStrategy(IStrategy):
+    """Base class for every strategy. Subclasses emit signals and a stop; nothing else."""
+
+    INTERFACE_VERSION = 3
+    can_short: ClassVar[bool] = False
+    position_adjustment_enable: ClassVar[bool] = False
+    use_custom_stoploss: ClassVar[bool] = True
+    stoploss = -0.10  # backstop only; the approved stop is enforced by custom_stoploss
+    order_types: ClassVar[dict[str, Any]] = {
+        "entry": "limit",
+        "exit": "limit",
+        "stoploss": "market",
+        "stoploss_on_exchange": True,
+    }
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        check_strategy_class(cls, TradeSignalStrategy)
+
+    # Internal helpers (forbidden to subclasses; see engine.strategy.guards) ----------------------
+
+    @final
+    def _risk_client(self) -> RiskClient:
+        client: RiskClient | None = getattr(self, "_selected_client", None)
+        if client is None:
+            client = self._select_risk_client()
+            self._selected_client = client
+        return client
+
+    @final
+    def _select_risk_client(self) -> RiskClient:
+        """Backtest and hyperopt size at the approved ceiling; every other mode refuses all."""
+        runmode = getattr(getattr(self, "dp", None), "runmode", None)
+        if runmode not in BACKTEST_MODES:
+            return RefuseAllRiskClient()
+        path = Path(os.environ.get(RISK_CONFIG_ENV, DEFAULT_RISK_CONFIG))
+        try:
+            return BacktestRiskClient.from_file(path)
+        except Exception:  # fail closed: no readable ceiling, no entries
+            log.warning("risk_config_unreadable; every entry is refused")
+            return RefuseAllRiskClient()
+
+    @final
+    def _signal_stop(self, pair: str) -> Decimal:
+        """The ``stop_price`` of the signal candle (the last analysed row, which must signal)."""
+        dataframe, _ = self.dp.get_analyzed_dataframe(pair, self.timeframe)
+        if dataframe is None or len(dataframe) == 0:
+            raise MoneyError("no analysed candle")
+        last = dataframe.iloc[-1]
+        if STOP_KEY not in last.index or last.get("enter_long") != 1:
+            raise MoneyError("the signal candle has no stop")
+        return _dec(last[STOP_KEY], STOP_KEY)
+
+    @final
+    def _fee_rate(self) -> Decimal:
+        configured = self.config.get("fee")
+        if configured is None:
+            return DEFAULT_FEE_RATE
+        return max(DEFAULT_FEE_RATE, _dec(configured, "fee"))
+
+    @final
+    def _entry_request(
+        self, pair: str, rate: object, stop: Decimal, quantity: Decimal
+    ) -> EntryRequest:
+        equity = _dec(self.wallets.get_total_stake_amount(), "equity")
+        return EntryRequest(
+            pair=pair,
+            entry_price=_dec(rate, "rate"),
+            stop_price=stop,
+            quantity=quantity,
+            fee_rate=self._fee_rate(),
+            equity=equity,
+        )
+
+    # Callbacks owned by the base (forbidden to subclasses) ----------------------------------------
+
+    @final
+    def custom_stake_amount(  # noqa: PLR0913, PLR0917 - Freqtrade's signature
+        self,
+        pair: str,
+        current_time: datetime,
+        current_rate: float,
+        proposed_stake: float,
+        min_stake: float | None,
+        max_stake: float,
+        leverage: float,
+        entry_tag: str | None,
+        side: str,
+        **kwargs: Any,
+    ) -> float:
+        try:
+            if side != "long":
+                return 0.0
+            stop = self._signal_stop(pair)
+            request = self._entry_request(pair, current_rate, stop, Decimal(0))
+            decision = self._risk_client().size(request)
+            if not is_approved(decision):
+                log.info("entry_refused stage=size reason=%s", getattr(decision, "reason", "?"))
+                return 0.0
+            stake = decision.quantity * request.entry_price * STAKE_MARGIN
+            if stake <= 0 or stake > _dec(max_stake, "max_stake"):
+                log.info("entry_refused stage=size reason=stake_out_of_range")
+                return 0.0
+            self._pending_stops()[pair] = stop
+            return float(stake)
+        except Exception as exc:  # fail closed: a stake of 0 means no trade
+            log.warning("entry_refused stage=size error=%s", type(exc).__name__)
+            return 0.0
+
+    @final
+    def confirm_trade_entry(  # noqa: PLR0913, PLR0917 - Freqtrade's signature
+        self,
+        pair: str,
+        order_type: str,
+        amount: float,
+        rate: float,
+        time_in_force: str,
+        current_time: datetime,
+        entry_tag: str | None,
+        side: str,
+        **kwargs: Any,
+    ) -> bool:
+        try:
+            stop = self._pending_stops().get(pair)
+            if side != "long" or stop is None:
+                return False
+            request = self._entry_request(pair, rate, stop, _dec(amount, "amount"))
+            decision = self._risk_client().approve(request)
+            if is_approved(decision):
+                return True
+            log.info("entry_refused stage=approve reason=%s", getattr(decision, "reason", "?"))
+        except Exception as exc:  # fail closed: Freqtrade's wrapper would return True
+            log.warning("entry_refused stage=approve error=%s", type(exc).__name__)
+        self._pending_stops().pop(pair, None)
+        return False
+
+    @final
+    def order_filled(
+        self, pair: str, trade: Trade, order: Any, current_time: datetime, **kwargs: Any
+    ) -> None:
+        try:
+            if order.ft_order_side != trade.entry_side:
+                return
+            stop = self._pending_stops().pop(pair, None)
+            if stop is not None and trade.get_custom_data(STOP_KEY) is None:
+                trade.set_custom_data(STOP_KEY, str(stop))
+        except Exception as exc:  # the backstop stop still applies
+            log.warning("stop_not_stored error=%s", type(exc).__name__)
+
+    @final
+    def custom_stoploss(  # noqa: PLR0913, PLR0917 - Freqtrade's signature
+        self,
+        pair: str,
+        trade: Trade,
+        current_time: datetime,
+        current_rate: float,
+        current_profit: float,
+        after_fill: bool,
+        **kwargs: Any,
+    ) -> float | None:
+        try:
+            stored = trade.get_custom_data(STOP_KEY)
+            if stored is None:
+                return self.stoploss
+            stop = to_decimal(str(stored), name=STOP_KEY)
+            return stoploss_from_absolute(float(stop), current_rate)
+        except Exception as exc:  # never block an exit: fall back to the backstop
+            log.warning("stop_unreadable error=%s", type(exc).__name__)
+            return self.stoploss
+
+    @final
+    def _pending_stops(self) -> dict[str, Decimal]:
+        stops: dict[str, Decimal] | None = getattr(self, "_approved_stops", None)
+        if stops is None:
+            stops = {}
+            self._approved_stops = stops
+        return stops
