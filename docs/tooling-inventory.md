@@ -43,9 +43,9 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | redis (redis-py) | Readiness check and live prices (S2-01, S2-07) | PyPI | Approved (as above) | 8.2.0 |
 | structlog | JSON logging with redaction (S2-01) | PyPI | Approved (as above) | 26.1.0 |
 | uvicorn | ASGI server (S2-01) | PyPI | Approved (as above) | 0.55.0 |
-| argon2-cffi | Argon2id password hashing (S2-03) | PyPI | Proposed; approved when the owner merges the PR that marks S2-03 READY | 25.1.0, MIT |
-| pyotp | TOTP, RFC 6238 (S2-03) | PyPI | As above | 2.12.1, MIT |
-| cryptography | AES-256-GCM for TOTP secrets (S2-03); later envelope encryption (S2-14) | PyPI (pyca) | As above | 50.0.2, Apache-2.0 or BSD-3-Clause |
+| argon2-cffi | Argon2id password hashing (S2-03) | PyPI | Approved (the owner merged PR #118, which marked S2-03 READY) | 25.1.0, MIT; pinned `==` in `api/pyproject.toml`. Brings argon2-cffi-bindings and cffi (locked in `uv.lock`) |
+| pyotp | TOTP, RFC 6238 (S2-03) | PyPI | As above | 2.12.1, MIT; pinned `==` |
+| cryptography | AES-256-GCM for TOTP secrets (S2-03); later envelope encryption (S2-14) | PyPI (pyca) | As above | 50.0.2, Apache-2.0 or BSD-3-Clause; pinned `==` |
 | httpx | Test client for the API (S2-01, dev only) | PyPI | Approved (as above) | 0.29.0, dev group only |
 
 ## Quality
