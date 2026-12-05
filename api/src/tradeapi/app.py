@@ -6,14 +6,19 @@ the environment and exits at start if any required setting is missing or invalid
 
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import dataclass
 
 from fastapi import FastAPI
 from redis.asyncio import Redis
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tradeapi import __version__
+from tradeapi.auth.passwords import Passwords
+from tradeapi.auth.routes import AuthService
+from tradeapi.auth.routes import router as auth_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
@@ -23,46 +28,87 @@ from tradeapi.settings import Settings, load_settings
 log = get_logger("tradeapi.app")
 
 
+@dataclass(frozen=True)
+class Resources:
+    """Connections shared by readiness and the auth routes."""
+
+    engine: AsyncEngine
+    redis: Redis
+
+
+def build_resources(settings: Settings) -> Resources:
+    timeout = settings.readiness_timeout_seconds
+    engine = create_async_engine(
+        settings.database_url.get_secret_value(),
+        pool_pre_ping=True,
+        pool_size=4,
+        max_overflow=4,
+        connect_args={"connect_timeout": max(1, int(timeout))},
+    )
+    redis = Redis.from_url(
+        settings.redis_url.get_secret_value(),
+        socket_connect_timeout=timeout,
+        socket_timeout=timeout,
+    )
+    return Resources(engine=engine, redis=redis)
+
+
 def _lifespan(
-    settings: Settings, checks: Mapping[str, Check] | None
+    settings: Settings,
+    checks: Mapping[str, Check] | None,
+    resources: Resources | None,
+    passwords: Passwords | None,
+    clock: Callable[[], float],
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.readiness_timeout = settings.readiness_timeout_seconds
+        # Injected checks without resources (tests): no connections, auth answers 503.
+        owned = build_resources(settings) if resources is None and checks is None else None
+        shared = resources or owned
         if checks is not None:
             app.state.readiness_checks = dict(checks)
-            yield
-            return
-        timeout = settings.readiness_timeout_seconds
-        engine = create_async_engine(
-            settings.database_url.get_secret_value(),
-            pool_pre_ping=True,
-            pool_size=2,
-            max_overflow=2,
-            connect_args={"connect_timeout": max(1, int(timeout))},
+        elif shared is not None:
+            app.state.readiness_checks = {
+                "database": database_check(shared.engine),
+                "redis": redis_check(shared.redis),
+                "migrations": migrations_check(shared.engine, settings.migrations_dir),
+            }
+        app.state.auth = (
+            AuthService(
+                engine=shared.engine,
+                redis=shared.redis,
+                secrets=settings.auth_secrets,
+                passwords=passwords or Passwords(),
+                clock=clock,
+            )
+            if shared is not None
+            else None
         )
-        redis = Redis.from_url(
-            settings.redis_url.get_secret_value(),
-            socket_connect_timeout=timeout,
-            socket_timeout=timeout,
-        )
-        app.state.readiness_checks = {
-            "database": database_check(engine),
-            "redis": redis_check(redis),
-            "migrations": migrations_check(engine, settings.migrations_dir),
-        }
         log.info("api_started", env=settings.env)
         try:
             yield
         finally:
-            await redis.aclose()
-            await engine.dispose()
+            if owned is not None:
+                await owned.redis.aclose()
+                await owned.engine.dispose()
 
     return lifespan
 
 
-def create_app(settings: Settings, checks: Mapping[str, Check] | None = None) -> FastAPI:
-    """Build the API. ``checks`` replaces the real readiness checks (used by tests)."""
+def create_app(
+    settings: Settings,
+    checks: Mapping[str, Check] | None = None,
+    *,
+    resources: Resources | None = None,
+    passwords: Passwords | None = None,
+    clock: Callable[[], float] = time.time,
+) -> FastAPI:
+    """Build the API.
+
+    ``checks`` replaces the real readiness checks, ``resources`` the database and Redis
+    connections, ``passwords`` the Argon2 hasher and ``clock`` the TOTP clock (all for tests).
+    """
     configure_logging(settings.log_level)
     docs = settings.docs_enabled
     app = FastAPI(
@@ -72,10 +118,11 @@ def create_app(settings: Settings, checks: Mapping[str, Check] | None = None) ->
         docs_url="/api/docs" if docs else None,
         redoc_url=None,
         openapi_url="/api/openapi.json" if docs else None,
-        lifespan=_lifespan(settings, checks),
+        lifespan=_lifespan(settings, checks, resources, passwords, clock),
     )
     install_error_handlers(app)
     app.include_router(health_router)
+    app.include_router(auth_router)
     # Added last, so it is the outermost user middleware and sees every response.
     app.add_middleware(RequestContextMiddleware)
     return app

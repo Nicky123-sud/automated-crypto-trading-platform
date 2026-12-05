@@ -1,0 +1,443 @@
+"""Auth endpoints under ``/api/v1/auth`` (S2-03).
+
+Order of checks on every route: per-IP rate limit (Redis; 503 if unavailable), then for ``POST``
+the CSRF double-submit check, both before any database work. Tokens only ever travel in
+``__Host-`` cookies (Secure, HttpOnly, SameSite=Strict, Path=/, no Domain), never in a body.
+
+Every failure of ``POST /login`` (unknown email, disabled user, wrong password) gives the same
+status and body, after the same amount of Argon2 work.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+from http import HTTPStatus
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from tradeapi.auth import audit, lockout
+from tradeapi.auth import sessions as store
+from tradeapi.auth.crypto import (
+    DecryptionError,
+    email_hash,
+    ip_hash,
+    new_token,
+    normalise_email,
+    open_totp_secret,
+)
+from tradeapi.auth.csrf import CSRF_COOKIE, csrf_ok
+from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, Passwords
+from tradeapi.auth.ratelimit import RateLimiter
+from tradeapi.auth.totp import matching_step
+from tradeapi.errors import ApiError
+from tradeapi.logging import get_logger
+from tradeapi.settings import AuthSecrets
+
+__all__ = ["PENDING_COOKIE", "SESSION_COOKIE", "AuthService", "router"]
+
+SESSION_COOKIE = "__Host-session"
+PENDING_COOKIE = "__Host-pending"
+CSRF_MAX_AGE = 12 * 3600
+ADMIN_ROLES = frozenset({"owner", "admin"})
+
+log = get_logger("tradeapi.auth")
+
+
+@dataclass
+class AuthService:
+    """Everything the auth routes need, built once at start-up."""
+
+    engine: AsyncEngine
+    redis: Redis
+    secrets: AuthSecrets
+    passwords: Passwords = field(default_factory=Passwords)
+    clock: Callable[[], float] = time.time
+    limiter: RateLimiter = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.limiter = RateLimiter(self.redis, clock=self.clock)
+
+    def email_hash(self, email: str) -> str:
+        return email_hash(self.secrets.auth_hmac_key_bytes, email)
+
+    def ip_hash(self, request: Request) -> str:
+        peer = request.client.host if request.client else "unknown"
+        return ip_hash(self.secrets.auth_hmac_key_bytes, peer)
+
+
+# Errors: fixed codes and messages ---------------------------------------------------------------
+
+INVALID_CREDENTIALS = ApiError(
+    HTTPStatus.UNAUTHORIZED, "invalid_credentials", "Invalid email or password"
+)
+INVALID_CODE = ApiError(HTTPStatus.UNAUTHORIZED, "invalid_code", "Invalid code")
+NOT_SIGNED_IN = ApiError(HTTPStatus.UNAUTHORIZED, "unauthorized", "Not signed in")
+LOCKED = ApiError(
+    HTTPStatus.TOO_MANY_REQUESTS, "locked", "Too many failed attempts; try again later"
+)
+RATE_LIMITED = ApiError(HTTPStatus.TOO_MANY_REQUESTS, "rate_limited", "Too many requests")
+CSRF_FAILED = ApiError(HTTPStatus.FORBIDDEN, "csrf_failed", "CSRF token missing or invalid")
+FORBIDDEN = ApiError(HTTPStatus.FORBIDDEN, "forbidden", "Not permitted")
+UNAVAILABLE = ApiError(
+    HTTPStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Authentication is unavailable"
+)
+
+
+# Request and response bodies ---------------------------------------------------------------------
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class LoginIn(_Body):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+
+
+class CodeIn(_Body):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class AccountIn(_Body):
+    account_id: UUID
+
+
+class ContextIn(_Body):
+    context: Literal["viewer", "admin"]
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class CsrfOut(BaseModel):
+    csrf: str
+
+
+class NextOut(BaseModel):
+    next: Literal["totp"]
+
+
+class AccountOut(BaseModel):
+    account_id: UUID
+    display_name: str
+    role: str
+
+
+class SignedInOut(BaseModel):
+    accounts: list[AccountOut]
+    active_account_id: UUID | None
+    context: Literal["viewer", "admin"]
+
+
+class SessionOut(BaseModel):
+    active_account_id: UUID | None
+    context: Literal["viewer", "admin"]
+
+
+class LogoutOut(BaseModel):
+    status: Literal["logged_out"]
+
+
+# Dependencies (run before any database work) -----------------------------------------------------
+
+
+def auth_service(request: Request) -> AuthService:
+    service = getattr(request.app.state, "auth", None)
+    if not isinstance(service, AuthService):
+        raise UNAVAILABLE
+    return service
+
+
+Service = Annotated[AuthService, Depends(auth_service)]
+
+
+async def rate_limit(request: Request, service: Service) -> None:
+    try:
+        allowed = await service.limiter.allow(service.ip_hash(request))
+    except (RedisError, OSError, TimeoutError) as exc:  # fail closed: no limiter, no auth
+        log.warning("rate_limiter_unavailable", error_type=type(exc).__name__)
+        raise UNAVAILABLE from None
+    if not allowed:
+        raise RATE_LIMITED
+
+
+def require_csrf(request: Request) -> None:
+    if not csrf_ok(request):
+        raise CSRF_FAILED
+
+
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"], dependencies=[Depends(rate_limit)])
+CSRF = [Depends(require_csrf)]
+
+
+# Helpers -----------------------------------------------------------------------------------------
+
+
+def _set_cookie(
+    response: JSONResponse, name: str, value: str, max_age: int, *, httponly: bool = True
+) -> None:
+    response.set_cookie(
+        name,
+        value,
+        max_age=max(max_age, 1),
+        path="/",
+        secure=True,
+        httponly=httponly,
+        samesite="strict",
+    )
+
+
+def _clear_cookie(response: JSONResponse, name: str) -> None:
+    response.delete_cookie(name, path="/", secure=True, httponly=True, samesite="strict")
+
+
+def _seconds_until(expires_at: datetime, now: datetime) -> int:
+    return int((expires_at - now).total_seconds())
+
+
+TotpResult = Literal["ok", "bad", "error"]
+
+
+async def _check_totp(
+    conn: AsyncConnection, service: AuthService, user: store.UserRow, code: str
+) -> TotpResult:
+    row = await store.totp_secret(conn, user.id)
+    if row is None:
+        return "bad"
+    try:
+        secret = open_totp_secret(service.secrets.totp_kek_bytes, user.id, row.sealed)
+    except DecryptionError:
+        log.error("totp_decryption_failed", user_id=str(user.id))
+        return "error"
+    step = matching_step(secret, code, service.clock(), row.last_used_step)
+    if step is None or not await store.claim_totp_step(conn, user.id, step):
+        return "bad"
+    return "ok"
+
+
+async def _totp_failed(
+    conn: AsyncConnection,
+    user: store.UserRow,
+    email_h: str,
+    ip_h: str,
+    stage: str,
+) -> bool:
+    """Record a failed code; True if this failure locked the email."""
+    await lockout.record_attempt(conn, email_h, ip_h, success=False)
+    await audit.record(conn, "auth.totp.failure", user.id, stage=stage)
+    if await lockout.is_locked(conn, email_h):
+        await audit.record(conn, "auth.login.locked", user.id, stage=stage, reason="threshold")
+        return True
+    return False
+
+
+async def _signed_in(
+    conn: AsyncConnection, token: str | None
+) -> tuple[str, store.SessionRow, store.UserRow]:
+    """The token, live viewer/admin session and enabled user, or 401."""
+    if not token:
+        raise NOT_SIGNED_IN
+    session = await store.find_session(conn, token)
+    user = await store.user_by_id(conn, session.user_id) if session else None
+    if session is None or user is None or user.disabled:
+        raise NOT_SIGNED_IN
+    return token, session, user
+
+
+# Routes ------------------------------------------------------------------------------------------
+
+
+@router.get("/csrf", response_model=CsrfOut)
+async def csrf() -> JSONResponse:
+    token = new_token()
+    response = JSONResponse(CsrfOut(csrf=token).model_dump())
+    _set_cookie(response, CSRF_COOKIE, token, CSRF_MAX_AGE, httponly=False)
+    return response
+
+
+@router.post("/login", response_model=NextOut, dependencies=CSRF)
+async def login(body: LoginIn, request: Request, service: Service) -> JSONResponse:
+    email = normalise_email(body.email)
+    email_h, ip_h = service.email_hash(email), service.ip_hash(request)
+
+    async with service.engine.begin() as conn:
+        user = await store.user_by_email(conn, email)
+        locked = await lockout.is_locked(conn, email_h)
+        if locked:
+            await audit.record(conn, "auth.login.locked", user.id if user else None, stage="login")
+    if locked:
+        raise LOCKED
+
+    # Outside the transaction: Argon2 takes a while and needs no connection.
+    stored = user.password_hash if user else None
+    verified = await asyncio.to_thread(service.passwords.verify, stored, body.password)
+    ok = verified and user is not None and not user.disabled
+
+    async with service.engine.begin() as conn:
+        if user is None or not ok:
+            actor = user.id if user else None
+            await lockout.record_attempt(conn, email_h, ip_h, success=False)
+            await audit.record(conn, "auth.login.failure", actor, stage="password")
+            if await lockout.is_locked(conn, email_h):
+                await audit.record(
+                    conn, "auth.login.locked", actor, stage="password", reason="threshold"
+                )
+            token = None
+        else:
+            now = await store.db_now(conn)
+            expires = now + store.LIFETIMES["pending_totp"]
+            token = await store.create_session(conn, user.id, "pending_totp", expires)
+            await audit.record(conn, "auth.login.password_ok", user.id)
+    if token is None:
+        raise INVALID_CREDENTIALS
+
+    response = JSONResponse(NextOut(next="totp").model_dump())
+    _set_cookie(response, PENDING_COOKIE, token, _seconds_until(expires, now))
+    return response
+
+
+@router.post("/totp", response_model=SignedInOut, dependencies=CSRF)
+async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse:
+    pending_token = request.cookies.get(PENDING_COOKIE)
+    if not pending_token:
+        raise NOT_SIGNED_IN
+    ip_h = service.ip_hash(request)
+    failure: ApiError | None = None
+
+    async with service.engine.begin() as conn:
+        pending = await store.find_session(conn, pending_token, ("pending_totp",))
+        user = await store.user_by_id(conn, pending.user_id) if pending else None
+        if pending is None or user is None or user.disabled:
+            raise NOT_SIGNED_IN  # nothing was written; the rollback is harmless
+        email_h = service.email_hash(user.email)
+        if await lockout.is_locked(conn, email_h):
+            await store.revoke_session(conn, pending_token)
+            await audit.record(conn, "auth.login.locked", user.id, stage="totp")
+            failure = LOCKED
+        else:
+            result = await _check_totp(conn, service, user, body.code)
+            if result == "error":
+                failure = INVALID_CODE
+            elif result == "bad":
+                if await _totp_failed(conn, user, email_h, ip_h, "totp"):
+                    await store.revoke_session(conn, pending_token)
+                failure = INVALID_CODE
+            else:
+                await lockout.record_attempt(conn, email_h, ip_h, success=True)
+                await store.revoke_session(conn, pending_token)
+                members = await store.memberships(conn, user.id)
+                active = members[0].account_id if len(members) == 1 else None
+                now = await store.db_now(conn)
+                expires = now + store.LIFETIMES["viewer"]
+                token = await store.create_session(conn, user.id, "viewer", expires, active)
+                await audit.record(conn, "auth.login.success", user.id, accounts=len(members))
+    if failure is not None:
+        raise failure
+
+    out = SignedInOut(
+        accounts=[
+            AccountOut(account_id=m.account_id, display_name=m.display_name, role=m.role)
+            for m in members
+        ],
+        active_account_id=active,
+        context="viewer",
+    )
+    response = JSONResponse(out.model_dump(mode="json"))
+    _set_cookie(response, SESSION_COOKIE, token, _seconds_until(expires, now))
+    _clear_cookie(response, PENDING_COOKIE)
+    return response
+
+
+@router.post("/account", response_model=SessionOut, dependencies=CSRF)
+async def account(body: AccountIn, request: Request, service: Service) -> JSONResponse:
+    async with service.engine.begin() as conn:
+        old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
+        members = await store.memberships(conn, user.id)
+        if body.account_id not in {m.account_id for m in members}:
+            raise FORBIDDEN  # the session is unchanged
+        await store.revoke_session(conn, old_token)
+        # Rotation keeps the absolute expiry: switching accounts never extends a session.
+        token = await store.create_session(
+            conn, user.id, session.role_context, session.expires_at, body.account_id
+        )
+        await audit.record(conn, "auth.account.switch", user.id, account_id=str(body.account_id))
+        now = await store.db_now(conn)
+
+    context: Literal["viewer", "admin"] = "admin" if session.role_context == "admin" else "viewer"
+    response = JSONResponse(
+        SessionOut(active_account_id=body.account_id, context=context).model_dump(mode="json")
+    )
+    _set_cookie(response, SESSION_COOKIE, token, _seconds_until(session.expires_at, now))
+    return response
+
+
+@router.post("/context", response_model=SessionOut, dependencies=CSRF)
+async def context(body: ContextIn, request: Request, service: Service) -> JSONResponse:
+    ip_h = service.ip_hash(request)
+    failure: ApiError | None = None
+
+    async with service.engine.begin() as conn:
+        old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
+        if body.context == "admin" and user.platform_role not in ADMIN_ROLES:
+            raise FORBIDDEN  # before the code is checked, so no time step is used up
+        email_h = service.email_hash(user.email)
+        if await lockout.is_locked(conn, email_h):
+            await audit.record(conn, "auth.login.locked", user.id, stage="context")
+            failure = LOCKED
+        else:
+            result = await _check_totp(conn, service, user, body.code)
+            if result == "error":
+                failure = INVALID_CODE
+            elif result == "bad":
+                await _totp_failed(conn, user, email_h, ip_h, "context")
+                failure = INVALID_CODE
+            else:
+                await lockout.record_attempt(conn, email_h, ip_h, success=True)
+                await store.revoke_session(conn, old_token)
+                now = await store.db_now(conn)
+                expires = now + store.LIFETIMES[body.context]
+                token = await store.create_session(
+                    conn, user.id, body.context, expires, session.active_account_id
+                )
+                await audit.record(
+                    conn,
+                    "auth.context.switch",
+                    user.id,
+                    from_context=session.role_context,
+                    to_context=body.context,
+                )
+    if failure is not None:
+        raise failure
+
+    response = JSONResponse(
+        SessionOut(active_account_id=session.active_account_id, context=body.context).model_dump(
+            mode="json"
+        )
+    )
+    _set_cookie(response, SESSION_COOKIE, token, _seconds_until(expires, now))
+    return response
+
+
+@router.post("/logout", response_model=LogoutOut, dependencies=CSRF)
+async def logout(request: Request, service: Service) -> JSONResponse:
+    tokens = [request.cookies.get(name) for name in (SESSION_COOKIE, PENDING_COOKIE)]
+    async with service.engine.begin() as conn:
+        for token in tokens:
+            if token:
+                user_id = await store.revoke_session(conn, token)
+                if user_id is not None:
+                    await audit.record(conn, "auth.logout", user_id)
+    response = JSONResponse(LogoutOut(status="logged_out").model_dump())
+    _clear_cookie(response, SESSION_COOKIE)
+    _clear_cookie(response, PENDING_COOKIE)
+    return response
