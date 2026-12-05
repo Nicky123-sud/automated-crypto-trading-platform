@@ -209,6 +209,6 @@ Each line must be shown with evidence (test, drill record or report) before the 
 Owner decisions raised by this audit (added to the decision register queue):
 
 - **O23**: BNB/USDT. Add now, add after G1/G2 on its own evidence, or not in v1.
-- **O24**: whether Phase 3 research tickets (S3-01..S3-06, S3-08) may run in parallel with the rest of Phase 2. Needs O15 and O16 decided first.
+- **O24**: whether Phase 3 research tickets (S3-01..S3-06, S3-08) may run in parallel with the rest of Phase 2. **Decided 5 Dec 2026, 12:19 UTC: yes (recorded as A29).** O15 and O16 must be decided before S3-01 is READY.
 
 Proposed follow-up tickets (not created; created only when their phase is refined): a third strategy candidate (Phase 3), a live strategy-degradation rule (Phase 4), an ADR on executing for many accounts (Phase 4), and an end-to-end decision contract section in SYSTEM_ARCHITECTURE.md.
