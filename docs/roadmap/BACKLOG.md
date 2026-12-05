@@ -2,14 +2,14 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY`.** Claude Code works only on that ticket.
 
-Last updated: 5 Dec 2026 (S2-03 IN REVIEW, draft PR from `feat/37-login`; A29). Update this file in the same PR as any state change.
+Last updated: 5 Dec 2026 (S2-03 IN REVIEW, draft PR #120; A29). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
 | **READY** | None (S2-04 is refined and marked READY by Claude Web after S2-03 merges) |
-| **IN REVIEW** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Draft PR from `feat/37-login`. CRITICAL (security): detailed review; the owner merges after the local bootstrap and login |
+| **IN REVIEW** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Draft PR #120 from `feat/37-login`. CRITICAL (security): detailed review; the owner merges after the local bootstrap and login |
 | Next, in order | S2-04 (RBAC) after S2-03 merges, then S2-05, S2-06, S2-07; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Run the S2-03 local bootstrap and login before merging it; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |

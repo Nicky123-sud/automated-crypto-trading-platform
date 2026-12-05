@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-03 |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN REVIEW** (5 Dec 2026, draft PR from `feat/37-login`). Was READY from 4 Dec 2026 (refined after S2-02 merged, PR #116, `84010b4`). Resolves #115 |
+| State | **IN REVIEW** (5 Dec 2026, draft PR #120 from `feat/37-login`). Was READY from 4 Dec 2026 (refined after S2-02 merged, PR #116, `84010b4`). Resolves #115 |
 | GitHub | #37 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-02 (merged). New libraries argon2-cffi, pyotp and cryptography: proposed in docs/tooling-inventory.md by the PR that makes this ticket READY; **the owner's merge of that PR approves them** (same rule as A26 for S2-01) |
@@ -219,5 +219,7 @@ A lockout could block the owner; recovery is `bootstrap_owner --reset` with data
 **Failure modes:** each row of the table above has a test: unknown, expired or revoked cookie (401); missing `app.session_hash` (database test); Redis down (503, other routes unaffected); wrong `TOTP_KEK` (401, `totp_decryption_failed` logged without key or ciphertext); a ciphertext moved to another user (401); replay; lockout recovery (`test_reset_recovers_a_locked_out_owner`); CSRF missing or wrong (403 before any database work, proved with an unreachable database); membership removed before `POST /account` (403, session unchanged).
 
 **Stack rehearsal (local, VERIFIED):** `.github/scripts/stack_auth_smoke.py` against the API under uvicorn as `api_login`: bootstrap 0, csrf 200, login 200, totp 200, account 200, logout 200, the old cookie afterwards 401. No secret, password or email in the API log.
+
+**CI (PR #120):** first run (47522246092): `quality` (with the database-backed API step, A29), `database`, `stack` (with the bootstrap-and-login step), `terraform` and CodeQL passed; `security` failed on two blocking Semgrep findings (`avoid-sqlalchemy-text`: `text()` built by concatenating two constants in `auth/sessions.py`), so `governance-checks` failed too. Not exploitable (constant text, bound parameters), but fixed rather than suppressed: the two queries are now single literals. The rerun's result is recorded in the PR.
 
 **Owner action still required (definition of done):** run `bootstrap_owner` and log in once on the local compose stack, then report the HTTP statuses only. Until then the issue stays open.
