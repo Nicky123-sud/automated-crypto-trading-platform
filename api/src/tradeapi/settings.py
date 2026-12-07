@@ -9,11 +9,13 @@ from __future__ import annotations
 import base64
 import binascii
 import sys
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 ENV_PREFIX = "API_"
 DATABASE_SCHEMES = ("postgresql+psycopg://",)
@@ -21,6 +23,46 @@ REDIS_SCHEMES = ("redis://", "rediss://")
 EXIT_BAD_SETTINGS = 2
 TOTP_KEK_BYTES = 32  # AES-256
 MIN_HMAC_KEY_BYTES = 32
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
+
+
+@dataclass(frozen=True)
+class WebAuthnConfig:
+    """The relying party for WebAuthn (S2-05). Origins and RP ID come only from settings."""
+
+    rp_id: str
+    rp_name: str
+    origins: tuple[str, ...]
+
+
+def _check_rp_id(value: str | None, env: str) -> str | None:
+    if value is None:
+        return None
+    if not value or value != value.strip().lower() or "/" in value or ":" in value:
+        raise ValueError("must be a bare lower-case host name")
+    if env == "production" and value in LOCAL_HOSTS:
+        raise ValueError("must not be localhost in production")
+    return value
+
+
+def _check_origins(origins: tuple[str, ...], rp_id: str | None, env: str) -> tuple[str, ...]:
+    """Each origin is scheme://host[:port], on the RP ID or a subdomain of it.
+
+    ``https`` only, except ``http://localhost`` outside production. Never echoes a value.
+    """
+    if bool(origins) != bool(rp_id):
+        raise ValueError("set WEBAUTHN_RP_ID and WEBAUTHN_ORIGINS together, or neither")
+    for origin in origins:
+        parts = urlsplit(origin)
+        host = parts.hostname or ""
+        if parts.path or parts.query or parts.fragment or parts.username or not host:
+            raise ValueError("each origin must be scheme://host[:port] only")
+        local_http = parts.scheme == "http" and host in LOCAL_HOSTS and env != "production"
+        if parts.scheme != "https" and not local_http:
+            raise ValueError("origins must use https (http only for localhost outside production)")
+        if rp_id is None or not (host == rp_id or host.endswith("." + rp_id)):
+            raise ValueError("each origin host must be the RP ID or a subdomain of it")
+    return origins
 
 
 def decode_totp_kek(value: SecretStr) -> bytes:
@@ -89,6 +131,14 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     migrations_dir: Path = Path("db/migrations")
     readiness_timeout_seconds: float = Field(default=2.0, gt=0, le=2.0)
+    # WebAuthn relying party (S2-05). Unset: the WebAuthn and step-up routes answer 503.
+    webauthn_rp_id: str | None = Field(default=None, validation_alias="WEBAUTHN_RP_ID")
+    webauthn_rp_name: str = Field(
+        default="Trading platform", min_length=1, max_length=64, validation_alias="WEBAUTHN_RP_NAME"
+    )
+    webauthn_origins: Annotated[tuple[str, ...], NoDecode] = Field(
+        default=(), validate_default=True, validation_alias="WEBAUTHN_ORIGINS"
+    )
 
     @field_validator("database_url")
     @classmethod
@@ -106,6 +156,32 @@ class Settings(BaseSettings):
 
     _totp_kek = field_validator("totp_kek")(_check_totp_kek)
     _hmac_key = field_validator("auth_hmac_key")(_check_hmac_key)
+
+    @field_validator("webauthn_rp_id")
+    @classmethod
+    def _rp_id(cls, value: str | None, info: ValidationInfo) -> str | None:
+        return _check_rp_id(value, str(info.data.get("env", "production")))
+
+    @field_validator("webauthn_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):  # comma-separated in the environment
+            return tuple(o.strip() for o in value.split(",") if o.strip())
+        return value
+
+    @field_validator("webauthn_origins")
+    @classmethod
+    def _origins(cls, value: tuple[str, ...], info: ValidationInfo) -> tuple[str, ...]:
+        env = str(info.data.get("env", "production"))
+        if "webauthn_rp_id" not in info.data:  # the RP ID itself failed validation
+            return value
+        return _check_origins(value, info.data["webauthn_rp_id"], env)
+
+    @property
+    def webauthn(self) -> WebAuthnConfig | None:
+        if self.webauthn_rp_id is None:
+            return None
+        return WebAuthnConfig(self.webauthn_rp_id, self.webauthn_rp_name, self.webauthn_origins)
 
     @property
     def docs_enabled(self) -> bool:

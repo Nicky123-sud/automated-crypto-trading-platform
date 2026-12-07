@@ -11,7 +11,7 @@
 | Local stack credentials (database, Freqtrade API) | Generated randomly per environment | `infra/compose/.env` (gitignored; `.env.example` has placeholders only) | Local stack | Git |
 | Telegram bot token, SES | Owner, Phase 6 | Secrets Manager | Notifier role | Git, logs |
 | TOTP seeds | Bootstrap CLI, Phase 2 | Database, encrypted with an environment-held key | API | Logs |
-| WebAuthn keys | Owner (two hardware keys) | Physical | Owner | n/a |
+| WebAuthn keys | Each user (primary and backup hardware keys; S2-05) | Physical; the server keeps public keys only | The user; recovery by the owner (RUNBOOK 6.3) | n/a |
 | AWS access | GitHub OIDC to a role; no long-lived keys | n/a | CI deploy role | Git, Actions secrets |
 
 ## 2. Rules
@@ -29,10 +29,12 @@
 
 Private research data goes to the store in S3-10.
 
-## 4. Hardware-key loss and recovery (Owner role)
-- Register two hardware keys (S2-05); keep the backup offline.
-- If one is lost: revoke it in the dashboard with the other, then register a replacement.
-- If both are lost: recovery through `tradeapi.bootstrap_owner` with direct database access on the owner's machine. This is audited, and the incident procedure applies.
+## 4. Hardware-key loss and recovery (every user with keys; S2-05, A39)
+- Register two hardware keys, a primary and a backup (`POST /api/v1/webauthn/register/...`; the backup needs a step-up with the primary). Keep the backup offline. The response says `backup_registered: false` until there are two.
+- The server stores only each key's public key and metadata; the private key never leaves the hardware key, so there is nothing on the server to rotate or leak.
+- If one key is lost or suspected cloned: revoke it with the other (step-up, action `webauthn.revoke`), then register a replacement. A sign-count regression is audited and the key stays registered until its owner decides.
+- If every key is lost: the owner runs `python -m tradeapi.bootstrap_owner webauthn-reset --email <email>` with the owner database connection ([RUNBOOK](../operations/RUNBOOK.md) 6.3). It revokes all of that user's keys (reason `recovery`) and is audited; the user then registers new keys with a fresh TOTP code. Treat it as an incident if the loss is not explained.
+- Before production deployment (S6-02) the owner registers a primary and a backup **physical** key on the deployed origin, performs one step-up with each, and revokes and re-registers one; the result goes in the progress register (A39 item 6).
 
 ## 5. Rotation
 - Testnet keys: rotate whenever exposed, and at least every 90 days.

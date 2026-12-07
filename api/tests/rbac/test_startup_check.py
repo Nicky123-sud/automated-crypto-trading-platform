@@ -23,6 +23,13 @@ EXPECTED_ROUTES = {
     "POST /api/v1/auth/account": Declaration.SESSION,
     "POST /api/v1/auth/context": Declaration.SESSION,
     "POST /api/v1/auth/logout": Declaration.PUBLIC,
+    # S2-05: hardware keys and step-up (owner/ping: local and test only)
+    "POST /api/v1/webauthn/register/options": Declaration.SESSION,
+    "POST /api/v1/webauthn/register/verify": Declaration.SESSION,
+    "GET /api/v1/webauthn/credentials": Declaration.SESSION,
+    "POST /api/v1/webauthn/credentials/{credential_id}/revoke": Declaration.SESSION,
+    "POST /api/v1/owner/challenge": Declaration.SESSION,
+    "POST /api/v1/owner/ping": Declaration.SESSION,
 }
 
 
