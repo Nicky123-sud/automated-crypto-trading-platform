@@ -101,15 +101,17 @@ This repository is PUBLIC. Everything committed, including history, is readable 
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
 - Merging (decision A34, amends A23): Claude may squash-merge its own PR only when every merge gate holds:
-  (1) every CI check green on the head commit, branch up to date with `main`, no unresolved review comment;
+  (1) every CI check green on the head commit, branch up to date with `main`, no unresolved review comment, and Claude Web's review recommends the merge;
   (2) acceptance criteria met with real test evidence; coverage risk engine >= 80%, financial library >= 95%;
   (3) no secret, no new unapproved dependency, no weakened workflow permission or branch protection; (4) not a critical change.
   **Critical changes always wait for the owner's explicit "merge N"**: risk limits or risk-engine logic, order placement/cancel
   paths, kill switch/watchdog, auth/crypto/key handling, migrations that drop or alter data, CI/security workflows, and anything
-  touching production or real money. If a gate fails, stop and ask the owner. Passing CI is never approval for a critical change.
+  touching production or real money.
+  Also critical (7 Dec 2026, #125): governance documents (CLAUDE.md, decision register, constitution, EXECUTION_PROTOCOL, merge rules, PR template, ruleset files); position sizing, capital, ledger or any financial calculation; exchange integration, and strategy or ML code that feeds orders; any migration that changes RLS policies, grants or roles; new or upgraded dependencies.
+  If a gate fails, stop and ask the owner. Passing CI is never approval for a critical change.
   After each ticket, stop and report; Claude Web marks the next READY. Never bypass branch protection, merge directly to `main`
   or weaken required checks. Do not mark your own work as reviewed: risk, execution, key and auth code still needs the external
-  review (A7, O7) before any real capital. Until the PR recording A34 is merged, A23 applies (the owner merges every PR).
+  review (A7, O7) before any real capital.
 - The `governance-checks` CI job must pass before merge. Never weaken, skip or remove a required check. Report a red check, never hide it.
 - Where documents conflict, follow docs/decision-register.md and name the conflict in the PR.
 

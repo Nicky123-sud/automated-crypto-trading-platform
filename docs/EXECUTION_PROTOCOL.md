@@ -8,7 +8,7 @@ This document defines how work moves from plan to merged code without prompts be
 
 | Role | Owns | Never |
 |---|---|---|
-| **Owner** | Product decisions, risk limits, spending, credentials, every merge of a critical change and any merge whose gate fails (A34; A23 until A34 merges), testnet order-probe authorisation, phase and gate approvals, releases | Shares secrets in chat; approves a gate without reading its evidence |
+| **Owner** | Product decisions, risk limits, spending, credentials, every merge of a critical change and any merge whose gate fails (A34), testnet order-probe authorisation, phase and gate approvals, releases | Shares secrets in chat; approves a gate without reading its evidence |
 | **Claude Web** (planning and review: the claude.ai project) | Repository audits, architecture, requirements, roadmap, ticket quality and refinement, PR review, documentation consistency, gate-readiness reports | Merges, bypasses checks, invents an owner approval, authorises live trading |
 | **Claude Code** (implementation: a CLI session in the repository) | The one READY ticket: code, tests, docs, branch, commit, draft PR, evidence | Pushes to `main`, merges, expands scope, weakens a control, starts a ticket that is not READY |
 
@@ -84,7 +84,7 @@ For every draft PR:
    - MEDIUM: maintainability or test gaps.
    - LOW: style.
 3. Claude Code fixes the findings on the same branch. Claude Web re-reviews.
-4. Recommend the merge only when no BLOCKER or HIGH finding remains open. Under A34 Claude Code merges a non-critical PR itself when every merge gate holds; a critical change waits for the owner's explicit "merge N". Changes to the engine, risk, capital, exchange, security, credentials, deployment or financial calculations get a detailed review. Routine changes get a concise summary (A23).
+4. Recommend the merge only when no BLOCKER or HIGH finding remains open. Under A34 Claude Code merges a non-critical PR itself when every merge gate holds (gate 1 includes: and Claude Web's review recommends the merge); a critical change waits for the owner's explicit "merge N". Critical: risk limits or risk-engine logic; order placement or cancellation paths; the kill switch or watchdog; authentication, cryptography or key handling; database migrations that drop or alter data; CI or security workflows; anything touching production or real money. Also critical (7 Dec 2026, #125): governance documents (CLAUDE.md, decision register, constitution, EXECUTION_PROTOCOL, merge rules, PR template, ruleset files); position sizing, capital, ledger or any financial calculation; exchange integration, and strategy or ML code that feeds orders; any migration that changes RLS policies, grants or roles; new or upgraded dependencies. Changes to the engine, risk, capital, exchange, security, credentials, deployment or financial calculations get a detailed review. Routine changes get a concise summary (A23).
 5. After the merge, Claude Code stops and reports to the owner; then:
    - set the ticket to `DONE`;
    - update the roadmap and progress-register status table;
