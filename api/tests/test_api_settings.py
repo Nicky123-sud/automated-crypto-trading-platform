@@ -125,6 +125,9 @@ def test_model_fields_cover_documented_variables() -> None:
         "readiness_timeout_seconds",
         "totp_kek",
         "auth_hmac_key",
+        "webauthn_rp_id",  # S2-05
+        "webauthn_rp_name",
+        "webauthn_origins",
     }
 
 

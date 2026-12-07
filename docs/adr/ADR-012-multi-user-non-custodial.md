@@ -44,6 +44,7 @@
 7. **Onboarding is invite-only.**
    - The platform owner invites each user. There is no public sign-up in v1.
    - Each user gets their own login with password, TOTP and a hardware key for account-owner actions.
+   - Implementation note (S2-05, A39, 7 Dec 2026): hardware keys are per user (several, primary and backup); every account-owner or platform-owner action carries its own WebAuthn assertion bound to the user, the session, the account and the action's payload hash, plus a typed confirmation. There is no long-lived Owner session. Physical keys are verified before production deployment (S6-02).
 8. **Real money for any user other than the owner** needs all of the following, in addition to the existing gates (G3, the external security review and the pentest):
    - the legal opinion (S8-01) covering a platform used by third parties;
    - the data-protection steps for users' personal data (O22);

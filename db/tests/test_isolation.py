@@ -63,7 +63,9 @@ PER_ACCOUNT = {
         "role = role",
     ),
 }
-EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions"}
+# S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
+# app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.
+EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions", "webauthn_challenges"}
 SESSION_INSERT = (
     "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
     " VALUES (:h, :u, 'viewer', now() + interval '1 hour')"
@@ -653,9 +655,19 @@ NARROWED = [
     " VALUES (gen_random_uuid(), '\\x00', '\\x00', 1)",
     "UPDATE totp_secrets SET ciphertext = '\\x00'",
     "UPDATE totp_secrets SET key_version = 2",
-    "INSERT INTO webauthn_credentials (credential_id, user_id, public_key)"
-    " VALUES ('\\x00', gen_random_uuid(), '\\x00')",
-    "UPDATE webauthn_credentials SET sign_count = 1",
+    # S2-05 (0006): api_app may insert keys and update only sign_count, last_used_at,
+    # backup_state and the revocation columns; never the key itself, its id or its owner.
+    "UPDATE webauthn_credentials SET public_key = '\\x00'",
+    "UPDATE webauthn_credentials SET credential_id = '\\x00'",
+    "UPDATE webauthn_credentials SET user_id = gen_random_uuid()",
+    "UPDATE webauthn_credentials SET label = 'x'",
+    "DELETE FROM webauthn_credentials",
+    "INSERT INTO webauthn_credentials (credential_id, user_id, public_key, label,"
+    " backup_eligible, backup_state, revoked_at, revoked_reason)"
+    " VALUES ('\\x00', gen_random_uuid(), '\\x00', 'x', false, false, now(), 'user')",
+    "UPDATE webauthn_challenges SET challenge = '\\x00'",
+    "UPDATE webauthn_challenges SET expires_at = now()",
+    "DELETE FROM webauthn_challenges",
     "INSERT INTO account_memberships (account_id, user_id, role)"
     " VALUES (gen_random_uuid(), gen_random_uuid(), 'viewer')",
     "UPDATE account_memberships SET role = 'account_owner'",

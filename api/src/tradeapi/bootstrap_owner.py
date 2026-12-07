@@ -14,6 +14,14 @@ logged or stored in plain text.
 ``--reset`` replaces the owner's password and TOTP secret, revokes every session of theirs and
 clears their failed-login history (the lockout recovery path, docs/operations/RUNBOOK.md).
 
+``webauthn-reset --email <email>`` (S2-05) is the recovery path for lost or compromised hardware
+keys: it revokes every active key of that user with reason ``recovery`` and writes an audit row.
+It needs only ``DATABASE_URL`` (the owner connection, never ``api_login``) and prints nothing
+secret. The user then registers new keys with a fresh TOTP code::
+
+    DATABASE_URL=... uv run python -m tradeapi.bootstrap_owner webauthn-reset \\
+        --email you@example.com
+
 Exit codes: 0 done; 2 bad settings or input; 3 database not migrated; 4 an owner already exists.
 """
 
@@ -29,7 +37,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
 
-from pydantic import Field, SecretStr, ValidationError, field_validator
+from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
@@ -256,17 +264,90 @@ def _apply(
         engine.dispose()
 
 
+class _DatabaseOnly(BaseModel):
+    database_url: SecretStr = Field(validation_alias="DATABASE_URL")
+
+    @field_validator("database_url")
+    @classmethod
+    def _database_scheme(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().startswith(DATABASE_SCHEMES):
+            raise ValueError("must use the postgresql+psycopg:// scheme")
+        return value
+
+
+def webauthn_reset(conn: Connection, email: str) -> tuple[UUID, int]:
+    """Revoke every active hardware key of the user with ``email``; return (user id, count)."""
+    user_id: UUID | None = conn.execute(
+        text("SELECT id FROM users WHERE email = :e"), {"e": email}
+    ).scalar_one_or_none()
+    if user_id is None:
+        raise InputError("no user has that email")
+    _set(conn, "app.user_id", str(user_id))  # FORCE RLS binds a non-superuser owner too
+    revoked = conn.execute(
+        text(
+            "UPDATE webauthn_credentials SET revoked_at = now(), revoked_reason = 'recovery'"
+            " WHERE user_id = :u AND revoked_at IS NULL"
+        ),
+        {"u": user_id},
+    ).rowcount
+    conn.execute(
+        text("SELECT record_auth_event(:u, 'auth.webauthn.recovery_reset', CAST(:d AS jsonb))"),
+        {"u": user_id, "d": json.dumps({"keys_revoked": revoked}, sort_keys=True)},
+    )
+    return user_id, revoked
+
+
+def webauthn_reset_main(argv: Sequence[str], env: Mapping[str, str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog=f"python -m {PROG} webauthn-reset",
+        description="Revoke every hardware key of a user (recovery; S2-05)",
+    )
+    parser.add_argument("--email", required=True, help="the user's email")
+    parser.add_argument("--migrations-dir", type=Path, default=Path("db/migrations"))
+    args = parser.parse_args(argv)
+    try:
+        try:
+            settings = _DatabaseOnly.model_validate(
+                {"DATABASE_URL": env["DATABASE_URL"]} if "DATABASE_URL" in env else {}
+            )
+        except ValidationError:
+            raise InputError("missing or invalid setting(s): DATABASE_URL") from None
+        email = _email(args.email)
+        engine = create_engine(
+            settings.database_url.get_secret_value(),
+            connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+        )
+        try:
+            with engine.connect() as probe:
+                if not _migrated(probe, args.migrations_dir):
+                    raise NotMigratedError
+            with engine.begin() as conn:
+                _, revoked = webauthn_reset(conn, email)
+        except OperationalError:
+            raise InputError("cannot connect to the database (check DATABASE_URL)") from None
+        finally:
+            engine.dispose()
+    except BootstrapError as error:
+        _err(error.message)
+        return error.exit_code
+    _out(f"{PROG}: hardware keys revoked: {revoked}; register new keys with a fresh TOTP code")
+    return 0
+
+
 def main(
     argv: Sequence[str] | None = None,
     env: Mapping[str, str] | None = None,
     prompt: Prompt = getpass.getpass,
     passwords: Passwords | None = None,
 ) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw[:1] == ["webauthn-reset"]:
+        return webauthn_reset_main(raw[1:], os.environ if env is None else env)
     parser = argparse.ArgumentParser(prog=f"python -m {PROG}", description=__doc__.split("\n")[0])
     parser.add_argument("--email", required=True, help="the owner's email (stored lower-case)")
     parser.add_argument("--reset", action="store_true", help="replace the password and TOTP secret")
     parser.add_argument("--migrations-dir", type=Path, default=Path("db/migrations"))
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw)
     secret = new_secret()
     try:
         settings = _settings(os.environ if env is None else env)

@@ -104,6 +104,18 @@ It replaces the password and the TOTP secret, revokes every session of the owner
 - The production key ceremony (S8-02), for an owner-only key: create the new key, run the key checker, store it in Secrets Manager, revoke the old key.
 - The watchdog read-only key (S6-06).
 
+### 6.3 Hardware keys: loss and recovery (Current, S2-05)
+One key lost: sign in, revoke it with the other key (`POST /api/v1/webauthn/credentials/{id}/revoke` with a step-up), then register a replacement (fresh TOTP code plus a step-up with the remaining key).
+
+Every key lost (the API refuses to revoke the last one): from the repository root, with the owner database connection (never `api_login`):
+
+```sh
+DATABASE_URL=postgresql+psycopg://<owner>:<password>@<host>:5432/<db> \
+    uv run python -m tradeapi.bootstrap_owner webauthn-reset --email <email>
+```
+
+It prints only the number of keys revoked, revokes every active key of that user with reason `recovery`, and writes `auth.webauthn.recovery_reset` to the audit chain. The user then registers new keys with a fresh TOTP code. If the loss is not explained, follow section 3. Exit codes: 0 done; 2 bad input, unknown email or no connection; 3 not migrated.
+
 ## 7. Monitoring and alerts
 **Current:** CI status on GitHub; the recorder and evidence workflow summaries.
 

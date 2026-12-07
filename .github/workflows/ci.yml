@@ -248,11 +248,24 @@ jobs:
           [ "$code" -ne 0 ] || { echo "::error::live config was not refused"; exit 1; }
           grep -q "REFUSED: dry_run must be exactly true" "$RUNNER_TEMP/refused.log"
           ! grep -q "Starting freqtrade" "$RUNNER_TEMP/refused.log"
-      - name: Strategy base inside the pinned Freqtrade (S3-01, ADR-009)
-        shell: bash  # -eo pipefail, so a failing test is not hidden by tee
+      - name: Strategy base inside the pinned Freqtrade, with coverage (S3-01, ADR-009, TD-05)
+        shell: bash  # -eo pipefail, so a failing test or gate is not hidden by tee
+        # TD-05: the same 40 container tests, run under coverage. coverage==7.18.0 (the uv.lock
+        # version) is installed from hash-pinned wheels into /tmp of this throwaway container only;
+        # the bot's image digest is unchanged. base.py is gated at 95% (statement plus branch).
         run: |
-          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T --entrypoint python freqtrade             -m unittest discover -s /opt/engine/strategy/container_tests -t /opt -v 2>&1             | tee "$RUNNER_TEMP/strategy-base.log"
-          grep -E "^(Ran|OK|FAILED)" "$RUNNER_TEMP/strategy-base.log" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T --entrypoint sh freqtrade -c '
+            set -eu
+            python -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps \
+              --require-hashes --only-binary=:all: --target /tmp/cov \
+              -r /opt/engine/strategy/container_tests/requirements-coverage.txt
+            export PYTHONPATH="/tmp/cov:${PYTHONPATH:-}" COVERAGE_FILE=/tmp/.coverage
+            python -m coverage run --branch --source=/opt/engine/strategy \
+              -m unittest discover -s /opt/engine/strategy/container_tests -t /opt -v
+            python -m coverage report --include="*/engine/strategy/base.py" \
+              --fail-under=95 --show-missing
+          ' 2>&1 | tee "$RUNNER_TEMP/strategy-base.log"
+          grep -E "^(Ran|OK|FAILED)|base\.py|^TOTAL" "$RUNNER_TEMP/strategy-base.log" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: M18 entry paths in the pinned Freqtrade match ADR-009
         shell: bash  # -eo pipefail, so a mismatch is not hidden by tee
         run: |

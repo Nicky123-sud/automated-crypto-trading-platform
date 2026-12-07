@@ -27,7 +27,7 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 
 | # | Threat | Zone | Control | Evidence or test |
 |---|---|---|---|---|
-| S1 | Spoofing: phished password and TOTP used to log in | Platform | Owner actions need a WebAuthn assertion bound to the action (S2-05); Admin cannot clear halts | Planned S2-05, S2-04 matrix |
+| S1 | Spoofing: phished password and TOTP used to log in | Platform | Owner actions need a WebAuthn assertion bound to the action (S2-05); Admin cannot clear halts | Built S2-04 and S2-05 (per-action step-up; physical keys verified before S6-02) matrix |
 | S2 | Spoofing: forged Telegram `/stop` or commands | Platform | Owner chat ID only; no command can clear a halt or trade | Planned S6-05 |
 | S3 | Spoofing: watchdog credential stolen | Watchdog | The credential can only set a halt | Planned S6-07 |
 | T1 | Tampering: raise risk limits via config | Platform | `tradecore.config` ceilings refuse > 0.5% / 10% / 2% | **Built**: `libs/tradecore/tests/test_config.py` |
@@ -35,7 +35,7 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 | T3 | Tampering: clear the halt from application code | Platform | `halt_state_guard` trigger; Owner-only API | **Built**: database test; API planned S4-07 |
 | T4 | Tampering: malicious PR changes risk or CI | Repository | Ruleset (PR plus required `governance-checks`, no bypass); CODEOWNERS; no `pull_request_target`; external review before capital (O7) | **Built**: ruleset 28615675 active |
 | T5 | Tampering: dependency or action compromise | Repository/CI | Lock files (`uv.lock`, `pnpm-lock.yaml`); SHA-pinned actions and hooks; pip-audit; Dependabot; image digests | **Built**: CI `security` job |
-| R1 | Repudiation: "who cleared the halt?" | Platform | Every Owner action audited with its WebAuthn assertion hash | Planned S2-05, S2-06 |
+| R1 | Repudiation: "who cleared the halt?" | Platform | Every Owner action audited with its WebAuthn assertion hash | Built S2-05 and S2-06 (step-up audited with action and payload hash, in the hash chain) |
 | I1 | Information disclosure: secret committed to the public repo | Repository | gitleaks pre-commit and CI; GitHub secret scanning with push protection (enabled 3 Dec 2026); `governance_check.py` patterns; `.gitignore` | **Built**: S1-02 evidence; S1-03 canary |
 | I2 | Information disclosure: secret in logs | Platform | Log redaction; key never printed by the keycheck CLI | **Built**: `engine/tests/test_keycheck_cli.py`; redaction planned S2-01 |
 | I3 | Information disclosure: strategy parameters or balances published | Repository | Public-repo rule (CLAUDE.md); private store; governance path rule | Planned S3-10 |
@@ -50,7 +50,7 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 | E5 | Elevation of privilege: live mode enabled | Platform | Guard refuses `dry_run: false`; governance scan of tracked files; CLAUDE.md never-list; live path only via an owner-merged ADR (S8-03) | **Built**: `engine/tests/test_guard.py`, `governance_check.py` |
 | E6 | Elevation of privilege: watchdog places orders | Watchdog | Read-only key; no order code reachable | Planned S6-06 |
 | I5 | Information disclosure: one user reads another user's balances, orders, audit or key status | Platform | Account taken from the session only; row-level security forced on every per-account table; cross-account tests (ADR-012) | Planned S2-02, S2-04, S2-14 |
-| E7 | Elevation of privilege: one user acts on another account (halt, settings, key) | Platform | Scoped RBAC; step-up bound to user and account; RLS on writes | Planned S2-04, S2-05 |
+| E7 | Elevation of privilege: one user acts on another account (halt, settings, key) | Platform | Scoped RBAC; step-up bound to user and account; RLS on writes | Built S2-04 and S2-05 (RBAC scopes; challenges bound to user and account) |
 | I6 | Information disclosure: platform admin or owner reads a user's exchange secret | Platform | Envelope encryption with account-bound data; no endpoint returns secrets; decrypt only in the execution path | Planned S2-14, S4-10 |
 | D4 | Denial of service: one account exhausts the shared exchange rate limit or worker capacity | Platform | Per-account rate budgets; fair scheduling | Planned S4-10 |
 

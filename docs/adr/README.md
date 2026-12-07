@@ -18,9 +18,9 @@ All records are **Provisional**. They are my recommendations, and none becomes A
 | [ADR-012](ADR-012-multi-user-non-custodial.md) | Multiple users, each trading their own exchange account (non-custodial) | Direction **Approved (A27)**; details Provisional until merged | A27, O21 | Phase 2 (now) | Supersedes A10's single-user scope |
 | [ADR-013](ADR-013-bnb-usdt-third-pair.md) | BNB/USDT as a third trading pair | Direction **Approved (A30)**; details Provisional until merged | A30, A13, O23 | Now | Each pair passes G1/G2 on its own |
 | [ADR-010](ADR-010-testnet-stop-orders.md) | Exchange-side stop orders on Binance spot (M19) | Provisional, partly evidenced | P3 | Sprint 4 | Evidence item 2 via CO-4; item 3 needs O18 |
+| [ADR-011](ADR-011-source-of-truth.md) | Exchange as source of truth; reconciliation model (rules R1 to R7) | Provisional | A41 | Sprint 4 start (S4-02 onward cite it) | Reconciler S4-12 tests every rule |
 
 Planned:
-- ADR-011, source of truth and reconciliation (S4-01);
 - the ML stack ADR (S5-01);
 - C6, capped DCA (S3-07).
 
