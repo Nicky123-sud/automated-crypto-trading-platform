@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-05 |
 | Phase | 2: Backend and owner dashboard |
-| State | REFINED (7 Dec 2026). Not READY until Claude Web marks it READY |
+| State | **DONE** (PR #145, `399f644`, 7 Dec 2026; merged on the owner's "merge 145"). Records A39 and A40. Physical hardware keys still to be registered and tested by the owner before production (A39 item 6, S6-02) |
 | GitHub | #39 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-04 (DONE, PR #137); S2-06 (DONE, PR #138); `webauthn` (py_webauthn) approved by the owner on 7 Dec 2026 (see Ticket control) |
