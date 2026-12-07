@@ -7,7 +7,7 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
-| Working mode | A38 in force (PR #132, `15a9818`, 7 Dec): Claude Web marks a READY batch in dependency order; critical PRs wait for the owner's "merge N" while work continues. #122 DONE (PR #133, `00b1028`). READY batch: S2-04 (#38), then S2-06 (#40). S2-05 (#39) waits for the owner's input |
+| Working mode | A38. Second batch marked READY by the owner on 7 Dec 2026: TD-09, TD-08, S2-08, S2-09, TD-01, TD-05, S3-03, S4-01. S2-08, S2-09 and S3-03 are stopped at the ticket stage (S2-07 and S3-02 not implemented). S2-05 in review (PR #145). Critical PRs wait for the owner's "merge N"; work continues meanwhile |
 | Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
 | Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120"). #122 S3-01-F1 stop-missing exit (PR #133, `00b1028`, 7 Dec, owner's "merge #133") |
@@ -755,3 +755,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** rows written before 0005 are attested only from the migration onward; a superuser who rewrites the whole chain and the head is not detected until head anchoring (S7-04); every audit insert is serialised on the head row (acceptable at audit volume). The verifier is run by hand or in tests; scheduling it is not in scope. External review (A7, O7) still required before real capital.
 - **Outstanding dependencies:** the owner's "merge N" for #137 first, then this PR (critical: SECURITY DEFINER function replaced, downgrade drops columns). After #137 squash-merges, this branch is rebased onto `main`.
 - **Next recommended task:** S2-05 (#39) once the owner decides on `py_webauthn` and the two physical keys and Claude Web refines it; otherwise the next ticket Claude Web marks READY.
+
+## 2026-12-07 Second batch marked READY by the owner; TD-09 (#142): login hash residual risk
+- **Objective:** Record the owner's READY marks for the second batch (BACKLOG, ticket files, issue labels) and complete TD-09: one residual-risk entry in SECURITY_CONTROLS.
+- **Implementation completed:** BACKLOG and the eight ticket files say READY (owner, 7 Dec 2026, A38); label `status:ready` created and applied to #142, #141, #42, #43, #58, #135, #49, #59. Difference named: A38 says Claude Web marks a batch READY; here the owner marked it directly, which the owner may do as the only authority; recorded as the owner's mark. S2-08 (#42), S2-09 (#43) and S3-03 (#49) are stopped at the ticket stage under A38: S2-07 (#41) and S3-02 (#48) are REFINED but not READY and have no PR to merge or stack on, so they also keep `status:blocked`. TD-09: SECURITY_CONTROLS gains a residual-risks section with R-1 (a compromised API process can fetch a known email's Argon2id hash through `auth_user_by_email`): why it stays, limiting controls, the external review, and the not-planned option of moving verification into the database or an auth service.
+- **Files changed:** `docs/security/SECURITY_CONTROLS.md`, `docs/roadmap/BACKLOG.md`, eight ticket files under `docs/roadmap/issues/`, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py`: see the PR (docs only).
+- **Results:** TD-09 acceptance criteria met (entry present; governance checks pass in CI).
+- **Security findings:** none new; R-1 recorded as an accepted residual risk.
+- **Known limitations:** none for TD-09.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED to unblock S2-08, S2-09 and S3-03: mark S2-07 (#41) and S3-02 (#48) READY (both REFINED in PR #144), or change the order.
+- **Next recommended task:** TD-08 (#141), then TD-01, TD-05, S4-01.
+

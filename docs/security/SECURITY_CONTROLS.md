@@ -93,6 +93,14 @@ Permission matrix for the session's own account, generated from `tradeapi.rbac.m
 | Matrix | Every route x six principals x own/other account over HTTP against the real database, plus the pure decision against the hand-written matrix | `api/tests/rbac/test_matrix.py`, `api/tests/rbac/test_roles.py` |
 | No direct reads of `users` | Migration 0004 revokes `SELECT ON users FROM api_app`; `auth_user_by_email` (login only) and `auth_user_by_id` (signed-in user only, never `password_hash`) are SECURITY DEFINER with a fixed `search_path`, executable by `api_app` only | `db/tests/test_users_lookup.py` |
 
+### Residual risks (accepted, with limiting controls)
+
+**R-1: a compromised API process can fetch the password hash for an email it already knows (TD-09, #142).** Migration 0004 grants `api_app` EXECUTE on `auth_user_by_email(text)`, which returns the user's Argon2id hash so that the API can verify a password at login; `api_app` also sets `app.user_id` itself. An attacker with full control of the API process can therefore call the function for any email they already know and take the hash offline.
+
+- Why it cannot be removed now: the password is verified in the application (S2-03), so the application must read the hash. Removing the risk means moving verification into the database or into a separate auth service; that option is recorded, **not planned**.
+- Limiting controls: no bulk read of `users` (0004 revoked `SELECT`; one email per call, no listing); Argon2id with the RFC 9106 low-memory profile makes offline guessing slow; login rate limits and lockout (S2-03) limit online use; a stolen hash alone does not sign in, because TOTP is the second factor; owner and account-owner actions also need a per-action hardware-key step-up (S2-05, once merged).
+- Review: the external security review (A7, O7) is asked to examine this risk explicitly before any real capital.
+
 ## 6. Repository settings (verified 3 Dec 2026 via the API)
 - Ruleset "Protect main" (28615675): active, no bypass; deletion, non-fast-forward, linear history, pull request and required status checks.
 - Merge: squash only; delete branch on merge on.
