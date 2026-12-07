@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import logging
+import string
+from typing import Any
 
 import pytest
 import structlog
+from hypothesis import assume, given, settings
+from hypothesis import strategies as st
 
 from tradeapi.logging import REDACTED, configure_logging, get_logger, redact, scrub_text
 
@@ -147,3 +151,124 @@ def test_log_level_filters_records(logs: LogCapture) -> None:
     get_logger("t").info("hidden")
     get_logger("t").warning("shown")
     assert [r["event"] for r in logs.records()] == ["shown"]
+
+
+# TD-02: secrets written as name=value in free text, and signature --------------------------------
+
+SIG = "s1G" + "q7" * 12  # built at runtime: no credential-shaped literal in the source
+
+
+@pytest.mark.parametrize(
+    ("key"),
+    ["signature", "credential", "assertion", "clientDataJSON", "attestationObject"],
+)
+def test_new_sensitive_names_are_redacted_as_fields(logs: LogCapture, key: str) -> None:
+    get_logger("t").info("event", **{key: TOKEN})
+    assert logs.records()[-1][key] == REDACTED
+    assert TOKEN not in logs.text
+
+
+def test_evidence_exception_text_with_key_and_signature_in_a_url(logs: LogCapture) -> None:
+    try:
+        raise RuntimeError(f"GET https://api.x/y?apiKey={TOKEN}&signature={SIG} failed")
+    except RuntimeError:
+        get_logger("t").exception("exchange_error")
+    assert TOKEN not in logs.text and SIG not in logs.text
+    assert "apiKey=[REDACTED]" in logs.text and "signature=[REDACTED]" in logs.text
+
+
+def test_evidence_stdlib_message_with_password(logs: LogCapture) -> None:
+    logging.getLogger("uvicorn.error").warning("login password=%s", TOKEN)
+    assert TOKEN not in logs.text
+    assert "password=[REDACTED]" in logs.text
+
+
+def test_evidence_secret_inside_a_non_sensitive_field(logs: LogCapture) -> None:
+    get_logger("t").info("event", detail=f"token={TOKEN}")
+    assert logs.records()[-1]["detail"] == f"token={REDACTED}"
+    assert TOKEN not in logs.text
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "Authorization: Bearer {v}",  # still masked (was before)
+        "postgresql://u:{v}@db/x",  # still masked (was before)
+        '{{"api_secret": "{v}"}}',  # JSON-ish text
+        "api_key: {v}",
+        "X-MBX-APIKEY: {v}",
+        "secret='{v}'",
+        "form body: user=a&password={v}&next=/",
+        "clientDataJSON={v}",
+    ],
+)
+def test_name_value_pairs_in_free_text_are_masked(template: str) -> None:
+    scrubbed = scrub_text(template.format(v=TOKEN))
+    assert TOKEN not in scrubbed
+    assert REDACTED in scrubbed
+
+
+def test_non_secret_text_is_kept() -> None:
+    text = "route=/api/v1/health status=200 count=4 user=alice"
+    assert scrub_text(text) == text
+
+
+def test_an_already_masked_value_is_left_as_is() -> None:
+    assert scrub_text("password=[REDACTED] x") == "password=[REDACTED] x"
+
+
+@given(
+    name=st.sampled_from(
+        [
+            "apiKey",
+            "api_key",
+            "signature",
+            "token",
+            "password",
+            "secret",
+            "X-Auth-Token",
+            "client_secret",
+            "credential",
+            "sessionCookie",
+        ]
+    ),
+    value=st.text(alphabet=string.ascii_letters + string.digits + "-_.~", min_size=8, max_size=40),
+    separator=st.sampled_from(["=", ": ", ":", " = "]),
+    frame=st.sampled_from(
+        [
+            "https://api.example.test/v3/order?symbol=BTCUSDT&{p}&timestamp=1",
+            "Traceback (most recent call last):\n  RuntimeError: {p}\n",
+            "request failed: {p}",
+            '{{"{p}"}}',
+        ]
+    ),
+)
+@settings(max_examples=300, deadline=None)
+def test_a_sensitive_value_never_survives(
+    name: str, value: str, separator: str, frame: str
+) -> None:
+    assume(value.lower() not in name.lower())
+    text = frame.format(p=f"{name}{separator}{value}")
+    assert value not in scrub_text(text)
+
+
+def test_a_query_string_with_key_and_signature_never_reaches_the_log(
+    client_for: Any, logs: LogCapture
+) -> None:
+    client = client_for()
+    response = client.get(f"/api/v1/health?apiKey={TOKEN}&signature={SIG}")
+    assert response.status_code == 200
+    assert TOKEN not in logs.text and SIG not in logs.text
+
+
+def test_a_redaction_failure_drops_the_line_and_says_so(
+    logs: LogCapture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(value: object, depth: int = 0) -> object:
+        raise RuntimeError(TOKEN)
+
+    monkeypatch.setattr("tradeapi.logging.redact", broken)
+    get_logger("t").info("event", detail=f"password={TOKEN}")
+    record = logs.records()[-1]
+    assert record["event"] == "log_redaction_error"
+    assert TOKEN not in logs.text
