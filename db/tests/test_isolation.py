@@ -365,7 +365,8 @@ def test_api_app_is_denied(conn: Connection, world: World, statement: str) -> No
 
 
 def test_api_app_allowed_reads_and_writes(conn: Connection, world: World) -> None:
-    """What api_app keeps after 0003 (S2-03): reads, login attempts, sessions, the TOTP step."""
+    """What api_app keeps after 0004 (S2-03, S2-04): reads, login attempts, sessions, the TOTP step,
+    and the signed-in user through ``auth_user_by_id`` (no direct read of ``users`` since 0004)."""
     conn.execute(
         text(
             "INSERT INTO totp_secrets (user_id, ciphertext, nonce, key_version)"
@@ -377,7 +378,7 @@ def test_api_app_allowed_reads_and_writes(conn: Connection, world: World) -> Non
     assert scalar(conn, "SELECT count(*) FROM accounts") >= 2  # type: ignore[operator]
     assert scalar(conn, "SELECT count(*) FROM alembic_version") == 1
     assert scalar(conn, "SELECT count(*) FROM candles") == 0
-    assert scalar(conn, "SELECT count(*) FROM users WHERE id = :u", u=world.user_a) == 1
+    assert scalar(conn, "SELECT count(*) FROM auth_user_by_id(:u)", u=world.user_a) == 1
     seen = {str(r) for r in conn.execute(text("SELECT account_id FROM audit_log")).scalars()}
     assert seen == {world.a}
     conn.execute(

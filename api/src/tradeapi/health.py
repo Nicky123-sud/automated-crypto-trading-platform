@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tradeapi.logging import get_logger
+from tradeapi.rbac import Declaration, requires
 
 Check = Callable[[], Awaitable[None]]
 """A readiness check: returns on success, raises on failure."""
@@ -94,7 +95,7 @@ async def run_checks(checks: Mapping[str, Check], timeout: float) -> dict[str, C
     return dict(zip(names, results, strict=True))
 
 
-@router.get("/health", response_model=HealthBody)
+@router.get("/health", response_model=HealthBody, dependencies=[requires(Declaration.PUBLIC)])
 async def health() -> HealthBody:
     return HealthBody(status="ok")
 
@@ -103,6 +104,7 @@ async def health() -> HealthBody:
     "/ready",
     response_model=ReadyBody,
     responses={HTTPStatus.SERVICE_UNAVAILABLE: {"model": ReadyBody}},
+    dependencies=[requires(Declaration.PUBLIC)],
 )
 async def ready(request: Request) -> JSONResponse:
     checks: Mapping[str, Check] = request.app.state.readiness_checks

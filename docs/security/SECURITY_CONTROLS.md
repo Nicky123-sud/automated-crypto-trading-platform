@@ -43,7 +43,7 @@ Before Gate G3 (O8, S7-07). **Open.**
 | Key permission checker | FR-04 | **Built** |
 | Append-only ledger and audit grants | FR-31 | **Built** |
 | Password and TOTP, lockout, rate limit, sessions, CSRF | FR-01, NFR-03 | **Built** (S2-03); external review pending (A7, O7). Details in 5.1 |
-| RBAC deny-by-default | FR-02 | Planned S2-04 |
+| RBAC deny-by-default | FR-02 | **Built** (S2-04); external review pending (A7, O7). Details in 5.2 |
 | WebAuthn step-up for Owner | FR-01 (Provisional) | Planned S2-05 |
 | Hash-chained audit | FR-31 | Planned S2-06 |
 | 24-hour delay on risk increases | FR-32 | Planned S3-09 |
@@ -68,6 +68,30 @@ Before Gate G3 (O8, S7-07). **Open.**
 | No secrets in logs | Passwords, codes, tokens, cookies, emails and IPs are never logged or audited; the TOTP URI goes to the bootstrap terminal only | `test_every_auth_event_is_audited_without_secrets`; the CI `stack` step greps the API log |
 
 Known limits (v1): a distributed attacker can keep an email locked out, because lockout is per email; the owner recovers with `bootstrap_owner --reset` ([RUNBOOK](../operations/RUNBOOK.md) section 6.2). Argon2 parameters are not upgraded on login (no UPDATE on `users`). `api_app` could set `revoked_at` back to NULL on a session it can already see by hash; the API never does.
+
+### 5.2 Role-based access control (S2-04)
+
+Every route declares exactly one of seven declarations with `requires(Declaration.X)` (`tradeapi.rbac`). App creation and start-up fail if a route has none, two different ones, or cannot carry one (deny by default). The session's current context counts, never the user's highest role: `account_*` routes need the viewer context, an active account on the session and a membership in it; `platform_*` routes need the admin context, so the admin context never reads account data. The account comes only from `sessions.active_account_id`. Membership and platform role are re-read on every request and again inside `account_tx` / `platform_tx`, which set `app.user_id` with `app.account_id` or `app.scope = 'platform'` (never both), so row-level security applies.
+
+Permission matrix for the session's own account, generated from `tradeapi.rbac.matrix.MATRIX` (a test keeps this table and the code identical). For another account, every `account_*` case is 403 and no account data is returned. 401: no session of the kind the route reads; 403: signed in but not permitted.
+
+<!-- rbac-matrix:start -->
+| Declaration | anonymous | pending | account_viewer | account_owner | platform_admin | platform_owner |
+|---|---|---|---|---|---|---|
+| `public` | allow | allow | allow | allow | allow | allow |
+| `pending` | 401 | allow | 401 | 401 | 401 | 401 |
+| `session` | 401 | 401 | allow | allow | allow | allow |
+| `account_viewer` | 401 | 401 | allow | allow | 403 | 403 |
+| `account_owner` | 401 | 401 | 403 | allow | 403 | 403 |
+| `platform_admin` | 401 | 401 | 403 | 403 | allow | allow |
+| `platform_owner` | 401 | 401 | 403 | 403 | 403 | allow |
+<!-- rbac-matrix:end -->
+
+| Control | How | Evidence |
+|---|---|---|
+| Deny by default | `check_declarations` at app creation and in the lifespan | `api/tests/rbac/test_startup_check.py` |
+| Matrix | Every route x six principals x own/other account over HTTP against the real database, plus the pure decision against the hand-written matrix | `api/tests/rbac/test_matrix.py`, `api/tests/rbac/test_roles.py` |
+| No direct reads of `users` | Migration 0004 revokes `SELECT ON users FROM api_app`; `auth_user_by_email` (login only) and `auth_user_by_id` (signed-in user only, never `password_hash`) are SECURITY DEFINER with a fixed `search_path`, executable by `api_app` only | `db/tests/test_users_lookup.py` |
 
 ## 6. Repository settings (verified 3 Dec 2026 via the API)
 - Ruleset "Protect main" (28615675): active, no bypass; deletion, non-fast-forward, linear history, pull request and required status checks.

@@ -6,7 +6,11 @@ transaction-local settings the policies read:
 - ``app.session_hash``: the SHA-256 hex of the cookie token. With only this set, exactly that
   session row is visible (and may be revoked); a wrong or missing hash shows nothing.
 - ``app.user_id``: the signed-in user, taken from the session row found by hash (never from the
-  request). Needed to create a session and to list the user's memberships.
+  request). Needed to create a session, to list the user's memberships and to read the user.
+
+``api_app`` cannot read ``users`` directly (migration 0004, S2-04): ``user_by_email`` calls
+``auth_user_by_email`` (login only; the one lookup that returns the password hash) and
+``user_by_id`` calls ``auth_user_by_id``, which returns the signed-in user only and never the hash.
 
 The session token is never stored or logged; only its hash reaches the database.
 """
@@ -27,6 +31,7 @@ from tradeapi.auth.crypto import Sealed, new_token, token_hash
 __all__ = [
     "LIFETIMES",
     "Context",
+    "LoginUser",
     "Membership",
     "SessionRow",
     "TotpRow",
@@ -53,8 +58,19 @@ SIGNED_IN: Final[tuple[Context, ...]] = ("viewer", "admin")
 
 @dataclass(frozen=True)
 class UserRow:
+    """The signed-in user, without the password hash."""
+
     id: UUID
     email: str
+    platform_role: str
+    disabled: bool
+
+
+@dataclass(frozen=True)
+class LoginUser:
+    """The login lookup: the only row type that carries the password hash."""
+
+    id: UUID
     password_hash: str
     platform_role: str
     disabled: bool
@@ -90,39 +106,30 @@ async def db_now(conn: AsyncConnection) -> datetime:
     return now
 
 
-def _user(row: Sequence[object] | None) -> UserRow | None:
-    if row is None:
-        return None
-    user_id, email, password_hash, role, disabled = row
-    return UserRow(
-        id=user_id,  # type: ignore[arg-type]
-        email=str(email),
-        password_hash=str(password_hash),
-        platform_role=str(role),
-        disabled=bool(disabled),
-    )
-
-
-async def user_by_email(conn: AsyncConnection, email: str) -> UserRow | None:
+async def user_by_email(conn: AsyncConnection, email: str) -> LoginUser | None:
+    """The user with this (normalised) email, for the password check at login."""
     result = await conn.execute(
-        text(
-            "SELECT id, email, password_hash, platform_role, disabled_at IS NOT NULL"
-            " FROM users WHERE email = :e"
-        ),
+        text("SELECT id, password_hash, platform_role, disabled FROM auth_user_by_email(:e)"),
         {"e": email},
     )
-    return _user(result.one_or_none())
+    row = result.one_or_none()
+    if row is None:
+        return None
+    user_id, password_hash, role, disabled = row
+    return LoginUser(user_id, str(password_hash), str(role), bool(disabled))
 
 
 async def user_by_id(conn: AsyncConnection, user_id: UUID) -> UserRow | None:
+    """The signed-in user; None unless ``app.user_id`` is ``user_id`` (set by find_session)."""
     result = await conn.execute(
-        text(
-            "SELECT id, email, password_hash, platform_role, disabled_at IS NOT NULL"
-            " FROM users WHERE id = :u"
-        ),
+        text("SELECT id, email, platform_role, disabled FROM auth_user_by_id(:u)"),
         {"u": user_id},
     )
-    return _user(result.one_or_none())
+    row = result.one_or_none()
+    if row is None:
+        return None
+    found, email, role, disabled = row
+    return UserRow(found, str(email), str(role), bool(disabled))
 
 
 async def create_session(

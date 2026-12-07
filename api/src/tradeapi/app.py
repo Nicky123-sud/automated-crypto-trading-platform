@@ -7,11 +7,11 @@ the environment and exits at start if any required setting is missing or invalid
 from __future__ import annotations
 
 import time
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -23,6 +23,7 @@ from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
 from tradeapi.logging import configure_logging, get_logger
+from tradeapi.rbac import check_declarations
 from tradeapi.settings import Settings, load_settings
 
 log = get_logger("tradeapi.app")
@@ -62,6 +63,7 @@ def _lifespan(
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        check_declarations(app)  # again at start-up, in case a route was added after creation
         app.state.readiness_timeout = settings.readiness_timeout_seconds
         # Injected checks without resources (tests): no connections, auth answers 503.
         owned = build_resources(settings) if resources is None and checks is None else None
@@ -96,18 +98,21 @@ def _lifespan(
     return lifespan
 
 
-def create_app(
+def create_app(  # noqa: PLR0913 - test seams are keyword-only
     settings: Settings,
     checks: Mapping[str, Check] | None = None,
     *,
     resources: Resources | None = None,
     passwords: Passwords | None = None,
     clock: Callable[[], float] = time.time,
+    routers: Sequence[APIRouter] = (),
 ) -> FastAPI:
     """Build the API.
 
     ``checks`` replaces the real readiness checks, ``resources`` the database and Redis
     connections, ``passwords`` the Argon2 hasher and ``clock`` the TOTP clock (all for tests).
+    ``routers`` adds routers (tests only: the RBAC probe routes). Every route must carry exactly
+    one RBAC declaration, or this raises ``DeclarationError`` (S2-04, deny by default).
     """
     configure_logging(settings.log_level)
     docs = settings.docs_enabled
@@ -123,6 +128,9 @@ def create_app(
     install_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    for extra in routers:
+        app.include_router(extra)
+    check_declarations(app)
     # Added last, so it is the outermost user middleware and sees every response.
     app.add_middleware(RequestContextMiddleware)
     return app

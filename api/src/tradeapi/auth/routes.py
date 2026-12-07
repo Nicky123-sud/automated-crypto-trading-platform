@@ -1,7 +1,8 @@
 """Auth endpoints under ``/api/v1/auth`` (S2-03).
 
 Order of checks on every route: per-IP rate limit (Redis; 503 if unavailable), then for ``POST``
-the CSRF double-submit check, both before any database work. Tokens only ever travel in
+the CSRF double-submit check, both before any database work, then the route's RBAC declaration
+(S2-04; ``tradeapi.rbac``). Tokens only ever travel in
 ``__Host-`` cookies (Secure, HttpOnly, SameSite=Strict, Path=/, no Domain), never in a body.
 
 Every failure of ``POST /login`` (unknown email, disabled user, wrong password) gives the same
@@ -28,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from tradeapi.auth import audit, lockout
 from tradeapi.auth import sessions as store
+from tradeapi.auth.cookies import PENDING_COOKIE, SESSION_COOKIE
 from tradeapi.auth.crypto import (
     DecryptionError,
     email_hash,
@@ -42,12 +44,11 @@ from tradeapi.auth.ratelimit import RateLimiter
 from tradeapi.auth.totp import matching_step
 from tradeapi.errors import ApiError
 from tradeapi.logging import get_logger
+from tradeapi.rbac import Declaration, requires
 from tradeapi.settings import AuthSecrets
 
 __all__ = ["PENDING_COOKIE", "SESSION_COOKIE", "AuthService", "router"]
 
-SESSION_COOKIE = "__Host-session"
-PENDING_COOKIE = "__Host-pending"
 CSRF_MAX_AGE = 12 * 3600
 ADMIN_ROLES = frozenset({"owner", "admin"})
 
@@ -257,7 +258,7 @@ async def _signed_in(
 # Routes ------------------------------------------------------------------------------------------
 
 
-@router.get("/csrf", response_model=CsrfOut)
+@router.get("/csrf", response_model=CsrfOut, dependencies=[requires(Declaration.PUBLIC)])
 async def csrf() -> JSONResponse:
     token = new_token()
     response = JSONResponse(CsrfOut(csrf=token).model_dump())
@@ -265,7 +266,7 @@ async def csrf() -> JSONResponse:
     return response
 
 
-@router.post("/login", response_model=NextOut, dependencies=CSRF)
+@router.post("/login", response_model=NextOut, dependencies=[*CSRF, requires(Declaration.PUBLIC)])
 async def login(body: LoginIn, request: Request, service: Service) -> JSONResponse:
     email = normalise_email(body.email)
     email_h, ip_h = service.email_hash(email), service.ip_hash(request)
@@ -306,7 +307,9 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
     return response
 
 
-@router.post("/totp", response_model=SignedInOut, dependencies=CSRF)
+@router.post(
+    "/totp", response_model=SignedInOut, dependencies=[*CSRF, requires(Declaration.PENDING)]
+)
 async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse:
     pending_token = request.cookies.get(PENDING_COOKIE)
     if not pending_token:
@@ -358,7 +361,9 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
     return response
 
 
-@router.post("/account", response_model=SessionOut, dependencies=CSRF)
+@router.post(
+    "/account", response_model=SessionOut, dependencies=[*CSRF, requires(Declaration.SESSION)]
+)
 async def account(body: AccountIn, request: Request, service: Service) -> JSONResponse:
     async with service.engine.begin() as conn:
         old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
@@ -381,7 +386,9 @@ async def account(body: AccountIn, request: Request, service: Service) -> JSONRe
     return response
 
 
-@router.post("/context", response_model=SessionOut, dependencies=CSRF)
+@router.post(
+    "/context", response_model=SessionOut, dependencies=[*CSRF, requires(Declaration.SESSION)]
+)
 async def context(body: ContextIn, request: Request, service: Service) -> JSONResponse:
     ip_h = service.ip_hash(request)
     failure: ApiError | None = None
@@ -428,7 +435,9 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
     return response
 
 
-@router.post("/logout", response_model=LogoutOut, dependencies=CSRF)
+@router.post(
+    "/logout", response_model=LogoutOut, dependencies=[*CSRF, requires(Declaration.PUBLIC)]
+)
 async def logout(request: Request, service: Service) -> JSONResponse:
     tokens = [request.cookies.get(name) for name in (SESSION_COOKIE, PENDING_COOKIE)]
     async with service.engine.begin() as conn:
