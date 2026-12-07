@@ -50,11 +50,14 @@ class ErrorBody(BaseModel):
 class ApiError(Exception):
     """An expected error with a fixed code and message (never caller data or internal detail)."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self, status: int, code: str, message: str, *, headers: dict[str, str] | None = None
+    ) -> None:
         super().__init__(code)
         self.status = status
         self.code = code
         self.message = message
+        self.headers = dict(headers or {})  # fixed headers only, e.g. Retry-After
 
 
 def accept_request_id(supplied: str | None) -> str:
@@ -107,7 +110,9 @@ async def _validation_exception(request: Request, exc: Exception) -> JSONRespons
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, ApiError):  # registered for this type only
         raise exc
-    return error_response(exc.status, exc.code, exc.message, request_id_of(request))
+    response = error_response(exc.status, exc.code, exc.message, request_id_of(request))
+    response.headers.update(exc.headers)
+    return response
 
 
 def install_error_handlers(app: FastAPI) -> None:
