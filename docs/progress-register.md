@@ -20,7 +20,7 @@
 | API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
 | Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
 | RBAC, deny by default (S2-04) | Completed (merged 7 Dec 2026) | #137 | 508 API tests with TimescaleDB and Redis (168 HTTP matrix cases), `tradeapi` coverage 98.22%; 174 database tests |
-| Owner step-up, WebAuthn (S2-05) | In review: draft PR on `feat/39-owner-step-up`, critical, waits for the owner's merge; physical-key check before S6-02 (A39) | See the 2026-12-07 S2-05 entry | 97 owner tests (simulated authenticators, genuine signatures), `tradeapi.owner` 95.79% (branch); 31 new database tests |
+| Owner step-up, WebAuthn (S2-05) | Completed (merged 7 Dec 2026); physical-key check before S6-02 (A39) | #145 | 97 owner tests (simulated authenticators, genuine signatures), `tradeapi.owner` 95.79% (branch); 31 new database tests |
 | Hash-chained audit log (S2-06) | Completed (merged 7 Dec 2026) | #138 | 216 database tests (42 new chain tests); 527 API tests; verifier exit 0 on a database with 136 auth rows |
 | Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
@@ -59,6 +59,17 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-07 Ticket states after the second batch's merges; review of PRs #148 and #149 (Claude Web)
+- **Objective:** Record the merged tickets as DONE and review the two open tests-only PRs.
+- **Implementation completed:** S2-05 (#145, `399f644`), S4-01 (#151, `399e6ef`), TD-05 (#150, `6785d4b`) and TD-09 (#147, `59ec1a5`) marked DONE in BACKLOG and their ticket files; S2-06's stale READY state corrected to DONE; TD-08 and TD-01 shown IN REVIEW. ADR-011 and A41 stay **Provisional** (VERIFIED: decision register row A41 and ADR-011 status line unchanged).
+- **Files changed:** `docs/roadmap/BACKLOG.md`, five ticket files, this register.
+- **Tests executed:** documentation only; CI `governance-checks`.
+- **Results:** see the PR checks.
+- **Security findings:** none new.
+- **Known limitations:** none.
+- **Outstanding dependencies:** PRs #148 (TD-08) and #149 (TD-01): review verdicts are in the project thread; S2-07 (#41) and S3-02 (#48) need READY before S2-08, S2-09 and S3-03 can start (OWNER DECISION REQUIRED or Claude Web).
+- **Next recommended task:** merge #148, fix and merge #149, then the owner's choice on S2-07 and S3-02.
 
 ## 2026-12-07 Second batch refined: TD-09, TD-08, S2-08, S2-09, TD-01, TD-05, S3-03, S4-01 (Claude Web)
 - **Objective:** Prepare the next A38 batch while the first one (S2-05, TD-06, S2-07, TD-02, TD-04, S3-02) runs, choosing tickets that do not depend on unmerged PRs where possible.
@@ -803,6 +814,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the deliberate "lower coverage below 95% fails the step" check is not run locally (no Docker here); the gate is the standard `--fail-under` exit code.
 - **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow and a test-time package install).
 - **Next recommended task:** S4-01 (#59).
+
+## 2026-12-07 TD-02 (#113): log redaction for name=value secrets and signature
+- **Objective:** Close the redaction gap found in the S2-01 review: secrets written as `name=value` in free text, and no rule for `signature`.
+- **Implementation completed:** `tradeapi.logging`: the sensitive pattern adds `signature`, `credential`, `assertion`, `clientDataJSON` and `attestationObject` (the last three as defence in depth for S2-05, which does not log them); `scrub_text` also masks the value of any `name=value` / `name: value` pair whose name matches, in URLs, form bodies, JSON-ish text, messages and tracebacks (over-redaction accepted, never under-redaction; an already masked value is left alone); if redaction itself fails, the line is replaced by a fixed `log_redaction_error`. The processor stays after exception formatting.
+- **Files changed:** `api/src/tradeapi/logging.py`, `api/tests/test_api_logging.py`, this register.
+- **Tests executed (local, VERIFIED):** `pytest api/tests/test_api_logging.py`: 49 passed; the same new tests run against `main`'s `logging.py`: 17 failed (every evidence row, the new names, the property test, the query-string test and the redaction-failure test), so each closes a real gap. Found on `main` by the new query-string test: a request with `?apiKey=...&signature=...` leaked both values into the log. `ruff`, `ruff format`, `mypy`: clean.
+- **Results:** every evidence row of the ticket is masked; existing logging tests unchanged and passing.
+- **Security findings:** the query-string leak above, closed here.
+- **Known limitations:** words such as `keys` in free text are over-redacted (accepted by the ticket).
+- **Outstanding dependencies:** none; non-critical (logging only): self-merge when CI is green and the branch is current (owner's instruction, 7 Dec 2026).
+- **Next recommended task:** S2-08 (#42), stacked on S2-07 (#153).
 
 ## 2026-12-07 S3-02 (#48): realism layer, pessimistic fill rules
 - **Objective:** Re-simulate fills from a Freqtrade backtest's order intents with pessimistic rules, so results are not flattered by idealised execution (ADR-005). READY: owner and Claude Web, 7 Dec 2026 (A38).
