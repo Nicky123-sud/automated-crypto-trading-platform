@@ -1,6 +1,6 @@
 # Phase 4: Risk and execution (Sprint 4)
 
-Milestone: "Phase 4: Risk and execution". Status: **Not authorised.** This is the most safety-critical phase and the most likely to need more than one sprint; plan for re-baselining.
+Milestone: "Phase 4: Risk and execution". Status: **Development authorised (A37, 7 Dec 2026).** Ticket prerequisites still apply (ADR approvals; O1, O4, O10, O12), and every order-generating testnet run needs its own explicit owner authorisation (O18, constitution section 10). This is the most safety-critical phase and the most likely to need more than one sprint; plan for re-baselining.
 
 ## 1. Objective
 Every entry order is independently approved by a separate, fail-closed risk service. Orders are idempotent, reconciled and traceable. Losses trigger the staged kill switch, and the halt persists until the Owner clears it. All of it runs on the exchange **testnet** only.

@@ -58,4 +58,4 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 - No independent human reviews money code before merge; the owner merges (A23). External review is mandatory before real capital (A7, O7).
 - The floor is a trigger, not a guaranteed maximum loss (ADR-007).
 - Strategy code shares a process with the trade key (ADR-003); mitigated, not eliminated.
-- Personal exposure from a public repo (O15, Open).
+- Personal exposure from a public repo: the owner allows their real name (A36, 7 Dec 2026, supersedes A31) and accepts the phishing and social-engineering risk; no other personal data is committed.

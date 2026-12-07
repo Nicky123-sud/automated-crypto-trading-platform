@@ -1,6 +1,6 @@
 # Phase 9: Controlled operation (Sprint 9), separate owner decision
 
-Milestone: "Phase 9: Controlled operation (separate owner decision)". Status: **Not authorised.** Starts only after the owner's separate decision (and the G4 signature, if G4 is kept under O17).
+Milestone: "Phase 9: Controlled operation (separate owner decision)". Status: **Development authorised (A37, 7 Dec 2026); operation not authorised.** Operation with real money starts only after the owner's separate decision (and the G4 signature, if G4 is kept under O17). Capital never changes automatically.
 
 ## 1. Objective
 Operate the system sustainably: capital changes only by the owner's explicit decision, automated retraining under the promotion policy, and a documented maintenance plan.
