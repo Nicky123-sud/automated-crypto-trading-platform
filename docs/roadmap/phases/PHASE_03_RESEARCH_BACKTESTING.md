@@ -1,6 +1,6 @@
 # Phase 3: Trading research and backtesting (Sprint 3)
 
-Milestone: "Phase 3: Trading research and backtesting". Status: **Not authorised.**
+Milestone: "Phase 3: Trading research and backtesting". Status: **Development authorised (A37, 7 Dec 2026).** Each ticket becomes READY only when Claude Web marks it; S3-07 still needs C6. Exit gates G1 and G2 need their formal pass/fail assessment.
 
 ## 1. Objective
 Find out, with pessimistic and reproducible evidence, whether any candidate strategy has an edge on BTC/USDT and ETH/USDT after realistic costs. Build the owner-approval path for strategy configuration. Passing G1 and G2 is the goal; "no strategy passes" is a valid and honest outcome.
@@ -28,7 +28,7 @@ Find out, with pessimistic and reproducible evidence, whether any candidate stra
 ## 5. Dependencies
 - Phase 1 data (candles, order books) and `tradecore.metrics`.
 - Phase 2 auth and audit, for owner approvals.
-- O16 licence and O15 personal-data position before strategy code is committed.
+- O16 licence and O15 personal-data position: decided (A32; A36, which supersedes A31).
 - O2 final exchange, for fee tiers; until then, Binance public fee tiers are used and labelled Provisional.
 - C6 DCA decision.
 
