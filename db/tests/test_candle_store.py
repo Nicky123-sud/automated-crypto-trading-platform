@@ -59,3 +59,25 @@ def test_gap_report(conn: psycopg.Connection[tuple[object, ...]]) -> None:
 def test_rejects_unknown_timeframe(conn: psycopg.Connection[tuple[object, ...]]) -> None:
     with pytest.raises(ValueError, match="timeframe"):
         insert_candles(conn, "test", "BTC/USDT", "2m", [candle(0)])
+
+
+def test_numeric_round_trip_never_goes_through_float(
+    conn: psycopg.Connection[tuple[object, ...]],
+) -> None:
+    """TD-01: prices and volumes come back as the exact Decimals stored, never floats."""
+    exact = Candle(
+        T0,
+        Decimal("42283.58000001"),  # open
+        Decimal("99999999.12345678"),  # high: the CHECK needs it to be the largest
+        Decimal("0.00000001"),  # low
+        Decimal("42554.570000000000000001"),  # close: 18 decimal places, NUMERIC(38, 18)
+        Decimal("1271.68108000"),  # volume
+    )
+    assert insert_candles(conn, "test", "BNB/USDT", "1d", [exact]) == 1
+    row = conn.execute(
+        "SELECT open, high, low, close, volume FROM candles"
+        " WHERE exchange = 'test' AND symbol = 'BNB/USDT' AND timeframe = '1d'"
+    ).fetchone()
+    assert row is not None
+    assert all(isinstance(value, Decimal) for value in row)
+    assert row == (exact.open, exact.high, exact.low, exact.close, exact.volume)
