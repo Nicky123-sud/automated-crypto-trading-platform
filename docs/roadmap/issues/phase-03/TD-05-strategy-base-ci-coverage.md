@@ -1,4 +1,4 @@
-> **Status: REFINED (7 Dec 2026).** Phases 3 to 9 development authorised (A37). Found in the independent review of PR #133 (#122), 7 Dec 2026. The repository file is the master.
+> **Status: DONE (PR #150, 7 Dec 2026).** Phases 3 to 9 development authorised (A37). Found in the independent review of PR #133 (#122), 7 Dec 2026. The repository file is the master.
 
 # [TD-05] Measure and gate coverage of `engine/strategy/base.py` in CI
 
@@ -6,7 +6,7 @@
 |---|---|
 | ID | TD-05 |
 | Phase | 3: Trading research and backtesting (technical debt from the #122 review) |
-| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). Refined 7 Dec 2026 (PR #146) |
+| State | **DONE** (PR #150, `6785d4b`, 7 Dec 2026): CI's `stack` job measures `engine/strategy/base.py` at 99% against the 95% gate |
 | GitHub | #135 |
 | Labels | `priority:medium`, `type:testing`, `area:devops`, `area:trading` |
 | Severity | MEDIUM (evidence gap, not a defect) |
