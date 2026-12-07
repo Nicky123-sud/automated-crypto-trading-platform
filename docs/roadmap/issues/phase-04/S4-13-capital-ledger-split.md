@@ -45,6 +45,7 @@ No transfer permission anywhere. The instruction is advice; only the owner moves
 - `trading_app` cannot UPDATE or DELETE (already tested by S1-05; re-asserted here).
 
 ## Acceptance criteria
+- The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141).
 - The instruction is computed only from realised, free USDT (test).
 - The unset-ratio path is tested.
 - Confirmation is Owner-only.

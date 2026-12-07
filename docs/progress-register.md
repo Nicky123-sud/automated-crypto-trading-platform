@@ -767,3 +767,14 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED to unblock S2-08, S2-09 and S3-03: mark S2-07 (#41) and S3-02 (#48) READY (both REFINED in PR #144), or change the order.
 - **Next recommended task:** TD-08 (#141), then TD-01, TD-05, S4-01.
 
+## 2026-12-07 TD-08 (#141): RBAC probes for the capital ledger
+- **Objective:** Prove at the HTTP and database level that a platform admin and another account's user cannot read an account's capital ledger, and require later per-account tables to join the probes in the PR that creates them.
+- **Implementation completed:** The RBAC matrix world seeds a ledger row in every account involved; the account and platform probe routes each try `SELECT ... FROM capital_ledger` inside a savepoint and report what they can read. The matrix asserts **permission denied (SQLSTATE 42501)** in both scopes, with a comment saying what to assert instead if a future migration grants `api_app` SELECT. Database tests: `trading_app` sees only account A's rows with `app.account_id` = A, only B's with B, none with nothing set and none in the platform scope; `api_app` is denied in every scope. S2-14, S4-10, S4-12 and S4-13 each gain the acceptance line "The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141)". No grant, policy or migration changed.
+- **Files changed:** `api/tests/rbac/test_matrix.py`, `db/tests/test_isolation.py`, the S2-14, S4-10, S4-12 and S4-13 ticket files, this register.
+- **Tests executed:** `ruff check .`: all passed; `ruff format`: clean; `mypy`: no issues in 106 files (local, VERIFIED). The database and HTTP tests run in CI (`quality` and `database` jobs): NOT VERIFIED locally, because Docker Desktop on this machine stopped responding (low memory); CI is the evidence, see the PR.
+- **Results:** see the PR's CI.
+- **Security findings:** none; the ledger was already closed to `api_app` (0002), now asserted.
+- **Known limitations:** orders, balances and exchange-key tables do not exist yet; they join the probes in their own PRs (acceptance line added).
+- **Outstanding dependencies:** Claude Web's review recommendation (A34 gate 1; not docs-only), then self-merge.
+- **Next recommended task:** TD-01 (#58).
+
