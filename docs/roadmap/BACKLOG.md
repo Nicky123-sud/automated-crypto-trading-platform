@@ -12,9 +12,9 @@ Last updated: 6 Dec 2026 (S2-03 IN REVIEW in the Phase 2 track, draft PR #120; A
 | **READY (research track, A29)** | None. S3-01 is in review; S3-02 follows after its merge |
 | **IN REVIEW (research track)** | [S3-01](issues/phase-03/S3-01-strategy-base.md): strategy base class, signals only, ADR-009 guards (issue #47). Draft PR from `feat/47-strategy-base`. CRITICAL (trading engine): detailed review; the owner merges |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
-| **IN REVIEW** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Draft PR #120 from `feat/37-login`. CRITICAL (security): detailed review; the owner merges after the local bootstrap and login |
+| **IN REVIEW** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Draft PR #120 from `feat/37-login`. CRITICAL (security): CI green; owner's local bootstrap and login verified 7 Dec; detailed review, then the owner merges |
 | Next, in order | S2-04 (RBAC) after S2-03 merges, then S2-05, S2-06, S2-07; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
-| Owner actions that unblock tickets | Run the S2-03 local bootstrap and login before merging it; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
+| Owner actions that unblock tickets | Review and merge PR #120 (S2-03); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 except the A29 research tickets S3-01 to S3-06 and S3-08 (issues labelled `status:not-authorised`, A25) |
 
 ## Phase 1: Foundation and financial core (authorised, A19)

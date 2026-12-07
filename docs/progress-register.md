@@ -7,7 +7,7 @@
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside |
 | READY ticket | Research track (A29): none (S3-01 in review). Phase 2 track: none (S2-03 is in review; S2-04 follows after its merge). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC) |
-| In review | Research track: S3-01 (#47), draft PR from `feat/47-strategy-base` (detailed review: trading engine); S2-03 (#37), draft PR #120 from `feat/37-login`: detailed security review, then the owner's local bootstrap and login, then the owner's merge |
+| In review | Research track: S3-01 (#47), draft PR from `feat/47-strategy-base` (detailed review: trading engine); S2-03 (#37), draft PR #120 from `feat/37-login`: CI green, owner's local login verified (7 Dec); awaiting the detailed security review and the owner's merge |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18); all of Phases 3 to 9 (issues labelled `status:not-authorised`, A25) |
@@ -37,7 +37,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   - `pre-commit run --all-files`: every hook passed except `governance-check`, which could not start `python3` on this Windows machine (the Microsoft Store alias, exit 9009); the same script run directly reports 0 problems. Semgrep could not be installed locally (uv hardlinks fail in the OneDrive-synced profile); CI runs it.
   - CI, PR #120, first run (47522246092): `quality`, `database`, `stack`, `terraform` and CodeQL passed; `security` failed on Semgrep (below), so `governance-checks` failed. The rerun is recorded in the PR.
   - Stack rehearsal: bootstrap 0; csrf, login, totp, account, logout 200; the old cookie 401; no secret or email in the API log.
-- **Results:** every acceptance criterion has a passing test (mapped in the ticket's evidence section). CI evidence: NOT VERIFIED until the PR's run.
+- **Results:** every acceptance criterion has a passing test (mapped in the ticket's evidence section). CI run [47690833540](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/47690833540) on `403922f` (after the rebase onto `d41dd48`, S3-01): all 9 checks green (VERIFIED). Semgrep ran in CI: passed.
+- **Owner local verification (7 Dec 2026, VERIFIED):** bootstrap exit 0; login sets `__Host-session` (`Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`); `POST /auth/account` 200 (no `/me` exists in S2-03; nearest signed-in call); TOTP replay 401 with a fresh-code control 200; logout 200 and the old cookie 401; all six expected `auth.*` events written; no secret or email in the API log. Two earlier failed attempts were environmental (client timeout on a low-memory host; a mistyped hidden email), recorded in the ticket. The local volume was then reset and the local auth keys regenerated; the owner re-bootstraps with a fresh TOTP secret before further local use.
 - **Security findings:** none open. Found and fixed during the work: (1) Semgrep `avoid-sqlalchemy-text`, 2 blocking, in `auth/sessions.py`: `text()` built by concatenating two constants. Not exploitable (constant text, bound parameters), fixed by using single literals, not suppressed. (2) The bootstrap CLI had no database connect timeout (a refused connection took 130 s on Windows).
 - **Known limitations:**
   - Lockout is per email, so a distributed attacker can keep the owner locked; recovery is `bootstrap_owner --reset` (RUNBOOK 6.2).
@@ -46,7 +47,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   - Async psycopg cannot run on Windows' default event loop, so the API must run in the Linux container (documented); the tests use a selector loop on Windows.
   - One Hypothesis property test (`test_arbitrary_input_never_raises`) has its per-example deadline disabled after a timing overrun on this memory-starved machine; all its assertions still run.
   - External security review (A7, O7) is still pending before any real capital.
-- **Outstanding dependencies:** the owner's local bootstrap and login (definition of done); the detailed review and the owner's merge.
+- **Outstanding dependencies:** the detailed review (security) and the owner's explicit merge (critical change: auth). The owner's local bootstrap and login is done (7 Dec).
 - **Next recommended task:** S2-04 (RBAC), after this merges and Claude Web marks it READY.
 
 ## 2026-12-05 S3-01 Strategy base class: signals only, ADR-009 guards (issue #47, research track)

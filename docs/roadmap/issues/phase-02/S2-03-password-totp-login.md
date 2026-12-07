@@ -220,6 +220,18 @@ A lockout could block the owner; recovery is `bootstrap_owner --reset` with data
 
 **Stack rehearsal (local, VERIFIED):** `.github/scripts/stack_auth_smoke.py` against the API under uvicorn as `api_login`: bootstrap 0, csrf 200, login 200, totp 200, account 200, logout 200, the old cookie afterwards 401. No secret, password or email in the API log.
 
-**CI (PR #120):** first run (47522246092): `quality` (with the database-backed API step, A33), `database`, `stack` (with the bootstrap-and-login step), `terraform` and CodeQL passed; `security` failed on two blocking Semgrep findings (`avoid-sqlalchemy-text`: `text()` built by concatenating two constants in `auth/sessions.py`), so `governance-checks` failed too. Not exploitable (constant text, bound parameters), but fixed rather than suppressed: the two queries are now single literals. The rerun's result is recorded in the PR.
+**CI (PR #120):** first run (47522246092): `quality` (with the database-backed API step, A33), `database`, `stack` (with the bootstrap-and-login step), `terraform` and CodeQL passed; `security` failed on two blocking Semgrep findings (`avoid-sqlalchemy-text`: `text()` built by concatenating two constants in `auth/sessions.py`), so `governance-checks` failed too. Not exploitable (constant text, bound parameters), but fixed rather than suppressed: the two queries are now single literals. The rerun's result is recorded in the PR. Rerun 47522772498 on `9fdd1eb`: all 9 checks green. CI run [47690833540](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/47690833540) on `403922f` (after the rebase onto `d41dd48`, S3-01): all 9 checks green.
 
-**Owner action still required (definition of done):** run `bootstrap_owner` and log in once on the local compose stack, then report the HTTP statuses only. Until then the issue stays open.
+**Owner local verification (7 Dec 2026, 10:48 UTC, VERIFIED; definition of done).** The owner ran the bootstrap and the login on the local compose stack (branch rebased onto `d41dd48`), typing the password and adding the TOTP URI themselves; Claude Code saw only statuses. Results:
+
+| Check | Result | Evidence (statuses only) |
+|---|---|---|
+| Owner bootstrap | PASS | `bootstrap_owner` exit 0; one `auth.bootstrap` row |
+| Login sets the session cookie | PASS | csrf 200, login 200, totp 200; `__Host-session` with `Path=/`, `SameSite=Strict`, `Max-Age=604800` (7 days, viewer), `Secure`, `HttpOnly` |
+| Signed-in call | PASS | `POST /auth/account` 200. S2-03 has no `/me` endpoint (not in its contract); this is the nearest session-protected call |
+| Reusing a TOTP code is rejected | PASS | the code just used at `/totp`, sent again to `/auth/context`: 401; control: the next code 200 |
+| Logout revokes the session | PASS | logout 200; the old cookie afterwards on `/auth/account` (valid body): 401 |
+| `auth.*` audit events written | PASS | this run: `auth.login.password_ok`, `auth.login.success`, `auth.account.switch`, `auth.totp.failure` (the replay), `auth.context.switch`, `auth.logout`, one each |
+| No secret in the API log | PASS | 6,709 lines: none of `TOTP_KEK`, `AUTH_HMAC_KEY`, `POSTGRES_PASSWORD`, `API_DB_PASSWORD`, the owner email, an `otpauth` URI or a password field |
+
+Two earlier attempts failed for reasons outside S2-03, both diagnosed from the API log and the database: (1) the verification script's 10 s client timeout fired while the login took 15.5 s on this low-memory host (a cold Docker VM; Argon2 itself measured about 250 ms in the container; later logins 0.9 to 2.2 s); (2) an email mistyped into a hidden prompt (the failure row had no user, so the unknown-email path ran). Afterwards the local database volume was deleted, `TOTP_KEK` and `AUTH_HMAC_KEY` in the local `.env` were regenerated, and the owner re-bootstraps with a fresh TOTP secret before any further local use (the earlier local secret and part of one local key had been exposed in a chat session; local only, no real data).
