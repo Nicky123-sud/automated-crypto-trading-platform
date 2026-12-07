@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from tradeapi.settings import EXIT_BAD_SETTINGS, Settings, env_name, load_settings
 
-from .conftest import DB_URL, make_settings
+from .conftest import AUTH_HMAC_KEY, DB_URL, make_settings
 
 
 def test_missing_required_settings_exit_with_names_only(
@@ -123,4 +123,54 @@ def test_model_fields_cover_documented_variables() -> None:
         "log_level",
         "migrations_dir",
         "readiness_timeout_seconds",
+        "totp_kek",
+        "auth_hmac_key",
     }
+
+
+# Auth secrets (S2-03) ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("TOTP_KEK", "not base64 at all!"),
+        ("TOTP_KEK", "c2hvcnQta2V5LXZhbHVlLW11c3Qtbm90LWxlYWs="),  # base64, but not 32 bytes
+        ("AUTH_HMAC_KEY", "too-short-value-must-not-leak"),
+    ],
+)
+def test_invalid_auth_secret_names_setting_but_not_value(
+    monkeypatch: pytest.MonkeyPatch,
+    settings_env: None,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+    value: str,
+) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(SystemExit):
+        load_settings()
+    err = capsys.readouterr().err
+    assert name in err
+    assert value not in err
+    assert "must-not-leak" not in err
+
+
+def test_missing_auth_secrets_are_named(
+    monkeypatch: pytest.MonkeyPatch, settings_env: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("TOTP_KEK")
+    monkeypatch.delenv("AUTH_HMAC_KEY")
+    with pytest.raises(SystemExit):
+        load_settings()
+    err = capsys.readouterr().err
+    assert "TOTP_KEK" in err
+    assert "AUTH_HMAC_KEY" in err
+
+
+def test_auth_secrets_decode_and_stay_hidden(settings_env: None) -> None:
+    settings = load_settings()
+    secrets = settings.auth_secrets
+    assert secrets.totp_kek_bytes == bytes(32)
+    assert secrets.auth_hmac_key_bytes == AUTH_HMAC_KEY.encode()
+    assert AUTH_HMAC_KEY not in repr(settings)
+    assert AUTH_HMAC_KEY not in repr(secrets)

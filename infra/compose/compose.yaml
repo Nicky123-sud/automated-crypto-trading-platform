@@ -84,6 +84,10 @@ services:
       # (docs/operations/RUNBOOK.md). API_DB_PASSWORD must be URL-safe (token_urlsafe output is).
       DATABASE_URL: postgresql+psycopg://api_login:${API_DB_PASSWORD:?set API_DB_PASSWORD in infra/compose/.env}@db:5432/trading
       REDIS_URL: redis://redis:6379/0
+      # Auth secrets (S2-03): the TOTP key-encryption key and the HMAC key for emails and IPs.
+      # The bootstrap CLI (`python -m tradeapi.bootstrap_owner`) must use the same values.
+      TOTP_KEK: ${TOTP_KEK:?set TOTP_KEK in infra/compose/.env}
+      AUTH_HMAC_KEY: ${AUTH_HMAC_KEY:?set AUTH_HMAC_KEY in infra/compose/.env}
       # "local" serves the OpenAPI docs at /api/docs; any other value hides them.
       API_ENV: ${API_ENV:-production}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-INFO}

@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-03 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (4 Dec 2026). Refined to the full standard after S2-02 merged (PR #116, `84010b4`). Resolves #115 |
+| State | **IN REVIEW** (5 Dec 2026, draft PR #120 from `feat/37-login`). Was READY from 4 Dec 2026 (refined after S2-02 merged, PR #116, `84010b4`). Resolves #115 |
 | GitHub | #37 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-02 (merged). New libraries argon2-cffi, pyotp and cryptography: proposed in docs/tooling-inventory.md by the PR that makes this ticket READY; **the owner's merge of that PR approves them** (same rule as A26 for S2-01) |
@@ -194,3 +194,44 @@ Branch `feat/37-login`. The PR lists every policy, grant change and audit action
 
 ## Risks and rollback
 A lockout could block the owner; recovery is `bootstrap_owner --reset` with database access. A grant narrowed too far shows up as a permission error in tests, never as wider access. Rollback: `alembic downgrade 0002`, then revert the PR; no production data exists.
+
+## Implementation evidence (Claude Code, 5 Dec 2026)
+
+**Owner decisions in this session:**
+1. The uncommitted `api/pyproject.toml` and `uv.lock` changes found on `main` (exactly the three approved pins and their dependencies) were carried onto `feat/37-login`.
+2. **A33 (CI scope; recorded as A29 before the rebase onto `main`):** the `quality` job gets TimescaleDB and Redis service containers, and its existing "API tests with coverage gate" step gets `DATABASE_URL`, `REDIS_URL` and `REQUIRE_DB=1`. The ticket allowed CI edits to the `stack` job only, but the database-backed auth tests could not otherwise run in CI or count toward the 90% gate. No step is removed or weakened.
+
+**Acceptance criteria** (local runs against TimescaleDB 2.32.2-pg16 and Redis 8.12.0, the CI images; CI evidence follows in the PR):
+
+| Criterion | Test(s) | Local |
+|---|---|---|
+| #115: a cookie resolves to its own session only; a wrong or missing hash shows nothing | `db/tests/test_isolation.py::test_a_session_hash_shows_exactly_its_own_row`, `test_a_wrong_or_missing_hash_shows_nothing`, `test_a_hash_with_a_user_setting_never_shows_another_users_sessions`, `test_a_hash_revokes_only_its_own_session` | VERIFIED |
+| Every narrowed grant fails with a permission error; `api_app` writes `audit_log` only through `record_auth_event` | `test_narrowed_grant_is_denied_to_api_app` (18 statements), `test_revoked_at_is_the_only_updatable_session_column` (6), `test_record_auth_event_*`, `test_other_roles_cannot_record_auth_events` | VERIFIED |
+| Unknown email, disabled user and wrong password give byte-identical responses | `api/tests/auth/test_flow.py::test_unknown_disabled_and_wrong_password_are_byte_identical` (status, raw headers and body) | VERIFIED |
+| A replayed TOTP code is refused | `test_a_replayed_code_is_refused`; `test_totp.py::test_a_used_step_or_an_earlier_one_is_refused` | VERIFIED |
+| `tradeapi` coverage at or above 90%; 0001 and 0002 unchanged | 98.94% with services; `test_baseline_migration_is_unchanged`, `test_accounts_migration_is_unchanged` | VERIFIED |
+| A wrong TOTP is refused | `test_a_wrong_code_is_refused` | VERIFIED |
+| The 6th wrong password in 15 minutes locks the account | `test_the_sixth_wrong_password_in_fifteen_minutes_is_locked`, `test_lockout_rules.py` | VERIFIED |
+| An expired session is refused | `test_an_expired_session_is_refused`, `test_an_expired_pending_login_is_refused` | VERIFIED |
+| Every auth event appears in `audit_log` | `test_every_auth_event_is_audited_without_secrets` (7 actions in order), lockout tests (`auth.login.locked`), `test_bootstrap_db.py` (`auth.bootstrap`) | VERIFIED |
+| No secret appears in captured logs | `test_every_auth_event_is_audited_without_secrets` (password, email, TOTP secret, codes, session, pending and CSRF tokens); CI `stack` step greps the API log | VERIFIED locally; CI NOT VERIFIED until the run |
+
+**Failure modes:** each row of the table above has a test: unknown, expired or revoked cookie (401); missing `app.session_hash` (database test); Redis down (503, other routes unaffected); wrong `TOTP_KEK` (401, `totp_decryption_failed` logged without key or ciphertext); a ciphertext moved to another user (401); replay; lockout recovery (`test_reset_recovers_a_locked_out_owner`); CSRF missing or wrong (403 before any database work, proved with an unreachable database); membership removed before `POST /account` (403, session unchanged).
+
+**Stack rehearsal (local, VERIFIED):** `.github/scripts/stack_auth_smoke.py` against the API under uvicorn as `api_login`: bootstrap 0, csrf 200, login 200, totp 200, account 200, logout 200, the old cookie afterwards 401. No secret, password or email in the API log.
+
+**CI (PR #120):** first run (47522246092): `quality` (with the database-backed API step, A33), `database`, `stack` (with the bootstrap-and-login step), `terraform` and CodeQL passed; `security` failed on two blocking Semgrep findings (`avoid-sqlalchemy-text`: `text()` built by concatenating two constants in `auth/sessions.py`), so `governance-checks` failed too. Not exploitable (constant text, bound parameters), but fixed rather than suppressed: the two queries are now single literals. The rerun's result is recorded in the PR. Rerun 47522772498 on `9fdd1eb`: all 9 checks green. CI run [47690833540](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/47690833540) on `403922f` (after the rebase onto `d41dd48`, S3-01): all 9 checks green.
+
+**Owner local verification (7 Dec 2026, 10:48 UTC, VERIFIED; definition of done).** The owner ran the bootstrap and the login on the local compose stack (branch rebased onto `d41dd48`), typing the password and adding the TOTP URI themselves; Claude Code saw only statuses. Results:
+
+| Check | Result | Evidence (statuses only) |
+|---|---|---|
+| Owner bootstrap | PASS | `bootstrap_owner` exit 0; one `auth.bootstrap` row |
+| Login sets the session cookie | PASS | csrf 200, login 200, totp 200; `__Host-session` with `Path=/`, `SameSite=Strict`, `Max-Age=604800` (7 days, viewer), `Secure`, `HttpOnly` |
+| Signed-in call | PASS | `POST /auth/account` 200. S2-03 has no `/me` endpoint (not in its contract); this is the nearest session-protected call |
+| Reusing a TOTP code is rejected | PASS | the code just used at `/totp`, sent again to `/auth/context`: 401; control: the next code 200 |
+| Logout revokes the session | PASS | logout 200; the old cookie afterwards on `/auth/account` (valid body): 401 |
+| `auth.*` audit events written | PASS | this run: `auth.login.password_ok`, `auth.login.success`, `auth.account.switch`, `auth.totp.failure` (the replay), `auth.context.switch`, `auth.logout`, one each |
+| No secret in the API log | PASS | 6,709 lines: none of `TOTP_KEK`, `AUTH_HMAC_KEY`, `POSTGRES_PASSWORD`, `API_DB_PASSWORD`, the owner email, an `otpauth` URI or a password field |
+
+Two earlier attempts failed for reasons outside S2-03, both diagnosed from the API log and the database: (1) the verification script's 10 s client timeout fired while the login took 15.5 s on this low-memory host (a cold Docker VM; Argon2 itself measured about 250 ms in the container; later logins 0.9 to 2.2 s); (2) an email mistyped into a hidden prompt (the failure row had no user, so the unknown-email path ran). Afterwards the local database volume was deleted, `TOTP_KEK` and `AUTH_HMAC_KEY` in the local `.env` were regenerated, and the owner re-bootstraps with a fresh TOTP secret before any further local use (the earlier local secret and part of one local key had been exposed in a chat session; local only, no real data).
