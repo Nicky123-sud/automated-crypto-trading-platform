@@ -118,6 +118,19 @@ It replaces the password and the TOTP secret, revokes every session of the owner
 - Monthly report (S7-05).
 - Freqtrade upgrade: rerun the M18 trace (`spikes/m18/trace_entry_paths.py`). It must pass before an upgrade merges (ADR-009).
 
+### 8.1 Verify the audit chain (Current, S2-06)
+Run as the database owner (a role that bypasses row-level security; never `api_login`), for example after an incident, before an external review, or after a restore:
+
+```sh
+DATABASE_URL=postgresql+psycopg://<owner>:<password>@<host>:5432/<db>     uv run python -m tradeapi.audit.verify
+```
+
+- Exit 0, `audit chain intact: N rows`: every row links to the previous one and the head matches.
+- Exit 1, `audit chain broken at chain_seq S: <reason>`: `edited` (row content changed), `missing` (a row was deleted), `reordered` (the row no longer follows its predecessor, or the row before it was rewritten with a new hash), `head_mismatch` (the last row was deleted or the head was changed). Treat it as a security incident (section 3): halt, keep the database as found, and record the output. The verifier never prints `details`.
+- Exit 2: no `DATABASE_URL`, cannot connect, not migrated, or the role cannot see every row.
+
+Limit: a superuser who rewrites the whole chain and the head is not detected until the head hash is anchored outside the database (S7-04).
+
 ## 9. Handover and maintenance
 **Planned (S9-03, O13):**
 - Who maintains the system, the patch cadence, exchange maintenance windows, monthly drills, and where every credential lives (names only).

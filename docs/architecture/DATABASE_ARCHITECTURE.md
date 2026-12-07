@@ -2,7 +2,7 @@
 
 Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/compose/compose.yaml`). Hosting: local now; self-hosted on EC2 in Phase 6 (P16, Provisional). Schema changes happen **only** through Alembic migrations in `db/migrations/versions/`. The URL comes from `DATABASE_URL` only, and each migration runs in one transaction.
 
-## 1. Current schema (migrations 0001 to 0004, built)
+## 1. Current schema (migrations 0001 to 0005, built)
 
 | Table | Kind | Key | Notes |
 |---|---|---|---|
@@ -17,7 +17,8 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 | `webauthn_credentials` | Auth (0002) | credential_id | `public_key`, `sign_count` |
 | `sessions` | Auth (0002) | id_hash | The session token is never stored, only its SHA-256. `active_account_id` is nullable. `role_context` is `pending_totp`, `viewer` or `admin` (CHECK, 0003; `owner` comes with S2-05) |
 | `login_attempts` | Auth (0002) | identity | `email_hash` and `ip_hash`, never a raw email or IP |
-| `audit_log` | Append-only | identity | actor, action, details JSONB; `account_id` (NULL = a platform event) and `actor_user_id` (0002) |
+| `audit_log` | Append-only, hash-chained (0005) | identity | actor, action, details JSONB; `account_id` (NULL = a platform event) and `actor_user_id` (0002; foreign key to `users` since 0005); `chain_seq`, `prev_hash`, `hash` set by the `audit_chain` trigger (0005) |
+| `audit_chain_head` | One row (0005) | id = 1 | `seq` and `hash` of the last chained row; locked `FOR UPDATE` by every insert; no privilege for any application role |
 | `risk_events` | Append-only | identity | severity in info, warning, critical; `account_id NOT NULL` (0002) |
 | `capital_ledger` | Append-only | identity | Entry types: deposit, withdrawal, realised_pnl, fee, sweep_instruction, sweep_confirmed, reconciliation_adjustment, reversal. NUMERIC amounts; `account_id NOT NULL` (0002) |
 | `halt_state` | One row per account plus one platform row (0002) | unique `account_id` (NULLS NOT DISTINCT) | **Every row is seeded halted.** The platform row (`account_id IS NULL`) is the 0001 row. Trigger `halt_state_guard` refuses a clear by anyone but the table owner |
@@ -54,6 +55,8 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 The other auth tables (`users`, `invitations`, `totp_secrets`, `webauthn_credentials`, `login_attempts`) are not account-scoped, because a user can belong to several accounts. Grants protect them.
 
 **Auth audit (0003).** Login events happen before an account is chosen, so they are platform rows. `api_app` cannot INSERT into `audit_log`. It calls `record_auth_event(actor_user_id, action, details)`, a SECURITY DEFINER function owned by the table owner with `search_path = pg_catalog, public`. It accepts only `auth.*` actions (at most 64 characters), always writes `account_id NULL` and `actor = 'api'`, sets `app.scope` for its own insert and restores the caller's value. EXECUTE is revoked from PUBLIC and granted to `api_app` only. So the API never sets `app.scope = 'platform'` itself before S2-04 decides who may.
+
+**Hash-chained audit log (0005, S2-06).** A BEFORE INSERT trigger, `audit_chain` (SECURITY DEFINER, `search_path = pg_catalog, public`), chains every writer: it locks the one row of `audit_chain_head` `FOR UPDATE` (held until commit, so concurrent inserts are serialised and the chain stays linear; identity order is not commit order, so `id` is not used), sets `chain_seq = head.seq + 1`, `prev_hash = head.hash` and `hash = sha256(prev_hash || convert_to(audit_canonical(row), 'UTF8'))`, and moves the head. The first `prev_hash` is 32 zero bytes. `audit_canonical` renders `chain_seq, id, occurred_at (UTC, microseconds), actor, action, actor_user_id, account_id, details` as a JSON array. The trigger refuses a supplied `chain_seq`, `prev_hash` or `hash`, and any non-integer JSON number in `details` (money goes in as strings). The upgrade chained existing rows in `id` order under an ACCESS EXCLUSIVE lock and wrote an `audit.chain.genesis` row with the backfilled count; it aborts, changing nothing, if any `actor_user_id` matches no user. **Limits:** rows written before 0005 are attested from the migration onward; a superuser who rewrites the whole chain and the head is not detected (head anchoring outside the database is S7-04). The verifier is `python -m tradeapi.audit.verify` ([RUNBOOK](../operations/RUNBOOK.md) section 8.1).
 
 **Users lookup (0004, S2-04).** `users` has no RLS, so `api_app` no longer reads it directly. `auth_user_by_email(email)` returns at most `(id, password_hash, platform_role, disabled)` and is used only by `POST /auth/login`. `auth_user_by_id(user_id)` returns at most `(id, email, platform_role, disabled)`, never the hash, and only when `user_id = app_user_id()`. Foreign keys to `users` are checked as the table owner, so inserts into `sessions` still work. **Who sets `app.scope` (S2-04):** only `tradeapi.db.platform_tx`, for routes declared `platform_admin` or `platform_owner` in the admin context; `account_tx` sets `app.account_id` for `account_*` routes; no handler sets either itself.
 
@@ -97,7 +100,7 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 | 0002 | S2-02 (built) | See sections 1 and 2 |
 | 0003 | S2-03 (built) | Session lookup by hash, `record_auth_event`, `last_used_step`, `role_context` CHECK, narrowed `api_app` grants |
 | 0004 | S2-04 (built) | `REVOKE SELECT ON users FROM api_app`; `auth_user_by_email` (login) and `auth_user_by_id` (signed-in user only, no `password_hash`), SECURITY DEFINER, `search_path = pg_catalog, public`, EXECUTE for `api_app` only. 0003 is frozen by hash; the downgrade restores the 0003 shape exactly |
-| next | S2-06 | `audit_log.prev_hash`, `audit_log.hash`, hash-chain trigger |
+| 0005 | S2-06 (built) | Hash chain: `chain_seq`, `prev_hash`, `hash`, `audit_canonical`, `audit_chain` trigger, `audit_chain_head`, backfill plus genesis row; FK on `actor_user_id`; `record_auth_event` refuses an actor other than `app.user_id`. 0004 is frozen by hash; the downgrade restores the 0004 shape and drops the chain data |
 | later | S3-09 | `strategy_configs`, `config_approvals`, `backtest_runs` (hashes only) |
 | 0005 | S4-02..S4-12 | `risk_approvals`, `equity_snapshots`, `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
 | 0006 | S5-05, S5-09 | `models`, `model_promotions`, `regime_labels` |
