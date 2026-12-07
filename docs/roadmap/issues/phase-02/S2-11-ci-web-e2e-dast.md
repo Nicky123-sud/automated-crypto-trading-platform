@@ -39,12 +39,14 @@ Independent scanners (NEW-5) must cover the new attack surface before Phase 3 ad
 S2-09, S2-10.
 
 ## Security considerations
+- No fabricated or demonstration values presented as live account data (owner rule, 7 Dec 2026; see Acceptance criteria).
 No secrets in CI. Fork PRs run with a read-only token (never `pull_request_target`).
 
 ## Testing requirements
 Canary: a throwaway PR with a deliberately vulnerable dependency and an XSS sink must fail. Close it unmerged, as in S1-03.
 
 ## Acceptance criteria
+- **Owner rule (7 Dec 2026, 15:22 UTC): real data only.** Every metric, balance, price and status shown comes from an actual backend interface. No fabricated or demonstration value is ever shown as live account data. Where no data exists the screen shows an explicit empty or "no data" state; sample data, only where unavoidable, is visibly labelled as sample and never styled or worded as live. Every value carries its source label (live, testnet, simulated/dry-run, unavailable). A test proves that with the backend returning nothing, no number appears.
 A green run on the PR, and a canary run that fails in the expected jobs. Both runs are linked.
 
 ## Definition of done

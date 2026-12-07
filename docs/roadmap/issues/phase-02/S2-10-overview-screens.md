@@ -47,6 +47,7 @@ This is the owner's daily window into the system. It must make simulated versus 
 S2-09.
 
 ## Security considerations
+- No fabricated or demonstration values presented as live account data (owner rule, 7 Dec 2026; see Acceptance criteria).
 No secrets in the client bundle. All data is rendered through React escaping; no `dangerouslySetInnerHTML`.
 
 ## Testing requirements
@@ -54,6 +55,7 @@ No secrets in the client bundle. All data is rendered through React escaping; no
 - Playwright at 375 × 812 and 1440 × 900, with screenshots attached to the PR.
 
 ## Acceptance criteria
+- **Owner rule (7 Dec 2026, 15:22 UTC): real data only.** Every metric, balance, price and status shown comes from an actual backend interface. No fabricated or demonstration value is ever shown as live account data. Where no data exists the screen shows an explicit empty or "no data" state; sample data, only where unavoidable, is visibly labelled as sample and never styled or worded as live. Every value carries its source label (live, testnet, simulated/dry-run, unavailable). A test proves that with the backend returning nothing, no number appears.
 - At phone width, price, portfolio value, halt state and drawdown are visible without scrolling.
 - The stale indicator appears when the feed stops.
 

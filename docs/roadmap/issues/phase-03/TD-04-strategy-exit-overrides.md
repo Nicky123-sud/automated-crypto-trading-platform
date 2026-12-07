@@ -6,13 +6,57 @@
 |---|---|
 | ID | TD-04 |
 | Phase | 3: Trading research and backtesting (technical debt from the #122 review) |
-| State | SPEC. Not READY: Claude Web refines it and marks it READY |
+| State | REFINED (7 Dec 2026). Not READY until Claude Web marks it READY |
 | GitHub | #134 |
 | Labels | `priority:high`, `type:security`, `area:trading`, `area:risk` |
 | Severity | MEDIUM (no concrete strategy exists yet, so not exploitable today) |
 | Depends on | #122 (PR #133) merged |
 | Blocks | S3-06 (#52), S3-08 (#54) and any other concrete strategy |
 | Requirements | ADR-009, CLAUDE.md "never bypass the risk engine"; constitution: exits stay possible |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 7 Dec 2026 against `main` at `813c498`. Not READY until Claude Web marks it READY.
+
+| Item | Value |
+|---|---|
+| Branch | `fix/134-exit-path-guards` |
+| Owner approvals | Before starting: none (A37). Before merging: **critical** (strategy code that feeds orders, #125): the owner's "merge N" |
+| Migration | None |
+| Files (hypotheses, checked against `main` at `813c498`) | `engine/strategy/guards.py` (`FORBIDDEN_OVERRIDES` at about line 33, `FORBIDDEN_FLAGS` at about line 56, `check_strategy_class`), `engine/strategy/base.py` (`order_types` at about line 91), `engine/guard/validate_config.py`, `engine/tests/test_strategy_guards.py`, `engine/tests/test_guard.py`, `engine/strategy/container_tests/`, `docs/adr/ADR-009-*.md` (bypass table) |
+| Facts from the code | Base `order_types = {"entry": "limit", "exit": "limit", "stoploss": "market", "stoploss_on_exchange": True}`. `FORBIDDEN_OVERRIDES` lists 18 names and has neither `confirm_trade_exit` nor `custom_exit_price`. Nothing checks `order_types`, `order_time_in_force` or `unfilledtimeout` |
+
+### Decisions (technical requirement 2, left to refinement)
+1. **Refuse any definition** of `order_types`, `order_time_in_force` and `unfilledtimeout` in a subclass or mixin (stricter and simpler than an equality check, and it survives later base changes). The base's own values are the only ones.
+2. `unfilledtimeout` is included because an unfilled-exit timeout governs when Freqtrade re-places an exit; a strategy must not stretch it.
+3. The pre-start config guard refuses a config that sets any of the three keys (Freqtrade lets the config override them).
+4. ADR-009 gets one bypass-table row: "veto or re-price an exit; replace order types", with the guard and tests that close it.
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| Strategy defines a forbidden callback or attribute (directly or by a mixin before the base) | `StrategyContractError` at class creation; the bot does not start |
+| Config overrides order settings | Pre-start guard refuses; the bot does not start |
+| Freqtrade default `confirm_trade_exit` | Accepts every exit (no change in behaviour for the base) |
+
+### Implementation increments
+1. Guard tests that fail on `main` (each name, mixin case), then the guard change.
+2. Config-guard test and change.
+3. Container test in the pinned image: a fixture strategy that vetoes exits cannot be imported; existing 40 container tests still pass.
+4. ADR-009 row, progress register.
+
+### Test commands
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest -q engine/tests/test_strategy_guards.py engine/tests/test_guard.py && uv run pytest -q
+# container tests run in the CI `stack` job inside the pinned Freqtrade image
+```
+
+### Evidence artefacts
+CI run link with `stack` green and the container test count.
+
+### Rollback
+Revert the PR.
 
 ## Objective
 Make sure no strategy subclass can block, delay or re-price an exit, including the fail-closed `stop_missing` exit added by #122 and the stop-loss itself.

@@ -40,6 +40,7 @@ Other people will use the platform for their own trading (A27). Invite-only onbo
 S2-04 (RBAC with scopes), S2-05 (step-up).
 
 ## Security considerations
+- No fabricated or demonstration values presented as live account data (owner rule, 7 Dec 2026; see Acceptance criteria).
 - Invitation tokens: hashed, single-use, expiring, constant-time lookup, rate-limited.
 - Acceptance cannot attach the new user to an existing account other than the one the invitation names.
 - The users list shows no other user's financial data.
@@ -55,6 +56,7 @@ S2-04 (RBAC with scopes), S2-05 (step-up).
 - e2e: two invited users cannot see each other's accounts.
 
 ## Acceptance criteria
+- **Owner rule (7 Dec 2026, 15:22 UTC): real data only.** Every metric, balance, price and status shown comes from an actual backend interface. No fabricated or demonstration value is ever shown as live account data. Where no data exists the screen shows an explicit empty or "no data" state; sample data, only where unavoidable, is visibly labelled as sample and never styled or worded as live. Every value carries its source label (live, testnet, simulated/dry-run, unavailable). A test proves that with the backend returning nothing, no number appears.
 - An invited user can create their login and sees an empty account of their own.
 - A reused or expired token is refused, and the refusal is audited.
 - A disabled user's next request fails with 401.
