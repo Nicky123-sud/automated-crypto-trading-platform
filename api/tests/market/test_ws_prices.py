@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from tradeapi.app import create_app
+from tradeapi.auth.cookies import SESSION_COOKIE
 from tradeapi.auth.passwords import Passwords
 from tradeapi.market.ws import MAX_SOCKETS_PER_SESSION, PAIRS
 
@@ -79,6 +80,12 @@ def signed_in(services: Services) -> Iterator[AuthClient]:  # noqa: F811
     with TestClient(app, base_url="https://testserver", backend_options=BACKEND_OPTIONS) as client:
         auth = AuthClient(client=client, clock=clock)
         auth.sign_in(seed_user(services))
+        # The login cookie is Secure (__Host-). Browsers send it over wss://, but the test client
+        # opens ws://, so the same value is set again without the flag for the WebSocket tests.
+        token = auth.last[SESSION_COOKIE]
+        client.cookies.clear()
+        client.cookies.set(SESSION_COOKIE, token)
+        auth.csrf_token = ""  # the CSRF cookie was cleared too; fetch a new one when needed
         yield auth
 
 
@@ -154,7 +161,9 @@ def test_at_most_five_sockets_per_session(
 
 
 def test_a_signed_out_session_cannot_connect(signed_in: AuthClient) -> None:
+    token = signed_in.client.cookies.get(SESSION_COOKIE)
     assert signed_in.post("/logout").status_code == 200
+    signed_in.client.cookies.set(SESSION_COOKIE, token or "")  # the revoked session's cookie
     with (
         pytest.raises(WebSocketDisconnect) as closed,
         signed_in.client.websocket_connect(WS, headers={"origin": ORIGIN}),
