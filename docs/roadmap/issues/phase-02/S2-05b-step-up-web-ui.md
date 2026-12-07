@@ -1,0 +1,57 @@
+# [S2-05b] Hardware-key screens in the dashboard and virtual-authenticator E2E test
+
+| Field | Value |
+|---|---|
+| ID | S2-05b |
+| Phase | 2: Backend and owner dashboard |
+| State | SPEC (split from S2-05 on 7 Dec 2026 because `web/` does not exist yet). Claude Web refines it before it can be READY |
+| GitHub | To be published (see BACKLOG) |
+| Labels | `priority:high`, `type:security`, `area:frontend` |
+| Depends on | S2-05 (API), S2-09 (`web/` foundation); Playwright from S2-11 |
+| Requirements | FR-01 (hardware-key step-up), NFR-03, NFR-08, NEW-8 |
+
+## Objective
+Let each user register, name, list and revoke their security keys, and complete a step-up (key touch plus typed confirmation) from the dashboard, using the S2-05 API.
+
+## Business justification
+The API alone cannot be used by people. Owner actions in later phases (clear a halt, approve a configuration, approve live) need these screens.
+
+## Technical requirements
+- Pages: "Security keys" (register with label and TOTP code, list, revoke, a warning while no backup key exists); a reusable step-up dialog showing the action, the payload summary and the exact confirmation phrase.
+- Uses `navigator.credentials.create` / `get` with the options returned by the API, unchanged; no WebAuthn library in the browser unless approved in the tooling inventory.
+- CSRF and session handling as in S2-09; no credential data kept in local storage.
+
+## Multi-user requirements (ADR-012, A27)
+- A user sees and manages only their own keys. The step-up dialog names the account the action applies to.
+
+## Implementation scope
+**In:** the screens and dialog, unit tests, a Playwright test with a Chromium virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator`).
+**Out:** API changes (S2-05); real Owner actions (later phases).
+
+## Files or components
+`web/` pages and components (paths fixed when S2-09 exists), Playwright spec under the S2-11 layout.
+
+## Dependencies
+S2-05, S2-09, S2-11 (Playwright pinned).
+
+## Security considerations
+Phishing resistance comes from the origin binding in WebAuthn; the page must be served from the configured origin. No security check is weakened for the test (the virtual authenticator performs real signatures).
+
+## Testing requirements
+Vitest for the components; Playwright: register a primary and a backup key, step-up succeeds, wrong phrase refused, revoked key refused, last key cannot be revoked.
+
+## Acceptance criteria
+- The Playwright flow passes in CI with the virtual authenticator.
+- The dialog always shows the exact action and phrase that the API binds.
+
+## Definition of done
+Global definition of done.
+
+## Documentation updates
+`docs/security/SECURITY_CONTROLS.md` (UI part of step-up), progress register.
+
+## Pull request expectations
+Branch `feat/<issue>-step-up-ui`. Critical (auth UI): the owner merges.
+
+## Risks and rollback
+Browser support differences; tested on Chromium in CI, the owner's browsers checked manually. Rollback: revert.
