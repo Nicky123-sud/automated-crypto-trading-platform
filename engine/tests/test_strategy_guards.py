@@ -22,6 +22,8 @@ class StandInBase:
     can_short: ClassVar[bool] = False
     position_adjustment_enable: ClassVar[bool] = False
     use_custom_stoploss: ClassVar[bool] = True
+    use_exit_signal: ClassVar[bool] = True
+    exit_profit_only: ClassVar[bool] = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
@@ -66,6 +68,10 @@ def test_classes_after_the_base_are_not_checked() -> None:
         ("use_custom_stoploss", False),
         ("can_short", 1),  # truthy but not the allowed object
         ("use_custom_stoploss", 1),
+        ("use_exit_signal", False),  # #122: custom_exit would never be called
+        ("use_exit_signal", 1),
+        ("exit_profit_only", True),  # #122: would hold back a losing exit signal
+        ("exit_profit_only", 0),
     ],
 )
 def test_each_forbidden_flag_fails_at_class_creation(flag: str, value: object) -> None:
@@ -78,6 +84,8 @@ def test_the_flags_cover_the_ticket() -> None:
         "can_short": False,
         "position_adjustment_enable": False,
         "use_custom_stoploss": True,
+        "use_exit_signal": True,
+        "exit_profit_only": False,
     }
     assert set(FORBIDDEN_OVERRIDES) >= {
         "confirm_trade_entry",
@@ -89,6 +97,11 @@ def test_the_flags_cover_the_ticket() -> None:
         "adjust_trade_position",
         "custom_entry_price",
     }
+
+
+def test_the_stop_missing_exit_and_its_helper_cannot_be_overridden() -> None:
+    # #122: a strategy must not replace the fail-closed exit or the stored-stop check.
+    assert {"custom_exit", "_stored_stop"} <= set(FORBIDDEN_OVERRIDES)
 
 
 def test_the_message_names_the_class_and_the_item() -> None:

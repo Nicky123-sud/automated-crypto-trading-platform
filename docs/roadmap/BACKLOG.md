@@ -1,19 +1,19 @@
 # Backlog and ticket states
 
-The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY` per track** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track). Claude Code works only on that ticket.
+The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **Each track has one `READY` ticket, or a `READY` batch worked in dependency order** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track; batches since A38, 7 Dec 2026). Claude Code works only on READY tickets.
 
-Last updated: 7 Dec 2026 (A38 READY batch named by the owner; #122 in progress). Update this file in the same PR as any state change.
+Last updated: 7 Dec 2026 (A38 recorded; #122 DONE, PR #133 `00b1028`). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
-| **READY** | #122 (stop-loss fail-closed, A35), marked READY by Claude Web on 7 Dec 2026 (reported by the owner); in progress on `fix/122-stop-missing-exit`, critical, so the owner merges |
+| **READY** | None in the Phase 2 track. #122 is DONE (PR #133, `00b1028`, 7 Dec 2026, owner's "merge #133") |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
 | **Batch to follow (A38, owner, 7 Dec 2026)** | After #122: S2-04 (#38), S2-05 (#39), S2-06 (#40). Not READY yet: Claude Web marks them READY once the A38 PR is merged; until then Claude Code does not start them. They are still 16-field SPECs without the section-6 "Ticket control" items, so Claude Web refines them first |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
 | **IN REVIEW** | None |
-| Next, in order | #122 (stop-loss fail-safe, A35) before any entry or order path; then S2-04 (RBAC), S2-05, S2-06, S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
+| Next, in order | S2-04 (RBAC), S2-05, S2-06, S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Re-run the S2-03 owner bootstrap (local database was reset on 7 Dec); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, cloud spend; risk-limit or scope changes. Phases 3 to 9 development is authorised (A37, 7 Dec 2026); `status:not-authorised` comes off their issues after the A37 PR merges |
 
@@ -62,7 +62,7 @@ Last updated: 7 Dec 2026 (A38 READY batch named by the owner; #122 in progress).
 | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md) #35 | API service skeleton: settings, logging, errors, health | critical | Phase 1 complete; owner approval of Phase 2; FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), asyncpg, structlog and uvicorn added to the tooling inventory and approved | NFR-03, NFR-10 |
 | [S2-02](issues/phase-02/S2-02-auth-schema.md) #36 ✅ DONE (PR #116, `84010b4`) | Auth schema migration and `api_app` role | critical | S2-01 | FR-01, FR-02, NFR-03 |
 | [S2-03](issues/phase-02/S2-03-password-totp-login.md) #37 ✅ DONE (PR #120, `f6b8ec2`) | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02 (DONE); argon2-cffi, pyotp and cryptography approved by the merge of the READY PR | FR-01, NFR-03 |
-| [#122](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/122) ⚠ S3-01-F1 | Close a trade whose approved stop is missing (fail closed; blocks S4-09) | high | S3-01 (DONE); authorised by A35 (6 Dec 2026); READY set by Claude Web | ADR-003, ADR-009 |
+| [#122](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/122) ⚠ S3-01-F1 | Close a trade whose approved stop is missing (fail closed; blocks S4-09). **DONE** (PR #133, `00b1028`, 7 Dec 2026) | high | S3-01 (DONE); authorised by A35 (6 Dec 2026); READY set by Claude Web | ADR-003, ADR-009 |
 | [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests | critical | S2-03 | FR-02 |
 | [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn) | high | S2-04; py_webauthn approved in the tooling inventory | FR-01 (Provisional hardware-key step-up), NFR-03 |
 | [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier | critical | S2-02 | FR-31 (Provisional: grants plus hash-chaining) |

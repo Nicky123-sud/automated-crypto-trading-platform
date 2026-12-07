@@ -7,11 +7,11 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
-| Working mode | #122 READY (Claude Web, 7 Dec), in progress. A38 (pending the owner's merge): S2-04, S2-05, S2-06 follow once Claude Web marks them READY after that merge. Critical PRs wait for the owner's "merge N"; work continues meanwhile |
+| Working mode | A38 in force once this PR merges: Claude Web marks a READY batch in dependency order; critical PRs wait for the owner's "merge N" while work continues. #122 DONE (PR #133, `00b1028`, 7 Dec). Next in the batch: S2-04, S2-05, S2-06, each READY only when Claude Web marks it |
 | Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
 | Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120") |
-| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 once its PR (#128) merges; `status:not-authorised` comes off those issues then |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120"). #122 S3-01-F1 stop-missing exit (PR #133, `00b1028`, 7 Dec, owner's "merge #133") |
+| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 (PR #130 merged 7 Dec); `status:not-authorised` removed from those issues |
 
 ### 2. Backend
 
@@ -25,7 +25,7 @@
 | Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
 | Risk engine (S4-01 to S4-07) | Not started | None | None |
-| Execution: strategy base and Freqtrade dry-run (S3-01, #122) | In progress: S3-01 completed; #122 (stop-loss fail-closed) in progress | #121 | 172 engine tests, 28 container tests in the pinned Freqtrade image |
+| Execution: strategy base and Freqtrade dry-run (S3-01, #122) | Completed: S3-01 and #122 (stop-loss fail-closed) | #121, #133 | 185 engine tests, 40 container tests in the pinned Freqtrade image (CI `stack` job) |
 | Watchdog (S6-06 to S6-08) | Not started | None | None |
 | Data and backtest | Candle downloader (S1-08) and L2 recorder (S1-09) completed; realism layer and runner (S3-02 to S3-05) not started | #23, #26 | Included in the 1,126 library tests |
 
@@ -54,9 +54,8 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
-| Awaiting the owner's merge | The A38 PR (#131, governance) |
+| Awaiting the owner's merge | None after this PR (#132, A38); #122 merged as `00b1028` |
 | Awaiting Claude Web | Refinement of S2-04, S2-05 and S2-06 to the full standard (EXECUTION_PROTOCOL section 6) |
-| Local tooling | Git's HTTPS transport fails on the owner's machine (pack download exits 128); branches are built through the GitHub API, and the local checkout is a tarball snapshot of `main` |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
@@ -671,3 +670,14 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** Repository could not be created by Claude (GitHub access is scoped per session); owner creates it.
 - **Outstanding dependencies:** Owner approval of decision register, architecture, ADRs and Sprint 1 acceptance criteria; Open items O1-O11.
 - **Next recommended task:** S1-01 once approved.
+
+## 2026-12-07 #122 (S3-01-F1): close a trade whose approved stop is missing
+- **Objective:** Fail closed when a filled entry has no readable approved stop: exit the trade instead of leaving it on the -10% backstop alone (A35; READY marked by Claude Web on 7 Dec 2026, reported by the owner).
+- **Implementation completed:** `TradeSignalStrategy.custom_exit` (final) returns `stop_missing` when the stored stop is missing, unreadable, not finite or not above zero, and on any error of its own; `_stored_stop` (final) reads it. `custom_stoploss` keeps the backstop until that exit fills and treats a stop of 0 or below as missing (it could otherwise widen beyond the backstop). Found while checking Freqtrade 2026.11's `should_exit`: `custom_exit` runs only while `use_exit_signal` is true, and `exit_profit_only` holds back a losing exit signal without calling it; the base therefore fixes `use_exit_signal = True` and `exit_profit_only = False`, the strategy guard refuses either change (FORBIDDEN_FLAGS), and the pre-start config guard refuses a config that overrides either (config wins over the strategy attribute). `custom_exit` and `_stored_stop` are in FORBIDDEN_OVERRIDES. The -10% backstop, risk limits, sizing and `dry_run` are unchanged. ADR-009 bypass table updated.
+- **Files changed:** `engine/strategy/base.py`, `engine/strategy/guards.py`, `engine/guard/validate_config.py`, `engine/tests/test_strategy_guards.py`, `engine/tests/test_guard.py`, `engine/strategy/container_tests/test_base_in_freqtrade.py`, `docs/adr/ADR-009-freqtrade-entry-paths.md`, `docs/roadmap/BACKLOG.md`, this register.
+- **Tests executed (local, Windows 10 + pinned image `freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7…`, VERIFIED):** container suite inside the image: `Ran 40 tests ... OK`; statement coverage of `engine/strategy/base.py` measured with a stdlib tracer during that run (the image has no `coverage` package): 138 statements, 1 missed (the `TYPE_CHECKING`-only import) = 99.3%, against the 95% target. `pytest engine/tests`: 185 passed; `guards.py` 99%, `validate_config.py` 98%, `risk_client.py` 100% (branch coverage). Full `pytest --cov`: 1,491 passed, 5 skipped, 1 failed (`api/tests/auth/test_crypto.py::test_seal_and_open_round_trip`, Hypothesis deadline under local load; passed on rerun, 11 passed; unrelated to this change). `ruff check .`: all passed; `ruff format --check .`: clean; `mypy`: no issues in 88 files; no-float check: exit 0; Bandit on `engine/strategy engine/guard`: no issues; `governance_check.py`: 0 problems. CI: see the PR.
+- **Results:** a trade with no stored stop, or a non-numeric stored stop, exits on the next candle with reason `stop_missing`, far inside the backstop (backtests); a valid stored stop never triggers it, and the existing 0.5% worst-case risk test still passes.
+- **Security findings:** none open. Risk-boundary change: the bypass via exit flags is closed in the same PR.
+- **Known limitations:** base.py coverage is measured by a stdlib tracer locally, not by CI (base.py is omitted from the CI coverage gate because it runs only in the image; adding coverage to the image or CI would be a CI change). Forbidding `exit_profit_only = True` removes that Freqtrade option for every strategy (OWNER DECISION REQUIRED only if a strategy ever needs it). External review (O7) still required before real capital.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk boundary, strategy code that feeds orders). Unblocks S4-09 (#67) once merged.
+- **Next recommended task:** after the A38 PR (#132) merges, S2-04 (#38), S2-05 and S2-06 (#40), once Claude Web refines them and marks them READY.

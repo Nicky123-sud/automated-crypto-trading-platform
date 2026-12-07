@@ -44,8 +44,8 @@ owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
 ## Current authorisation (Approved, 3, 5 and 7 Dec 2026, decisions A19, A26, A29 and A37)
 Phase 0 package approved. Sprint 1 (A19) and Phase 2, Sprint 2 (A26: backend and dashboard, S2-01 to S2-14) are authorised.
 A29 (5 Dec 2026) added a second, research track; results and tuned parameters never enter this repository (A32).
-A37 (7 Dec 2026): development of Phases 3 to 9 is authorised. One READY ticket per track (two tracks) and one pull request
-at a time; Claude Web marks READY; each ticket's own prerequisites (owner decisions, ADR approvals) still apply.
+A37 (7 Dec 2026): development of Phases 3 to 9 is authorised. One READY ticket per track (two tracks), or a READY batch in
+dependency order (A38); critical PRs may stay open for the owner's merge while the batch continues; Claude Web marks READY; each ticket's own prerequisites (owner decisions, ADR approvals) still apply.
 Still NOT authorised, each needing the owner's separate written approval: live trading or live mode, real money, production
 credentials or infrastructure, `terraform apply` or any cloud cost, withdrawals, testnet order create/modify/cancel (O18),
 any change to risk limits or scope, starting or changing capital. Gates G1, G2, G3 (and G4 if kept) each need a formal

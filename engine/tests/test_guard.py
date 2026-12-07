@@ -33,6 +33,10 @@ def test_repository_config_passes() -> None:
         ({"position_adjustment_enable": None}, "position_adjustment_enable"),
         ({"trading_mode": "futures"}, "trading_mode"),
         ({"margin_mode": "isolated"}, "margin_mode"),
+        ({"use_exit_signal": False}, "use_exit_signal"),  # #122
+        ({"use_exit_signal": None}, "use_exit_signal"),
+        ({"exit_profit_only": True}, "exit_profit_only"),
+        ({"exit_profit_only": "false"}, "exit_profit_only"),
     ],
 )
 def test_refuses_unsafe_top_level(change: dict[str, Any], reason: str) -> None:
