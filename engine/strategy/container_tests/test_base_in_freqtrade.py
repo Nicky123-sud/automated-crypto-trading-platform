@@ -37,7 +37,12 @@ from engine.strategy.container_tests.strategies.fixture_strategies import (
     STOP_FRACTION,
     SignalWithStop,
 )
-from engine.strategy.guards import FORBIDDEN_FLAGS, FORBIDDEN_OVERRIDES, StrategyContractError
+from engine.strategy.guards import (
+    FORBIDDEN_ATTRIBUTES,
+    FORBIDDEN_FLAGS,
+    FORBIDDEN_OVERRIDES,
+    StrategyContractError,
+)
 from engine.strategy.risk_client import (
     BacktestRiskClient,
     RefuseAllRiskClient,
@@ -159,6 +164,33 @@ class ContractTests(unittest.TestCase):
             )
             with self.subTest(flag=flag), self.assertRaisesRegex(StrategyContractError, flag):
                 exec(compile(source, f"<bad_{flag}>", "exec"), {})  # noqa: S102 - test input
+
+    def test_every_forbidden_order_setting_fails_at_import(self) -> None:
+        # TD-04: a strategy that re-defines its order settings cannot even be imported.
+        for name in FORBIDDEN_ATTRIBUTES:
+            source = textwrap.dedent(
+                f"""
+                from engine.strategy.base import TradeSignalStrategy
+                class Bad(TradeSignalStrategy):
+                    timeframe = "5m"
+                    {name} = {{}}
+                """
+            )
+            with self.subTest(name=name), self.assertRaisesRegex(StrategyContractError, name):
+                exec(compile(source, f"<bad_{name}>", "exec"), {})  # noqa: S102 - test input
+
+    def test_a_strategy_that_vetoes_exits_cannot_be_imported(self) -> None:
+        source = textwrap.dedent(
+            """
+            from engine.strategy.base import TradeSignalStrategy
+            class VetoExits(TradeSignalStrategy):
+                timeframe = "5m"
+                def confirm_trade_exit(self, *args, **kwargs):
+                    return False
+            """
+        )
+        with self.assertRaisesRegex(StrategyContractError, "confirm_trade_exit"):
+            exec(compile(source, "<veto_exits>", "exec"), {})  # noqa: S102 - test input
 
     def test_the_forbidden_names_exist_on_the_base(self) -> None:
         # A typo in the guard's list would silently protect nothing.

@@ -814,3 +814,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the deliberate "lower coverage below 95% fails the step" check is not run locally (no Docker here); the gate is the standard `--fail-under` exit code.
 - **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow and a test-time package install).
 - **Next recommended task:** S4-01 (#59).
+
+## 2026-12-07 TD-04 (#134): guard the exit path
+- **Objective:** Make sure no strategy can block, delay or re-price an exit, including the fail-closed `stop_missing` exit and the stop-loss (review of PR #133).
+- **Implementation completed:** `confirm_trade_exit` and `custom_exit_price` join `FORBIDDEN_OVERRIDES` (the base keeps Freqtrade's defaults: accept every exit, use the proposed rate). New `FORBIDDEN_ATTRIBUTES` (`order_types`, `order_time_in_force`, `unfilledtimeout`): any definition in a subclass or a mixin before the base is refused at class creation, whatever the value. The pre-start config guard refuses a config that sets any of the three keys (Freqtrade lets the config override them). ADR-009 bypass-table row added.
+- **Files changed:** `engine/strategy/guards.py`, `engine/guard/validate_config.py`, `engine/tests/test_strategy_guards.py`, `engine/tests/test_guard.py`, `engine/strategy/container_tests/test_base_in_freqtrade.py`, `docs/adr/ADR-009-freqtrade-entry-paths.md`, this register.
+- **Tests executed (local, VERIFIED unless noted):** `pytest engine/tests`: 212 passed (each new name refused directly and in a mixin, every value of each order setting refused, config keys refused); `ruff`, `ruff format`, `mypy` (120 files): clean; no-float on `guards.py`: exit 0. Container tests (a strategy that vetoes exits cannot be imported; each order setting refused in the pinned image; the existing tests still pass): CI `stack` job only, NOT VERIFIED locally (no Docker here).
+- **Results:** see the PR's CI.
+- **Security findings:** the exit-veto and order-type bypasses are closed before any concrete strategy exists.
+- **Known limitations:** none.
+- **Outstanding dependencies:** the owner's "merge N" (critical: strategy code that feeds orders).
+- **Next recommended task:** TD-02 (#113).
+

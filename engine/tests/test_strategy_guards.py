@@ -11,6 +11,7 @@ from typing import Any, ClassVar
 import pytest
 
 from engine.strategy.guards import (
+    FORBIDDEN_ATTRIBUTES,
     FORBIDDEN_FLAGS,
     FORBIDDEN_OVERRIDES,
     StrategyContractError,
@@ -109,3 +110,31 @@ def test_the_message_names_the_class_and_the_item() -> None:
         make("SneakyStrategy", {"confirm_trade_entry": lambda *a, **k: True})
     assert "SneakyStrategy" in str(raised.value)
     assert "confirm_trade_entry" in str(raised.value)
+
+
+# TD-04: the exit path ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["confirm_trade_exit", "custom_exit_price"])
+def test_exit_callbacks_cannot_be_overridden(name: str) -> None:
+    assert name in FORBIDDEN_OVERRIDES
+    with pytest.raises(StrategyContractError, match=name):
+        make("Bad", {name: lambda *args, **kwargs: False})
+
+
+@pytest.mark.parametrize("name", FORBIDDEN_ATTRIBUTES)
+@pytest.mark.parametrize("value", [{}, {"exit": "market"}, None, "same"])
+def test_order_settings_cannot_be_defined_whatever_the_value(name: str, value: object) -> None:
+    with pytest.raises(StrategyContractError, match=name):
+        make("Bad", {name: value})
+
+
+@pytest.mark.parametrize("name", FORBIDDEN_ATTRIBUTES)
+def test_order_settings_in_a_mixin_are_caught(name: str) -> None:
+    mixin = type("Mixin", (), {name: {"stoploss_on_exchange": False}})
+    with pytest.raises(StrategyContractError, match=name):
+        type("Child", (mixin, StandInBase), {})
+
+
+def test_the_order_settings_cover_the_ticket() -> None:
+    assert set(FORBIDDEN_ATTRIBUTES) == {"order_types", "order_time_in_force", "unfilledtimeout"}
