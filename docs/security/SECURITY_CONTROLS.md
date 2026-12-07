@@ -45,7 +45,7 @@ Before Gate G3 (O8, S7-07). **Open.**
 | Password and TOTP, lockout, rate limit, sessions, CSRF | FR-01, NFR-03 | **Built** (S2-03); external review pending (A7, O7). Details in 5.1 |
 | RBAC deny-by-default | FR-02 | **Built** (S2-04); external review pending (A7, O7). Details in 5.2 |
 | WebAuthn step-up for Owner | FR-01 (Provisional) | Planned S2-05 |
-| Hash-chained audit | FR-31 | Planned S2-06 |
+| Hash-chained audit | FR-31 | **Built** (S2-06): `audit_chain` trigger on every insert, verifier `python -m tradeapi.audit.verify`; tamper, backfill and concurrency tests in `db/tests/test_audit_chain.py`. Limit: a superuser rewriting the whole chain and the head is not detected until head anchoring (S7-04) |
 | 24-hour delay on risk increases | FR-32 | Planned S3-09 |
 | IP-locked keys | NFR-04 | Planned S6-02 |
 | Least-privilege IAM, Admin denied the exchange secret | NFR-03 | Terraform skeleton built; planned S6-02 |

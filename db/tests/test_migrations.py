@@ -57,6 +57,9 @@ ACCOUNTS = BASELINE.with_name("0002_accounts_auth.py")
 # S2-04: 0003 is frozen too now that 0004 builds on it (the file as merged in f6b8ec2).
 AUTH_HARDENING_SHA256 = "cdc44ab79c45caf88adb26962e6773a5ab2f3b98b735f5d899ad898ef6a88c19"
 AUTH_HARDENING = BASELINE.with_name("0003_auth_hardening.py")
+# S2-06: 0004 is frozen too now that 0005 builds on it (the file as submitted in PR #137).
+USERS_LOOKUP_SHA256 = "c1376ba79f063cc788ae72f38b4a77f77cc844b701a08037928b3dc5332f987b"
+USERS_LOOKUP = BASELINE.with_name("0004_users_lookup.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -112,6 +115,26 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0003")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0004")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_users_lookup_migration_is_unchanged() -> None:
+    content = USERS_LOOKUP.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == USERS_LOOKUP_SHA256
+
+
+def test_downgrade_restores_the_0004_shape_exactly() -> None:
+    """S2-06: 0005's downgrade drops the chain and restores the 0003 record_auth_event body."""
+    command.downgrade(alembic_config(), "0004")
+    try:
+        at_0004 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0004  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0004")
+        assert schema_shape() == at_0004
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_auth_hardening_migration_is_unchanged() -> None:
@@ -223,8 +246,10 @@ def test_app_role_cannot_change_history(conn: Connection, table: str, statement:
 
 def test_app_role_can_append_audit(conn: Connection) -> None:
     as_app(conn)
+    # S2-06: each upgrade writes a platform genesis row, so count the change, not the total.
+    before = conn.execute(text("SELECT count(*) FROM audit_log")).scalar_one()
     conn.execute(text("INSERT INTO audit_log (actor, action) VALUES ('test', 'append')"))
-    assert conn.execute(text("SELECT count(*) FROM audit_log")).scalar_one() == 1
+    assert conn.execute(text("SELECT count(*) FROM audit_log")).scalar_one() == before + 1
 
 
 def test_app_role_can_set_but_not_clear_halt(conn: Connection) -> None:
