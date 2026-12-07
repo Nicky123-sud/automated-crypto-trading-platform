@@ -1,0 +1,31 @@
+# Web dashboard image (S2-09). Build from the repository root:
+#   docker build -f web/Dockerfile --build-arg API_ORIGIN=http://api:8000 -t tradeplat-web:local .
+# Multi-stage: dependencies come from pnpm-lock.yaml (frozen); the runtime stage holds only the
+# Next.js standalone server and static files, and runs as the non-root "node" user. API_ORIGIN is
+# a build argument because Next.js fixes rewrites at build time. No secrets are baked in.
+
+ARG NODE_IMAGE=node:22.23.5-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
+
+FROM ${NODE_IMAGE} AS build
+ARG API_ORIGIN=http://api:8000
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    API_ORIGIN=${API_ORIGIN}
+WORKDIR /src
+RUN corepack enable
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY web/package.json web/package.json
+RUN pnpm install --frozen-lockfile
+COPY web web
+RUN pnpm --filter web build
+
+FROM ${NODE_IMAGE} AS runtime
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+WORKDIR /app
+COPY --from=build --chown=node:node /src/web/.next/standalone ./
+COPY --from=build --chown=node:node /src/web/.next/static ./web/.next/static
+USER node
+EXPOSE 3000
+CMD ["node", "web/server.js"]

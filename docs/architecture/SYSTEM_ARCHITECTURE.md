@@ -107,10 +107,16 @@ The account always comes from the session, never from a parameter. The Freqtrade
 - Owner actions: a WebAuthn assertion bound to `{action, payload hash}`, plus a typed confirmation (S2-05).
 - The OpenAPI schema is exported to `api/openapi.json` and drives the typed web client.
 
-## 5. Frontend architecture (planned, Phase 2)
+## 5. Frontend architecture (Phase 2; foundation built in S2-09)
 
-- Next.js App Router with strict TypeScript and a generated API client.
-- Strict CSP with no inline script, `frame-ancestors 'none'`.
+**Built (S2-09): `web/`.**
+- Next.js 16 App Router, React 19, TypeScript strict. `web/src/api/schema.ts` is generated from the committed `api/openapi.json` (`pnpm --filter web gen:api`); CI fails when it is stale. `web/src/api/client.ts` is the only way to call the API.
+- The browser talks to one origin: Next.js rewrites `/api/*` to the API (`API_ORIGIN`, fixed at build time). Session and pending cookies stay `__Host-`, HttpOnly, Secure, SameSite=Strict and are never read by page code; every POST fetches a CSRF token and sends it in `X-CSRF-Token` (S2-03).
+- `web/src/proxy.ts` sets, on every page response: CSP with a fresh nonce per request (`script-src 'self' 'nonce-…' 'strict-dynamic'`, no `unsafe-inline` for scripts; `unsafe-eval` only in development), `frame-ancestors 'none'`, `object-src 'none'`, `Referrer-Policy: no-referrer`, `Permissions-Policy` (camera, microphone, geolocation denied), `nosniff`, `X-Frame-Options: DENY`, and HSTS in production only. Pages other than `/login` and `/logout` without the session cookie redirect to `/login`; the API decides whether the cookie is valid.
+- Pages: `/login` (password, then TOTP), `/` (shell: account view or platform admin view, active account's name, account switcher when the sign-in answer lists several accounts), `/logout`. The shell shows no metric. Until the API has a "current session" read (follow-up), the shell keeps the sign-in answer in `sessionStorage` (no secret) and checks the session with `GET /api/v1/halt` without showing its values.
+- Money: `web/src/lib/money.ts` formats Decimal strings with string operations only; an ESLint rule forbids float parsing in it and in `web/src/features/**`.
+
+**Still planned:**
 - Phone-first (NFR-08). Every money value is rendered from Decimal strings.
 - Every figure carries a data-source badge (`LIVE`, `TESTNET`, `SIMULATED` for dry-run or backtest, `UNAVAILABLE` when there is no fresh value); sources are never mixed in a total. A value that cannot be obtained is shown as unavailable, never as zero or a stale number (constitution section 4.3).
 - Halt banner, "not trading because" panel and emergency stop (Phases 4 and 6).

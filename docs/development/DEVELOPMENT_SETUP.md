@@ -87,6 +87,19 @@ DATABASE_URL=postgresql+psycopg://<owner>:<pw>@127.0.0.1:5432/<db> REDIS_URL=red
 
 The tests migrate the database, provision `api_login` with a random password and run the app as that role.
 
+### 3.4 Web dashboard (S2-09)
+
+Node 22.12 or later and pnpm 10.28.0 (`corepack enable`). From the repository root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter web lint && pnpm --filter web typecheck && pnpm --filter web test
+pnpm --filter web gen:api && git diff --exit-code web/src/api/schema.ts   # after any API change
+API_ORIGIN=http://127.0.0.1:8000 pnpm --filter web dev                      # http://localhost:3000
+```
+
+Or in the local stack, after the API is up: `docker compose -f infra/compose/compose.yaml --profile web up -d --build web`, then open http://localhost:3000 and sign in with the owner bootstrap account (section 3.2). The page shows only what the API returns; with the API down, `/login` says "Service unavailable".
+
 ## 4. Database tests and migrations
 
 ```sh
