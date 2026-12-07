@@ -1,18 +1,19 @@
 # Backlog and ticket states
 
-The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY` per track** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track). Claude Code works only on that ticket.
+The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **Each track has one `READY` ticket, or a `READY` batch worked in dependency order** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track; batches since A38, 7 Dec 2026). Claude Code works only on READY tickets.
 
-Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121; #122 authorised, A35; A34 merge authority; A37 Phases 3 to 9 development authorised). Update this file in the same PR as any state change.
+Last updated: 7 Dec 2026 (A38 recorded, PR #132 `15a9818`; #122 DONE, PR #133 `00b1028`; S2-04 and S2-06 READY as an A38 batch). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
-| **READY** | None in the Phase 2 track. #122 (stop-loss fail-safe, A35) is next, then S2-04; Claude Web marks READY |
+| **READY** | **S2-04 (#38)** and **S2-06 (#40)**, an A38 batch marked READY by Claude Web on 7 Dec 2026 after the A38 PR (#132, `15a9818`) merged. Dependency order: S2-04 first (migration 0004), then S2-06 (migration 0005). Both are critical (grants and functions), so the owner merges each. #122 is DONE (PR #133, `00b1028`) |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
+| **Batch to follow (A38, owner, 7 Dec 2026)** | S2-05 (#39) is **not READY**: it needs the owner's approval of `py_webauthn`, two physical FIDO2 keys, and a split because `web/` does not exist yet (review, 7 Dec 2026). Claude Web refines it once those are settled |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
 | **IN REVIEW** | None |
-| Next, in order | #122 (stop-loss fail-safe, A35) before any entry or order path; then S2-04 (RBAC), S2-05, S2-06, S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
+| Next, in order | S2-04 (RBAC), S2-06 (READY batch); S2-05 after the owner's input; S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Re-run the S2-03 owner bootstrap (local database was reset on 7 Dec); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, cloud spend; risk-limit or scope changes. Phases 3 to 9 development is authorised (A37, 7 Dec 2026); `status:not-authorised` comes off their issues after the A37 PR merges |
 
@@ -61,10 +62,10 @@ Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121
 | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md) #35 | API service skeleton: settings, logging, errors, health | critical | Phase 1 complete; owner approval of Phase 2; FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), asyncpg, structlog and uvicorn added to the tooling inventory and approved | NFR-03, NFR-10 |
 | [S2-02](issues/phase-02/S2-02-auth-schema.md) #36 ✅ DONE (PR #116, `84010b4`) | Auth schema migration and `api_app` role | critical | S2-01 | FR-01, FR-02, NFR-03 |
 | [S2-03](issues/phase-02/S2-03-password-totp-login.md) #37 ✅ DONE (PR #120, `f6b8ec2`) | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02 (DONE); argon2-cffi, pyotp and cryptography approved by the merge of the READY PR | FR-01, NFR-03 |
-| [#122](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/122) ⚠ S3-01-F1 | Close a trade whose approved stop is missing (fail closed; blocks S4-09) | high | S3-01 (DONE); authorised by A35 (6 Dec 2026); READY set by Claude Web | ADR-003, ADR-009 |
-| [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests; `users` lookup functions (migration 0004). REFINED 7 Dec, not READY | critical | S2-03 | FR-02 |
+| [#122](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/122) ⚠ S3-01-F1 | Close a trade whose approved stop is missing (fail closed; blocks S4-09). **DONE** (PR #133, `00b1028`, 7 Dec 2026) | high | S3-01 (DONE); authorised by A35 (6 Dec 2026); READY set by Claude Web | ADR-003, ADR-009 |
+| [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests; `users` lookup functions (migration 0004). **READY** (A38 batch, 7 Dec) | critical | S2-03 | FR-02 |
 | [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn) | high | S2-04; py_webauthn approved in the tooling inventory | FR-01 (Provisional hardware-key step-up), NFR-03 |
-| [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier (migration 0005 planned). REFINED 7 Dec, not READY | critical | S2-02, S2-03 | FR-31 (Provisional: grants plus hash-chaining) |
+| [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier (migration 0005 planned). **READY** (A38 batch, 7 Dec) | critical | S2-02, S2-03 | FR-31 (Provisional: grants plus hash-chaining) |
 | [S2-07](issues/phase-02/S2-07-live-price-relay.md) #41 | Public live-price relay through Redis | high | S2-01; S1-09 recorder patterns | FR-05 (live prices by WebSocket) |
 | [S2-08](issues/phase-02/S2-08-read-endpoints.md) #42 | Read-only market, portfolio and halt endpoints | high | S2-04, S2-07 | FR-07, FR-08 (data), FR-09 (read only) |
 | [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |

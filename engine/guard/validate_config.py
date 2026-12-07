@@ -1,7 +1,8 @@
 """Pre-start guard for Freqtrade (S1-04, ADR-001). Standard library only.
 
 Runs inside the Freqtrade container before the bot starts and refuses to start unless the
-configuration is dry-run, spot-only, without force-entry and without exchange credentials.
+configuration is dry-run, spot-only, without force-entry and without exchange credentials,
+and keeps exits on (#122).
 Exit code 0 = safe to start; 1 = refused (reasons printed to stderr).
 """
 
@@ -33,6 +34,12 @@ def problems(config: dict[str, Any]) -> list[str]:
         found.append(
             "position_adjustment_enable must be exactly false; it bypasses the risk callback"
         )
+    # #122: the stop-missing exit (custom_exit) runs only while exit signals are used, and
+    # exit_profit_only would hold back a losing exit. A config key overrides the strategy flag.
+    if config.get("use_exit_signal", True) is not True:
+        found.append("use_exit_signal must be true; the stop-missing exit depends on it")
+    if config.get("exit_profit_only", False) is not False:
+        found.append("exit_profit_only must be false; it can hold back an exit at a loss")
     if config.get("margin_mode"):
         found.append("margin_mode must not be set; spot only")
     exchange = config.get("exchange")

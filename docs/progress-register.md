@@ -1,19 +1,61 @@
 # Progress register
 
-## Status (update with every entry)
+## Status (7 Dec 2026; update with every entry)
 
-| Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
+### 1. Overall
+
+| Item | State |
 |---|---|
-| Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside. Development of Phases 3 to 9 authorised on 7 Dec 2026 (A37, PR for #128); live steps, real money, cloud spend and testnet order runs stay separately gated |
-| READY ticket | Research track (A29): none (S3-01 DONE; S3-02 needs refinement, set by Claude Web). Phase 2 track: none (#122 next, then S2-04; Claude Web marks READY). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120") |
-| In review | Governance: A34 critical-list follow-up (#125) |
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
-| Blocked on time | None |
-| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 once its PR (#128) merges; `status:not-authorised` comes off those issues then |
-| Tests | `feat/36-accounts-auth-schema`: 102 database tests pass against TimescaleDB 2.32.2-pg16 locally; full suite 1,271 passed, 3 skipped without a database. `main` at `1daa74c`: CI green |
+| Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
+| Working mode | A38 in force (PR #132, `15a9818`, 7 Dec): Claude Web marks a READY batch in dependency order; critical PRs wait for the owner's "merge N" while work continues. #122 DONE (PR #133, `00b1028`). READY batch: S2-04 (#38), then S2-06 (#40). S2-05 (#39) waits for the owner's input |
+| Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
+| Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120"). #122 S3-01-F1 stop-missing exit (PR #133, `00b1028`, 7 Dec, owner's "merge #133") |
+| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 (PR #130 merged 7 Dec); `status:not-authorised` removed from those issues |
+
+### 2. Backend
+
+| Component | Status | PR | Tests |
+|---|---|---|---|
+| API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
+| Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
+| RBAC, deny by default (S2-04) | READY (A38 batch, 7 Dec); refined in PR #136 | None | None |
+| Owner step-up, WebAuthn (S2-05) | Not READY: needs the owner's approval of `py_webauthn`, two FIDO2 keys, and a split (no `web/` yet) | None | None |
+| Hash-chained audit log (S2-06) | READY (A38 batch, 7 Dec), after S2-04; refined in PR #136 | None | None |
+| Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
+| Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
+| Risk engine (S4-01 to S4-07) | Not started | None | None |
+| Execution: strategy base and Freqtrade dry-run (S3-01, #122) | Completed: S3-01 and #122 (stop-loss fail-closed) | #121, #133 | 185 engine tests, 40 container tests in the pinned Freqtrade image (CI `stack` job) |
+| Watchdog (S6-06 to S6-08) | Not started | None | None |
+| Data and backtest | Candle downloader (S1-08) and L2 recorder (S1-09) completed; realism layer and runner (S3-02 to S3-05) not started | #23, #26 | Included in the 1,126 library tests |
+
+### 3. Frontend
+
+| Component | Status | PR | Tests |
+|---|---|---|---|
+| Dashboard foundation (S2-09) | Not started | None | None |
+| Login UI | Not started (the API exists, S2-03) | None | None |
+| Trading views (S2-10 overview screens, S3-11 backtest pages) | Not started | None | None |
+| Admin (S2-13 invitations and user administration) | Not started | None | None |
+
+### 4. Security and infrastructure
+
+| Item | State |
+|---|---|
+| CI checks | 9 checks (quality, security with gitleaks/bandit/Semgrep/pip-audit, database, stack, terraform validate/Checkov, CodeQL x3, governance-checks). Green on `main` at `64f48d5` (run 47815211084) |
+| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
+| Secrets scanning | gitleaks passes in CI. GitHub secret-scanning settings are not readable by this token: owner to confirm (CO-1) |
+| Open findings | TD-02 #113 (high, log redaction; before S2-14); TD-03 #127 (medium, trusted-proxy IP and per-email rate limit; before S6-02); LOW notes on #38 (`api_app` reads all of `users`) and #40 (`record_auth_event` actor) |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
-| Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
+| Infrastructure | Local compose stack only; no cloud resources (S6-01 needs the owner's approval) |
+
+### 5. Blockers and owner decisions pending
+
+| Item | State |
+|---|---|
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
+| Awaiting the owner's merge | None (#132 merged as `15a9818`, #133 as `00b1028`) |
+| Awaiting the owner | S2-05 inputs: `py_webauthn` approval, hardware keys, agreement to split UI and E2E out until S2-09/S2-11 |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
@@ -23,11 +65,22 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** Ticket control sections added to both ticket files (branch, owner approvals, files as hypotheses, facts from the code, decisions, contracts, failure modes, increments, compatibility, test commands, evidence, rollback). S2-04: six principals x own/other account replace the four-role list; the `users` lookup review note is in scope as migration `0004_users_lookup` (revoke `SELECT ON users FROM api_app`; `auth_user_by_email`, `auth_user_by_id` SECURITY DEFINER). S2-06: migration renumbered from the taken 0003 to `0005_audit_hash_chain` (planned; next free at implementation), chain sequence and head table, backfill of existing rows plus a genesis row, FK and session-match rule for `actor_user_id` (review note on #40). New ticket files TD-04 (exit-path overrides, before the first concrete strategy) and TD-05 (CI coverage for `base.py`). S2-05 untouched.
 - **Files changed:** `docs/roadmap/issues/phase-02/S2-04-rbac.md`, `docs/roadmap/issues/phase-02/S2-06-audit-hash-chain.md`, `docs/roadmap/issues/phase-03/TD-04-strategy-exit-overrides.md`, `docs/roadmap/issues/phase-03/TD-05-strategy-base-ci-coverage.md`, `docs/roadmap/BACKLOG.md`, this register.
 - **Tests executed:** documentation only; `python .github/scripts/governance_check.py` (see the PR). Facts in the tickets VERIFIED against `main` at `64f48d5` and the Freqtrade 2026.11 wheel source.
-- **Results:** both tickets REFINED, not READY. Issue bodies #38 and #40 synced; #134 and #135 created (no duplicates found by search).
+- **Results:** both tickets REFINED, then marked READY by Claude Web as an A38 batch after PR #132 merged (`15a9818`). Issue bodies #38 and #40 synced; #134 and #135 created (no duplicates found by search).
 - **Security findings:** none new; TD-04 records a MEDIUM pre-existing exit-path gap (not exploitable while no concrete strategy exists).
 - **Known limitations:** S2-05 (#39) still needs owner input (py_webauthn approval, hardware keys, split because `web/` does not exist). Migration numbers may shift if tickets merge in another order.
-- **Outstanding dependencies:** the A38 PR (#132) merge, then Claude Web marks READY.
+- **Outstanding dependencies:** none for READY; each implementation PR is critical and needs the owner's merge.
 - **Next recommended task:** S2-04 once READY.
+
+## 2026-12-07 A38 recorded: READY batches; tracker restructured (issue #131)
+- **Objective:** Record the owner's A38 and restructure this register's status into Overall, Backend, Frontend, Security and infrastructure, and Blockers (the owner's Step 3).
+- **Implementation completed:** A38 in the decision register. The replaced "stop after each ticket" rule is the one recorded in A34 (Decision 2); the owner's message calls it A35's, and the PR names this. The same A38 text is added to CLAUDE.md (start-of-session READY rule; merging rule, including the docs-only alternative in gate 1), GIT_WORKFLOW section 3 and EXECUTION_PROTOCOL (track rule, review step 5). BACKLOG records the owner's batch and that S2-04, S2-05 and S2-06 are SPECs. This register's status is now in five sections.
+- **Files:** docs/decision-register.md, CLAUDE.md, docs/development/GIT_WORKFLOW.md, docs/EXECUTION_PROTOCOL.md, docs/roadmap/BACKLOG.md, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py`: 0 problems (VERIFIED, local). Documentation only.
+- **Results:** CI on this PR: recorded in the PR.
+- **Security findings:** none.
+- **Known limitations:** the docs-only alternative in gate 1 never covers governance documents, which stay critical (#125). Built through the GitHub API (git transport broken locally).
+- **Outstanding dependencies:** the owner's merge (governance).
+- **Next recommended task:** #122 (first ticket of the batch).
 
 ## 2026-12-07 S2-03 close-out and review follow-ups (#37, #115; TD-03 #127; notes on #38 and #40)
 - **Objective:** Close S2-03 with evidence and record the review follow-ups as tickets or issue notes.
@@ -628,3 +681,14 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** Repository could not be created by Claude (GitHub access is scoped per session); owner creates it.
 - **Outstanding dependencies:** Owner approval of decision register, architecture, ADRs and Sprint 1 acceptance criteria; Open items O1-O11.
 - **Next recommended task:** S1-01 once approved.
+
+## 2026-12-07 #122 (S3-01-F1): close a trade whose approved stop is missing
+- **Objective:** Fail closed when a filled entry has no readable approved stop: exit the trade instead of leaving it on the -10% backstop alone (A35; READY marked by Claude Web on 7 Dec 2026, reported by the owner).
+- **Implementation completed:** `TradeSignalStrategy.custom_exit` (final) returns `stop_missing` when the stored stop is missing, unreadable, not finite or not above zero, and on any error of its own; `_stored_stop` (final) reads it. `custom_stoploss` keeps the backstop until that exit fills and treats a stop of 0 or below as missing (it could otherwise widen beyond the backstop). Found while checking Freqtrade 2026.11's `should_exit`: `custom_exit` runs only while `use_exit_signal` is true, and `exit_profit_only` holds back a losing exit signal without calling it; the base therefore fixes `use_exit_signal = True` and `exit_profit_only = False`, the strategy guard refuses either change (FORBIDDEN_FLAGS), and the pre-start config guard refuses a config that overrides either (config wins over the strategy attribute). `custom_exit` and `_stored_stop` are in FORBIDDEN_OVERRIDES. The -10% backstop, risk limits, sizing and `dry_run` are unchanged. ADR-009 bypass table updated.
+- **Files changed:** `engine/strategy/base.py`, `engine/strategy/guards.py`, `engine/guard/validate_config.py`, `engine/tests/test_strategy_guards.py`, `engine/tests/test_guard.py`, `engine/strategy/container_tests/test_base_in_freqtrade.py`, `docs/adr/ADR-009-freqtrade-entry-paths.md`, `docs/roadmap/BACKLOG.md`, this register.
+- **Tests executed (local, Windows 10 + pinned image `freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7…`, VERIFIED):** container suite inside the image: `Ran 40 tests ... OK`; statement coverage of `engine/strategy/base.py` measured with a stdlib tracer during that run (the image has no `coverage` package): 138 statements, 1 missed (the `TYPE_CHECKING`-only import) = 99.3%, against the 95% target. `pytest engine/tests`: 185 passed; `guards.py` 99%, `validate_config.py` 98%, `risk_client.py` 100% (branch coverage). Full `pytest --cov`: 1,491 passed, 5 skipped, 1 failed (`api/tests/auth/test_crypto.py::test_seal_and_open_round_trip`, Hypothesis deadline under local load; passed on rerun, 11 passed; unrelated to this change). `ruff check .`: all passed; `ruff format --check .`: clean; `mypy`: no issues in 88 files; no-float check: exit 0; Bandit on `engine/strategy engine/guard`: no issues; `governance_check.py`: 0 problems. CI: see the PR.
+- **Results:** a trade with no stored stop, or a non-numeric stored stop, exits on the next candle with reason `stop_missing`, far inside the backstop (backtests); a valid stored stop never triggers it, and the existing 0.5% worst-case risk test still passes.
+- **Security findings:** none open. Risk-boundary change: the bypass via exit flags is closed in the same PR.
+- **Known limitations:** base.py coverage is measured by a stdlib tracer locally, not by CI (base.py is omitted from the CI coverage gate because it runs only in the image; adding coverage to the image or CI would be a CI change). Forbidding `exit_profit_only = True` removes that Freqtrade option for every strategy (OWNER DECISION REQUIRED only if a strategy ever needs it). External review (O7) still required before real capital.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk boundary, strategy code that feeds orders). Unblocks S4-09 (#67) once merged.
+- **Next recommended task:** after the A38 PR (#132) merges, S2-04 (#38), S2-05 and S2-06 (#40), once Claude Web refines them and marks them READY.

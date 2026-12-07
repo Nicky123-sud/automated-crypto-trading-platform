@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-04 |
 | Phase | 2: Backend and owner dashboard |
-| State | REFINED (7 Dec 2026, Claude Web). Not READY: Claude Web marks it READY after the A38 PR (#132) merges |
+| State | **READY** (7 Dec 2026, Claude Web, A38 batch after PR #132 merged as `15a9818`). Refined in PR #136 |
 | GitHub | #38 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-03 (merged, `f6b8ec2`) |
@@ -12,7 +12,7 @@
 
 ## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
 
-Refined by Claude Web on 7 Dec 2026 against `main` at `64f48d5`. Not READY: Claude Web marks it READY after the A38 PR (#132) merges.
+Refined by Claude Web on 7 Dec 2026 against `main` at `64f48d5`. Marked READY by Claude Web on 7 Dec 2026 (A38 batch: S2-04, then S2-06).
 
 | Item | Value |
 |---|---|
