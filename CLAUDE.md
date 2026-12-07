@@ -22,8 +22,8 @@ Before doing any work, read in this order:
 Then run `git fetch`, check the current branch and working-tree status, and confirm the local branch is not behind
 `origin/main` before relying on any file. The index of all documents is docs/README.md.
 
-**Work only on the READY ticket.** If no ticket is READY, or more than one is READY in the same track, or a prerequisite or owner approval is
-missing, stop and report the exact decision needed. Never mark a ticket READY yourself; Claude Web does that after the
+**Work only on READY tickets.** One READY ticket per track, or a READY batch worked in dependency order (A38). If no ticket is READY,
+if READY tickets conflict, or if a prerequisite or owner approval is missing, stop on that ticket and report the exact decision needed. Never mark a ticket READY yourself; Claude Web does that after the
 owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
 
 ## How to work (every task)
@@ -44,8 +44,8 @@ owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
 ## Current authorisation (Approved, 3, 5 and 7 Dec 2026, decisions A19, A26, A29 and A37)
 Phase 0 package approved. Sprint 1 (A19) and Phase 2, Sprint 2 (A26: backend and dashboard, S2-01 to S2-14) are authorised.
 A29 (5 Dec 2026) added a second, research track; results and tuned parameters never enter this repository (A32).
-A37 (7 Dec 2026): development of Phases 3 to 9 is authorised. One READY ticket per track (two tracks) and one pull request
-at a time; Claude Web marks READY; each ticket's own prerequisites (owner decisions, ADR approvals) still apply.
+A37 (7 Dec 2026): development of Phases 3 to 9 is authorised. One READY ticket per track (two tracks), or a READY batch in
+dependency order (A38); critical PRs may stay open for the owner's merge while the batch continues; Claude Web marks READY; each ticket's own prerequisites (owner decisions, ADR approvals) still apply.
 Still NOT authorised, each needing the owner's separate written approval: live trading or live mode, real money, production
 credentials or infrastructure, `terraform apply` or any cloud cost, withdrawals, testnet order create/modify/cancel (O18),
 any change to risk limits or scope, starting or changing capital. Gates G1, G2, G3 (and G4 if kept) each need a formal
@@ -103,7 +103,7 @@ This repository is PUBLIC. Everything committed, including history, is readable 
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
 - Merging (decision A34, amends A23): Claude may squash-merge its own PR only when every merge gate holds:
-  (1) every CI check green on the head commit, branch up to date with `main`, no unresolved review comment, and Claude Web's review recommends the merge;
+  (1) every CI check green on the head commit, branch up to date with `main`, no unresolved review comment, and Claude Web's review recommends the merge (or, under A38, the change is docs-only and not a governance document);
   (2) acceptance criteria met with real test evidence; coverage risk engine >= 80%, financial library >= 95%;
   (3) no secret, no new unapproved dependency, no weakened workflow permission or branch protection; (4) not a critical change.
   **Critical changes always wait for the owner's explicit "merge N"**: risk limits or risk-engine logic, order placement/cancel
@@ -111,7 +111,8 @@ This repository is PUBLIC. Everything committed, including history, is readable 
   touching production or real money.
   Also critical (7 Dec 2026, #125): governance documents (CLAUDE.md, decision register, constitution, EXECUTION_PROTOCOL, merge rules, PR template, ruleset files); position sizing, capital, ledger or any financial calculation; exchange integration, and strategy or ML code that feeds orders; any migration that changes RLS policies, grants or roles; new or upgraded dependencies.
   If a gate fails, stop and ask the owner. Passing CI is never approval for a critical change.
-  After each ticket, stop and report; Claude Web marks the next READY. Never bypass branch protection, merge directly to `main`
+  A38 (7 Dec 2026): Claude Web marks a batch of tickets READY in dependency order, and Claude Code works through the batch without stopping after each ticket. Non-critical PRs: Claude Code self-merges when CI is green, the branch is current, and Claude Web's review recommends the merge or the change is docs-only (never a governance document). Critical PRs are opened as drafts with evidence and wait for the owner's "merge N"; Claude Code does not block on them. It continues with the next ticket on a new branch from current `main`, or stacks it on the unmerged PR when it truly depends on it, and says so in the PR. A batch ticket that lacks the full standard (EXECUTION_PROTOCOL section 6) or conflicts with an ADR stops at the ticket stage and is reported; the batch continues. Gates G1-G3 and every A37 exclusion are unchanged.
+  Never bypass branch protection, merge directly to `main`
   or weaken required checks. Do not mark your own work as reviewed: risk, execution, key and auth code still needs the external
   review (A7, O7) before any real capital.
 - The `governance-checks` CI job must pass before merge. Never weaken, skip or remove a required check. Report a red check, never hide it.

@@ -1,22 +1,75 @@
 # Progress register
 
-## Status (update with every entry)
+## Status (7 Dec 2026; update with every entry)
 
-| Item | State (4 Dec 2026; [baseline audit](reports/BASELINE_AUDIT_2026-12-03.md)) |
+### 1. Overall
+
+| Item | State |
 |---|---|
-| Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside. Development of Phases 3 to 9 authorised on 7 Dec 2026 (A37, PR for #128); live steps, real money, cloud spend and testnet order runs stay separately gated |
-| READY ticket | Research track (A29): none (S3-01 DONE; S3-02 needs refinement, set by Claude Web). Phase 2 track: none (#122 next, then S2-04; Claude Web marks READY). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120") |
-| In review | #122 stop-loss fail-closed (draft PR, critical: awaits the owner's merge). Governance: A38 (#131, PR #132, awaits the owner's merge) |
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
-| Blocked on time | None |
-| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 once its PR (#128) merges; `status:not-authorised` comes off those issues then |
-| Tests | `feat/36-accounts-auth-schema`: 102 database tests pass against TimescaleDB 2.32.2-pg16 locally; full suite 1,271 passed, 3 skipped without a database. `main` at `1daa74c`: CI green |
+| Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
+| Working mode | A38 in force once this PR merges: Claude Web marks a READY batch in dependency order; critical PRs wait for the owner's "merge N" while work continues. #122 DONE (PR #133, `00b1028`, 7 Dec). Next in the batch: S2-04, S2-05, S2-06, each READY only when Claude Web marks it |
+| Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
+| Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
+| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120"). #122 S3-01-F1 stop-missing exit (PR #133, `00b1028`, 7 Dec, owner's "merge #133") |
+| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 (PR #130 merged 7 Dec); `status:not-authorised` removed from those issues |
+
+### 2. Backend
+
+| Component | Status | PR | Tests |
+|---|---|---|---|
+| API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
+| Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
+| RBAC, deny by default (S2-04) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
+| Owner step-up, WebAuthn (S2-05) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
+| Hash-chained audit log (S2-06) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
+| Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
+| Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
+| Risk engine (S4-01 to S4-07) | Not started | None | None |
+| Execution: strategy base and Freqtrade dry-run (S3-01, #122) | Completed: S3-01 and #122 (stop-loss fail-closed) | #121, #133 | 185 engine tests, 40 container tests in the pinned Freqtrade image (CI `stack` job) |
+| Watchdog (S6-06 to S6-08) | Not started | None | None |
+| Data and backtest | Candle downloader (S1-08) and L2 recorder (S1-09) completed; realism layer and runner (S3-02 to S3-05) not started | #23, #26 | Included in the 1,126 library tests |
+
+### 3. Frontend
+
+| Component | Status | PR | Tests |
+|---|---|---|---|
+| Dashboard foundation (S2-09) | Not started | None | None |
+| Login UI | Not started (the API exists, S2-03) | None | None |
+| Trading views (S2-10 overview screens, S3-11 backtest pages) | Not started | None | None |
+| Admin (S2-13 invitations and user administration) | Not started | None | None |
+
+### 4. Security and infrastructure
+
+| Item | State |
+|---|---|
+| CI checks | 9 checks (quality, security with gitleaks/bandit/Semgrep/pip-audit, database, stack, terraform validate/Checkov, CodeQL x3, governance-checks). Green on `main` at `64f48d5` (run 47815211084) |
+| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
+| Secrets scanning | gitleaks passes in CI. GitHub secret-scanning settings are not readable by this token: owner to confirm (CO-1) |
+| Open findings | TD-02 #113 (high, log redaction; before S2-14); TD-03 #127 (medium, trusted-proxy IP and per-email rate limit; before S6-02); LOW notes on #38 (`api_app` reads all of `users`) and #40 (`record_auth_event` actor) |
 | Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
-| Security findings open | #29: fix merged (PR #34); alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
+| Infrastructure | Local compose stack only; no cloud resources (S6-01 needs the owner's approval) |
+
+### 5. Blockers and owner decisions pending
+
+| Item | State |
+|---|---|
+| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
+| Awaiting the owner's merge | None after this PR (#132, A38); #122 merged as `00b1028` |
+| Awaiting Claude Web | Refinement of S2-04, S2-05 and S2-06 to the full standard (EXECUTION_PROTOCOL section 6) |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-07 A38 recorded: READY batches; tracker restructured (issue #131)
+- **Objective:** Record the owner's A38 and restructure this register's status into Overall, Backend, Frontend, Security and infrastructure, and Blockers (the owner's Step 3).
+- **Implementation completed:** A38 in the decision register. The replaced "stop after each ticket" rule is the one recorded in A34 (Decision 2); the owner's message calls it A35's, and the PR names this. The same A38 text is added to CLAUDE.md (start-of-session READY rule; merging rule, including the docs-only alternative in gate 1), GIT_WORKFLOW section 3 and EXECUTION_PROTOCOL (track rule, review step 5). BACKLOG records the owner's batch and that S2-04, S2-05 and S2-06 are SPECs. This register's status is now in five sections.
+- **Files:** docs/decision-register.md, CLAUDE.md, docs/development/GIT_WORKFLOW.md, docs/EXECUTION_PROTOCOL.md, docs/roadmap/BACKLOG.md, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py`: 0 problems (VERIFIED, local). Documentation only.
+- **Results:** CI on this PR: recorded in the PR.
+- **Security findings:** none.
+- **Known limitations:** the docs-only alternative in gate 1 never covers governance documents, which stay critical (#125). Built through the GitHub API (git transport broken locally).
+- **Outstanding dependencies:** the owner's merge (governance).
+- **Next recommended task:** #122 (first ticket of the batch).
 
 ## 2026-12-07 S2-03 close-out and review follow-ups (#37, #115; TD-03 #127; notes on #38 and #40)
 - **Objective:** Close S2-03 with evidence and record the review follow-ups as tickets or issue notes.
