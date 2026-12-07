@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-09 |
 | Phase | 2: Backend and owner dashboard (from the PR #137 review) |
-| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). Refined 7 Dec 2026 (PR #146) |
+| State | **DONE** (PR #147, `59ec1a5`, 7 Dec 2026) |
 | GitHub | #142 |
 | Labels | `priority:low`, `type:security`, `type:documentation` |
 | Depends on | S2-04 (DONE, PR #137) |
