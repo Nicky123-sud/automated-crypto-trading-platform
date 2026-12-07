@@ -50,7 +50,7 @@ Freqtrade **fails open** when the callback raises, so our callback catches every
 ## 6. Precision and fees
 - Tick size, step size and minimum notional come from `exchangeInfo` and are applied by `tradecore.money` (quantities round down).
 - Backtest fills (S3-02) use the same `SymbolRules`: quantities down to the step; buy prices up and sell prices down to the tick (against the trader); intents below the minimum quantity or notional are rejected and reported.
-- Fees come from a versioned tier table (`backtest/fees/`, S3-03). They are Provisional until O2.
+- Fees come from a versioned tier table (`backtest/fees/binance_spot_v1.toml`, S3-03): Binance public spot base tier, maker 0.1% and taker 0.1% of notional (source and date checked in the file), no BNB discount and no VIP tier. They are Provisional until O2. The table is read with `parse_float=Decimal`; an unknown version is refused.
 
 ## 7. Reconnection and stale data
 - Recorder and feed: capped exponential backoff, every reconnect logged, a forced resync on a sequence gap or crossed book.

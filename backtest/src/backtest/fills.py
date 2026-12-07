@@ -22,12 +22,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 
-from backtest.costs import CostModel
+from backtest.costs import NO_COSTS, CostBreakdown, CostModel, FillContext, OrderKind, Side
 from backtest.intents import Intent
 from tradecore.money import MoneyError, SymbolRules, to_decimal
 
@@ -44,6 +44,7 @@ __all__ = [
 
 Status = Literal["filled", "not_filled", "no_data", "rejected", "open_at_end"]
 ZERO: Final = Decimal(0)
+ATR_PERIOD: Final = 14
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +54,7 @@ class Candle:
     high: Decimal
     low: Decimal
     close: Decimal
+    volume: Decimal | None = None  # base asset traded in the candle (for slippage)
 
     def __post_init__(self) -> None:
         for name in ("open", "high", "low", "close"):
@@ -62,6 +64,8 @@ class Candle:
             raise MoneyError("candle prices are inconsistent (low <= open, close <= high)")
         if self.open_time.tzinfo is None:
             raise MoneyError("candle open_time needs a time zone")
+        if self.volume is not None and to_decimal(self.volume, name="volume") < 0:
+            raise MoneyError("candle volume must be >= 0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,10 +77,10 @@ class Fill:
     quantity: Decimal
     entry_time: datetime | None = None
     entry_price: Decimal | None = None
-    entry_fee: Decimal = ZERO
+    entry_costs: CostBreakdown = NO_COSTS
     exit_time: datetime | None = None
     exit_price: Decimal | None = None
-    exit_fee: Decimal = ZERO
+    exit_costs: CostBreakdown = NO_COSTS
     exit_kind: str | None = None
     cost_model: str = "none"
 
@@ -156,6 +160,53 @@ def _exit(
     return "open_at_end"  # pragma: no cover - the loop returns before
 
 
+def _atr(
+    by_time: Mapping[datetime, Candle], candle: Candle, timeframe: timedelta
+) -> Decimal | None:
+    """Average true range over the ATR_PERIOD candles ending at ``candle``; None without history."""
+    ranges: list[Decimal] = []
+    current = candle
+    for _ in range(ATR_PERIOD):
+        previous = by_time.get(current.open_time - timeframe)
+        if previous is None:
+            return None
+        ranges.append(
+            max(
+                current.high - current.low,
+                abs(current.high - previous.close),
+                abs(current.low - previous.close),
+            )
+        )
+        current = previous
+    return sum(ranges, ZERO) / ATR_PERIOD
+
+
+def _charge(  # noqa: PLR0913 - one argument per input of the cost context
+    cost_model: CostModel,
+    *,
+    intent: Intent,
+    side: Side,
+    kind: OrderKind,
+    price: Decimal,
+    quantity: Decimal,
+    candle: Candle,
+    by_time: Mapping[datetime, Candle],
+    timeframe: timedelta,
+) -> CostBreakdown | None:
+    return cost_model.costs(
+        FillContext(
+            symbol=intent.pair,
+            side=side,
+            kind=kind,
+            price=price,
+            quantity=quantity,
+            at=candle.open_time,
+            volume=candle.volume,
+            atr=_atr(by_time, candle, timeframe),
+        )
+    )
+
+
 def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the simulation
     intent: Intent,
     by_time: Mapping[datetime, Candle],
@@ -170,8 +221,23 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
     entered = _entry(intent, by_time, rules, timeframe, entry_window)
     if isinstance(entered, str):
         return _not_done(intent, entered, f"entry {entered.replace('_', ' ')}", quantity)
-    entry_candle, raw_entry = entered
-    entry_price = cost_model.price("buy", raw_entry)
+    entry_candle, entry_price = entered
+    entry_costs = _charge(
+        cost_model,
+        intent=intent,
+        side="buy",
+        kind=intent.entry_type,
+        price=entry_price,
+        quantity=quantity,
+        candle=entry_candle,
+        by_time=by_time,
+        timeframe=timeframe,
+    )
+    if entry_costs is None:  # missing volume, ATR or spread: never charged as zero
+        return replace(
+            _not_done(intent, "no_data", "cost inputs missing at entry", quantity),
+            cost_model=cost_model.name,
+        )
     base = Fill(
         intent.id,
         intent.pair,
@@ -180,23 +246,34 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
         quantity,
         entry_time=entry_candle.open_time,
         entry_price=entry_price,
-        entry_fee=cost_model.fee("buy", entry_price, quantity),
+        entry_costs=entry_costs,
         cost_model=cost_model.name,
     )
     exited = _exit(intent, entry_candle, by_time, rules, timeframe)
     if isinstance(exited, str):
         reason = "no exit before the data ends" if exited == "open_at_end" else "exit no data"
-        return Fill(**{**asdict(base), "status": exited, "reason": reason})
-    exit_candle, raw_exit, kind = exited
-    exit_price = cost_model.price("sell", raw_exit)
-    return Fill(
-        **{
-            **asdict(base),
-            "exit_time": exit_candle.open_time,
-            "exit_price": exit_price,
-            "exit_fee": cost_model.fee("sell", exit_price, quantity),
-            "exit_kind": kind,
-        }
+        return replace(base, status=exited, reason=reason)
+    exit_candle, exit_price, kind = exited
+    exit_kind: OrderKind = "stop" if kind == "stop" else ("market" if kind == "market" else "limit")
+    exit_costs = _charge(
+        cost_model,
+        intent=intent,
+        side="sell",
+        kind=exit_kind,
+        price=exit_price,
+        quantity=quantity,
+        candle=exit_candle,
+        by_time=by_time,
+        timeframe=timeframe,
+    )
+    if exit_costs is None:
+        return replace(base, status="no_data", reason="cost inputs missing at exit")
+    return replace(
+        base,
+        exit_time=exit_candle.open_time,
+        exit_price=exit_price,
+        exit_costs=exit_costs,
+        exit_kind=kind,
     )
 
 

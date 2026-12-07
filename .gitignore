@@ -23,3 +23,6 @@ coverage.xml
 # Terraform variable files and plans never committed (public repository; may hold account IDs)
 *.tfvars
 *.tfplan
+
+# S3-03: calibration output stays private until S3-10 decides storage (A32)
+backtest/.private/
