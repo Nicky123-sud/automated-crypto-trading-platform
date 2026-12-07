@@ -4,11 +4,16 @@ Every record, from structlog or from the standard library (uvicorn), goes throug
 processor chain and is written as one JSON line. The redaction processor runs after exceptions are
 formatted, so tracebacks are scrubbed too. Redaction rules:
 
-- any key matching ``secret|token|password|key|authorization|cookie`` (case-insensitive), at any
-  depth, has its value replaced with ``[REDACTED]``; this covers header mappings and ASGI header
-  lists of ``(name, value)`` pairs;
-- inside every string value, ``Bearer``/``Basic`` credentials and the password part of a URL
-  (``scheme://user:password@host``) are replaced with ``[REDACTED]``.
+- any key matching the sensitive pattern (``secret``, ``token``, ``password``, ``key``,
+  ``authorization``, ``cookie``, ``signature``, ``credential``, ``assertion``,
+  ``clientDataJSON``, ``attestationObject``; case-insensitive), at any depth, has its value
+  replaced with ``[REDACTED]``; this covers header mappings and ASGI header lists of
+  ``(name, value)`` pairs;
+- inside every string value, ``Bearer``/``Basic`` credentials, the password part of a URL
+  (``scheme://user:password@host``) and the value of any ``name=value`` or ``name: value`` pair
+  whose name matches the pattern (query strings, form bodies, JSON-ish text, messages; TD-02)
+  are replaced with ``[REDACTED]``. Ambiguous text is over-redacted, never under-redacted;
+- if redaction itself fails, the line is dropped and a fixed ``log_redaction_error`` is written.
 """
 
 from __future__ import annotations
@@ -23,7 +28,18 @@ import structlog
 from structlog.typing import EventDict, Processor, WrappedLogger
 
 REDACTED = "[REDACTED]"
-SENSITIVE_KEY = re.compile(r"secret|token|password|key|authorization|cookie", re.IGNORECASE)
+_SENSITIVE = (
+    r"secret|token|password|key|authorization|cookie|signature|credential|assertion"
+    r"|clientdatajson|attestationobject"
+)
+SENSITIVE_KEY = re.compile(_SENSITIVE, re.IGNORECASE)
+# name=value or name: value, the name containing a sensitive word (optionally quoted); the value
+# runs to the next delimiter. A value already masked is left alone.
+_NAME_VALUE = re.compile(
+    r"(?P<head>[\"']?[\w.\-]*(?:" + _SENSITIVE + r")[\w.\-]*[\"']?\s*[=:]\s*[\"']?)"
+    r"(?!\[REDACTED\])(?P<value>[^\s&,;\"'}\]]+)",
+    re.IGNORECASE,
+)
 _AUTH_SCHEME = re.compile(r"\b(Bearer|Basic)\s+[^\s\"',;]+", re.IGNORECASE)
 _URL_PASSWORD = re.compile(r"(?P<head>[a-z][a-z0-9+.\-]*://[^/\s:@]*:)[^@\s/]*(?=@)", re.IGNORECASE)
 _MAX_DEPTH = 8
@@ -32,7 +48,8 @@ _MAX_DEPTH = 8
 def scrub_text(text: str) -> str:
     """Mask credentials that can appear inside free text (messages, tracebacks, URLs)."""
     text = _AUTH_SCHEME.sub(lambda m: f"{m.group(1)} {REDACTED}", text)
-    return _URL_PASSWORD.sub(lambda m: f"{m.group('head')}{REDACTED}", text)
+    text = _URL_PASSWORD.sub(lambda m: f"{m.group('head')}{REDACTED}", text)
+    return _NAME_VALUE.sub(lambda m: f"{m.group('head')}{REDACTED}", text)
 
 
 def _is_sensitive(key: object) -> bool:
@@ -66,8 +83,15 @@ def redact(value: Any, depth: int = 0) -> Any:
 
 
 def redact_processor(_: WrappedLogger, __: str, event_dict: EventDict) -> EventDict:
-    """structlog processor: apply :func:`redact` to every field of the record."""
-    return {k: REDACTED if _is_sensitive(k) else redact(v) for k, v in event_dict.items()}
+    """structlog processor: apply :func:`redact` to every field of the record.
+
+    If redaction fails, the record is replaced by a fixed one: a line that could not be
+    scrubbed is never written, and the request it belongs to is not affected.
+    """
+    try:
+        return {k: REDACTED if _is_sensitive(k) else redact(v) for k, v in event_dict.items()}
+    except Exception:
+        return {"event": "log_redaction_error", "level": "error"}
 
 
 def _shared_processors() -> list[Processor]:
