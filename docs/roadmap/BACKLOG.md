@@ -2,18 +2,17 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY` per track** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track). Claude Code works only on that ticket.
 
-Last updated: 5 Dec 2026 (S3-01 IN REVIEW in the research track, draft PR from `feat/47-strategy-base`). Update this file in the same PR as any state change.
+Last updated: 6 Dec 2026 (S3-01 DONE, merged as #121; #122 authorised, A35; A34 merge authority). Update this file in the same PR as any state change.
 
 ## Now
 
 | | |
 |---|---|
 | **READY** | [S2-03](issues/phase-02/S2-03-password-totp-login.md): password and TOTP login, lockout, rate limits, sessions (issue #37; resolves #115). Branch `feat/37-login`. CRITICAL (security): detailed review; the owner merges |
-| **READY (research track, A29)** | None. S3-01 is in review; S3-02 follows after its merge |
-| **IN REVIEW (research track)** | [S3-01](issues/phase-03/S3-01-strategy-base.md): strategy base class, signals only, ADR-009 guards (issue #47). Draft PR from `feat/47-strategy-base`. CRITICAL (trading engine): detailed review; the owner merges |
+| **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next when Claude Web marks it READY |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
 | **IN REVIEW** | None |
-| Next, in order | S2-04 (RBAC) after S2-03 merges, then S2-05, S2-06, S2-07; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
+| Next, in order | #122 (stop-loss fail-safe, A35) after S2-03 and before any entry or order path; S2-04 (RBAC) after S2-03 merges, then S2-05, S2-06, S2-07; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Run the S2-03 local bootstrap and login before merging it; run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 except the A29 research tickets S3-01 to S3-06 and S3-08 (issues labelled `status:not-authorised`, A25) |
 
@@ -62,6 +61,7 @@ Last updated: 5 Dec 2026 (S3-01 IN REVIEW in the research track, draft PR from `
 | [S2-01](issues/phase-02/S2-01-api-service-skeleton.md) #35 | API service skeleton: settings, logging, errors, health | critical | Phase 1 complete; owner approval of Phase 2; FastAPI, Pydantic v2, pydantic-settings, SQLAlchemy 2 (async), asyncpg, structlog and uvicorn added to the tooling inventory and approved | NFR-03, NFR-10 |
 | [S2-02](issues/phase-02/S2-02-auth-schema.md) #36 ✅ DONE (PR #116, `84010b4`) | Auth schema migration and `api_app` role | critical | S2-01 | FR-01, FR-02, NFR-03 |
 | [S2-03](issues/phase-02/S2-03-password-totp-login.md) ⚠ #37 | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02 (DONE); argon2-cffi, pyotp and cryptography approved by the merge of the READY PR | FR-01, NFR-03 |
+| [#122](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/122) ⚠ S3-01-F1 | Close a trade whose approved stop is missing (fail closed; blocks S4-09) | high | S3-01 (DONE); authorised by A35 (6 Dec 2026); READY set by Claude Web | ADR-003, ADR-009 |
 | [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests | critical | S2-03 | FR-02 |
 | [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn) | high | S2-04; py_webauthn approved in the tooling inventory | FR-01 (Provisional hardware-key step-up), NFR-03 |
 | [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier | critical | S2-02 | FR-31 (Provisional: grants plus hash-chaining) |
@@ -79,7 +79,7 @@ Last updated: 5 Dec 2026 (S3-01 IN REVIEW in the research track, draft PR from `
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S3-01](issues/phase-03/S3-01-strategy-base.md) #47 **IN REVIEW (research track)** | Strategy base class: signals only, ADR-009 guards | critical | A29, A31, A32 (recorded 5 Dec 2026) | FR-10, ADR-001, ADR-003, ADR-009 |
+| [S3-01](issues/phase-03/S3-01-strategy-base.md) #47 **DONE** (PR #121, `d41dd48`) | Strategy base class: signals only, ADR-009 guards | critical | A29, A31, A32 (recorded 5 Dec 2026) | FR-10, ADR-001, ADR-003, ADR-009 |
 | [S3-02](issues/phase-03/S3-02-fill-rules.md) #48 | Realism layer: pessimistic fill rules | critical | S3-01 | FR-16, NEW-2, ADR-005 |
 | [S3-03](issues/phase-03/S3-03-cost-model.md) #49 | Realism layer: fee, spread and slippage cost model | critical | S3-02; order-book data from S1-09 | FR-16, NEW-2, ADR-005 |
 | [S3-04](issues/phase-03/S3-04-backtest-runner.md) #50 | Backtest runner, baselines and doubled-cost reports | high | S3-02, S3-03, S3-10 | FR-16, A5 (blueprint metrics) |

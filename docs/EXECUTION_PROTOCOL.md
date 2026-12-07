@@ -8,7 +8,7 @@ This document defines how work moves from plan to merged code without prompts be
 
 | Role | Owns | Never |
 |---|---|---|
-| **Owner** | Product decisions, risk limits, spending, credentials, every merge (A23), testnet order-probe authorisation, phase and gate approvals, releases | Shares secrets in chat; approves a gate without reading its evidence |
+| **Owner** | Product decisions, risk limits, spending, credentials, every merge of a critical change and any merge whose gate fails (A34; A23 until A34 merges), testnet order-probe authorisation, phase and gate approvals, releases | Shares secrets in chat; approves a gate without reading its evidence |
 | **Claude Web** (planning and review: the claude.ai project) | Repository audits, architecture, requirements, roadmap, ticket quality and refinement, PR review, documentation consistency, gate-readiness reports | Merges, bypasses checks, invents an owner approval, authorises live trading |
 | **Claude Code** (implementation: a CLI session in the repository) | The one READY ticket: code, tests, docs, branch, commit, draft PR, evidence | Pushes to `main`, merges, expands scope, weakens a control, starts a ticket that is not READY |
 
@@ -84,8 +84,8 @@ For every draft PR:
    - MEDIUM: maintainability or test gaps.
    - LOW: style.
 3. Claude Code fixes the findings on the same branch. Claude Web re-reviews.
-4. Recommend the merge to the owner only when no BLOCKER or HIGH finding remains open. Changes to the engine, risk, capital, exchange, security, credentials, deployment or financial calculations get a detailed review. Routine changes get a concise summary (A23).
-5. After the owner merges:
+4. Recommend the merge only when no BLOCKER or HIGH finding remains open. Under A34 Claude Code merges a non-critical PR itself when every merge gate holds; a critical change waits for the owner's explicit "merge N". Changes to the engine, risk, capital, exchange, security, credentials, deployment or financial calculations get a detailed review. Routine changes get a concise summary (A23).
+5. After the merge, Claude Code stops and reports to the owner; then:
    - set the ticket to `DONE`;
    - update the roadmap and progress-register status table;
    - choose the next ticket and refine it to the full standard if needed;

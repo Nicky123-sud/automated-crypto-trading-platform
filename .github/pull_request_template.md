@@ -21,10 +21,10 @@ Closes #
 
 ## Known limitations
 
-## Owner review (A23: the owner merges every PR)
-<!-- State "Routine: concise review" or "Detailed review: <category>" (engine, risk, capital, exchange, security, credentials, deployment, financial calculations). -->
-- Classification:
-- Evidence (checks, security results, acceptance criteria):
+## Merge gate (A34)
+<!-- Critical (owner's explicit "merge N" required): risk limits or risk-engine logic, order placement/cancel paths, kill switch/watchdog, auth/crypto/key handling, migrations that drop or alter data, CI/security workflows, production or real money. Otherwise non-critical. Detailed review for engine, risk, capital, exchange, security, credentials, deployment, financial calculations. -->
+- Classification (critical / non-critical; review depth):
+- Gate evidence (CI run on the head commit, up to date with `main`, review comments, acceptance criteria and coverage, secrets/dependencies/permissions):
 
 ## Documentation updated
 - [ ] docs/progress-register.md entry added
