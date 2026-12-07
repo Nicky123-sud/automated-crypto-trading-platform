@@ -7,7 +7,7 @@
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | #84 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:infrastructure` |
-| Depends on | S6-01 approval recorded |
+| Depends on | S6-01 approval recorded; physical FIDO2 key verification by the owner (primary and backup registered and used for one step-up each on the deployed origin; S2-05, owner decision 7 Dec 2026) |
 | Requirements | NFR-01, NFR-03, NFR-04, NFR-10, P16 |
 
 ## Objective

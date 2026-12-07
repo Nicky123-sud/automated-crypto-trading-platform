@@ -19,9 +19,9 @@
 |---|---|---|---|
 | API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
 | Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
-| RBAC, deny by default (S2-04) | In review: draft PR on `feat/38-rbac`, critical, waits for the owner's merge | See the 2026-12-07 S2-04 entry | 508 API tests with TimescaleDB and Redis (168 HTTP matrix cases), `tradeapi` coverage 98.22%; 174 database tests |
-| Owner step-up, WebAuthn (S2-05) | Not READY: needs the owner's approval of `py_webauthn`, two FIDO2 keys, and a split (no `web/` yet) | None | None |
-| Hash-chained audit log (S2-06) | In review: draft PR on `feat/40-audit-chain`, stacked on #137, critical, waits for the owner's merge | See the 2026-12-07 S2-06 entry | 216 database tests (42 new chain tests); 527 API tests; verifier exit 0 on a database with 136 auth rows |
+| RBAC, deny by default (S2-04) | Completed (merged 7 Dec 2026) | #137 | 508 API tests with TimescaleDB and Redis (168 HTTP matrix cases), `tradeapi` coverage 98.22%; 174 database tests |
+| Owner step-up, WebAuthn (S2-05) | REFINED 7 Dec after the owner's decision (`py_webauthn` approved; physical keys verified before production); waits for Claude Web to mark it READY. UI split out as S2-05b | None | None |
+| Hash-chained audit log (S2-06) | Completed (merged 7 Dec 2026) | #138 | 216 database tests (42 new chain tests); 527 API tests; verifier exit 0 on a database with 136 auth rows |
 | Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
 | Risk engine (S4-01 to S4-07) | Not started | None | None |
@@ -55,10 +55,21 @@
 |---|---|
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Awaiting the owner's merge | None (#132 merged as `15a9818`, #133 as `00b1028`) |
-| Awaiting the owner | S2-05 inputs: `py_webauthn` approval, hardware keys, agreement to split UI and E2E out until S2-09/S2-11 |
+| Awaiting the owner | Physical FIDO2 key verification (primary and backup) before production deployment, S6-02 (owner decision, 7 Dec 2026); merge of the A39 decision-register entry |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-07 S2-05 refined after the owner's decision; S2-05b split out (Claude Web)
+- **Objective:** Bring S2-05 (#39) to the full ticket standard after the owner's decision of 7 Dec 2026, 15:15 UTC (`py_webauthn` approved; two physical keys not a blocker; several keys per user; simulated credentials in tests; physical-key verification before production deployment; no private key material on the server).
+- **Implementation completed:** Ticket control section in the S2-05 file (owner decision, split, migration `0006_webauthn_stepup`, dependency, decisions, contracts, failure modes, increments, tests, commands, evidence, physical-key item, rollback). New S2-05b SPEC for the `web/` screens and the Playwright virtual-authenticator test. `webauthn` 3.0.1 recorded as approved in the tooling inventory. Physical-key verification added to the S6-02 prerequisites. S2-04 and S2-06 marked DONE (PRs #137, #138).
+- **Files changed:** `docs/roadmap/issues/phase-02/S2-05-owner-step-up.md`, new `docs/roadmap/issues/phase-02/S2-05b-step-up-web-ui.md`, `docs/roadmap/issues/phase-06/S6-02-platform-deployment.md`, `docs/tooling-inventory.md`, `docs/roadmap/BACKLOG.md`, this register.
+- **Tests executed:** documentation only; `python .github/scripts/governance_check.py` (0 problems). Code facts VERIFIED against `main` at `813c498`; the `webauthn` version and licence VERIFIED on PyPI on 7 Dec 2026.
+- **Results:** S2-05 REFINED (not READY; Claude Web marks it).
+- **Security findings:** `webauthn_credentials` has no row-level security and `api_app` can read every user's rows (since 0003); S2-05 adds forced RLS (in scope). Attestation `none` is a documented limit.
+- **Known limitations:** the decision-register entry for the owner's decision (A39) goes in a separate governance PR that the owner merges.
+- **Outstanding dependencies:** the owner's merge of the A39 PR (not a blocker for READY: the owner's written decision stands).
+- **Next recommended task:** S2-05 once READY.
 
 ## 2026-12-07 S2-04 and S2-06 refined; follow-ups TD-04 (#134) and TD-05 (#135) filed (Claude Web)
 - **Objective:** Bring S2-04 (#38) and S2-06 (#40) to the full ticket standard (EXECUTION_PROTOCOL section 6) so Claude Web can mark them READY after the A38 PR (#132) merges, and record the two follow-ups from the independent review of PR #133 (#122).

@@ -46,6 +46,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | argon2-cffi | Argon2id password hashing (S2-03) | PyPI | Approved (the owner merged PR #118, which marked S2-03 READY) | 25.1.0, MIT; pinned `==` in `api/pyproject.toml`. Brings argon2-cffi-bindings and cffi (locked in `uv.lock`) |
 | pyotp | TOTP, RFC 6238 (S2-03) | PyPI | As above | 2.12.1, MIT; pinned `==` |
 | cryptography | AES-256-GCM for TOTP secrets (S2-03); later envelope encryption (S2-14) | PyPI (pyca) | As above | 50.0.2, Apache-2.0 or BSD-3-Clause; pinned `==` |
+| webauthn (py_webauthn) | WebAuthn/FIDO2 registration and step-up assertions (S2-05) | PyPI (duo-labs/py_webauthn) | Approved (owner, 7 Dec 2026, 15:15 UTC, in the project thread: "Use the `py_webauthn` Python package for WebAuthn/FIDO2 authentication. It is approved."; to be recorded as A39) | 3.0.1 (latest, 25 Sep 2026), BSD-3-Clause; pinned `==` in `api/pyproject.toml` by S2-05. Brings cbor2, pyasn1, pyasn1-modules and pyOpenSSL (locked with hashes in `uv.lock`; versions recorded here by the S2-05 PR). Needs `cryptography>=49` (pinned 50.0.2 satisfies it) |
 | httpx | Test client for the API (S2-01, dev only) | PyPI | Approved (as above) | 0.29.0, dev group only |
 
 ## Quality
