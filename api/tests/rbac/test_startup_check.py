@@ -1,0 +1,127 @@
+"""Deny by default: every route carries exactly one RBAC declaration (S2-04)."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+import pytest
+from fastapi import APIRouter, FastAPI
+from fastapi.testclient import TestClient
+from starlette.applications import Starlette
+
+from tradeapi.app import create_app
+from tradeapi.rbac import Authz, Declaration, DeclarationError, check_declarations, requires
+
+from ..conftest import make_settings
+
+EXPECTED_ROUTES = {
+    "GET /api/v1/health": Declaration.PUBLIC,
+    "GET /api/v1/ready": Declaration.PUBLIC,
+    "GET /api/v1/auth/csrf": Declaration.PUBLIC,
+    "POST /api/v1/auth/login": Declaration.PUBLIC,
+    "POST /api/v1/auth/totp": Declaration.PENDING,
+    "POST /api/v1/auth/account": Declaration.SESSION,
+    "POST /api/v1/auth/context": Declaration.SESSION,
+    "POST /api/v1/auth/logout": Declaration.PUBLIC,
+}
+
+
+def app_with(*routers: APIRouter, **settings: object) -> FastAPI:
+    return create_app(make_settings(**settings), checks={}, routers=routers)
+
+
+async def handler() -> dict[str, bool]:
+    return {"ok": True}
+
+
+def test_every_real_route_has_its_declaration() -> None:
+    assert check_declarations(app_with()) == EXPECTED_ROUTES
+
+
+def test_an_undeclared_route_stops_app_creation() -> None:
+    router = APIRouter()
+    router.add_api_route("/api/v1/forgotten", handler)
+    with pytest.raises(DeclarationError, match=r"GET /api/v1/forgotten .*\['none'\]"):
+        app_with(router)
+
+
+def test_two_different_declarations_stop_app_creation() -> None:
+    router = APIRouter()
+    router.add_api_route(
+        "/api/v1/both",
+        handler,
+        dependencies=[requires(Declaration.PUBLIC), requires(Declaration.PLATFORM_OWNER)],
+    )
+    with pytest.raises(DeclarationError, match="platform_owner"):
+        app_with(router)
+
+
+def test_the_same_declaration_twice_is_one_declaration() -> None:
+    router = APIRouter()
+    declared = requires(Declaration.SESSION)
+    router.add_api_route("/api/v1/twice", handler, dependencies=[declared, declared])
+    assert check_declarations(app_with(router))["GET /api/v1/twice"] is Declaration.SESSION
+
+
+def test_a_parameter_declaration_counts() -> None:
+    router = APIRouter()
+
+    @router.get("/api/v1/param")
+    async def param(authz: Annotated[Authz, requires(Declaration.ACCOUNT_OWNER)]) -> str:
+        return str(authz.declaration)
+
+    assert check_declarations(app_with(router))["GET /api/v1/param"] is Declaration.ACCOUNT_OWNER
+
+
+def test_a_router_level_declaration_counts() -> None:
+    router = APIRouter(prefix="/api/v1/admin", dependencies=[requires(Declaration.PLATFORM_ADMIN)])
+    router.add_api_route("/x", handler)
+    assert check_declarations(app_with(router))["GET /api/v1/admin/x"] is Declaration.PLATFORM_ADMIN
+
+
+def test_a_nested_router_route_without_a_declaration_is_found() -> None:
+    inner = APIRouter()
+    inner.add_api_route("/hidden", handler)
+    outer = APIRouter(prefix="/api/v1/outer")
+    outer.include_router(inner)
+    with pytest.raises(DeclarationError, match="/api/v1/outer/hidden"):
+        app_with(outer)
+
+
+def test_a_mount_cannot_carry_a_declaration() -> None:
+    app = app_with()
+    app.mount("/static", Starlette())
+    with pytest.raises(DeclarationError, match="/static"):
+        check_declarations(app)
+
+
+def test_a_route_added_after_creation_stops_start_up() -> None:
+    app = app_with()
+    app.add_api_route("/late", handler)
+    with pytest.raises(DeclarationError, match="/late"), TestClient(app):
+        pass
+
+
+def test_docs_routes_are_the_only_exception_and_only_when_enabled() -> None:
+    local = app_with(env="local")
+    assert check_declarations(local) == EXPECTED_ROUTES  # docs routes present but exempt
+    paths = {getattr(r, "path", "") for r in local.routes}
+    assert "/api/openapi.json" in paths
+    production = app_with()
+    assert "/api/openapi.json" not in {getattr(r, "path", "") for r in production.routes}
+
+
+def test_without_the_auth_service_a_signed_in_route_fails_closed() -> None:
+    router = APIRouter()
+    router.add_api_route(
+        "/api/v1/needs-session", handler, dependencies=[requires(Declaration.SESSION)]
+    )
+    app = app_with(router)  # injected checks and no resources: no auth service
+    with TestClient(app, base_url="https://testserver") as client:
+        client.cookies.set("__Host-session", "token-that-is-never-looked-up")
+        response = client.get("/api/v1/needs-session")
+        assert response.status_code == 503
+        assert response.json()["code"] == "service_unavailable"
+        # No cookie: refused before the service is needed.
+        client.cookies.clear()
+        assert client.get("/api/v1/needs-session").status_code == 401

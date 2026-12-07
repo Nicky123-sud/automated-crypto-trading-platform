@@ -2,7 +2,7 @@
 
 Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/compose/compose.yaml`). Hosting: local now; self-hosted on EC2 in Phase 6 (P16, Provisional). Schema changes happen **only** through Alembic migrations in `db/migrations/versions/`. The URL comes from `DATABASE_URL` only, and each migration runs in one transaction.
 
-## 1. Current schema (migrations 0001 to 0003, built)
+## 1. Current schema (migrations 0001 to 0004, built)
 
 | Table | Kind | Key | Notes |
 |---|---|---|---|
@@ -29,7 +29,7 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 | Role | Attributes | Grants | Purpose |
 |---|---|---|---|
 | `trading_app` | NOLOGIN, NOBYPASSRLS (explicit since 0002) | SELECT, INSERT on market data, `audit_log`, `risk_events`, `capital_ledger`; SELECT on `halt_state`; UPDATE (set only, enforced by the trigger) on `halt_state` columns | Engine-side writers. RLS applies to them: they set `app.account_id` per operation |
-| `api_app` | NOLOGIN, NOBYPASSRLS, owns nothing (0002) | Since 0003 (least privilege): SELECT on `users`, `account_memberships`, `invitations`, `totp_secrets`, `webauthn_credentials`, `sessions`, `login_attempts`, `audit_log`, `accounts`, `halt_state`, `alembic_version`, `candles`; INSERT on `sessions` and `login_attempts`; UPDATE only on `sessions.revoked_at` and `totp_secrets.last_used_step`; EXECUTE on `record_auth_event`. **No DELETE anywhere, no direct INSERT into `audit_log`, and nothing on `capital_ledger` or `risk_events`**. Later tickets add what they need in their own migrations (S2-05, S2-13) | The API's privileges |
+| `api_app` | NOLOGIN, NOBYPASSRLS, owns nothing (0002) | Since 0003 (least privilege), narrowed by 0004: SELECT on `account_memberships`, `invitations`, `totp_secrets`, `webauthn_credentials`, `sessions`, `login_attempts`, `audit_log`, `accounts`, `halt_state`, `alembic_version`, `candles`; INSERT on `sessions` and `login_attempts`; UPDATE only on `sessions.revoked_at` and `totp_secrets.last_used_step`; EXECUTE on `record_auth_event`, and since 0004 on `auth_user_by_email` and `auth_user_by_id`; **no privilege at all on `users`** (0004, S2-04). **No DELETE anywhere, no direct INSERT into `audit_log`, and nothing on `capital_ledger` or `risk_events`**. Later tickets add what they need in their own migrations (S2-05, S2-13) | The API's privileges |
 | `api_login` | LOGIN, NOBYPASSRLS, INHERIT, member of `api_app`; no other rights | Inherited from `api_app` | The role the API connects as. Created outside migrations by `python -m db.roles provision-api-login` ([RUNBOOK](../operations/RUNBOOK.md) section 6.1). Its password comes only from `API_DB_PASSWORD`, and the server receives a SCRAM-SHA-256 verifier, never the plaintext |
 | Owner role | Superuser in development; a dedicated owner role in the cloud (S6-02) | Owns every table | Runs migrations; the only role that may clear a halt |
 | `risk_app` | Planned in 0005 (S4-02) | | Risk service |
@@ -54,6 +54,8 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 The other auth tables (`users`, `invitations`, `totp_secrets`, `webauthn_credentials`, `login_attempts`) are not account-scoped, because a user can belong to several accounts. Grants protect them.
 
 **Auth audit (0003).** Login events happen before an account is chosen, so they are platform rows. `api_app` cannot INSERT into `audit_log`. It calls `record_auth_event(actor_user_id, action, details)`, a SECURITY DEFINER function owned by the table owner with `search_path = pg_catalog, public`. It accepts only `auth.*` actions (at most 64 characters), always writes `account_id NULL` and `actor = 'api'`, sets `app.scope` for its own insert and restores the caller's value. EXECUTE is revoked from PUBLIC and granted to `api_app` only. So the API never sets `app.scope = 'platform'` itself before S2-04 decides who may.
+
+**Users lookup (0004, S2-04).** `users` has no RLS, so `api_app` no longer reads it directly. `auth_user_by_email(email)` returns at most `(id, password_hash, platform_role, disabled)` and is used only by `POST /auth/login`. `auth_user_by_id(user_id)` returns at most `(id, email, platform_role, disabled)`, never the hash, and only when `user_id = app_user_id()`. Foreign keys to `users` are checked as the table owner, so inserts into `sessions` still work. **Who sets `app.scope` (S2-04):** only `tradeapi.db.platform_tx`, for routes declared `platform_admin` or `platform_owner` in the admin context; `account_tx` sets `app.account_id` for `account_*` routes; no handler sets either itself.
 
 ```mermaid
 flowchart LR
@@ -94,6 +96,7 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 |---|---|---|
 | 0002 | S2-02 (built) | See sections 1 and 2 |
 | 0003 | S2-03 (built) | Session lookup by hash, `record_auth_event`, `last_used_step`, `role_context` CHECK, narrowed `api_app` grants |
+| 0004 | S2-04 (built) | `REVOKE SELECT ON users FROM api_app`; `auth_user_by_email` (login) and `auth_user_by_id` (signed-in user only, no `password_hash`), SECURITY DEFINER, `search_path = pg_catalog, public`, EXECUTE for `api_app` only. 0003 is frozen by hash; the downgrade restores the 0003 shape exactly |
 | next | S2-06 | `audit_log.prev_hash`, `audit_log.hash`, hash-chain trigger |
 | later | S3-09 | `strategy_configs`, `config_approvals`, `backtest_runs` (hashes only) |
 | 0005 | S4-02..S4-12 | `risk_approvals`, `equity_snapshots`, `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |

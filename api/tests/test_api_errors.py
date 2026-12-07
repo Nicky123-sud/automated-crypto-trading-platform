@@ -20,6 +20,7 @@ from tradeapi.errors import (
     accept_request_id,
     request_id_of,
 )
+from tradeapi.rbac import Declaration, requires
 
 from .conftest import AppFactory, LogCapture
 
@@ -37,9 +38,10 @@ def _routes(app: FastAPI) -> None:
     async def teapot() -> None:
         raise HTTPException(status_code=418, detail={"internal": "structure"})
 
-    app.add_api_route("/boom", boom)
-    app.add_api_route("/int", needs_int)
-    app.add_api_route("/teapot", teapot)
+    public = [requires(Declaration.PUBLIC)]  # S2-04: every route declares one
+    app.add_api_route("/boom", boom, dependencies=public)
+    app.add_api_route("/int", needs_int, dependencies=public)
+    app.add_api_route("/teapot", teapot, dependencies=public)
 
 
 def test_unhandled_exception_returns_internal_error_without_traceback(
