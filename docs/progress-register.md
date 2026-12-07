@@ -60,6 +60,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-07 Second batch refined: TD-09, TD-08, S2-08, S2-09 (conditional), TD-01, TD-05, S3-03, S4-01 (Claude Web)
+- **Objective:** Prepare the next A38 batch while the first one (S2-05, TD-06, S2-07, TD-02, TD-04, S3-02) runs, choosing tickets that do not depend on unmerged PRs where possible.
+- **Implementation completed:** Ticket control sections for S2-08 (#42), S2-09 (#43, conditional on the owner's web package approval), TD-01 (#58), TD-05 (#135), S3-03 (#49), S4-01 (#59); new ticket files TD-08 (#141) and TD-09 (#142). Corrections found against the code: S2-08's `source:"dry-run"` replaced by `simulated` (A40 labels); the single dry-run bot is bound to at most one account by a setting, every other account gets `unavailable` with numbers `null`; Freqtrade JSON parsed with `parse_float=Decimal`; the stale-`openapi.json` check runs as a pytest test so S2-08 needs no workflow change. TD-08: `api_app` has no SELECT on `capital_ledger`, so the probes assert permission denied and a `trading_app` database test proves per-account isolation. TD-05 reuses `coverage==7.18.0` from `uv.lock`, installed hash-pinned only in the test container. S3-03 commits only the public fee table; calibration output stays in a git-ignored `backtest/.private/` until S3-10 (A32). S4-01 takes the next free decision number after A39/A40.
+- **Files changed:** the ticket files above, `docs/roadmap/BACKLOG.md`, this register.
+- **Tests executed:** documentation only; `python .github/scripts/governance_check.py`.
+- **Results:** eight tickets REFINED; none marked READY here (the owner names them in the Claude Code prompt).
+- **Security findings:** none new.
+- **Known limitations:** S2-09 needs the owner's approval of next, react, react-dom, typescript, eslint, eslint-config-next, vitest and openapi-typescript. S2-08 and S3-03 depend on S2-07 and S3-02 from the running batch (stack if unmerged). TD-03, TD-07 (O22), S2-13 and S3-10 (storage decision) are not in this batch.
+- **Outstanding dependencies:** owner's package decision for S2-09.
+- **Next recommended task:** finish the first batch, then this one in BACKLOG order.
+
 ## 2026-12-07 Next batch refined: S2-07, TD-02, TD-06, TD-04, S3-02; owner's real-data rule in dashboard tickets (Claude Web)
 - **Objective:** Bring the next A38 batch candidates to the full ticket standard, and carry the owner's rule of 7 Dec 2026, 15:22 UTC (dashboard metrics come from actual backend interfaces; no fabricated or demo values shown as live account data) into every dashboard ticket.
 - **Implementation completed:** Ticket control sections for S2-07 (#41), TD-02 (#113), TD-04 (#134), S3-02 (#48); new ticket file TD-06 (#139). S2-07 corrected to serve BNB/USDT (A30, ADR-013; the spec still said BTC and ETH only). S3-04 prerequisite: refuse S3-02's `NoCost` placeholder. Real-data rule added to the acceptance criteria and security text of S2-05b, S2-08, S2-09, S2-10, S2-11, S2-13 and S3-11.
