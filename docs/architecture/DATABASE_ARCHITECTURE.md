@@ -2,7 +2,7 @@
 
 Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/compose/compose.yaml`). Hosting: local now; self-hosted on EC2 in Phase 6 (P16, Provisional). Schema changes happen **only** through Alembic migrations in `db/migrations/versions/`. The URL comes from `DATABASE_URL` only, and each migration runs in one transaction.
 
-## 1. Current schema (migrations 0001 to 0005, built)
+## 1. Current schema (migrations 0001 to 0006, built)
 
 | Table | Kind | Key | Notes |
 |---|---|---|---|
@@ -14,7 +14,8 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 | `account_memberships` | Auth (0002) | (account_id, user_id) | `role` account_owner or viewer; at most one account_owner per account |
 | `invitations` | Auth (0002) | UUID | `email_hash`, `token_hash` (unique); never the raw email or token (S2-13) |
 | `totp_secrets` | Auth (0002) | user_id | `ciphertext`, `nonce`, `key_version`: AES-256-GCM in the application, never plaintext. `last_used_step` (0003): the last accepted TOTP step, so a code is never accepted twice |
-| `webauthn_credentials` | Auth (0002) | credential_id | `public_key`, `sign_count` |
+| `webauthn_credentials` | Auth (0002; metadata and RLS 0006) | credential_id | `public_key` (COSE; never a private key), `sign_count`, `label` (unique among a user's active keys), `aaguid`, `transports`, backup flags, `last_used_at`, `revoked_at`/`revoked_reason` (`user`, `recovery`); rows are never deleted. Forced RLS on `app.user_id` |
+| `webauthn_challenges` | Step-up (0006) | id | Bound to `user_id`, `session_id_hash`, `account_id` (NULL for per-user actions), `purpose`, `action`, `payload_hash`; `challenge` 32 bytes; `expires_at` at most 120 s after creation; `used_at` set once. Forced RLS on `app.user_id`; expired rows are removed by the owner connection (S6 housekeeping) |
 | `sessions` | Auth (0002) | id_hash | The session token is never stored, only its SHA-256. `active_account_id` is nullable. `role_context` is `pending_totp`, `viewer` or `admin` (CHECK, 0003; `owner` comes with S2-05) |
 | `login_attempts` | Auth (0002) | identity | `email_hash` and `ip_hash`, never a raw email or IP |
 | `audit_log` | Append-only, hash-chained (0005) | identity | actor, action, details JSONB; `account_id` (NULL = a platform event) and `actor_user_id` (0002; foreign key to `users` since 0005); `chain_seq`, `prev_hash`, `hash` set by the `audit_chain` trigger (0005) |
@@ -30,7 +31,7 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 | Role | Attributes | Grants | Purpose |
 |---|---|---|---|
 | `trading_app` | NOLOGIN, NOBYPASSRLS (explicit since 0002) | SELECT, INSERT on market data, `audit_log`, `risk_events`, `capital_ledger`; SELECT on `halt_state`; UPDATE (set only, enforced by the trigger) on `halt_state` columns | Engine-side writers. RLS applies to them: they set `app.account_id` per operation |
-| `api_app` | NOLOGIN, NOBYPASSRLS, owns nothing (0002) | Since 0003 (least privilege), narrowed by 0004: SELECT on `account_memberships`, `invitations`, `totp_secrets`, `webauthn_credentials`, `sessions`, `login_attempts`, `audit_log`, `accounts`, `halt_state`, `alembic_version`, `candles`; INSERT on `sessions` and `login_attempts`; UPDATE only on `sessions.revoked_at` and `totp_secrets.last_used_step`; EXECUTE on `record_auth_event`, and since 0004 on `auth_user_by_email` and `auth_user_by_id`; **no privilege at all on `users`** (0004, S2-04). **No DELETE anywhere, no direct INSERT into `audit_log`, and nothing on `capital_ledger` or `risk_events`**. Later tickets add what they need in their own migrations (S2-05, S2-13) | The API's privileges |
+| `api_app` | NOLOGIN, NOBYPASSRLS, owns nothing (0002) | Since 0003 (least privilege), narrowed by 0004: SELECT on `account_memberships`, `invitations`, `totp_secrets`, `webauthn_credentials` and `webauthn_challenges` (0006), `sessions`, `login_attempts`, `audit_log`, `accounts`, `halt_state`, `alembic_version`, `candles`; INSERT on `sessions` and `login_attempts`, on `webauthn_credentials` (all columns but the revocation ones) and `webauthn_challenges` (0006); UPDATE only on `sessions.revoked_at`, `totp_secrets.last_used_step`, `webauthn_credentials` (`sign_count`, `last_used_at`, `backup_state`, `revoked_at`, `revoked_reason`) and `webauthn_challenges.used_at` (0006); EXECUTE on `record_auth_event`, and since 0004 on `auth_user_by_email` and `auth_user_by_id`; **no privilege at all on `users`** (0004, S2-04). **No DELETE anywhere, no direct INSERT into `audit_log`, and nothing on `capital_ledger` or `risk_events`**. Later tickets add what they need in their own migrations (S2-05, S2-13) | The API's privileges |
 | `api_login` | LOGIN, NOBYPASSRLS, INHERIT, member of `api_app`; no other rights | Inherited from `api_app` | The role the API connects as. Created outside migrations by `python -m db.roles provision-api-login` ([RUNBOOK](../operations/RUNBOOK.md) section 6.1). Its password comes only from `API_DB_PASSWORD`, and the server receives a SCRAM-SHA-256 verifier, never the plaintext |
 | Owner role | Superuser in development; a dedicated owner role in the cloud (S6-02) | Owns every table | Runs migrations; the only role that may clear a halt |
 | `risk_app` | Planned in 0005 (S4-02) | | Risk service |
@@ -52,7 +53,7 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 | `account_memberships` | `user_id = app_user_id()` **or** `account_id = app_account_id()` (a user lists their memberships before choosing an account) | only `account_id = app_account_id()` |
 | `sessions` | `user_id = app_user_id()`, **or** `id_hash` equal to `app.session_hash` (0003, #115: a cookie finds exactly its own row) | insert: `user_id = app_user_id()`; update: the same, or the row matching `app.session_hash` (only `revoked_at` is granted) |
 
-The other auth tables (`users`, `invitations`, `totp_secrets`, `webauthn_credentials`, `login_attempts`) are not account-scoped, because a user can belong to several accounts. Grants protect them.
+The other auth tables (`users`, `invitations`, `totp_secrets`, `login_attempts`) are not account-scoped, because a user can belong to several accounts. Grants protect them. Since 0006 the two WebAuthn tables are per user: forced RLS shows only the rows of the user in `app.user_id`.
 
 **Auth audit (0003).** Login events happen before an account is chosen, so they are platform rows. `api_app` cannot INSERT into `audit_log`. It calls `record_auth_event(actor_user_id, action, details)`, a SECURITY DEFINER function owned by the table owner with `search_path = pg_catalog, public`. It accepts only `auth.*` actions (at most 64 characters), always writes `account_id NULL` and `actor = 'api'`, sets `app.scope` for its own insert and restores the caller's value. EXECUTE is revoked from PUBLIC and granted to `api_app` only. So the API never sets `app.scope = 'platform'` itself before S2-04 decides who may.
 
@@ -101,6 +102,7 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 | 0003 | S2-03 (built) | Session lookup by hash, `record_auth_event`, `last_used_step`, `role_context` CHECK, narrowed `api_app` grants |
 | 0004 | S2-04 (built) | `REVOKE SELECT ON users FROM api_app`; `auth_user_by_email` (login) and `auth_user_by_id` (signed-in user only, no `password_hash`), SECURITY DEFINER, `search_path = pg_catalog, public`, EXECUTE for `api_app` only. 0003 is frozen by hash; the downgrade restores the 0003 shape exactly |
 | 0005 | S2-06 (built) | Hash chain: `chain_seq`, `prev_hash`, `hash`, `audit_canonical`, `audit_chain` trigger, `audit_chain_head`, backfill plus genesis row; FK on `actor_user_id`; `record_auth_event` refuses an actor other than `app.user_id`. 0004 is frozen by hash; the downgrade restores the 0004 shape and drops the chain data |
+| 0006 | S2-05 (built) | WebAuthn: credential metadata, revocation, forced RLS on `app.user_id`; `webauthn_challenges`; narrowed `api_app` grants. Aborts if `webauthn_credentials` has rows; 0005 is frozen by hash; the downgrade restores the 0005 shape and the 0003 grants exactly |
 | later | S3-09 | `strategy_configs`, `config_approvals`, `backtest_runs` (hashes only) |
 | 0005 | S4-02..S4-12 | `risk_approvals`, `equity_snapshots`, `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
 | 0006 | S5-05, S5-09 | `models`, `model_promotions`, `regime_labels` |

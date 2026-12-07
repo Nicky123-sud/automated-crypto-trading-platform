@@ -60,6 +60,9 @@ AUTH_HARDENING = BASELINE.with_name("0003_auth_hardening.py")
 # S2-06: 0004 is frozen too now that 0005 builds on it (the file as submitted in PR #137).
 USERS_LOOKUP_SHA256 = "c1376ba79f063cc788ae72f38b4a77f77cc844b701a08037928b3dc5332f987b"
 USERS_LOOKUP = BASELINE.with_name("0004_users_lookup.py")
+# S2-05: 0005 is frozen too now that 0006 builds on it (the file as merged in 813c498).
+AUDIT_CHAIN_SHA256 = "e88898b51d9372848d62e6d1e0f567916ef7dd021e054ba61d704a21bacf3bd1"
+AUDIT_CHAIN = BASELINE.with_name("0005_audit_hash_chain.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -117,6 +120,27 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0004")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0005")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_audit_chain_migration_is_unchanged() -> None:
+    content = AUDIT_CHAIN.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == AUDIT_CHAIN_SHA256
+
+
+def test_downgrade_restores_the_0005_shape_exactly() -> None:
+    """S2-05: 0006's downgrade drops the challenges table and the new columns, and gives
+    api_app back SELECT only on webauthn_credentials (the 0003 grant)."""
+    command.downgrade(alembic_config(), "0005")
+    try:
+        at_0005 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0005  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0005")
+        assert schema_shape() == at_0005
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_users_lookup_migration_is_unchanged() -> None:
