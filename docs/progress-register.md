@@ -18,6 +18,22 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-07 S2-03 close-out and review follow-ups (#37, #115; TD-03 #127; notes on #38 and #40)
+- **Objective:** Close S2-03 with evidence and record the review follow-ups as tickets or issue notes.
+- **Implementation completed:**
+  - **#37 and #115:** confirmed on `main` (PR #120, `f6b8ec2`). Both had closed automatically on merge. Before adding the closing comments with evidence, I checked that every acceptance criterion in the S2-03 ticket has evidence: 10 criteria, 13 named tests, all present in the merged code; CI run 47809743337 on `054d769` passed; the owner's local verification passed on 7 Dec.
+  - **TD-03 (#127, MEDIUM, Phase 2 milestone):** trusted-proxy client IP and a per-email rate limit for `/api/v1/auth`. Full ticket file `docs/roadmap/issues/phase-02/TD-03-trusted-proxy-client-ip.md`; BACKLOG row added; ordered before S6-02. No duplicate existed.
+  - **#40 (S2-06), LOW, comment:** `record_auth_event` accepts any `actor_user_id`; the hash chain plus a check must cover it. Confirmed in migration 0003.
+  - **#38 (S2-04), LOW, comment:** `users` has no RLS and `api_app` keeps `SELECT`, so it can list users and read every password hash; proposed narrow SECURITY DEFINER lookups or RLS. Confirmed in migrations 0002 and 0003 and in `test_trading_app_is_scoped_by_rls`.
+  - **S2-03 ticket:** the "No secret appears in captured logs" row is now VERIFIED with the CI run; close-out and follow-up notes added.
+- **Files:** docs/roadmap/issues/phase-02/TD-03-trusted-proxy-client-ip.md (new), docs/roadmap/issues/phase-02/S2-03-password-totp-login.md, docs/roadmap/BACKLOG.md, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py`: 0 problems (VERIFIED, local, on a copy of `main` at `054d769`). Documentation and issues only.
+- **Results:** CI on this PR: recorded in the PR.
+- **Security findings:** TD-03 (MEDIUM, open; not exploitable while the API is local-only with no proxy). The two LOW notes are open on #40 and #38. No new code.
+- **Known limitations:** built through the GitHub Git Data API, because git's HTTPS transport fails on this machine (see the #125 entry). PR #126 also adds an entry at the top of this register, so whichever PR merges second needs a small rebase.
+- **Outstanding dependencies:** Claude Web's review (gate 1 under #125, applied here already as the stricter reading); the merge.
+- **Next recommended task:** #122 when Claude Web marks it READY.
+
 ## 2026-12-06 A34 (conditional self-merge) and A35 (#122 authorised) recorded; S3-01 DONE (issue #123)
 - **Objective:** Record the owner's decisions of 6 Dec 2026 in writing (A34, A35, stop and report after each ticket) and bring BACKLOG and this register up to date with S3-01's merge.
 - **Implementation completed:**
