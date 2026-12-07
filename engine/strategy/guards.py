@@ -27,12 +27,14 @@ __all__ = [
     "check_strategy_class",
 ]
 
-# Callbacks the base owns (ADR-009: the risk callback, sizing, the stop, and entry repricing),
+# Callbacks the base owns (ADR-009: the risk callback, sizing, the stop and its fail-closed exit
+# (#122), and entry repricing),
 # then the base's internal helpers, which a subclass could otherwise replace to skip the checks.
 FORBIDDEN_OVERRIDES: Final = (
     "confirm_trade_entry",
     "custom_stake_amount",
     "custom_stoploss",
+    "custom_exit",
     "order_filled",
     "adjust_entry_price",
     "adjust_order_price",
@@ -44,6 +46,7 @@ FORBIDDEN_OVERRIDES: Final = (
     "_entry_request",
     "_fee_rate",
     "_pending_stops",
+    "_stored_stop",
     # Instance state the base caches; a class attribute of the same name would pre-empt it.
     "_selected_client",
     "_approved_stops",
@@ -54,6 +57,10 @@ FORBIDDEN_FLAGS: Final[dict[str, bool]] = {
     "can_short": False,
     "position_adjustment_enable": False,
     "use_custom_stoploss": True,
+    # #122: custom_exit (the stop-missing exit) runs only while exit signals are used, and
+    # exit_profit_only would hold back a losing exit signal without calling custom_exit.
+    "use_exit_signal": True,
+    "exit_profit_only": False,
 }
 
 BANNED_MODULES: Final = frozenset(

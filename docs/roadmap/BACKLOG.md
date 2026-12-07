@@ -11,7 +11,7 @@ Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121
 | **READY** | None in the Phase 2 track. #122 (stop-loss fail-safe, A35) is next, then S2-04; Claude Web marks READY |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
-| **IN REVIEW** | None |
+| **IN REVIEW** | #122 (stop-loss fail-closed): draft PR on `fix/122-stop-missing-exit`; critical, waits for the owner's "merge N" |
 | Next, in order | #122 (stop-loss fail-safe, A35) before any entry or order path; then S2-04 (RBAC), S2-05, S2-06, S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Re-run the S2-03 owner bootstrap (local database was reset on 7 Dec); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, cloud spend; risk-limit or scope changes. Phases 3 to 9 development is authorised (A37, 7 Dec 2026); `status:not-authorised` comes off their issues after the A37 PR merges |

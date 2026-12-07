@@ -28,10 +28,11 @@ from unittest import mock
 from freqtrade.configuration import Configuration
 from freqtrade.enums import RunMode
 from freqtrade.optimize.backtesting import Backtesting
+from freqtrade.persistence import LocalTrade
 from pandas import DataFrame
 
 from engine.strategy import base as base_module
-from engine.strategy.base import TradeSignalStrategy
+from engine.strategy.base import EXIT_STOP_MISSING, TradeSignalStrategy
 from engine.strategy.container_tests.strategies.fixture_strategies import (
     STOP_FRACTION,
     SignalWithStop,
@@ -121,6 +122,10 @@ def with_client(client: object) -> mock._patch[Any]:
 
 
 class ContractTests(unittest.TestCase):
+    def test_a_boolean_is_not_a_number(self) -> None:
+        with self.assertRaises(base_module.MoneyError):
+            base_module._dec(True, "rate")
+
     def test_class_attributes(self) -> None:
         self.assertIs(TradeSignalStrategy.can_short, False)
         self.assertIs(TradeSignalStrategy.position_adjustment_enable, False)
@@ -318,6 +323,59 @@ class StopTests(unittest.TestCase):
         instance = strategy()
         instance.order_filled("BTC/USDT", None, None, START)  # type: ignore[arg-type]
 
+    # #122: a trade whose approved stop is missing or unreadable is closed, never left on the
+    # backstop alone; nothing in this path blocks an exit.
+
+    def exit_for(self, trade: Any) -> object:
+        return strategy().custom_exit("BTC/USDT", trade, START, 100.0, 0.0)
+
+    def test_a_valid_stored_stop_does_not_exit(self) -> None:
+        self.assertIsNone(self.exit_for(self.trade("98")))
+
+    def test_a_missing_stop_exits(self) -> None:
+        self.assertEqual(self.exit_for(self.trade()), EXIT_STOP_MISSING)
+
+    def test_an_unreadable_stop_exits(self) -> None:
+        for stored in ("not-a-number", "NaN", "Infinity", "", "0", "-5"):
+            with self.subTest(stored=stored):
+                self.assertEqual(self.exit_for(self.trade(stored)), EXIT_STOP_MISSING)
+
+    def test_an_error_while_reading_the_stop_exits(self) -> None:
+        def broken(key: str) -> str:
+            raise RuntimeError("custom data unavailable")
+
+        trade = SimpleNamespace(entry_side="buy", get_custom_data=broken)
+        self.assertEqual(self.exit_for(trade), EXIT_STOP_MISSING)
+
+    def test_a_non_positive_stop_never_widens_beyond_the_backstop(self) -> None:
+        for stored in ("0", "-5"):
+            with self.subTest(stored=stored):
+                trade = self.trade(stored)
+                stop = strategy().custom_stoploss("BTC/USDT", trade, START, 100.0, 0.0, False)
+                self.assertEqual(stop, -0.10)
+
+    def test_a_broken_trade_object_still_exits(self) -> None:
+        self.assertEqual(self.exit_for(None), EXIT_STOP_MISSING)
+
+    def test_an_error_in_the_stop_check_still_exits(self) -> None:
+        # Fails toward exiting: even if the stored-stop check itself raises.
+        with mock.patch.object(TradeSignalStrategy, "_stored_stop", side_effect=RuntimeError):
+            self.assertEqual(self.exit_for(self.trade("98")), EXIT_STOP_MISSING)
+
+    def test_an_error_applying_the_stop_falls_back_to_the_backstop(self) -> None:
+        with mock.patch.object(base_module, "stoploss_from_absolute", side_effect=RuntimeError):
+            stop = strategy().custom_stoploss(
+                "BTC/USDT", self.trade("98"), START, 100.0, 0.0, False
+            )
+        self.assertEqual(stop, -0.10)
+
+    def test_the_exit_flags_are_fixed_on_the_base(self) -> None:
+        # Freqtrade calls custom_exit only while use_exit_signal is true; exit_profit_only would
+        # hold back a losing exit signal without calling custom_exit.
+        self.assertIs(TradeSignalStrategy.use_exit_signal, True)
+        self.assertIs(TradeSignalStrategy.exit_profit_only, False)
+        self.assertIs(strategy().use_exit_signal, True)
+
 
 # Real backtests on synthetic candles --------------------------------------------------------------
 
@@ -412,6 +470,8 @@ class BacktestTests(unittest.TestCase):
             with self.subTest(open_date=str(trade.open_date)):
                 self.assertLessEqual(risk, equity * float(RISK_CEILING) * (1 + 1e-9))
             equity += trade.profit_abs
+        # #122: a stored, valid stop never triggers the stop-missing exit.
+        self.assertFalse((trades.exit_reason == EXIT_STOP_MISSING).any())
         stops = trades[trades.exit_reason.str.contains("stop_loss")]
         self.assertGreater(len(stops), 0, "the synthetic dips must reach some stops")
         for trade in stops.itertuples():
@@ -431,6 +491,29 @@ class BacktestTests(unittest.TestCase):
     def test_a_refusing_risk_client_yields_zero_trades(self) -> None:
         with with_client(RefuseAllRiskClient()):
             self.assertEqual(len(self.backtest("SignalWithStop")), 0)
+
+    def assert_every_trade_exits_at_once(self, trades: DataFrame) -> None:
+        self.assertGreater(len(trades), 0, "the approved entries must still happen")
+        for trade in trades.itertuples():
+            with self.subTest(open_date=str(trade.open_date)):
+                self.assertEqual(trade.exit_reason, EXIT_STOP_MISSING)
+                # The next candle at the latest, far inside the -10% backstop.
+                self.assertLessEqual(trade.close_date - trade.open_date, timedelta(minutes=5))
+                self.assertGreater(trade.close_rate, trade.open_rate * 0.95)
+
+    def test_a_trade_whose_stop_was_not_stored_exits_at_once(self) -> None:
+        # Simulates order_filled failing to store the stop, or a restart between approval and fill.
+        with mock.patch("freqtrade.persistence.LocalTrade.set_custom_data", lambda *a, **k: None):
+            self.assert_every_trade_exits_at_once(self.backtest("SignalWithStop"))
+
+    def test_a_trade_whose_stored_stop_is_unreadable_exits_at_once(self) -> None:
+        original = LocalTrade.set_custom_data
+
+        def garble(self: Any, key: str, value: Any) -> None:
+            original(self, key, "not-a-number" if key == "stop_price" else value)
+
+        with mock.patch.object(LocalTrade, "set_custom_data", garble):
+            self.assert_every_trade_exits_at_once(self.backtest("SignalWithStop"))
 
 
 if __name__ == "__main__":

@@ -11,6 +11,12 @@ Everything that turns a signal into an order belongs to this class:
   (ADR-009), so this method never lets an exception reach it.
 - ``order_filled`` stores the approved stop on the trade, and ``custom_stoploss`` enforces it.
   The class ``stoploss`` (-10%) is only a backstop, wider than any approved stop.
+- ``custom_exit`` closes a trade whose approved stop is missing or unreadable (#122): the entry
+  was sized for its approved stop, so the -10% backstop alone could lose several times the
+  approved risk. The backstop stays in place until that exit fills, and nothing here can
+  block an exit. Freqtrade calls ``custom_exit`` only while ``use_exit_signal`` is true, and
+  ``exit_profit_only`` can hold back a losing exit signal, so both flags are fixed (the guard
+  refuses a strategy that changes them; the config guard refuses a config that does).
 
 These callbacks, the risky flags and the internal helpers cannot be overridden: the guard runs
 in ``__init_subclass__``, so a bad strategy fails at import, before Freqtrade starts.
@@ -45,7 +51,7 @@ from tradecore.money import MoneyError, to_decimal
 if TYPE_CHECKING:
     from freqtrade.persistence import Trade
 
-__all__ = ["DEFAULT_FEE_RATE", "RISK_CONFIG_ENV", "TradeSignalStrategy"]
+__all__ = ["DEFAULT_FEE_RATE", "EXIT_STOP_MISSING", "RISK_CONFIG_ENV", "TradeSignalStrategy"]
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +65,8 @@ DEFAULT_FEE_RATE: Final = Decimal("0.001")
 STAKE_MARGIN: Final = Decimal("0.9999")
 BACKTEST_MODES: Final = frozenset({RunMode.BACKTEST, RunMode.HYPEROPT})
 STOP_KEY: Final = "stop_price"
+# Exit reason for a trade whose approved stop is missing or unreadable (#122).
+EXIT_STOP_MISSING: Final = "stop_missing"
 
 
 def _dec(value: object, name: str) -> Decimal:
@@ -75,6 +83,10 @@ class TradeSignalStrategy(IStrategy):
     can_short: ClassVar[bool] = False
     position_adjustment_enable: ClassVar[bool] = False
     use_custom_stoploss: ClassVar[bool] = True
+    # #122: Freqtrade calls custom_exit only while use_exit_signal is true, and exit_profit_only
+    # would hold back a losing exit signal (in which case custom_exit is not called either).
+    use_exit_signal: ClassVar[bool] = True
+    exit_profit_only: ClassVar[bool] = False
     stoploss = -0.10  # backstop only; the approved stop is enforced by custom_stoploss
     order_types: ClassVar[dict[str, Any]] = {
         "entry": "limit",
@@ -120,6 +132,22 @@ class TradeSignalStrategy(IStrategy):
         if STOP_KEY not in last.index or last.get("enter_long") != 1:
             raise MoneyError("the signal candle has no stop")
         return _dec(last[STOP_KEY], STOP_KEY)
+
+    @final
+    def _stored_stop(self, trade: Trade) -> Decimal | None:
+        """The approved stop stored on the trade, or None if missing or unreadable.
+
+        Unreadable covers anything that is not a finite number above zero, and any error while
+        reading it. A stop of 0 or below would otherwise widen the stop beyond the backstop.
+        """
+        try:
+            stored = trade.get_custom_data(STOP_KEY)
+            if stored is None:
+                return None
+            stop = to_decimal(str(stored), name=STOP_KEY)
+        except Exception:
+            return None
+        return stop if stop > 0 else None
 
     @final
     def _fee_rate(self) -> Decimal:
@@ -229,14 +257,32 @@ class TradeSignalStrategy(IStrategy):
         **kwargs: Any,
     ) -> float | None:
         try:
-            stored = trade.get_custom_data(STOP_KEY)
-            if stored is None:
+            stop = self._stored_stop(trade)
+            if stop is None:  # custom_exit closes this trade; the backstop holds until then
                 return self.stoploss
-            stop = to_decimal(str(stored), name=STOP_KEY)
             return stoploss_from_absolute(float(stop), current_rate)
         except Exception as exc:  # never block an exit: fall back to the backstop
             log.warning("stop_unreadable error=%s", type(exc).__name__)
             return self.stoploss
+
+    @final
+    def custom_exit(
+        self,
+        pair: str,
+        trade: Trade,
+        current_time: datetime,
+        current_rate: float,
+        current_profit: float,
+        **kwargs: Any,
+    ) -> str | None:
+        """Exit a trade whose approved stop is missing or unreadable (#122); fails toward exit."""
+        try:
+            if self._stored_stop(trade) is not None:
+                return None
+            log.warning("stop_missing pair=%s reason=%s; exiting", pair, EXIT_STOP_MISSING)
+        except Exception as exc:  # an error here must never keep an unprotected trade open
+            log.warning("stop_missing pair=%s error=%s; exiting", pair, type(exc).__name__)
+        return EXIT_STOP_MISSING
 
     @final
     def _pending_stops(self) -> dict[str, Decimal]:
