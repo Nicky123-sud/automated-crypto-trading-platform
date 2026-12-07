@@ -20,7 +20,7 @@
 | API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
 | Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
 | RBAC, deny by default (S2-04) | Completed (merged 7 Dec 2026) | #137 | 508 API tests with TimescaleDB and Redis (168 HTTP matrix cases), `tradeapi` coverage 98.22%; 174 database tests |
-| Owner step-up, WebAuthn (S2-05) | REFINED 7 Dec after the owner's decision (`py_webauthn` approved; physical keys verified before production); waits for Claude Web to mark it READY. UI split out as S2-05b | None | None |
+| Owner step-up, WebAuthn (S2-05) | Completed (merged 7 Dec 2026); physical-key check before S6-02 (A39) | #145 | 97 owner tests (simulated authenticators, genuine signatures), `tradeapi.owner` 95.79% (branch); 31 new database tests |
 | Hash-chained audit log (S2-06) | Completed (merged 7 Dec 2026) | #138 | 216 database tests (42 new chain tests); 527 API tests; verifier exit 0 on a database with 136 auth rows |
 | Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
@@ -59,6 +59,17 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-07 Ticket states after the second batch's merges; review of PRs #148 and #149 (Claude Web)
+- **Objective:** Record the merged tickets as DONE and review the two open tests-only PRs.
+- **Implementation completed:** S2-05 (#145, `399f644`), S4-01 (#151, `399e6ef`), TD-05 (#150, `6785d4b`) and TD-09 (#147, `59ec1a5`) marked DONE in BACKLOG and their ticket files; S2-06's stale READY state corrected to DONE; TD-08 and TD-01 shown IN REVIEW. ADR-011 and A41 stay **Provisional** (VERIFIED: decision register row A41 and ADR-011 status line unchanged).
+- **Files changed:** `docs/roadmap/BACKLOG.md`, five ticket files, this register.
+- **Tests executed:** documentation only; CI `governance-checks`.
+- **Results:** see the PR checks.
+- **Security findings:** none new.
+- **Known limitations:** none.
+- **Outstanding dependencies:** PRs #148 (TD-08) and #149 (TD-01): review verdicts are in the project thread; S2-07 (#41) and S3-02 (#48) need READY before S2-08, S2-09 and S3-03 can start (OWNER DECISION REQUIRED or Claude Web).
+- **Next recommended task:** merge #148, fix and merge #149, then the owner's choice on S2-07 and S3-02.
 
 ## 2026-12-07 Second batch refined: TD-09, TD-08, S2-08, S2-09, TD-01, TD-05, S3-03, S4-01 (Claude Web)
 - **Objective:** Prepare the next A38 batch while the first one (S2-05, TD-06, S2-07, TD-02, TD-04, S3-02) runs, choosing tickets that do not depend on unmerged PRs where possible.
@@ -756,6 +767,21 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" for #137 first, then this PR (critical: SECURITY DEFINER function replaced, downgrade drops columns). After #137 squash-merges, this branch is rebased onto `main`.
 - **Next recommended task:** S2-05 (#39) once the owner decides on `py_webauthn` and the two physical keys and Claude Web refines it; otherwise the next ticket Claude Web marks READY.
 
+## 2026-12-07 S2-05 (#39): owner step-up with a hardware key (WebAuthn), migration 0006; A39 recorded
+- **Objective:** Per-action Owner step-up with FIDO2 hardware keys: several keys per user (primary and backup), registration, challenges bound to the action and payload, expiry, signature, origin and RP ID checks, revocation and recovery; no private key material on the server; tests with simulated authenticators that weaken no check (owner decision 7 Dec 2026, 15:15 UTC, recorded as A39). READY marked by Claude Web on 7 Dec 2026 (A38; reported by the owner). The web UI is S2-05b, not this ticket.
+- **Implementation completed:**
+  - Dependency `webauthn==3.0.1` (approved, A39), locked with hashes; transitive `cbor2` 6.3.0, `pyasn1` 0.6.5, `pyasn1-modules` 0.4.2, `pyopenssl` 26.5.1; `cryptography` unchanged at 50.0.2. Tooling inventory updated.
+  - Migration `0006_webauthn_stepup` (revises 0005; 0005 frozen by hash): credential metadata and revocation, `webauthn_challenges`, forced RLS on `app.user_id` for both tables, narrowed `api_app` grants (no DELETE; no UPDATE of a public key, an ID or an owner), nothing for `trading_app`; aborts if `webauthn_credentials` has rows; the downgrade restores the 0005 shape and the 0003 grants exactly.
+  - `tradeapi.owner`: `ceremony` (py_webauthn with UV required, ES256 and EdDSA only, attestation `none`, the RP ID and origins from settings only, the sign count checked after the signature), `store` (atomic single-use challenge consumption with every binding in the WHERE clause), `stepup` (`step_up(action)` dependency after RBAC; typed confirmation checked before the challenge is touched; every outcome audited last in the transaction), `routes` (register options/verify, list, revoke, owner challenge, `owner/ping` in local and test only). Settings `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS`, `WEBAUTHN_RP_NAME` with production validation; unset means the routes answer 503. Recovery: `bootstrap_owner webauthn-reset --email`.
+  - Technical decisions inside the ticket: a binding mismatch (other payload, action, session, user or account) consumes nothing, so only the exact bound request can use a challenge; the further-key step-up is bound to the new key's label; `db/tests/conftest.py` clears test WebAuthn rows before the migration round trips, because the API tests that run first in the same session (CI `quality` job) leave test keys and 0006 refuses to upgrade over existing rows.
+- **Files changed:** `api/pyproject.toml`, `uv.lock`, `api/src/tradeapi/{app,settings,bootstrap_owner}.py`, `api/src/tradeapi/auth/audit.py`, `api/src/tradeapi/owner/{__init__,ceremony,store,stepup,routes}.py`, `db/migrations/versions/0006_webauthn_stepup.py`, `api/tests/owner/{__init__,conftest,soft_authenticator,test_registration,test_stepup,test_revoke_and_recovery}.py`, `api/tests/test_owner_ceremony.py`, `api/tests/{test_api_settings,rbac/test_startup_check}.py`, `db/tests/{conftest,test_webauthn,test_isolation,test_migrations}.py`; docs: decision register (A39), tooling inventory, SECURITY_CONTROLS (5.3), SECRETS_MANAGEMENT (4), THREAT_MODEL (S1, R1, E7), ADR-012 (implementation note), DATABASE_ARCHITECTURE, RUNBOOK (6.3), DEVELOPMENT_SETUP, BACKLOG, this register.
+- **Tests executed (local, Windows 10; throwaway TimescaleDB 2.32.2-pg16 and Redis 8.12.0, VERIFIED):** full `pytest --cov` with services (API then database tests in one session, as CI): 2,261 passed, 99.09% against 95%; `pytest api/tests/owner api/tests/test_owner_ceremony.py --cov=tradeapi.owner --cov-branch --cov-fail-under=95`: 97 passed, 95.79%; `pytest api/tests --cov=tradeapi --cov-fail-under=90`: 694 passed, 97.67%; RBAC matrix: 240 cases (20 routes x 6 principals x 2); `ruff check .`, `ruff format --check .`: clean; `mypy`: no issues in 120 files; Bandit as CI runs it: no issues (asserts replaced by explicit checks, SQL written as literals); `pip-audit --strict` on the locked export: no known vulnerabilities; `governance_check.py`: 0 problems.
+- **Results:** every row of the ticket's failure-mode table has a passing test (origin, http origin, RP ID, signature, other key, UV, UP, client data type; expired, replayed, other session, other user, other account, other action, other payload; confirmation missing or wrong; revoked key; sign-count regression audited with the key kept; last key 409; audit or database error fails closed; production settings refused). Primary and backup keys register, list and revoke; ES256 and EdDSA both work.
+- **Security findings:** none open. The simulated authenticator signs genuinely; no check is disabled in tests.
+- **Known limitations:** attestation `none` (no authenticator-model proof; AAGUID stored for review); physical keys not yet verified (A39 item 6: before S6-02 and G3); no real Owner action uses `step_up` yet (Phases 3, 4, 6, 8); expired challenge rows are not cleaned up yet (S6 housekeeping); the compose file does not pass the WebAuthn settings (S2-05b adds the web origin). External review (A7, O7) still required before real capital.
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth and crypto, migration with RLS and grants, new dependency).
+- **Next recommended task:** the next ticket Claude Web marks READY (S2-05b after S2-09; S2-07 in the Phase 2 track).
+
 ## 2026-12-07 Second batch marked READY by the owner; TD-09 (#142): login hash residual risk
 - **Objective:** Record the owner's READY marks for the second batch (BACKLOG, ticket files, issue labels) and complete TD-09: one residual-risk entry in SECURITY_CONTROLS.
 - **Implementation completed:** BACKLOG and the eight ticket files say READY (owner, 7 Dec 2026, A38); label `status:ready` created and applied to #142, #141, #42, #43, #58, #135, #49, #59. Difference named: A38 says Claude Web marks a batch READY; here the owner marked it directly, which the owner may do as the only authority; recorded as the owner's mark. S2-08 (#42), S2-09 (#43) and S3-03 (#49) are stopped at the ticket stage under A38: S2-07 (#41) and S3-02 (#48) are REFINED but not READY and have no PR to merge or stack on, so they also keep `status:blocked`. TD-09: SECURITY_CONTROLS gains a residual-risks section with R-1 (a compromised API process can fetch a known email's Argon2id hash through `auth_user_by_email`): why it stays, limiting controls, the external review, and the not-planned option of moving verification into the database or an auth service.
@@ -766,6 +792,39 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** none for TD-09.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED to unblock S2-08, S2-09 and S3-03: mark S2-07 (#41) and S3-02 (#48) READY (both REFINED in PR #144), or change the order.
 - **Next recommended task:** TD-08 (#141), then TD-01, TD-05, S4-01.
+
+## 2026-12-07 S4-01 (#59): ADR-011, exchange as source of truth; reconciliation model
+- **Objective:** Decide which record of trading state wins (exchange, Freqtrade's database, our orders/fills/ledger) and how the others reconcile, as numbered, testable rules for S4-12.
+- **Implementation completed:** `docs/adr/ADR-011-source-of-truth.md` (Provisional) with status, context, decision (rules R1 to R7), rationale, alternatives and consequences, and a Mermaid diagram. Tolerances are Decimal rules: in flight under 10 s, one `LOT_SIZE.stepSize`, `10^-8` quote asset for fees; stale after 120 s. Unexplained differences raise L2 for that account only; an unreachable exchange is stale (L1), never "no difference". Register row A41 (Provisional; A39 and A40 come with PR #145). ADR index and RISK_ENGINE_ARCHITECTURE point to it.
+- **Files changed:** `docs/adr/ADR-011-source-of-truth.md` (new), `docs/adr/README.md`, `docs/decision-register.md`, `docs/architecture/RISK_ENGINE_ARCHITECTURE.md`, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py` (local; CI in the PR). Documentation only.
+- **Results:** acceptance criteria met: six ADR parts, Provisional, rules numbered, register row added.
+- **Security findings:** none; the ADR defines the L2 trigger for an unexplained balance (ADR-007).
+- **Known limitations:** tolerances are proposals inside the ADR; changing them needs the owner. The ADR stays Provisional until the owner approves it in writing.
+- **Outstanding dependencies:** the owner's "merge N" (critical: decision-register row).
+- **Next recommended task:** the batch is otherwise worked through; S2-08, S2-09 and S3-03 wait for S2-07 and S3-02 (OWNER DECISION REQUIRED).
+
+## 2026-12-07 TD-05 (#135): measure and gate `engine/strategy/base.py` coverage in CI
+- **Objective:** Replace the local, NOT VERIFIED 99.3% figure for `base.py` (stdlib tracer, PR #133) with a CI measurement inside the pinned Freqtrade image, gated at 95% statement plus branch.
+- **Implementation completed:** The `stack` job's container-test step now installs `coverage==7.18.0` (the `uv.lock` version) into `/tmp` of the throwaway test container from `engine/strategy/container_tests/requirements-coverage.txt` (`--require-hashes --only-binary=:all: --no-deps`; the manylinux x86_64 wheel for CPython 3.14, the image's Python as found by the first CI run (a hash mismatch, failing closed as intended), hash from PyPI's JSON for 7.18.0), runs the same 40 container tests under `coverage run --branch --source=/opt/engine/strategy`, then `coverage report --include='*/engine/strategy/base.py' --fail-under=95 --show-missing`; the report lines go to the job summary. The bot's image digest is unchanged; the host `quality` job keeps its omit. Tooling inventory and TESTING_STRATEGY updated.
+- **Files changed:** `.github/workflows/ci.yml` (one step), `engine/strategy/container_tests/requirements-coverage.txt` (new), `docs/tooling-inventory.md`, `docs/development/TESTING_STRATEGY.md`, this register.
+- **Tests executed:** YAML parses; `governance_check.py`: 0 problems (local). The container run: CI `stack` job (Docker Desktop unresponsive on this machine). The first CI run refused the wheel on a hash mismatch (the image runs CPython 3.14), failing closed as designed; the cp314 wheel is now pinned.
+- **Results (CI, run 47890415698, VERIFIED):** `Ran 40 tests ... OK`; `/opt/engine/strategy/base.py  155 stmts, 0 miss, 34 branches, 1 partial, 99%` (missing `243->exit`), gate 95% passed. This replaces the NOT VERIFIED 99.3% local-tracer figure of the #122 entry (PR #133).
+- **Security findings:** none; the new install is hash-pinned and limited to the test container.
+- **Known limitations:** the deliberate "lower coverage below 95% fails the step" check is not run locally (no Docker here); the gate is the standard `--fail-under` exit code.
+- **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow and a test-time package install).
+- **Next recommended task:** S4-01 (#59).
+
+## 2026-12-07 TD-02 (#113): log redaction for name=value secrets and signature
+- **Objective:** Close the redaction gap found in the S2-01 review: secrets written as `name=value` in free text, and no rule for `signature`.
+- **Implementation completed:** `tradeapi.logging`: the sensitive pattern adds `signature`, `credential`, `assertion`, `clientDataJSON` and `attestationObject` (the last three as defence in depth for S2-05, which does not log them); `scrub_text` also masks the value of any `name=value` / `name: value` pair whose name matches, in URLs, form bodies, JSON-ish text, messages and tracebacks (over-redaction accepted, never under-redaction; an already masked value is left alone); if redaction itself fails, the line is replaced by a fixed `log_redaction_error`. The processor stays after exception formatting.
+- **Files changed:** `api/src/tradeapi/logging.py`, `api/tests/test_api_logging.py`, this register.
+- **Tests executed (local, VERIFIED):** `pytest api/tests/test_api_logging.py`: 49 passed; the same new tests run against `main`'s `logging.py`: 17 failed (every evidence row, the new names, the property test, the query-string test and the redaction-failure test), so each closes a real gap. Found on `main` by the new query-string test: a request with `?apiKey=...&signature=...` leaked both values into the log. `ruff`, `ruff format`, `mypy`: clean.
+- **Results:** every evidence row of the ticket is masked; existing logging tests unchanged and passing.
+- **Security findings:** the query-string leak above, closed here.
+- **Known limitations:** words such as `keys` in free text are over-redacted (accepted by the ticket).
+- **Outstanding dependencies:** none; non-critical (logging only): self-merge when CI is green and the branch is current (owner's instruction, 7 Dec 2026).
+- **Next recommended task:** S2-08 (#42), stacked on S2-07 (#153).
 
 ## 2026-12-07 TD-01 (#58): unit tests for the candle downloader CLI and store
 - **Objective:** Raise unit coverage of `engine/downloader/__main__.py` and `store.py` (0% outside the database job) to at least 90% with branch coverage, with no behaviour change.

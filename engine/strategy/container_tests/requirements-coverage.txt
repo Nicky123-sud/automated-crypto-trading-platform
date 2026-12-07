@@ -1,0 +1,7 @@
+# TD-05: coverage for the container tests of engine/strategy/base.py, installed only into the
+# throwaway `docker compose run --rm` test container (never into an image that runs the bot).
+# Same version as uv.lock (7.18.0). The pinned Freqtrade image runs CPython 3.14 (found by CI on
+# PR #150), so this pins that one wheel: coverage-7.18.0-cp314-cp314-manylinux1_x86_64.
+# manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl, hash from PyPI's JSON for 7.18.0. Installed with
+# --require-hashes --only-binary=:all: --no-deps; any other wheel is refused.
+coverage==7.18.0     --hash=sha256:425f0b8fa746ecaf110ed3f831295feaf67d6ee539b9887d17c07504d0d464e8

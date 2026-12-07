@@ -23,6 +23,8 @@
 ## 2. Coverage gates
 - `libs/tradecore`: **95%** (`fail_under = 95`, branch coverage). Active.
 - Risk service: at least **80%**, with a 95% target on financial calculations (Phase 4; added to the CI gate when `risk/` exists).
+- `engine/strategy/base.py`: **95%**, statement plus branch, measured inside the pinned Freqtrade image by the CI `stack` job (`coverage report --include='*/engine/strategy/base.py' --fail-under=95`; TD-05). The host `quality` job keeps omitting it, because `freqtrade` is importable only in the image.
+- `engine/downloader`: reported by the host `pytest --cov` run under the 95% gate (TD-01).
 - Every new package declares its gate when it is created.
 
 ## 3. Mandatory test types by area

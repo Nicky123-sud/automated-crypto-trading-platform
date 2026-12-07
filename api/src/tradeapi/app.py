@@ -23,6 +23,7 @@ from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
 from tradeapi.logging import configure_logging, get_logger
+from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
 from tradeapi.settings import Settings, load_settings
 
@@ -128,6 +129,12 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     install_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    # S2-05: hardware keys and step-up. The ping endpoint exists only outside production.
+    app.state.webauthn = settings.webauthn
+    app.include_router(webauthn_router)
+    app.include_router(owner_router)
+    if settings.env in {"local", "test"}:
+        app.include_router(ping_router)
     for extra in routers:
         app.include_router(extra)
     check_declarations(app)
