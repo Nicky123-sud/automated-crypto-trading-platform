@@ -2,6 +2,8 @@
 
 **Not adopted (3 Dec 2026).** The owner's written rule of 04:40 UTC, decision A23 (PR #31), keeps final merge authority with the owner for every PR, on all branches and in all phases. Claude Code never merges. This draft is kept only as a record.
 
+**6 Dec 2026:** the owner adopted a narrower conditional self-merge rule, **A34** (see [decision-register.md](../decision-register.md) and CLAUDE.md). A34, not this draft, is the operative rule once its PR (issue #123) is merged.
+
 Decision register **A22** (draft, 3 Dec 2026). Originally: written in PR #28, awaiting the owner's explicit approval; never approved. It supersedes **A20** (Sprint 1 blanket self-merge), which stays in the register as a historical record. It amends constitution section 5 (see the constitution's Amendment 1).
 
 ## 1. Eligible routine PRs: Claude Code may merge when ALL of these hold

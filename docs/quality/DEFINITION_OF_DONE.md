@@ -21,7 +21,7 @@ An issue is done only when all of these hold. Generated code is not evidence.
 **Also, for every ticket:**
 - the ticket file's evidence section is filled in;
 - BACKLOG.md and the traceability row are updated;
-- the owner has merged the PR (A23).
+- the PR is merged: by the owner for a critical change or a failed gate, otherwise by Claude Code when every A34 merge gate holds (until A34 merges: by the owner, A23).
 
 ## 2. Phase level
 A phase is done only when all of these hold:
