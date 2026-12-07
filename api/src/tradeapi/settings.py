@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -156,6 +157,16 @@ class Settings(BaseSettings):
     web_origins: Annotated[tuple[str, ...], NoDecode] = Field(
         default=(), validation_alias="WEB_ORIGINS"
     )
+    # The one local dry-run Freqtrade bot (S2-08): bound to at most one account. Every other
+    # account's portfolio and metrics are "unavailable", never zero. Unset: all unavailable.
+    freqtrade_dryrun_account_id: UUID | None = Field(
+        default=None, validation_alias="FREQTRADE_DRYRUN_ACCOUNT_ID"
+    )
+    freqtrade_api_url: str | None = Field(default=None, validation_alias="FREQTRADE_API_URL")
+    freqtrade_api_username: str = Field(default="", validation_alias="FREQTRADE_API_USERNAME")
+    freqtrade_api_password: SecretStr = Field(
+        default=SecretStr(""), validation_alias="FREQTRADE_API_PASSWORD"
+    )
 
     @field_validator("database_url")
     @classmethod
@@ -193,6 +204,16 @@ class Settings(BaseSettings):
         if "webauthn_rp_id" not in info.data:  # the RP ID itself failed validation
             return value
         return _check_origins(value, info.data["webauthn_rp_id"], env)
+
+    @field_validator("freqtrade_api_url")
+    @classmethod
+    def _freqtrade_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username:
+            raise ValueError("must be http(s)://host[:port] without credentials")
+        return value.rstrip("/")
 
     @field_validator("web_origins")
     @classmethod

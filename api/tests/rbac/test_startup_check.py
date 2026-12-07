@@ -31,6 +31,12 @@ EXPECTED_ROUTES = {
     "POST /api/v1/owner/challenge": Declaration.SESSION,
     "POST /api/v1/owner/ping": Declaration.SESSION,
     "WS /api/v1/ws/prices": Declaration.SESSION,  # S2-07
+    # S2-08: read endpoints
+    "GET /api/v1/candles": Declaration.SESSION,
+    "GET /api/v1/prices": Declaration.SESSION,
+    "GET /api/v1/halt": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/portfolio": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/metrics": Declaration.ACCOUNT_VIEWER,
 }
 
 

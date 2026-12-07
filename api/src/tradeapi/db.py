@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from tradeapi.auth import sessions as store
 from tradeapi.rbac.roles import ACCOUNT_ROLES, FORBIDDEN, PLATFORM_ROLES, Authz
 
-__all__ = ["account_tx", "platform_tx"]
+__all__ = ["account_tx", "platform_read_tx", "platform_tx"]
 
 
 async def _set(conn: AsyncConnection, name: str, value: str) -> None:
@@ -61,5 +61,15 @@ async def platform_tx(engine: AsyncEngine, authz: Authz) -> AsyncIterator[AsyncC
         user = await store.user_by_id(conn, authz.user_id)
         if user is None or user.disabled or user.platform_role not in allowed:
             raise FORBIDDEN
+        await _set(conn, "app.scope", "platform")
+        yield conn
+
+
+@asynccontextmanager
+async def platform_read_tx(engine: AsyncEngine) -> AsyncIterator[AsyncConnection]:
+    """A read transaction that sees platform rows only (S2-08): ``app.scope = 'platform'`` and no
+    ``app.account_id``, so row-level security shows no account's rows. For data every signed-in
+    user may read, such as the platform-wide halt; never for writes."""
+    async with engine.begin() as conn:
         await _set(conn, "app.scope", "platform")
         yield conn

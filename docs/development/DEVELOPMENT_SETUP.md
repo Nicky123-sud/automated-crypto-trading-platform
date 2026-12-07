@@ -116,3 +116,5 @@ Record the output in the issue (#11, #12) with no key material.
 VS Code with the official Python, Ruff and Docker extensions only (tooling inventory). Every other extension, skill or MCP server needs the owner's approval.
 
 Since S2-07 the API's WebSockets read `WEB_ORIGINS` (comma-separated browser origins, for example `http://localhost:3000` locally; `https` only in production). Unset, every WebSocket is refused (4403). The public price feed runs with `docker compose -f infra/compose/compose.yaml --profile marketfeed up -d marketfeed` (no key; public data only).
+
+Since S2-08 the API reads, optionally, `FREQTRADE_DRYRUN_ACCOUNT_ID` (the one account the local dry-run bot serves; unset, portfolio and metrics are `unavailable` for everyone), `FREQTRADE_API_URL` (for example `http://freqtrade:8080`), `FREQTRADE_API_USERNAME` and `FREQTRADE_API_PASSWORD` (from the environment only, never logged). After an API change, regenerate the contract with `uv run python api/scripts/export_openapi.py`.
