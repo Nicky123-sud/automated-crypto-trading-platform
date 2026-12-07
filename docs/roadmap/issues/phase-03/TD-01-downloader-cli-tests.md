@@ -4,11 +4,42 @@
 |---|---|
 | ID | TD-01 (technical debt found in the 3 Dec 2026 baseline audit) |
 | Phase | 3: Trading research and backtesting (prerequisite) |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (7 Dec 2026). Not READY until the owner or Claude Web names it READY |
 | GitHub | #58 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:medium`, `type:testing` |
 | Depends on | Owner approval of Phase 3 |
 | Requirements | FR-06, NFR-10 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 7 Dec 2026 against `main` at `17b0320`. Phase 3 development is authorised (A37), so the "NOT AUTHORISED" state above is superseded. Not READY until the owner or Claude Web names it READY.
+
+| Item | Value |
+|---|---|
+| Branch | `test/58-downloader-cli` |
+| Prerequisites | None open (Phase 3 authorised, A37) |
+| Owner approvals | Before starting: none. Before merging: non-critical (tests only, no workflow change, no new package): self-merge when CI is green, the branch is current and Claude Web's review recommends the merge |
+| Files (hypotheses) | New `engine/tests/test_downloader_cli.py`, new or extended `engine/tests/test_downloader_store.py`, `db/tests/` (real-database store tests run in the existing `database` job); `docs/progress-register.md` |
+| Facts from the code | `engine/downloader/__main__.py` holds `APPROVED_PAIRS = ("BTC/USDT", "ETH/USDT", "BNB/USDT")`, timeframes `1m 5m 1h 1d`, and refuses other pairs with `parser.error`. The spec's statement counts (78 and 33) are from 3 Dec; re-measure |
+
+### Decisions
+1. No network: the HTTP opener and checksum source are injected fakes. No behaviour change; a defect found gets its own commit with a regression test and is named in the PR.
+2. BNB/USDT is covered (A30).
+3. Coverage is shown in CI by a test-step command already run by the `quality` job, or by a `pytest --cov` invocation in the PR description quoting CI's output. If showing it in CI needs a workflow edit, stop: that is a critical change and goes to the owner.
+
+### Test commands
+```sh
+uv run pytest -q engine/tests/test_downloader_cli.py engine/tests/test_downloader_store.py --cov=engine.downloader --cov-branch --cov-report=term-missing
+REQUIRE_DB=1 uv run pytest -q db/tests
+uv run ruff check . && uv run mypy
+```
+
+### Acceptance criteria (in addition to those below)
+- `engine/downloader/__main__.py` and `engine/downloader/store.py` each at or above 90% (branch coverage on), quoted from real output.
+- Other-pair refusal, retry on checksum mismatch, idempotent upsert (second run inserts zero rows) and NUMERIC round-trip without float are each tested.
+
+### Rollback
+Revert the PR.
 
 ## Objective
 Raise unit coverage of `engine/downloader/__main__.py` (78 statements) and `engine/downloader/store.py` (33 statements) from 0% to at least 90%. Today they run only in the CI `database` job and the evidence workflow.
