@@ -61,7 +61,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py backtest/src
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
@@ -254,12 +254,14 @@ jobs:
         # version) is installed from hash-pinned wheels into /tmp of this throwaway container only;
         # the bot's image digest is unchanged. base.py is gated at 95% (statement plus branch).
         run: |
-          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T --entrypoint sh freqtrade -c '
+          # S3-02: backtest/src is mounted read-only into this test container only, so the
+          # export test can check backtest.intents against the pinned image's real export.
+          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T             -v "$PWD/backtest/src:/opt/backtest_src:ro" --entrypoint sh freqtrade -c '
             set -eu
             python -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps \
               --require-hashes --only-binary=:all: --target /tmp/cov \
               -r /opt/engine/strategy/container_tests/requirements-coverage.txt
-            export PYTHONPATH="/tmp/cov:${PYTHONPATH:-}" COVERAGE_FILE=/tmp/.coverage
+            export PYTHONPATH="/tmp/cov:/opt/backtest_src:${PYTHONPATH:-}" COVERAGE_FILE=/tmp/.coverage
             python -m coverage run --branch --source=/opt/engine/strategy \
               -m unittest discover -s /opt/engine/strategy/container_tests -t /opt -v
             python -m coverage report --include="*/engine/strategy/base.py" \

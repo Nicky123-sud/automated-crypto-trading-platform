@@ -1,0 +1,32 @@
+{
+  "strategy": {
+    "SyntheticStrategy": {
+      "trades": [
+        {
+          "pair": "BTC/USDT",
+          "open_date": "2026-01-01 00:05:00+00:00",
+          "close_date": "2026-01-01 00:20:00+00:00",
+          "open_rate": 100.12,
+          "close_rate": 103.5,
+          "amount": 0.123456789,
+          "exit_reason": "roi",
+          "stop_loss_abs": 98.0,
+          "initial_stop_loss_abs": 98.0,
+          "is_short": false,
+          "profit_abs": 0.41
+        },
+        {
+          "pair": "ETH/USDT",
+          "open_date": "2026-01-01 00:10:00+00:00",
+          "close_date": "2026-01-01 00:25:00+00:00",
+          "open_rate": 50,
+          "close_rate": 48.9,
+          "amount": "2.5",
+          "exit_reason": "stop_loss",
+          "stop_loss_abs": 49.0,
+          "is_short": false
+        }
+      ]
+    }
+  }
+}
