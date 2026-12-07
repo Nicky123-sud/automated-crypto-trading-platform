@@ -815,6 +815,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow and a test-time package install).
 - **Next recommended task:** S4-01 (#59).
 
+## 2026-12-07 TD-02 (#113): log redaction for name=value secrets and signature
+- **Objective:** Close the redaction gap found in the S2-01 review: secrets written as `name=value` in free text, and no rule for `signature`.
+- **Implementation completed:** `tradeapi.logging`: the sensitive pattern adds `signature`, `credential`, `assertion`, `clientDataJSON` and `attestationObject` (the last three as defence in depth for S2-05, which does not log them); `scrub_text` also masks the value of any `name=value` / `name: value` pair whose name matches, in URLs, form bodies, JSON-ish text, messages and tracebacks (over-redaction accepted, never under-redaction; an already masked value is left alone); if redaction itself fails, the line is replaced by a fixed `log_redaction_error`. The processor stays after exception formatting.
+- **Files changed:** `api/src/tradeapi/logging.py`, `api/tests/test_api_logging.py`, this register.
+- **Tests executed (local, VERIFIED):** `pytest api/tests/test_api_logging.py`: 49 passed; the same new tests run against `main`'s `logging.py`: 17 failed (every evidence row, the new names, the property test, the query-string test and the redaction-failure test), so each closes a real gap. Found on `main` by the new query-string test: a request with `?apiKey=...&signature=...` leaked both values into the log. `ruff`, `ruff format`, `mypy`: clean.
+- **Results:** every evidence row of the ticket is masked; existing logging tests unchanged and passing.
+- **Security findings:** the query-string leak above, closed here.
+- **Known limitations:** words such as `keys` in free text are over-redacted (accepted by the ticket).
+- **Outstanding dependencies:** none; non-critical (logging only): self-merge when CI is green and the branch is current (owner's instruction, 7 Dec 2026).
+- **Next recommended task:** S2-08 (#42), stacked on S2-07 (#153).
+
 ## 2026-12-07 TD-04 (#134): guard the exit path
 - **Objective:** Make sure no strategy can block, delay or re-price an exit, including the fail-closed `stop_missing` exit and the stop-loss (review of PR #133).
 - **Implementation completed:** `confirm_trade_exit` and `custom_exit_price` join `FORBIDDEN_OVERRIDES` (the base keeps Freqtrade's defaults: accept every exit, use the proposed rate). New `FORBIDDEN_ATTRIBUTES` (`order_types`, `order_time_in_force`, `unfilledtimeout`): any definition in a subclass or a mixin before the base is refused at class creation, whatever the value. The pre-start config guard refuses a config that sets any of the three keys (Freqtrade lets the config override them). ADR-009 bypass-table row added.
