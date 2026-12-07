@@ -7,7 +7,7 @@
 | Current phase | Phase 2: Backend and dashboard (approved 3 Dec 2026, 21:56 UTC, A26), multi-user from the start (A27, ADR-012). Phase 1 closeout continues alongside. Development of Phases 3 to 9 authorised on 7 Dec 2026 (A37, PR for #128); live steps, real money, cloud spend and testnet order runs stay separately gated |
 | READY ticket | Research track (A29): none (S3-01 DONE; S3-02 needs refinement, set by Claude Web). Phase 2 track: none (#122 next, then S2-04; Claude Web marks READY). See [roadmap/BACKLOG.md](roadmap/BACKLOG.md). CO-3 resumes when the owner is at their machine |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120") |
-| In review | Governance: A34 and A35 (#123, PR #124) |
+| In review | Governance: A34 critical-list follow-up (#125) |
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
 | Blocked on time | None |
 | Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 once its PR (#128) merges; `status:not-authorised` comes off those issues then |
@@ -17,6 +17,22 @@
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-07 A34 critical-change list widened; gate 1 needs Claude Web's recommendation (issue #125)
+- **Objective:** The owner's governance follow-up to A34: widen the critical-change list and add Claude Web's merge recommendation to gate 1, with identical wording in all five places.
+- **Implementation completed:**
+  - Wording, identical in the decision register (as a note on A34), CLAUDE.md, GIT_WORKFLOW section 3, EXECUTION_PROTOCOL (review step 4) and the PR template:
+    - **Gate 1** adds: "and Claude Web's review recommends the merge".
+    - **Also critical:** governance documents (CLAUDE.md, decision register, constitution, EXECUTION_PROTOCOL, merge rules, PR template, ruleset files); position sizing, capital, ledger or any financial calculation; exchange integration, and strategy or ML code that feeds orders; any migration that changes RLS policies, grants or roles; new or upgraded dependencies.
+  - Recorded as a note on A34, not a new decision: it only makes A34 stricter.
+  - Stale lines tidied in the same paragraphs: A34's status is now "in effect since 7 Dec 2026, PR #124"; A23 is "amended by A34"; the "until the PR recording A34 is merged, A23 applies" clauses are removed.
+- **Files:** docs/decision-register.md, CLAUDE.md, docs/development/GIT_WORKFLOW.md, docs/EXECUTION_PROTOCOL.md, .github/pull_request_template.md, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py`: 0 problems (VERIFIED, local, on a copy of `main` at `054d769`). Documentation only.
+- **Results:** CI on this PR: recorded in the PR.
+- **Security findings:** none. No workflow, permission or ruleset change.
+- **Known limitations:** git's HTTPS transport failed on the owner's machine this session (ref listing works, pack download exits 128; a fresh clone fails too), so the branch was built through the GitHub API (Git Data API) from `main` at `054d769`.
+- **Outstanding dependencies:** this edits governance documents, so it is critical under the new list. The owner merges ("merge N").
+- **Next recommended task:** #122 when Claude Web marks it READY.
 
 ## 2026-12-07 A36 (real name, supersedes A31) and A37 (Phases 3 to 9 development authorised) recorded (issue #128)
 - **Objective:** Record the owner's message of 7 Dec 2026, 11:43 UTC ("real name also I approve all phases of development since the project should be fully developed") as decisions, with the limits that phase approval does not lift.
