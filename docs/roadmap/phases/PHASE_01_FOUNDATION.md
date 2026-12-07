@@ -92,5 +92,5 @@ All 13 issues closed with evidence; completion report written; owner approves Ph
 ## 18. Risks and unresolved decisions
 - The testnet is geo-blocked for CI (HTTP 451). Every testnet step depends on the owner's machine.
 - The owner merges every PR (A23), but the owner is not an independent reviewer of Claude's code. The external review (O7) is required before real capital.
-- O14 (machine user), O15 (personal data) and O16 (licence) are Open; O16 must be decided before strategy code is committed.
+- O14 (machine user) is Open. O15 was decided as A31 (pseudonymise), superseded by A36 (real name allowed, 7 Dec 2026); O16 was decided as A32 (framework public, strategies private).
 - Velocity is unmeasured. Re-baseline the roadmap at phase exit.

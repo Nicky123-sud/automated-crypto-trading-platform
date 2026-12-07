@@ -1,6 +1,6 @@
 # Phase 8: Small-live readiness (Sprint 8), separate owner decision
 
-Milestone: "Phase 8: Small-live readiness (separate owner decision)". Status: **Not authorised. Real money.** Nothing in this phase may start until the owner has signed G3 and separately approved Phase 8 in writing. Claude Code never enables live mode, never sets `dry_run: false`, never handles a production key and never merges a PR that does any of those (CLAUDE.md).
+Milestone: "Phase 8: Small-live readiness (separate owner decision)". Status: **Development authorised (A37, 7 Dec 2026); live steps not authorised. Real money.** A37 covers preparing this phase's documents, runbooks, guards and procedures. Every ticket still depends on G3 signed by the owner, and the key ceremony, the live-start record and any real money each need the owner's separate written approval. Claude Code never enables live mode, never sets `dry_run: false`, never handles a production key and never merges a PR that does any of those (CLAUDE.md).
 
 ## 1. Objective
 Prepare and evidence everything needed so that the **owner** can choose to run the system with a small amount of real capital, and observe it for at least 4 weeks against G4.

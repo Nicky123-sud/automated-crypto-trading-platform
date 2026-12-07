@@ -1,6 +1,6 @@
 # Phase 6: Paper trading and operational monitoring (Sprint 6)
 
-Milestone: "Phase 6: Paper trading and operational monitoring". Status: **Not authorised.** This is the first phase that **costs money** (AWS). `terraform apply` needs the owner's separate written approval (P12).
+Milestone: "Phase 6: Paper trading and operational monitoring". Status: **Development authorised (A37, 7 Dec 2026); spend not authorised.** This is the first phase that **costs money** (AWS). `terraform apply` needs the owner's separate written approval (P12).
 
 ## 1. Objective
 Run the complete system 24/7 in the cloud in **dry-run** (paper trading on live public prices, using the backtest fill model), watched by an independent watchdog in a separate AWS account. Alerts must reach the owner's phone, the emergency stop must persist, and backups must restore.

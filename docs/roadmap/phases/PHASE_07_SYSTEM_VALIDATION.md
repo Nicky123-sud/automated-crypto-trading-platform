@@ -1,6 +1,6 @@
 # Phase 7: System validation (Sprint 7)
 
-Milestone: "Phase 7: System validation". Status: **Not authorised.** The phase ends in a **G3 readiness report**. It does not activate live trading; G3 is the owner's decision.
+Milestone: "Phase 7: System validation". Status: **Development authorised (A37, 7 Dec 2026).** O7 and O8 must be engaged. The phase ends in a **G3 readiness report**. It does not activate live trading; G3 is the owner's decision.
 
 ## 1. Objective
 Prove, with independent evidence, that the system behaves as designed over a long run, under failure and under attack, and that paper results match the backtest within the agreed tolerance.

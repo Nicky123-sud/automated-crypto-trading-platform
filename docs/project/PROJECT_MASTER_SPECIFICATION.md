@@ -124,7 +124,7 @@ The live list is in the [decision register](../decision-register.md) under the O
 |---|---|---|
 | O7 | External independent code reviewer | Real capital; review of risk, execution, key and auth code |
 | O14 | Machine-user account for Claude Code | Raising required approvals to 1 |
-| O15, O16 | Personal data in a public repo; licence | Strategy code being committed (O16) |
+| O15, O16 | Personal data in a public repo; licence | Decided: A36 (real name allowed, supersedes A31) and A32 (framework public, strategies private) |
 | O2 | Final exchange | Phase 3 fee calibration |
 | O1, O4, O10, O12 | Split ratio, kill-switch exit rule, floor ratchet, daily reset | Phase 4 |
 | O11, P12 | Gate G3 tolerances; hosting budget | Phase 6 |
