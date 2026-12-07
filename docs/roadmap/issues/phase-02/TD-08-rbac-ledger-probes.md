@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-08 |
 | Phase | 2: Backend and owner dashboard (technical debt from the PR #137 review) |
-| State | REFINED (7 Dec 2026). Not READY until the owner or Claude Web names it READY |
+| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). Refined 7 Dec 2026 (PR #146) |
 | GitHub | #141 |
 | Labels | `priority:medium`, `type:testing`, `area:backend` |
 | Depends on | S2-04 (DONE, PR #137) |

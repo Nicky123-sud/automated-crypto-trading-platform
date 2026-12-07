@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-03 |
 | Phase | 3: Trading research and backtesting |
-| State | REFINED (7 Dec 2026). Not READY until the owner or Claude Web names it READY |
+| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). **Stopped at the ticket stage (A38):** S3-02 (#48) is not implemented: no PR exists to merge or stack on; it starts when its prerequisite is READY and has a PR. Refined 7 Dec 2026 (PR #146) |
 | GitHub | #49 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | S3-02; order-book data from S1-09 |
