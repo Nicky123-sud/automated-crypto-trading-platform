@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-09 |
 | Phase | 2: Backend and owner dashboard |
-| State | REFINED (7 Dec 2026), conditional: needs the owner's approval of the web packages. Not READY until then |
+| State | REFINED (7 Dec 2026). Web packages approved by the owner (7 Dec 2026, 17:37 UTC). Not READY until the owner or Claude Web names it READY |
 | GitHub | #43 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:feature`, `area:frontend` |
 | Depends on | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory |
@@ -12,12 +12,12 @@
 
 ## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
 
-Refined by Claude Web on 7 Dec 2026 against `main` at `17b0320`. Not READY until the owner approves the web packages (below) and the owner or Claude Web names it READY.
+Refined by Claude Web on 7 Dec 2026 against `main` at `17b0320`. The owner approved the web packages on 7 Dec 2026, 17:37 UTC. Not READY until the owner or Claude Web names it READY.
 
 | Item | Value |
 |---|---|
 | Branch | `feat/43-web-foundation` |
-| Prerequisites | S2-08 (#42) merged, because `openapi.json` is the client's source. **Owner approval of the package set** (decision asked 7 Dec 2026): `next`, `react`, `react-dom`, `typescript`, `eslint` with `eslint-config-next`, `vitest`, `openapi-typescript`, and their `@types/*`. Without that approval this ticket stays REFINED |
+| Prerequisites | S2-08 (#42) merged, because `openapi.json` is the client's source. **Owner approval of the package set: given 7 Dec 2026, 17:37 UTC, in the project thread** ("Approve the web package set"): `next`, `react`, `react-dom`, `typescript`, `eslint` with `eslint-config-next`, `vitest`, `openapi-typescript`, and their `@types/*`. Exact versions still go to the owner at merge (critical PR) |
 | Owner approvals | Before merging: **critical** (new dependencies and a CI workflow change, #125): the owner's "merge N" |
 | Versions | Exact versions (no `^` or `~`) in `web/package.json`, frozen in `pnpm-lock.yaml`. Use the newest patched stable release of each at implementation time; for Next.js take the release that includes the December 2026 security fixes announced on nextjs.org, and check the GitHub advisory database for every package before pinning. Record each package, version, licence and purpose in `docs/tooling-inventory.md` (Node 22.x and pnpm 10.28.0 are already listed) |
 | Migration | None |
@@ -52,7 +52,7 @@ python .github/scripts/governance_check.py
 ```
 
 ### Acceptance criteria (in addition to those below)
-- Packages pinned exactly and listed in the tooling inventory with the owner's approval date.
+- Packages pinned exactly and listed in the tooling inventory with the owner's approval date (7 Dec 2026).
 - No-float lint rule present and proven by a failing fixture described in the PR.
 
 ### Evidence artefacts
