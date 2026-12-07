@@ -44,7 +44,7 @@ Before Gate G3 (O8, S7-07). **Open.**
 | Append-only ledger and audit grants | FR-31 | **Built** |
 | Password and TOTP, lockout, rate limit, sessions, CSRF | FR-01, NFR-03 | **Built** (S2-03); external review pending (A7, O7). Details in 5.1 |
 | RBAC deny-by-default | FR-02 | **Built** (S2-04); external review pending (A7, O7). Details in 5.2 |
-| WebAuthn step-up for Owner | FR-01 (Provisional) | Planned S2-05 |
+| WebAuthn step-up for Owner | FR-01 (Provisional), A39 | **Built** (S2-05): per-action step-up, several keys per user, revocation, recovery; simulated-authenticator tests. Physical-key verification before S6-02. Details in 5.3 |
 | Hash-chained audit | FR-31 | **Built** (S2-06): `audit_chain` trigger on every insert, verifier `python -m tradeapi.audit.verify`; tamper, backfill and concurrency tests in `db/tests/test_audit_chain.py`. Limit: a superuser rewriting the whole chain and the head is not detected until head anchoring (S7-04) |
 | 24-hour delay on risk increases | FR-32 | Planned S3-09 |
 | IP-locked keys | NFR-04 | Planned S6-02 |
@@ -92,6 +92,24 @@ Permission matrix for the session's own account, generated from `tradeapi.rbac.m
 | Deny by default | `check_declarations` at app creation and in the lifespan | `api/tests/rbac/test_startup_check.py` |
 | Matrix | Every route x six principals x own/other account over HTTP against the real database, plus the pure decision against the hand-written matrix | `api/tests/rbac/test_matrix.py`, `api/tests/rbac/test_roles.py` |
 | No direct reads of `users` | Migration 0004 revokes `SELECT ON users FROM api_app`; `auth_user_by_email` (login only) and `auth_user_by_id` (signed-in user only, never `password_hash`) are SECURITY DEFINER with a fixed `search_path`, executable by `api_app` only | `db/tests/test_users_lookup.py` |
+
+### 5.3 Hardware-key step-up (S2-05, A39)
+
+There is no Owner session: every protected action carries its own WebAuthn assertion and a typed confirmation phrase (`tradeapi.owner`).
+
+| Control | How | Evidence |
+|---|---|---|
+| Challenge binding | A challenge row binds user, session (token hash), account (NULL for per-user actions), purpose, action and `sha256` of the canonical payload, computed by the server at challenge time and again from the real request body | `test_another_actions_challenge_cannot_authorise_this_one`, `test_another_payload_cannot_use_this_challenge`, `test_a_challenge_from_another_session_is_refused`, `test_a_challenge_for_another_user_is_refused`, `test_a_challenge_for_another_account_is_refused` |
+| Single use and expiry | 32 random bytes, at most 120 s (CHECK), consumed by one atomic UPDATE that also checks every binding; at most 10 open per user | `test_a_valid_step_up_authorises_the_action_once`, `test_an_expired_challenge_is_refused`, `db/tests/test_webauthn.py::test_two_concurrent_consumers_exactly_one_wins` |
+| Verification | py_webauthn 3.0.1: origin (from settings only), RP ID hash, UP and **UV required**, signature; ES256 and EdDSA only; the sign count is checked after the signature, so only a genuine assertion is recorded as a regression (audited, key kept for review) | `test_assertion_checks_are_enforced` (8 cases), `test_a_lower_sign_count_is_refused_and_audited_but_the_key_stays` |
+| Typed confirmation | Compared exactly before the challenge is touched; a wrong phrase changes nothing | `test_a_wrong_confirmation_changes_nothing` |
+| Registration | First key: a fresh, replay-protected TOTP code. Each further key: a fresh TOTP code **and** a step-up with an existing key, bound to the new label; at most 10 active keys; label unique among active keys | `api/tests/owner/test_registration.py` |
+| Revocation and recovery | Step-up bound to the key ID; the last active key cannot be revoked through the API (409); `bootstrap_owner webauthn-reset` revokes all keys with the owner connection (RUNBOOK 6.3) | `api/tests/owner/test_revoke_and_recovery.py` |
+| Storage | Credential ID, COSE public key, sign count, label, AAGUID, transports, backup flags, timestamps. Never a private key, raw `clientDataJSON` or attestation object. RLS on `app.user_id`; `api_app` cannot change a public key, an ID or an owner, and cannot delete | `test_only_the_public_key_and_metadata_are_stored`, `db/tests/test_webauthn.py` |
+| Logs and audit | `auth.stepup.ok` / `auth.stepup.failed` (reason code), registration, revocation, recovery and sign-count events, with the action, payload hash and a 12-character hash prefix of the credential ID; never the full ID, a challenge or an assertion | `test_registration_is_audited_without_the_credential_id`, `test_no_assertion_or_challenge_reaches_the_log` |
+| Fail closed | Unconfigured relying party: 503; audit or database error: 500 and the whole step-up rolls back; production refuses an `http` origin, `localhost` RP ID or a foreign origin at start | `test_an_audit_failure_fails_the_step_up_closed`, `test_invalid_relying_party_settings_stop_the_api` |
+
+Limits and residual risks: attestation `none` gives no proof of the authenticator model (the AAGUID is kept for review); the tests use a software authenticator with genuine signatures, so the physical-key check before production stays required (A39 item 6, S6-02); a user who loses every key needs the owner's database access to recover; the real Owner actions arrive with Phases 3, 4, 6 and 8 and each must call `step_up`.
 
 ## 6. Repository settings (verified 3 Dec 2026 via the API)
 - Ruleset "Protect main" (28615675): active, no bypass; deletion, non-fast-forward, linear history, pull request and required status checks.

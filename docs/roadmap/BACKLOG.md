@@ -8,11 +8,11 @@ Last updated: 7 Dec 2026 (S2-04 and S2-06 DONE, PRs #137 and #138; S2-05 REFINED
 
 | | |
 |---|---|
-| **READY** | None. S2-04 (#38) and S2-06 (#40) are DONE (PRs #137 and #138, 7 Dec 2026). Next: S2-05 (#39) once Claude Web marks it READY |
+| **READY** | S2-05 (#39), marked READY by Claude Web on 7 Dec 2026 (A38; reported by the owner); in progress on `feat/39-owner-step-up` |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
 | **Batch to follow (A38, owner, 7 Dec 2026)** | S2-05 (#39) is **REFINED**, not READY: the owner settled its inputs on 7 Dec 2026, 15:15 UTC (`py_webauthn` approved; physical keys not a blocker, verified before production deployment; several keys per user; simulated authenticators in tests). Split: S2-05 is the API and database (migration `0006`); the `web/` screens and the Playwright test are S2-05b, after S2-09. Claude Web marks it READY |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
-| **IN REVIEW** | None. S2-04 (#38) merged as PR #137 (`43675f8`) and S2-06 (#40) as PR #138 (`813c498`) on 7 Dec 2026, on the owner's "merge #137 and merge #138" |
+| **IN REVIEW** | S2-05 (#39): draft PR on `feat/39-owner-step-up`; critical (auth and crypto, migration with RLS and grants, new dependency), waits for the owner's "merge N" |
 | Next, in order | S2-04 (RBAC), S2-06 (READY batch); S2-05 after the owner's input; S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Re-run the S2-03 owner bootstrap (local database was reset on 7 Dec); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
 | Not authorised | CO-8 (M19 order probe, O18); every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, cloud spend; risk-limit or scope changes. Phases 3 to 9 development is authorised (A37, 7 Dec 2026); `status:not-authorised` comes off their issues after the A37 PR merges |
@@ -64,7 +64,7 @@ Last updated: 7 Dec 2026 (S2-04 and S2-06 DONE, PRs #137 and #138; S2-05 REFINED
 | [S2-03](issues/phase-02/S2-03-password-totp-login.md) #37 ✅ DONE (PR #120, `f6b8ec2`) | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02 (DONE); argon2-cffi, pyotp and cryptography approved by the merge of the READY PR | FR-01, NFR-03 |
 | [#122](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/122) ⚠ S3-01-F1 | Close a trade whose approved stop is missing (fail closed; blocks S4-09). **DONE** (PR #133, `00b1028`, 7 Dec 2026) | high | S3-01 (DONE); authorised by A35 (6 Dec 2026); READY set by Claude Web | ADR-003, ADR-009 |
 | [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests; `users` lookup functions (migration 0004). **DONE** (PR #137, `43675f8`, 7 Dec 2026) | critical | S2-03 | FR-02 |
-| [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn): API, database (migration 0006), several keys per user, revocation, simulated-authenticator tests. **REFINED** (7 Dec) | critical | S2-04 (DONE), S2-06 (DONE); `webauthn` approved by the owner (7 Dec 2026) | FR-01 (Provisional hardware-key step-up), NFR-03 |
+| [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn): API, database (migration 0006), several keys per user, revocation, simulated-authenticator tests. **IN REVIEW** (7 Dec; READY by Claude Web, A38) | critical | S2-04 (DONE), S2-06 (DONE); `webauthn` approved by the owner (7 Dec 2026) | FR-01 (Provisional hardware-key step-up), NFR-03 |
 | [S2-05b](issues/phase-02/S2-05b-step-up-web-ui.md) ⚠ | Hardware-key screens and virtual-authenticator E2E test (split from S2-05) | high | S2-05, S2-09, S2-11 | FR-01, NFR-08 |
 | [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier (migration 0005 planned). **DONE** (PR #138, `813c498`, 7 Dec 2026) | critical | S2-02, S2-03 | FR-31 (Provisional: grants plus hash-chaining) |
 | [S2-07](issues/phase-02/S2-07-live-price-relay.md) #41 | Public live-price relay through Redis | high | S2-01; S1-09 recorder patterns | FR-05 (live prices by WebSocket) |
