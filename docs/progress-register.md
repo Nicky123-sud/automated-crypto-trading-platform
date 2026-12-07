@@ -815,6 +815,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow and a test-time package install).
 - **Next recommended task:** S4-01 (#59).
 
+## 2026-12-07 TD-02 (#113): log redaction for name=value secrets and signature
+- **Objective:** Close the redaction gap found in the S2-01 review: secrets written as `name=value` in free text, and no rule for `signature`.
+- **Implementation completed:** `tradeapi.logging`: the sensitive pattern adds `signature`, `credential`, `assertion`, `clientDataJSON` and `attestationObject` (the last three as defence in depth for S2-05, which does not log them); `scrub_text` also masks the value of any `name=value` / `name: value` pair whose name matches, in URLs, form bodies, JSON-ish text, messages and tracebacks (over-redaction accepted, never under-redaction; an already masked value is left alone); if redaction itself fails, the line is replaced by a fixed `log_redaction_error`. The processor stays after exception formatting.
+- **Files changed:** `api/src/tradeapi/logging.py`, `api/tests/test_api_logging.py`, this register.
+- **Tests executed (local, VERIFIED):** `pytest api/tests/test_api_logging.py`: 49 passed; the same new tests run against `main`'s `logging.py`: 17 failed (every evidence row, the new names, the property test, the query-string test and the redaction-failure test), so each closes a real gap. Found on `main` by the new query-string test: a request with `?apiKey=...&signature=...` leaked both values into the log. `ruff`, `ruff format`, `mypy`: clean.
+- **Results:** every evidence row of the ticket is masked; existing logging tests unchanged and passing.
+- **Security findings:** the query-string leak above, closed here.
+- **Known limitations:** words such as `keys` in free text are over-redacted (accepted by the ticket).
+- **Outstanding dependencies:** none; non-critical (logging only): self-merge when CI is green and the branch is current (owner's instruction, 7 Dec 2026).
+- **Next recommended task:** S2-08 (#42), stacked on S2-07 (#153).
+
 ## 2026-12-07 TD-06 (#139): audit rows last; `lock_timeout` on the audit chain head
 - **Objective:** Stop one slow transaction from blocking every audit writer through the chain-head lock (S2-06 review).
 - **Implementation completed:** `tradeapi.auth.audit.record` runs `SET LOCAL lock_timeout = '2s'` before the insert; SQLSTATE 55P03 becomes `ApiError` 503 `audit_busy` with `Retry-After: 1` (new optional fixed headers on `ApiError`), logged as `audit_lock_timeout`, and the transaction rolls back. Every audit-writing path now writes its audit rows last: `_totp_failed` checks the lockout and revokes the pending session before auditing; `/login`'s failure path checks the lockout before its audits; `/account` reads the database clock before its audit; `/logout` revokes both tokens, then audits; WebAuthn `register/verify` re-reads the new key before its audit. The other paths (login success, TOTP success, context switch, step-up, revocation, owner bootstrap) already ended with the audit. CODING_STANDARDS rule added; DATABASE_ARCHITECTURE note.
