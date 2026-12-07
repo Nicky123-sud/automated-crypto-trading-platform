@@ -15,9 +15,13 @@ dependencies = [
     "redis>=8.2.0",
     "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",
+    "tradecore",
     "uvicorn>=0.55.0",
     "webauthn==3.0.1",
 ]
+
+[tool.uv.sources]
+tradecore = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

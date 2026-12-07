@@ -1275,6 +1275,7 @@ dependencies = [
     { name = "redis" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "structlog" },
+    { name = "tradecore" },
     { name = "uvicorn" },
     { name = "webauthn" },
 ]
@@ -1292,6 +1293,7 @@ requires-dist = [
     { name = "redis", specifier = ">=8.2.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
     { name = "structlog", specifier = ">=26.1.0" },
+    { name = "tradecore", editable = "libs/tradecore" },
     { name = "uvicorn", specifier = ">=0.55.0" },
     { name = "webauthn", specifier = "==3.0.1" },
 ]

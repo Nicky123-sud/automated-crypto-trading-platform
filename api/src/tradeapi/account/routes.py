@@ -83,13 +83,25 @@ def _halt(row: Any) -> HaltRow:
 @router.get("/halt", response_model=HaltOut, dependencies=ACCOUNT)
 async def halt(request: Request) -> HaltOut:
     authz = _authz(request)
-    query = "SELECT halted, level, reason, set_at FROM halt_state WHERE account_id {} LIMIT 1"
     async with account_tx(engine_of(request), authz) as conn:
         account = (
-            await conn.execute(text(query.format("= :a")), {"a": authz.active_account_id})
+            await conn.execute(
+                text(
+                    "SELECT halted, level, reason, set_at FROM halt_state"
+                    " WHERE account_id = :a LIMIT 1"
+                ),
+                {"a": authz.active_account_id},
+            )
         ).first()
     async with platform_read_tx(engine_of(request)) as conn:
-        platform = (await conn.execute(text(query.format("IS NULL")))).first()
+        platform = (
+            await conn.execute(
+                text(
+                    "SELECT halted, level, reason, set_at FROM halt_state"
+                    " WHERE account_id IS NULL LIMIT 1"
+                )
+            )
+        ).first()
     return HaltOut(as_of=_now(), account=_halt(account), platform=_halt(platform))
 
 
