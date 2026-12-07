@@ -7,7 +7,7 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
-| Working mode | A38 READY batch (owner, 7 Dec): #122, S2-04, S2-05, S2-06, in that order. Critical PRs wait for the owner's "merge N"; work continues meanwhile |
+| Working mode | #122 READY (Claude Web, 7 Dec), in progress. A38 (pending the owner's merge): S2-04, S2-05, S2-06 follow once Claude Web marks them READY after that merge. Critical PRs wait for the owner's "merge N"; work continues meanwhile |
 | Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
 | Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120") |
@@ -19,9 +19,9 @@
 |---|---|---|---|
 | API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
 | Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
-| RBAC, deny by default (S2-04) | Blocked: ticket is a SPEC, not refined (A38 batch) | None | None |
-| Owner step-up, WebAuthn (S2-05) | Blocked: ticket is a SPEC, not refined (A38 batch) | None | None |
-| Hash-chained audit log (S2-06) | Blocked: ticket is a SPEC, not refined (A38 batch) | None | None |
+| RBAC, deny by default (S2-04) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
+| Owner step-up, WebAuthn (S2-05) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
+| Hash-chained audit log (S2-06) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
 | Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
 | Risk engine (S4-01 to S4-07) | Not started | None | None |

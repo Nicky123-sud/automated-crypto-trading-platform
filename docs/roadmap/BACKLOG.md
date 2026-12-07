@@ -8,9 +8,9 @@ Last updated: 7 Dec 2026 (A38 READY batch named by the owner; #122 in progress).
 
 | | |
 |---|---|
-| **READY** | None in the Phase 2 track. #122 (stop-loss fail-safe, A35) is next, then S2-04; Claude Web marks READY |
+| **READY** | #122 (stop-loss fail-closed, A35), marked READY by Claude Web on 7 Dec 2026 (reported by the owner); in progress on `fix/122-stop-missing-exit`, critical, so the owner merges |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
-| **READY batch (A38, owner, 7 Dec 2026)** | In order: #122 (stop-loss fail-closed; in progress), S2-04 (#38), S2-05 (#39), S2-06 (#40). S2-04, S2-05 and S2-06 are still 16-field SPECs without the section-6 "Ticket control" items, so each stops at the ticket stage until Claude Web refines it |
+| **Batch to follow (A38, owner, 7 Dec 2026)** | After #122: S2-04 (#38), S2-05 (#39), S2-06 (#40). Not READY yet: Claude Web marks them READY once the A38 PR is merged; until then Claude Code does not start them. They are still 16-field SPECs without the section-6 "Ticket control" items, so Claude Web refines them first |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
 | **IN REVIEW** | None |
 | Next, in order | #122 (stop-loss fail-safe, A35) before any entry or order path; then S2-04 (RBAC), S2-05, S2-06, S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
