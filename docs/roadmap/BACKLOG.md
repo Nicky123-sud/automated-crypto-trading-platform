@@ -62,9 +62,9 @@ Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121
 | [S2-02](issues/phase-02/S2-02-auth-schema.md) #36 ✅ DONE (PR #116, `84010b4`) | Auth schema migration and `api_app` role | critical | S2-01 | FR-01, FR-02, NFR-03 |
 | [S2-03](issues/phase-02/S2-03-password-totp-login.md) #37 ✅ DONE (PR #120, `f6b8ec2`) | Password and TOTP login, lockout, rate limits, sessions | critical | S2-02 (DONE); argon2-cffi, pyotp and cryptography approved by the merge of the READY PR | FR-01, NFR-03 |
 | [#122](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/122) ⚠ S3-01-F1 | Close a trade whose approved stop is missing (fail closed; blocks S4-09) | high | S3-01 (DONE); authorised by A35 (6 Dec 2026); READY set by Claude Web | ADR-003, ADR-009 |
-| [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests | critical | S2-03 | FR-02 |
+| [S2-04](issues/phase-02/S2-04-rbac.md) ⚠ #38 | RBAC with deny-by-default and permission-matrix tests; `users` lookup functions (migration 0004). REFINED 7 Dec, not READY | critical | S2-03 | FR-02 |
 | [S2-05](issues/phase-02/S2-05-owner-step-up.md) ⚠ #39 | Owner step-up with a hardware key (WebAuthn) | high | S2-04; py_webauthn approved in the tooling inventory | FR-01 (Provisional hardware-key step-up), NFR-03 |
-| [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier | critical | S2-02 | FR-31 (Provisional: grants plus hash-chaining) |
+| [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier (migration 0005 planned). REFINED 7 Dec, not READY | critical | S2-02, S2-03 | FR-31 (Provisional: grants plus hash-chaining) |
 | [S2-07](issues/phase-02/S2-07-live-price-relay.md) #41 | Public live-price relay through Redis | high | S2-01; S1-09 recorder patterns | FR-05 (live prices by WebSocket) |
 | [S2-08](issues/phase-02/S2-08-read-endpoints.md) #42 | Read-only market, portfolio and halt endpoints | high | S2-04, S2-07 | FR-07, FR-08 (data), FR-09 (read only) |
 | [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
@@ -92,6 +92,8 @@ Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121
 | [S3-10](issues/phase-03/S3-10-private-results-storage.md) #56 | Private storage for results and parameters | high | Owner decision on the storage location | CLAUDE.md public-repository rule |
 | [S3-11](issues/phase-03/S3-11-backtest-ui-gate-report.md) #57 | Backtest pages and G1/G2 gate report | medium | S3-04, S3-05, S3-10 | FR-16 (reports in the UI), FR-17 |
 | [TD-01](issues/phase-03/TD-01-downloader-cli-tests.md) #58 | Unit tests for the candle downloader CLI and store | medium | Owner approval of Phase 3 | FR-06, NFR-10 |
+| [TD-04](issues/phase-03/TD-04-strategy-exit-overrides.md) ⚠ #134 | Guard the exit path: forbid `confirm_trade_exit`, `custom_exit_price` and `order_types` overrides | high | #122; before S3-06 and S3-08 | ADR-009 |
+| [TD-05](issues/phase-03/TD-05-strategy-base-ci-coverage.md) ⚠ #135 | Measure and gate `engine/strategy/base.py` coverage in CI | medium | #122 | TESTING_STRATEGY |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
 

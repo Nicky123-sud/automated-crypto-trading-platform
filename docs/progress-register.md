@@ -18,6 +18,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-07 S2-04 and S2-06 refined; follow-ups TD-04 (#134) and TD-05 (#135) filed (Claude Web)
+- **Objective:** Bring S2-04 (#38) and S2-06 (#40) to the full ticket standard (EXECUTION_PROTOCOL section 6) so Claude Web can mark them READY after the A38 PR (#132) merges, and record the two follow-ups from the independent review of PR #133 (#122).
+- **Implementation completed:** Ticket control sections added to both ticket files (branch, owner approvals, files as hypotheses, facts from the code, decisions, contracts, failure modes, increments, compatibility, test commands, evidence, rollback). S2-04: six principals x own/other account replace the four-role list; the `users` lookup review note is in scope as migration `0004_users_lookup` (revoke `SELECT ON users FROM api_app`; `auth_user_by_email`, `auth_user_by_id` SECURITY DEFINER). S2-06: migration renumbered from the taken 0003 to `0005_audit_hash_chain` (planned; next free at implementation), chain sequence and head table, backfill of existing rows plus a genesis row, FK and session-match rule for `actor_user_id` (review note on #40). New ticket files TD-04 (exit-path overrides, before the first concrete strategy) and TD-05 (CI coverage for `base.py`). S2-05 untouched.
+- **Files changed:** `docs/roadmap/issues/phase-02/S2-04-rbac.md`, `docs/roadmap/issues/phase-02/S2-06-audit-hash-chain.md`, `docs/roadmap/issues/phase-03/TD-04-strategy-exit-overrides.md`, `docs/roadmap/issues/phase-03/TD-05-strategy-base-ci-coverage.md`, `docs/roadmap/BACKLOG.md`, this register.
+- **Tests executed:** documentation only; `python .github/scripts/governance_check.py` (see the PR). Facts in the tickets VERIFIED against `main` at `64f48d5` and the Freqtrade 2026.11 wheel source.
+- **Results:** both tickets REFINED, not READY. Issue bodies #38 and #40 synced; #134 and #135 created (no duplicates found by search).
+- **Security findings:** none new; TD-04 records a MEDIUM pre-existing exit-path gap (not exploitable while no concrete strategy exists).
+- **Known limitations:** S2-05 (#39) still needs owner input (py_webauthn approval, hardware keys, split because `web/` does not exist). Migration numbers may shift if tickets merge in another order.
+- **Outstanding dependencies:** the A38 PR (#132) merge, then Claude Web marks READY.
+- **Next recommended task:** S2-04 once READY.
+
 ## 2026-12-07 S2-03 close-out and review follow-ups (#37, #115; TD-03 #127; notes on #38 and #40)
 - **Objective:** Close S2-03 with evidence and record the review follow-ups as tickets or issue notes.
 - **Implementation completed:**
