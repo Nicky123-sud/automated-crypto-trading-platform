@@ -35,12 +35,14 @@ The API alone cannot be used by people. Owner actions in later phases (clear a h
 S2-05, S2-09, S2-11 (Playwright pinned).
 
 ## Security considerations
+- No fabricated or demonstration values presented as live account data (owner rule, 7 Dec 2026; see Acceptance criteria).
 Phishing resistance comes from the origin binding in WebAuthn; the page must be served from the configured origin. No security check is weakened for the test (the virtual authenticator performs real signatures).
 
 ## Testing requirements
 Vitest for the components; Playwright: register a primary and a backup key, step-up succeeds, wrong phrase refused, revoked key refused, last key cannot be revoked.
 
 ## Acceptance criteria
+- **Owner rule (7 Dec 2026, 15:22 UTC): real data only.** Every metric, balance, price and status shown comes from an actual backend interface. No fabricated or demonstration value is ever shown as live account data. Where no data exists the screen shows an explicit empty or "no data" state; sample data, only where unavoidable, is visibly labelled as sample and never styled or worded as live. Every value carries its source label (live, testnet, simulated/dry-run, unavailable). A test proves that with the backend returning nothing, no number appears.
 - The Playwright flow passes in CI with the virtual authenticator.
 - The dialog always shows the exact action and phrase that the API binds.
 

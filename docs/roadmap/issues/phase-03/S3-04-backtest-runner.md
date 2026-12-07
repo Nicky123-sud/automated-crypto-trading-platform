@@ -7,7 +7,7 @@
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
 | GitHub | #50 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
-| Depends on | S3-02, S3-03, S3-10 |
+| Depends on | S3-02, S3-03, S3-10; refuses S3-02's `NoCost` placeholder in any report |
 | Requirements | FR-16, A5 (blueprint metrics) |
 
 ## Objective
