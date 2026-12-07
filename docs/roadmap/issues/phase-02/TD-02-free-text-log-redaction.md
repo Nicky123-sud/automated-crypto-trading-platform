@@ -4,11 +4,46 @@
 |---|---|
 | ID | TD-02 |
 | Phase | 2: Backend and owner dashboard (technical debt from the S2-01 review) |
-| State | SPEC: Phase 2 is approved (A26). Must be DONE before S2-14 |
+| State | REFINED (7 Dec 2026). Must be DONE before S2-14. Not READY until Claude Web marks it READY |
 | GitHub | #113 (published 4 Dec 2026) |
 | Labels | `priority:high`, `type:security`, `area:backend` |
 | Depends on | S2-01 (merged) |
 | Requirements | NFR-03 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 7 Dec 2026 against `main` at `813c498`. Not READY until Claude Web marks it READY.
+
+| Item | Value |
+|---|---|
+| Branch | `fix/113-free-text-redaction` |
+| Owner approvals | None before starting. Before merging: non-critical under A34 (logging only; no auth, key, risk or workflow change); a detailed security review; self-merge allowed under A38 when CI is green and Claude Web recommends it |
+| Migration | None |
+| Files (hypotheses) | `api/src/tradeapi/logging.py` (`scrub_text`, the sensitive-name pattern), `api/tests/test_api_logging.py`; if the engine has its own redaction, the same rule is applied there (check `engine/` for a logging helper in increment 1) |
+| Scope note | Also mask `credential`, `assertion`, `clientDataJSON` and `attestationObject` names, which S2-05 will handle (defence in depth; S2-05 does not log them) |
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| A secret in free text matching `name=value` or `name: value` | Value replaced by `[REDACTED]` |
+| Ambiguous text | Over-redact; never under-redact |
+| Redaction raises | The log line is dropped and a fixed message `log_redaction_error` is written; the request is not affected |
+
+### Implementation increments
+1. Evidence-table tests (each must fail on `main` first), then the pattern change.
+2. Hypothesis property test and the uvicorn query-string regression test.
+
+### Test commands
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest -q api/tests/test_api_logging.py && uv run pytest -q
+```
+
+### Evidence artefacts
+CI run link; the test names that failed before the change and pass after.
+
+### Rollback
+Revert the PR.
 
 ## Objective
 Close a redaction gap found in the review of PR #112. `tradeapi.logging` masks sensitive keys in structured fields, Bearer and Basic credentials, and URL passwords. It does **not** mask secrets that appear as `name=value` inside free text, and it has no rule for `signature`.

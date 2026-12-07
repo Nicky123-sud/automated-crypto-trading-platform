@@ -60,6 +60,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-07 Next batch refined: S2-07, TD-02, TD-06, TD-04, S3-02; owner's real-data rule in dashboard tickets (Claude Web)
+- **Objective:** Bring the next A38 batch candidates to the full ticket standard, and carry the owner's rule of 7 Dec 2026, 15:22 UTC (dashboard metrics come from actual backend interfaces; no fabricated or demo values shown as live account data) into every dashboard ticket.
+- **Implementation completed:** Ticket control sections for S2-07 (#41), TD-02 (#113), TD-04 (#134), S3-02 (#48); new ticket file TD-06 (#139). S2-07 corrected to serve BNB/USDT (A30, ADR-013; the spec still said BTC and ETH only). S3-04 prerequisite: refuse S3-02's `NoCost` placeholder. Real-data rule added to the acceptance criteria and security text of S2-05b, S2-08, S2-09, S2-10, S2-11, S2-13 and S3-11.
+- **Files changed:** the ticket files above, `docs/roadmap/BACKLOG.md`, this register.
+- **Tests executed:** documentation only; `python .github/scripts/governance_check.py`.
+- **Results:** five tickets REFINED; none marked READY (Claude Web does that).
+- **Security findings:** none new. Noted: Binance spot `@bookTicker` has no event time, so S2-07 staleness uses the miniTicker time (to verify against a fixture).
+- **Known limitations:** the owner's real-data rule and the S2-05 decision (A39) still need decision-register rows (governance; proposed for the S2-05 implementation PR, which the owner merges). S4-01 (ADR-011) not refined here.
+- **Outstanding dependencies:** Claude Web marks READY.
+- **Next recommended task:** S2-05 (#39), then the batch in the order in BACKLOG.
+
 ## 2026-12-07 S2-05 refined after the owner's decision; S2-05b split out (Claude Web)
 - **Objective:** Bring S2-05 (#39) to the full ticket standard after the owner's decision of 7 Dec 2026, 15:15 UTC (`py_webauthn` approved; two physical keys not a blocker; several keys per user; simulated credentials in tests; physical-key verification before production deployment; no private key material on the server).
 - **Implementation completed:** Ticket control section in the S2-05 file (owner decision, split, migration `0006_webauthn_stepup`, dependency, decisions, contracts, failure modes, increments, tests, commands, evidence, physical-key item, rollback). New S2-05b SPEC for the `web/` screens and the Playwright virtual-authenticator test. `webauthn` 3.0.1 recorded as approved in the tooling inventory. Physical-key verification added to the S6-02 prerequisites. S2-04 and S2-06 marked DONE (PRs #137, #138).

@@ -40,6 +40,7 @@ The dashboard's honesty depends on the API declaring where every number comes fr
 S2-04, S2-07.
 
 ## Security considerations
+- No fabricated or demonstration values presented as live account data (owner rule, 7 Dec 2026; see Acceptance criteria).
 Viewer may read everything here. Input validation on symbols, timeframes and ranges. The Freqtrade API credentials come from the environment.
 
 ## Testing requirements
@@ -49,6 +50,7 @@ Viewer may read everything here. Input validation on symbols, timeframes and ran
 - Matrix tests (S2-04) extended to the new routes.
 
 ## Acceptance criteria
+- **Owner rule (7 Dec 2026, 15:22 UTC): real data only.** Every metric, balance, price and status shown comes from an actual backend interface. No fabricated or demonstration value is ever shown as live account data. Where no data exists the screen shows an explicit empty or "no data" state; sample data, only where unavoidable, is visibly labelled as sample and never styled or worded as live. Every value carries its source label (live, testnet, simulated/dry-run, unavailable). A test proves that with the backend returning nothing, no number appears.
 - Each response has `source` (`live`, `testnet`, `simulated` or `unavailable`) and `as_of`. When a value cannot be obtained, the response says `unavailable`; it never substitutes zero or a cached value without saying so.
 - Invalid symbols return 422.
 - A stale `openapi.json` fails CI.

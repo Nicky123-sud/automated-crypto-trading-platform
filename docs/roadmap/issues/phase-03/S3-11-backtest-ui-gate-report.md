@@ -34,12 +34,14 @@ The owner decides which strategies proceed. The evidence must be readable withou
 S3-04, S3-05, S3-10.
 
 ## Security considerations
+- No fabricated or demonstration values presented as live account data (owner rule, 7 Dec 2026; see Acceptance criteria).
 Role checks: parameters are visible to Admin and Owner only.
 
 ## Testing requirements
 API contract and matrix tests; Playwright on a fixture report.
 
 ## Acceptance criteria
+- **Owner rule (7 Dec 2026, 15:22 UTC): real data only.** Every metric, balance, price and status shown comes from an actual backend interface. No fabricated or demonstration value is ever shown as live account data. Where no data exists the screen shows an explicit empty or "no data" state; sample data, only where unavoidable, is visibly labelled as sample and never styled or worded as live. Every value carries its source label (live, testnet, simulated/dry-run, unavailable). A test proves that with the backend returning nothing, no number appears.
 - Each candidate's verdict is visible in the UI and in the gate report.
 - Win rate is never displayed alone.
 

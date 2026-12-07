@@ -38,12 +38,14 @@ A typed client prevents drift between API and UI. Secure defaults prevent XSS an
 S2-08.
 
 ## Security considerations
+- No fabricated or demonstration values presented as live account data (owner rule, 7 Dec 2026; see Acceptance criteria).
 XSS, CSRF token handling, cookie scope, dependency supply chain (`pnpm audit` in S2-11).
 
 ## Testing requirements
 Vitest for the client wrapper and money formatting (no float paths); ESLint with no warnings; type-check.
 
 ## Acceptance criteria
+- **Owner rule (7 Dec 2026, 15:22 UTC): real data only.** Every metric, balance, price and status shown comes from an actual backend interface. No fabricated or demonstration value is ever shown as live account data. Where no data exists the screen shows an explicit empty or "no data" state; sample data, only where unavoidable, is visibly labelled as sample and never styled or worded as live. Every value carries its source label (live, testnet, simulated/dry-run, unavailable). A test proves that with the backend returning nothing, no number appears.
 - The login flow works against the local API.
 - Response headers are verified by a test.
 - `pnpm install --frozen-lockfile` works from a clean clone.
