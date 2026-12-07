@@ -7,7 +7,7 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
-| Working mode | A38 in force once this PR merges: Claude Web marks a READY batch in dependency order; critical PRs wait for the owner's "merge N" while work continues. #122 DONE (PR #133, `00b1028`, 7 Dec). Next in the batch: S2-04, S2-05, S2-06, each READY only when Claude Web marks it |
+| Working mode | A38 in force (PR #132, `15a9818`, 7 Dec): Claude Web marks a READY batch in dependency order; critical PRs wait for the owner's "merge N" while work continues. #122 DONE (PR #133, `00b1028`). READY batch: S2-04 (#38), then S2-06 (#40). S2-05 (#39) waits for the owner's input |
 | Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
 | Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120"). #122 S3-01-F1 stop-missing exit (PR #133, `00b1028`, 7 Dec, owner's "merge #133") |
@@ -19,9 +19,9 @@
 |---|---|---|---|
 | API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
 | Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
-| RBAC, deny by default (S2-04) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
-| Owner step-up, WebAuthn (S2-05) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
-| Hash-chained audit log (S2-06) | Not READY: waits for the A38 merge, then Claude Web's refinement and READY | None | None |
+| RBAC, deny by default (S2-04) | READY (A38 batch, 7 Dec); refined in PR #136 | None | None |
+| Owner step-up, WebAuthn (S2-05) | Not READY: needs the owner's approval of `py_webauthn`, two FIDO2 keys, and a split (no `web/` yet) | None | None |
+| Hash-chained audit log (S2-06) | READY (A38 batch, 7 Dec), after S2-04; refined in PR #136 | None | None |
 | Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
 | Risk engine (S4-01 to S4-07) | Not started | None | None |
@@ -54,11 +54,22 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
-| Awaiting the owner's merge | None after this PR (#132, A38); #122 merged as `00b1028` |
-| Awaiting Claude Web | Refinement of S2-04, S2-05 and S2-06 to the full standard (EXECUTION_PROTOCOL section 6) |
+| Awaiting the owner's merge | None (#132 merged as `15a9818`, #133 as `00b1028`) |
+| Awaiting the owner | S2-05 inputs: `py_webauthn` approval, hardware keys, agreement to split UI and E2E out until S2-09/S2-11 |
 | Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-07 S2-04 and S2-06 refined; follow-ups TD-04 (#134) and TD-05 (#135) filed (Claude Web)
+- **Objective:** Bring S2-04 (#38) and S2-06 (#40) to the full ticket standard (EXECUTION_PROTOCOL section 6) so Claude Web can mark them READY after the A38 PR (#132) merges, and record the two follow-ups from the independent review of PR #133 (#122).
+- **Implementation completed:** Ticket control sections added to both ticket files (branch, owner approvals, files as hypotheses, facts from the code, decisions, contracts, failure modes, increments, compatibility, test commands, evidence, rollback). S2-04: six principals x own/other account replace the four-role list; the `users` lookup review note is in scope as migration `0004_users_lookup` (revoke `SELECT ON users FROM api_app`; `auth_user_by_email`, `auth_user_by_id` SECURITY DEFINER). S2-06: migration renumbered from the taken 0003 to `0005_audit_hash_chain` (planned; next free at implementation), chain sequence and head table, backfill of existing rows plus a genesis row, FK and session-match rule for `actor_user_id` (review note on #40). New ticket files TD-04 (exit-path overrides, before the first concrete strategy) and TD-05 (CI coverage for `base.py`). S2-05 untouched.
+- **Files changed:** `docs/roadmap/issues/phase-02/S2-04-rbac.md`, `docs/roadmap/issues/phase-02/S2-06-audit-hash-chain.md`, `docs/roadmap/issues/phase-03/TD-04-strategy-exit-overrides.md`, `docs/roadmap/issues/phase-03/TD-05-strategy-base-ci-coverage.md`, `docs/roadmap/BACKLOG.md`, this register.
+- **Tests executed:** documentation only; `python .github/scripts/governance_check.py` (see the PR). Facts in the tickets VERIFIED against `main` at `64f48d5` and the Freqtrade 2026.11 wheel source.
+- **Results:** both tickets REFINED, then marked READY by Claude Web as an A38 batch after PR #132 merged (`15a9818`). Issue bodies #38 and #40 synced; #134 and #135 created (no duplicates found by search).
+- **Security findings:** none new; TD-04 records a MEDIUM pre-existing exit-path gap (not exploitable while no concrete strategy exists).
+- **Known limitations:** S2-05 (#39) still needs owner input (py_webauthn approval, hardware keys, split because `web/` does not exist). Migration numbers may shift if tickets merge in another order.
+- **Outstanding dependencies:** none for READY; each implementation PR is critical and needs the owner's merge.
+- **Next recommended task:** S2-04 once READY.
 
 ## 2026-12-07 A38 recorded: READY batches; tracker restructured (issue #131)
 - **Objective:** Record the owner's A38 and restructure this register's status into Overall, Backend, Frontend, Security and infrastructure, and Blockers (the owner's Step 3).
