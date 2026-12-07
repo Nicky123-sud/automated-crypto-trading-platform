@@ -1,6 +1,6 @@
 # Phase 5: Machine learning (Sprint 5), conditional
 
-Milestone: "Phase 5: Machine learning". Status: **Not authorised.** ML ships only if the filtered strategy beats the unfiltered one out of sample (FR-13, Provisional conditional Must). Dropping ML is an acceptable outcome.
+Milestone: "Phase 5: Machine learning". Status: **Development authorised (A37, 7 Dec 2026).** ML never bypasses or authorises risk approval. ML ships only if the filtered strategy beats the unfiltered one out of sample (FR-13, Provisional conditional Must). Dropping ML is an acceptable outcome.
 
 ## 1. Objective
 Find out whether a LightGBM signal filter improves a G2-passing strategy out of sample without leakage. If it does, integrate it as a filter that can only *remove* signals, with versioning, drift monitoring and rollback. Also deliver the regime detector the permission gate needs (FR-12).

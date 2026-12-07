@@ -2,7 +2,7 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY` per track** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track). Claude Code works only on that ticket.
 
-Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121; #122 authorised, A35; A34 merge authority). Update this file in the same PR as any state change.
+Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121; #122 authorised, A35; A34 merge authority; A37 Phases 3 to 9 development authorised). Update this file in the same PR as any state change.
 
 ## Now
 
@@ -14,7 +14,7 @@ Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121
 | **IN REVIEW** | None |
 | Next, in order | #122 (stop-loss fail-safe, A35) before any entry or order path; then S2-04 (RBAC), S2-05, S2-06, S2-07; TD-02 (#113) before S2-14. Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
 | Owner actions that unblock tickets | Re-run the S2-03 owner bootstrap (local database was reset on 7 Dec); run CO-3 on your machine; confirm the #29 alerts closed and CodeQL and secret scanning are on (CO-1) |
-| Not authorised | CO-8 (M19 order probe, O18); every ticket in Phases 3 to 9 except the A29 research tickets S3-01 to S3-06 and S3-08 (issues labelled `status:not-authorised`, A25) |
+| Not authorised | CO-8 (M19 order probe, O18); every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, cloud spend; risk-limit or scope changes. Phases 3 to 9 development is authorised (A37, 7 Dec 2026); `status:not-authorised` comes off their issues after the A37 PR merges |
 
 ## Phase 1: Foundation and financial core (authorised, A19)
 
@@ -51,7 +51,7 @@ Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121
 
 ## Phases 2 to 9
 
-**Phase 2 is approved (A26, 3 Dec 2026)** and is multi-user from the start (A27, [ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Its tickets are refined one at a time before each becomes READY. **A29 (5 Dec 2026):** the Phase 3 research tickets S3-01 to S3-06 and S3-08 are approved to run as a parallel track once O15 and O16 are decided; S3-07, S3-09, S3-10, S3-11 and TD-01 keep their own gates. Every other ticket in Phases 3 to 9 is **NOT AUTHORISED** until the owner approves its phase in writing. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
+**Phase 2 is approved (A26, 3 Dec 2026)** and is multi-user from the start (A27, [ADR-012](../adr/ADR-012-multi-user-non-custodial.md)). Its tickets are refined one at a time before each becomes READY. **A29 (5 Dec 2026):** the Phase 3 research tickets S3-01 to S3-06 and S3-08 are approved to run as a parallel track once O15 and O16 are decided; S3-07, S3-09, S3-10, S3-11 and TD-01 keep their own gates. **A37 (7 Dec 2026): development of Phases 3 to 9 is authorised.** Tickets still become READY one per track, set by Claude Web, and each keeps its own "Depends on" (owner decisions, ADR approvals, G3 for Phase 8). Live steps, real money, cloud spend and order-generating testnet runs each still need the owner's separate written approval, and no gate is passed without its formal assessment. Each one has a GitHub issue (A25); the issue's existence does not authorise work. Each is a 16-field specification (`SPEC`). Claude Web refines it to the full standard before it can be READY (protocol, section 6). The order within a phase is the order of the table unless "Depends on" says otherwise. High-risk tickets are marked ⚠: they get a detailed review, and those touching risk, execution, keys or auth also need the external review before real capital (A7, O7).
 
 
 ### Phase 2: Backend and owner dashboard
@@ -179,12 +179,12 @@ flowchart LR
   P2 --> S201[S2-01 API] --> S202[S2-02 auth schema] --> S203[S2-03 login] --> S204[S2-04 RBAC] --> S205[S2-05 step-up]
   S201 --> S206[S2-06 audit chain]
   S201 --> S207[S2-07 price relay] --> S208[S2-08 read endpoints] --> S209[S2-09 web] --> S210[S2-10 screens] --> S211[S2-11 CI web/E2E] --> S213[S2-13 invitations] --> TD02[TD-02 redaction] --> S214[S2-14 user keys] --> S212[S2-12 security review]
-  S212 --> P3[Phase 3 approval, O15, O16, O2]
+  S212 --> P3[Phase 3: A29, A37; O2]
   P3 --> TD01[TD-01] --> S301[S3-01 strategy base] --> S302[S3-02 fills] --> S303[S3-03 costs] --> S304[S3-04 runner] --> S305[S3-05 walk-forward] --> G12{G1, G2}
-  G12 --> P4[Phase 4 approval, ADRs, O1, O4, O10, O12]
+  G12 --> P4[Phase 4: A37; ADRs, O1, O4, O10, O12]
   P4 --> S401[S4-01 ADR-011] --> S402[S4-02 risk service] --> S403[S4-03 equity, floor] --> S404[S4-04 pre-trade] --> S405[S4-05 daily loss] --> S409[S4-09 fail-closed client]
   S409 --> S410[S4-10 order lifecycle] --> S411[S4-11 stops] --> S412[S4-12 reconciler] --> S415[S4-15 kill-switch drill]
-  S415 --> P6[Phase 6 approval, P12 spend] --> S606[S6-06..08 watchdog] --> S609[S6-09 paper run]
+  S415 --> P6[Phase 6: A37; P12 spend] --> S606[S6-06..08 watchdog] --> S609[S6-09 paper run]
   S609 --> S7[Phase 7: 4+ weeks paper, review, pen test] --> G3{G3: owner signs}
   G3 --> P8[Phase 8: separate decision]
 ```
