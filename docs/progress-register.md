@@ -782,3 +782,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED to unblock S2-08, S2-09 and S3-03: mark S2-07 (#41) and S3-02 (#48) READY (both REFINED in PR #144), or change the order.
 - **Next recommended task:** TD-08 (#141), then TD-01, TD-05, S4-01.
 
+## 2026-12-07 S4-01 (#59): ADR-011, exchange as source of truth; reconciliation model
+- **Objective:** Decide which record of trading state wins (exchange, Freqtrade's database, our orders/fills/ledger) and how the others reconcile, as numbered, testable rules for S4-12.
+- **Implementation completed:** `docs/adr/ADR-011-source-of-truth.md` (Provisional) with status, context, decision (rules R1 to R7), rationale, alternatives and consequences, and a Mermaid diagram. Tolerances are Decimal rules: in flight under 10 s, one `LOT_SIZE.stepSize`, `10^-8` quote asset for fees; stale after 120 s. Unexplained differences raise L2 for that account only; an unreachable exchange is stale (L1), never "no difference". Register row A41 (Provisional; A39 and A40 come with PR #145). ADR index and RISK_ENGINE_ARCHITECTURE point to it.
+- **Files changed:** `docs/adr/ADR-011-source-of-truth.md` (new), `docs/adr/README.md`, `docs/decision-register.md`, `docs/architecture/RISK_ENGINE_ARCHITECTURE.md`, this register.
+- **Tests executed:** `python .github/scripts/governance_check.py` (local; CI in the PR). Documentation only.
+- **Results:** acceptance criteria met: six ADR parts, Provisional, rules numbered, register row added.
+- **Security findings:** none; the ADR defines the L2 trigger for an unexplained balance (ADR-007).
+- **Known limitations:** tolerances are proposals inside the ADR; changing them needs the owner. The ADR stays Provisional until the owner approves it in writing.
+- **Outstanding dependencies:** the owner's "merge N" (critical: decision-register row).
+- **Next recommended task:** the batch is otherwise worked through; S2-08, S2-09 and S3-03 wait for S2-07 and S3-02 (OWNER DECISION REQUIRED).

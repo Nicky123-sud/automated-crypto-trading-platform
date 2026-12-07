@@ -38,6 +38,8 @@ sequenceDiagram
   Note over R,X: reconciler: start, every 60 s, every fill
 ```
 
+Which record wins is decided in [ADR-011](../adr/ADR-011-source-of-truth.md) (Provisional, A41): the exchange is authoritative per account (R1); `orders`, `fills` and `capital_ledger` record intent and reconcile to it (R2); Freqtrade's database is never read for risk, ledger or kill-switch decisions (R3); an unexplained difference is L2 for that account only, and an unreachable exchange is stale data (L1), never "no difference" (R5).
+
 ## 3. Pipeline order inside the risk service
 
 Each step can only refuse. The first refusal ends the request, and the reason is recorded.
