@@ -767,3 +767,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED to unblock S2-08, S2-09 and S3-03: mark S2-07 (#41) and S3-02 (#48) READY (both REFINED in PR #144), or change the order.
 - **Next recommended task:** TD-08 (#141), then TD-01, TD-05, S4-01.
 
+## 2026-12-07 TD-05 (#135): measure and gate `engine/strategy/base.py` coverage in CI
+- **Objective:** Replace the local, NOT VERIFIED 99.3% figure for `base.py` (stdlib tracer, PR #133) with a CI measurement inside the pinned Freqtrade image, gated at 95% statement plus branch.
+- **Implementation completed:** The `stack` job's container-test step now installs `coverage==7.18.0` (the `uv.lock` version) into `/tmp` of the throwaway test container from `engine/strategy/container_tests/requirements-coverage.txt` (`--require-hashes --only-binary=:all: --no-deps`; one manylinux x86_64 wheel hash each for CPython 3.11, 3.12 and 3.13, the cp312 one matching `uv.lock`), runs the same 40 container tests under `coverage run --branch --source=/opt/engine/strategy`, then `coverage report --include='*/engine/strategy/base.py' --fail-under=95 --show-missing`; the report lines go to the job summary. The bot's image digest is unchanged; the host `quality` job keeps its omit. Tooling inventory and TESTING_STRATEGY updated.
+- **Files changed:** `.github/workflows/ci.yml` (one step), `engine/strategy/container_tests/requirements-coverage.txt` (new), `docs/tooling-inventory.md`, `docs/development/TESTING_STRATEGY.md`, this register.
+- **Tests executed:** YAML parses; `governance_check.py`: 0 problems (local). The container run itself: NOT VERIFIED locally (Docker Desktop unresponsive on this machine); the CI `stack` job is the evidence, and its figure is quoted in the PR.
+- **Results:** see the PR's `stack` job summary.
+- **Security findings:** none; the new install is hash-pinned and limited to the test container.
+- **Known limitations:** the deliberate "lower coverage below 95% fails the step" check is not run locally (no Docker here); the gate is the standard `--fail-under` exit code.
+- **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow and a test-time package install).
+- **Next recommended task:** S4-01 (#59).

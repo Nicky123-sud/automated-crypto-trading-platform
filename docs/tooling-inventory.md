@@ -56,6 +56,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | ruff | Lint and format | Provisional |
 | mypy (strict) | Type checking | Provisional |
 | pytest, pytest-cov, hypothesis | Tests, coverage gates, property tests | Provisional |
+| coverage (in the Freqtrade test container) | Measures `engine/strategy/base.py` in the CI `stack` job (TD-05) | Same package and version as `uv.lock` (`coverage==7.18.0`, Apache-2.0), installed at test time into `/tmp` of the throwaway `docker compose run --rm` container only, from `engine/strategy/container_tests/requirements-coverage.txt` with `--require-hashes --only-binary=:all: --no-deps` (manylinux x86_64 wheels for CPython 3.11, 3.12, 3.13; the cp312 hash matches `uv.lock`). Never in an image that runs the bot; the image digest is unchanged. Critical (CI change): owner's merge |
 | pre-commit | Local hooks (ruff, mypy, gitleaks) | Provisional |
 | Playwright | Dashboard end-to-end tests | Provisional, Sprint 2 |
 
