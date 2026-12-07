@@ -27,6 +27,14 @@ Action = Literal[
     "auth.context.switch",
     "auth.logout",
     "auth.bootstrap",
+    # S2-05: hardware keys and step-up
+    "auth.webauthn.registered",
+    "auth.webauthn.registration_failed",
+    "auth.webauthn.revoked",
+    "auth.webauthn.recovery_reset",
+    "auth.webauthn.sign_count_regression",
+    "auth.stepup.ok",
+    "auth.stepup.failed",
 ]
 ACTIONS: Final = frozenset(get_args(Action))
 
