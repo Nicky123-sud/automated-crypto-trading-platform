@@ -214,7 +214,7 @@ A lockout could block the owner; recovery is `bootstrap_owner --reset` with data
 | The 6th wrong password in 15 minutes locks the account | `test_the_sixth_wrong_password_in_fifteen_minutes_is_locked`, `test_lockout_rules.py` | VERIFIED |
 | An expired session is refused | `test_an_expired_session_is_refused`, `test_an_expired_pending_login_is_refused` | VERIFIED |
 | Every auth event appears in `audit_log` | `test_every_auth_event_is_audited_without_secrets` (7 actions in order), lockout tests (`auth.login.locked`), `test_bootstrap_db.py` (`auth.bootstrap`) | VERIFIED |
-| No secret appears in captured logs | `test_every_auth_event_is_audited_without_secrets` (password, email, TOTP secret, codes, session, pending and CSRF tokens); CI `stack` step greps the API log | VERIFIED locally; CI NOT VERIFIED until the run |
+| No secret appears in captured logs | `test_every_auth_event_is_audited_without_secrets` (password, email, TOTP secret, codes, session, pending and CSRF tokens); CI `stack` step greps the API log | VERIFIED: locally, in CI (`stack` "Owner bootstrap and login through the API (S2-03)", run 47809743337 on `main` at `054d769`) and in the owner's local log scan |
 
 **Failure modes:** each row of the table above has a test: unknown, expired or revoked cookie (401); missing `app.session_hash` (database test); Redis down (503, other routes unaffected); wrong `TOTP_KEK` (401, `totp_decryption_failed` logged without key or ciphertext); a ciphertext moved to another user (401); replay; lockout recovery (`test_reset_recovers_a_locked_out_owner`); CSRF missing or wrong (403 before any database work, proved with an unreachable database); membership removed before `POST /account` (403, session unchanged).
 
@@ -235,3 +235,10 @@ A lockout could block the owner; recovery is `bootstrap_owner --reset` with data
 | No secret in the API log | PASS | 6,709 lines: none of `TOTP_KEK`, `AUTH_HMAC_KEY`, `POSTGRES_PASSWORD`, `API_DB_PASSWORD`, the owner email, an `otpauth` URI or a password field |
 
 Two earlier attempts failed for reasons outside S2-03, both diagnosed from the API log and the database: (1) the verification script's 10 s client timeout fired while the login took 15.5 s on this low-memory host (a cold Docker VM; Argon2 itself measured about 250 ms in the container; later logins 0.9 to 2.2 s); (2) an email mistyped into a hidden prompt (the failure row had no user, so the unknown-email path ran). Afterwards the local database volume was deleted, `TOTP_KEK` and `AUTH_HMAC_KEY` in the local `.env` were regenerated, and the owner re-bootstraps with a fresh TOTP secret before any further local use (the earlier local secret and part of one local key had been exposed in a chat session; local only, no real data).
+
+**Close-out (7 Dec 2026).** Merged as `f6b8ec2` (PR #120). #37 and #115 closed, with evidence comments. Every acceptance criterion above has a named test, and all 13 exist in the merged code. CI was green on `main` at `054d769` (run 47809743337: `quality` with the API coverage gate, `database`, `stack` with the bootstrap-and-login step).
+
+**Review follow-ups (not in S2-03's scope):**
+- [TD-03](TD-03-trusted-proxy-client-ip.md) (#127, MEDIUM): trusted-proxy client IP and a per-email rate limit for `/api/v1/auth`. Must be DONE before any deployment behind a proxy (S6-02).
+- S2-06 (#40, LOW, comment on the issue): `record_auth_event` accepts any `actor_user_id`; the hash chain and a check must cover it.
+- S2-04 (#38, LOW, comment on the issue): `api_app` can `SELECT` every row of `users`, including password hashes; consider narrow SECURITY DEFINER lookups or RLS.
