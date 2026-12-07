@@ -21,6 +21,7 @@ import pytest
 from fastapi import APIRouter, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from starlette.websockets import WebSocketDisconnect
 
 from tradeapi.app import create_app
 from tradeapi.auth.cookies import PENDING_COOKIE, SESSION_COOKIE
@@ -51,6 +52,8 @@ require_services()
 
 RBAC_CODES = {401: {"unauthorized"}, 403: {"forbidden", "no_active_account"}}
 PROBE = "/api/v1/probe"
+WS_ORIGIN = "https://app.example.test"
+WS_CLOSE = {4401: 401, 4403: 403}  # a refused WebSocket closes with the HTTP status + 4000
 
 
 # Probe routes: one per non-public declaration, mounted only in this test app ---------------------
@@ -172,6 +175,19 @@ class Caller:
             response = self.client.request(method, path, json={}, headers={"X-CSRF-Token": csrf})
         return response
 
+    def connect(self, path: str, cookies: dict[str, str]) -> int:
+        """Open a WebSocket: 200 when accepted (one message arrives), else the HTTP status of
+        the close code (4401 -> 401, 4403 -> 403)."""
+        self.client.cookies.clear()
+        for name, value in cookies.items():
+            self.client.cookies.set(name, value)
+        try:
+            with self.client.websocket_connect(path, headers={"origin": WS_ORIGIN}) as ws:
+                ws.receive_json()
+        except WebSocketDisconnect as closed:
+            return WS_CLOSE.get(closed.code, closed.code)
+        return ALLOWED
+
     def as_actor(self, actor: Actor, account: uuid.UUID | None) -> dict[str, str]:
         if actor.user_id is None or actor.context is None:
             return {}
@@ -187,6 +203,7 @@ def caller(services: Services) -> Iterator[Caller]:  # noqa: F811
         REDIS_URL=services.redis_url,
         TOTP_KEK=KEK_B64,
         AUTH_HMAC_KEY=new_token(),
+        WEB_ORIGINS=WS_ORIGIN,  # S2-07: WebSocket routes need an allowed Origin
     )
     app = create_app(settings, passwords=Passwords(FAST_HASHER), clock=clock, routers=[probe])
     with TestClient(app, base_url="https://testserver", backend_options=BACKEND_OPTIONS) as client:
@@ -227,8 +244,11 @@ def test_matrix(
     method, path = route.split(" ", 1)
     actor = world.actors[principal]
     account = actor.own_account if own else world.other_account
-    response = caller.call(method.split(",")[0], path, caller.as_actor(actor, account))
     expected = expected_status(declaration, principal, own=own)
+    if method == "WS":  # S2-07: WebSocket routes are part of the matrix too
+        assert caller.connect(path, caller.as_actor(actor, account)) == expected
+        return
+    response = caller.call(method.split(",")[0], path, caller.as_actor(actor, account))
     if expected == ALLOWED:
         assert response.status_code not in {401, 403}, response.text
         if path.startswith(PROBE):

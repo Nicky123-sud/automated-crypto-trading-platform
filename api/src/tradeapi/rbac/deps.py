@@ -16,10 +16,11 @@ from collections.abc import Awaitable, Callable, Iterator, Sequence
 from http import HTTPStatus
 from typing import Any, Final
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, WebSocketException
 from fastapi.dependencies.models import Dependant
-from fastapi.routing import APIRoute, iter_route_contexts
+from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
 from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.requests import HTTPConnection
 
 from tradeapi.auth import sessions as store
 from tradeapi.auth.cookies import PENDING_COOKIE, SESSION_COOKIE
@@ -35,6 +36,8 @@ from tradeapi.rbac.roles import (
 __all__ = ["DeclarationError", "check_declarations", "declarations_of", "engine_of", "requires"]
 
 MARKER: Final = "__rbac_declaration__"
+WS_UNAUTHORIZED: Final = 4401
+WS_FORBIDDEN: Final = 4403
 UNAVAILABLE: Final = ApiError(
     HTTPStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Authentication is unavailable"
 )
@@ -44,7 +47,7 @@ class DeclarationError(RuntimeError):
     """A route without exactly one RBAC declaration (raised at app creation and start-up)."""
 
 
-def engine_of(request: Request) -> AsyncEngine:
+def engine_of(request: HTTPConnection) -> AsyncEngine:
     """The database engine of the app's auth service, or 503 (no service: fail closed)."""
     engine = getattr(getattr(request.app.state, "auth", None), "engine", None)
     if not isinstance(engine, AsyncEngine):
@@ -52,7 +55,7 @@ def engine_of(request: Request) -> AsyncEngine:
     return engine
 
 
-async def _authorize(request: Request, declaration: Declaration) -> Authz:
+async def _authorize(request: HTTPConnection, declaration: Declaration) -> Authz:
     if declaration is Declaration.PUBLIC:
         return Authz(declaration)
     pending = declaration is Declaration.PENDING
@@ -90,9 +93,17 @@ async def _authorize(request: Request, declaration: Declaration) -> Authz:
     )
 
 
-def _dependency(declaration: Declaration) -> Callable[[Request], Awaitable[Authz]]:
-    async def dependency(request: Request) -> Authz:
-        authz = await _authorize(request, declaration)
+def _dependency(declaration: Declaration) -> Callable[[HTTPConnection], Awaitable[Authz]]:
+    async def dependency(request: HTTPConnection) -> Authz:
+        try:
+            authz = await _authorize(request, declaration)
+        except ApiError as refused:
+            if request.scope["type"] != "websocket":
+                raise
+            # A WebSocket cannot carry the JSON error body: close before accepting, with
+            # 4401 (not signed in) or 4403 (refused), never an open socket (S2-07).
+            code = WS_UNAUTHORIZED if refused.status == HTTPStatus.UNAUTHORIZED else WS_FORBIDDEN
+            raise WebSocketException(code=code, reason=refused.code) from None
         request.state.authz = authz
         return authz
 
@@ -117,7 +128,9 @@ def _walk(dependant: Dependant) -> Iterator[Callable[..., Any]]:
         yield from _walk(sub)
 
 
-def _calls(route: APIRoute, effective: Sequence[Any]) -> Iterator[Callable[..., Any]]:
+def _calls(
+    route: APIRoute | APIWebSocketRoute, effective: Sequence[Any]
+) -> Iterator[Callable[..., Any]]:
     """Every dependency callable of a route: the effective list (router and route ``dependencies``,
     as included) and the route's own dependency tree (decorator and parameter dependencies)."""
     for depends in effective:
@@ -127,7 +140,9 @@ def _calls(route: APIRoute, effective: Sequence[Any]) -> Iterator[Callable[..., 
     yield from _walk(route.dependant)
 
 
-def declarations_of(route: APIRoute, effective: Sequence[Any] = ()) -> frozenset[Declaration]:
+def declarations_of(
+    route: APIRoute | APIWebSocketRoute, effective: Sequence[Any] = ()
+) -> frozenset[Declaration]:
     return frozenset(
         getattr(call, MARKER) for call in _calls(route, effective) if hasattr(call, MARKER)
     )
@@ -145,20 +160,24 @@ def check_declarations(app: FastAPI) -> dict[str, Declaration]:
 
     Routes are listed with FastAPI's ``iter_route_contexts``, which expands included routers.
     FastAPI's own documentation routes (enabled outside production only) are the one exception;
-    any other route that is not an ``APIRoute`` (a mount, a websocket, a plain Starlette route)
-    is refused, because it cannot carry a declaration.
+    WebSocket routes (``APIWebSocketRoute``, keyed ``"WS path"``) carry declarations like HTTP
+    routes; a refused WebSocket is closed before it is accepted (4401 or 4403). Any other route
+    (a mount, a plain Starlette route) is refused, because it cannot carry a declaration.
     """
     found: dict[str, Declaration] = {}
     docs = _docs_paths(app)
     for context in iter_route_contexts(app.routes):
         route = context.original_route
         path = str(context.path or getattr(route, "path", repr(route)))
-        if not isinstance(route, APIRoute):
+        if not isinstance(route, APIRoute | APIWebSocketRoute):
             if path in docs:
                 continue
             raise DeclarationError(f"route {path} cannot carry an RBAC declaration")
         declared = declarations_of(route, getattr(context, "dependencies", None) or ())
-        key = f"{','.join(sorted(context.methods or ()))} {path}"
+        if isinstance(route, APIWebSocketRoute):
+            key = f"WS {path}"
+        else:
+            key = f"{','.join(sorted(context.methods or ()))} {path}"
         if len(declared) != 1:
             names = sorted(d.value for d in declared) or ["none"]
             raise DeclarationError(
