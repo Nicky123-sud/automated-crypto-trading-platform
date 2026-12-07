@@ -8,7 +8,7 @@ Last updated: 7 Dec 2026, evening (second batch refined: TD-09, TD-08, S2-08, S2
 
 | | |
 |---|---|
-| **READY** | S2-05 (#39), marked READY by Claude Web on 7 Dec 2026 (A38; reported by the owner); in progress on `feat/39-owner-step-up` |
+| **READY** | Second batch, marked READY by the owner on 7 Dec 2026 (A38), in order: TD-09 (#142), TD-08 (#141), S2-08 (#42), S2-09 (#43), TD-01 (#58), TD-05 (#135), S3-03 (#49), S4-01 (#59). **Stopped at the ticket stage:** S2-08 and S2-09 (S2-07, #41, not implemented) and S3-03 (S3-02, #48, not implemented); they start once S2-07 and S3-02 are READY and have PRs. S2-05 (#39) is in review (PR #145) |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
 | **Batch to follow (A38, owner, 7 Dec 2026)** | S2-05 (#39) is **REFINED**, not READY: the owner settled its inputs on 7 Dec 2026, 15:15 UTC (`py_webauthn` approved; physical keys not a blocker, verified before production deployment; several keys per user; simulated authenticators in tests). Split: S2-05 is the API and database (migration `0006`); the `web/` screens and the Playwright test are S2-05b, after S2-09. Claude Web marks it READY |
 | **Second batch, refined 7 Dec 2026 (A38), in order** | Phase 2 track: TD-09 (#142, docs), TD-08 (#141, tests), S2-08 (#42, after S2-07 or stacked on it), S2-09 (#43; web packages approved by the owner, 7 Dec 2026, 17:37 UTC). Research track: TD-01 (#58, tests), TD-05 (#135, CI, critical), S3-03 (#49, stacked on S3-02 if unmerged, critical), S4-01 (#59, ADR-011 Provisional, critical because of its register row). Each becomes READY when the owner names it in the Claude Code prompt or Claude Web marks it |
@@ -69,16 +69,16 @@ Last updated: 7 Dec 2026, evening (second batch refined: TD-09, TD-08, S2-08, S2
 | [S2-05b](issues/phase-02/S2-05b-step-up-web-ui.md) ⚠ | Hardware-key screens and virtual-authenticator E2E test (split from S2-05) | high | S2-05, S2-09, S2-11 | FR-01, NFR-08 |
 | [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier (migration 0005 planned). **DONE** (PR #138, `813c498`, 7 Dec 2026) | critical | S2-02, S2-03 | FR-31 (Provisional: grants plus hash-chaining) |
 | [S2-07](issues/phase-02/S2-07-live-price-relay.md) #41 | Public live-price relay through Redis. **REFINED** (7 Dec) | high | S2-01; S1-09 recorder patterns | FR-05 (live prices by WebSocket) |
-| [S2-08](issues/phase-02/S2-08-read-endpoints.md) #42 | Read-only market, portfolio and halt endpoints. **REFINED** (7 Dec) | high | S2-04, S2-07 | FR-07, FR-08 (data), FR-09 (read only) |
-| [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation. **REFINED** (7 Dec; web packages approved by the owner) | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
+| [S2-08](issues/phase-02/S2-08-read-endpoints.md) #42 | Read-only market, portfolio and halt endpoints. **READY** (owner, 7 Dec, A38) | high | S2-04, S2-07 | FR-07, FR-08 (data), FR-09 (read only) |
+| [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation. **READY** (owner, 7 Dec, A38; web packages approved by the owner) | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
 | [S2-10](issues/phase-02/S2-10-overview-screens.md) #44 | Overview screens, phone-first | high | S2-09 | FR-07, FR-08 (view, partial), NFR-08 |
 | [S2-11](issues/phase-02/S2-11-ci-web-e2e-dast.md) #45 | CI: web checks, Playwright, Trivy, ZAP | critical | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory | NEW-5, NFR-10 |
 | [S2-13](issues/phase-02/S2-13-invitations-user-admin.md) ⚠ #110 | Invitations and user administration (multi-user) | critical | S2-04, S2-05 | NEW-8, FR-01, FR-02 |
 | [TD-02](issues/phase-02/TD-02-free-text-log-redaction.md) #113 | Log redaction: name=value secrets in free text, and `signature`. **REFINED** (7 Dec) | high | S2-01 | NFR-03 |
 | [TD-03](issues/phase-02/TD-03-trusted-proxy-client-ip.md) ⚠ #127 | Trusted-proxy client IP and per-email rate limit for `/api/v1/auth` | medium | S2-03 (DONE); before S6-02 or any deployment behind a proxy | FR-01, NFR-03 |
 | [TD-06](issues/phase-02/TD-06-audit-lock-timeout.md) ⚠ #139 | Audit chain lock contention: audit rows last, `lock_timeout`. **REFINED** (7 Dec) | high | S2-06 (DONE); before engine code writes audit rows | FR-31, NFR-01 |
-| [TD-08](issues/phase-02/TD-08-rbac-ledger-probes.md) #141 | RBAC probes for the capital ledger; later per-account tables join the probes. **REFINED** (7 Dec) | medium | S2-04 (DONE) | FR-02, NEW-8 |
-| [TD-09](issues/phase-02/TD-09-login-hash-residual-risk.md) #142 | SECURITY_CONTROLS: residual risk of the login hash lookup. **REFINED** (7 Dec) | low | S2-04 (DONE) | NFR-03 |
+| [TD-08](issues/phase-02/TD-08-rbac-ledger-probes.md) #141 | RBAC probes for the capital ledger; later per-account tables join the probes. **READY** (owner, 7 Dec, A38) | medium | S2-04 (DONE) | FR-02, NEW-8 |
+| [TD-09](issues/phase-02/TD-09-login-hash-residual-risk.md) #142 | SECURITY_CONTROLS: residual risk of the login hash lookup. **READY** (owner, 7 Dec, A38) | low | S2-04 (DONE) | NFR-03 |
 | [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 
@@ -88,7 +88,7 @@ Last updated: 7 Dec 2026, evening (second batch refined: TD-09, TD-08, S2-08, S2
 |---|---|---|---|---|
 | [S3-01](issues/phase-03/S3-01-strategy-base.md) #47 **DONE** (PR #121, `d41dd48`) | Strategy base class: signals only, ADR-009 guards | critical | A29, A31, A32 (recorded 5 Dec 2026) | FR-10, ADR-001, ADR-003, ADR-009 |
 | [S3-02](issues/phase-03/S3-02-fill-rules.md) #48 | Realism layer: pessimistic fill rules. **REFINED** (7 Dec) | critical | S3-01 | FR-16, NEW-2, ADR-005 |
-| [S3-03](issues/phase-03/S3-03-cost-model.md) #49 | Realism layer: fee, spread and slippage cost model. **REFINED** (7 Dec) | critical | S3-02; order-book data from S1-09 | FR-16, NEW-2, ADR-005 |
+| [S3-03](issues/phase-03/S3-03-cost-model.md) #49 | Realism layer: fee, spread and slippage cost model. **READY** (owner, 7 Dec, A38) | critical | S3-02; order-book data from S1-09 | FR-16, NEW-2, ADR-005 |
 | [S3-04](issues/phase-03/S3-04-backtest-runner.md) #50 | Backtest runner, baselines and doubled-cost reports | high | S3-02, S3-03, S3-10 | FR-16, A5 (blueprint metrics) |
 | [S3-05](issues/phase-03/S3-05-walk-forward.md) #51 | Walk-forward, deflated Sharpe and Monte Carlo | high | S3-04 | FR-17, G2 |
 | [S3-06](issues/phase-03/S3-06-trend-strategy.md) #52 | Candidate: EMA/RSI trend | high | S3-01, S3-05 | FR-10 |
@@ -97,15 +97,15 @@ Last updated: 7 Dec 2026, evening (second batch refined: TD-09, TD-08, S2-08, S2
 | [S3-09](issues/phase-03/S3-09-config-approval.md) ⚠ #55 | Owner-approved strategy configuration with 24-hour delay | critical | S2-05 (Owner step-up), S2-06 (audit) | FR-11, FR-32 (Must, A15) |
 | [S3-10](issues/phase-03/S3-10-private-results-storage.md) #56 | Private storage for results and parameters | high | Owner decision on the storage location | CLAUDE.md public-repository rule |
 | [S3-11](issues/phase-03/S3-11-backtest-ui-gate-report.md) #57 | Backtest pages and G1/G2 gate report | medium | S3-04, S3-05, S3-10 | FR-16 (reports in the UI), FR-17 |
-| [TD-01](issues/phase-03/TD-01-downloader-cli-tests.md) #58 | Unit tests for the candle downloader CLI and store. **REFINED** (7 Dec) | medium | Owner approval of Phase 3 | FR-06, NFR-10 |
+| [TD-01](issues/phase-03/TD-01-downloader-cli-tests.md) #58 | Unit tests for the candle downloader CLI and store. **READY** (owner, 7 Dec, A38) | medium | Owner approval of Phase 3 | FR-06, NFR-10 |
 | [TD-04](issues/phase-03/TD-04-strategy-exit-overrides.md) ⚠ #134 | Guard the exit path: forbid `confirm_trade_exit`, `custom_exit_price` and `order_types` overrides. **REFINED** (7 Dec) | high | #122; before S3-06 and S3-08 | ADR-009 |
-| [TD-05](issues/phase-03/TD-05-strategy-base-ci-coverage.md) ⚠ #135 | Measure and gate `engine/strategy/base.py` coverage in CI. **REFINED** (7 Dec) | medium | #122 | TESTING_STRATEGY |
+| [TD-05](issues/phase-03/TD-05-strategy-base-ci-coverage.md) ⚠ #135 | Measure and gate `engine/strategy/base.py` coverage in CI. **READY** (owner, 7 Dec, A38) | medium | #122 | TESTING_STRATEGY |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
 
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
-| [S4-01](issues/phase-04/S4-01-source-of-truth-adr.md) #59 | ADR-011: exchange as source of truth; reconciliation model. **REFINED** (7 Dec) | critical | Owner approval of Phase 4 | FR-19, FR-09, NFR-06; Phase 0 report section C1 |
+| [S4-01](issues/phase-04/S4-01-source-of-truth-adr.md) #59 | ADR-011: exchange as source of truth; reconciliation model. **READY** (owner, 7 Dec, A38) | critical | Owner approval of Phase 4 | FR-19, FR-09, NFR-06; Phase 0 report section C1 |
 | [S4-02](issues/phase-04/S4-02-risk-service-skeleton.md) ⚠ #60 | Risk service skeleton and approval contract (fail closed) | critical | S4-01; S2-01 patterns | ADR-003 (P5), FR-21, NFR-02, NFR-06 |
 | [S4-03](issues/phase-04/S4-03-equity-capital-state.md) ⚠ #61 | Equity, start-of-day snapshot and capital floor | critical | S4-02; owner decision O12 (daily reset time; default 00:00 UTC, Provisional) and O10 (floor ratchet; default off) | FR-22, FR-23, A4, A5 |
 | [S4-04](issues/phase-04/S4-04-pre-trade-checks.md) ⚠ #62 | Pre-trade checks: sizing, exposure caps, stop validation | critical | S4-03 | FR-21 (0.5%, A3), FR-24, NEW-6 |

@@ -6,7 +6,7 @@
 |---|---|
 | ID | TD-05 |
 | Phase | 3: Trading research and backtesting (technical debt from the #122 review) |
-| State | REFINED (7 Dec 2026). Not READY until the owner or Claude Web names it READY |
+| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). Refined 7 Dec 2026 (PR #146) |
 | GitHub | #135 |
 | Labels | `priority:medium`, `type:testing`, `area:devops`, `area:trading` |
 | Severity | MEDIUM (evidence gap, not a defect) |

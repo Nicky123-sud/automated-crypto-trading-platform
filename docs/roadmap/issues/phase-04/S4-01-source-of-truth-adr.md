@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-01 |
 | Phase | 4: Risk and execution |
-| State | REFINED (7 Dec 2026). Not READY until the owner or Claude Web names it READY |
+| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). Refined 7 Dec 2026 (PR #146) |
 | GitHub | #59 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:documentation`, `area:risk`, `area:trading` |
 | Depends on | Owner approval of Phase 4 |
