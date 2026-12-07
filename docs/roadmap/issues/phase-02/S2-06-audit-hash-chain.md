@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-06 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (7 Dec 2026, Claude Web, A38 batch after PR #132 merged as `15a9818`). Refined in PR #136 |
+| State | **DONE** (PR #138, `813c498`, 7 Dec 2026) |
 | GitHub | #40 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-02 and S2-03 (both merged; S2-03 created `record_auth_event` and migration 0003). Migration number follows S2-04's 0004 |
