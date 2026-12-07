@@ -2,7 +2,7 @@
 
 The single list of every ticket and its state ([EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md), section 2). **At most one ticket is `READY` per track** (A29, 5 Dec 2026: a Phase 2 track and a Phase 3 research track). Claude Code works only on that ticket.
 
-Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121; #122 authorised, A35; A34 merge authority; A37 Phases 3 to 9 development authorised). Update this file in the same PR as any state change.
+Last updated: 7 Dec 2026 (A38 READY batch named by the owner; #122 in progress). Update this file in the same PR as any state change.
 
 ## Now
 
@@ -10,6 +10,7 @@ Last updated: 7 Dec 2026 (S2-03 DONE, merged as #120 `f6b8ec2`; S3-01 DONE, #121
 |---|---|
 | **READY** | None in the Phase 2 track. #122 (stop-loss fail-safe, A35) is next, then S2-04; Claude Web marks READY |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
+| **READY batch (A38, owner, 7 Dec 2026)** | In order: #122 (stop-loss fail-closed; in progress), S2-04 (#38), S2-05 (#39), S2-06 (#40). S2-04, S2-05 and S2-06 are still 16-field SPECs without the section-6 "Ticket control" items, so each stops at the ticket stage until Claude Web refines it |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
 | **IN REVIEW** | None |
 | Next, in order | #122 (stop-loss fail-safe, A35) before any entry or order path; then S2-04 (RBAC), S2-05, S2-06, S2-07; TD-02 (#113) before S2-14; TD-03 (#127) before any deployment behind a proxy (S6-02). Closeout alongside: CO-3 then CO-4 (when the owner is at their machine), CO-1 (owner actions), CO-9 |
