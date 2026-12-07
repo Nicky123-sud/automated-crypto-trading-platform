@@ -8,7 +8,7 @@ Last updated: 7 Dec 2026 (S2-04 and S2-06 DONE, PRs #137 and #138; S2-05 REFINED
 
 | | |
 |---|---|
-| **READY** | None. S2-04 (#38) and S2-06 (#40) are DONE (PRs #137 and #138, 7 Dec 2026). Next: S2-05 (#39) once Claude Web marks it READY |
+| **READY** | None marked. S2-04 (#38) and S2-06 (#40) are DONE (PRs #137, #138). S2-05 (#39) is REFINED and the owner wrote "Proceed with S2-05" (7 Dec 2026, 15:15 UTC); it becomes READY when the owner or Claude Web marks it. Critical (auth, migration `0006`, new dependency `webauthn`): the owner merges; its PR adds the decision-register row A39 |
 | **READY (research track, A29)** | None. S3-01 is DONE (merged as #121, `d41dd48`); S3-02 is next once Claude Web refines it and marks it READY |
 | **Batch to follow (A38, owner, 7 Dec 2026)** | S2-05 (#39) is **REFINED**, not READY: the owner settled its inputs on 7 Dec 2026, 15:15 UTC (`py_webauthn` approved; physical keys not a blocker, verified before production deployment; several keys per user; simulated authenticators in tests). Split: S2-05 is the API and database (migration `0006`); the `web/` screens and the Playwright test are S2-05b, after S2-09. Claude Web marks it READY |
 | Which READY ticket a session takes | The one the owner names. If the owner names none, the Phase 2 track |
