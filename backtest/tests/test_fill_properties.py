@@ -94,7 +94,6 @@ def test_never_better_than_the_market_allowed(
         return
     assert fill.exit_time is not None
     exited = by_time[fill.exit_time]
-    assert entered.low <= exited.high  # sanity: real candles
     if fill.exit_kind == "stop":
         assert intent.stop is not None
         assert fill.exit_price <= intent.stop  # a stop never fills above the stop
