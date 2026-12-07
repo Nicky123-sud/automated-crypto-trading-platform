@@ -7,6 +7,7 @@ everything it wrote, and the chain must still verify afterwards.
 
 from __future__ import annotations
 
+import secrets
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -57,7 +58,7 @@ def test_a_failed_login_fails_closed_and_leaves_no_attempt_row(
     before = attempts(services)
     with head_held(services):
         started = time.monotonic()
-        response = auth.login(user, password="not-the-password")  # noqa: S106 - a wrong one
+        response = auth.login(user, password=secrets.token_urlsafe(12))  # a wrong password
         elapsed = time.monotonic() - started
     busy(response)
     assert elapsed < BUDGET_SECONDS
