@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-01 |
 | Phase | 4: Risk and execution |
-| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). Refined 7 Dec 2026 (PR #146) |
+| State | **DONE** (PR #151, `399e6ef`, 7 Dec 2026). ADR-011 and A41 stay **Provisional** until the owner approves them in writing |
 | GitHub | #59 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:documentation`, `area:risk`, `area:trading` |
 | Depends on | Owner approval of Phase 4 |
