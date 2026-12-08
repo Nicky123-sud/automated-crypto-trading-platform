@@ -1,0 +1,103 @@
+/**
+ * Typed client for the platform API (S2-09). Types come from `schema.ts`, generated from the
+ * committed `api/openapi.json`; CI fails when they drift.
+ *
+ * Every call goes to the same origin (`/api/v1/...`, rewritten to the API by Next.js), with the
+ * session cookie sent by the browser (HttpOnly, never read here). State-changing calls fetch a
+ * fresh CSRF token and send it in `X-CSRF-Token` (S2-03). A network failure, a 5xx or an
+ * unreadable body is a failure result: no cached or sample value is ever returned.
+ */
+
+import type { components, paths } from "./schema";
+
+type Schemas = components["schemas"];
+export type AccountSummary = Schemas["AccountOut"];
+export type SignedIn = Schemas["SignedInOut"];
+export type Session = Schemas["SessionOut"];
+
+export interface ApiFailure {
+  ok: false;
+  /** HTTP status; 0 when the API could not be reached. */
+  status: number;
+  /** The API's error code, or `unavailable` / `invalid_response`. */
+  code: string;
+}
+export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
+
+export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
+
+const CSRF_HEADER = "X-CSRF-Token";
+const UNAVAILABLE: ApiFailure = { ok: false, status: 0, code: "unavailable" };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+async function call<T>(fetcher: Fetcher, path: keyof paths, init: RequestInit): Promise<ApiResult<T>> {
+  let response: Response;
+  try {
+    response = await fetcher(path, {
+      ...init,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json", ...init.headers },
+    });
+  } catch {
+    return UNAVAILABLE;
+  }
+  let body: unknown = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    const code = isRecord(body) && typeof body.code === "string" ? body.code : "http_error";
+    return { ok: false, status: response.status, code };
+  }
+  if (!isRecord(body)) {
+    return { ok: false, status: response.status, code: "invalid_response" };
+  }
+  return { ok: true, data: body as T };
+}
+
+const browserFetch: Fetcher = (input, init) => fetch(input, init);
+
+export function createClient(fetcher: Fetcher = browserFetch) {
+  async function csrf(): Promise<ApiResult<string>> {
+    const result = await call<Schemas["CsrfOut"]>(fetcher, "/api/v1/auth/csrf", { method: "GET" });
+    if (!result.ok) {
+      return result;
+    }
+    return typeof result.data.csrf === "string" && result.data.csrf
+      ? { ok: true, data: result.data.csrf }
+      : { ok: false, status: 200, code: "invalid_response" };
+  }
+
+  async function post<T>(path: keyof paths, body?: object): Promise<ApiResult<T>> {
+    const token = await csrf();
+    if (!token.ok) {
+      return token;
+    }
+    return call<T>(fetcher, path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", [CSRF_HEADER]: token.data },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  return {
+    health: () => call<Schemas["HealthBody"]>(fetcher, "/api/v1/health", { method: "GET" }),
+    login: (body: Schemas["LoginIn"]) => post<Schemas["NextOut"]>("/api/v1/auth/login", body),
+    totp: (body: Schemas["CodeIn"]) => post<SignedIn>("/api/v1/auth/totp", body),
+    switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
+    logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),
+    /**
+     * Is the session still valid? There is no "current session" endpoint yet (follow-up), so
+     * this asks the cheapest account-scoped read. Its values are never shown by the shell.
+     */
+    probeSession: () => call<Schemas["HaltOut"]>(fetcher, "/api/v1/halt", { method: "GET" }),
+  };
+}
+
+export type Client = ReturnType<typeof createClient>;

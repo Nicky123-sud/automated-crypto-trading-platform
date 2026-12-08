@@ -129,5 +129,29 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
 
+  # S2-09: the dashboard. Opt-in profile: `docker compose --profile web up -d --build web`, then
+  # open http://localhost:3000. It talks only to the API (rewrites /api/* to http://api:8000).
+  web:
+    profiles: ["web"]
+    build:
+      context: ../..
+      dockerfile: web/Dockerfile
+      args:
+        API_ORIGIN: http://api:8000
+    image: tradeplat-web:local
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/web/.next/cache:uid=1000,gid=1000
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:3000:3000"
+
 volumes:
   db-data:
