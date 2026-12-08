@@ -33,6 +33,11 @@ def test_repository_config_passes() -> None:
         ({"position_adjustment_enable": None}, "position_adjustment_enable"),
         ({"trading_mode": "futures"}, "trading_mode"),
         ({"margin_mode": "isolated"}, "margin_mode"),
+        ({"order_types": {"exit": "market"}}, "order_types"),  # TD-04
+        ({"order_types": {}}, "order_types"),
+        ({"order_time_in_force": {"entry": "GTC"}}, "order_time_in_force"),
+        ({"unfilledtimeout": {"exit": 600}}, "unfilledtimeout"),
+        ({"unfilledtimeout": None}, "unfilledtimeout"),
         ({"use_exit_signal": False}, "use_exit_signal"),  # #122
         ({"use_exit_signal": None}, "use_exit_signal"),
         ({"exit_profit_only": True}, "exit_profit_only"),
