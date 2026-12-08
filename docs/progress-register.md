@@ -60,6 +60,12 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
+
+- Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
+- S4-08 rewritten: no automatic sell of any kind (the ADR-007 ladder cancels the stop first, so it is dropped from the automatic path); owner Flatten with step-up is the only forced exit, testnet only. ADR-007 amendment is Provisional until the owner approves it. S4-15 pass criteria updated.
+- Tests executed: governance_check (see PR). Still held: S4-04, S4-06, S4-09 (exposure-cap card open), S4-12 to S4-14.
+
 ## 2026-12-08 Fifth batch refined: TD-11, TD-12, TD-02, S2-14a, S2-13b (Claude Web)
 
 - Objective: refine every ticket whose decisions are settled (docs only, no code).

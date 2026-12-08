@@ -1,61 +1,70 @@
-# [S4-08] L3 kill switch exit ladder (ADR-007, O4)
+# [S4-08] L3 kill switch: hold behind exchange stops and alert (ADR-007 amended, O4 = B)
 
 | Field | Value |
 |---|---|
 | ID | S4-08 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
-| GitHub | #66 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
-| Labels | `priority:critical`, `type:feature`, `area:risk`, `area:trading`, `needs:owner-decision` |
-| Depends on | S4-07, S4-10, S4-11; O4 (testnet default option A, Provisional); **explicit owner authorisation for the order-generating testnet runs (A21)** |
-| Requirements | FR-23 (A4), ADR-007, P9 |
+| State | REFINED (8 Dec 2026, after A53). READY when the owner names it in the Claude Code prompt (A38), after S4-07b, S4-10 and S4-11 |
+| GitHub | #66 |
+| Labels | `priority:critical`, `type:feature`, `area:risk`, `area:trading` |
+| Depends on | S4-07a, S4-07b, S4-10, S4-11; A53 (O4 = B); A46 (testnet orders authorised for implementation and testing) |
+| Requirements | FR-23 (A4), ADR-007 (amended), P9 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `41c510d` and the owner's O4 decision (17:19 UTC). The file name keeps "ladder" for link stability; the ladder is no longer automatic.
+
+| Item | Value |
+|---|---|
+| Branch | `feat/66-l3-hold-and-alert` |
+| Owner approvals | Before starting: none (A53, A46). Before merging: **critical** (kill switch, order paths): the owner's "merge N". The ADR-007 amendment stays Provisional until the owner approves it |
+| Migration | Only what `kill_events` needs, next free revision, with a downgrade |
+| New dependencies | None |
+| Files (hypotheses) | `risk/src/riskengine/killswitch/{l3,reconcile_step,flatten}.py`, `risk/src/riskengine/killswitch/simulate.py`, engine exchange client from S4-10/S4-11, `api` routes for owner Flatten (step-up), tests, ADR-007 notes |
 
 ## Objective
-When equity ≤ floor, or the Owner sends Flatten: set an L3 persistent halt, cancel entries, and exit every position with the staged ladder, then apply the O4 rule. Testnet only.
+On equity at or below the floor (C0 x 0.90), or when the owner raises L3, protect the account without selling anything automatically: block entries, cancel pending entries where safe, keep every confirmed exchange stop, reconcile, and alert. Testnet or paper only.
 
-## Business justification
-The floor (C0 × 0.90) is the approved maximum-drawdown control (A4). In a fast fall, a naive market dump or an unfilled limit can both be costly; the ladder balances them, then applies the owner's chosen rule.
+## Binding requirements (the owner's ten, A53)
+1. Block all new entries immediately (persistent L3 halt, as S4-07a).
+2. Cancel pending entry orders where safe and verify each final status from the exchange; a cancel that cannot be verified stays "unknown" and is re-queried.
+3. Preserve confirmed exchange-side protective stops. Never cancel a stop as part of L3.
+4. Reconcile actual positions and open orders with the exchange before any further action (the S4-10 order-status queries; the full reconciler is S4-12).
+5. If a position's protective stop cannot be confirmed: raise a critical alert event (delivery is S6-04) and run bounded retries (fixed maximum attempts and backoff, configurable) of reconcile then re-place the stop with its deterministic client ID, looking the order up before any re-send. When the bound is reached, stay halted, keep alerting, and wait for the owner.
+6. A timeout or unknown status is never proof that an order failed or succeeded: look it up by client ID before acting.
+7. No automatic market sell and no automatic limit sell. A forced exit happens only through the owner's explicit **Flatten** action (owner role, fresh step-up, typed confirmation), testnet only, one position at a time, sell side only, quantity from the exchange free balance, client ID derived from the kill event and position.
+8. Record every action, failure, retry and state transition in `kill_events` and the audit trail (no key material, no account identifiers in test fixtures).
+9. Tests (simulated exchange, plus testnet where it can show it): exchange timeouts, rejected stop orders, partial fills, unknown order status, missing protective stops and recovery, duplicate-ID retry (no duplicate order), restart during L3 (halt persists), and a proof that no buy order and no automatic sell can be produced.
+10. Testnet or paper only; the production host is refused in code and by a test. Live trading stays disabled.
 
-## Technical requirements
-Follow ADR-007 exactly:
-- t=0: L3 halt written; entries cancelled.
-- t≤5 s: per position, cancel its exchange stop, then place a sell limit at best bid − 0.2%. The quantity is the **exchange free balance**.
-- Every 10 s, up to 6 rounds: read fills, cancel and re-price the remainder, widening 0.3% per round, never beyond a 2% collar.
-- After 60 s or a collar break: option A (market sell in 4 slices over 20 s) or option B (re-place the exchange stop and stop trading it), from config `killswitch.o4_rule`. Default A until O4 is decided.
-- Client IDs derived from `(kill_event_id, position, round, slice)`; never two live sells against one balance; reconcile after every round; if the exchange is unresponsive, back off and **leave or restore the exchange stop**.
-- Each round is recorded in `kill_events`; escalation events are emitted for S6-04.
+## Failure modes
+| Failure | Behaviour |
+|---|---|
+| Exchange unreachable | Back off, keep halt, keep alerting; never infer a state |
+| Stop rejected on re-place | Counted retry; after the bound, critical alert and wait for the owner |
+| Order status unknown after timeout | Look up by client ID; if still unknown, treat as unknown and do not re-send blindly |
+| Partial fill of a pending entry | Cancel the remainder, then reconcile the filled part and make sure a stop covers it |
+| Owner Flatten refused (no step-up or mismatched phrase) | No order; audited |
 
-## Implementation scope
-**In:** ladder state machine, both O4 options, simulation harness, testnet runs.
-**Out:** alert delivery (S6-04).
-
-## Files or components
-`risk/src/riskengine/killswitch/{ladder,o4,simulate}.py`, tests.
-
-## Dependencies
-S4-07, S4-10, S4-11.
-
-## Security considerations
-Only reduces positions; a test proves no buy order can be produced. Flatten requires Owner step-up.
-
-## Testing requirements
-- Simulated exchange: instant fill, partial fills, never fills, collar break, exchange timeout (stop restored), duplicate-ID retry (no duplicate order).
-- Testnet run of each scenario that the testnet supports.
+## Implementation increments
+1. Simulated exchange and the L3 state machine (block, cancel-verify, preserve, reconcile) with tests.
+2. Stop confirmation and bounded re-place with lookup-before-resend.
+3. Owner Flatten (step-up, testnet only) and the no-buy / no-auto-sell proofs.
+4. Testnet runs of the scenarios the testnet supports (owner machine, `TESTNET_ORDERS=1`); anything else is run on the simulated exchange and labelled so.
+5. ADR-007 implementation notes, progress register.
 
 ## Acceptance criteria
-- Timing within the ADR-007 budgets in simulation.
-- No duplicate orders.
-- No buy order generated.
-- The O4 option is configurable, with A as the testnet default.
+All ten requirements proved by tests; no buy order and no automatic sell is producible; the floor trigger and owner raise both reach L3; every transition is audited; the report states that the floor is a trigger, not a guaranteed maximum loss.
 
-## Definition of done
-Global definition of done; drill in S4-15.
+## Test commands
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest -q risk/tests && uv run pytest -q
+```
+Testnet scenario runs only on the owner's machine; never in CI.
 
-## Documentation updates
-ADR-007 implementation notes; [ACCEPTANCE_CRITERIA.md](../../../project/ACCEPTANCE_CRITERIA.md) drill section if timings change.
-
-## Pull request expectations
-Branch `feat/<issue>-l3-ladder`; security-critical; the PR states that O4 is still Open.
+## Out of scope
+Alert delivery (S6-04), the full reconciler (S4-12), cloud, any live host.
 
 ## Risks and rollback
-The floor is a trigger, not a guaranteed maximum loss (ADR-007); say so in every report. Rollback: revert, leaving L2 behaviour only.
+A stop can gap, fill late or be unavailable; holding behind stops accepts that risk by the owner's decision. Rollback: revert, leaving L2 behaviour.
