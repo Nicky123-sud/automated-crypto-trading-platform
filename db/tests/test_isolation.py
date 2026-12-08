@@ -782,3 +782,26 @@ def test_record_auth_event_is_security_definer_with_a_fixed_search_path(conn: Co
         " 'EXECUTE')",
     )
     assert public_execute is False
+
+
+# TD-08: the capital ledger by account, for the engine role -----------------------------------
+
+
+def test_trading_app_sees_only_the_active_accounts_ledger(conn: Connection, world: World) -> None:
+    """With app.account_id = A only A's rows, with B only B's, with none set none at all."""
+    query = "SELECT DISTINCT account_id FROM capital_ledger"
+    for account in (world.a, world.b):
+        act_as(conn, "trading_app", account_id=account)
+        assert {str(r) for r in conn.execute(text(query)).scalars()} == {account}
+    act_as(conn, "trading_app")
+    assert conn.execute(text(query)).first() is None
+    act_as(conn, "trading_app", scope="platform")  # platform scope reads no account rows
+    assert conn.execute(text(query)).first() is None
+
+
+def test_api_app_cannot_read_the_capital_ledger_in_any_scope(
+    conn: Connection, world: World
+) -> None:
+    for values in ({"account_id": world.a}, {"scope": "platform"}, {}):
+        act_as(conn, "api_app", **values)
+        raises(conn, DENIED, "SELECT count(*) FROM capital_ledger")
