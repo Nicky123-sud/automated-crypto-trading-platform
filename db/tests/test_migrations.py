@@ -64,7 +64,11 @@ USERS_LOOKUP = BASELINE.with_name("0004_users_lookup.py")
 AUDIT_CHAIN_SHA256 = "e88898b51d9372848d62e6d1e0f567916ef7dd021e054ba61d704a21bacf3bd1"
 AUDIT_CHAIN = BASELINE.with_name("0005_audit_hash_chain.py")
 # S2-13a: 0006 is frozen too now that 0007 builds on it (the file as merged in 399f644).
-WEBAUTHN_SHA256 = "0ee816fb582279da9836edba31d04199987e95f42e2ea3d98a9834c942849a61"
+# Not a secret: the public SHA-256 of a committed file. gitleaks' generic-api-key rule matches
+# "auth" inside the name WEBAUTHN, hence the inline allow on this one line.
+WEBAUTHN_SHA256 = (
+    "0ee816fb582279da9836edba31d04199987e95f42e2ea3d98a9834c942849a61"  # gitleaks:allow
+)
 WEBAUTHN = BASELINE.with_name("0006_webauthn_stepup.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
