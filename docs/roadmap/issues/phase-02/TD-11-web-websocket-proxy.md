@@ -5,7 +5,7 @@
 | ID | TD-11 |
 | Phase | 2: Backend and owner dashboard (technical debt found while capturing the S2-10 screenshots, 8 Dec 2026) |
 | State | SPEC. Claude Web refines it before it can be READY. Recommended with or before S2-11 |
-| GitHub | to be filed (not READY) |
+| GitHub | #175 (not READY) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend`, `area:backend` |
 | Depends on | S2-07 (DONE), S2-09 (DONE), TD-03 (#169, the web server's forwarded-address preload) |
 | Requirements | FR-05, NFR-08 |
