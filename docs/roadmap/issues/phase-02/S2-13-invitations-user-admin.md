@@ -4,11 +4,61 @@
 |---|---|
 | ID | S2-13 |
 | Phase | 2: Backend and owner dashboard |
-| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38) |
 | GitHub | #110 (published 3 Dec 2026; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
-| Depends on | S2-04, S2-05 |
+| Depends on | S2-04, S2-05 (both DONE); TD-03 (#127) and TD-10 (#161) first: stack on them while unmerged |
 | Requirements | NEW-8 (multi-user, ADR-012), FR-01, FR-02 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `5836ef0`.
+
+**Split (8 Dec 2026):** this ticket is now **S2-13a, the API and database only**. The screens (invitation form, acceptance flow, users list) move to **S2-13b**, after S2-05b, because the acceptance flow and every owner action need the hardware-key screens that S2-05b builds. Tests use simulated authenticators (the owner's 7 Dec decision for S2-05).
+
+| Item | Value |
+|---|---|
+| Branch | `feat/110-invitations-api` |
+| Owner approvals | Before starting: none. Before merging: **critical** (auth, RLS/grant migration, A34 and #125): the owner's "merge N" |
+| New dependencies | None |
+| Migration | Yes: the next free revision at implementation time (`0007` today; if another batch PR lands one first, renumber before merge). Only what the code needs: for example an `account_display_name` on `invitations`, and SECURITY DEFINER functions for the writes |
+| Files (hypotheses, checked against `main` at `5836ef0`) | new `api/src/tradeapi/accounts/{routes,store}.py`, `api/src/tradeapi/app.py`, `api/src/tradeapi/auth/audit.py` (new actions), `api/src/tradeapi/owner/stepup.py` (reuse `step_up`), `db/migrations/versions/0007_*.py`, `api/tests/accounts/`, `api/tests/rbac/test_matrix.py`, `db/tests/test_isolation.py`, `api/openapi.json` |
+| Facts from the code | `invitations` exists since 0002 (`email_hash`, `token_hash` unique, `invited_by`, `account_role`, `expires_at`, `used_at`); 0003 revoked INSERT/UPDATE on `invitations` and `account_memberships` from `api_app`; `users.disabled_at` and `accounts.status` exist; owner step-up is `step_up("<action>")` in `owner/stepup.py` |
+
+### Decisions (refinement)
+1. **Writes go through narrow SECURITY DEFINER functions** with a fixed `search_path` (the `record_auth_event` pattern), never by granting `api_app` INSERT or UPDATE again.
+2. **Invitations are for new account owners only.** A viewer is always an existing user granted by the account owner (`POST /api/v1/accounts/{own}/viewers`). The invitation stores the new account's display name.
+3. **Token:** 256-bit from `secrets`, shown once, stored as its HMAC (the existing `token_hash`), compared in constant time, single use (`used_at` set in the same transaction that creates the user), 72-hour expiry, and the `/auth` rate limit applies.
+4. **Step-up:** inviting and disabling or enabling users need the platform owner's step-up; granting or revoking a viewer needs the account owner's step-up (the account owner registers a key during acceptance).
+5. **Disabling** a user revokes every session in the same transaction; disabling an account also sets that account's halt (`halt_state` row for the account) and never clears it.
+6. **O22:** invited users may use testnet and paper only until O22 is settled; nothing in this ticket enables live trading.
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| Expired, used, unknown or tampered token | 400 with one generic message; audited; nothing created |
+| Two acceptances race for one token | Exactly one succeeds (row lock or unique update); the other gets the generic refusal |
+| Redis down (rate limit) | 503, as for all `/auth` routes |
+| Step-up missing or wrong | 403, audited, nothing changed |
+
+### Tests
+Unit (token lifecycle), database (functions only reachable as intended, RLS, cross-account), API (invite, accept, sign in, see only the new own account, viewer grant and revoke, disable ends sessions on the next request), RBAC matrix entries, captured logs with no token or email.
+
+### Test commands
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q
+DATABASE_URL=postgresql+psycopg://<owner>:<pw>@127.0.0.1:5432/<db> REQUIRE_DB=1 uv run pytest -q db/tests api/tests
+python .github/scripts/governance_check.py
+```
+
+### Acceptance criteria (S2-13a)
+The API criteria below, proved by tests: an invited user creates a login and sees only their own empty account; a reused or expired token is refused and audited; a disabled user's next request gets 401; the cross-account tests pass. The screen criteria move to S2-13b.
+
+### Evidence artefacts
+CI run link; migration up and down output from the `database` job; test names.
+
+### Rollback
+Revert the PR; the migration's downgrade restores the previous grants and drops what it added.
 
 ## Objective
 Let the platform owner invite a person to the platform. The invited person creates their own login (password, TOTP, hardware key) and gets their own trading account. Let the platform owner disable a user or account.

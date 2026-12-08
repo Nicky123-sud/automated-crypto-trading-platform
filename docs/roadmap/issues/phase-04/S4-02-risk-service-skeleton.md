@@ -4,11 +4,54 @@
 |---|---|
 | ID | S4-02 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38) |
 | GitHub | #60 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk` |
 | Depends on | S4-01; S2-01 patterns |
 | Requirements | ADR-003 (P5), FR-21, NFR-02, NFR-06 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `5836ef0`. Phase 4 development is authorised (A37, 7 Dec 2026); this ticket places no order and holds no key.
+
+| Item | Value |
+|---|---|
+| Branch | `feat/60-risk-service` |
+| Owner approvals | Before starting: none. Before merging: **critical** (risk engine, role migration, new service): the owner's "merge N" |
+| New dependencies | None beyond the approved API stack (FastAPI, uvicorn, SQLAlchemy, psycopg, structlog) reused as a new uv workspace member `risk` |
+| Migration | Yes: the next free revision at implementation time (the spec's "0005" is taken; today it is `0007` or `0008`, depending on whether S2-13a lands first). Creates role `risk_app` (NOLOGIN, NOBYPASSRLS) and table `risk_approvals` with `account_id`, RLS and a cross-account test (TD-08 rule) |
+| Files (hypotheses) | `risk/pyproject.toml`, `risk/src/riskengine/{app,contracts,pipeline,store}.py`, `risk/Dockerfile`, `risk/tests/`, `db/migrations/versions/00NN_risk_service.py`, `db/tests/`, `infra/compose/compose.yaml`, `pyproject.toml` (workspace member, mypy files, testpaths, no-float list), `.github/workflows/ci.yml` (coverage gate for `riskengine`) |
+| Facts from the code | `risk_events` exists (0001) with `account_id` and RLS (0002); `halt_state` has a clear-guard trigger allowing only its owner role to clear (0002); `trading_app` and `api_app` exist; there is no `risk/` directory yet |
+
+### Decisions (refinement)
+1. **The contract carries `account_id`** (ADR-012). Every approval row and every risk event belongs to one account; RLS by `app.account_id`, as for the other per-account tables.
+2. **Refuse-all pipeline.** Every request is persisted with decision `refuse` and reason `not_implemented`. Validation failure, database failure and any exception also answer `refuse` (HTTP 200 with a refusal body, or 503 that the caller must treat as refuse; the contract says which, and S4-09 relies on it).
+3. **`risk_app` grants:** INSERT and SELECT on `risk_approvals` and `risk_events`; SELECT and set-only UPDATE on `halt_state` (the existing guard already stops it clearing). No grant on `capital_ledger`, users, sessions or keys.
+4. **Network:** compose service `risk` on the internal network, no host port; the API does not call it in this ticket.
+5. **Coverage:** `riskengine` gated at 80% in its own CI step, 95% target on calculations (none yet).
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| Malformed body, float value, unknown symbol, sell side | `refuse` with a reason; persisted |
+| Database unreachable | `refuse` (or 503 per the contract); never approve |
+| Unhandled exception | `refuse`; logged without request secrets |
+
+### Test commands
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q risk/tests
+DATABASE_URL=postgresql+psycopg://<owner>:<pw>@127.0.0.1:5432/<db> REQUIRE_DB=1 uv run pytest -q db/tests risk/tests
+docker compose -f infra/compose/compose.yaml up -d --build risk   # healthy in the stack (CI stack job)
+```
+
+### Acceptance criteria
+Every request gets a persisted `refuse`; every error path refuses; `risk_app` cannot read another account's approvals or clear a halt (database tests); the service is healthy in the CI `stack` job; coverage gate passes.
+
+### Evidence artefacts
+CI run link; migration up/down output; the stack job's health line.
+
+### Rollback
+Revert the PR; the downgrade drops `risk_approvals` and `risk_app`.
 
 ## Objective
 Create the separate `risk/` service with its own database role, a versioned approval contract and persisted approval records. Any internal error answers "refuse".
