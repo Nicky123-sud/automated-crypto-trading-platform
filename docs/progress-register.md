@@ -847,3 +847,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** `statement_timeout` is not set (not in scope); engine writers adopt the rule when they exist (Phase 3 and 4).
 - **Outstanding dependencies:** the owner's "merge N" (critical: auth code paths and database session settings).
 - **Next recommended task:** TD-04 (#134).
+
+## 2026-12-07 TD-01 (#58): unit tests for the candle downloader CLI and store
+- **Objective:** Raise unit coverage of `engine/downloader/__main__.py` and `store.py` (0% outside the database job) to at least 90% with branch coverage, with no behaviour change.
+- **Implementation completed:** `engine/tests/test_downloader_cli.py` (fake HTTP and connection; real archive parsing and checksums): approved pairs only (BNB/USDT included, A30), timeframe refusal, inclusive months across a year, DSN driver, a full run with report file and gap lines, missing archives counted, no-checksum stop, checksum mismatch stops before any insert, defaults cover 3 pairs x 4 timeframes, rerun reports zero. `engine/tests/test_downloader_store.py` (fake connection): COPY staging and upsert-once, Decimal prices into COPY, timeframe refused before SQL, gap step per timeframe. `db/tests/test_candle_store.py`: NUMERIC(38, 18) round-trip returns the exact Decimals. `pyproject.toml`: `engine.downloader` joins `[tool.coverage.run] source`, so the quality job's existing `pytest --cov` report shows it (no workflow edit, no threshold change). Finding named (not a defect, no behaviour change): the CLI does not retry a checksum mismatch; it stops the run before inserting (fail closed). Transient HTTP errors are retried inside `fetch` (tested in `test_binance_vision.py`).
+- **Files changed:** `engine/tests/test_downloader_cli.py`, `engine/tests/test_downloader_store.py`, `db/tests/test_candle_store.py`, `pyproject.toml`, this register.
+- **Tests executed (local, VERIFIED unless noted):** `pytest engine/tests/test_downloader_cli.py engine/tests/test_downloader_store.py --cov=engine.downloader --cov-branch`: 23 passed; `__main__.py` 98% (the missed line is the `__main__` guard), `store.py` 100%; full `pytest --cov` (no database): 1,649 passed, 99.10% against 95%, downloader rows in the report; `ruff`, `ruff format`, `mypy` (108 files): clean. The new database test runs in CI only (Docker Desktop unresponsive here): NOT VERIFIED locally.
+- **Results:** acceptance criteria met locally for both modules (>= 90% with branch coverage); CI evidence in the PR.
+- **Security findings:** none (public data only).
+- **Known limitations:** none.
+- **Outstanding dependencies:** Claude Web's review recommendation (A34 gate 1), then self-merge.
+- **Next recommended task:** TD-05 (#135).
+
