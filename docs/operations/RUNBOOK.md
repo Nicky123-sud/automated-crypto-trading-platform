@@ -46,6 +46,8 @@ Every incident gets a report in `docs/reports/incidents/`, with the timeline, ca
 - After a restore, run the audit-chain verifier (S2-06, S7-04) and reconcile the ledger to the exchange before clearing any halt.
 
 ## 5. Deployment and rollback
+**Client addresses behind a proxy (Current, TD-03).** Set the API's `TRUSTED_PROXIES` to the exact address of each hop that sends `X-Forwarded-For` to it, as CIDRs with zero host bits (`10.231.27.10/32` in compose), never a whole subnet that also carries other traffic. Too wide lets a client forge its address; too narrow puts every user in one shared rate-limit bucket. An invalid value stops the API at start (`TRUSTED_PROXIES` is named, its value is not). The web server overwrites `X-Forwarded-For` with its own TCP peer, so a load balancer in front of it (S6-02) needs `web/forwarded-for.mjs` extended first, or every user shares one bucket. Check after each deploy: two browsers each get their own 20-per-minute auth window.
+
 **Planned (S6-02, S6-10):**
 - Images are pinned by digest. A deploy needs the owner's approval in the workflow.
 - Roll back by redeploying the previous digest.

@@ -256,7 +256,12 @@ def make_auth(services: Services, logs: LogCapture) -> Iterator[AuthFactory]:
     clients: list[TestClient] = []
 
     def build(
-        *, kek_b64: str = KEK_B64, db_url: str | None = None, hmac_key: str | None = None
+        *,
+        kek_b64: str = KEK_B64,
+        db_url: str | None = None,
+        hmac_key: str | None = None,
+        peer: str = "testclient",
+        trusted_proxies: str = "",
     ) -> AuthClient:
         settings = make_settings(
             DATABASE_URL=db_url or services.api_url,
@@ -264,11 +269,17 @@ def make_auth(services: Services, logs: LogCapture) -> Iterator[AuthFactory]:
             TOTP_KEK=kek_b64,
             # A fresh key per client: its email, IP and rate-limit hashes are its own.
             AUTH_HMAC_KEY=hmac_key or secrets.token_urlsafe(32),
+            TRUSTED_PROXIES=trusted_proxies,  # TD-03; empty: forwarded headers are ignored
         )
         clock = FakeClock()
         app = create_app(settings, passwords=Passwords(FAST_HASHER), clock=clock)
         configure_logging("INFO", stream=logs.stream)
-        client = TestClient(app, base_url="https://testserver", backend_options=BACKEND_OPTIONS)
+        client = TestClient(
+            app,
+            base_url="https://testserver",
+            backend_options=BACKEND_OPTIONS,
+            client=(peer, 50000),  # TD-03: the socket peer the API sees
+        )
         client.__enter__()
         clients.append(client)
         return AuthClient(client=client, clock=clock)

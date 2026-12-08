@@ -56,6 +56,12 @@ python .github/scripts/governance_check.py
 ### Evidence artefacts
 CI run link; test names; the recorded forwarded headers from the web hop; the owner's two-browser check in the progress register (or NOT VERIFIED with the reason).
 
+**Recorded 8 Dec 2026 (Claude Code, local build of `web`, Next.js 16.5.1; `next start` and the standalone `server.js` behave the same).** A request sent with `X-Forwarded-For: 203.0.113.9`, `Forwarded: for=198.51.100.7` and `X-Real-IP: 192.0.2.44` reached the upstream as:
+- Next.js as shipped: `x-forwarded-for: 203.0.113.9`, `forwarded: for=198.51.100.7`, `x-real-ip: 192.0.2.44`, plus `x-forwarded-host`. With no client header, no `X-Forwarded-For` is sent at all. **The rewrite neither adds nor appends the client address; it passes the browser's values through.**
+- With `web/forwarded-for-preload.mjs`: `x-forwarded-for: 127.0.0.1` (the real peer), no `forwarded`, no `x-real-ip`.
+
+So decision 3 applies: the proxy now sets the header itself (overwrite, not append), and CI re-checks the built server on every run (`web/scripts/check-forwarded-headers.mjs`).
+
 ### Rollback
 Revert the PR; with `TRUSTED_PROXIES` empty the old behaviour returns.
 
