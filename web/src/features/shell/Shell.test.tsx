@@ -1,8 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { parseSignedIn } from "@/features/session/store";
-
 import { Shell, type ShellView } from "./Shell";
 
 function text(view: ShellView): string {
@@ -15,7 +13,7 @@ function text(view: ShellView): string {
 const nothing: ShellView = {
   kind: "ready",
   context: "viewer",
-  accounts: null,
+  accounts: [],
   activeAccountId: null,
   switchError: null,
 };
@@ -24,8 +22,7 @@ describe("the shell shows real data only (A40)", () => {
   it.each<[string, ShellView]>([
     ["while checking", { kind: "checking" }],
     ["when the API is unreachable or erroring", { kind: "unavailable" }],
-    ["when the API returned nothing about the account", nothing],
-    ["when the user has no account", { ...nothing, accounts: [] }],
+    ["when the user has no account", nothing],
   ])("shows no digit %s", (_name, view) => {
     const shown = text(view);
     expect(shown).not.toMatch(/\d/);
@@ -48,7 +45,7 @@ describe("the shell shows real data only (A40)", () => {
     );
     const two: ShellView = {
       ...one,
-      accounts: [...(one.kind === "ready" && one.accounts ? one.accounts : []),
+      accounts: [...(one.kind === "ready" ? one.accounts : []),
         { account_id: "a-2", display_name: "Second", role: "account_viewer" }],
     };
     expect(renderToStaticMarkup(<Shell view={two} onSwitch={() => undefined} />)).toContain(
@@ -59,17 +56,5 @@ describe("the shell shows real data only (A40)", () => {
   it("labels the platform admin view separately from an account view", () => {
     expect(text({ ...nothing, context: "admin" })).toContain("Platform admin view");
     expect(text(nothing)).toContain("Account view");
-  });
-});
-
-describe("parseSignedIn", () => {
-  it("accepts the sign-in answer and rejects anything malformed", () => {
-    const good = { accounts: [{ account_id: "x", display_name: "X", role: "r" }], active_account_id: "x", context: "viewer" };
-    expect(parseSignedIn(JSON.stringify(good))).toEqual(good);
-    for (const bad of [null, "", "{", "42", JSON.stringify({ ...good, context: "root" }),
-      JSON.stringify({ ...good, accounts: [{ account_id: 1 }] }),
-      JSON.stringify({ ...good, active_account_id: 7 })]) {
-      expect(parseSignedIn(bad)).toBeNull();
-    }
   });
 });

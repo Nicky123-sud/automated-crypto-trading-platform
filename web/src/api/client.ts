@@ -14,6 +14,7 @@ type Schemas = components["schemas"];
 export type AccountSummary = Schemas["AccountOut"];
 export type SignedIn = Schemas["SignedInOut"];
 export type Session = Schemas["SessionOut"];
+export type CurrentSession = Schemas["CurrentSessionOut"];
 
 export interface ApiFailure {
   ok: false;
@@ -93,10 +94,10 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),
     /**
-     * Is the session still valid? There is no "current session" endpoint yet (follow-up), so
-     * this asks the cheapest account-scoped read. Its values are never shown by the shell.
+     * The current session as the server sees it now (TD-10): context, active account and the
+     * caller's own accounts. The shell shows only this; nothing is kept in browser storage.
      */
-    probeSession: () => call<Schemas["HaltOut"]>(fetcher, "/api/v1/halt", { method: "GET" }),
+    session: () => call<CurrentSession>(fetcher, "/api/v1/auth/session", { method: "GET" }),
   };
 }
 

@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { createClient } from "@/api/client";
-import { saveSignedIn } from "@/features/session/store";
 
 import { messageFor, restartAfter, type Step } from "./messages";
 
@@ -53,7 +52,6 @@ export function LoginForm() {
     const result = await client.totp({ code: String(form.get("code") ?? "").trim() });
     setBusy(false);
     if (result.ok) {
-      saveSignedIn(result.data);
       router.replace("/");
       return;
     }

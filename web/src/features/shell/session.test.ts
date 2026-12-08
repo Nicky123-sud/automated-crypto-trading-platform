@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+
+import type { ApiResult, CurrentSession } from "@/api/client";
+
+import { viewForSession } from "./session";
+
+const A = { account_id: "a-1", display_name: "Main", role: "account_owner" };
+const B = { account_id: "b-2", display_name: "Second", role: "account_viewer" };
+
+function ok(data: Partial<CurrentSession>): ApiResult<CurrentSession> {
+  return {
+    ok: true,
+    data: {
+      context: "viewer",
+      active_account_id: null,
+      accounts: [],
+      expires_at: "2026-12-08T10:00:00+00:00",
+      as_of: "2026-12-08T09:00:00+00:00",
+      ...data,
+    },
+  };
+}
+
+describe("viewForSession (TD-10)", () => {
+  it("shows exactly what the server returned on 200", () => {
+    expect(viewForSession(ok({ context: "admin", accounts: [A, B], active_account_id: "b-2" }))).toEqual({
+      kind: "ready",
+      context: "admin",
+      accounts: [A, B],
+      activeAccountId: "b-2",
+      switchError: null,
+    });
+  });
+
+  it("sends a 401 (expired, revoked, logged out) to sign-in", () => {
+    expect(viewForSession({ ok: false, status: 401, code: "unauthorized" })).toEqual({ kind: "signin" });
+  });
+
+  it.each([
+    ["unreachable", 0, "unavailable"],
+    ["database down", 503, "service_unavailable"],
+    ["a server error", 500, "internal_error"],
+    ["an unexpected refusal", 403, "forbidden"],
+  ])("shows unavailable, never last known accounts, when %s", (_name, status, code) => {
+    expect(viewForSession({ ok: false, status, code })).toEqual({ kind: "unavailable" });
+  });
+
+  it.each([
+    ["an unknown context", { context: "root" as unknown as "viewer" }],
+    ["accounts that are not a list", { accounts: "x" as unknown as [] }],
+    ["an account without a name", { accounts: [{ account_id: "x", role: "r" }] as unknown as [] }],
+    ["a non-string active account", { active_account_id: 7 as unknown as string }],
+  ])("treats %s as unavailable", (_name, data) => {
+    expect(viewForSession(ok(data))).toEqual({ kind: "unavailable" });
+  });
+
+  it("never shows an active account the caller is not listed in", () => {
+    const view = viewForSession(ok({ accounts: [A], active_account_id: "someone-else" }));
+    expect(view).toMatchObject({ kind: "ready", activeAccountId: null, accounts: [A] });
+  });
+});

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/api/client";
-import { clearSignedIn } from "@/features/session/store";
 
 export function LogoutRunner() {
   const router = useRouter();
@@ -14,7 +13,6 @@ export function LogoutRunner() {
 
   useEffect(() => {
     let live = true;
-    clearSignedIn();
     void client.logout().then((result) => {
       if (!live) {
         return;
