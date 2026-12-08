@@ -60,6 +60,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 TD-12 (#176): login hardening follow-ups (Claude Code)
+- **Objective:** close the three LOW findings from the TD-03 and S2-13a review without weakening A49 or A50.
+- **Implementation completed:** (1) IPv6 clients count as their /64 for the per-address limit and the pair (`client_ip.bucket`); IPv4 exact. (2) The fifth wrong TOTP code from the session's own pair ends a `pending_totp` session; the next request answers as an expired session. Counted from `login_attempts`, no migration. (3) `auth.login.throttled` and `auth.invitation.refused` rows capped at one per (scope, subject) per 15 minutes, with a `suppressed` count in the next row (`auth/audit_cap.py`, Redis, per-process subject tags).
+- **Files changed:** `api/src/tradeapi/client_ip.py`, `auth/routes.py`, `auth/throttle.py`, `auth/audit_cap.py` (new), `admin/routes.py`, `owner/routes.py`; tests `auth/test_login_hardening.py` (new), `auth/test_audit_cap.py` (new), `test_client_ip.py`, and two existing tests (`auth/test_flow.py`, `admin/test_invitations.py`); `docs/security/SECURITY_CONTROLS.md`, this register.
+- **Tests executed:** `uv run ruff check .`, `ruff format --check .`, `mypy`; `pytest api/tests --cov=tradeapi` and `pytest db/tests` with TimescaleDB 2.32.2-pg16 and Redis 8.12.0 (throwaway local containers).
+- **Results:** see the PR (local and CI).
+- **Security findings:** a cap keyed by refusal reason would let the timing of the audit write reveal the reason (A50), so invitation refusals share one scope per address.
+- **Known limitations:** OWNER DECISION REQUIRED. The ticket asks for the existing suites to pass unchanged, but item 3 by definition writes one throttled row where `test_flow.py` expected two. That assertion and two invitation tests (several refusal rows from one address in one window) are changed, each with a comment saying why; their intent is kept.
+- **Outstanding dependencies:** none.
+- **Next recommended task:** TD-02 (#113).
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
