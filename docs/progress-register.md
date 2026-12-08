@@ -851,3 +851,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** metrics sample equity at each closed trade (labelled in `basis`), not on a fixed calendar; testnet and live sources come later (S4, S8).
 - **Outstanding dependencies:** S2-07 (#153) merges first; then the owner's "merge N" (critical because the CI no-float line changed).
 - **Next recommended task:** S3-03 (#49), stacked on S3-02 (#154).
+
+## 2026-12-08 S2-08 (#42) review fixes (PR #158)
+
+- **Objective:** Claude Web review: metrics were always `unavailable` on a real bot, and only the first 500 trades were read.
+- **Implementation completed:** `account/routes.py`: `utc()` reads a Freqtrade date without a time zone as UTC and converts an aware one to UTC (documented in the module and SYSTEM_ARCHITECTURE section 5). `_all_trades()` follows `offset` in pages of 500 until the bot's `total_trades`; a short or empty page, a `total_trades` that changes during the read, or more than 100,000 trades gives `unavailable` with reason `trade history incomplete` and every number null. Trades are sorted by parsed exit time; `period_start` is the earliest entry.
+- **Files changed:** `api/src/tradeapi/account/routes.py`, `api/tests/test_read_endpoints_unit.py`, `docs/architecture/SYSTEM_ARCHITECTURE.md`, this register.
+- **Tests executed:** `pytest api/tests` (no services): 427 passed, 7 skipped (service tests run in CI). New: a closed trade in Freqtrade's own `/api/v1/trades` shape with naive dates gives `simulated` with exact Decimals; `utc()` on naive, `Z` and `+02:00`; 1,203 trades read as offsets 0, 500, 1000; short, empty-page, over-cap and changing histories are `unavailable` with null numbers; malformed pages are `bot answered unexpected data`.
+- **Results:** VERIFIED locally. The old parsing raised `MoneyError: trade times must be timezone-aware` on a naive Freqtrade date (VERIFIED, reproduced). CI: see the PR.
+- **Security findings:** none. `ruff`, `ruff format`, `mypy` (73 files) clean.
+- **Known limitations:** NOT VERIFIED against a running Freqtrade bot (no Docker on this machine); the payload shape follows Freqtrade's REST schema.
+- **Outstanding dependencies:** owner "merge 158" after #153.
+- **Next recommended task:** S3-02 (#154) review fixes.

@@ -12,9 +12,11 @@ import json
 import re
 import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, ClassVar
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi import Request
@@ -87,6 +89,8 @@ def bot(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
 
     async def fake_get_json(settings: Any, path: str) -> Any:
         answer = answers.get(path.split("?", maxsplit=1)[0])
+        if callable(answer):
+            answer = answer(path)
         if isinstance(answer, Exception):
             raise answer
         if answer is None:
@@ -194,15 +198,38 @@ def trade(open_rate: float, close_rate: float, profit: float, day: int) -> dict[
     }
 
 
+class Listing:
+    """Freqtrade's ``GET /api/v1/trades``: ``limit`` (at most 500) and ``offset``, oldest first."""
+
+    def __init__(self, trades: list[Any], *, total: int | None = None, page_cap: int = 500) -> None:
+        self.trades = trades
+        self.total = len(trades) if total is None else total
+        self.page_cap = page_cap
+        self.requested: list[int] = []
+
+    def __call__(self, path: str) -> dict[str, Any]:
+        query = parse_qs(urlsplit(path).query)
+        limit = min(int(query["limit"][0]), self.page_cap)
+        offset = int(query.get("offset", ["0"])[0])
+        self.requested.append(offset)
+        rows = self.trades[offset : offset + limit]
+        return {
+            "trades": rows,
+            "trades_count": len(rows),
+            "offset": offset,
+            "total_trades": self.total,
+        }
+
+
 def test_metrics_for_the_bound_bot_are_simulated(bot: dict[str, Any]) -> None:
     bot["balance"] = BALANCE
-    bot["trades"] = {
-        "trades": [
+    bot["trades"] = Listing(
+        [
             trade(100, 110, 9.79, 1),
             trade(110, 105, -5.215, 2),
             {"is_open": True, "close_date": None},
         ]
-    }
+    )
     with client_for(
         BOUND, FREQTRADE_DRYRUN_ACCOUNT_ID=str(BOUND), FREQTRADE_API_URL="http://bot:8080"
     ) as client:
@@ -214,7 +241,7 @@ def test_metrics_for_the_bound_bot_are_simulated(bot: dict[str, Any]) -> None:
 @pytest.mark.parametrize("trades", [[], [{"is_open": True, "close_date": None}]])
 def test_no_closed_trades_is_unavailable_not_zero(bot: dict[str, Any], trades: list[Any]) -> None:
     bot["balance"] = BALANCE
-    bot["trades"] = {"trades": trades}
+    bot["trades"] = Listing(trades)
     with client_for(
         BOUND, FREQTRADE_DRYRUN_ACCOUNT_ID=str(BOUND), FREQTRADE_API_URL="http://bot:8080"
     ) as client:
@@ -227,7 +254,7 @@ def test_metrics_unbound_or_broken_are_unavailable(bot: dict[str, Any]) -> None:
     with client_for(OTHER, FREQTRADE_DRYRUN_ACCOUNT_ID=str(BOUND)) as client:
         assert client.get("/api/v1/metrics").json()["reason"] == "no simulated account bound"
     bot["balance"] = BALANCE
-    bot["trades"] = {"trades": [{"is_open": False, "close_date": "x"}]}
+    bot["trades"] = Listing([{"is_open": False, "close_date": "x"}])
     with client_for(BOUND, FREQTRADE_DRYRUN_ACCOUNT_ID=str(BOUND)) as client:
         body = client.get("/api/v1/metrics").json()
     assert body["reason"] == "bot answered unexpected data"
@@ -235,6 +262,182 @@ def test_metrics_unbound_or_broken_are_unavailable(bot: dict[str, Any]) -> None:
     with client_for(BOUND, FREQTRADE_DRYRUN_ACCOUNT_ID=str(BOUND)) as client:
         bot.clear()
         assert client.get("/api/v1/metrics").json()["reason"] == "bot unreachable"
+
+
+# A closed trade as Freqtrade serialises it in ``GET /api/v1/trades`` (dry run, spot): dates are
+# printed without a time zone and are UTC; ``*_timestamp`` fields are UTC milliseconds.
+FREQTRADE_TRADE: dict[str, Any] = {
+    "trade_id": 1,
+    "pair": "BTC/USDT",
+    "base_currency": "BTC",
+    "quote_currency": "USDT",
+    "is_open": False,
+    "exchange": "binance",
+    "amount": 0.0015,
+    "amount_requested": 0.0015,
+    "stake_amount": 150.0,
+    "max_stake_amount": 150.0,
+    "strategy": "SampleStrategy",
+    "enter_tag": None,
+    "timeframe": 5,
+    "fee_open": 0.001,
+    "fee_open_cost": 0.15,
+    "fee_open_currency": "USDT",
+    "fee_close": 0.001,
+    "fee_close_cost": 0.153,
+    "fee_close_currency": "USDT",
+    "open_date": "2026-01-01 10:00:00",
+    "open_timestamp": 1767261600000,
+    "open_fill_date": "2026-01-01 10:00:00",
+    "open_fill_timestamp": 1767261600000,
+    "open_rate": 100000.0,
+    "open_rate_requested": 100000.0,
+    "open_trade_value": 150.15,
+    "close_date": "2026-01-01 12:30:00",
+    "close_timestamp": 1767270600000,
+    "realized_profit": 2.697,
+    "close_rate": 102000.0,
+    "close_rate_requested": 102000.0,
+    "close_profit": 0.01796,
+    "close_profit_pct": 1.8,
+    "close_profit_abs": 2.697,
+    "profit_ratio": 0.01796,
+    "profit_pct": 1.8,
+    "profit_abs": 2.697,
+    "exit_reason": "roi",
+    "exit_order_status": "closed",
+    "stop_loss_abs": 90000.0,
+    "stop_loss_ratio": -0.1,
+    "stop_loss_pct": -10.0,
+    "stoploss_last_update": "2026-01-01 10:00:00",
+    "stoploss_last_update_timestamp": 1767261600000,
+    "initial_stop_loss_abs": 90000.0,
+    "initial_stop_loss_ratio": -0.1,
+    "initial_stop_loss_pct": -10.0,
+    "min_rate": 99500.0,
+    "max_rate": 102100.0,
+    "leverage": 1.0,
+    "interest_rate": 0.0,
+    "liquidation_price": None,
+    "is_short": False,
+    "trading_mode": "spot",
+    "funding_fees": 0.0,
+    "amount_precision": 1e-05,
+    "price_precision": 0.01,
+    "precision_mode": 4,
+    "has_open_orders": False,
+    "orders": [],
+}
+
+
+def bound_metrics(bot: dict[str, Any], trades: Any) -> Any:
+    bot["balance"] = BALANCE
+    bot["trades"] = trades
+    with client_for(
+        BOUND, FREQTRADE_DRYRUN_ACCOUNT_ID=str(BOUND), FREQTRADE_API_URL="http://bot:8080"
+    ) as client:
+        return client.get("/api/v1/metrics").json()
+
+
+def test_freqtrade_naive_dates_are_read_as_utc(bot: dict[str, Any]) -> None:
+    """Before the fix every real payload failed tradecore's aware-datetime check: unavailable."""
+    body = bound_metrics(bot, Listing([FREQTRADE_TRADE]))
+    assert body["source"] == "simulated", body
+    assert body["trade_count"] == 1
+    assert body["net_pnl"] == "2.697"
+    assert Decimal(body["total_fees"]) == Decimal("0.303")  # 150 * 0.001 + 153 * 0.001
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["2026-01-01 10:00:00", "2026-01-01T10:00:00Z", "2026-01-01 12:00:00+02:00"],
+)
+def test_utc_reads_naive_as_utc_and_converts_aware(raw: str) -> None:
+    value = account_routes.utc(raw)
+    assert value == datetime(2026, 1, 1, 10, tzinfo=UTC)
+    assert value.utcoffset() == timedelta(0)
+
+
+@pytest.mark.parametrize("raw", [None, 1767261600000, "not a date"])
+def test_utc_refuses_what_is_not_a_date(raw: Any) -> None:
+    with pytest.raises((TypeError, ValueError)):
+        account_routes.utc(raw)
+
+
+def numbered(count: int) -> list[dict[str, Any]]:
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+    rows = []
+    for i in range(count):
+        opened = start + timedelta(hours=2 * i)
+        rows.append(
+            FREQTRADE_TRADE
+            | {
+                "trade_id": i + 1,
+                "open_date": opened.strftime("%Y-%m-%d %H:%M:%S"),
+                "close_date": (opened + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S"),
+                "close_profit_abs": 1 if i % 2 == 0 else -0.5,
+            }
+        )
+    return rows
+
+
+def test_metrics_read_every_page_of_the_history(bot: dict[str, Any]) -> None:
+    pages = Listing(numbered(1203))
+    body = bound_metrics(bot, pages)
+    assert body["source"] == "simulated" and body["trade_count"] == 1203
+    assert Decimal(body["net_pnl"]) == Decimal("301.5")  # 602 * 1 - 601 * 0.5: every page counted
+    assert pages.requested == [0, 500, 1000]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        Listing(numbered(600), total=900),
+        Listing(numbered(600), page_cap=0),
+        Listing(numbered(3), total=account_routes.MAX_TRADES + 1),
+    ],
+    ids=["short", "empty-pages", "over-cap"],
+)
+def test_a_truncated_history_is_unavailable_never_partial(
+    bot: dict[str, Any], answer: Listing
+) -> None:
+    body = bound_metrics(bot, answer)
+    assert body["source"] == "unavailable" and body["reason"] == "trade history incomplete"
+    no_numbers(body, METRIC_NUMBERS)
+
+
+def test_the_cap_is_checked_before_reading_every_page(bot: dict[str, Any]) -> None:
+    pages = Listing(numbered(3), total=account_routes.MAX_TRADES + 1)
+    bound_metrics(bot, pages)
+    assert pages.requested == [0]
+
+
+def test_a_history_that_changes_while_read_is_unavailable(bot: dict[str, Any]) -> None:
+    pages = Listing(numbered(700))
+
+    def growing(path: str) -> dict[str, Any]:
+        page = pages(path)
+        return page | {"total_trades": 700 + len(pages.requested) - 1}  # a trade closes meanwhile
+
+    body = bound_metrics(bot, growing)
+    assert body["reason"] == "trade history incomplete"
+    no_numbers(body, METRIC_NUMBERS)
+
+
+@pytest.mark.parametrize(
+    "page",
+    [
+        {"trades": []},
+        {"trades": None, "total_trades": 0},
+        {"trades": [], "total_trades": "3"},
+        {"trades": [], "total_trades": -1},
+    ],
+    ids=["no-total", "rows-not-list", "total-not-int", "total-negative"],
+)
+def test_a_malformed_trade_page_is_unexpected_data(bot: dict[str, Any], page: Any) -> None:
+    body = bound_metrics(bot, page)
+    assert body["reason"] == "bot answered unexpected data"
+    no_numbers(body, METRIC_NUMBERS)
 
 
 @pytest.mark.parametrize("scope", ["live", "testnet", "dry-run", ""])
