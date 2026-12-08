@@ -948,3 +948,14 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Update (8 Dec 2026):** S3-02's review fixes merged in (loop hoist; coverage source back to `tradecore` only, so this PR adds no coverage-config line either). The hoist renamed `_simulate_one`'s `by_time` to `series`; the cost model's two calls now pass `series.by_time` (no behaviour change). Local (VERIFIED): `ruff`, `ruff format`, `mypy` (133 files) clean; `pytest backtest/tests --cov=backtest --cov-branch`: 94 passed; `fills.py` 97% (lines 62, 68, 286: the same three as before the merge), `costs.py` and `calibrate.py` 100%.
 
 - **Review fixes (8 Dec 2026, Claude Web):** (1) `pyproject.toml` no longer adds `backtest` to `[tool.coverage.run] source` (it diluted the 95% `tradecore` gate); backtest coverage is cited from CI run 47924348599 (`eec323d`, `quality` job): `fills.py` 99% (line 60), `intents.py` 100%, `costs.py` 100%. (2) Slow loop: the exit target and entry limit are rounded once per intent, not per candle, and each pair's candles are indexed once per `simulate` call with their last open time (was a full `max()` scan per intent). New tests count the calls and fail on the old code (3 failed), pass on the new: `pytest backtest/tests`: 62 passed (local, VERIFIED); `ruff`, `ruff format`, `mypy` (127 files): clean.
+
+## 2026-12-08 Docs: S2-07 (#41) residual risks
+- **Objective:** Record two known limits of the merged price relay (owner's batch prompt, item 0).
+- **Implementation completed:** `S2-07-live-price-relay.md` gains "Residual risks": (1) the stale flag follows the miniTicker event time only, so bid and ask from bookTicker (no event time) can be old while `stale` is false, and host clock skew shifts the 30 s boundary; (2) the session is checked only before the socket is accepted, so an open price socket outlives logout or revocation. Each has a proposed mitigation; neither may feed a trading decision as-is (S4-06).
+- **Files changed:** `docs/roadmap/issues/phase-02/S2-07-live-price-relay.md`, this register.
+- **Tests executed:** none needed (docs only); both statements checked against `engine/marketfeed/binance_public.py` and `api/src/tradeapi/market/ws.py` (VERIFIED). Governance check: see the PR.
+- **Results:** documented.
+- **Security findings:** finding (2) is recorded, not fixed: public data only, no account data exposed. A fix needs a ticket (OWNER DECISION REQUIRED: whether to file one).
+- **Known limitations:** no code change.
+- **Outstanding dependencies:** the owner's "merge N" (A47).
+- **Next recommended task:** TD-10 (#161).
