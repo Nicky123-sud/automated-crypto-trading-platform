@@ -4,11 +4,60 @@
 |---|---|
 | ID | S2-14 |
 | Phase | 2: Backend and owner dashboard |
-| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| State | REFINED (8 Dec 2026), split: **S2-14a** (API and database) is READY when the owner names it in the Claude Code prompt (A38), after TD-02 and TD-07; **S2-14b** (the key screen) follows S2-05b and S2-13b |
 | GitHub | #111 (published 3 Dec 2026; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `type:feature`, `area:backend`, `area:trading` |
-| Depends on | S2-02, S2-05, S2-13, TD-02 (free-text log redaction); a crypto library approved in the tooling inventory |
+| Depends on | S2-02, S2-05, S2-13a, TD-02 (free-text log redaction), TD-07 (per-user data key); `cryptography` is already approved |
 | Requirements | NEW-8 (multi-user, ADR-012), FR-03, FR-04, NFR-03 |
+
+## Ticket control (S2-14a, full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `41c510d`, after A46 (testnet) and A48 (crypto-shredding).
+
+**Split:** S2-14a is the API, database and encryption module. The screen moves to **S2-14b**, after S2-05b and S2-13b, because submit and delete need the step-up screens.
+
+| Item | Value |
+|---|---|
+| Branch | `feat/111-user-exchange-keys` |
+| Owner approvals | Before starting: none. Before merging: **critical** (key handling, RLS/grant migration, exchange integration, A34 and #125): the owner's "merge N". No key of any kind is supplied by the owner for this ticket; tests use generated fake keys |
+| Migration | Yes: the next free revision (`0010` today; renumber if another PR lands one first), with a downgrade. Creates `exchange_keys` with RLS, grants and a cross-account test |
+| New dependencies | None (`cryptography` approved) |
+| Files (hypotheses) | `db/migrations/versions/0010_exchange_keys.py`, `api/src/tradeapi/keys/` (routes, store, seal), `api/src/tradeapi/auth/pii.py` (reuse the TD-07 data-key helpers), `api/src/tradeapi/app.py`, `api/src/tradeapi/auth/audit.py`, `engine/` keycheck reuse, `api/tests/keys/`, `api/tests/rbac/test_matrix.py`, `db/tests/test_isolation.py`, `api/openapi.json`, `docs/security/SECRETS_MANAGEMENT.md`, `docs/security/THREAT_MODEL.md` |
+
+### Refinements since the SPEC (A46, A48)
+- **Sealing.** Seal the API secret under the account owner's TD-07 data key (`user_data_keys`, wrapped by `PII_KEK`), with additional authenticated data made of account id, owner user id and the purpose `exchange-key`. A ciphertext moved to another account or user, or used for another purpose, fails to decrypt. Do not add a second master key.
+- **Erasure.** Extend `erase_user_data` so that erasing an owner deletes the `exchange_keys` rows of the accounts they own and halts those accounts. Destroying the data key already makes any copy (backup, export) unreadable; test both.
+- **Testnet only (A46).** The permission check calls only the allow-listed testnet host (`testnet.binance.vision`); any other host or a production key is refused with a reason and nothing is stored. The key is never read from CI secrets; tests mock the exchange.
+- **Refusals.** A key with withdrawal, transfer, margin, futures or options permission is refused with the checker's reason. Refusals store nothing, return no key material, and are audited without it.
+- **Rate limit.** At most 5 submissions per account per hour (counter in the database; excess is refused with 429 and audited once per window, as TD-12).
+- **Step-up.** PUT and DELETE need the owner's fresh step-up as S2-05 defines it for account actions; GET needs none and returns status only (present, permissions as checked, last checked time, last 4 characters of the API key).
+- **No path to the secret.** `decrypt_for_execution(account_id)` lives in a module that no route imports (a test walks the import graph of `tradeapi.*.routes` to prove it) and is callable only with an account context that RLS scopes. Platform owner and admin get 404 for another account's key.
+- **Delete halts.** DELETE removes the row and sets the account's halt, persistently.
+- **Redaction.** Request bodies for this route are never logged; tests assert no log line, error, audit detail or OpenAPI example contains the key or secret (relies on TD-02).
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| Exchange unreachable during the check | Nothing stored; 502 with a fixed message; audited |
+| `PII_KEK` missing | The API refuses to start key routes (same as TD-07); nothing stored |
+| Data key destroyed (erased owner) | Key unreadable; status shows absent |
+| Decrypt fails on tamper or wrong AAD | Fixed error; account halted; audited |
+
+### Implementation increments
+1. Migration, RLS, isolation test and RBAC probes (fail first).
+2. Sealing module with round-trip, moved-ciphertext, tamper, wrong-purpose tests.
+3. Routes with mocked exchange; refusal matrix; rate limit; step-up.
+4. Erasure extension and import-graph test; docs; progress register.
+
+### Test commands
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run pytest -q api/tests/keys api/tests/rbac db/tests && uv run pytest -q
+```
+Plus the CI `database` job (migration up and down).
+
+### Rollback
+Revert the PR; the downgrade drops `exchange_keys`. Only testnet keys can exist.
 
 ## Objective
 Let each account owner submit their own **testnet** exchange key. The platform checks the key's permissions, stores it encrypted for that account only, and never shows it again.

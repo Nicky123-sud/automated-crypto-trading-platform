@@ -4,11 +4,42 @@
 |---|---|
 | ID | TD-11 |
 | Phase | 2: Backend and owner dashboard (technical debt found while capturing the S2-10 screenshots, 8 Dec 2026) |
-| State | SPEC. Claude Web refines it before it can be READY. Recommended with or before S2-11 |
-| GitHub | #175 (not READY) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38) |
+| GitHub | #175 |
 | Labels | `priority:medium`, `type:feature`, `area:frontend`, `area:backend` |
 | Depends on | S2-07 (DONE), S2-09 (DONE), TD-03 (#169, the web server's forwarded-address preload) |
 | Requirements | FR-05, NFR-08 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `41c510d`. Option A is chosen (recommended; no new tool, so no owner decision is needed).
+
+| Item | Value |
+|---|---|
+| Branch | `fix/175-websocket-proxy` |
+| Owner approvals | Before starting: none. Before merging: **critical** (auth-adjacent request path, A34 and #125): the owner's "merge N" |
+| Migration | None |
+| New dependencies | None (`node:http`, `node:net` only) |
+| Files (hypotheses) | `web/forwarded-for.mjs` (or a sibling module it imports), `web/tests/` for the proxy test, `.github/workflows/ci.yml` (extend the existing forwarded-header check; a CI change is critical), `docs/security/THREAT_MODEL.md` (one line), progress register |
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| Upgrade for any path other than `/api/v1/ws/prices` | 404, socket destroyed |
+| API origin down or upgrade stalls | Socket destroyed after a fixed timeout; the Overview keeps polling |
+| Either socket errors or closes | Both are closed; no half-open sockets |
+| Forged `X-Forwarded-For`, `Forwarded`, `X-Real-IP` | Replaced or dropped; the TCP peer is stamped |
+
+### Implementation increments
+1. Tests with a fake upstream (they fail first), then the proxy for the one path.
+2. Extend the CI check on the built server to open a WebSocket through it.
+3. Threat-model line and progress-register entry.
+
+### Test commands
+```sh
+pnpm --dir web lint && pnpm --dir web typecheck && pnpm --dir web test
+```
+Then the existing CI forwarded-header check, run as CI runs it.
 
 ## Objective
 Make `WS /api/v1/ws/prices` work from the browser through the dashboard's web server, so the Overview gets pushed prices instead of falling back to polling every 5 seconds.

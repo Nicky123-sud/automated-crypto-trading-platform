@@ -60,6 +60,21 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
+
+- Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
+- S4-08 rewritten: no automatic sell of any kind (the ADR-007 ladder cancels the stop first, so it is dropped from the automatic path); owner Flatten with step-up is the only forced exit, testnet only. ADR-007 amendment is Provisional until the owner approves it. S4-15 pass criteria updated.
+- Tests executed: governance_check (see PR). Still held: S4-04, S4-06, S4-09 (exposure-cap card open), S4-12 to S4-14.
+
+## 2026-12-08 Fifth batch refined: TD-11, TD-12, TD-02, S2-14a, S2-13b (Claude Web)
+
+- Objective: refine every ticket whose decisions are settled (docs only, no code).
+- Completed: TD-11 (#175) option A; TD-12 (#176, new: IPv6 /64, pending-TOTP revoke, audit-row rate limit); TD-02 (#113) ready for the batch; S2-14 split into S2-14a (API, database, sealing under the TD-07 data key, testnet only, A46) and S2-14b (screen); S2-13b (screens, with the erase-user action) specified. Issue bodies synced.
+- Files changed: the five ticket files under docs/roadmap/issues/phase-02/, docs/roadmap/BACKLOG.md, this register.
+- Tests executed: `python .github/scripts/governance_check.py`: 0 problems (VERIFIED).
+- Security findings: none new. Limitations: S4-04 and S4-08 still wait for the owner's cards.
+- Next: the owner names the batch in the Claude Code prompt; every PR waits for "merge N" (A47).
+
 ## 2026-12-07 Ticket states after the second batch's merges; review of PRs #148 and #149 (Claude Web)
 - **Objective:** Record the merged tickets as DONE and review the two open tests-only PRs.
 - **Implementation completed:** S2-05 (#145, `399f644`), S4-01 (#151, `399e6ef`), TD-05 (#150, `6785d4b`) and TD-09 (#147, `59ec1a5`) marked DONE in BACKLOG and their ticket files; S2-06's stale READY state corrected to DONE; TD-08 and TD-01 shown IN REVIEW. ADR-011 and A41 stay **Provisional** (VERIFIED: decision register row A41 and ADR-011 status line unchanged).

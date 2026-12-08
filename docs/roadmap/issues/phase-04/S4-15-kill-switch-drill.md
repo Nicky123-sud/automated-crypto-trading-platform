@@ -4,10 +4,10 @@
 |---|---|
 | ID | S4-15 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026, after A53). READY when the owner names it in the Claude Code prompt (A38), after S4-08; it runs on the owner's machine |
 | GitHub | #73 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:testing`, `area:risk` |
-| Depends on | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** |
+| Depends on | S4-07b, S4-08, S4-10, S4-11; S4-12 where merged (otherwise S4-08's reconcile step); the owner's machine and testnet key; A46 covers the testnet orders, and the owner starts each run |
 | Requirements | ADR-007 drill criteria, A7 (watchdog and kill-switch testing) |
 
 ## Objective
@@ -15,6 +15,12 @@ Run the kill-switch drill on the Binance spot testnet and record whether each pa
 
 ## Business justification
 This is the phase's exit evidence. A kill switch that has never been fired is an assumption, not a control.
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 after A53 (O4 = B). Branch `test/73-kill-switch-drill`. Critical (kill switch): the owner's "merge N". No migration, no new dependency. Files: `risk/src/riskengine/drill.py`, `risk/tests/`, `docs/reports/TEST_REPORTS/phase-04-kill-switch-drill.md`. Testnet only; the harness refuses any other host; never in CI; the owner supplies and holds the testnet key.
+
+**Pass criteria changed by A53** (replace the criteria below where they differ): halt written within 5 s; entry orders cancelled and their final status verified within 10 s; every confirmed exchange stop still present after the drill (none cancelled by the kill switch); a deliberately removed stop is detected, alerted (first alert event within 60 s) and re-placed within the retry bound; **no market or limit sell is produced automatically** (a drill assertion); unknown-status and timeout scenarios end reconciled with no duplicate order; halt survives a restart. "O4 rule applied within 90 s" becomes "hold-and-alert state reached within 90 s". Scenarios: `crash_feed`, `frozen_exchange` (simulated exchange, labelled), `partial_fills`, `rejected_stop`, `missing_stop`, each three times. The owner-initiated Flatten is drilled once on testnet, with step-up.
 
 ## Technical requirements
 - A drill harness `python -m riskengine.drill --scenario {crash_feed,frozen_exchange,partial_fills,unfilled_limits}`:
