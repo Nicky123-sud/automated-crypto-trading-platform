@@ -840,6 +840,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the 24-hour local run (connect and reconnect counts) is owner-machine evidence and not yet done; staleness does not yet pause trading (S4-06).
 - **Outstanding dependencies:** the owner's "merge N" (critical: exchange integration, RBAC change, CI no-float paths).
 - **Next recommended task:** S3-02 (#48).
+- **Review fixes (8 Dec 2026, Claude Web):** the PR says `Refs #41`, not `Closes #41` (VERIFIED: GitHub lists no closing issue for #153); #41 stays open until the 24-hour local run is done. `main` merged in; the RBAC matrix conflict kept both sides (this PR's WebSocket probes and TD-08's ledger probes). Local: `ruff`, `mypy` (129 files) clean; `pytest api/tests` without services: 374 passed, 7 skipped (the matrix runs in CI).
 
 ## 2026-12-07 S2-08 (#42): read-only market, portfolio, halt and metrics endpoints
 - **Objective:** Typed read endpoints for candles, prices, portfolio, metrics and halt state, each value carrying its source so simulated data is never shown as live (A40). READY: owner and Claude Web, 7 Dec 2026 (A38). **Stacked on S2-07 (#153)**, which is not merged yet; `GET /api/v1/prices` reads its Redis keys.
@@ -864,7 +865,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** owner "merge 158" after #153.
 - **Next recommended task:** S3-02 (#154) review fixes.
 
-- **Review fixes (8 Dec 2026, Claude Web):** the PR says `Refs #41`, not `Closes #41` (VERIFIED: GitHub lists no closing issue for #153); #41 stays open until the 24-hour local run is done. `main` merged in; the RBAC matrix conflict kept both sides (this PR's WebSocket probes and TD-08's ledger probes). Local: `ruff`, `mypy` (129 files) clean; `pytest api/tests` without services: 374 passed, 7 skipped (the matrix runs in CI).
 
 ## 2026-12-07 TD-04 (#134): guard the exit path
 - **Objective:** Make sure no strategy can block, delay or re-price an exit, including the fail-closed `stop_missing` exit and the stop-loss (review of PR #133).
