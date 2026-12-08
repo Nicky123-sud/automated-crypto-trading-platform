@@ -226,20 +226,28 @@ async def _check_totp(
     return "ok"
 
 
-async def _totp_failed(
+async def _totp_failed(  # noqa: PLR0913 - the attempt, the lock check and its audit
     conn: AsyncConnection,
     user: store.UserRow,
     email_h: str,
     ip_h: str,
     stage: str,
+    *,
+    revoke: str | None = None,
 ) -> bool:
-    """Record a failed code; True if this failure locked the email."""
+    """Record a failed code; True if this failure locked the email.
+
+    ``revoke`` names a session token to revoke when the email locks. The audit rows are the
+    last statements (TD-06), so the lockout state and the revocation are written first.
+    """
     await lockout.record_attempt(conn, email_h, ip_h, success=False)
+    locked = await lockout.is_locked(conn, email_h)
+    if locked and revoke is not None:
+        await store.revoke_session(conn, revoke)
     await audit.record(conn, "auth.totp.failure", user.id, stage=stage)
-    if await lockout.is_locked(conn, email_h):
+    if locked:
         await audit.record(conn, "auth.login.locked", user.id, stage=stage, reason="threshold")
-        return True
-    return False
+    return locked
 
 
 async def _signed_in(
@@ -288,8 +296,9 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
         if user is None or not ok:
             actor = user.id if user else None
             await lockout.record_attempt(conn, email_h, ip_h, success=False)
+            locked_now = await lockout.is_locked(conn, email_h)
             await audit.record(conn, "auth.login.failure", actor, stage="password")
-            if await lockout.is_locked(conn, email_h):
+            if locked_now:  # audit rows last (TD-06)
                 await audit.record(
                     conn, "auth.login.locked", actor, stage="password", reason="threshold"
                 )
@@ -332,8 +341,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
             if result == "error":
                 failure = INVALID_CODE
             elif result == "bad":
-                if await _totp_failed(conn, user, email_h, ip_h, "totp"):
-                    await store.revoke_session(conn, pending_token)
+                await _totp_failed(conn, user, email_h, ip_h, "totp", revoke=pending_token)
                 failure = INVALID_CODE
             else:
                 await lockout.record_attempt(conn, email_h, ip_h, success=True)
@@ -375,8 +383,8 @@ async def account(body: AccountIn, request: Request, service: Service) -> JSONRe
         token = await store.create_session(
             conn, user.id, session.role_context, session.expires_at, body.account_id
         )
-        await audit.record(conn, "auth.account.switch", user.id, account_id=str(body.account_id))
         now = await store.db_now(conn)
+        await audit.record(conn, "auth.account.switch", user.id, account_id=str(body.account_id))
 
     context: Literal["viewer", "admin"] = "admin" if session.role_context == "admin" else "viewer"
     response = JSONResponse(
@@ -441,11 +449,10 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
 async def logout(request: Request, service: Service) -> JSONResponse:
     tokens = [request.cookies.get(name) for name in (SESSION_COOKIE, PENDING_COOKIE)]
     async with service.engine.begin() as conn:
-        for token in tokens:
-            if token:
-                user_id = await store.revoke_session(conn, token)
-                if user_id is not None:
-                    await audit.record(conn, "auth.logout", user_id)
+        revoked = [await store.revoke_session(conn, token) for token in tokens if token]
+        for user_id in revoked:  # audit rows last (TD-06)
+            if user_id is not None:
+                await audit.record(conn, "auth.logout", user_id)
     response = JSONResponse(LogoutOut(status="logged_out").model_dump())
     _clear_cookie(response, SESSION_COOKIE)
     _clear_cookie(response, PENDING_COOKIE)

@@ -496,3 +496,32 @@ def test_the_cli_exit_codes(
     assert main([]) == 2
     err = capsys.readouterr().err
     assert "placeholder-pw" not in err and "cannot read the chain" in err
+
+
+# TD-06: a held chain head makes a writer with lock_timeout fail fast, not hang -------------------
+
+
+def test_a_writer_with_lock_timeout_fails_fast_while_the_head_is_held() -> None:
+    import time  # noqa: PLC0415
+
+    assert URL is not None
+    engine = create_engine(URL)
+    try:
+        with engine.connect() as holder, engine.connect() as writer:
+            held = holder.begin()
+            holder.execute(text("SELECT seq FROM audit_chain_head FOR UPDATE"))
+            tx = writer.begin()
+            writer.execute(text("SELECT set_config('app.scope', 'platform', true)"))
+            writer.execute(text("SET LOCAL lock_timeout = '2s'"))
+            started = time.monotonic()
+            with pytest.raises(DBAPIError) as raised:
+                writer.execute(text("INSERT INTO audit_log (actor, action) VALUES ('td06', 'x')"))
+            elapsed = time.monotonic() - started
+            tx.rollback()
+            held.rollback()
+        assert getattr(raised.value.orig, "sqlstate", None) == "55P03"
+        assert 1.5 <= elapsed < 3.5
+        with engine.connect() as conn:
+            assert isinstance(verify(conn), Intact)
+    finally:
+        engine.dispose()
