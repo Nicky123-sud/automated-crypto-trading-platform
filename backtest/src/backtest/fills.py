@@ -246,7 +246,7 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
         price=entry_price,
         quantity=quantity,
         candle=entry_candle,
-        by_time=by_time,
+        by_time=series.by_time,
         timeframe=timeframe,
     )
     if entry_costs is None:  # missing volume, ATR or spread: never charged as zero
@@ -279,7 +279,7 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
         price=exit_price,
         quantity=quantity,
         candle=exit_candle,
-        by_time=by_time,
+        by_time=series.by_time,
         timeframe=timeframe,
     )
     if exit_costs is None:
