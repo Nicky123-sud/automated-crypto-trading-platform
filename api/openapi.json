@@ -407,6 +407,31 @@
         "title": "CurrentSessionOut",
         "type": "object"
       },
+      "DeleteKeyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "step_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "DeleteKeyIn",
+        "type": "object"
+      },
       "ErasedOut": {
         "properties": {
           "erased_at": {
@@ -578,6 +603,35 @@
         "title": "InvitationOut",
         "type": "object"
       },
+      "KeyDeletedOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "halted": {
+            "const": true,
+            "default": true,
+            "title": "Halted",
+            "type": "boolean"
+          },
+          "result": {
+            "enum": [
+              "deleted",
+              "absent"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "result"
+        ],
+        "title": "KeyDeletedOut",
+        "type": "object"
+      },
       "KeyOut": {
         "properties": {
           "aaguid": {
@@ -669,6 +723,114 @@
           "aaguid"
         ],
         "title": "KeyOut",
+        "type": "object"
+      },
+      "KeyStatusOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "key_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Hint"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          },
+          "present": {
+            "title": "Present",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          }
+        },
+        "required": [
+          "account_id",
+          "present",
+          "source"
+        ],
+        "title": "KeyStatusOut",
+        "type": "object"
+      },
+      "KeyStoredOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "key_hint": {
+            "title": "Key Hint",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "created",
+              "replaced"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "result",
+          "key_hint",
+          "checked_at"
+        ],
+        "title": "KeyStoredOut",
         "type": "object"
       },
       "LabelPayload": {
@@ -1042,6 +1204,43 @@
           "prices"
         ],
         "title": "PricesOut",
+        "type": "object"
+      },
+      "PutKeyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key": {
+            "pattern": "^[A-Za-z0-9]{16,128}$",
+            "title": "Api Key",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "secret": {
+            "pattern": "^[A-Za-z0-9]{16,128}$",
+            "title": "Secret",
+            "type": "string"
+          },
+          "step_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "payload",
+          "api_key",
+          "secret"
+        ],
+        "title": "PutKeyIn",
         "type": "object"
       },
       "ReadyBody": {
@@ -1428,6 +1627,151 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/accounts/{account_id}/exchange-key": {
+      "delete": {
+        "operationId": "delete_key_api_v1_accounts__account_id__exchange_key_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyDeletedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Key",
+        "tags": [
+          "exchange keys"
+        ]
+      },
+      "get": {
+        "operationId": "key_status_api_v1_accounts__account_id__exchange_key_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Key Status",
+        "tags": [
+          "exchange keys"
+        ]
+      },
+      "put": {
+        "operationId": "put_key_api_v1_accounts__account_id__exchange_key_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStoredOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Key",
+        "tags": [
+          "exchange keys"
+        ]
+      }
+    },
     "/api/v1/accounts/{account_id}/viewers": {
       "post": {
         "operationId": "viewers_api_v1_accounts__account_id__viewers_post",

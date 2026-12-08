@@ -4,6 +4,25 @@
  */
 
 export interface paths {
+    "/api/v1/accounts/{account_id}/exchange-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Key Status */
+        get: operations["key_status_api_v1_accounts__account_id__exchange_key_get"];
+        /** Put Key */
+        put: operations["put_key_api_v1_accounts__account_id__exchange_key_put"];
+        post?: never;
+        /** Delete Key */
+        delete: operations["delete_key_api_v1_accounts__account_id__exchange_key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/viewers": {
         parameters: {
             query?: never;
@@ -628,6 +647,14 @@ export interface components {
              */
             expires_at: string;
         };
+        /** DeleteKeyIn */
+        DeleteKeyIn: {
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            step_up?: components["schemas"]["StepUpIn"] | null;
+        };
         /** ErasedOut */
         ErasedOut: {
             /**
@@ -699,6 +726,25 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** KeyDeletedOut */
+        KeyDeletedOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Halted
+             * @default true
+             * @constant
+             */
+            halted: true;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "deleted" | "absent";
+        };
         /** KeyOut */
         KeyOut: {
             /** Aaguid */
@@ -724,6 +770,51 @@ export interface components {
             revoked_reason: string | null;
             /** Transports */
             transports: string[];
+        };
+        /** KeyStatusOut */
+        KeyStatusOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Checked At */
+            checked_at?: string | null;
+            /** Key Hint */
+            key_hint?: string | null;
+            /** Permissions */
+            permissions?: {
+                [key: string]: unknown;
+            } | null;
+            /** Present */
+            present: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "unavailable";
+            /** Venue */
+            venue?: string | null;
+        };
+        /** KeyStoredOut */
+        KeyStoredOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Key Hint */
+            key_hint: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "created" | "replaced";
         };
         /** LabelPayload */
         LabelPayload: {
@@ -832,6 +923,18 @@ export interface components {
             as_of: string;
             /** Prices */
             prices: components["schemas"]["PriceOut"][];
+        };
+        /** PutKeyIn */
+        PutKeyIn: {
+            /** Api Key */
+            api_key: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Secret */
+            secret: string;
+            step_up?: components["schemas"]["StepUpIn"] | null;
         };
         /** ReadyBody */
         ReadyBody: {
@@ -1002,6 +1105,107 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    key_status_api_v1_accounts__account_id__exchange_key_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_key_api_v1_accounts__account_id__exchange_key_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyStoredOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_key_api_v1_accounts__account_id__exchange_key_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteKeyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeyDeletedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     viewers_api_v1_accounts__account_id__viewers_post: {
         parameters: {
             query?: never;
