@@ -30,6 +30,7 @@ EXPECTED_ROUTES = {
     "POST /api/v1/webauthn/credentials/{credential_id}/revoke": Declaration.SESSION,
     "POST /api/v1/owner/challenge": Declaration.SESSION,
     "POST /api/v1/owner/ping": Declaration.SESSION,
+    "WS /api/v1/ws/prices": Declaration.SESSION,  # S2-07
 }
 
 

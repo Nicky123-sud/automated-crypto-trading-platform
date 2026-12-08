@@ -45,6 +45,18 @@ def _check_rp_id(value: str | None, env: str) -> str | None:
     return value
 
 
+def _check_web_origin(origin: str, env: str) -> str:
+    """scheme://host[:port], https only (http only for localhost outside production)."""
+    parts = urlsplit(origin)
+    host = parts.hostname or ""
+    if parts.path or parts.query or parts.fragment or parts.username or not host:
+        raise ValueError("each origin must be scheme://host[:port] only")
+    local_http = parts.scheme == "http" and host in LOCAL_HOSTS and env != "production"
+    if parts.scheme != "https" and not local_http:
+        raise ValueError("origins must use https (http only for localhost outside production)")
+    return origin
+
+
 def _check_origins(origins: tuple[str, ...], rp_id: str | None, env: str) -> tuple[str, ...]:
     """Each origin is scheme://host[:port], on the RP ID or a subdomain of it.
 
@@ -139,6 +151,11 @@ class Settings(BaseSettings):
     webauthn_origins: Annotated[tuple[str, ...], NoDecode] = Field(
         default=(), validate_default=True, validation_alias="WEBAUTHN_ORIGINS"
     )
+    # Browser origins allowed to open the API's WebSockets (S2-07). Unset: every WebSocket is
+    # refused (4403), because the Origin check is the WebSocket's CSRF protection.
+    web_origins: Annotated[tuple[str, ...], NoDecode] = Field(
+        default=(), validation_alias="WEB_ORIGINS"
+    )
 
     @field_validator("database_url")
     @classmethod
@@ -162,7 +179,7 @@ class Settings(BaseSettings):
     def _rp_id(cls, value: str | None, info: ValidationInfo) -> str | None:
         return _check_rp_id(value, str(info.data.get("env", "production")))
 
-    @field_validator("webauthn_origins", mode="before")
+    @field_validator("webauthn_origins", "web_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):  # comma-separated in the environment
@@ -176,6 +193,12 @@ class Settings(BaseSettings):
         if "webauthn_rp_id" not in info.data:  # the RP ID itself failed validation
             return value
         return _check_origins(value, info.data["webauthn_rp_id"], env)
+
+    @field_validator("web_origins")
+    @classmethod
+    def _web_origins(cls, value: tuple[str, ...], info: ValidationInfo) -> tuple[str, ...]:
+        env = str(info.data.get("env", "production"))
+        return tuple(_check_web_origin(origin, env) for origin in value)
 
     @property
     def webauthn(self) -> WebAuthnConfig | None:
