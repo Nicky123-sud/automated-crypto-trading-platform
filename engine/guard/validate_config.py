@@ -21,6 +21,18 @@ APPROVED_PAIRS = frozenset({"BTC/USDT", "ETH/USDT", "BNB/USDT"})
 _CREDENTIAL_FIELDS = ("key", "secret", "password", "uid", "private_key")
 
 
+# TD-04: order settings belong to the strategy base; a config key would override them.
+ORDER_SETTINGS = ("order_types", "order_time_in_force", "unfilledtimeout")
+
+
+def _order_settings(config: dict[str, Any]) -> list[str]:
+    return [
+        f"{key} must not be set in the config; the strategy base owns it"
+        for key in ORDER_SETTINGS
+        if key in config
+    ]
+
+
 def problems(config: dict[str, Any]) -> list[str]:
     found: list[str] = []
     if config.get("dry_run") is not True:
@@ -40,6 +52,7 @@ def problems(config: dict[str, Any]) -> list[str]:
         found.append("use_exit_signal must be true; the stop-missing exit depends on it")
     if config.get("exit_profit_only", False) is not False:
         found.append("exit_profit_only must be false; it can hold back an exit at a loss")
+    found += _order_settings(config)
     if config.get("margin_mode"):
         found.append("margin_mode must not be set; spot only")
     exchange = config.get("exchange")
