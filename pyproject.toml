@@ -5,6 +5,7 @@ description = "Private single-owner crypto spot-trading platform (workspace root
 requires-python = "==3.12.*"
 dependencies = [
     "alembic>=1.20.1",
+    "backtest",
     "psycopg[binary]>=3.3.9",
     "redis>=8.2.0",
     "sqlalchemy>=2.1.9",
@@ -30,11 +31,12 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["libs/tradecore", "api"]
+members = ["libs/tradecore", "api", "backtest"]
 
 [tool.uv.sources]
 tradecore = { workspace = true }
 tradeapi = { workspace = true }
+backtest = { workspace = true }
 
 [tool.ruff]
 target-version = "py312"
@@ -54,13 +56,13 @@ ignore = ["PLR2004"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "spikes", "db"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "spikes", "db", "backtest/src", "backtest/tests"]
 # engine/strategy/base.py and its container_tests import freqtrade, which exists only in the pinned
 # image; they are type-checked by use there (S3-01).
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
-testpaths = ["libs/tradecore/tests", "api/tests", "engine/tests", "db/tests"]
+testpaths = ["libs/tradecore/tests", "api/tests", "engine/tests", "db/tests", "backtest/tests"]
 pythonpath = ["."]
 
 [tool.coverage.run]

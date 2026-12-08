@@ -19,6 +19,9 @@ WORKDIR /src
 COPY pyproject.toml uv.lock ./
 COPY libs/tradecore libs/tradecore
 COPY api api
+# Workspace member since S3-02: needed only so `uv sync --locked` can verify the lock file;
+# tradeapi does not depend on it and it is not installed into the runtime image.
+COPY backtest backtest
 RUN uv sync --locked --no-dev --package tradeapi --no-editable
 
 FROM ${PYTHON_IMAGE} AS runtime

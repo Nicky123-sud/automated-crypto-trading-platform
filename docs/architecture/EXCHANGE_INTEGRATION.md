@@ -49,6 +49,7 @@ Freqtrade **fails open** when the callback raises, so our callback catches every
 
 ## 6. Precision and fees
 - Tick size, step size and minimum notional come from `exchangeInfo` and are applied by `tradecore.money` (quantities round down).
+- Backtest fills (S3-02) use the same `SymbolRules`: quantities down to the step; buy prices up and sell prices down to the tick (against the trader); intents below the minimum quantity or notional are rejected and reported.
 - Fees come from a versioned tier table (`backtest/fees/`, S3-03). They are Provisional until O2.
 
 ## 7. Reconnection and stale data
