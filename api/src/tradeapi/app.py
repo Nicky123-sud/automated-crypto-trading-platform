@@ -21,6 +21,7 @@ from tradeapi.account.routes import router as account_router
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
+from tradeapi.auth.routes import session_router as auth_session_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
@@ -133,6 +134,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     install_error_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(auth_session_router)
     # S2-05: hardware keys and step-up. The ping endpoint exists only outside production.
     app.state.webauthn = settings.webauthn
     # S2-07: live prices. The clock is the TOTP clock (frozen in tests); origins gate WebSockets.

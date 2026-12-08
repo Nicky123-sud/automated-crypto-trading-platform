@@ -14,8 +14,8 @@ export type ShellView =
   | {
       kind: "ready";
       context: "viewer" | "admin";
-      /** null when this tab has no sign-in answer (for example a new tab). */
-      accounts: AccountSummary[] | null;
+      /** The caller's own accounts, from `GET /api/v1/auth/session` (TD-10). */
+      accounts: AccountSummary[];
       activeAccountId: string | null;
       switchError: string | null;
     };
@@ -26,14 +26,6 @@ interface Props {
 }
 
 function ActiveAccount({ view }: { view: Extract<ShellView, { kind: "ready" }> }) {
-  if (view.accounts === null) {
-    return (
-      <p className="muted">
-        Account details unavailable in this tab. <Link href="/logout">Sign in again</Link> to load
-        them.
-      </p>
-    );
-  }
   const active = view.accounts.find((a) => a.account_id === view.activeAccountId);
   if (!active) {
     return <p className="muted">No active account.</p>;
@@ -47,7 +39,7 @@ function ActiveAccount({ view }: { view: Extract<ShellView, { kind: "ready" }> }
 }
 
 function Switcher({ view, onSwitch }: { view: Extract<ShellView, { kind: "ready" }>; onSwitch: Props["onSwitch"] }) {
-  if (view.accounts === null || view.accounts.length < 2) {
+  if (view.accounts.length < 2) {
     return null;
   }
   return (
