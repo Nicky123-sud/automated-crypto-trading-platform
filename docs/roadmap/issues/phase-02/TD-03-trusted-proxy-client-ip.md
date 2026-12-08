@@ -1,4 +1,4 @@
-> **Status: SPEC.** Phase 2 approved (A26). Found in the review of PR #120 (S2-03). Must be DONE before any deployment behind a proxy or load balancer (S6-02). The repository file is the master.
+> **Status: REFINED (8 Dec 2026).** Phase 2 approved (A26). Found in the review of PR #120 (S2-03); widened in the review of PR #160 (S2-09), because the dashboard's Next.js server now sits in front of the API. The repository file is the master.
 
 # [TD-03] Trusted-proxy client IP and a per-email rate limit for `/api/v1/auth`
 
@@ -6,13 +6,58 @@
 |---|---|
 | ID | TD-03 |
 | Phase | 2: Backend and owner dashboard (technical debt from the S2-03 review) |
-| State | SPEC: Phase 2 is approved (A26). Must be DONE before S6-02 or any other deployment behind a proxy |
+| State | REFINED (8 Dec 2026). READY only when the owner names it in the Claude Code prompt or Claude Web marks it |
 | GitHub | #127 |
 | Labels | `priority:medium`, `type:security`, `area:backend` |
 | Severity | MEDIUM |
-| Depends on | S2-03 (merged, `f6b8ec2`) |
-| Blocks | S6-02 (#84) and any deployment behind a reverse proxy, load balancer or CDN |
+| Depends on | S2-03 (merged, `f6b8ec2`); S2-09 (#43, PR #160) for the web hop. Stack on PR #160 while it is unmerged (A38) |
+| Blocks | S2-10 (#44) sign-in through the dashboard by anyone but the owner on their own machine; S2-13 (#110) invitations; S6-02 (#84) and any deployment behind a reverse proxy, load balancer or CDN |
 | Requirements | FR-01, NFR-03 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `8852eaf` plus PR #160 (`6483fd0`).
+
+| Item | Value |
+|---|---|
+| Branch | `fix/127-trusted-proxy-rate-limit` |
+| Owner approvals | Before starting: none. Before merging: **critical** (authentication, A34): the owner's "merge N" |
+| Migration | None |
+| New dependencies | None (uvicorn's `--forwarded-allow-ips` or a small middleware in `tradeapi`) |
+| Files (hypotheses, checked against PR #160) | `api/src/tradeapi/auth/routes.py` (`AuthService.ip_hash`), `api/src/tradeapi/auth/ratelimit.py`, `api/src/tradeapi/settings.py` (`TRUSTED_PROXIES`), new `api/src/tradeapi/client_ip.py`, `api/Dockerfile` (CMD), `infra/compose/compose.yaml` (`api` and `web` services), `api/tests/auth/`, `docs/security/SECURITY_CONTROLS.md`, `docs/security/THREAT_MODEL.md`, `docs/development/DEVELOPMENT_SETUP.md`, `docs/operations/RUNBOOK.md` if present |
+| Facts from the code | PR #160 rewrites `/api/:path*` from the Next.js server to `http://api:8000` (`web/next.config.ts`). Every browser request therefore reaches the API with the `web` container as its socket peer, so today all dashboard users share one 20-per-minute auth bucket. The API container runs `uvicorn --host 0.0.0.0` with uvicorn's default forwarded-header trust (127.0.0.1 only) |
+
+### Decisions (refinement)
+1. **The web hop is a trusted proxy.** Compose gives the internal network a fixed subnet, and `TRUSTED_PROXIES` in compose names only that subnet. Outside compose it stays empty (today's behaviour).
+2. **Per-email limit value:** 10 `POST /auth/login` requests per 15 minutes per email HMAC, counted on every attempt, fail closed (503) when Redis is down.
+3. **What Next.js forwards must be verified, not assumed.** A test against the built `web` image (or the `stack` job) records the headers the rewrite sends (`X-Forwarded-For` appended, not replaced). If the header is not forwarded, the ticket adds it in the proxy and says so in the PR.
+4. Client IP resolution as in requirement 2: the right-most `X-Forwarded-For` address that is not a trusted proxy. A browser-supplied `X-Forwarded-For` passes through Next.js, so only the right-most untrusted entry counts.
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| `TRUSTED_PROXIES` invalid (not CIDR) | API refuses to start (settings validation) |
+| Forwarded header missing or malformed from a trusted peer | Fall back to the peer address (the shared bucket), logged once per request without the raw value |
+| Redis down | Both limits fail closed (503), as today |
+
+### Implementation increments
+1. `client_ip` function and its unit tests; settings validation.
+2. Wire it into `ip_hash` and the rate limiter; per-email window; API tests.
+3. Compose subnet and `TRUSTED_PROXIES`; forwarded-header evidence through the `web` image; docs.
+
+### Test commands
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -q
+DATABASE_URL=postgresql+psycopg://<owner>:<pw>@127.0.0.1:5432/<db> REQUIRE_DB=1 uv run pytest -q api/tests
+docker compose -f infra/compose/compose.yaml --profile web up -d --build web   # owner's machine: two browsers, separate buckets
+python .github/scripts/governance_check.py
+```
+
+### Evidence artefacts
+CI run link; test names; the recorded forwarded headers from the web hop; the owner's two-browser check in the progress register (or NOT VERIFIED with the reason).
+
+### Rollback
+Revert the PR; with `TRUSTED_PROXIES` empty the old behaviour returns.
 
 ## Objective
 Make the auth rate limit count each real client, and add a per-email limit, so that one client cannot use up the shared limit or be hidden behind a proxy.
