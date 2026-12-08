@@ -4,11 +4,40 @@
 |---|---|
 | ID | S3-06 |
 | Phase | 3: Trading research and backtesting |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
 | GitHub | #52 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:research`, `area:trading` |
-| Depends on | S3-01, S3-05 |
+| Depends on | S3-01 (DONE), S3-05 (stack on it while unmerged), TD-04 (DONE: exit-path guard); O16 decided (A32) |
 | Requirements | FR-10 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner's decisions of 8 Dec 2026, 03:28 UTC (A42 to A47). **Every PR for this ticket waits for the owner's "merge N" (A47); Claude Code never self-merges.**
+
+| Item | Value |
+|---|---|
+| Branch | `feat/52-trend-ema-rsi` |
+| Owner approvals | Before merging: **critical** (strategy code that will feed orders, #125 list): the owner's "merge N" |
+| New dependencies | None (indicators from the libraries Freqtrade already pins) |
+| Migration | None |
+
+### Decisions (refinement)
+1. The committed file holds default parameters only; tuned values, results and the G1/G2 evidence go to the private store (S3-10, A32). The progress register gets a redacted verdict.
+2. Closed candles only, long only, every signal carries a stop; no position adjustment; the TD-04 exit-path guard must pass.
+3. The strategy emits signals only: it never calls the exchange, and nothing in this ticket runs it in dry-run or live mode.
+4. Evaluation runs locally on public historical candles for BTC/USDT, ETH/USDT and BNB/USDT.
+
+### Test commands
+```sh
+uv run pytest -q engine/tests
+uv run python -m backtest.run ... && uv run python -m backtest.walkforward ...   # results to the private store only
+```
+
+### Acceptance criteria
+As below; the lookahead test passes; a "fail" verdict is reported honestly.
+
+### Rollback
+Revert the PR.
 
 ## Objective
 Implement an EMA-crossover trend strategy with an RSI filter on the `TradeSignalStrategy` base, and take it through G1 and G2.

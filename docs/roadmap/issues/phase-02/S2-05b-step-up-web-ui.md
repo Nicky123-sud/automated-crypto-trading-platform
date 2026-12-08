@@ -4,11 +4,33 @@
 |---|---|
 | ID | S2-05b |
 | Phase | 2: Backend and owner dashboard |
-| State | SPEC (split from S2-05 on 7 Dec 2026 because `web/` does not exist yet). Claude Web refines it before it can be READY |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
 | GitHub | To be published (see BACKLOG) |
 | Labels | `priority:high`, `type:security`, `area:frontend` |
-| Depends on | S2-05 (API), S2-09 (`web/` foundation); Playwright from S2-11 |
+| Depends on | S2-05 (DONE), S2-09 (DONE), S2-11 (Playwright in CI; stack on it while unmerged) |
 | Requirements | FR-01 (hardware-key step-up), NFR-03, NFR-08, NEW-8 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner's decisions of 8 Dec 2026, 03:28 UTC (A42 to A47). **Every PR for this ticket waits for the owner's "merge N" (A47); Claude Code never self-merges.**
+
+| Item | Value |
+|---|---|
+| Branch | `feat/39-step-up-web` |
+| Owner approvals | Before merging: **critical** (auth): the owner's "merge N" |
+| New dependencies | None: no browser WebAuthn library (`navigator.credentials` directly) |
+| Migration | None |
+
+### Decisions (refinement)
+1. The dialog shows exactly the action, account and phrase the API binds; nothing is cached in local storage.
+2. The Playwright test uses a Chromium virtual authenticator that performs real signatures; no server check is relaxed.
+3. Physical-key verification stays a pre-production step (A39).
+
+### Acceptance criteria
+As below.
+
+### Rollback
+Revert the PR.
 
 ## Objective
 Let each user register, name, list and revoke their security keys, and complete a step-up (key touch plus typed confirmation) from the dashboard, using the S2-05 API.

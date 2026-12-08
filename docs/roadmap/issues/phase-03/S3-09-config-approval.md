@@ -4,11 +4,42 @@
 |---|---|
 | ID | S3-09 |
 | Phase | 3: Trading research and backtesting |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
 | GitHub | #55 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:backend`, `area:trading` |
-| Depends on | S2-05 (Owner step-up), S2-06 (audit) |
+| Depends on | S2-05, S2-06 (DONE), S3-01 (DONE). Split: S3-09a (database, API, engine loader) now; S3-09b (dashboard form) after S2-05b |
 | Requirements | FR-11, FR-32 (Must, A15) |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner's decisions of 8 Dec 2026, 03:28 UTC (A42 to A47). **Every PR for this ticket waits for the owner's "merge N" (A47); Claude Code never self-merges.**
+
+| Item | Value |
+|---|---|
+| Branch | `feat/55-strategy-config` (S3-09a) |
+| Owner approvals | Before merging: **critical** (configuration that feeds orders, step-up, migration with RLS): the owner's "merge N" |
+| New dependencies | None |
+| Migration | Yes, the next free revision (the spec's "0004" is taken). `strategy_configs` and `config_approvals` carry `account_id` with RLS and a cross-account test; they join the RBAC probes (TD-08) |
+| Files (hypotheses) | `db/migrations/versions/00NN_strategy_config.py`, `api/src/tradeapi/strategies/`, `engine/config_loader.py`, tests |
+
+### Decisions (refinement)
+1. **Per account** (ADR-012): a configuration belongs to one account; approving it needs that account's owner (or the platform owner) through `step_up("strategy_config.approve")`, bound to the payload hash.
+2. The server computes `risk_increasing`; the client's flag is ignored. Risk-increasing changes take effect 24 hours after approval (UTC); decreases are immediate. Cancelling inside the window stops the change.
+3. Pairs outside BTC/USDT, ETH/USDT and BNB/USDT are refused (A30). Risk limits are not editable here.
+4. With no effective configuration the loader runs no strategy (cash). Every action is audited (audit row last, TD-06).
+5. The form is S3-09b, after S2-05b.
+
+### Test commands
+```sh
+uv run pytest -q api/tests engine/tests
+DATABASE_URL=... REQUIRE_DB=1 uv run pytest -q db/tests
+```
+
+### Acceptance criteria
+As below, with the cross-account test and the frozen-clock 24-hour test.
+
+### Rollback
+Revert; the downgrade drops both tables.
 
 ## Objective
 Strategy configuration (pairs, parameters, allocation) is versioned. Admin proposes; Owner approves with a hardware key. Changes that increase risk take effect only 24 hours after approval and can be cancelled. The engine runs only approved, effective configurations.

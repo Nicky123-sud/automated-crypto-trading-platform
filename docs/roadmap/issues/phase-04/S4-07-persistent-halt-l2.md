@@ -46,6 +46,21 @@ All persistence, permission and cross-account tests pass in CI. The testnet crit
 ### Rollback
 Revert the PR; a set halt stays set (clearing it is the owner's normal clear path).
 
+### S4-07b: cancel open entry orders on halt (refined 8 Dec 2026)
+Testnet orders are now authorised (A46, Binance Spot Testnet only). **Every PR waits for the owner's "merge N" (A47).**
+
+| Item | Value |
+|---|---|
+| Branch | `feat/65-halt-cancel`, after S4-07a and S4-10 (stack while unmerged) |
+| Owner approvals | Before merging: **critical** (kill switch, order cancel path): the owner's "merge N" |
+| New dependencies | None (S4-10's client) |
+| Migration | None expected |
+
+1. On `halt.set` for an account, cancel that account's open **entry** orders through the S4-10 client (lookup before retry, idempotent). Protective exchange stops are never cancelled by L2; exits stay possible.
+2. Cancel failures are retried with backoff, raise a critical `risk_events` row and leave the halt in force; the halt never waits for the cancel to finish.
+3. Testnet host only; the integration test is marked `testnet_orders` and runs on the owner's machine only.
+4. Tests: halt with two open entries and one stop (entries cancelled, stop kept); cancel failure keeps the halt; a second `halt.set` sends no duplicate cancels; another account's orders are untouched.
+
 ## Objective
 Implement L2: on any L2 trigger, set the persistent halt (`halt_state`), cancel all open **entry** orders and keep exits and exchange stops. Only the Owner, with hardware-key step-up and an attached incident report, can clear it.
 

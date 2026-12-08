@@ -4,11 +4,40 @@
 |---|---|
 | ID | S2-11 |
 | Phase | 2: Backend and owner dashboard |
-| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
 | GitHub | #45 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:devops` |
-| Depends on | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory |
+| Depends on | S2-09 (DONE), S2-10 (stack on it while unmerged); Playwright, Trivy and OWASP ZAP approved by the owner (A43) |
 | Requirements | NEW-5, NFR-10, NEW-8 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner's decisions of 8 Dec 2026, 03:28 UTC (A42 to A47). **Every PR for this ticket waits for the owner's "merge N" (A47); Claude Code never self-merges.**
+
+| Item | Value |
+|---|---|
+| Branch | `ci/45-web-e2e-dast`, stacked on the S2-10 PR while it is unmerged |
+| Owner approvals | Before starting: none (A43). Before merging: **critical** (CI and security workflows, new dependency): the owner's "merge N" |
+| New dependencies | `@playwright/test` (exact version, in `pnpm-lock.yaml`), Trivy (binary version pinned; action SHA-pinned), OWASP ZAP baseline (action SHA-pinned or image pinned by digest). Check each against the advisory database and record version, licence and result in `docs/tooling-inventory.md`, moving the three rows from Provisional to Approved (A43) |
+| Migration | None |
+| Files (hypotheses) | `.github/workflows/ci.yml`, `web/playwright.config.ts`, `web/e2e/`, `.trivyignore` (only if needed), `.zap/rules.tsv` (only if needed), `docs/tooling-inventory.md` |
+
+### Decisions (refinement)
+1. The repository uses **pnpm** (root `pnpm-lock.yaml`): `pnpm install --frozen-lockfile`.
+2. **Retain security reports (A43):** Trivy (JSON and SARIF), the ZAP report and the Playwright report are uploaded as workflow artifacts with 30-day retention, and summarised in the job summary. No SARIF upload to code scanning in this ticket (it would need `security-events: write`); propose it separately if wanted.
+3. Every job: `permissions: contents: read`, actions pinned by SHA, no secrets, no `pull_request_target`.
+4. The e2e stack uses a recorded price fixture (labelled `simulated`), two seeded test accounts and the cross-account check.
+5. Trivy fails on CRITICAL or HIGH with a fix available; ZAP baseline fails on High. Every exception is listed with a reason and an expiry date.
+6. `governance-checks` lists the new jobs under `needs:`.
+
+### Failure modes
+A scanner download failure fails the job (never skipped); a flaky e2e is fixed, never retried into green.
+
+### Acceptance criteria
+As below: a green run on the PR and a canary PR (vulnerable dependency plus an XSS sink) that fails in the expected jobs, closed unmerged. Both runs linked.
+
+### Rollback
+Revert the PR.
 
 ## Objective
 Extend CI so the web app, end-to-end flows and container images are tested and scanned on every PR, and make `governance-checks` require the new jobs.
