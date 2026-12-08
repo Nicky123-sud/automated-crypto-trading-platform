@@ -9,6 +9,11 @@ the production host included, is refused in code before a request is made. A pro
 the testnet is rejected by the testnet (Binance error -2014 or -2015) and refused here as "not a
 testnet key". Nothing about the key is logged: errors carry only their type, never the URL (it holds
 the signature) or the response body.
+
+**Redirects are never followed** (#180 review): the default opener's redirect handler refuses, so
+the ``X-MBX-APIKEY`` header, the signed query and everything derived from the secret can never
+leave ``testnet.binance.vision``. Any 3xx answer reports the key as unreachable; the ``Location``
+is neither requested, read, logged nor returned.
 """
 
 from __future__ import annotations
@@ -30,6 +35,7 @@ from tradecore.keycheck import check_testnet_key
 
 __all__ = [
     "ALLOWED_HOSTS",
+    "NO_REDIRECTS",
     "TESTNET_URL",
     "CheckResult",
     "Checker",
@@ -83,6 +89,25 @@ def _signed_query(secret: str, timestamp_ms: int) -> str:
 Opener = Callable[..., Any]
 
 
+class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: ``urllib`` then raises ``HTTPError`` with the 3xx code."""
+
+    def redirect_request(  # noqa: PLR0913, PLR0917 - urllib's signature
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
+    ) -> None:
+        return None
+
+
+# build_opener drops its default HTTPRedirectHandler when given a subclass of it.
+NO_REDIRECTS: Final = urllib.request.build_opener(_RefuseRedirects)
+
+
 def _fetch_account(
     key: ExchangeKey, base_url: str, opener: Opener, clock: Callable[[], float]
 ) -> tuple[int, object]:
@@ -98,6 +123,9 @@ def _fetch_account(
         with opener(request, timeout=TIMEOUT_SECONDS) as response:
             return int(response.status), json.loads(response.read())
     except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:  # a refused redirect: the Location is never read or used
+            exc.close()
+            return int(exc.code), None
         try:
             body: object = json.loads(exc.read())
         except (ValueError, OSError):
@@ -115,7 +143,7 @@ async def check_on_testnet(
     key: ExchangeKey,
     *,
     base_url: str = TESTNET_URL,
-    opener: Opener = urllib.request.urlopen,
+    opener: Opener = NO_REDIRECTS.open,
     clock: Callable[[], float] = time.time,
 ) -> CheckResult:
     """Ask the testnet for the key's permissions and judge them with ``tradecore.keycheck``."""
@@ -126,6 +154,7 @@ async def check_on_testnet(
         raise
     except (urllib.error.URLError, OSError, ValueError, TimeoutError):
         return CheckResult("unreachable")
+    # A refused redirect (3xx, no body) ends in "unreachable" below: it is never followed.
     if status != 200 or not isinstance(body, dict):
         code = body.get("code") if isinstance(body, dict) else None
         if status in {400, 401} and code in NOT_TESTNET_CODES:

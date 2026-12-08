@@ -70,6 +70,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** NOT VERIFIED against the real testnet (no key; CO-3 is blocked): whether a real testnet key reports `canWithdraw: false`. If it reports true, every testnet key is refused (fail closed) and the rule needs the owner's decision. The screen is S2-14b.
 - **Outstanding dependencies:** the owner's merge; a real testnet key on the owner's machine for the live check (CO-3).
 - **Next recommended task:** S2-11 (#45), stacked on S2-10 (#170).
+- **Review fix, 9 Dec 2026 (owner, 8 Dec 20:48 UTC):** the key check no longer follows HTTP redirects (`NO_REDIRECTS` opener; `urlopen` followed them and, VERIFIED with a one-off script, sent the `X-MBX-APIKEY` header to the redirect target). `api/tests/test_keys_redirects.py`: 301, 302, 303, 307 and 308 to an external host, the production Binance host and a plain-http testnet URL each make no second request, report the key unreachable, and leave the key, secret, signature and redirect URL out of the result and the logs (16 passed). The step-up payload and the submission-count order are unchanged (the latter is TD-15).
 
 ## 2026-12-08 TD-12 (#176): login hardening follow-ups (Claude Code)
 - **Objective:** close the three LOW findings from the TD-03 and S2-13a review without weakening A49 or A50.
