@@ -21,6 +21,8 @@ import pytest
 from fastapi import APIRouter, Request
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from tradeapi.app import create_app
 from tradeapi.auth.cookies import PENDING_COOKIE, SESSION_COOKIE
@@ -51,11 +53,31 @@ require_services()
 
 RBAC_CODES = {401: {"unauthorized"}, 403: {"forbidden", "no_active_account"}}
 PROBE = "/api/v1/probe"
+INSUFFICIENT_PRIVILEGE = "42501"
+LEDGER_DENIED = "denied"
 
 
 # Probe routes: one per non-public declaration, mounted only in this test app ---------------------
 
 probe = APIRouter(prefix=PROBE)
+
+
+async def ledger_accounts(conn: AsyncConnection) -> object:
+    """TD-08: what this connection can read of capital_ledger.
+
+    Today ``api_app`` has no SELECT on ``capital_ledger`` (0002), so this returns
+    ``LEDGER_DENIED`` (SQLSTATE 42501, asserted). If a future migration grants ``api_app``
+    SELECT, change ``check_probe_data`` to assert "own account only" for the account scope
+    and "nothing" for the platform scope, in the PR that adds the grant.
+    """
+    try:
+        async with conn.begin_nested():
+            result = await conn.execute(text("SELECT DISTINCT account_id FROM capital_ledger"))
+            return sorted(str(a) for a in result.scalars())
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) != INSUFFICIENT_PRIVILEGE:
+            raise
+        return LEDGER_DENIED
 
 
 def _probe(declaration: Declaration) -> None:
@@ -66,6 +88,7 @@ def _probe(declaration: Declaration) -> None:
             async with account_tx(engine_of(request), authz) as conn:
                 result = await conn.execute(text("SELECT account_id FROM halt_state"))
                 out["halt_accounts"] = sorted(str(a) for a in result.scalars())
+                out["ledger"] = await ledger_accounts(conn)
         elif declaration in PLATFORM_DECLARATIONS:
             async with platform_tx(engine_of(request), authz) as conn:
                 halts = await conn.execute(text("SELECT account_id FROM halt_state"))
@@ -74,6 +97,7 @@ def _probe(declaration: Declaration) -> None:
                 )
                 out["halt_accounts"] = [None if a is None else str(a) for a in halts.scalars()]
                 out["audit_accounts"] = [str(a) for a in audit.scalars()]
+                out["ledger"] = await ledger_accounts(conn)
         return out
 
     handler.__name__ = f"probe_{declaration.value}"
@@ -118,6 +142,15 @@ def world(services: Services) -> World:  # noqa: F811 - the fixture imported abo
     admin = seed_user(services, platform_role="admin")  # owns an account too
     platform_owner = seed_user(services, platform_role="owner")
     other = seed_user(services).accounts[0]  # nobody above is a member
+    # TD-08: ledger rows in every account involved, so a probe that could read the ledger
+    # would see its own rows and the other account's.
+    for account in (shared, admin.accounts[0], platform_owner.accounts[0], other):
+        owner_execute(
+            services,
+            "INSERT INTO capital_ledger (account_id, entry_type, amount, currency)"
+            " VALUES (:a, 'deposit', 1, 'USDT')",
+            a=account,
+        )
     pending = seed_user(services)
     actors = {
         Principal.ANONYMOUS: Actor(Principal.ANONYMOUS, None, None, None),
@@ -241,9 +274,11 @@ def test_matrix(
 def check_probe_data(body: dict[str, Any], declaration: Declaration, account: object) -> None:
     if declaration in ACCOUNT_DECLARATIONS:
         assert body["halt_accounts"] == [str(account)]  # its own account's row, nothing else
+        assert body["ledger"] == LEDGER_DENIED  # TD-08: api_app has no SELECT on the ledger
     elif declaration in PLATFORM_DECLARATIONS:
         assert body["halt_accounts"] == [None]  # the platform row only, no account's
         assert body["audit_accounts"] == []
+        assert body["ledger"] == LEDGER_DENIED  # TD-08: no account's ledger, ever
 
 
 # Failure modes -----------------------------------------------------------------------------------
