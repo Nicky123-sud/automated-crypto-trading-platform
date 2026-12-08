@@ -1,7 +1,14 @@
-"""Per-IP rate limit for the auth routes: a Redis fixed window (S2-03).
+"""Rate limits for the auth routes: Redis fixed windows (S2-03, TD-03).
 
-20 requests per minute per HMAC of the socket peer address (``X-Forwarded-For`` is not trusted in
-v1). Redis never holds a raw IP. If Redis cannot be reached, the caller fails closed (503).
+- Per client: 20 requests per minute per HMAC of the client address on every ``/api/v1/auth``
+  route. The address is the socket peer, or with ``TRUSTED_PROXIES`` set, the client a trusted
+  proxy reports (``tradeapi.client_ip``).
+
+TD-03 (owner decision, 8 Dec 2026): there is no hard per-email limit. A request cap keyed on the
+email let anyone lock a known person out; failures are throttled per (email, address) pair, per
+address and, with a short cap, per email instead (``tradeapi.auth.throttle``).
+
+Redis never holds a raw IP or email. If Redis cannot be reached, the caller fails closed (503).
 """
 
 from __future__ import annotations
@@ -11,7 +18,11 @@ from collections.abc import Callable
 
 from redis.asyncio import Redis
 
-__all__ = ["LIMIT", "WINDOW_SECONDS", "RateLimiter"]
+__all__ = [
+    "LIMIT",
+    "WINDOW_SECONDS",
+    "RateLimiter",
+]
 
 LIMIT = 20
 WINDOW_SECONDS = 60
@@ -25,11 +36,13 @@ class RateLimiter:
         limit: int = LIMIT,
         window_seconds: int = WINDOW_SECONDS,
         clock: Callable[[], float] = time.time,
+        key_prefix: str = KEY_PREFIX,
     ) -> None:
         self._redis = redis
         self._limit = limit
         self._window = window_seconds
         self._clock = clock
+        self._prefix = key_prefix
 
     async def allow(self, client_hash: str) -> bool:
         """Count one request; True while the window's count is within the limit.
@@ -37,7 +50,7 @@ class RateLimiter:
         Raises the Redis client's error if Redis is unavailable (the caller returns 503).
         """
         window = int(self._clock()) // self._window
-        key = f"{KEY_PREFIX}{client_hash}:{window}"
+        key = f"{self._prefix}{client_hash}:{window}"
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.incr(key)
             pipe.expire(key, self._window + 5)

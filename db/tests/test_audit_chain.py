@@ -78,7 +78,10 @@ def new_user(conn: Connection) -> str:
     return str(
         scalar(
             conn,
-            "INSERT INTO users (email, password_hash) VALUES (:e, 'not-a-real-hash') RETURNING id",
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+            " VALUES (encode(sha256(convert_to(:e, 'UTF8')), 'hex'),"
+            " decode('01', 'hex'), decode(repeat('00', 12), 'hex'),"
+            " 'not-a-real-hash') RETURNING id",
             e=f"{uuid.uuid4().hex}@example.invalid",
         )
     )

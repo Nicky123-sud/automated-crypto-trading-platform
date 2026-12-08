@@ -5,7 +5,12 @@ Run once by the owner, from the repository root, with the owner database connect
 
     DATABASE_URL=postgresql+psycopg://<owner>:<pw>@127.0.0.1:5432/trading \\
     TOTP_KEK=<base64 of 32 bytes> AUTH_HMAC_KEY=<random, >= 32 bytes> \\
+    PII_KEK=<base64 of 32 bytes> \\
         uv run python -m tradeapi.bootstrap_owner --email you@example.com
+
+TD-07: the email is stored only sealed under the owner's own data key (wrapped by ``PII_KEK``)
+plus its HMAC (the login blind index); the system-created ``owner`` account's name is sealed under
+the same key when the owner is created.
 
 The password is read with ``getpass`` (never from an argument or environment variable) and must be
 at least 12 characters. The TOTP provisioning URI is printed to this terminal once and is never
@@ -16,8 +21,9 @@ clears their failed-login history (the lockout recovery path, docs/operations/RU
 
 ``webauthn-reset --email <email>`` (S2-05) is the recovery path for lost or compromised hardware
 keys: it revokes every active key of that user with reason ``recovery`` and writes an audit row.
-It needs only ``DATABASE_URL`` (the owner connection, never ``api_login``) and prints nothing
-secret. The user then registers new keys with a fresh TOTP code::
+It needs ``DATABASE_URL`` (the owner connection, never ``api_login``) and ``AUTH_HMAC_KEY`` (to find
+the user by the email's HMAC, TD-07), and prints nothing secret. The user then registers new keys
+with a fresh TOTP code::
 
     DATABASE_URL=... uv run python -m tradeapi.bootstrap_owner webauthn-reset \\
         --email you@example.com
@@ -33,6 +39,7 @@ import json
 import os
 import re
 import sys
+import uuid
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from uuid import UUID
@@ -41,6 +48,7 @@ from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validat
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
+from tradeapi.auth import pii
 from tradeapi.auth.crypto import email_hash, normalise_email, seal_totp_secret
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, Passwords
 from tradeapi.auth.totp import new_secret, provisioning_uri
@@ -115,7 +123,7 @@ def _out(message: str) -> None:
 
 
 def _settings(env: Mapping[str, str]) -> BootstrapSettings:
-    names = ("DATABASE_URL", "TOTP_KEK", "AUTH_HMAC_KEY")
+    names = ("DATABASE_URL", "TOTP_KEK", "AUTH_HMAC_KEY", "PII_KEK")
     try:
         return BootstrapSettings.model_validate({k: env[k] for k in names if k in env})
     except ValidationError as error:
@@ -185,21 +193,48 @@ def create_owner(
 ) -> UUID:
     if conn.execute(text("SELECT 1 FROM users WHERE platform_role = 'owner'")).first():
         raise OwnerExistsError
-    if conn.execute(text("SELECT 1 FROM users WHERE email = :e"), {"e": email}).first():
+    hashed = email_hash(settings.auth_hmac_key_bytes, email)
+    if conn.execute(text("SELECT 1 FROM users WHERE email_hash = :h"), {"h": hashed}).first():
         raise InputError("that email is already registered")
+    # The system-created account (0002) still has its plain name and no owner.
     account_id = conn.execute(
         text("SELECT id FROM accounts WHERE display_name = :n ORDER BY created_at LIMIT 1"),
         {"n": OWNER_ACCOUNT},
     ).scalar_one_or_none()
     if account_id is None:
         raise NotMigratedError
-    user_id: UUID = conn.execute(
+    user_id = uuid.uuid4()
+    dek, wrapped = pii.new_user_keys(settings.pii_kek_bytes, user_id)
+    sealed_email = pii.seal_email(dek, user_id, email)
+    conn.execute(
         text(
-            "INSERT INTO users (email, password_hash, platform_role)"
-            " VALUES (:e, :h, 'owner') RETURNING id"
+            "INSERT INTO users"
+            " (id, email_hash, email_ct, email_nonce, password_hash, platform_role)"
+            " VALUES (:u, :h, :c, :n, :p, 'owner')"
         ),
-        {"e": email, "h": password_hash},
-    ).scalar_one()
+        {
+            "u": user_id,
+            "h": hashed,
+            "c": sealed_email.ciphertext,
+            "n": sealed_email.nonce,
+            "p": password_hash,
+        },
+    )
+    conn.execute(
+        text(
+            "INSERT INTO user_data_keys (user_id, wrapped_dek, nonce, kek_version)"
+            " VALUES (:u, :w, :n, :v)"
+        ),
+        {"u": user_id, "w": wrapped.wrapped, "n": wrapped.nonce, "v": wrapped.kek_version},
+    )
+    name = pii.seal_account_name(dek, account_id, user_id, OWNER_ACCOUNT)
+    conn.execute(
+        text(
+            "UPDATE accounts SET display_name = NULL, display_name_ct = :c,"
+            " display_name_nonce = :n, display_name_key_user = :u WHERE id = :a"
+        ),
+        {"c": name.ciphertext, "n": name.nonce, "u": user_id, "a": account_id},
+    )
     # FORCE RLS binds a non-superuser table owner too: act for the owner account.
     _set(conn, "app.account_id", str(account_id))
     conn.execute(
@@ -217,8 +252,10 @@ def create_owner(
 def reset_owner(
     conn: Connection, settings: BootstrapSettings, email: str, password_hash: str, secret: str
 ) -> UUID:
+    hashed = email_hash(settings.auth_hmac_key_bytes, email)
     user_id: UUID | None = conn.execute(
-        text("SELECT id FROM users WHERE email = :e AND platform_role = 'owner'"), {"e": email}
+        text("SELECT id FROM users WHERE email_hash = :h AND platform_role = 'owner'"),
+        {"h": hashed},
     ).scalar_one_or_none()
     if user_id is None:
         raise InputError("no platform owner has that email")
@@ -232,9 +269,16 @@ def reset_owner(
         text("UPDATE sessions SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL"),
         {"u": user_id},
     ).rowcount
+    # TD-03: device cookies are revoked with the sessions (the owner connection; RLS on user id).
+    conn.execute(
+        text(
+            "UPDATE login_devices SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL"
+        ),
+        {"u": user_id},
+    )
     conn.execute(
         text("DELETE FROM login_attempts WHERE email_hash = :h"),
-        {"h": email_hash(settings.auth_hmac_key_bytes, email)},
+        {"h": hashed},
     )
     _audit(conn, user_id, mode="reset", sessions_revoked=revoked)
     return user_id
@@ -266,6 +310,7 @@ def _apply(
 
 class _DatabaseOnly(BaseModel):
     database_url: SecretStr = Field(validation_alias="DATABASE_URL")
+    auth_hmac_key: SecretStr = Field(validation_alias="AUTH_HMAC_KEY")  # TD-07: the blind index
 
     @field_validator("database_url")
     @classmethod
@@ -275,10 +320,10 @@ class _DatabaseOnly(BaseModel):
         return value
 
 
-def webauthn_reset(conn: Connection, email: str) -> tuple[UUID, int]:
-    """Revoke every active hardware key of the user with ``email``; return (user id, count)."""
+def webauthn_reset(conn: Connection, hashed_email: str) -> tuple[UUID, int]:
+    """Revoke every active hardware key of the user with that email HMAC; return (id, count)."""
     user_id: UUID | None = conn.execute(
-        text("SELECT id FROM users WHERE email = :e"), {"e": email}
+        text("SELECT id FROM users WHERE email_hash = :h"), {"h": hashed_email}
     ).scalar_one_or_none()
     if user_id is None:
         raise InputError("no user has that email")
@@ -308,10 +353,11 @@ def webauthn_reset_main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     try:
         try:
             settings = _DatabaseOnly.model_validate(
-                {"DATABASE_URL": env["DATABASE_URL"]} if "DATABASE_URL" in env else {}
+                {k: env[k] for k in ("DATABASE_URL", "AUTH_HMAC_KEY") if k in env}
             )
-        except ValidationError:
-            raise InputError("missing or invalid setting(s): DATABASE_URL") from None
+        except ValidationError as error:
+            bad = sorted({str(e["loc"][0]) for e in error.errors() if e["loc"]})
+            raise InputError(f"missing or invalid setting(s): {', '.join(bad)}") from None
         email = _email(args.email)
         engine = create_engine(
             settings.database_url.get_secret_value(),
@@ -322,7 +368,8 @@ def webauthn_reset_main(argv: Sequence[str], env: Mapping[str, str]) -> int:
                 if not _migrated(probe, args.migrations_dir):
                     raise NotMigratedError
             with engine.begin() as conn:
-                _, revoked = webauthn_reset(conn, email)
+                key = settings.auth_hmac_key.get_secret_value().encode("utf-8")
+                _, revoked = webauthn_reset(conn, email_hash(key, email))
         except OperationalError:
             raise InputError("cannot connect to the database (check DATABASE_URL)") from None
         finally:

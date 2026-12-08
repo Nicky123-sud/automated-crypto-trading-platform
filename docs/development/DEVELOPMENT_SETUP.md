@@ -58,7 +58,7 @@ uv run uvicorn tradeapi.app:create_app_from_env --factory --host 127.0.0.1 --por
 
 If a required setting is missing or invalid, the process exits with status 2 and names the setting, never its value.
 
-Since S2-03 the API also needs `TOTP_KEK` and `AUTH_HMAC_KEY` (generation commands in `infra/compose/.env.example`). Outside Docker, export the same values as in `infra/compose/.env`.
+Since S2-03 the API also needs `TOTP_KEK` and `AUTH_HMAC_KEY`, and since TD-07 `PII_KEK` (generation commands in `infra/compose/.env.example`; migration 0009 also needs `PII_KEK` and `AUTH_HMAC_KEY` when the database already has users). Outside Docker, export the same values as in `infra/compose/.env`.
 
 Since S2-05 the hardware-key (WebAuthn) routes read `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` (comma-separated) and optionally `WEBAUTHN_RP_NAME`. Set both or neither; with neither, those routes answer 503. Outside production an origin may be `http://localhost:<port>` with `WEBAUTHN_RP_ID=localhost`; in production the API refuses to start with an `http://` origin, `localhost` as RP ID, or an origin that is not the RP ID or a subdomain of it. The compose file does not pass them yet (S2-05b adds the web origin).
 
@@ -99,6 +99,8 @@ API_ORIGIN=http://127.0.0.1:8000 pnpm --filter web dev                      # ht
 ```
 
 Or in the local stack, after the API is up: `docker compose -f infra/compose/compose.yaml --profile web up -d --build web`, then open http://localhost:3000 and sign in with the owner bootstrap account (section 3.2). The page shows only what the API returns; with the API down, `/login` says "Service unavailable".
+
+**Client addresses (TD-03).** Compose gives its network the fixed subnet `10.231.27.0/24` and the web container `10.231.27.10`; the API's `TRUSTED_PROXIES` is `10.231.27.10/32`, so only the web server's `X-Forwarded-For` is believed, and each browser gets its own auth rate-limit bucket. If that subnet clashes with another network on your machine, change the subnet, the web address and `TRUSTED_PROXIES` together. Outside compose, leave `TRUSTED_PROXIES` unset (the socket peer is the client). After `pnpm --filter web build`, `node web/scripts/check-forwarded-headers.mjs` shows what the built server forwards (`CHECK_UPSTREAM_PORT` if the build's `API_ORIGIN` is not port 8000).
 
 ## 4. Database tests and migrations
 

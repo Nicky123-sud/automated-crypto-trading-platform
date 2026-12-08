@@ -1,0 +1,109 @@
+# Retention schedule (TD-07, A48 condition 8). EXAMPLE, NOT IN FORCE.
+#
+# Every period and every legal basis below is "pending-legal-review": no statutory period has been
+# chosen or invented. They are to be filled in, and approved by the owner, only after the qualified
+# legal review tracked as O22 (Kenya Data Protection Act 2019, ODPC registration). Until then
+# NOTHING is deleted by retention; personal data is removed only by an erasure (crypto-shredding),
+# and erasure never deletes financial, trading or audit records.
+#
+# Fields per record type:
+#   holds_personal_data  what personal data the record holds today (after TD-07)
+#   erasure              what an erasure does to it
+#   legal_basis          the reason it is kept (pending-legal-review)
+#   retention_period     how long it is kept (pending-legal-review)
+
+[records.users]
+holds_personal_data = "email (sealed under the user's data key) and its HMAC (the login blind index)"
+erasure = "email columns cleared, data key destroyed; the row and its id stay (audit references)"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.user_data_keys]
+holds_personal_data = "none in clear; the wrapped data key that opens the user's personal fields"
+erasure = "wrapped key destroyed (crypto-shredding)"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.accounts]
+holds_personal_data = "display name (free text, sealed under the account owner's data key)"
+erasure = "unreadable once the owner's key is destroyed; shown as 'Erased account'; the account stays"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.invitations]
+holds_personal_data = "email HMAC; the pending account name until accepted or expired (72 hours)"
+erasure = "open invitations to the email deleted; used ones lose the email HMAC and the name"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.login_attempts]
+holds_personal_data = "HMACs of the email and of the client address"
+erasure = "attempts with the user's email HMAC deleted"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.sessions]
+holds_personal_data = "none (token hash, user id, times)"
+erasure = "revoked"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.login_devices]
+holds_personal_data = "none (device-cookie HMAC, user id, times)"
+erasure = "deleted"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.totp_secrets]
+holds_personal_data = "the TOTP secret (sealed under TOTP_KEK)"
+erasure = "deleted"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.webauthn_credentials]
+holds_personal_data = "public keys and labels of the user's hardware keys"
+erasure = "deleted (with open challenges)"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.audit_log]
+holds_personal_data = "none: user ids and reference codes only (a database trigger refuses personal keys)"
+erasure = "never deleted or edited (hash chain); erasures are audited by erasure_ref only"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.erasure_ledger]
+holds_personal_data = "none (erasure_ref, user id, idempotency key, times)"
+erasure = "kept: it is how erasures are re-applied after a restore"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.capital_ledger]
+holds_personal_data = "none (amounts per account id)"
+erasure = "never deleted (financial record)"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.risk_events]
+holds_personal_data = "none (per account id)"
+erasure = "never deleted (trading record)"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.orders_and_fills]
+holds_personal_data = "none (per account id; built in Phase 4)"
+erasure = "never deleted (financial and trading record)"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.database_backups]
+holds_personal_data = "a copy of all of the above, including wrapped data keys of users erased later"
+erasure = "cannot be edited; erasures are re-applied from erasure_ledger after any restore"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"
+
+[records.application_logs]
+holds_personal_data = "none: redacted, and correlation tags keyed per process (never the blind index)"
+erasure = "nothing to remove"
+legal_basis = "pending-legal-review"
+retention_period = "pending-legal-review"

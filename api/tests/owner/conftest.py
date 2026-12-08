@@ -6,7 +6,6 @@ as in S2-03; keys are :class:`SoftAuthenticator` objects that sign for real.
 
 from __future__ import annotations
 
-import secrets
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -23,11 +22,13 @@ from tradeapi.logging import configure_logging
 from ..auth.conftest import (
     BACKEND_OPTIONS,
     FAST_HASHER,
+    HMAC_KEY,
     KEK_B64,
     AuthClient,
     FakeClock,
     SeededUser,
     Services,
+    fresh_peer,
     owner_rows,
     require_services,
     seed_user,
@@ -167,7 +168,7 @@ def make_keys(services: Services, logs: LogCapture) -> Iterator[Any]:  # noqa: F
             DATABASE_URL=services.api_url,
             REDIS_URL=services.redis_url,
             TOTP_KEK=KEK_B64,
-            AUTH_HMAC_KEY=secrets.token_urlsafe(32),
+            AUTH_HMAC_KEY=HMAC_KEY,  # TD-07: the run's key (the blind index)
             WEBAUTHN_RP_ID=RP_ID,
             WEBAUTHN_ORIGINS=ORIGIN,
             env=env,
@@ -175,7 +176,12 @@ def make_keys(services: Services, logs: LogCapture) -> Iterator[Any]:  # noqa: F
         clock = FakeClock()
         app = create_app(settings, passwords=Passwords(FAST_HASHER), clock=clock)
         configure_logging("INFO", stream=logs.stream)
-        client = TestClient(app, base_url="https://testserver", backend_options=BACKEND_OPTIONS)
+        client = TestClient(
+            app,
+            base_url="https://testserver",
+            backend_options=BACKEND_OPTIONS,
+            client=(fresh_peer(), 50000),  # its own rate-limit bucket
+        )
         client.__enter__()
         clients.append(client)
         auth = AuthClient(client=client, clock=clock)

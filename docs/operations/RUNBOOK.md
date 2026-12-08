@@ -41,11 +41,22 @@ Every incident gets a report in `docs/reports/incidents/`, with the timeline, ca
 
 ## 4. Backup and restore
 **Planned (S6-03):**
-- Nightly encrypted database backups to S3, kept 90 days (NFR-07).
+- Nightly encrypted database backups to S3, kept 90 days (NFR-07; the period is confirmed after the O22 legal review, because erased users' wrapped keys live in a backup until it expires).
 - A restore drill each quarter, and before G3.
 - After a restore, run the audit-chain verifier (S2-06, S7-04) and reconcile the ledger to the exchange before clearing any halt.
 
+### 4.1 Re-apply erasures after every restore (Current, TD-07)
+A backup taken before an erasure still holds the erased user's wrapped key and email. **Before the API starts** on a restored database, as the database owner (never `api_login`):
+
+```sh
+docker compose -f infra/compose/compose.yaml exec -T db psql -U trading_owner -d trading -tAc "SELECT reapply_erasures()"
+```
+
+It erases again every user in `erasure_ledger` (which survives in the backup or is restored from the latest one) and prints how many. Then start the API and run the audit-chain verifier (8.1).
+
 ## 5. Deployment and rollback
+**Client addresses behind a proxy (Current, TD-03).** Set the API's `TRUSTED_PROXIES` to the exact address of each hop that sends `X-Forwarded-For` to it, as CIDRs with zero host bits (`10.231.27.10/32` in compose), never a whole subnet that also carries other traffic. Too wide lets a client forge its address; too narrow puts every user in one shared rate-limit bucket. An invalid value stops the API at start (`TRUSTED_PROXIES` is named, its value is not). The web server overwrites `X-Forwarded-For` with its own TCP peer, so a load balancer in front of it (S6-02) needs `web/forwarded-for.mjs` extended first, or every user shares one bucket. Check after each deploy: two browsers each get their own 20-per-minute auth window.
+
 **Planned (S6-02, S6-10):**
 - Images are pinned by digest. A deploy needs the owner's approval in the workflow.
 - Roll back by redeploying the previous digest.
@@ -75,7 +86,7 @@ The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. 
 
 **After an Alembic downgrade below 0002** (which drops `api_app`), repeat step 3 after upgrading again so that `api_login` rejoins `api_app`.
 
-### 6.2 Platform owner: bootstrap, reset and lockout recovery (Current, S2-03)
+### 6.2 Platform owner: bootstrap and reset (Current, S2-03, TD-03)
 
 **Create the owner (once).** It needs the migrations at head and the same `TOTP_KEK` and `AUTH_HMAC_KEY` the API uses:
 
@@ -90,15 +101,15 @@ uv run python -m tradeapi.bootstrap_owner --email you@example.com
 - It prints the `otpauth://` URI once. Add it to an authenticator app straight away; it is not shown again and is never logged.
 - Exit codes: 2 bad settings, bad input or an unreachable database (names only, never values); 3 not migrated; 4 an owner already exists.
 
-**Reset or lockout recovery.** If the owner is locked out (5 failures in 15 minutes locks for up to 4 hours), has lost the authenticator or suspects the password:
+**Reset.** There is no account lockout since TD-03 (8 Dec 2026): failed attempts only add a delay (`Retry-After`, at most 1 hour for one address, at most 60 seconds from failures elsewhere, none for a browser with the device cookie). Wait it out, or sign in from the browser you normally use. If the owner has lost the authenticator or suspects the password:
 
 ```sh
 uv run python -m tradeapi.bootstrap_owner --email you@example.com --reset
 ```
 
-It replaces the password and the TOTP secret, revokes every session of the owner and clears their failed-login history. Add the new URI to the authenticator and delete the old entry.
+It replaces the password and the TOTP secret, revokes every session and device cookie of the owner and clears their failed-login history. Add the new URI to the authenticator and delete the old entry.
 
-**Rotating the auth secrets.** Changing `AUTH_HMAC_KEY` discards the lockout history and rate-limit counters (harmless). Changing `TOTP_KEK` makes every stored TOTP secret unreadable: run `--reset` straight afterwards. Both live only in `infra/compose/.env` (gitignored) for now, and in Secrets Manager later (S6-02).
+**Rotating the auth secrets.** Changing `AUTH_HMAC_KEY` discards the throttle history, the rate-limit counters and every device cookie (harmless: users wait out nothing and get a new device cookie at their next full login). Changing `TOTP_KEK` makes every stored TOTP secret unreadable: run `--reset` straight afterwards. Both live only in `infra/compose/.env` (gitignored) for now, and in Secrets Manager later (S6-02).
 
 **Planned:**
 - The production key ceremony (S8-02), for an owner-only key: create the new key, run the key checker, store it in Secrets Manager, revoke the old key.
@@ -142,6 +153,33 @@ DATABASE_URL=postgresql+psycopg://<owner>:<password>@<host>:5432/<db>     uv run
 - Exit 2: no `DATABASE_URL`, cannot connect, not migrated, or the role cannot see every row.
 
 Limit: a superuser who rewrites the whole chain and the head is not detected until the head hash is anchored outside the database (S7-04).
+
+### 8.2 Invite a user, disable a user or an account (Current, API only, S2-13a)
+The screens arrive with S2-13b. Until then, as the platform owner in the admin context (`POST /api/v1/auth/context` with a TOTP code), with a registered hardware key; every call below needs a step-up (`POST /api/v1/owner/challenge` with the same `action` and `payload`, then the typed phrase):
+
+| Task | Call | Step-up action and phrase |
+|---|---|---|
+| Invite | `POST /api/v1/platform/invitations` `{"payload": {"email", "account_display_name"}, "step_up": ...}` | `platform.invite`, `INVITE` |
+| List users (status only) | `GET /api/v1/platform/users` | none |
+| Disable or enable a user | `PATCH /api/v1/platform/users/{id}` `{"payload": {"user_id", "disabled"}}` | `platform.user.disable` / `.enable`, `DISABLE USER` / `ENABLE USER` |
+| Disable or enable an account | `PATCH /api/v1/platform/accounts/{id}` `{"payload": {"account_id", "status"}}` | `platform.account.disable` / `.enable`, `DISABLE ACCOUNT` / `ENABLE ACCOUNT` |
+
+- The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, invite again; the old link stays usable until it expires (no revoke call yet).
+- The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
+- Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
+- Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
+
+### 8.3 Erase a user's personal data (Current, API only, TD-07)
+As the platform owner in the admin context, with a registered hardware key:
+
+1. Ask for a step-up challenge: `POST /api/v1/owner/challenge` with `{"action": "user.erase", "payload": {"user_id": "<id>"}}`; the phrase is `ERASE USER`.
+2. `POST /api/v1/admin/users/<id>/erase` with `{"payload": {"user_id": "<id>"}, "step_up": {...}}` and an `Idempotency-Key: <new UUID>` header. Keep the UUID: sending the same request again returns the same `erasure_ref`.
+3. The answer holds `erasure_ref` and `erased_at`. Record the reference (not the person's email) wherever the request came from.
+
+Erasure is irreversible. It disables the user, ends their sessions, deletes their TOTP secret and hardware keys, and destroys their data key. Their orders, ledger, risk events and audit rows stay, with the user id only. Accounts they owned keep running and read "Erased account". The actor cannot erase themself, and the last platform owner cannot be erased.
+
+### 8.4 Upgrading to migration 0009 (once, TD-07)
+Before `alembic upgrade head` reaches 0009 on a database with users: add `PII_KEK` to `infra/compose/.env` (generation command in `.env.example`), back it up offline, and run the migration with `PII_KEK` and `AUTH_HMAC_KEY` exported (`set -a; . infra/compose/.env; set +a`). The migration encrypts every existing email and owned account name in place and aborts, changing nothing, if a key is missing. Then restart the API (it refuses to start without `PII_KEK`).
 
 ## 9. Handover and maintenance
 **Planned (S9-03, O13):**

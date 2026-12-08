@@ -60,6 +60,21 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
+
+- Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
+- S4-08 rewritten: no automatic sell of any kind (the ADR-007 ladder cancels the stop first, so it is dropped from the automatic path); owner Flatten with step-up is the only forced exit, testnet only. ADR-007 amendment is Provisional until the owner approves it. S4-15 pass criteria updated.
+- Tests executed: governance_check (see PR). Still held: S4-04, S4-06, S4-09 (exposure-cap card open), S4-12 to S4-14.
+
+## 2026-12-08 Fifth batch refined: TD-11, TD-12, TD-02, S2-14a, S2-13b (Claude Web)
+
+- Objective: refine every ticket whose decisions are settled (docs only, no code).
+- Completed: TD-11 (#175) option A; TD-12 (#176, new: IPv6 /64, pending-TOTP revoke, audit-row rate limit); TD-02 (#113) ready for the batch; S2-14 split into S2-14a (API, database, sealing under the TD-07 data key, testnet only, A46) and S2-14b (screen); S2-13b (screens, with the erase-user action) specified. Issue bodies synced.
+- Files changed: the five ticket files under docs/roadmap/issues/phase-02/, docs/roadmap/BACKLOG.md, this register.
+- Tests executed: `python .github/scripts/governance_check.py`: 0 problems (VERIFIED).
+- Security findings: none new. Limitations: S4-04 and S4-08 still wait for the owner's cards.
+- Next: the owner names the batch in the Claude Code prompt; every PR waits for "merge N" (A47).
+
 ## 2026-12-07 Ticket states after the second batch's merges; review of PRs #148 and #149 (Claude Web)
 - **Objective:** Record the merged tickets as DONE and review the two open tests-only PRs.
 - **Implementation completed:** S2-05 (#145, `399f644`), S4-01 (#151, `399e6ef`), TD-05 (#150, `6785d4b`) and TD-09 (#147, `59ec1a5`) marked DONE in BACKLOG and their ticket files; S2-06's stale READY state corrected to DONE; TD-08 and TD-01 shown IN REVIEW. ADR-011 and A41 stay **Provisional** (VERIFIED: decision register row A41 and ADR-011 status line unchanged).
@@ -949,6 +964,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 - **Review fixes (8 Dec 2026, Claude Web):** (1) `pyproject.toml` no longer adds `backtest` to `[tool.coverage.run] source` (it diluted the 95% `tradecore` gate); backtest coverage is cited from CI run 47924348599 (`eec323d`, `quality` job): `fills.py` 99% (line 60), `intents.py` 100%, `costs.py` 100%. (2) Slow loop: the exit target and entry limit are rounded once per intent, not per candle, and each pair's candles are indexed once per `simulate` call with their last open time (was a full `max()` scan per intent). New tests count the calls and fail on the old code (3 failed), pass on the new: `pytest backtest/tests`: 62 passed (local, VERIFIED); `ruff`, `ruff format`, `mypy` (127 files): clean.
 
+## 2026-12-08 TD-03 (#127): trusted-proxy client IP and a per-email login limit
+- **Objective:** Make the auth rate limit count each real client behind the dashboard's web hop, without letting a client forge its address, and add a per-email login limit.
+- **Implementation completed:** `tradeapi.client_ip.client_address` (one rule: peer unless it is in `TRUSTED_PROXIES`; then the right-most untrusted `X-Forwarded-For` entry; missing, malformed, more than 16 hops or only proxies fall back to the peer; IPv4-mapped IPv6 counted as IPv4). `TRUSTED_PROXIES` setting (CIDRs, host bits zero, invalid stops the app, empty by default). `AuthService.ip_hash` resolves once per request (cached) and logs `forwarded_header_unusable` with the problem only. Per-email limit: 10 `POST /auth/login` per 15 minutes per email HMAC, every attempt, before any database work, fail closed. **Recorded:** Next.js 16.5.1 does not add or append the client address on `/api/*` rewrites and passes the browser's `X-Forwarded-For`, `Forwarded` and `X-Real-IP` through unchanged (both `next start` and standalone `server.js`). So `web/forwarded-for.mjs` (loaded with `node --import` in `web/Dockerfile`) overwrites `X-Forwarded-For` with the TCP peer and drops the other two; a CI step checks the built server on every run. Compose: fixed subnet `10.231.27.0/24`, web at `10.231.27.10`, API `TRUSTED_PROXIES=10.231.27.10/32` (stricter than the ticket's "the subnet": host connections to the published API port arrive through the subnet's gateway). uvicorn runs with `--no-proxy-headers`.
+- **Files changed:** `api/src/tradeapi/{client_ip.py,settings.py,app.py,auth/routes.py,auth/ratelimit.py}`, `api/Dockerfile`, `api/tests/{test_client_ip.py,test_api_settings.py,auth/conftest.py,auth/test_client_rate_limits.py}`, `web/{forwarded-for.mjs,forwarded-for-preload.mjs,forwarded-for.d.mts,Dockerfile,scripts/check-forwarded-headers.mjs,src/server/forwarded-for.test.ts}`, `infra/compose/compose.yaml`, `.github/workflows/ci.yml` (one new web step), `docs/security/{SECURITY_CONTROLS.md,THREAT_MODEL.md}`, `docs/development/DEVELOPMENT_SETUP.md`, `docs/operations/RUNBOOK.md`, `docs/roadmap/{BACKLOG.md,TRACEABILITY_MATRIX.md,issues/phase-02/TD-03-trusted-proxy-client-ip.md}`, this register.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (151 files): clean; `pytest` (whole repo, no services): 1972 passed, 15 skipped; `test_client_ip.py` 25 passed (including two Hypothesis properties); web `lint`, `typecheck` clean, `vitest` 72 passed; `node web/scripts/check-forwarded-headers.mjs` against a local build: OK (output in the ticket file). Security: bandit no issues; gitleaks (staged) no leaks; pip-audit and `pnpm audit --prod` no known vulnerabilities; governance check 0 problems.
+- **Results:** service-backed tests (`test_client_rate_limits.py`, 9 tests) and the Docker images run in CI only.
+- **Security findings:** the forwarded-header pass-through above (would have let any browser pick its rate-limit bucket once a proxy was trusted); closed here. No raw IP or email in logs (test).
+- **Known limitations:** NOT VERIFIED: the owner's two-browser check through `docker compose --profile web` (Docker not running here); the web and API images were not built locally (CI `stack` builds the API; the web image build is not in CI). A load balancer in front of the web server (S6-02) needs `forwarded-for.mjs` extended first (runbook). Subnet `10.231.27.0/24` may clash with another local network (documented how to change it).
+- **Outstanding dependencies:** the owner's "merge N" (critical: authentication, CI workflow).
+- **Next recommended task:** S2-10 (#44), stacked on TD-10 (#168).
 ## 2026-12-08 Docs: S2-07 (#41) residual risks
 - **Objective:** Record two known limits of the merged price relay (owner's batch prompt, item 0).
 - **Implementation completed:** `S2-07-live-price-relay.md` gains "Residual risks": (1) the stale flag follows the miniTicker event time only, so bid and ask from bookTicker (no event time) can be old while `stale` is false, and host clock skew shifts the 30 s boundary; (2) the session is checked only before the socket is accepted, so an open price socket outlives logout or revocation. Each has a proposed mitigation; neither may feed a trading decision as-is (S4-06).
@@ -1001,3 +1026,92 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   2. At 375 px the metric values wrap mid-word ("unavailabl / e").
   3. A favicon 404.
 - **Outstanding dependencies:** the owner's review and "merge N"; the screenshot files are attached to the PR by the owner (no API upload for comment images); the owner's own-phone check.
+
+## 2026-12-08 TD-03 (#127) rework: no unauthenticated account lockout (owner decision, 09:37 UTC)
+- **Objective:** Nobody who merely knows an email can lock that person out. **This changes S2-03's merged lockout rule** as well as TD-03's per-email limit.
+- **Implementation completed:** Removed the hard per-email limit (`ratelimit.py`) and the email-wide lockout (`auth/lockout.py` deleted). New `auth/throttle.py`, computed from `login_attempts`:
+  - **pair** (email, address): 5 failures in 15 min start `60 s x 2^(n-5)`, capped at 1 h;
+  - **address** across emails: 20 failures in 15 min, same progression, capped at 1 h;
+  - **email** across addresses: 10 failures in 15 min start `2 s x 2^(n-10)`, capped at 60 s, for clients without a valid device cookie only.
+  - A failed TOTP code is a pair failure. Throttled attempts get 429 `throttled` with `Retry-After` before Argon2 and are not recorded. Each one writes an `auth.login.throttled` audit row and a `login_throttled` log line with HMACs only.
+  - New `auth/devices.py`: a `__Host-device` cookie (30 days) set after password and TOTP, stored as an HMAC; it makes the holder's pair (email, device), so other people's failures never delay them.
+  - Migration **0007** (`0007_login_devices.py`): `login_devices` (forced RLS; `api_app` INSERT only), `login_attempts.device_hash`, `auth_device_valid()`. The owner reset revokes devices with sessions. The per-address limit (20 per minute) is unchanged.
+- **Files changed:** `api/src/tradeapi/auth/{throttle.py,devices.py,routes.py,ratelimit.py,crypto.py,audit.py}`, `auth/lockout.py` (deleted), `owner/routes.py`, `bootstrap_owner.py`; `db/migrations/versions/0007_login_devices.py`; tests `api/tests/auth/{test_throttle_rules.py,test_no_lockout.py}` (new), `test_lockout_rules.py` (deleted), `test_flow.py`, `test_client_rate_limits.py`, `test_bootstrap_db.py`, `test_audit_lock_timeout.py`, `db/tests/test_login_devices.py` (new), `db/tests/test_migrations.py`; `docs/security/{SECURITY_CONTROLS.md,THREAT_MODEL.md}`, `docs/operations/RUNBOOK.md`, the TD-03 ticket, this register. `main` merged in (TD-10).
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format --check`, `mypy` clean; against throwaway TimescaleDB and Redis: the throttle, device, flow, bootstrap and client-limit tests (`test_login_devices.py`, `test_throttle_rules.py`, `test_no_lockout.py`, `test_flow.py`, `test_bootstrap_db.py`, `test_client_rate_limits.py`) **89 passed**. The full local suite was stopped by the machine (low memory) and not rerun; CI runs the full `db/tests` and `api/tests` on the PR.
+- **Results:** CI: see PR #169.
+- **Security findings:** none open. Residual: a victim without a device cookie can be made to wait at most 60 s per attempt by distributed failures.
+- **Known limitations:** migration revision 0007 collides with S2-13a's 0007 (#171, stacked on this branch); #171 is renumbered to 0008 when it takes this rework. Disabling a user (S2-13a) must also revoke device cookies; added there.
+- **Outstanding dependencies:** the owner's re-review and "merge N" (critical: auth).
+- **Next recommended task:** #171 (S2-13a) rework.
+
+## 2026-12-08 S2-13a (#110): invitations and user administration, API and database
+- **Objective:** Invite-only onboarding (ADR-012): the platform owner invites a new account owner, who creates their own login and account; the platform owner disables users or accounts; account owners grant read-only viewers. API and database only (screens: S2-13b).
+- **Implementation completed:** Migration **0008** (`0008_invitations_user_admin.py`; renumbered from 0007 when TD-03's 0007 came first): `invitations` gains `account_display_name`, `used_by`, `account_id` and forced RLS (platform rows); `api_app` loses `SELECT` on it; seven `SECURITY DEFINER` functions with a fixed `search_path` (`platform_create_invitation`, `accept_invitation`, `platform_set_user_disabled`, `platform_set_account_status`, `account_set_viewer`, `platform_users`, `record_admin_event`) plus an internal owner check; `EXECUTE` for `api_app` only. API `tradeapi/admin/`: `POST /auth/accept-invitation` (public, rate-limited, CSRF), `POST /platform/invitations`, `GET /platform/users`, `PATCH /platform/users/{id}`, `PATCH /platform/accounts/{id}` (platform owner), `POST /accounts/{id}/viewers` (account owner); seven new step-up actions with distinct phrases. Token: 256-bit, HMAC-stored, 72 h, single use under a row lock. Disabling a user revokes every session in the same transaction; disabling an account sets its halt and enabling never clears it. Audit: `admin.*`, `account.*` (new `record_admin_event`) and `auth.invitation.*`; ids and reasons only.
+- **Design decisions for review:** (1) acceptance creates the user, account, membership and TOTP secret in one call and answers the TOTP URI once; the first sign-in proves the TOTP and the first hardware key is registered with the existing S2-05 flow (first key: TOTP only), so no second WebAuthn ceremony was added; S2-13b will run both steps in one screen. (2) Added `GET /platform/users` and `PATCH /platform/accounts/{id}`: the ticket asks for a users list and for account disabling (decision 5) but names no route for them. (3) Viewers are granted by email (one generic 404 for unknown or disabled). (4) `invitations` got forced RLS because it now has an `account_id` column (the isolation guard test requires it).
+- **Files changed:** `db/migrations/versions/0008_invitations_user_admin.py`; `api/src/tradeapi/{app.py,admin/__init__.py,admin/routes.py,admin/store.py,auth/audit.py,auth/crypto.py,owner/stepup.py}`; `api/openapi.json`, `web/src/api/schema.ts`; tests `db/tests/test_invitations.py` (new), `db/tests/{test_migrations.py,test_isolation.py}`, `api/tests/admin/{__init__,conftest,test_invitations}.py` (new), `api/tests/rbac/test_startup_check.py`, `api/tests/test_owner_ceremony.py`; `docs/security/SECURITY_CONTROLS.md` (5.4), `docs/operations/RUNBOOK.md` (8.2), `docs/roadmap/TRACEABILITY_MATRIX.md`, this register.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format --check`, `mypy` (161 files): clean. Against a throwaway TimescaleDB 2.32.2-pg16 and Redis 8.12.0 (local containers): `db/tests` **314 passed** (52 new in `test_invitations.py`, including the round trip through 0006 and `test_downgrade_restores_the_0006_shape_exactly`); `api/tests` **1,027 passed** (16 new in `api/tests/admin/`, the RBAC matrix over the six new routes, 10 new step-up phrases checked), `tradeapi` coverage **97%**. Security: bandit 0 issues; governance check 0 problems; no dependency change (pip-audit, pnpm audit unaffected). Semgrep: CI only.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. The guard test `test_every_account_table_has_forced_rls_and_a_policy` caught `invitations` gaining an `account_id` without RLS during development; fixed in the migration.
+- **Known limitations:** no invitation revoke call (a leaked unused link stays valid until it expires, 72 h); no email delivery (S6); screens in S2-13b; the users list shows emails to the platform owner; invited users stay on testnet and paper until O22 (decision 6).
+- **Outstanding dependencies:** TD-10 (PR #168) and TD-03 (PR #169) merged first (this branch is stacked on both); the owner's "merge N" (critical: auth, RLS and grant migration).
+- **Next recommended task:** TD-07 (#140), stacked on this PR.
+
+## 2026-12-08 S2-13a (#110) rework: no account-existence disclosure (owner decision, 09:37 UTC)
+- **Objective:** The unauthenticated acceptance route and the signed-in viewer route must not reveal whether an email belongs to a registered user.
+- **Implementation completed:**
+  - Acceptance: every refusal (`unknown`, `used`, `expired`, `email_mismatch`, `email_taken`) gives one 400 `invalid_invitation`, byte-identical in body and headers. Each does the same work before the database answers: one Argon2 hash and one TOTP sealing (unchanged order, now tested).
+  - Viewer grant and revoke: always 202 `{"status": "request_recorded", "account_id", "access"}`, whatever the outcome. The audit row (`account.viewer.granted`/`revoked`) records the true result (`ok`, `unchanged`, `not_found`, `self`) for every attempt. A per-account-owner limit of 10 attempts per hour (Redis, keyed on the user id, counted before the step-up; 429; 503 if Redis is down).
+  - Invitation creation stays platform-owner only.
+  - Branch brought current: `main` merged (TD-10), then the reworked TD-03 branch. The migration is renumbered **0007 to 0008** (TD-03's 0007 comes first), and disabling a user now also revokes their device cookies.
+- **Files changed:** `api/src/tradeapi/admin/{routes.py,store.py}`, `db/migrations/versions/0008_invitations_user_admin.py` (renamed), `api/openapi.json`, `web/src/api/schema.ts`, `api/tests/admin/{conftest.py,test_invitations.py}`, `db/tests/{test_invitations.py,test_migrations.py}`, `docs/security/SECURITY_CONTROLS.md` (5.4 rows and the residual), `docs/operations/RUNBOOK.md` (8.2), `docs/roadmap/TRACEABILITY_MATRIX.md`, this register.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format --check`, `mypy` (165 files) clean; `api/tests/admin` + `db/tests/test_invitations.py` + `db/tests/test_login_devices.py` **77 passed** (new: `test_every_acceptance_refusal_is_byte_identical_and_does_the_same_work`, `test_the_viewer_answer_does_not_reveal_whether_an_email_is_registered`, `test_viewer_changes_are_limited_to_ten_per_account_owner_per_hour`); `db/tests/test_migrations.py` + `test_isolation.py` **157 passed** (round trip through 0007 and 0008, `test_downgrade_restores_the_0007_shape_exactly`); unit `test_owner_ceremony.py`, `test_startup_check.py`, `test_openapi_contract.py` 47 passed. The full suites run in CI (this machine stopped a full local run for low memory earlier today).
+- **Results:** CI: see PR #171.
+- **Security findings:** none open. **Residual (recorded in SECURITY_CONTROLS 5.4):** once a grant succeeds, the viewer shows among the account's members, so a successful grant reveals that the email was registered; limited by the 10-per-hour cap, the step-up and invite-only onboarding.
+- **Known limitations:** as before (no invitation revoke call, no email delivery, screens in S2-13b).
+- **Outstanding dependencies:** #169 (TD-03) merges first (this branch is stacked on it); the owner's re-review and "merge N".
+- **Next recommended task:** #170 screenshots, then TD-07.
+
+## 2026-12-08 TD-07 (#140): personal-data erasure by crypto-shredding (A48)
+- **Objective:** Personal data under per-user keys, and erasure that destroys the key while the hash-chained audit log stays intact. Built from the corrected ticket on `main` (#172), stacked on S2-13a (#171).
+- **Implementation completed:**
+  - **Migration 0009** (`0009_crypto_shredding.py`):
+    - `user_data_keys`: one DEK per user, wrapped under `PII_KEK`.
+    - `users.email` replaced by `email_hash` (the existing email HMAC, UNIQUE, the login blind index) plus a sealed email, and `erased_at`.
+    - `accounts.display_name` sealed under the account owner's DEK; plain only for an ownerless system account.
+    - `invitations.email_hash` made nullable.
+    - `erasure_ledger` added.
+    - New functions: `auth_user_by_email_hash`, `auth_user_pii`, `auth_member_accounts`, `invitation_account_name`, `purge_invitation_names`, `platform_erase_user`, and owner-only `erase_user_data` and `reapply_erasures`. Reworked: `auth_user_by_id`, S2-13a's `accept_invitation`, `account_set_viewer`, `platform_users`.
+    - `audit_details_guard` trigger.
+    - Existing rows are encrypted in place on upgrade. The downgrade decrypts back and rebuilds `users` in its 0002 column order (shape-tested), and restores the 0004 and 0008 function bodies from those files.
+  - **API:**
+    - `PII_KEK` setting (validated like `TOTP_KEK`), and `auth/pii.py` (wrap, unwrap, seal, open).
+    - Login by blind index; account names opened for members; the users list opens emails.
+    - Acceptance seals the email and the account name under the new user's DEK, with the same work for every outcome.
+    - Viewer grant by blind index.
+    - `POST /api/v1/admin/users/{id}/erase`: platform owner, step-up `user.erase`, `Idempotency-Key`, one transaction, audit row last with `erasure_ref` only. The viewer counter for the user is cleared from Redis afterwards.
+    - A `PiiError` maps to a fail-closed 503.
+    - Background purge of pending invitation names every 10 minutes.
+    - Log redaction now covers personal-data keys.
+    - **The TD-03 throttle log now carries per-process tags instead of the email HMAC** (see Design decisions).
+  - **Bootstrap:** the owner gets a DEK and a sealed email; the system account's name is sealed. `webauthn-reset` now needs `AUTH_HMAC_KEY`.
+  - **Infra:** `PII_KEK` in compose and `.env.example`; CI's stack job generates a throwaway key and checks it never reaches the API log.
+  - **Docs and config:** `config/retention.example.toml` (every period `pending-legal-review`); SECRETS_MANAGEMENT section 5 (key lifecycle); SECURITY_CONTROLS 5.5; RUNBOOK 4.1 (re-apply erasures after a restore), 8.3 (erase) and 8.4 (upgrading to 0009); DEVELOPMENT_SETUP.
+- **Design decisions for review:**
+  1. **Blind index format:** the existing `keyed_hash("email", ...)` HMAC, consistent with `login_attempts` and invitations, rather than a new `"email:"` format.
+  2. **Ownerless system account:** keeps a plain name until the owner bootstrap seals it.
+  3. **Erased users after a downgrade:** they get a placeholder email; an erased owner's account name becomes "Erased account".
+  4. **Endpoint path:** `/api/v1/admin/users/{id}/erase`, as the ticket names it.
+  5. **Throttle log conflict:** TD-03 asked for a throttle log line "with hashes only". A48 forbids anything in logs that is linkable to a person "even with `PII_KEK` and `AUTH_HMAC_KEY`" after erasure. The line now carries an HMAC tag under a random per-process key that is never stored.
+  6. **Test keys:** every API test client shares one per-run HMAC key, because seeded users need the same blind index. Rate-limit counters are cleared between tests instead.
+  7. **Self-erasure:** refused in addition to the last owner. The last-owner check is defensive, since an owner actor always remains.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format --check`, `mypy` (171 files) clean; `db/tests` **372 passed** (new `test_crypto_shredding.py` 46; round trip through 0008; `test_downgrade_restores_the_0008_shape_exactly`); `api/tests` **1,059 passed** (new `api/tests/admin/test_erasure.py` 12, `test_retention_schedule.py` 2), `tradeapi` coverage **97%** (`admin/erase.py` 86%, `auth/pii.py` 88%). Unit tests without services 460. A manual round trip of 0009 with a real user and account restored the email and name exactly. Bandit, gitleaks and the governance check are run before the PR.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. **Residual risks (SECURITY_CONTROLS 5.5):**
+  - Backups keep wrapped keys until they expire; erasures are re-applied after a restore.
+  - PostgreSQL row versions and WAL keep old values until VACUUM or WAL expiry.
+  - A later failed login with an erased email records its HMAC like any unknown email.
+  - A lost `PII_KEK` makes all personal data unreadable.
+  - The `PII_KEK` re-wrap command for rotation is documented, not built.
+- **Known limitations:** no erasure screen (after S2-05b and S2-13b); the rotation command is a follow-up; O22 retention periods are pending legal review.
+- **Outstanding dependencies:** #169 (TD-03) and #171 (S2-13a) merge first (this branch is stacked on #171, which is stacked on #169). The owner's "merge N" (critical: crypto, key handling, a migration that alters data, a CI workflow change). **Before deploying:** add `PII_KEK` to the local `.env` and back it up offline (RUNBOOK 8.4).
+- **Next recommended task:** S2-11 (#45).

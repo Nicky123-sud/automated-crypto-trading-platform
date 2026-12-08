@@ -1,0 +1,273 @@
+"""Database calls for invitations and user administration (S2-13a, migration 0008).
+
+Every write is one ``SECURITY DEFINER`` function (decision 1); ``api_app`` has no INSERT, UPDATE
+or DELETE on ``users``, ``accounts``, ``account_memberships``, ``invitations`` or ``sessions`` for
+these.
+The functions re-check the caller's authority from ``app.user_id`` and ``app.account_id`` (set by
+``platform_tx`` and ``account_tx``) and refuse with SQLSTATE 42501, so a handler bug cannot act for
+someone else.
+
+Nothing here logs: callers audit with :func:`record_admin` (``admin.*``, ``account.*``) or
+``auth.audit.record`` (``auth.invitation.*``) as the last statement of the transaction (TD-06).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from tradeapi.auth import pii
+from tradeapi.auth.audit import AUDIT_BUSY, LOCK_NOT_AVAILABLE
+from tradeapi.auth.crypto import Sealed
+from tradeapi.logging import get_logger
+
+__all__ = [
+    "AcceptResult",
+    "AdminAction",
+    "Erasure",
+    "Invitation",
+    "NewUser",
+    "UserListRow",
+    "accept_invitation",
+    "create_invitation",
+    "erase_user",
+    "invitation_account_name",
+    "list_users",
+    "purge_invitation_names",
+    "record_admin",
+    "set_account_status",
+    "set_user_disabled",
+    "set_viewer",
+]
+
+log = get_logger("tradeapi.admin")
+
+AdminAction = Literal[
+    "admin.invitation.created",
+    "admin.user.disabled",
+    "admin.user.enabled",
+    "admin.account.disabled",
+    "admin.account.enabled",
+    "account.viewer.granted",
+    "account.viewer.revoked",
+    "admin.user.erased",  # TD-07: details carry the erasure_ref only
+]
+Detail = str | int | bool | None
+
+
+@dataclass(frozen=True)
+class Invitation:
+    id: UUID
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class AcceptResult:
+    # ok | unknown | used | expired | not_owner_invitation | email_mismatch | email_taken
+    result: str
+    user_id: UUID | None
+    account_id: UUID | None
+    invitation_id: UUID | None
+
+
+@dataclass(frozen=True)
+class UserListRow:
+    id: UUID
+    email: str | None  # None once erased
+    platform_role: str
+    disabled: bool
+    erased: bool
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class NewUser:
+    """Everything an acceptance writes for the new user, already sealed (TD-07)."""
+
+    user_id: UUID
+    account_id: UUID
+    email_hash: str
+    email: pii.Sealed
+    password_hash: str
+    totp: Sealed
+    key: pii.WrappedKey
+    account_name: pii.Sealed
+
+
+@dataclass(frozen=True)
+class Erasure:
+    result: str  # ok | repeated | not_found | self | last_owner | key_reused
+    erasure_ref: UUID | None
+    erased_at: datetime | None
+
+
+async def create_invitation(
+    conn: AsyncConnection, actor: UUID, email_hash: str, token_hash: str, display_name: str
+) -> Invitation:
+    row = (
+        await conn.execute(
+            text(
+                "SELECT invitation_id, expires_at"
+                " FROM platform_create_invitation(:actor, :e, :t, :n)"
+            ),
+            {"actor": actor, "e": email_hash, "t": token_hash, "n": display_name},
+        )
+    ).one()
+    return Invitation(row[0], row[1])
+
+
+async def invitation_account_name(conn: AsyncConnection, token_hash: str) -> str | None:
+    """The pending account name of an open invitation, or None (the caller holds the token)."""
+    result = await conn.execute(text("SELECT invitation_account_name(:t)"), {"t": token_hash})
+    name: str | None = result.scalar_one()
+    return name
+
+
+async def accept_invitation(conn: AsyncConnection, token_hash: str, new: NewUser) -> AcceptResult:
+    row = (
+        await conn.execute(
+            text(
+                "SELECT result, user_id, account_id, invitation_id FROM accept_invitation("
+                ":t, :eh, :ec, :en, :p, :u, :a, :tc, :tn, :tv, :w, :wn, :kv, :nc, :nn)"
+            ),
+            {
+                "t": token_hash,
+                "eh": new.email_hash,
+                "ec": new.email.ciphertext,
+                "en": new.email.nonce,
+                "p": new.password_hash,
+                "u": new.user_id,
+                "a": new.account_id,
+                "tc": new.totp.ciphertext,
+                "tn": new.totp.nonce,
+                "tv": new.totp.key_version,
+                "w": new.key.wrapped,
+                "wn": new.key.nonce,
+                "kv": new.key.kek_version,
+                "nc": new.account_name.ciphertext,
+                "nn": new.account_name.nonce,
+            },
+        )
+    ).one()
+    return AcceptResult(str(row[0]), row[1], row[2], row[3])
+
+
+async def purge_invitation_names(conn: AsyncConnection) -> int:
+    """Clear the pending account name of used or expired invitations (never kept past 72 h)."""
+    cleared: int = (await conn.execute(text("SELECT purge_invitation_names()"))).scalar_one()
+    return cleared
+
+
+async def set_user_disabled(
+    conn: AsyncConnection, actor: UUID, target: UUID, *, disable: bool
+) -> tuple[str, int]:
+    row = (
+        await conn.execute(
+            text("SELECT result, sessions_revoked FROM platform_set_user_disabled(:a, :t, :d)"),
+            {"a": actor, "t": target, "d": disable},
+        )
+    ).one()
+    return str(row[0]), int(row[1])
+
+
+async def set_account_status(
+    conn: AsyncConnection, actor: UUID, target: UUID, status: Literal["active", "disabled"]
+) -> str:
+    result = await conn.execute(
+        text("SELECT platform_set_account_status(:a, :t, :s)"),
+        {"a": actor, "t": target, "s": status},
+    )
+    return str(result.scalar_one())
+
+
+async def set_viewer(
+    conn: AsyncConnection, actor: UUID, account: UUID, email_hash: str, *, grant: bool
+) -> tuple[str, UUID | None]:
+    row = (
+        await conn.execute(
+            text("SELECT result, viewer_id FROM account_set_viewer(:a, :acc, :e, :g)"),
+            {"a": actor, "acc": account, "e": email_hash, "g": grant},
+        )
+    ).one()
+    return str(row[0]), row[1]
+
+
+async def list_users(conn: AsyncConnection, actor: UUID, kek: bytes) -> list[UserListRow]:
+    """Every user, with each email opened under that user's data key (None once erased).
+
+    Raises :class:`pii.PiiError` for a key or email that exists but does not open.
+    """
+    result = await conn.execute(
+        text(
+            "SELECT id, email_ct, email_nonce, wrapped_dek, dek_nonce, kek_version,"
+            " platform_role, disabled, erased, created_at FROM platform_users(:a)"
+        ),
+        {"a": actor},
+    )
+    rows = []
+    for user_id, ct, nonce, wrapped, wnonce, version, role, disabled, erased, created in result:
+        email = None
+        if not erased:
+            key = (
+                None if wrapped is None else pii.WrappedKey(bytes(wrapped), bytes(wnonce), version)
+            )
+            dek = pii.unwrap(kek, user_id, key)
+            email = pii.open_email(dek, user_id, pii.Sealed(bytes(ct), bytes(nonce)))
+        rows.append(UserListRow(user_id, email, str(role), bool(disabled), bool(erased), created))
+    return rows
+
+
+async def erase_user(
+    conn: AsyncConnection, actor: UUID, target: UUID, idempotency_key: UUID
+) -> Erasure:
+    row = (
+        await conn.execute(
+            text("SELECT result, erasure_ref, erased_at FROM platform_erase_user(:a, :t, :k)"),
+            {"a": actor, "t": target, "k": idempotency_key},
+        )
+    ).one()
+    return Erasure(str(row[0]), row[1], row[2])
+
+
+async def record_admin(
+    conn: AsyncConnection,
+    action: AdminAction,
+    actor: UUID,
+    account: UUID | None,
+    **details: Detail,
+) -> None:
+    """Write one ``admin.*`` or ``account.*`` audit row, as the **last** statement (TD-06).
+
+    Same lock handling as ``auth.audit.record``: a 2 s ``lock_timeout`` on the chain head, then 503
+    with ``Retry-After: 1``; the transaction rolls back and nothing is half-done.
+    """
+    try:
+        await conn.execute(text("SET LOCAL lock_timeout = '2s'"))
+        await conn.execute(
+            text("SELECT record_admin_event(:u, :acc, :a, CAST(:d AS jsonb))"),
+            {
+                "u": actor,
+                "acc": account,
+                "a": action,
+                "d": json.dumps(details, sort_keys=True),
+            },
+        )
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) != LOCK_NOT_AVAILABLE:
+            raise
+        log.warning("audit_lock_timeout", action=action)
+        raise AUDIT_BUSY from None
+    log.info(
+        "admin_event",
+        action=action,
+        user_id=str(actor),
+        account_id=str(account) if account else None,
+        **details,
+    )

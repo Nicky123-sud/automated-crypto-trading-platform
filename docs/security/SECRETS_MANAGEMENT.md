@@ -11,6 +11,8 @@
 | Local stack credentials (database, Freqtrade API) | Generated randomly per environment | `infra/compose/.env` (gitignored; `.env.example` has placeholders only) | Local stack | Git |
 | Telegram bot token, SES | Owner, Phase 6 | Secrets Manager | Notifier role | Git, logs |
 | TOTP seeds | Bootstrap CLI, Phase 2 | Database, encrypted with an environment-held key | API | Logs |
+| `PII_KEK` (TD-07) | Owner (base64 of 32 random bytes) | `infra/compose/.env` (gitignored); Secrets Manager or a KMS later (S6, separately approved); an offline backup kept by the owner like `TOTP_KEK` | API and the owner CLI (`bootstrap_owner`), and migration 0009 when it runs | Git, GitHub Actions secrets (CI generates a throwaway key per run), logs, audit rows |
+| Per-user data keys (DEKs, TD-07) | API or bootstrap, one per user | Database (`user_data_keys`), only wrapped by `PII_KEK` | Nothing reads them directly; `SECURITY DEFINER` functions return the wrapped form to the API | Logs, exports |
 | WebAuthn keys | Each user (primary and backup hardware keys; S2-05) | Physical; the server keeps public keys only | The user; recovery by the owner (RUNBOOK 6.3) | n/a |
 | AWS access | GitHub OIDC to a role; no long-lived keys | n/a | CI deploy role | Git, Actions secrets |
 
@@ -36,11 +38,22 @@ Private research data goes to the store in S3-10.
 - If every key is lost: the owner runs `python -m tradeapi.bootstrap_owner webauthn-reset --email <email>` with the owner database connection ([RUNBOOK](../operations/RUNBOOK.md) 6.3). It revokes all of that user's keys (reason `recovery`) and is audited; the user then registers new keys with a fresh TOTP code. Treat it as an incident if the loss is not explained.
 - Before production deployment (S6-02) the owner registers a primary and a backup **physical** key on the deployed origin, performs one step-up with each, and revokes and re-registers one; the result goes in the progress register (A39 item 6).
 
-## 5. Rotation
+## 5. Personal-data keys and crypto-shredding (TD-07, A48 condition 9)
+
+| Stage | What happens |
+|---|---|
+| Creation | A user's DEK is 32 random bytes, made when the user is created (invitation acceptance, owner bootstrap, or migration 0009 for users who already existed). It is wrapped at once with AES-256-GCM under `PII_KEK` (AAD: label, user id, KEK version) and only the wrapped form is stored. Personal fields are sealed under it with the user id and column in the AAD: `users.email`, and `accounts.display_name` under the account owner's DEK. S2-14 exchange keys and any later personal field use the same DEK |
+| Use | The API unwraps a DEK in memory for one request (to show a user their email, an account's name to its members, the users list to the platform owner) and never stores, logs or returns it. A key that does not open fails closed: 503 `data_unavailable` and a `pii_integrity_error` log line without any value |
+| `PII_KEK` rotation (procedure; the re-wrap command is a follow-up, the `kek_version` column is in place) | 1. Generate the new KEK; 2. with both KEKs, re-wrap every live DEK (unwrap with the old, wrap with the new under the next `kek_version`) in one transaction; 3. verify every user's email opens with the new KEK; 4. switch `PII_KEK`; 5. destroy the old KEK and every copy of it, including the offline backup, only after the backups that hold old-version wrapped keys have expired. Rotate after any suspected exposure |
+| Destruction (erasure) | `POST /api/v1/admin/users/{id}/erase` sets the wrapped DEK to NULL with `destroyed_at` in the same transaction as the rest of the erasure. Nothing can open that user's sealed fields again |
+| Backup of `PII_KEK` | The owner keeps an offline copy (as for `TOTP_KEK`), never in Git, CI or a cloud drive synced to this machine |
+| Recovery limits | A destroyed DEK cannot be recovered by anyone, the owner included: there is no escrow. A lost `PII_KEK` makes every user's email and every owned account's name unreadable; logins still work (they use the email HMAC), but nothing personal can be shown and new accounts cannot be named under existing users' keys until users are re-enrolled. Database backups contain wrapped DEKs until they expire: restoring one brings erased users' keys back, which is why the restore procedure re-applies every erasure from `erasure_ledger` before the service starts ([RUNBOOK](../operations/RUNBOOK.md) 4.1) |
+
+## 6. Rotation
 - Testnet keys: rotate whenever exposed, and at least every 90 days.
 - Production keys (Phase 8+): every 90 days and after any incident, following the key ceremony (S8-02).
 
-## 6. Environment separation (issue #32)
+## 7. Environment separation (issue #32)
 
 Five environments exist, or are planned. Nothing moves from one to the next without the owner approval named here. Every displayed value is labelled live, testnet, simulated (dry-run) or unavailable.
 

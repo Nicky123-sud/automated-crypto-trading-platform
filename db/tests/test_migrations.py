@@ -63,6 +63,19 @@ USERS_LOOKUP = BASELINE.with_name("0004_users_lookup.py")
 # S2-05: 0005 is frozen too now that 0006 builds on it (the file as merged in 813c498).
 AUDIT_CHAIN_SHA256 = "e88898b51d9372848d62e6d1e0f567916ef7dd021e054ba61d704a21bacf3bd1"
 AUDIT_CHAIN = BASELINE.with_name("0005_audit_hash_chain.py")
+# TD-03: 0006 is frozen too now that 0007 builds on it (the file as merged in 399f644). Not a
+# secret: the public SHA-256 of a committed file (gitleaks' generic-api-key rule matches "auth" in
+# the name WEBAUTHN, hence the inline allow).
+WEBAUTHN_SHA256 = (
+    "0ee816fb582279da9836edba31d04199987e95f42e2ea3d98a9834c942849a61"  # gitleaks:allow
+)
+WEBAUTHN = BASELINE.with_name("0006_webauthn_stepup.py")
+# S2-13a: 0007 (TD-03, login devices) is frozen too now that 0008 builds on it.
+LOGIN_DEVICES_SHA256 = "ac35ca602ae5f97c15bdac55e563528d0c844ce90f2a5654f8d34d20884e94ed"
+LOGIN_DEVICES = BASELINE.with_name("0007_login_devices.py")
+# TD-07: 0008 (S2-13a) is frozen too now that 0009 builds on it.
+INVITATIONS_SHA256 = "08fc669f37bb397b24cf772ec54502dbf5bd44620e41879091201e4a3a5bd20c"
+INVITATIONS = BASELINE.with_name("0008_invitations_user_admin.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -122,6 +135,68 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0005")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0006")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0007")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0008")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_invitations_migration_is_unchanged() -> None:
+    content = INVITATIONS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == INVITATIONS_SHA256
+
+
+def test_downgrade_restores_the_0008_shape_exactly() -> None:
+    """TD-07: 0009's downgrade decrypts back, rebuilds users in its 0002 column order and restores
+    the 0004 and 0008 function bodies."""
+    command.downgrade(alembic_config(), "0008")
+    try:
+        at_0008 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0008  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0008")
+        assert schema_shape() == at_0008
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_login_devices_migration_is_unchanged() -> None:
+    content = LOGIN_DEVICES.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LOGIN_DEVICES_SHA256
+
+
+def test_downgrade_restores_the_0007_shape_exactly() -> None:
+    """S2-13a: 0008's downgrade drops the functions and the three invitation columns, and gives
+    api_app back SELECT on invitations."""
+    command.downgrade(alembic_config(), "0007")
+    try:
+        at_0007 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0007  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0007")
+        assert schema_shape() == at_0007
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_webauthn_migration_is_unchanged() -> None:
+    content = WEBAUTHN.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == WEBAUTHN_SHA256
+
+
+def test_downgrade_restores_the_0006_shape_exactly() -> None:
+    """TD-03: 0007's downgrade drops login_devices, the device column and auth_device_valid."""
+    command.downgrade(alembic_config(), "0006")
+    try:
+        at_0006 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0006  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0006")
+        assert schema_shape() == at_0006
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_audit_chain_migration_is_unchanged() -> None:

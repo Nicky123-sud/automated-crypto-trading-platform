@@ -65,7 +65,9 @@ PER_ACCOUNT = {
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
 # app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.
-EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions", "webauthn_challenges"}
+# S2-13a (0007): invitations gains account_id (the account an acceptance created); its rows are
+# platform rows, visible only with app.scope = platform (db/tests/test_invitations.py).
+EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions", "webauthn_challenges", "invitations"}
 SESSION_INSERT = (
     "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
     " VALUES (:h, :u, 'viewer', now() + interval '1 hour')"
@@ -112,7 +114,10 @@ def user(conn: Connection) -> str:
     return str(
         scalar(
             conn,
-            "INSERT INTO users (email, password_hash) VALUES (:e, 'not-a-real-hash') RETURNING id",
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+            " VALUES (encode(sha256(convert_to(:e, 'UTF8')), 'hex'),"
+            " decode('01', 'hex'), decode(repeat('00', 12), 'hex'),"
+            " 'not-a-real-hash') RETURNING id",
             e=email,
         )
     )
@@ -477,11 +482,26 @@ def test_one_account_owner_per_account(conn: Connection, world: World) -> None:
     raises(conn, "duplicate key", owner_sql, a=world.a, u=user(conn))
 
 
-def test_emails_are_stored_lower_case(conn: Connection) -> None:
+def test_users_hold_only_a_blind_index_and_a_sealed_email(conn: Connection) -> None:
+    """TD-07 (0009): the plain-text email column is gone; the email HMAC must be 64 lower-case hex
+    characters, and a live user needs the sealed email (ciphertext and a 12-byte nonce)."""
+    columns = {
+        r[0]
+        for r in conn.execute(
+            text("SELECT column_name FROM information_schema.columns WHERE table_name = 'users'")
+        )
+    }
+    assert "email" not in columns
     raises(
         conn,
         "check constraint",
-        "INSERT INTO users (email, password_hash) VALUES ('Mixed@example.invalid', 'h')",
+        "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+        " VALUES ('Not-A-Hash', decode('01', 'hex'), decode(repeat('00', 12), 'hex'), 'h')",
+    )
+    raises(
+        conn,
+        "check constraint",
+        "INSERT INTO users (email_hash, password_hash) VALUES (repeat('a', 64), 'h')",
     )
 
 
@@ -646,7 +666,7 @@ def test_role_context_is_one_of_the_s2_03_values(
 # Migration 0003: least-privilege grants for api_app ---------------------------------------------
 
 NARROWED = [
-    "INSERT INTO users (email, password_hash) VALUES ('x@example.invalid', 'h')",
+    "INSERT INTO users (email_hash, password_hash) VALUES (repeat('a', 64), 'h')",
     "UPDATE users SET disabled_at = now()",
     "UPDATE users SET platform_role = 'owner'",
     "UPDATE users SET password_hash = 'h'",
