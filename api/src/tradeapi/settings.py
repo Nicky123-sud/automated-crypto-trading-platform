@@ -18,6 +18,8 @@ from uuid import UUID
 from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from tradeapi.client_ip import Network, parse_networks
+
 ENV_PREFIX = "API_"
 DATABASE_SCHEMES = ("postgresql+psycopg://",)
 REDIS_SCHEMES = ("redis://", "rediss://")
@@ -157,6 +159,12 @@ class Settings(BaseSettings):
     web_origins: Annotated[tuple[str, ...], NoDecode] = Field(
         default=(), validation_alias="WEB_ORIGINS"
     )
+    # TD-03: proxies whose X-Forwarded-For is believed, as comma-separated IPs or CIDRs (host bits
+    # zero). Empty (the default): the socket peer is the client and forwarded headers are ignored.
+    # In compose this is the web container's address only (infra/compose/compose.yaml).
+    trusted_proxies: Annotated[tuple[Network, ...], NoDecode] = Field(
+        default=(), validation_alias="TRUSTED_PROXIES"
+    )
     # The one local dry-run Freqtrade bot (S2-08): bound to at most one account. Every other
     # account's portfolio and metrics are "unavailable", never zero. Unset: all unavailable.
     freqtrade_dryrun_account_id: UUID | None = Field(
@@ -214,6 +222,13 @@ class Settings(BaseSettings):
         if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username:
             raise ValueError("must be http(s)://host[:port] without credentials")
         return value.rstrip("/")
+
+    @field_validator("trusted_proxies", mode="before")
+    @classmethod
+    def _trusted_proxies(cls, value: object) -> object:
+        if isinstance(value, str):  # comma-separated in the environment
+            return parse_networks(value.split(","))
+        return value
 
     @field_validator("web_origins")
     @classmethod

@@ -88,6 +88,9 @@ services:
       # The bootstrap CLI (`python -m tradeapi.bootstrap_owner`) must use the same values.
       TOTP_KEK: ${TOTP_KEK:?set TOTP_KEK in infra/compose/.env}
       AUTH_HMAC_KEY: ${AUTH_HMAC_KEY:?set AUTH_HMAC_KEY in infra/compose/.env}
+      # TD-03: X-Forwarded-For is believed only from the web container's fixed address (not the
+      # whole subnet: host connections to the published port arrive through its gateway).
+      TRUSTED_PROXIES: 10.231.27.10/32
       # "local" serves the OpenAPI docs at /api/docs; any other value hides them.
       API_ENV: ${API_ENV:-production}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-INFO}
@@ -152,6 +155,16 @@ services:
       - no-new-privileges:true
     ports:
       - "127.0.0.1:3000:3000"
+    networks:
+      default:
+        ipv4_address: 10.231.27.10  # TD-03: the one trusted proxy (TRUSTED_PROXIES on the api)
+
+# TD-03: a fixed subnet, so the web container has a fixed address the API can trust.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.231.27.0/24
 
 volumes:
   db-data:

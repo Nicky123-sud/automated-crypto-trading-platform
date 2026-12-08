@@ -40,8 +40,14 @@ from tradeapi.auth.crypto import (
 )
 from tradeapi.auth.csrf import CSRF_COOKIE, csrf_ok
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, Passwords
-from tradeapi.auth.ratelimit import RateLimiter
+from tradeapi.auth.ratelimit import (
+    EMAIL_KEY_PREFIX,
+    EMAIL_LIMIT,
+    EMAIL_WINDOW_SECONDS,
+    RateLimiter,
+)
 from tradeapi.auth.totp import matching_step
+from tradeapi.client_ip import Network, client_address
 from tradeapi.errors import ApiError
 from tradeapi.logging import get_logger
 from tradeapi.rbac import Declaration, requires
@@ -64,17 +70,38 @@ class AuthService:
     secrets: AuthSecrets
     passwords: Passwords = field(default_factory=Passwords)
     clock: Callable[[], float] = time.time
+    # TD-03: proxies whose X-Forwarded-For is believed (settings TRUSTED_PROXIES; empty: none).
+    trusted_proxies: tuple[Network, ...] = ()
     limiter: RateLimiter = field(init=False)
+    email_limiter: RateLimiter = field(init=False)
 
     def __post_init__(self) -> None:
         self.limiter = RateLimiter(self.redis, clock=self.clock)
+        self.email_limiter = RateLimiter(
+            self.redis,
+            limit=EMAIL_LIMIT,
+            window_seconds=EMAIL_WINDOW_SECONDS,
+            clock=self.clock,
+            key_prefix=EMAIL_KEY_PREFIX,
+        )
 
     def email_hash(self, email: str) -> str:
         return email_hash(self.secrets.auth_hmac_key_bytes, email)
 
     def ip_hash(self, request: Request) -> str:
-        peer = request.client.host if request.client else "unknown"
-        return ip_hash(self.secrets.auth_hmac_key_bytes, peer)
+        """HMAC of the client address (TD-03), resolved once per request and cached."""
+        cached = getattr(request.state, "client_ip_hash", None)
+        if isinstance(cached, str):
+            return cached
+        peer = request.client.host if request.client else None
+        resolved = client_address(
+            peer, request.headers.getlist("x-forwarded-for"), self.trusted_proxies
+        )
+        if resolved.problem is not None:  # never the raw header or address
+            log.warning("forwarded_header_unusable", problem=resolved.problem)
+        hashed = ip_hash(self.secrets.auth_hmac_key_bytes, resolved.address)
+        request.state.client_ip_hash = hashed
+        return hashed
 
 
 # Errors: fixed codes and messages ---------------------------------------------------------------
@@ -167,6 +194,17 @@ async def rate_limit(request: Request, service: Service) -> None:
         allowed = await service.limiter.allow(service.ip_hash(request))
     except (RedisError, OSError, TimeoutError) as exc:  # fail closed: no limiter, no auth
         log.warning("rate_limiter_unavailable", error_type=type(exc).__name__)
+        raise UNAVAILABLE from None
+    if not allowed:
+        raise RATE_LIMITED
+
+
+async def login_email_limit(service: AuthService, email_h: str) -> None:
+    """TD-03: every POST /login counts against its email's window, whatever the address."""
+    try:
+        allowed = await service.email_limiter.allow(email_h)
+    except (RedisError, OSError, TimeoutError) as exc:  # fail closed, like the per-client limit
+        log.warning("rate_limiter_unavailable", error_type=type(exc).__name__, scope="email")
         raise UNAVAILABLE from None
     if not allowed:
         raise RATE_LIMITED
@@ -278,6 +316,7 @@ async def csrf() -> JSONResponse:
 async def login(body: LoginIn, request: Request, service: Service) -> JSONResponse:
     email = normalise_email(body.email)
     email_h, ip_h = service.email_hash(email), service.ip_hash(request)
+    await login_email_limit(service, email_h)  # before any database work or Argon2
 
     async with service.engine.begin() as conn:
         user = await store.user_by_email(conn, email)

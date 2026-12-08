@@ -88,6 +88,7 @@ def _lifespan(
                 secrets=settings.auth_secrets,
                 passwords=passwords or Passwords(),
                 clock=clock,
+                trusted_proxies=settings.trusted_proxies,
             )
             if shared is not None
             else None
