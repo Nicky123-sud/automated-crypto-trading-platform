@@ -240,10 +240,10 @@ async def register_verify(body: RegisterVerifyIn, request: Request) -> JSONRespo
             )
         else:
             count = len(active) + 1
-            await audit.record(
+            stored = await store.key_by_id(conn, key.credential_id)  # type: ignore[union-attr]
+            await audit.record(  # the audit row is the last statement (TD-06)
                 conn, "auth.webauthn.registered", user_id, credential=ref, label=label, keys=count
             )
-            stored = await store.key_by_id(conn, key.credential_id)  # type: ignore[union-attr]
     if failure is not None:
         raise failure
     if stored is None:  # inserted in this transaction; anything else is a server error

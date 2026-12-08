@@ -826,3 +826,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none; non-critical (logging only): self-merge when CI is green and the branch is current (owner's instruction, 7 Dec 2026).
 - **Next recommended task:** S2-08 (#42), stacked on S2-07 (#153).
 
+## 2026-12-07 TD-06 (#139): audit rows last; `lock_timeout` on the audit chain head
+- **Objective:** Stop one slow transaction from blocking every audit writer through the chain-head lock (S2-06 review).
+- **Implementation completed:** `tradeapi.auth.audit.record` runs `SET LOCAL lock_timeout = '2s'` before the insert; SQLSTATE 55P03 becomes `ApiError` 503 `audit_busy` with `Retry-After: 1` (new optional fixed headers on `ApiError`), logged as `audit_lock_timeout`, and the transaction rolls back. Every audit-writing path now writes its audit rows last: `_totp_failed` checks the lockout and revokes the pending session before auditing; `/login`'s failure path checks the lockout before its audits; `/account` reads the database clock before its audit; `/logout` revokes both tokens, then audits; WebAuthn `register/verify` re-reads the new key before its audit. The other paths (login success, TOTP success, context switch, step-up, revocation, owner bootstrap) already ended with the audit. CODING_STANDARDS rule added; DATABASE_ARCHITECTURE note.
+- **Files changed:** `api/src/tradeapi/auth/{audit,routes}.py`, `api/src/tradeapi/errors.py`, `api/src/tradeapi/owner/routes.py`, `api/tests/auth/test_audit_lock_timeout.py`, `db/tests/test_audit_chain.py`, `docs/development/CODING_STANDARDS.md`, `docs/architecture/DATABASE_ARCHITECTURE.md`, this register.
+- **Tests executed:** local `ruff`, `ruff format`, `mypy` (121 files): clean; API tests without services: pass. The held-lock tests (database: a writer fails with 55P03 in 1.5 to 3.5 s; API: failed login, password step, account switch, logout and a wrong TOTP code each answer 503 within 4 s, leave no attempt row, session or revocation behind, and the chain verifies) need the services: CI only, NOT VERIFIED locally (Docker Desktop unresponsive here).
+- **Results:** see the PR's CI.
+- **Security findings:** none; availability only. Audit rows stay mandatory.
+- **Known limitations:** `statement_timeout` is not set (not in scope); engine writers adopt the rule when they exist (Phase 3 and 4).
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth code paths and database session settings).
+- **Next recommended task:** TD-04 (#134).
