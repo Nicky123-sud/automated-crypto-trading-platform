@@ -721,10 +721,25 @@ DROP TABLE erasure_ledger;
 DROP TABLE user_data_keys;
 """
 
-# users is rebuilt so that its columns come back in the 0002 order (the shape tests compare
-# ordinal positions). Every foreign key that references users is dropped and recreated with its
-# exact name and definition, read from the catalog.
-USERS_0002 = """
+USERS_REBUILD = """
+CREATE TEMP TABLE fk_0009 ON COMMIT DROP AS
+    SELECT conrelid::regclass::text AS tbl, conname, pg_get_constraintdef(oid) AS def
+      FROM pg_constraint WHERE contype = 'f' AND confrelid = 'public.users'::regclass;
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM fk_0009 LOOP
+        EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', r.tbl, r.conname);
+    END LOOP;
+END
+$$;
+ALTER TABLE users RENAME TO users_0009;
+ALTER TABLE users_0009 RENAME CONSTRAINT users_pkey TO users_pkey_0009;
+ALTER TABLE users_0009
+    RENAME CONSTRAINT users_password_hash_check TO users_password_hash_check_0009;
+ALTER TABLE users_0009
+    RENAME CONSTRAINT users_platform_role_check TO users_platform_role_check_0009;
+DROP INDEX users_email_hash;
 CREATE TABLE users (
     id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     email         TEXT        NOT NULL UNIQUE CHECK (email = lower(email) AND email LIKE '%_@_%'),
@@ -737,33 +752,26 @@ CREATE TABLE users (
 INSERT INTO users (id, email, password_hash, platform_role, created_at, disabled_at)
     SELECT id, email, password_hash, platform_role, created_at, disabled_at FROM users_0009;
 DROP TABLE users_0009;
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN SELECT * FROM fk_0009 LOOP
+        EXECUTE format('ALTER TABLE %s ADD CONSTRAINT %I %s', r.tbl, r.conname, r.def);
+    END LOOP;
+END
+$$;
+DROP TABLE fk_0009;
 """
-
-
-def _rebuild_users() -> None:
-    bind = op.get_bind()
-    fks = bind.execute(
-        text(
-            "SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid) FROM pg_constraint"
-            " WHERE contype = 'f' AND confrelid = 'public.users'::regclass ORDER BY 1, 2"
-        )
-    ).all()
-    for table, name, _ in fks:
-        bind.execute(text(f'ALTER TABLE {table} DROP CONSTRAINT "{name}"'))
-    bind.execute(text("ALTER TABLE users RENAME TO users_0009"))
-    for old in ("users_pkey", "users_password_hash_check", "users_platform_role_check"):
-        bind.execute(text(f"ALTER TABLE users_0009 RENAME CONSTRAINT {old} TO {old}_0009"))
-    bind.execute(text("DROP INDEX users_email_hash"))
-    op.execute(USERS_0002)
-    for table, name, definition in fks:
-        bind.execute(text(f'ALTER TABLE {table} ADD CONSTRAINT "{name}" {definition}'))
+"""users is rebuilt so that its columns come back in the 0002 order (the shape tests compare
+ordinal positions). Every foreign key that references users is dropped and recreated with its
+exact name and definition, read from the catalog; identifiers are quoted by format(%I)."""
 
 
 def downgrade() -> None:
     op.execute(DOWNGRADE_DROP)
     _decrypt_back()
     op.execute(DOWNGRADE_SCHEMA)
-    _rebuild_users()
+    op.execute(USERS_REBUILD)
     m0004 = _upgrade_sql("0004_users_lookup.py")
     m0008 = _upgrade_sql("0008_invitations_user_admin.py")
     restore = [
