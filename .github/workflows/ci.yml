@@ -64,6 +64,13 @@ jobs:
         run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py backtest/src
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
+      - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
+        # Separate from the tradecore gate above, so neither package dilutes the other. The source
+        # path (not the bare name, which coverage reads as the backtest/ directory) keeps the test
+        # files out of the measurement.
+        run: >-
+          uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch
+          --cov-fail-under=95 --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
         env:
           DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
@@ -256,7 +263,9 @@ jobs:
         run: |
           # S3-02: backtest/src is mounted read-only into this test container only, so the
           # export test can check backtest.intents against the pinned image's real export.
-          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T             -v "$PWD/backtest/src:/opt/backtest_src:ro" --entrypoint sh freqtrade -c '
+          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T \
+            -v "$PWD/backtest/src:/opt/backtest_src:ro" \
+            --entrypoint sh freqtrade -c '
             set -eu
             python -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps \
               --require-hashes --only-binary=:all: --target /tmp/cov \
