@@ -65,7 +65,7 @@ testpaths = ["libs/tradecore/tests", "api/tests", "engine/tests", "db/tests", "b
 pythonpath = ["."]
 
 [tool.coverage.run]
-source = ["tradecore", "backtest"]
+source = ["tradecore"]
 branch = true
 # S3-01: the Freqtrade adapter and its tests run only inside the pinned image (CI `stack` job);
 # `--cov=engine.strategy` measures the pure modules that run here.

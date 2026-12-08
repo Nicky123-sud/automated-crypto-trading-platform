@@ -104,24 +104,38 @@ def stop_price(candle: Candle, stop: Decimal) -> Decimal | None:
 # The simulation ----------------------------------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True)
+class _Series:
+    """One pair's candles, indexed once per ``simulate`` call (never once per intent)."""
+
+    by_time: Mapping[datetime, Candle]
+    last: datetime
+
+    @classmethod
+    def of(cls, candles: Sequence[Candle]) -> _Series | None:
+        by_time = {c.open_time: c for c in candles}
+        return cls(by_time, max(by_time)) if by_time else None
+
+
 def _not_done(intent: Intent, status: Status, reason: str, quantity: Decimal) -> Fill:
     return Fill(intent.id, intent.pair, status, reason, quantity)
 
 
 def _entry(
     intent: Intent,
-    by_time: Mapping[datetime, Candle],
+    series: _Series,
     rules: SymbolRules,
     timeframe: timedelta,
     entry_window: int,
 ) -> tuple[Candle, Decimal] | Status:
+    # Loop invariants are computed once, outside the per-candle loop.
+    limit = rules.round_price_up(intent.entry_price) if intent.entry_type != "market" else None
     for k in range(1, entry_window + 1):
-        candle = by_time.get(intent.entry_time + k * timeframe)
+        candle = series.by_time.get(intent.entry_time + k * timeframe)
         if candle is None:
             return "no_data"
-        if intent.entry_type == "market":
+        if limit is None:
             return candle, rules.round_price_up(candle.open)
-        limit = rules.round_price_up(intent.entry_price)
         if limit_buy_fills(candle, limit, rules.tick_size):
             return candle, limit
     return "not_filled"
@@ -130,10 +144,14 @@ def _entry(
 def _exit(
     intent: Intent,
     entered: Candle,
-    by_time: Mapping[datetime, Candle],
+    series: _Series,
     rules: SymbolRules,
     timeframe: timedelta,
 ) -> tuple[Candle, Decimal, str] | Status:
+    # Loop invariants are computed once, outside the per-candle loop: the rounded target, and the
+    # series' last candle (once per pair in ``simulate``; it was a full scan per intent).
+    target = rules.round_price_down(intent.exit_price) if intent.exit_type == "limit" else None
+    by_time, tick = series.by_time, rules.tick_size
     candle: Candle | None = entered
     first = True
     while candle is not None:
@@ -141,24 +159,22 @@ def _exit(
             hit = stop_price(candle, intent.stop)
             if hit is not None:  # the stop wins any candle it is in, the entry candle included
                 return candle, rules.round_price_down(hit), "stop"
-        target_live = not first and candle.open_time > intent.exit_time
-        if target_live and intent.exit_type == "market":
-            return candle, rules.round_price_down(candle.open), "market"
-        if target_live and intent.exit_type == "limit":
-            target = rules.round_price_down(intent.exit_price)
-            if limit_sell_fills(candle, target, rules.tick_size):
+        if not first and candle.open_time > intent.exit_time:
+            if intent.exit_type == "market":
+                return candle, rules.round_price_down(candle.open), "market"
+            if target is not None and limit_sell_fills(candle, target, tick):
                 return candle, target, "limit"
         nxt = candle.open_time + timeframe
         candle = by_time.get(nxt)
         if candle is None:
-            return "open_at_end" if nxt > max(by_time) else "no_data"
+            return "open_at_end" if nxt > series.last else "no_data"
         first = False
     return "open_at_end"  # pragma: no cover - the loop returns before
 
 
 def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the simulation
     intent: Intent,
-    by_time: Mapping[datetime, Candle],
+    series: _Series,
     rules: SymbolRules,
     cost_model: CostModel,
     timeframe: timedelta,
@@ -167,7 +183,7 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
     quantity = rules.round_quantity(intent.quantity)
     if not rules.meets_minimums(quantity, intent.entry_price):
         return _not_done(intent, "rejected", "below the minimum quantity or notional", quantity)
-    entered = _entry(intent, by_time, rules, timeframe, entry_window)
+    entered = _entry(intent, series, rules, timeframe, entry_window)
     if isinstance(entered, str):
         return _not_done(intent, entered, f"entry {entered.replace('_', ' ')}", quantity)
     entry_candle, raw_entry = entered
@@ -183,7 +199,7 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
         entry_fee=cost_model.fee("buy", entry_price, quantity),
         cost_model=cost_model.name,
     )
-    exited = _exit(intent, entry_candle, by_time, rules, timeframe)
+    exited = _exit(intent, entry_candle, series, rules, timeframe)
     if isinstance(exited, str):
         reason = "no exit before the data ends" if exited == "open_at_end" else "exit no data"
         return Fill(**{**asdict(base), "status": exited, "reason": reason})
@@ -212,15 +228,15 @@ def simulate(  # noqa: PLR0913 - every input is explicit; nothing is read from a
     """Re-fill every intent with the pessimistic rules; one ``Fill`` per intent, in input order."""
     if entry_window < 1:
         raise ValueError("entry_window must be at least one candle")
-    indexed = {pair: {c.open_time: c for c in series} for pair, series in candles.items()}
+    indexed = {pair: _Series.of(series) for pair, series in candles.items()}
     fills: list[Fill] = []
     for intent in intents:
-        by_time = indexed.get(intent.pair)
-        if not by_time or intent.pair not in rules:
+        series = indexed.get(intent.pair)
+        if series is None or intent.pair not in rules:
             fills.append(_not_done(intent, "no_data", "no candles or rules for the pair", ZERO))
             continue
         fills.append(
-            _simulate_one(intent, by_time, rules[intent.pair], cost_model, timeframe, entry_window)
+            _simulate_one(intent, series, rules[intent.pair], cost_model, timeframe, entry_window)
         )
     return fills
 
