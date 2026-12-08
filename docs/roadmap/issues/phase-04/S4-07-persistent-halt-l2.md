@@ -4,11 +4,47 @@
 |---|---|
 | ID | S4-07 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38) |
 | GitHub | #65 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:security`, `area:risk`, `area:backend` |
-| Depends on | S4-02, S2-05, S2-06 |
+| Depends on | S4-02 (stack on it while unmerged), S2-05, S2-06 (DONE). S4-07b (order cancel) also needs S4-10 and the owner's testnet authorisation |
 | Requirements | NEW-7, FR-29 (persistence), ADR-007 L2 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `5836ef0`.
+
+**Split (8 Dec 2026):** this ticket is now **S4-07a: the persistent halt without orders**. Cancelling open entry orders on L2, and the testnet run that proves stops stay intact, move to **S4-07b**, after S4-10, because they create and cancel testnet orders, which need the owner's separate authorisation (O18, A21). S4-07a places, modifies and cancels nothing.
+
+| Item | Value |
+|---|---|
+| Branch | `feat/65-persistent-halt` |
+| Owner approvals | Before starting: none. Before merging: **critical** (kill switch and halt, auth step-up): the owner's "merge N" |
+| New dependencies | None |
+| Migration | Only if the incident report needs a column or table (then the next free revision, with RLS and a cross-account test) |
+| Files (hypotheses) | `risk/src/riskengine/halt.py`, `risk/src/riskengine/pipeline.py` (halt check first), new `api/src/tradeapi/halt/routes.py` (emergency stop, clear), `api/src/tradeapi/owner/stepup.py` (reuse), `db/tests/`, `risk/tests/`, `api/tests/`, CI `stack` job (restart persistence) |
+
+### Scope of S4-07a
+- `halt.set(account_id or platform, level, reason, actor)`: idempotent; writes `halt_state`, `risk_events` and `audit_log` in one transaction (audit row last, TD-06).
+- L2 trigger wired here: the API emergency stop, `POST /api/v1/halt/stop` (account owner for their account, platform owner for the platform), with step-up. Heartbeat, reconciler and watchdog triggers come with S6-04, S4-12 and S6-07.
+- Clear: `POST /api/v1/halt/clear`, platform owner only, step-up bound to the payload, with a written incident report; the clear runs through the role that owns `halt_state`, never `trading_app`, `risk_app` or `api_app`. Until S4-12 exists, the clean reconciliation run ID is recorded as "not available" in the report, and the clear says so.
+- The risk pipeline checks the halt first and refuses every entry while halted (account or platform). Exits are never refused by the halt.
+
+### Failure modes
+| Failure | Behaviour |
+|---|---|
+| Halt state unreadable | Treat as halted: refuse entries |
+| Clear without step-up or report | 403 or 422, audited, halt unchanged |
+| Restart of risk, API, database or the whole stack | Halt still set afterwards (CI `stack` job) |
+
+### Tests
+Persistence across restarts (stack job); `trading_app`, `risk_app` and `api_app` cannot clear (database); admin and account owner cannot clear (matrix); emergency stop for account A does not halt account B; the pipeline refuses while halted.
+
+### Acceptance criteria (S4-07a)
+All persistence, permission and cross-account tests pass in CI. The testnet criterion moves to S4-07b.
+
+### Rollback
+Revert the PR; a set halt stays set (clearing it is the owner's normal clear path).
 
 ## Objective
 Implement L2: on any L2 trigger, set the persistent halt (`halt_state`), cancel all open **entry** orders and keep exits and exchange stops. Only the Owner, with hardware-key step-up and an attached incident report, can clear it.
