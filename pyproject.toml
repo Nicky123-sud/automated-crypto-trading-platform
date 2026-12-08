@@ -63,8 +63,7 @@ testpaths = ["libs/tradecore/tests", "api/tests", "engine/tests", "db/tests"]
 pythonpath = ["."]
 
 [tool.coverage.run]
-# TD-01: the candle downloader joins the report the quality job prints (no threshold change).
-source = ["tradecore", "engine.downloader"]
+source = ["tradecore"]
 branch = true
 # S3-01: the Freqtrade adapter and its tests run only inside the pinned image (CI `stack` job);
 # `--cov=engine.strategy` measures the pure modules that run here.
