@@ -179,6 +179,23 @@ class ContractTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaisesRegex(StrategyContractError, name):
                 exec(compile(source, f"<bad_{name}>", "exec"), {})  # noqa: S102 - test input
 
+    def test_an_order_setting_from_a_mixin_after_the_base_fails_at_import(self) -> None:
+        # TD-04 review (8 Dec 2026): the mixin is after the base in the MRO, and the base leaves
+        # unfilledtimeout (and the exit callbacks) to Freqtrade, so its value would be read.
+        for name, body in (
+            ("unfilledtimeout", 'unfilledtimeout = {"entry": 1, "exit": 1, "unit": "minutes"}'),
+            ("order_time_in_force", 'order_time_in_force = {"entry": "IOC", "exit": "IOC"}'),
+            ("confirm_trade_exit", "def confirm_trade_exit(self, *a, **k):\n    return False"),
+        ):
+            source = (
+                "from engine.strategy.base import TradeSignalStrategy\n"
+                "class Mixin:\n" + textwrap.indent(body, "    ") + "\n"
+                "class Bad(TradeSignalStrategy, Mixin):\n"
+                '    timeframe = "5m"\n'
+            )
+            with self.subTest(name=name), self.assertRaisesRegex(StrategyContractError, name):
+                exec(compile(source, f"<mixin_{name}>", "exec"), {})  # noqa: S102 - test input
+
     def test_a_strategy_that_vetoes_exits_cannot_be_imported(self) -> None:
         source = textwrap.dedent(
             """

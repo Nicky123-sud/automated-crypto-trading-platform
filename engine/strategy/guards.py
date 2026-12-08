@@ -100,12 +100,16 @@ class StrategyContractError(TypeError):
 def check_strategy_class(cls: type, base: type) -> None:
     """Raise if ``cls`` (a subclass of ``base``) overrides a forbidden name or sets a flag.
 
-    Every class before ``base`` in the method resolution order is checked, including mixins that
-    do not inherit from it: any of them would shadow the base's method.
+    Every class in the method resolution order is checked except ``base`` and its own parents
+    (IStrategy, which defines these names legitimately). That includes mixins listed *after* the
+    base (TD-04 review, 8 Dec 2026): ``class S(TradeSignalStrategy, Mixin)`` puts ``Mixin`` after
+    the base, and for a name the base leaves to Freqtrade (``unfilledtimeout``,
+    ``confirm_trade_exit``) the mixin's value would still be the one Freqtrade reads.
     """
+    owned = set(base.__mro__)
     for klass in cls.__mro__:
-        if klass is base:
-            break
+        if klass in owned:
+            continue
         for name in (*FORBIDDEN_OVERRIDES, *FORBIDDEN_ATTRIBUTES):
             if name in vars(klass):
                 raise StrategyContractError(
