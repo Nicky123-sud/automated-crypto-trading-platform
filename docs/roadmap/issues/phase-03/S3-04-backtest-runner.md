@@ -4,11 +4,48 @@
 |---|---|
 | ID | S3-04 |
 | Phase | 3: Trading research and backtesting |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
 | GitHub | #50 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
-| Depends on | S3-02, S3-03, S3-10; refuses S3-02's `NoCost` placeholder in any report |
+| Depends on | S3-02, S3-03 (both DONE), S3-10 (stack on it while unmerged); refuses S3-02's `NoCost` placeholder in any report |
 | Requirements | FR-16, A5 (blueprint metrics) |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner's decisions of 8 Dec 2026, 03:28 UTC (A42 to A47). **Every PR for this ticket waits for the owner's "merge N" (A47); Claude Code never self-merges.**
+
+| Item | Value |
+|---|---|
+| Branch | `feat/50-backtest-runner`, stacked on the S3-10 PR while it is unmerged |
+| Owner approvals | Before starting: none. Before merging: the owner's "merge N" (A47). Not critical under A34 (research code, places no order) |
+| New dependencies | None |
+| Migration | None (uses `research_runs` from S3-10) |
+| Files (hypotheses) | `backtest/src/backtest/{run,baselines,report,regime}.py`, `backtest/tests/`, `docs/development/TESTING_STRATEGY.md` |
+
+### Decisions (refinement)
+1. Pairs are BTC/USDT, ETH/USDT and BNB/USDT only (A30); anything else is refused.
+2. Freqtrade runs in the pinned image with the dry-run guard applied, from local candles only (no exchange call). 5m candles for research, 1m for validation.
+3. Every report goes through the S3-10 store and gets a `research_runs` row; only a redacted summary (strategy, verdict, inputs hash) may be committed. No balances are real: the starting balance is a labelled simulation value.
+4. Any candle gap in the period refuses the run (no interpolation). Any `NoCost` model refuses the report.
+5. Times are UTC-aware everywhere (A44); naive timestamps are refused.
+
+### Failure modes
+Gap in data: refuse with the gap list. Freqtrade failure or timeout: no report, non-zero exit. Store failure: no `research_runs` row, non-zero exit.
+
+### Test commands
+```sh
+uv run pytest -q backtest/tests --cov=backtest --cov-fail-under=95
+uv run python -m backtest.run --strategy <fixture> --from <d1> --to <d2> --pairs BTC/USDT   # fixture period, local store
+```
+
+### Acceptance criteria
+As below, plus: the same inputs give the same hash twice; a planted gap refuses; a report written with `NoCost` is refused.
+
+### Evidence artefacts
+CI link; the fixture run's redacted summary (no parameters, no balances).
+
+### Rollback
+Revert the PR.
 
 ## Objective
 One command runs a strategy over a period through Freqtrade, re-simulates it with the realism layer at 1× and 2× costs, computes `tradecore.metrics`, compares against the baselines and writes a report to private storage.

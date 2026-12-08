@@ -4,11 +4,34 @@
 |---|---|
 | ID | S4-11 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
 | GitHub | #69 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
-| Depends on | S1-11 M19 probe completed by the owner (ADR-010 evidenced); S4-10; **explicit owner authorisation for the order-generating testnet runs (A21)** |
+| Depends on | S4-10 (stack on it while unmerged); the M19 probe (`spikes/m19/stop_orders.py probe`) run on the owner's machine under A46; the reconciler wiring is finished in S4-12 |
 | Requirements | FR-20, ADR-010 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner's decisions of 8 Dec 2026, 03:28 UTC (A42 to A47). **Every PR for this ticket waits for the owner's "merge N" (A47); Claude Code never self-merges.**
+
+| Item | Value |
+|---|---|
+| Branch | `feat/69-exchange-stops`, stacked on S4-10 while it is unmerged |
+| Owner approvals | Before merging: **critical** (order paths): the owner's "merge N". ADR-010 moves to "evidenced" with the probe's result, and stays Provisional until the owner approves it |
+| New dependencies | None |
+| Migration | None |
+
+### Decisions (refinement)
+1. First run the M19 probe on testnet (A46) and record the outcome (no identifiers) in ADR-010 and the progress register.
+2. The guard requires `stoploss_on_exchange: true` and a limit stop; the ratio comes from the probe evidence.
+3. The stop presence check is a function with tests here; S4-12 calls it every reconcile cycle.
+4. Testnet host only, as S4-10.
+
+### Acceptance criteria
+As below: on testnet every entry has a resting stop within 10 s (evidence logs, no identifiers).
+
+### Rollback
+Revert the PR.
 
 ## Objective
 Every filled entry gets a resting `stop_loss_limit` on the exchange within seconds. An entry without one is detected and alerted.

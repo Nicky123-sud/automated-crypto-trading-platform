@@ -4,11 +4,42 @@
 |---|---|
 | ID | S4-10 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
 | GitHub | #68 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
-| Depends on | S4-01, S4-02; owner's testnet trade key (read plus spot trade), held outside Git and CI; **explicit owner authorisation for the order-generating testnet runs (A21)** |
+| Depends on | S4-01 (DONE), S4-02 (stack on it while unmerged); testnet orders authorised by the owner (A46, Binance Spot Testnet only); the owner's testnet trade key on their machine |
 | Requirements | FR-19, NEW-6, NFR-05 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner's decisions of 8 Dec 2026, 03:28 UTC (A42 to A47). **Every PR for this ticket waits for the owner's "merge N" (A47); Claude Code never self-merges.**
+
+| Item | Value |
+|---|---|
+| Branch | `feat/68-order-lifecycle` |
+| Owner approvals | Before starting: none (A46). Before running the testnet integration tests: the owner has put a Binance **Spot Testnet** key (read plus spot trade; testnet has no withdrawal) in their local environment. Before merging: **critical** (order paths, exchange integration, migration with RLS): the owner's "merge N" |
+| New dependencies | None: reuse the httpx-based signed client from `engine/keycheck` (no CCXT); the PR records why |
+| Migration | Yes, the next free revision: `orders` and `fills` (account_id, RLS, cross-account test, RBAC probes, TD-08) with timestamped state transitions |
+| Files (hypotheses) | `engine/execution/{order_ids,client,states,ratelimit,hosts}.py`, `db/migrations/versions/00NN_orders_fills.py`, tests |
+
+### Decisions (refinement)
+1. **Testnet only (A46):** the host allowlist holds `testnet.binance.vision` alone. The production host is refused in code, in config validation and by a test; there is no flag to change it.
+2. **Keys:** read from the environment on the owner's machine only, checked with keycheck (refuse a key with withdrawal, transfer or margin permission), never logged, never in CI or Actions secrets.
+3. Integration tests that create, amend or cancel orders are marked `testnet_orders` and skipped unless `TESTNET_ORDERS=1` and the key are present. CI never runs them.
+4. Orders: BTC/USDT, ETH/USDT and BNB/USDT only, spot, no margin or leverage, quantities near the exchange minimum.
+5. Evidence goes in the progress register as outcomes and counts; never commit order IDs, account identifiers or balances (public repository).
+
+### Test commands
+```sh
+uv run pytest -q engine/tests -m "not testnet_orders"
+TESTNET_ORDERS=1 uv run pytest -q engine/tests -m testnet_orders   # owner's machine only
+```
+
+### Acceptance criteria
+As below: duplicate-request and restart tests show exactly one exchange order on testnet; the production host is refused (test).
+
+### Rollback
+Revert; the downgrade drops `orders` and `fills`. Cancel any open testnet orders left by a failed run.
 
 ## Objective
 Model every order our own code places (kill-switch ladder, cancels) and every order Freqtrade places (observed), with deterministic client order IDs, lookup-before-retry, partial-fill handling, rate-limit backoff and a complete state history.
