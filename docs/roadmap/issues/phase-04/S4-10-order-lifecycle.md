@@ -45,6 +45,7 @@ S4-01, S4-02; the owner's testnet key.
 - Testnet integration (owner's machine): partial fill, duplicate request (exactly one order), restart mid-order (reconciles to one).
 
 ## Acceptance criteria
+- The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141).
 Duplicate-request and restart tests show exactly one exchange order. Testnet evidence is recorded in the progress register.
 
 ## Definition of done
