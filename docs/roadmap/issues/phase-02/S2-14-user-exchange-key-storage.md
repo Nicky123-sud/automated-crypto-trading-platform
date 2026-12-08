@@ -60,6 +60,7 @@ S2-02 (RLS), S2-05 (step-up), S2-13 (accounts exist). The crypto library (for ex
 - Log capture: no request in the suite writes a secret to any log line.
 
 ## Acceptance criteria
+- The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141).
 - Only a testnet key with read and spot-trade permission is stored. Everything else is refused with a reason.
 - No endpoint returns a secret, and no log contains one (tested).
 - Cross-account access is denied (tested).
