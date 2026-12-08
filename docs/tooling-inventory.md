@@ -32,6 +32,8 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | vite | 8.4.1 (MIT) | `pnpm-lock.yaml` only: Vitest's required peer, installed by pnpm (S2-09; no open advisory for 8.4.1) |
 | openapi-typescript | 7.13.0 (MIT) | `web/package.json` (S2-09; generates `web/src/api/schema.ts`) |
 | @types/react, @types/react-dom, @types/node | 19.3.3, 19.3.0, 22.20.7 (MIT) | `web/package.json` (S2-09) |
+| lightweight-charts | 5.3.0 (Apache-2.0), exact | `web/package.json`, `pnpm-lock.yaml` (S2-10; owner approval 8 Dec 2026, 01:36 UTC; `pnpm audit`: no known vulnerabilities, 8 Dec 2026) |
+| fancy-canvas | 2.1.0 (MIT) | `pnpm-lock.yaml` only: the one dependency of lightweight-charts (S2-10; same audit) |
 
 ## Runtime and build
 
@@ -41,6 +43,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | uv | Python dependency locking (`uv.lock`) | astral.sh | Provisional | NFR-10, S1-02 |
 | Node.js LTS + pnpm | Dashboard (`pnpm-lock.yaml`) | nodejs.org, pnpm.io | Provisional | In use from S2-09 (`web/`) |
 | Next.js, React, TypeScript, ESLint (+ eslint-config-next), Vitest, openapi-typescript, @types/* | Dashboard (`web/`, S2-09) | npm registry | Approved (owner, 7 Dec 2026, 17:37 UTC: "Approve the web package set"); exact versions in the pinned table, confirmed at merge | Critical PR: the owner's "merge N" |
+| TradingView Lightweight Charts (+ fancy-canvas) | Candlestick chart on the Overview (S2-10) | npm registry (tradingview/lightweight-charts) | Approved (owner, 8 Dec 2026, 01:36 UTC: pinned, licence-verified, advisory-checked; no trading permission or execution path) | Apache-2.0; upstream NOTICE kept in `web/NOTICE`; attribution logo stays on. Critical PR (new dependency): the owner's "merge N" |
 | Docker + Compose | Local stack | docker.com | Provisional | S1-04 |
 | Freqtrade (one pinned release, dry-run only) | Execution engine | github.com/freqtrade | Provisional (ADR-001) | GPL-3.0; private use |
 | PostgreSQL + TimescaleDB | Candles, ledger, audit | timescale official image | Provisional (P16) | Not RDS: TimescaleDB is not an RDS for PostgreSQL extension |

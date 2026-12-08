@@ -92,3 +92,194 @@ button {
   border-radius: 999px;
   color: var(--muted);
 }
+
+/* S2-10: Overview, phone-first. At 375 x 812 the halt state, prices, portfolio value and the
+   drawdown sit above the chart without scrolling; wider screens use more columns. */
+
+.overview {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.overview h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.halt {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.halt p {
+  margin: 0;
+}
+
+.halt-on {
+  border-color: #c62828;
+  background: color-mix(in srgb, #c62828 12%, var(--bg));
+  font-weight: 600;
+}
+
+.halt-unknown {
+  border-color: #b26a00;
+  background: color-mix(in srgb, #b26a00 10%, var(--bg));
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.tile,
+.card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  min-width: 0;
+}
+
+.tile header,
+.card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.tile .value,
+.card .value {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tile .sub,
+.card .sub {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.tile-stale .value {
+  color: var(--muted);
+}
+
+.tile .stale {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #b26a00;
+}
+
+.source {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 0 0.35rem;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+}
+
+.source-live {
+  color: #c62828;
+}
+
+.source-testnet {
+  color: #6a1b9a;
+}
+
+.source-simulated {
+  color: #1565c0;
+}
+
+.source-unavailable {
+  color: var(--muted);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.25rem 0.5rem;
+  margin: 0.25rem 0 0;
+}
+
+.metrics dt {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.metrics dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.chart-card header {
+  gap: 0.5rem;
+}
+
+.timeframes {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.timeframes button {
+  padding: 0.2rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.timeframes button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.chart {
+  position: relative;
+  height: 320px;
+  margin-top: 0.5rem;
+}
+
+.chart-empty {
+  margin: 0.75rem 0;
+}
+
+.notice {
+  margin: 0.4rem 0 0;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 420px) {
+  .shell main {
+    padding: 0.75rem;
+  }
+  .tile .sub {
+    display: none;
+  }
+  .tile .stale {
+    display: block;
+  }
+}
+
+@media (min-width: 900px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+  .chart {
+    height: 420px;
+  }
+}
