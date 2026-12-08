@@ -256,7 +256,7 @@ def test_floats_and_bad_candles_are_refused() -> None:
 def test_every_result_names_its_cost_model() -> None:
     series = [candle(0, "101", "102", "100.5", "101"), candle(1, "101", "102", "99.5", "101")]
     (fill,) = run(series)
-    assert fill.cost_model == "none" and fill.entry_fee == D(0)
+    assert fill.cost_model == "none" and fill.entry_costs.total == D(0)
 
 
 def test_output_is_deterministic_and_has_no_float() -> None:
