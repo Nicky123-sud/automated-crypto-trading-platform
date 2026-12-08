@@ -90,6 +90,7 @@ For every draft PR:
    - update the roadmap and progress-register status table;
    - choose the next ticket and refine it to the full standard if needed;
    - mark it `READY` only when its prerequisites and approvals hold.
+6. **A47 (8 Dec 2026): no automatic merges.** Until the owner says otherwise, every PR, docs-only included, waits for the owner's "merge N"; the self-merge allowed by A34 and A38 (items 4 and 5) is suspended. Tickets are worked one at a time, each with its own branch, tests, security checks, evidence and draft PR.
 
 ## 5. Phase boundaries
 
