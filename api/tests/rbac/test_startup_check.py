@@ -31,6 +31,13 @@ EXPECTED_ROUTES = {
     "POST /api/v1/webauthn/credentials/{credential_id}/revoke": Declaration.SESSION,
     "POST /api/v1/owner/challenge": Declaration.SESSION,
     "POST /api/v1/owner/ping": Declaration.SESSION,
+    # S2-13a: invitations and user administration
+    "POST /api/v1/auth/accept-invitation": Declaration.PUBLIC,
+    "POST /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,
+    "GET /api/v1/platform/users": Declaration.PLATFORM_OWNER,
+    "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
+    "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,
     "WS /api/v1/ws/prices": Declaration.SESSION,  # S2-07
     # S2-08: read endpoints
     "GET /api/v1/candles": Declaration.SESSION,

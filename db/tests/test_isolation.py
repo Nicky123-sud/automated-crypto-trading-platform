@@ -65,7 +65,9 @@ PER_ACCOUNT = {
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
 # app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.
-EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions", "webauthn_challenges"}
+# S2-13a (0007): invitations gains account_id (the account an acceptance created); its rows are
+# platform rows, visible only with app.scope = platform (db/tests/test_invitations.py).
+EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions", "webauthn_challenges", "invitations"}
 SESSION_INSERT = (
     "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
     " VALUES (:h, :u, 'viewer', now() + interval '1 hour')"

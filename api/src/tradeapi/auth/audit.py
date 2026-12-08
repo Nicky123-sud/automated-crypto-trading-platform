@@ -39,6 +39,9 @@ Action = Literal[
     "auth.webauthn.sign_count_regression",
     "auth.stepup.ok",
     "auth.stepup.failed",
+    # S2-13a: invitation acceptance (the new user is the actor; refusals have none)
+    "auth.invitation.accepted",
+    "auth.invitation.refused",
 ]
 ACTIONS: Final = frozenset(get_args(Action))
 
