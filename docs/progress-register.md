@@ -1023,3 +1023,48 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** as before (no invitation revoke call, no email delivery, screens in S2-13b).
 - **Outstanding dependencies:** #169 (TD-03) merges first (this branch is stacked on it); the owner's re-review and "merge N".
 - **Next recommended task:** #170 screenshots, then TD-07.
+
+## 2026-12-08 TD-07 (#140): personal-data erasure by crypto-shredding (A48)
+- **Objective:** Personal data under per-user keys, and erasure that destroys the key while the hash-chained audit log stays intact. Built from the corrected ticket on `main` (#172), stacked on S2-13a (#171).
+- **Implementation completed:**
+  - **Migration 0009** (`0009_crypto_shredding.py`):
+    - `user_data_keys`: one DEK per user, wrapped under `PII_KEK`.
+    - `users.email` replaced by `email_hash` (the existing email HMAC, UNIQUE, the login blind index) plus a sealed email, and `erased_at`.
+    - `accounts.display_name` sealed under the account owner's DEK; plain only for an ownerless system account.
+    - `invitations.email_hash` made nullable.
+    - `erasure_ledger` added.
+    - New functions: `auth_user_by_email_hash`, `auth_user_pii`, `auth_member_accounts`, `invitation_account_name`, `purge_invitation_names`, `platform_erase_user`, and owner-only `erase_user_data` and `reapply_erasures`. Reworked: `auth_user_by_id`, S2-13a's `accept_invitation`, `account_set_viewer`, `platform_users`.
+    - `audit_details_guard` trigger.
+    - Existing rows are encrypted in place on upgrade. The downgrade decrypts back and rebuilds `users` in its 0002 column order (shape-tested), and restores the 0004 and 0008 function bodies from those files.
+  - **API:**
+    - `PII_KEK` setting (validated like `TOTP_KEK`), and `auth/pii.py` (wrap, unwrap, seal, open).
+    - Login by blind index; account names opened for members; the users list opens emails.
+    - Acceptance seals the email and the account name under the new user's DEK, with the same work for every outcome.
+    - Viewer grant by blind index.
+    - `POST /api/v1/admin/users/{id}/erase`: platform owner, step-up `user.erase`, `Idempotency-Key`, one transaction, audit row last with `erasure_ref` only. The viewer counter for the user is cleared from Redis afterwards.
+    - A `PiiError` maps to a fail-closed 503.
+    - Background purge of pending invitation names every 10 minutes.
+    - Log redaction now covers personal-data keys.
+    - **The TD-03 throttle log now carries per-process tags instead of the email HMAC** (see Design decisions).
+  - **Bootstrap:** the owner gets a DEK and a sealed email; the system account's name is sealed. `webauthn-reset` now needs `AUTH_HMAC_KEY`.
+  - **Infra:** `PII_KEK` in compose and `.env.example`; CI's stack job generates a throwaway key and checks it never reaches the API log.
+  - **Docs and config:** `config/retention.example.toml` (every period `pending-legal-review`); SECRETS_MANAGEMENT section 5 (key lifecycle); SECURITY_CONTROLS 5.5; RUNBOOK 4.1 (re-apply erasures after a restore), 8.3 (erase) and 8.4 (upgrading to 0009); DEVELOPMENT_SETUP.
+- **Design decisions for review:**
+  1. **Blind index format:** the existing `keyed_hash("email", ...)` HMAC, consistent with `login_attempts` and invitations, rather than a new `"email:"` format.
+  2. **Ownerless system account:** keeps a plain name until the owner bootstrap seals it.
+  3. **Erased users after a downgrade:** they get a placeholder email; an erased owner's account name becomes "Erased account".
+  4. **Endpoint path:** `/api/v1/admin/users/{id}/erase`, as the ticket names it.
+  5. **Throttle log conflict:** TD-03 asked for a throttle log line "with hashes only". A48 forbids anything in logs that is linkable to a person "even with `PII_KEK` and `AUTH_HMAC_KEY`" after erasure. The line now carries an HMAC tag under a random per-process key that is never stored.
+  6. **Test keys:** every API test client shares one per-run HMAC key, because seeded users need the same blind index. Rate-limit counters are cleared between tests instead.
+  7. **Self-erasure:** refused in addition to the last owner. The last-owner check is defensive, since an owner actor always remains.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format --check`, `mypy` (171 files) clean; `db/tests` **372 passed** (new `test_crypto_shredding.py` 46; round trip through 0008; `test_downgrade_restores_the_0008_shape_exactly`); `api/tests` **1,059 passed** (new `api/tests/admin/test_erasure.py` 12, `test_retention_schedule.py` 2), `tradeapi` coverage **97%** (`admin/erase.py` 86%, `auth/pii.py` 88%). Unit tests without services 460. A manual round trip of 0009 with a real user and account restored the email and name exactly. Bandit, gitleaks and the governance check are run before the PR.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. **Residual risks (SECURITY_CONTROLS 5.5):**
+  - Backups keep wrapped keys until they expire; erasures are re-applied after a restore.
+  - PostgreSQL row versions and WAL keep old values until VACUUM or WAL expiry.
+  - A later failed login with an erased email records its HMAC like any unknown email.
+  - A lost `PII_KEK` makes all personal data unreadable.
+  - The `PII_KEK` re-wrap command for rotation is documented, not built.
+- **Known limitations:** no erasure screen (after S2-05b and S2-13b); the rotation command is a follow-up; O22 retention periods are pending legal review.
+- **Outstanding dependencies:** #169 (TD-03) and #171 (S2-13a) merge first (this branch is stacked on #171, which is stacked on #169). The owner's "merge N" (critical: crypto, key handling, a migration that alters data, a CI workflow change). **Before deploying:** add `PII_KEK` to the local `.env` and back it up offline (RUNBOOK 8.4).
+- **Next recommended task:** S2-11 (#45).

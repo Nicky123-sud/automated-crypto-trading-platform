@@ -13,6 +13,8 @@ formatted, so tracebacks are scrubbed too. Redaction rules:
   (``scheme://user:password@host``) and the value of any ``name=value`` or ``name: value`` pair
   whose name matches the pattern (query strings, form bodies, JSON-ish text, messages; TD-02)
   are replaced with ``[REDACTED]``. Ambiguous text is over-redacted, never under-redacted;
+- any key naming personal data (``email``, ``*name``, ``ip``, ``phone``, ``address``; TD-07) has
+  its value replaced too; ``*_hash`` keys (HMACs) are kept;
 - if redaction itself fails, the line is dropped and a fixed ``log_redaction_error`` is written.
 """
 
@@ -52,10 +54,18 @@ def scrub_text(text: str) -> str:
     return _NAME_VALUE.sub(lambda m: f"{m.group('head')}{REDACTED}", text)
 
 
+# TD-07 (A48 condition 3): a key that names personal data (an email, a person's or account's name,
+# an IP address, a phone number, an address) is redacted too. HMACs such as ``email_hash`` and
+# ``ip_hash`` end in ``_hash`` and stay visible: they are what the logs use to correlate.
+PERSONAL_KEY = re.compile(r"(e_?mail|name|phone|address)$|(^|_)ip$", re.IGNORECASE)
+
+
 def _is_sensitive(key: object) -> bool:
     if isinstance(key, bytes):
         key = key.decode("latin-1")
-    return isinstance(key, str) and SENSITIVE_KEY.search(key) is not None
+    return isinstance(key, str) and (
+        SENSITIVE_KEY.search(key) is not None or PERSONAL_KEY.search(key) is not None
+    )
 
 
 def _redact_sequence(value: list[Any] | tuple[Any, ...], depth: int) -> Any:

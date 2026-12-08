@@ -38,6 +38,7 @@ EXPECTED_ROUTES = {
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
     "POST /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/admin/users/{user_id}/erase": Declaration.PLATFORM_OWNER,  # TD-07
     "WS /api/v1/ws/prices": Declaration.SESSION,  # S2-07
     # S2-08: read endpoints
     "GET /api/v1/candles": Declaration.SESSION,

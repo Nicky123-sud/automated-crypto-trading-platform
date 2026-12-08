@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from tradeapi.auth.pii import PiiError
 from tradeapi.logging import get_logger
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -115,10 +116,23 @@ async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     return response
 
 
+async def _pii_error(request: Request, exc: Exception) -> JSONResponse:
+    """TD-07: a data key or personal field exists but does not open (wrong KEK, tampered row).
+    Fail closed: a fixed 503, an integrity log line without any value, no data returned."""
+    log.error("pii_integrity_error", error_type=type(exc).__name__)
+    return error_response(
+        HTTPStatus.SERVICE_UNAVAILABLE,
+        "data_unavailable",
+        "Personal data is unavailable",
+        request_id_of(request),
+    )
+
+
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, _http_exception)
     app.add_exception_handler(RequestValidationError, _validation_exception)
     app.add_exception_handler(ApiError, _api_error)
+    app.add_exception_handler(PiiError, _pii_error)
 
 
 class RequestContextMiddleware:

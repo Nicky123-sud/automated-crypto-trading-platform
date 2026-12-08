@@ -174,7 +174,7 @@ async def register_options(body: RegisterOptionsIn, request: Request) -> JSONRes
         if user is None or user.disabled:
             raise INVALID_CODE
         active = await store.active_keys(conn)
-        client = await client_of(conn, service, request, service.email_hash(user.email), user.id)
+        client = await client_of(conn, service, request, user.email_hash or "", user.id)
         if len(active) >= store.MAX_ACTIVE_KEYS:
             failure = TOO_MANY_KEYS
         elif body.payload.label in {k.label for k in active}:
@@ -202,8 +202,10 @@ async def register_options(body: RegisterOptionsIn, request: Request) -> JSONRes
             raise TOO_MANY_CHALLENGES
         challenge_id, challenge = await store.create_challenge(conn, binding)
         exclude = [k.credential_id for k in await store.active_keys(conn)]
+        # TD-07: the authenticator shows the user their own email, opened under their data key.
+        user_name = await auth_store.user_email(conn, user_id, service.secrets.pii_kek_bytes)
     options = registration_options(
-        config, user_id=user_id, user_name=user.email, challenge=challenge, exclude=exclude
+        config, user_id=user_id, user_name=user_name, challenge=challenge, exclude=exclude
     )
     return JSONResponse({"challenge_id": str(challenge_id), "options": options})
 

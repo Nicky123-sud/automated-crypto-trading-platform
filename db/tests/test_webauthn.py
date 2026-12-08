@@ -56,8 +56,10 @@ def new_user(conn: Connection) -> str:
     return str(
         conn.execute(
             text(
-                "INSERT INTO users (email, password_hash) VALUES (:e, 'not-a-real-hash')"
-                " RETURNING id"
+                "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+                " VALUES (encode(sha256(convert_to(:e, 'UTF8')), 'hex'),"
+                " decode('01', 'hex'), decode(repeat('00', 12), 'hex'),"
+                " 'not-a-real-hash') RETURNING id"
             ),
             {"e": f"{uuid.uuid4().hex}@example.invalid"},
         ).scalar_one()
@@ -406,7 +408,14 @@ def test_upgrade_aborts_if_webauthn_credentials_has_rows() -> None:
     engine = create_engine(URL)
     try:
         with engine.begin() as c:
-            user = new_user(c)
+            # At 0005 users still has the plain email column (0009 replaces it, TD-07).
+            user = c.execute(
+                text(
+                    "INSERT INTO users (email, password_hash) VALUES (:e, 'not-a-real-hash')"
+                    " RETURNING id"
+                ),
+                {"e": f"{uuid.uuid4().hex}@example.invalid"},
+            ).scalar_one()
             c.execute(
                 text(
                     "INSERT INTO webauthn_credentials (credential_id, user_id, public_key)"

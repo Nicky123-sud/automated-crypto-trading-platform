@@ -18,14 +18,17 @@ from fastapi.testclient import TestClient
 
 from tradeapi.app import create_app
 from tradeapi.auth.passwords import Passwords
+from tradeapi.logging import configure_logging
 
 from ..auth.conftest import (  # noqa: F401 - `services` is the session fixture, re-exported
     BACKEND_OPTIONS,
     FAST_HASHER,
     AuthClient,
     SeededUser,
+    fresh_peer,
     services,
 )
+from ..conftest import LogCapture
 from ..owner.conftest import (
     KeyClient,
     make_keys,  # noqa: F401 - the fixture, re-exported for this package
@@ -89,7 +92,7 @@ Browser = Callable[[KeyClient], AuthClient]
 
 
 @pytest.fixture
-def browser_for() -> Iterator[Browser]:
+def browser_for(logs: LogCapture) -> Iterator[Browser]:
     """A second browser with no cookies, on its own app built from the owner's settings (same
     keys, relying party and clock), so it shares the database and Redis but not the event loop."""
     clients: list[TestClient] = []
@@ -101,7 +104,13 @@ def browser_for() -> Iterator[Browser]:
             passwords=Passwords(FAST_HASHER),
             clock=owner.auth.clock,
         )
-        client = TestClient(app, base_url="https://testserver", backend_options=BACKEND_OPTIONS)
+        configure_logging("INFO", stream=logs.stream)  # create_app reset it to stderr
+        client = TestClient(
+            app,
+            base_url="https://testserver",
+            backend_options=BACKEND_OPTIONS,
+            client=(fresh_peer(), 50000),
+        )
         client.__enter__()
         clients.append(client)
         return AuthClient(client=client, clock=owner.auth.clock)

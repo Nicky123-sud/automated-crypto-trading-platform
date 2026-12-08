@@ -9,7 +9,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from tradeapi.auth.crypto import Sealed, open_totp_secret
+from tradeapi.auth import pii
+from tradeapi.auth.crypto import Sealed, email_hash, open_totp_secret
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import SESSION_COOKIE
 from tradeapi.auth.totp import INTERVAL, code_at
@@ -20,11 +21,14 @@ from tradeapi.bootstrap_owner import (
     main,
 )
 
+from ..conftest import PII_KEK
 from .conftest import (
     FAST_HASHER,
+    HMAC_KEY,
     KEK,
     KEK_B64,
     OWNER_URL,
+    PII_KEK_BYTES,
     AuthClient,
     AuthFactory,
     Services,
@@ -43,14 +47,21 @@ FAST = Passwords(FAST_HASHER)
 
 @pytest.fixture
 def hmac_key() -> str:
-    return secrets.token_urlsafe(32)
+    return HMAC_KEY  # TD-07: the run's key, so seeded users and the bootstrap share the blind index
 
 
 @pytest.fixture
 def no_owner(services: Services) -> None:
-    """Start with no platform owner (other tests may have seeded one)."""
+    """Start with no platform owner (other tests may have seeded one), and the system-created
+    account (0002, the oldest) back to its plain name with no owner, as before a bootstrap."""
     owner_execute(services, "UPDATE users SET platform_role = 'none' WHERE platform_role = 'owner'")
-    (account,) = owner_rows(services, "SELECT id FROM accounts WHERE display_name = 'owner'")[0]
+    (account,) = owner_rows(services, "SELECT id FROM accounts ORDER BY created_at LIMIT 1")[0]
+    owner_execute(
+        services,
+        "UPDATE accounts SET display_name = 'owner', display_name_ct = NULL,"
+        " display_name_nonce = NULL, display_name_key_user = NULL WHERE id = :x",
+        x=account,
+    )
     owner_execute(
         services,
         "DELETE FROM account_memberships WHERE account_id = :a AND role = 'account_owner'",
@@ -66,7 +77,12 @@ def bootstrap(
     services: Services, hmac_key: str, capsys: pytest.CaptureFixture[str]
 ) -> Iterator[Bootstrap]:
     assert OWNER_URL is not None
-    env = {"DATABASE_URL": OWNER_URL, "TOTP_KEK": KEK_B64, "AUTH_HMAC_KEY": hmac_key}
+    env = {
+        "DATABASE_URL": OWNER_URL,
+        "TOTP_KEK": KEK_B64,
+        "AUTH_HMAC_KEY": hmac_key,
+        "PII_KEK": PII_KEK,  # TD-07
+    }
 
     def run(email: str, password: str, *extra: str) -> tuple[int, str, str]:
         replies = iter([password, password])
@@ -108,17 +124,31 @@ def test_create_then_log_in_through_the_api(
     assert password not in out
     secret = secret_from(out)
 
-    (user_id, role) = owner_rows(
-        services, "SELECT id, platform_role FROM users WHERE email = :e", e=email
+    (user_id, role, ct, nonce) = owner_rows(
+        services,
+        "SELECT id, platform_role, email_ct, email_nonce FROM users WHERE email_hash = :h",
+        h=email_hash(hmac_key.encode(), email),
     )[0]
     assert role == "owner"
+    # TD-07: the email and the account name are sealed under the owner's own data key.
+    (wrapped, wnonce, kv) = owner_rows(
+        services,
+        "SELECT wrapped_dek, nonce, kek_version FROM user_data_keys WHERE user_id = :u",
+        u=user_id,
+    )[0]
+    dek = pii.unwrap(PII_KEK_BYTES, user_id, pii.WrappedKey(bytes(wrapped), bytes(wnonce), kv))
+    assert pii.open_email(dek, user_id, pii.Sealed(bytes(ct), bytes(nonce))) == email
     members = owner_rows(
         services,
-        "SELECT a.display_name, m.role FROM account_memberships m"
-        " JOIN accounts a ON a.id = m.account_id WHERE m.user_id = :u",
+        "SELECT a.id, a.display_name, a.display_name_ct, a.display_name_nonce, m.role"
+        " FROM account_memberships m JOIN accounts a ON a.id = m.account_id WHERE m.user_id = :u",
         u=user_id,
     )
-    assert members == [("owner", "account_owner")]
+    assert len(members) == 1
+    account_id, plain, name_ct, name_nonce, member_role = members[0]
+    assert (plain, member_role) == (None, "account_owner")
+    sealed_name = pii.Sealed(bytes(name_ct), bytes(name_nonce))
+    assert pii.open_account_name(dek, account_id, user_id, sealed_name) == "owner"
     (ciphertext, nonce, version) = owner_rows(
         services,
         "SELECT ciphertext, nonce, key_version FROM totp_secrets WHERE user_id = :u",
@@ -161,7 +191,12 @@ def test_an_unmigrated_database_is_refused(
     services: Services, hmac_key: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert OWNER_URL is not None
-    env = {"DATABASE_URL": OWNER_URL, "TOTP_KEK": KEK_B64, "AUTH_HMAC_KEY": hmac_key}
+    env = {
+        "DATABASE_URL": OWNER_URL,
+        "TOTP_KEK": KEK_B64,
+        "AUTH_HMAC_KEY": hmac_key,
+        "PII_KEK": PII_KEK,  # TD-07
+    }
     password = secrets.token_urlsafe(16)
     replies = iter([password, password])
     code = main(
@@ -197,7 +232,11 @@ def test_reset_recovers_a_locked_out_owner(
     new_secret = secret_from(out)
     assert new_secret != old_secret
 
-    (user_id,) = owner_rows(services, "SELECT id FROM users WHERE email = :e", e=email)[0]
+    (user_id,) = owner_rows(
+        services,
+        "SELECT id FROM users WHERE email_hash = :h",
+        h=email_hash(hmac_key.encode(), email),
+    )[0]
     open_sessions = owner_rows(
         services,
         "SELECT count(*) FROM sessions WHERE user_id = :u AND revoked_at IS NULL",

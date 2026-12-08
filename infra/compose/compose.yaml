@@ -88,6 +88,8 @@ services:
       # The bootstrap CLI (`python -m tradeapi.bootstrap_owner`) must use the same values.
       TOTP_KEK: ${TOTP_KEK:?set TOTP_KEK in infra/compose/.env}
       AUTH_HMAC_KEY: ${AUTH_HMAC_KEY:?set AUTH_HMAC_KEY in infra/compose/.env}
+      # TD-07: wraps every user's personal-data key (crypto-shredding). Back it up offline.
+      PII_KEK: ${PII_KEK:?set PII_KEK in infra/compose/.env}
       # TD-03: X-Forwarded-For is believed only from the web container's fixed address (not the
       # whole subnet: host connections to the published port arrive through its gateway).
       TRUSTED_PROXIES: 10.231.27.10/32

@@ -13,6 +13,7 @@ from tradeapi.bootstrap_owner import main as bootstrap_main
 from tradeapi.rbac import check_declarations
 
 from ..auth.conftest import (
+    HMAC_KEY,
     OWNER_URL,
     Services,
     owner_rows,
@@ -108,7 +109,8 @@ def test_recovery_revokes_every_key_and_a_fresh_totp_registers_again(
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         code = bootstrap_main(
-            ["webauthn-reset", "--email", client.user.email], env={"DATABASE_URL": OWNER_URL or ""}
+            ["webauthn-reset", "--email", client.user.email],
+            env={"DATABASE_URL": OWNER_URL or "", "AUTH_HMAC_KEY": HMAC_KEY},  # TD-07
         )
     assert code == 0, err.getvalue()
     assert "hardware keys revoked: 2" in out.getvalue()
@@ -132,19 +134,23 @@ def test_recovery_input_errors() -> None:
         assert (
             bootstrap_main(
                 ["webauthn-reset", "--email", "nobody@example.invalid"],
-                env={"DATABASE_URL": OWNER_URL or ""},
+                env={"DATABASE_URL": OWNER_URL or "", "AUTH_HMAC_KEY": HMAC_KEY},
             )
             == 2
         )
         assert (
             bootstrap_main(
                 ["webauthn-reset", "--email", "x@example.com"],
-                env={"DATABASE_URL": "postgresql+psycopg://n:placeholder-pw@127.0.0.1:1/none"},
+                env={
+                    "DATABASE_URL": "postgresql+psycopg://n:placeholder-pw@127.0.0.1:1/none",
+                    "AUTH_HMAC_KEY": HMAC_KEY,
+                },
             )
             == 2
         )
     text = err.getvalue()
-    assert "DATABASE_URL" in text and "no user has that email" in text
+    assert "DATABASE_URL" in text and "AUTH_HMAC_KEY" in text  # both named when missing
+    assert "no user has that email" in text
     assert "placeholder-pw" not in text
 
 

@@ -7,7 +7,6 @@ The app's clock is the frozen TOTP clock, so staleness is tested without waiting
 from __future__ import annotations
 
 import json
-import secrets
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -26,6 +25,7 @@ from tradeapi.market.ws import MAX_SOCKETS_PER_SESSION, PAIRS
 from ..auth.conftest import (
     BACKEND_OPTIONS,
     FAST_HASHER,
+    HMAC_KEY,
     KEK_B64,
     AuthClient,
     FakeClock,
@@ -72,7 +72,7 @@ def signed_in(services: Services) -> Iterator[AuthClient]:  # noqa: F811
         DATABASE_URL=services.api_url,
         REDIS_URL=services.redis_url,
         TOTP_KEK=KEK_B64,
-        AUTH_HMAC_KEY=secrets.token_urlsafe(32),
+        AUTH_HMAC_KEY=HMAC_KEY,  # TD-07: the run's key, so the seeded user signs in
         WEB_ORIGINS=ORIGIN,
     )
     clock = FakeClock()

@@ -358,8 +358,16 @@ def test_platform_users_lists_status_only(make_keys: Any, browser_for: Browser) 
     response = owner.get("/platform/users")
     assert response.status_code == 200, response.text
     rows = {r["id"]: r for r in response.json()}
-    assert set(rows[str(user.id)]) == {"id", "email", "platform_role", "disabled", "created_at"}
+    assert set(rows[str(user.id)]) == {
+        "id",
+        "email",
+        "platform_role",
+        "disabled",
+        "erased",  # TD-07
+        "created_at",
+    }
     assert rows[str(user.id)]["disabled"] is False
+    assert rows[str(user.id)]["email"] == user.email  # opened under the user's data key
 
 
 # Viewers (owner decision, 8 Dec 2026: no account-existence disclosure) ----------------------------

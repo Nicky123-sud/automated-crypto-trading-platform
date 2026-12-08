@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{user_id}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Erase */
+        post: operations["erase_api_v1_admin_users__user_id__erase_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/accept-invitation": {
         parameters: {
             query?: never;
@@ -611,6 +628,24 @@ export interface components {
              */
             expires_at: string;
         };
+        /** ErasedOut */
+        ErasedOut: {
+            /**
+             * Erased At
+             * Format: date-time
+             */
+            erased_at: string;
+            /**
+             * Erasure Ref
+             * Format: uuid
+             */
+            erasure_ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "erased" | "already_erased";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -895,7 +930,9 @@ export interface components {
             /** Disabled */
             disabled: boolean;
             /** Email */
-            email: string;
+            email: string | null;
+            /** Erased */
+            erased: boolean;
             /**
              * Id
              * Format: uuid
@@ -987,6 +1024,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    erase_api_v1_admin_users__user_id__erase_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErasedOut"];
                 };
             };
             /** @description Validation Error */
