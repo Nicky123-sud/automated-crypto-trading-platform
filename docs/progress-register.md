@@ -836,6 +836,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** none.
 - **Outstanding dependencies:** the owner's "merge N" (critical: strategy code that feeds orders).
 - **Next recommended task:** TD-02 (#113).
+- **Review fixes (8 Dec 2026, Claude Web):** a mixin listed *after* the base (`class S(TradeSignalStrategy, Mixin)`) could still set `unfilledtimeout`, because the guard stopped at the base in the MRO and the base leaves that name to Freqtrade. `check_strategy_class` (run from the base's `__init_subclass__`) now checks every class in the MRO except the base and its own parents, which also covers the exit callbacks the base leaves at Freqtrade's defaults. New unit tests (after-base mixin with `unfilledtimeout`; every forbidden name; a mixin subclassing the base's parent; a harmless mixin accepted) and an in-image `ContractTests` case. Local (VERIFIED): `pytest engine/tests`: 238 passed; the new guard tests on the old `guards.py`: 25 failed; `ruff`, `ruff format`, `mypy` (120 files): clean. The in-image test runs in CI's `stack` job only.
 
 ## 2026-12-07 TD-08 (#141): RBAC probes for the capital ledger
 - **Objective:** Prove at the HTTP and database level that a platform admin and another account's user cannot read an account's capital ledger, and require later per-account tables to join the probes in the PR that creates them.
