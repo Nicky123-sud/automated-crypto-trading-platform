@@ -88,3 +88,26 @@ def test_trivy_clean_report_counts_zero(tmp_path: Path, capsys: pytest.CaptureFi
 def test_trivy_refuses_a_malformed_report(tmp_path: Path, data: object) -> None:
     with pytest.raises(ValueError, match="unexpected Trivy report shape"):
         trivy_count.main(_write(tmp_path, data))
+
+
+def test_trivy_table_lists_each_finding(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    report = {
+        "Results": [
+            {
+                "Target": "img (debian 13)",
+                "Vulnerabilities": [
+                    {
+                        "PkgName": "libfoo",
+                        "InstalledVersion": "1.0",
+                        "FixedVersion": "1.1",
+                        "Severity": "HIGH",
+                        "VulnerabilityID": "CVE-2026-1",
+                    }
+                ],
+            }
+        ]
+    }
+    trivy_count.main(_write(tmp_path, report), "--table")
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("| Target |")
+    assert out[2] == "| img (debian 13) | libfoo | 1.0 | 1.1 | HIGH | CVE-2026-1 |"

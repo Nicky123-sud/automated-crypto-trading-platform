@@ -2,6 +2,8 @@
 
 The scan already keeps only CRITICAL and HIGH with a fix available (``--ignore-unfixed``), so any
 count above zero fails the ``images`` job. A missing or unreadable report is an error, never 0.
+With ``--table`` it prints one Markdown row per finding (target, package, installed and fixed
+versions, severity, ID) instead, for the job summary: public advisory data, no secrets.
 """
 
 from __future__ import annotations
@@ -10,21 +12,52 @@ import json
 import sys
 
 
-def count(report: dict[str, object]) -> int:
+def _vulnerabilities(report: dict[str, object]) -> list[tuple[str, dict[str, object]]]:
     results = report.get("Results") or []
     if not isinstance(results, list):
         raise ValueError("unexpected Trivy report shape")
-    return sum(len(r.get("Vulnerabilities") or []) for r in results if isinstance(r, dict))
+    found: list[tuple[str, dict[str, object]]] = []
+    for result in results:
+        if isinstance(result, dict):
+            target = str(result.get("Target", ""))
+            found.extend(
+                (target, v) for v in result.get("Vulnerabilities") or [] if isinstance(v, dict)
+            )
+    return found
 
 
-def main(path: str) -> int:
+def count(report: dict[str, object]) -> int:
+    return len(_vulnerabilities(report))
+
+
+def table(report: dict[str, object]) -> list[str]:
+    rows = ["| Target | Package | Installed | Fixed | Severity | ID |", "|---|---|---|---|---|---|"]
+    for target, v in sorted(
+        _vulnerabilities(report), key=lambda item: (str(item[1].get("PkgName")), item[0])
+    ):
+        cells = [
+            target,
+            v.get("PkgName"),
+            v.get("InstalledVersion"),
+            v.get("FixedVersion"),
+            v.get("Severity"),
+            v.get("VulnerabilityID"),
+        ]
+        rows.append("| " + " | ".join(str(c) for c in cells) + " |")
+    return rows
+
+
+def main(path: str, *flags: str) -> int:
     with open(path, encoding="utf-8") as handle:
         report = json.load(handle)
     if not isinstance(report, dict):
         raise ValueError("unexpected Trivy report shape")
-    print(count(report))
+    if "--table" in flags:
+        print("\n".join(table(report)))
+    else:
+        print(count(report))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1]))
+    raise SystemExit(main(sys.argv[1], *sys.argv[2:]))

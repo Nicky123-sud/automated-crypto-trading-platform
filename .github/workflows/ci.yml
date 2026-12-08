@@ -447,6 +447,7 @@ jobs:
             done
             found=$(python3 .github/scripts/trivy_count.py "$RUNNER_TEMP/trivy/$name.json")
             echo "$image: $found fixable CRITICAL/HIGH vulnerabilities" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$found" = "0" ] || python3 .github/scripts/trivy_count.py "$RUNNER_TEMP/trivy/$name.json" --table | tee -a "$GITHUB_STEP_SUMMARY"
             [ "$found" = "0" ] || status=1
           done
           exit $status
