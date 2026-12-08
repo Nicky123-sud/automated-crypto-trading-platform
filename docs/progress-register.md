@@ -71,6 +71,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none.
 - **Next recommended task:** TD-02 (#113).
 
+## 2026-12-09 TD-14 (#183): image vulnerabilities found by Trivy (Claude Code)
+- **Objective:** remove the fixable CRITICAL and HIGH findings S2-11's `images` job reported (api 7, web 40) without suppression (A43).
+- **Implementation completed:** the web image's runtime stage removes npm, npx and corepack and their bundled dependencies (the build stage keeps them for pnpm). The CI `stack` job builds the dashboard image, fails if npm, npx or corepack is present, and checks `/login` answers 200.
+- **Files changed:** `web/Dockerfile`, `.github/workflows/ci.yml`, `docs/tooling-inventory.md`, `docs/security/SECURITY_CONTROLS.md`, this register.
+- **Tests executed:** the removal on the pinned base image (`node v22.23.5 runs without npm`); digests of the official images on the registry (`docker buildx imagetools inspect`).
+- **Results:** VERIFIED: the pinned base digests are already the newest builds (`python:3.12-slim-trixie` and `node:22-trixie-slim` resolve to them). So the digest move cannot clear the Debian findings.
+- **Security findings:** BLOCKED, OWNER DECISION REQUIRED. 12 Debian findings remain (`openssl`, `libssl3t64` and `openssl-provider-legacy` 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1; `libzstd1` 1.5.7+dfsg-1, fixed in +deb13u1): 7 in the api image, 5 in the web image. Choices: wait for the official images to be rebuilt; install those exact fixed versions by pin in both Dockerfiles (not `apt-get upgrade`); or a dated `.trivyignore` exception.
+- **Known limitations:** the before/after Trivy count needs S2-11's `images` job (#181) or a local scan; the web image is not built on this machine (memory).
+- **Outstanding dependencies:** the owner's decision on the Debian findings; "merge N".
+- **Next recommended task:** the owner's decisions, then #181.
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.

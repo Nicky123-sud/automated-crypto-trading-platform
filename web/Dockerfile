@@ -29,6 +29,13 @@ COPY --from=build --chown=node:node /src/web/.next/static ./web/.next/static
 # TD-03: overwrite X-Forwarded-For with this server's TCP peer before Next.js proxies /api/* (Next.js
 # itself forwards the browser's value unchanged). Loaded with --import below.
 COPY --from=build --chown=node:node /src/web/forwarded-for.mjs /src/web/forwarded-for-preload.mjs ./web/
+# TD-14: the runtime runs `node` only. npm, npx and corepack, and the dependencies npm bundles (which
+# Trivy flags: tar, pacote, sigstore, cross-spawn, brace-expansion, picomatch, ip-address), are
+# removed from this stage; the build stage keeps them (pnpm needs corepack there).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    && ! command -v npm && ! command -v npx && ! command -v corepack \
+    && node --version > /dev/null
 USER node
 EXPOSE 3000
 CMD ["node", "--import", "/app/web/forwarded-for-preload.mjs", "web/server.js"]
