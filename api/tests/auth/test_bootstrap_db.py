@@ -204,6 +204,13 @@ def test_reset_recovers_a_locked_out_owner(
         u=user_id,
     )
     assert open_sessions == [(0,)]
+    # TD-03: the device cookie from that sign-in is revoked with the sessions.
+    live_devices = owner_rows(
+        services,
+        "SELECT count(*) FROM login_devices WHERE user_id = :u AND revoked_at IS NULL",
+        u=user_id,
+    )
+    assert live_devices == [(0,)]
     csrf = auth.client.cookies.get("__Host-csrf")
     assert csrf is not None
     auth.use_cookies({"__Host-csrf": csrf, SESSION_COOKIE: live_session})

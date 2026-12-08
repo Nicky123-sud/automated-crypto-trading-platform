@@ -1,4 +1,4 @@
-"""Login, TOTP, sessions, lockout and audit through the real app, database and Redis (S2-03).
+"""Login, TOTP, sessions, throttling and audit through the real app, database and Redis (S2-03).
 
 The app connects as ``api_login``, so these tests also prove the 0003 grants are sufficient.
 """
@@ -289,10 +289,10 @@ def test_totp_needs_a_pending_login(auth: AuthClient, services: Services) -> Non
     assert auth.post("/totp", {"code": auth.code(user, 1)}).status_code == 401
 
 
-# Lockout -----------------------------------------------------------------------------------------
+# Throttling (TD-03 replaced the S2-03 email-wide lockout) ---------------------------------------
 
 
-def test_the_sixth_wrong_password_in_fifteen_minutes_is_locked(
+def test_the_sixth_wrong_password_from_one_address_is_throttled(
     auth: AuthClient, services: Services
 ) -> None:
     user, bystander = seed_user(services), seed_user(services)
@@ -300,16 +300,18 @@ def test_the_sixth_wrong_password_in_fifteen_minutes_is_locked(
         assert auth.login(user, "wrong-password-1").status_code == 401
     sixth = auth.login(user, "wrong-password-1")
     assert sixth.status_code == 429
-    assert sixth.json()["code"] == "locked"
-    # Locked even with the right password; another user is unaffected.
+    assert sixth.json()["code"] == "throttled"
+    assert 1 <= int(sixth.headers["retry-after"]) <= 60
+    # The same pair waits even with the right password; another user is unaffected.
     assert auth.login(user).status_code == 429
     assert auth.login(bystander).status_code == 200
     actions = audit_actions(services, user.id)
     assert actions.count("auth.login.failure") == 5
-    assert actions.count("auth.login.locked") >= 2  # the threshold, then each refusal
+    assert actions.count("auth.login.throttled") == 2
+    assert "auth.login.locked" not in actions
 
 
-def test_an_unknown_email_locks_the_same_way(auth: AuthClient) -> None:
+def test_an_unknown_email_is_throttled_the_same_way(auth: AuthClient) -> None:
     email = f"{uuid.uuid4().hex}@example.invalid"
     statuses = [
         auth.post("/login", {"email": email, "password": "x" * 12}).status_code for _ in range(6)
@@ -317,34 +319,40 @@ def test_an_unknown_email_locks_the_same_way(auth: AuthClient) -> None:
     assert statuses == [401] * 5 + [429]
 
 
-def test_totp_failures_count_towards_lockout(auth: AuthClient, services: Services) -> None:
+def test_totp_failures_count_as_pair_failures(auth: AuthClient, services: Services) -> None:
     user = seed_user(services)
     auth.login(user)
     good = auth.code(user)
     wrong = f"{(int(good) + 1) % 1_000_000:06d}"
     assert [auth.post("/totp", {"code": wrong}).status_code for _ in range(5)] == [401] * 5
-    # The fifth failure locked the email and revoked the pending login.
-    assert auth.post("/totp", {"code": good}).status_code == 401
+    # The pending login is not revoked; the pair waits, at the code and at the password.
+    throttled = auth.post("/totp", {"code": good})
+    assert throttled.status_code == 429
+    assert throttled.json()["code"] == "throttled"
     assert auth.login(user).status_code == 429
 
 
-def test_lockout_is_computed_from_the_attempt_history(auth: AuthClient, services: Services) -> None:
+def test_the_throttle_is_computed_from_the_attempt_history(
+    auth: AuthClient, services: Services
+) -> None:
     user = seed_user(services)
-    auth.login(user, "wrong-password-1")  # learn the email hash this app uses
-    (email_hash,) = owner_rows(
+    auth.login(user, "wrong-password-1")  # learn the hashes this app and address use
+    email_hash, ip_hash = owner_rows(
         services,
-        "SELECT email_hash FROM login_attempts ORDER BY id DESC LIMIT 1",
+        "SELECT email_hash, ip_hash FROM login_attempts ORDER BY id DESC LIMIT 1",
     )[0]
     insert = (
         "INSERT INTO login_attempts (email_hash, ip_hash, success, at)"
-        " SELECT :h, 'probe', FALSE, now() - make_interval(mins => :m) FROM generate_series(1, 5)"
+        " SELECT :h, :i, FALSE, now() - make_interval(secs => :s) FROM generate_series(1, 5)"
     )
     owner_execute(services, "DELETE FROM login_attempts WHERE email_hash = :h", h=email_hash)
-    owner_execute(services, insert, h=email_hash, m=20)  # locked 20 min ago, for 15 min: over
+    owner_execute(services, insert, h=email_hash, i=ip_hash, s=120)  # 60 s delay, over
     assert auth.login(user).status_code == 200
-    # A second lockout after the first ended (4 min ago) lasts 30 min: locked now.
-    owner_execute(services, insert, h=email_hash, m=4)
-    assert auth.login(user).status_code == 429
+    owner_execute(services, "DELETE FROM login_attempts WHERE email_hash = :h", h=email_hash)
+    owner_execute(services, insert, h=email_hash, i=ip_hash, s=10)  # 60 s delay, 50 s left
+    waiting = auth.login(user)
+    assert waiting.status_code == 429
+    assert 40 <= int(waiting.headers["retry-after"]) <= 60
 
 
 # Sessions ----------------------------------------------------------------------------------------
@@ -460,15 +468,16 @@ def test_context_switch_refuses_a_wrong_or_replayed_code(
     assert "auth.totp.failure" in audit_actions(services, admin.id)
 
 
-def test_context_switch_is_refused_while_locked(auth: AuthClient, services: Services) -> None:
+def test_context_switch_is_refused_while_throttled(auth: AuthClient, services: Services) -> None:
     admin = seed_user(services, platform_role="admin")
     auth.sign_in(admin)
     wrong = f"{(int(auth.code(admin, 1)) + 1) % 1_000_000:06d}"
     for _ in range(5):
         auth.post("/context", {"context": "admin", "code": wrong})
     auth.clock.now += 30
-    locked = auth.post("/context", {"context": "admin", "code": auth.code(admin)})
-    assert locked.status_code == 429
+    throttled = auth.post("/context", {"context": "admin", "code": auth.code(admin)})
+    assert throttled.status_code == 429
+    assert throttled.json()["code"] == "throttled"
 
 
 # Guards ------------------------------------------------------------------------------------------
@@ -568,19 +577,20 @@ def test_a_user_without_totp_cannot_finish_login(auth: AuthClient, services: Ser
     assert auth.post("/totp", {"code": auth.code(user)}).status_code == 401
 
 
-def test_a_lockout_between_password_and_code_ends_the_pending_login(
+def test_a_throttle_between_password_and_code_keeps_the_pending_login(
     auth: AuthClient, services: Services
 ) -> None:
     user = seed_user(services)
     assert auth.login(user).status_code == 200
     pending = auth.last[PENDING_COOKIE]
     csrf = auth.csrf_token
-    for _ in range(5):  # someone else hammers the same email meanwhile
+    for _ in range(5):  # wrong passwords from the same address (no device cookie) meanwhile
         auth.client.cookies.clear()
         auth.client.cookies.set(CSRF_COOKIE, csrf)
         auth.login(user, "wrong-password-1")
     auth.use_cookies({CSRF_COOKIE: csrf, PENDING_COOKIE: pending})
-    locked = auth.post("/totp", {"code": auth.code(user)})
-    assert locked.status_code == 429
-    assert locked.json()["code"] == "locked"
-    assert sessions_of(services, user)[0][:3] == ("pending_totp", None, True)
+    throttled = auth.post("/totp", {"code": auth.code(user)})
+    assert throttled.status_code == 429
+    assert throttled.json()["code"] == "throttled"
+    # Nothing is revoked or locked: the pending login is still there.
+    assert sessions_of(services, user)[0][:3] == ("pending_totp", None, False)

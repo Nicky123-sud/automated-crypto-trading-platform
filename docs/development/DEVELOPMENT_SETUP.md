@@ -100,6 +100,8 @@ API_ORIGIN=http://127.0.0.1:8000 pnpm --filter web dev                      # ht
 
 Or in the local stack, after the API is up: `docker compose -f infra/compose/compose.yaml --profile web up -d --build web`, then open http://localhost:3000 and sign in with the owner bootstrap account (section 3.2). The page shows only what the API returns; with the API down, `/login` says "Service unavailable".
 
+**Client addresses (TD-03).** Compose gives its network the fixed subnet `10.231.27.0/24` and the web container `10.231.27.10`; the API's `TRUSTED_PROXIES` is `10.231.27.10/32`, so only the web server's `X-Forwarded-For` is believed, and each browser gets its own auth rate-limit bucket. If that subnet clashes with another network on your machine, change the subnet, the web address and `TRUSTED_PROXIES` together. Outside compose, leave `TRUSTED_PROXIES` unset (the socket peer is the client). After `pnpm --filter web build`, `node web/scripts/check-forwarded-headers.mjs` shows what the built server forwards (`CHECK_UPSTREAM_PORT` if the build's `API_ORIGIN` is not port 8000).
+
 ## 4. Database tests and migrations
 
 ```sh

@@ -46,6 +46,8 @@ Every incident gets a report in `docs/reports/incidents/`, with the timeline, ca
 - After a restore, run the audit-chain verifier (S2-06, S7-04) and reconcile the ledger to the exchange before clearing any halt.
 
 ## 5. Deployment and rollback
+**Client addresses behind a proxy (Current, TD-03).** Set the API's `TRUSTED_PROXIES` to the exact address of each hop that sends `X-Forwarded-For` to it, as CIDRs with zero host bits (`10.231.27.10/32` in compose), never a whole subnet that also carries other traffic. Too wide lets a client forge its address; too narrow puts every user in one shared rate-limit bucket. An invalid value stops the API at start (`TRUSTED_PROXIES` is named, its value is not). The web server overwrites `X-Forwarded-For` with its own TCP peer, so a load balancer in front of it (S6-02) needs `web/forwarded-for.mjs` extended first, or every user shares one bucket. Check after each deploy: two browsers each get their own 20-per-minute auth window.
+
 **Planned (S6-02, S6-10):**
 - Images are pinned by digest. A deploy needs the owner's approval in the workflow.
 - Roll back by redeploying the previous digest.
@@ -75,7 +77,7 @@ The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. 
 
 **After an Alembic downgrade below 0002** (which drops `api_app`), repeat step 3 after upgrading again so that `api_login` rejoins `api_app`.
 
-### 6.2 Platform owner: bootstrap, reset and lockout recovery (Current, S2-03)
+### 6.2 Platform owner: bootstrap and reset (Current, S2-03, TD-03)
 
 **Create the owner (once).** It needs the migrations at head and the same `TOTP_KEK` and `AUTH_HMAC_KEY` the API uses:
 
@@ -90,15 +92,15 @@ uv run python -m tradeapi.bootstrap_owner --email you@example.com
 - It prints the `otpauth://` URI once. Add it to an authenticator app straight away; it is not shown again and is never logged.
 - Exit codes: 2 bad settings, bad input or an unreachable database (names only, never values); 3 not migrated; 4 an owner already exists.
 
-**Reset or lockout recovery.** If the owner is locked out (5 failures in 15 minutes locks for up to 4 hours), has lost the authenticator or suspects the password:
+**Reset.** There is no account lockout since TD-03 (8 Dec 2026): failed attempts only add a delay (`Retry-After`, at most 1 hour for one address, at most 60 seconds from failures elsewhere, none for a browser with the device cookie). Wait it out, or sign in from the browser you normally use. If the owner has lost the authenticator or suspects the password:
 
 ```sh
 uv run python -m tradeapi.bootstrap_owner --email you@example.com --reset
 ```
 
-It replaces the password and the TOTP secret, revokes every session of the owner and clears their failed-login history. Add the new URI to the authenticator and delete the old entry.
+It replaces the password and the TOTP secret, revokes every session and device cookie of the owner and clears their failed-login history. Add the new URI to the authenticator and delete the old entry.
 
-**Rotating the auth secrets.** Changing `AUTH_HMAC_KEY` discards the lockout history and rate-limit counters (harmless). Changing `TOTP_KEK` makes every stored TOTP secret unreadable: run `--reset` straight afterwards. Both live only in `infra/compose/.env` (gitignored) for now, and in Secrets Manager later (S6-02).
+**Rotating the auth secrets.** Changing `AUTH_HMAC_KEY` discards the throttle history, the rate-limit counters and every device cookie (harmless: users wait out nothing and get a new device cookie at their next full login). Changing `TOTP_KEK` makes every stored TOTP secret unreadable: run `--reset` straight afterwards. Both live only in `infra/compose/.env` (gitignored) for now, and in Secrets Manager later (S6-02).
 
 **Planned:**
 - The production key ceremony (S8-02), for an owner-only key: create the new key, run the key checker, store it in Secrets Manager, revoke the old key.
