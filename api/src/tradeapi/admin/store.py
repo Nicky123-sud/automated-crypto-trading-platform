@@ -23,6 +23,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from tradeapi.auth import pii
 from tradeapi.auth.audit import AUDIT_BUSY, LOCK_NOT_AVAILABLE
 from tradeapi.auth.crypto import Sealed
 from tradeapi.logging import get_logger
@@ -30,11 +31,16 @@ from tradeapi.logging import get_logger
 __all__ = [
     "AcceptResult",
     "AdminAction",
+    "Erasure",
     "Invitation",
+    "NewUser",
     "UserListRow",
     "accept_invitation",
     "create_invitation",
+    "erase_user",
+    "invitation_account_name",
     "list_users",
+    "purge_invitation_names",
     "record_admin",
     "set_account_status",
     "set_user_disabled",
@@ -51,6 +57,7 @@ AdminAction = Literal[
     "admin.account.enabled",
     "account.viewer.granted",
     "account.viewer.revoked",
+    "admin.user.erased",  # TD-07: details carry the erasure_ref only
 ]
 Detail = str | int | bool | None
 
@@ -73,10 +80,32 @@ class AcceptResult:
 @dataclass(frozen=True)
 class UserListRow:
     id: UUID
-    email: str
+    email: str | None  # None once erased
     platform_role: str
     disabled: bool
+    erased: bool
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class NewUser:
+    """Everything an acceptance writes for the new user, already sealed (TD-07)."""
+
+    user_id: UUID
+    account_id: UUID
+    email_hash: str
+    email: pii.Sealed
+    password_hash: str
+    totp: Sealed
+    key: pii.WrappedKey
+    account_name: pii.Sealed
+
+
+@dataclass(frozen=True)
+class Erasure:
+    result: str  # ok | repeated | not_found | self | last_owner | key_reused
+    erasure_ref: UUID | None
+    erased_at: datetime | None
 
 
 async def create_invitation(
@@ -94,35 +123,46 @@ async def create_invitation(
     return Invitation(row[0], row[1])
 
 
-async def accept_invitation(  # noqa: PLR0913 - one argument per column the function writes
-    conn: AsyncConnection,
-    *,
-    token_hash: str,
-    email_hash: str,
-    email: str,
-    password_hash: str,
-    user_id: UUID,
-    sealed: Sealed,
-) -> AcceptResult:
+async def invitation_account_name(conn: AsyncConnection, token_hash: str) -> str | None:
+    """The pending account name of an open invitation, or None (the caller holds the token)."""
+    result = await conn.execute(text("SELECT invitation_account_name(:t)"), {"t": token_hash})
+    name: str | None = result.scalar_one()
+    return name
+
+
+async def accept_invitation(conn: AsyncConnection, token_hash: str, new: NewUser) -> AcceptResult:
     row = (
         await conn.execute(
             text(
-                "SELECT result, user_id, account_id, invitation_id"
-                " FROM accept_invitation(:t, :eh, :e, :p, :u, :c, :n, :v)"
+                "SELECT result, user_id, account_id, invitation_id FROM accept_invitation("
+                ":t, :eh, :ec, :en, :p, :u, :a, :tc, :tn, :tv, :w, :wn, :kv, :nc, :nn)"
             ),
             {
                 "t": token_hash,
-                "eh": email_hash,
-                "e": email,
-                "p": password_hash,
-                "u": user_id,
-                "c": sealed.ciphertext,
-                "n": sealed.nonce,
-                "v": sealed.key_version,
+                "eh": new.email_hash,
+                "ec": new.email.ciphertext,
+                "en": new.email.nonce,
+                "p": new.password_hash,
+                "u": new.user_id,
+                "a": new.account_id,
+                "tc": new.totp.ciphertext,
+                "tn": new.totp.nonce,
+                "tv": new.totp.key_version,
+                "w": new.key.wrapped,
+                "wn": new.key.nonce,
+                "kv": new.key.kek_version,
+                "nc": new.account_name.ciphertext,
+                "nn": new.account_name.nonce,
             },
         )
     ).one()
     return AcceptResult(str(row[0]), row[1], row[2], row[3])
+
+
+async def purge_invitation_names(conn: AsyncConnection) -> int:
+    """Clear the pending account name of used or expired invitations (never kept past 72 h)."""
+    cleared: int = (await conn.execute(text("SELECT purge_invitation_names()"))).scalar_one()
+    return cleared
 
 
 async def set_user_disabled(
@@ -148,23 +188,52 @@ async def set_account_status(
 
 
 async def set_viewer(
-    conn: AsyncConnection, actor: UUID, account: UUID, email: str, *, grant: bool
+    conn: AsyncConnection, actor: UUID, account: UUID, email_hash: str, *, grant: bool
 ) -> tuple[str, UUID | None]:
     row = (
         await conn.execute(
             text("SELECT result, viewer_id FROM account_set_viewer(:a, :acc, :e, :g)"),
-            {"a": actor, "acc": account, "e": email, "g": grant},
+            {"a": actor, "acc": account, "e": email_hash, "g": grant},
         )
     ).one()
     return str(row[0]), row[1]
 
 
-async def list_users(conn: AsyncConnection, actor: UUID) -> list[UserListRow]:
+async def list_users(conn: AsyncConnection, actor: UUID, kek: bytes) -> list[UserListRow]:
+    """Every user, with each email opened under that user's data key (None once erased).
+
+    Raises :class:`pii.PiiError` for a key or email that exists but does not open.
+    """
     result = await conn.execute(
-        text("SELECT id, email, platform_role, disabled, created_at FROM platform_users(:a)"),
+        text(
+            "SELECT id, email_ct, email_nonce, wrapped_dek, dek_nonce, kek_version,"
+            " platform_role, disabled, erased, created_at FROM platform_users(:a)"
+        ),
         {"a": actor},
     )
-    return [UserListRow(r[0], str(r[1]), str(r[2]), bool(r[3]), r[4]) for r in result]
+    rows = []
+    for user_id, ct, nonce, wrapped, wnonce, version, role, disabled, erased, created in result:
+        email = None
+        if not erased:
+            key = (
+                None if wrapped is None else pii.WrappedKey(bytes(wrapped), bytes(wnonce), version)
+            )
+            dek = pii.unwrap(kek, user_id, key)
+            email = pii.open_email(dek, user_id, pii.Sealed(bytes(ct), bytes(nonce)))
+        rows.append(UserListRow(user_id, email, str(role), bool(disabled), bool(erased), created))
+    return rows
+
+
+async def erase_user(
+    conn: AsyncConnection, actor: UUID, target: UUID, idempotency_key: UUID
+) -> Erasure:
+    row = (
+        await conn.execute(
+            text("SELECT result, erasure_ref, erased_at FROM platform_erase_user(:a, :t, :k)"),
+            {"a": actor, "t": target, "k": idempotency_key},
+        )
+    ).one()
+    return Erasure(str(row[0]), row[1], row[2])
 
 
 async def record_admin(

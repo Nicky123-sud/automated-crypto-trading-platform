@@ -6,6 +6,7 @@ switching to ``api_app``, ``api_login``, ``trading_app`` or PUBLIC with ``SET LO
 
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import uuid
@@ -26,7 +27,7 @@ if not URL:
     pytest.skip("DATABASE_URL not set; database tests run in CI", allow_module_level=True)
 
 DENIED = "permission denied"
-FUNCTIONS = ("auth_user_by_email(text)", "auth_user_by_id(uuid)")
+FUNCTIONS = ("auth_user_by_email_hash(text)", "auth_user_by_id(uuid)")
 
 
 @dataclass(frozen=True)
@@ -52,12 +53,15 @@ def add_user(conn: Connection, *, role: str = "none", disabled: bool = False) ->
     email = f"{uuid.uuid4().hex}@example.invalid"
     user_id = conn.execute(
         text(
-            "INSERT INTO users (email, password_hash, platform_role, disabled_at)"
-            " VALUES (:e, 'not-a-real-hash', :r, CASE WHEN :d THEN now() END) RETURNING id"
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash, platform_role,"
+            " disabled_at)"
+            " VALUES (encode(sha256(convert_to(:e, 'UTF8')), 'hex'), decode('01', 'hex'),"
+            " decode(repeat('00', 12), 'hex'), 'not-a-real-hash', :r,"
+            " CASE WHEN :d THEN now() END) RETURNING id"
         ),
         {"e": email, "r": role, "d": disabled},
     ).scalar_one()
-    return str(user_id), email
+    return str(user_id), hashlib.sha256(email.encode()).hexdigest()  # the blind index (TD-07)
 
 
 @pytest.fixture
@@ -93,7 +97,7 @@ def test_api_app_cannot_select_from_users(conn: Connection, users: Users) -> Non
     for sql in (
         "SELECT count(*) FROM users",
         "SELECT password_hash FROM users WHERE id = :u",
-        "SELECT email FROM users WHERE id = :u",
+        "SELECT email_hash FROM users WHERE id = :u",
     ):
         raises(conn, DENIED, sql, u=users.a)
 
@@ -151,7 +155,7 @@ def test_lookups_are_security_definer_with_a_fixed_search_path(
 def test_trading_app_cannot_call_the_lookups(conn: Connection, users: Users) -> None:
     act_as(conn, "trading_app", users.a)
     raises(conn, DENIED, "SELECT * FROM auth_user_by_id(:u)", u=users.a)
-    raises(conn, DENIED, "SELECT * FROM auth_user_by_email(:e)", e=users.a_email)
+    raises(conn, DENIED, "SELECT * FROM auth_user_by_email_hash(:e)", e=users.a_email)
 
 
 def test_api_login_without_api_app_cannot_call_the_lookups(conn: Connection, users: Users) -> None:
@@ -162,34 +166,34 @@ def test_api_login_without_api_app_cannot_call_the_lookups(conn: Connection, use
     conn.execute(text("REVOKE api_app FROM api_login"))
     act_as(conn, "api_login", users.a)
     raises(conn, DENIED, "SELECT * FROM auth_user_by_id(:u)", u=users.a)
-    raises(conn, DENIED, "SELECT * FROM auth_user_by_email(:e)", e=users.a_email)
+    raises(conn, DENIED, "SELECT * FROM auth_user_by_email_hash(:e)", e=users.a_email)
 
 
-# auth_user_by_email -----------------------------------------------------------------------------
+# auth_user_by_email_hash (TD-07: the blind index) -----------------------------------------------
 
 
 def test_by_email_returns_one_row_with_the_hash(conn: Connection, users: Users) -> None:
     act_as(conn, "api_app")  # login runs before any session exists: no app.user_id
-    found = rows(conn, "SELECT * FROM auth_user_by_email(:e)", e=users.a_email)
+    found = rows(conn, "SELECT * FROM auth_user_by_email_hash(:e)", e=users.a_email)
     assert found == [(uuid.UUID(users.a), "not-a-real-hash", "admin", False)]
 
 
 def test_by_email_unknown_gives_no_row(conn: Connection, users: Users) -> None:
     act_as(conn, "api_app")
-    assert rows(conn, "SELECT * FROM auth_user_by_email('nobody@example.invalid')") == []
-    assert rows(conn, "SELECT * FROM auth_user_by_email(NULL)") == []
+    assert rows(conn, "SELECT * FROM auth_user_by_email_hash(repeat('f', 64))") == []
+    assert rows(conn, "SELECT * FROM auth_user_by_email_hash(NULL)") == []
 
 
 def test_by_email_is_exact_not_a_pattern(conn: Connection, users: Users) -> None:
     act_as(conn, "api_app")
-    assert rows(conn, "SELECT * FROM auth_user_by_email('%')") == []
-    assert rows(conn, "SELECT * FROM auth_user_by_email(:e)", e=users.a_email.upper()) == []
+    assert rows(conn, "SELECT * FROM auth_user_by_email_hash('%')") == []
+    assert rows(conn, "SELECT * FROM auth_user_by_email_hash(:e)", e=users.a_email.upper()) == []
 
 
 def test_by_email_reports_a_disabled_user(conn: Connection) -> None:
     user_id, email = add_user(conn, disabled=True)
     act_as(conn, "api_app")
-    assert rows(conn, "SELECT id, disabled FROM auth_user_by_email(:e)", e=email) == [
+    assert rows(conn, "SELECT id, disabled FROM auth_user_by_email_hash(:e)", e=email) == [
         (uuid.UUID(user_id), True)
     ]
 
@@ -200,7 +204,7 @@ def test_by_email_reports_a_disabled_user(conn: Connection) -> None:
 def test_by_id_returns_the_signed_in_user_without_the_hash(conn: Connection, users: Users) -> None:
     act_as(conn, "api_app", users.a)
     result = conn.execute(text("SELECT * FROM auth_user_by_id(:u)"), {"u": users.a})
-    assert list(result.keys()) == ["id", "email", "platform_role", "disabled"]
+    assert list(result.keys()) == ["id", "email_hash", "platform_role", "disabled"]
     assert [tuple(r) for r in result] == [(uuid.UUID(users.a), users.a_email, "admin", False)]
 
 
@@ -250,3 +254,17 @@ def test_api_app_can_still_create_a_session_for_a_user(conn: Connection, users: 
         h=secrets.token_hex(16),
         u=unknown,
     )
+
+
+def test_an_erased_user_is_not_found_by_the_blind_index(conn: Connection) -> None:
+    """TD-07: erasure clears the email HMAC, and the lookup also skips erased rows."""
+    user_id, email_hash = add_user(conn)
+    conn.execute(
+        text(
+            "UPDATE users SET email_hash = NULL, email_ct = NULL, email_nonce = NULL,"
+            " erased_at = now() WHERE id = :u"
+        ),
+        {"u": user_id},
+    )
+    act_as(conn, "api_app")
+    assert rows(conn, "SELECT * FROM auth_user_by_email_hash(:e)", e=email_hash) == []

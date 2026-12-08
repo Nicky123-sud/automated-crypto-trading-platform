@@ -73,6 +73,9 @@ WEBAUTHN = BASELINE.with_name("0006_webauthn_stepup.py")
 # S2-13a: 0007 (TD-03, login devices) is frozen too now that 0008 builds on it.
 LOGIN_DEVICES_SHA256 = "ac35ca602ae5f97c15bdac55e563528d0c844ce90f2a5654f8d34d20884e94ed"
 LOGIN_DEVICES = BASELINE.with_name("0007_login_devices.py")
+# TD-07: 0008 (S2-13a) is frozen too now that 0009 builds on it.
+INVITATIONS_SHA256 = "08fc669f37bb397b24cf772ec54502dbf5bd44620e41879091201e4a3a5bd20c"
+INVITATIONS = BASELINE.with_name("0008_invitations_user_admin.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -136,6 +139,27 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0007")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0008")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_invitations_migration_is_unchanged() -> None:
+    content = INVITATIONS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == INVITATIONS_SHA256
+
+
+def test_downgrade_restores_the_0008_shape_exactly() -> None:
+    """TD-07: 0009's downgrade decrypts back, rebuilds users in its 0002 column order and restores
+    the 0004 and 0008 function bodies."""
+    command.downgrade(alembic_config(), "0008")
+    try:
+        at_0008 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0008  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0008")
+        assert schema_shape() == at_0008
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_login_devices_migration_is_unchanged() -> None:

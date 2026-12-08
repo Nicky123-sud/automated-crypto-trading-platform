@@ -81,6 +81,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     # ... and the account owner, bound to the session's active account.
     "account.viewer.grant": ActionSpec("GRANT VIEWER", "account"),
     "account.viewer.revoke": ActionSpec("REVOKE VIEWER", "account"),
+    # TD-07: the platform owner erases a user's personal data (bound to the user id).
+    "user.erase": ActionSpec("ERASE USER", "user"),
 }
 
 UNAVAILABLE: Final = ApiError(

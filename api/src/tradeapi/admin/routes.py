@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis.exceptions import RedisError
 
 from tradeapi.admin import store
-from tradeapi.auth import audit
+from tradeapi.auth import audit, pii
 from tradeapi.auth.crypto import invitation_token_hash, normalise_email, seal_totp_secret
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from tradeapi.auth.ratelimit import RateLimiter
@@ -129,9 +129,10 @@ class InvitationOut(BaseModel):
 
 class UserOut(BaseModel):
     id: UUID
-    email: str
+    email: str | None  # opened under the user's data key; None once erased (TD-07)
     platform_role: str
     disabled: bool
+    erased: bool
     created_at: datetime
 
 
@@ -193,21 +194,33 @@ def _payload[T: BaseModel](model: type[T], payload: dict[str, Any]) -> T:
 async def accept_invitation(body: AcceptIn, service: Service) -> JSONResponse:
     email = normalise_email(body.email)
     key = service.secrets.auth_hmac_key_bytes
-    new_user = uuid.uuid4()
+    new_user, new_account = uuid.uuid4(), uuid.uuid4()
     secret = new_secret()
     sealed = seal_totp_secret(service.secrets.totp_kek_bytes, new_user, secret)
+    # TD-07: the new user's data key, wrapped under PII_KEK, and the email sealed under it.
+    dek, wrapped = pii.new_user_keys(service.secrets.pii_kek_bytes, new_user)
+    sealed_email = pii.seal_email(dek, new_user, email)
     # Outside the transaction: Argon2 needs no connection. Every request does the same work, so
     # the time taken does not tell a valid token from an invalid one before the database answers.
     password_hash = await asyncio.to_thread(service.passwords.hash, body.password)
+    token_hash = invitation_token_hash(key, body.token)
     async with service.engine.begin() as conn:
+        pending = await store.invitation_account_name(conn, token_hash)
+        # Sealed whether or not the invitation is open: the same work for every outcome.
+        sealed_name = pii.seal_account_name(dek, new_account, new_user, pending or "unused")
         outcome = await store.accept_invitation(
             conn,
-            token_hash=invitation_token_hash(key, body.token),
-            email_hash=service.email_hash(email),
-            email=email,
-            password_hash=password_hash,
-            user_id=new_user,
-            sealed=sealed,
+            token_hash,
+            store.NewUser(
+                user_id=new_user,
+                account_id=new_account,
+                email_hash=service.email_hash(email),
+                email=sealed_email,
+                password_hash=password_hash,
+                totp=sealed,
+                key=wrapped,
+                account_name=sealed_name,
+            ),
         )
         invitation = str(outcome.invitation_id) if outcome.invitation_id else None
         if outcome.result != "ok" or outcome.user_id is None or outcome.account_id is None:
@@ -286,13 +299,14 @@ async def users(request: Request) -> JSONResponse:
     service = auth_service(request)
     authz = authz_of(request)
     async with platform_tx(service.engine, authz) as conn:
-        rows = await store.list_users(conn, user_of(authz))
+        rows = await store.list_users(conn, user_of(authz), service.secrets.pii_kek_bytes)
     out = [
         UserOut(
             id=r.id,
             email=r.email,
             platform_role=r.platform_role,
             disabled=r.disabled,
+            erased=r.erased,
             created_at=r.created_at,
         ).model_dump(mode="json")
         for r in rows
@@ -417,9 +431,9 @@ async def viewers(account_id: UUID, body: StepUpBody, request: Request) -> JSONR
     action = "account.viewer.grant" if grant else "account.viewer.revoke"
     await verify_step_up(request, action, body.payload, body.step_up)
     async with account_tx(auth_service(request).engine, authz) as conn:
-        result, viewer = await store.set_viewer(
-            conn, actor, account_id, normalise_email(payload.email), grant=grant
-        )
+        service = auth_service(request)
+        email_hash = service.email_hash(normalise_email(payload.email))  # the blind index (TD-07)
+        result, viewer = await store.set_viewer(conn, actor, account_id, email_hash, grant=grant)
         await store.record_admin(  # the true outcome, never shown to the caller
             conn,
             "account.viewer.granted" if grant else "account.viewer.revoked",

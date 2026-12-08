@@ -157,6 +157,8 @@ jobs:
           # S2-03 auth secrets: base64 of 32 random bytes, and a random HMAC key.
           echo "TOTP_KEK=$(python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')" >> infra/compose/.env
           echo "AUTH_HMAC_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> infra/compose/.env
+          # TD-07: the personal-data KEK, base64 of 32 random bytes (throwaway, per run).
+          echo "PII_KEK=$(python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')" >> infra/compose/.env
       - name: Start stack and wait for health checks
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300
       - name: Show health
@@ -233,7 +235,7 @@ jobs:
           # Prints HTTP statuses only: no password, code, token, cookie or provisioning URI.
           "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/stack_auth_smoke.py | tee -a "$GITHUB_STEP_SUMMARY"
           docker compose -f infra/compose/compose.yaml logs --no-color api > "$RUNNER_TEMP/api-auth.log"
-          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD"; do
+          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$PII_KEK" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD"; do
             if grep -qF -- "$secret" "$RUNNER_TEMP/api-auth.log"; then
               echo "::error::a secret reached the API log"; exit 1
             fi

@@ -21,6 +21,7 @@ from tradeapi.auth.routes import AuthService
 
 from ..conftest import LogCapture
 from .conftest import (
+    HMAC_KEY,
     AuthClient,
     AuthFactory,
     SeededUser,
@@ -73,7 +74,7 @@ def flood(services: Services, key: str, email: str, count: int, *, seconds_ago: 
 
 @pytest.fixture
 def key() -> str:
-    return secrets.token_urlsafe(32)
+    return HMAC_KEY  # TD-07: the run's key, which seed_user uses for the blind index
 
 
 def test_a_thousand_failures_do_not_stop_the_victim_with_a_device_cookie(

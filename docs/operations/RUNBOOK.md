@@ -41,9 +41,18 @@ Every incident gets a report in `docs/reports/incidents/`, with the timeline, ca
 
 ## 4. Backup and restore
 **Planned (S6-03):**
-- Nightly encrypted database backups to S3, kept 90 days (NFR-07).
+- Nightly encrypted database backups to S3, kept 90 days (NFR-07; the period is confirmed after the O22 legal review, because erased users' wrapped keys live in a backup until it expires).
 - A restore drill each quarter, and before G3.
 - After a restore, run the audit-chain verifier (S2-06, S7-04) and reconcile the ledger to the exchange before clearing any halt.
+
+### 4.1 Re-apply erasures after every restore (Current, TD-07)
+A backup taken before an erasure still holds the erased user's wrapped key and email. **Before the API starts** on a restored database, as the database owner (never `api_login`):
+
+```sh
+docker compose -f infra/compose/compose.yaml exec -T db psql -U trading_owner -d trading -tAc "SELECT reapply_erasures()"
+```
+
+It erases again every user in `erasure_ledger` (which survives in the backup or is restored from the latest one) and prints how many. Then start the API and run the audit-chain verifier (8.1).
 
 ## 5. Deployment and rollback
 **Client addresses behind a proxy (Current, TD-03).** Set the API's `TRUSTED_PROXIES` to the exact address of each hop that sends `X-Forwarded-For` to it, as CIDRs with zero host bits (`10.231.27.10/32` in compose), never a whole subnet that also carries other traffic. Too wide lets a client forge its address; too narrow puts every user in one shared rate-limit bucket. An invalid value stops the API at start (`TRUSTED_PROXIES` is named, its value is not). The web server overwrites `X-Forwarded-For` with its own TCP peer, so a load balancer in front of it (S6-02) needs `web/forwarded-for.mjs` extended first, or every user shares one bucket. Check after each deploy: two browsers each get their own 20-per-minute auth window.
@@ -159,6 +168,18 @@ The screens arrive with S2-13b. Until then, as the platform owner in the admin c
 - The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
 - Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
 - Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
+
+### 8.3 Erase a user's personal data (Current, API only, TD-07)
+As the platform owner in the admin context, with a registered hardware key:
+
+1. Ask for a step-up challenge: `POST /api/v1/owner/challenge` with `{"action": "user.erase", "payload": {"user_id": "<id>"}}`; the phrase is `ERASE USER`.
+2. `POST /api/v1/admin/users/<id>/erase` with `{"payload": {"user_id": "<id>"}, "step_up": {...}}` and an `Idempotency-Key: <new UUID>` header. Keep the UUID: sending the same request again returns the same `erasure_ref`.
+3. The answer holds `erasure_ref` and `erased_at`. Record the reference (not the person's email) wherever the request came from.
+
+Erasure is irreversible. It disables the user, ends their sessions, deletes their TOTP secret and hardware keys, and destroys their data key. Their orders, ledger, risk events and audit rows stay, with the user id only. Accounts they owned keep running and read "Erased account". The actor cannot erase themself, and the last platform owner cannot be erased.
+
+### 8.4 Upgrading to migration 0009 (once, TD-07)
+Before `alembic upgrade head` reaches 0009 on a database with users: add `PII_KEK` to `infra/compose/.env` (generation command in `.env.example`), back it up offline, and run the migration with `PII_KEK` and `AUTH_HMAC_KEY` exported (`set -a; . infra/compose/.env; set +a`). The migration encrypts every existing email and owned account name in place and aborts, changing nothing, if a key is missing. Then restart the API (it refuses to start without `PII_KEK`).
 
 ## 9. Handover and maintenance
 **Planned (S9-03, O13):**

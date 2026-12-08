@@ -79,10 +79,8 @@ async def _authorize_signed_in(request: HTTPConnection, declaration: Declaration
             raise NOT_SIGNED_IN
         account_role = None
         if declaration in ACCOUNT_DECLARATIONS and session.active_account_id is not None:
-            members = await store.memberships(conn, user.id)
-            account_role = next(
-                (m.role for m in members if m.account_id == session.active_account_id), None
-            )
+            roles = await store.member_roles(conn, user.id)
+            account_role = roles.get(session.active_account_id)
     error = decide(
         declaration,
         context=str(session.role_context),

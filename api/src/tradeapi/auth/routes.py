@@ -22,12 +22,15 @@ failures from delaying it. This replaces S2-03's email-wide lockout.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
+import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from http import HTTPStatus
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -278,6 +281,17 @@ async def _check_totp(
     return "ok"
 
 
+# TD-07 (A48 conditions 3 and 6): logs cannot be erased, so they never carry the email HMAC (the
+# login blind index), which anyone holding AUTH_HMAC_KEY could match against a candidate email
+# even after an erasure. They carry a tag keyed with a random per-process key that is never
+# stored: lines correlate within a run, and nothing links them to a person afterwards.
+_LOG_TAG_KEY: Final = secrets.token_bytes(32)
+
+
+def log_tag(value: str) -> str:
+    return hmac.new(_LOG_TAG_KEY, value.encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
 @dataclass(frozen=True)
 class Client:
     """Who is trying, as the throttle sees it: HMACs only (TD-03)."""
@@ -319,13 +333,13 @@ async def check_throttle(
     )
     if decision is None:
         return None
-    log.warning(  # hashes only, never the email or the address
+    log.warning(  # correlation tags only, never the email, the address or the blind index
         "login_throttled",
         stage=stage,
         scope=decision.scope,
         retry_after=decision.retry_after,
-        email_hash=client.email_h,
-        ip_hash=client.ip_h,
+        email_tag=log_tag(client.email_h),
+        ip_tag=log_tag(client.ip_h),
     )
     await audit.record(
         conn,
@@ -382,7 +396,7 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
     email_h = service.email_hash(email)
 
     async with service.engine.begin() as conn:
-        user = await store.user_by_email(conn, email)
+        user = await store.user_by_email_hash(conn, email_h)
         user_id = user.id if user else None
         client = await client_of(conn, service, request, email_h, user_id)
         refused = await check_throttle(conn, client, user_id, "login")
@@ -427,7 +441,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
         user = await store.user_by_id(conn, pending.user_id) if pending else None
         if pending is None or user is None or user.disabled:
             raise NOT_SIGNED_IN  # nothing was written; the rollback is harmless
-        client = await client_of(conn, service, request, service.email_hash(user.email), user.id)
+        client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, client, user.id, "totp")
         if failure is None:
             result = await _check_totp(conn, service, user, body.code)
@@ -439,7 +453,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
             else:
                 await record_attempt(conn, client, success=True)
                 await store.revoke_session(conn, pending_token)
-                members = await store.memberships(conn, user.id)
+                members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
                 active = members[0].account_id if len(members) == 1 else None
                 now = await store.db_now(conn)
                 expires = now + store.LIFETIMES["viewer"]
@@ -475,8 +489,8 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
 async def account(body: AccountIn, request: Request, service: Service) -> JSONResponse:
     async with service.engine.begin() as conn:
         old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
-        members = await store.memberships(conn, user.id)
-        if body.account_id not in {m.account_id for m in members}:
+        roles = await store.member_roles(conn, user.id)
+        if body.account_id not in roles:
             raise FORBIDDEN  # the session is unchanged
         await store.revoke_session(conn, old_token)
         # Rotation keeps the absolute expiry: switching accounts never extends a session.
@@ -504,7 +518,7 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
         old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
         if body.context == "admin" and user.platform_role not in ADMIN_ROLES:
             raise FORBIDDEN  # before the code is checked, so no time step is used up
-        client = await client_of(conn, service, request, service.email_hash(user.email), user.id)
+        client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, client, user.id, "context")
         if failure is None:
             result = await _check_totp(conn, service, user, body.code)
@@ -553,7 +567,7 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
     try:
         async with service.engine.begin() as conn:
             _, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
-            members = await store.memberships(conn, user.id)
+            members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
             now = await store.db_now(conn)
     except (SQLAlchemyError, OSError) as exc:  # fail closed, never the last known accounts
         log.warning("session_read_unavailable", error_type=type(exc).__name__)

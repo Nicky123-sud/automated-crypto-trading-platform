@@ -6,6 +6,7 @@ the environment and exits at start if any required setting is missing or invalid
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections import Counter
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
@@ -18,7 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tradeapi import __version__
 from tradeapi.account.routes import router as account_router
+from tradeapi.admin.erase import admin_router
 from tradeapi.admin.routes import accounts_router, invite_router, platform_router
+from tradeapi.admin.store import purge_invitation_names
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
@@ -61,6 +64,24 @@ def build_resources(settings: Settings) -> Resources:
     return Resources(engine=engine, redis=redis)
 
 
+PURGE_INTERVAL_SECONDS = 600
+
+
+async def _purge_invitation_names(engine: AsyncEngine) -> None:
+    """TD-07: a pending account name is never kept past its invitation's 72 hours (every 10 min)."""
+    while True:
+        try:
+            async with engine.begin() as conn:
+                cleared = await purge_invitation_names(conn)
+            if cleared:
+                log.info("invitation_names_purged", count=cleared)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("invitation_name_purge_failed", error_type=type(exc).__name__)
+        await asyncio.sleep(PURGE_INTERVAL_SECONDS)
+
+
 def _lifespan(
     settings: Settings,
     checks: Mapping[str, Check] | None,
@@ -96,9 +117,16 @@ def _lifespan(
             else None
         )
         log.info("api_started", env=settings.env)
+        purger = (
+            asyncio.create_task(_purge_invitation_names(shared.engine))
+            if shared is not None
+            else None
+        )
         try:
             yield
         finally:
+            if purger is not None:
+                purger.cancel()
             if owned is not None:
                 await owned.redis.aclose()
                 await owned.engine.dispose()
@@ -153,6 +181,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(invite_router)  # S2-13a: invitations and user administration
     app.include_router(platform_router)
     app.include_router(accounts_router)
+    app.include_router(admin_router)  # TD-07: erasure
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:

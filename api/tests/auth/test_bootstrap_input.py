@@ -16,6 +16,7 @@ GOOD_ENV = {
     "DATABASE_URL": DEAD_DB_URL,
     "TOTP_KEK": "A" * 43 + "=",
     "AUTH_HMAC_KEY": "placeholder-hmac-key-for-tests-only",
+    "PII_KEK": "B" * 43 + "=",  # TD-07; placeholder, base64 of 32 bytes
 }
 FAST = Passwords(PasswordHasher(time_cost=1, memory_cost=8, parallelism=1))
 GOOD_REPLY = "a-long-enough-reply"
@@ -39,7 +40,7 @@ def run(
 def test_missing_settings_are_named_without_values(capsys: pytest.CaptureFixture[str]) -> None:
     assert run({}, no_prompt) == EXIT_BAD_INPUT
     err = capsys.readouterr().err
-    for name in ("DATABASE_URL", "TOTP_KEK", "AUTH_HMAC_KEY"):
+    for name in ("DATABASE_URL", "TOTP_KEK", "AUTH_HMAC_KEY", "PII_KEK"):
         assert name in err
 
 
@@ -48,6 +49,7 @@ def test_missing_settings_are_named_without_values(capsys: pytest.CaptureFixture
     [
         ("TOTP_KEK", "dG9vLXNob3J0LW11c3Qtbm90LWxlYWs="),  # 23 bytes
         ("AUTH_HMAC_KEY", "short-value-must-not-leak"),
+        ("PII_KEK", "dG9vLXNob3J0LW11c3Qtbm90LWxlYWs="),  # TD-07: 23 bytes
         ("DATABASE_URL", "mysql://u:value-must-not-leak@h/d"),
     ],
 )

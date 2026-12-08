@@ -174,6 +174,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "platform.account.enable",
         "account.viewer.grant",
         "account.viewer.revoke",
+        "user.erase",  # TD-07
     }
     # Every action has its own phrase, so a typed confirmation names exactly one action.
     assert len({spec.phrase for spec in ACTIONS.values()}) == len(ACTIONS)

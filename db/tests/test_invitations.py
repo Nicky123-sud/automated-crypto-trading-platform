@@ -7,6 +7,7 @@ on two connections and removes what it created.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import secrets
 import threading
@@ -28,7 +29,8 @@ DENIED = "permission denied"
 INSUFFICIENT_PRIVILEGE = "42501"
 GRANTED = (
     "platform_create_invitation(uuid, text, text, text)",
-    "accept_invitation(text, text, text, text, uuid, bytea, bytea, integer)",
+    "accept_invitation(text, text, bytea, bytea, text, uuid, uuid, bytea, bytea, integer, bytea,"
+    " bytea, integer, bytea, bytea)",
     "platform_set_user_disabled(uuid, uuid, boolean)",
     "platform_set_account_status(uuid, uuid, text)",
     "account_set_viewer(uuid, uuid, text, boolean)",
@@ -47,9 +49,9 @@ class World:
     owner: str  # platform owner
     admin: str  # platform admin (not owner)
     alice: str  # account owner of account_a
-    alice_email: str
+    alice_email_hash: str
     bob: str  # plain user, no account
-    bob_email: str
+    bob_email_hash: str
     account_a: str
     account_b: str  # owned by someone else
 
@@ -73,12 +75,13 @@ def add_user(conn: Connection, role: str = "none") -> tuple[str, str]:
     email = f"{uuid.uuid4().hex}@example.invalid"
     user_id = conn.execute(
         text(
-            "INSERT INTO users (email, password_hash, platform_role)"
-            " VALUES (:e, 'not-a-real-hash', :r) RETURNING id"
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash, platform_role)"
+            " VALUES (encode(sha256(convert_to(:e, 'UTF8')), 'hex'), decode('01', 'hex'),"
+            " decode(repeat('00', 12), 'hex'), 'not-a-real-hash', :r) RETURNING id"
         ),
         {"e": email, "r": role},
     ).scalar_one()
-    return str(user_id), email
+    return str(user_id), hashlib.sha256(email.encode()).hexdigest()  # the blind index (TD-07)
 
 
 def add_account(conn: Connection, owner: str) -> str:
@@ -104,16 +107,16 @@ def add_account(conn: Connection, owner: str) -> str:
 def world(conn: Connection) -> World:
     owner, _ = add_user(conn, "owner")
     admin, _ = add_user(conn, "admin")
-    alice, alice_email = add_user(conn)
-    bob, bob_email = add_user(conn)
+    alice, alice_email_hash = add_user(conn)
+    bob, bob_email_hash = add_user(conn)
     carol, _ = add_user(conn)
     return World(
         owner=owner,
         admin=admin,
         alice=alice,
-        alice_email=alice_email,
+        alice_email_hash=alice_email_hash,
         bob=bob,
-        bob_email=bob_email,
+        bob_email_hash=bob_email_hash,
         account_a=add_account(conn, alice),
         account_b=add_account(conn, carol),
     )
@@ -147,17 +150,20 @@ def invite(conn: Connection, world: World, email_hash: str, token_hash: str) -> 
     return str(row[0])
 
 
+# TD-07 (0009): placeholder sealed values (the database stores them, the API seals them).
+NONCE = "decode(repeat('00', 12), 'hex')"
+ACCEPT = (
+    "SELECT result, user_id, account_id FROM accept_invitation(:t, :eh,"
+    " decode('01', 'hex'), decode(repeat('00', 12), 'hex'), 'not-a-real-hash', :u, :a,"
+    " decode('00', 'hex'), decode('00', 'hex'), 1,"
+    " decode('02', 'hex'), decode(repeat('00', 12), 'hex'), 1,"
+    " decode('03', 'hex'), decode(repeat('00', 12), 'hex'))"
+)
+
+
 def accept(conn: Connection, token_hash: str, email_hash: str) -> tuple[object, ...]:
     act_as(conn, "api_app")
-    return one(
-        conn,
-        "SELECT result, user_id, account_id FROM accept_invitation("
-        ":t, :eh, :e, 'not-a-real-hash', :u, '\\x00'::bytea, '\\x00'::bytea, 1)",
-        t=token_hash,
-        eh=email_hash,
-        e=f"{uuid.uuid4().hex}@example.invalid",
-        u=uuid.uuid4(),
-    )
+    return one(conn, ACCEPT, t=token_hash, eh=email_hash, u=uuid.uuid4(), a=uuid.uuid4())
 
 
 # Grants and function properties ------------------------------------------------------------------
@@ -198,7 +204,7 @@ def test_the_owner_check_is_not_callable_by_the_api(conn: Connection) -> None:
         "INSERT INTO invitations (email_hash, token_hash, invited_by, account_role, expires_at)"
         " VALUES ('x', 'y', gen_random_uuid(), 'viewer', now())",
         "UPDATE invitations SET used_at = now()",
-        "INSERT INTO users (email, password_hash) VALUES ('a@b.invalid', 'h')",
+        "INSERT INTO users (email_hash, password_hash) VALUES (repeat('a', 64), 'h')",
         "UPDATE users SET disabled_at = now()",
         "UPDATE accounts SET status = 'disabled'",
         "DELETE FROM account_memberships",
@@ -272,7 +278,14 @@ def test_acceptance_creates_the_user_account_membership_and_halt(
         " JOIN accounts a ON a.id = m.account_id WHERE m.account_id = :a AND m.user_id = :u",
         a=account_id,
         u=user_id,
-    ) == ("account_owner", uuid.UUID(world.owner), "New account", "active")
+    ) == ("account_owner", uuid.UUID(world.owner), None, "active")  # TD-07: the name is sealed
+    assert one(
+        conn,
+        "SELECT display_name_key_user, account_display_name IS NULL FROM accounts, invitations"
+        " WHERE accounts.id = :a AND invitations.id = :i",
+        a=account_id,
+        i=invitation,
+    ) == (user_id, True)  # sealed under the new owner's key; the pending name is cleared
     assert one(conn, "SELECT halted FROM halt_state WHERE account_id = :a", a=account_id) == (True,)
     assert one(conn, "SELECT count(*) FROM totp_secrets WHERE user_id = :u", u=user_id) == (1,)
     assert one(
@@ -309,18 +322,9 @@ def test_a_refused_acceptance_creates_nothing(conn: Connection, world: World, ca
 
 
 def test_an_email_already_in_use_is_refused(conn: Connection, world: World) -> None:
-    email_hash, token_hash = hexhash(), hexhash()
-    invite(conn, world, email_hash, token_hash)
-    act_as(conn, "api_app")
-    result = one(
-        conn,
-        "SELECT result FROM accept_invitation(:t, :eh, :e, 'h', :u, '\\x00', '\\x00', 1)",
-        t=token_hash,
-        eh=email_hash,
-        e=world.bob_email,
-        u=uuid.uuid4(),
-    )
-    assert result == ("email_taken",)
+    token_hash = hexhash()
+    invite(conn, world, world.bob_email_hash, token_hash)  # an invitation for bob's email
+    assert accept(conn, token_hash, world.bob_email_hash)[0] == "email_taken"
 
 
 def test_two_concurrent_acceptances_of_one_token_give_exactly_one_user() -> None:
@@ -386,6 +390,7 @@ def _cleanup_race(token_hash: str, owner: str) -> None:
         c.execute(text("DELETE FROM account_memberships WHERE account_id = :a"), {"a": account_id})
         c.execute(text("DELETE FROM halt_state WHERE account_id = :a"), {"a": account_id})
         c.execute(text("DELETE FROM totp_secrets WHERE user_id = :u"), {"u": user_id})
+        c.execute(text("DELETE FROM user_data_keys WHERE user_id = :u"), {"u": user_id})  # TD-07
         c.execute(text("DELETE FROM accounts WHERE id = :a"), {"a": account_id})
         c.execute(text("DELETE FROM users WHERE id IN (:u, :o)"), {"u": user_id, "o": owner})
     eng.dispose()
@@ -488,7 +493,18 @@ def test_platform_users_lists_status_only_for_the_owner(conn: Connection, world:
     columns = list(
         conn.execute(text("SELECT * FROM platform_users(:o)"), {"o": world.owner}).keys()
     )
-    assert columns == ["id", "email", "platform_role", "disabled", "created_at"]
+    assert columns == [  # TD-07: the email only sealed, with the user's wrapped data key
+        "id",
+        "email_ct",
+        "email_nonce",
+        "wrapped_dek",
+        "dek_nonce",
+        "kek_version",
+        "platform_role",
+        "disabled",
+        "erased",
+        "created_at",
+    ]
     act_as(conn, "api_app", world.admin)
     with pytest.raises(DBAPIError) as refused:
         conn.execute(text("SELECT * FROM platform_users(:a)"), {"a": world.admin})
@@ -501,7 +517,7 @@ def test_platform_users_lists_status_only_for_the_owner(conn: Connection, world:
 def test_the_account_owner_grants_and_revokes_a_viewer(conn: Connection, world: World) -> None:
     act_as(conn, "api_app", world.alice, world.account_a)
     sql = "SELECT result, viewer_id FROM account_set_viewer(:u, :a, :e, :g)"
-    params = {"u": world.alice, "a": world.account_a, "e": world.bob_email}
+    params = {"u": world.alice, "a": world.account_a, "e": world.bob_email_hash}
     assert one(conn, sql, **params, g=True) == ("ok", uuid.UUID(world.bob))
     assert one(conn, sql, **params, g=True) == ("unchanged", uuid.UUID(world.bob))
     assert one(
@@ -519,19 +535,19 @@ def test_a_viewer_cannot_be_granted_on_another_account(conn: Connection, world: 
     # Session account A, asking for account B: refused before anything is read.
     act_as(conn, "api_app", world.alice, world.account_a)
     with pytest.raises(DBAPIError) as refused, conn.begin_nested():
-        conn.execute(text(sql), {"u": world.alice, "a": world.account_b, "e": world.bob_email})
+        conn.execute(text(sql), {"u": world.alice, "a": world.account_b, "e": world.bob_email_hash})
     assert sqlstate(refused.value) == INSUFFICIENT_PRIVILEGE
     # Session account B, where alice has no membership: refused too.
     act_as(conn, "api_app", world.alice, world.account_b)
     with pytest.raises(DBAPIError) as refused, conn.begin_nested():
-        conn.execute(text(sql), {"u": world.alice, "a": world.account_b, "e": world.bob_email})
+        conn.execute(text(sql), {"u": world.alice, "a": world.account_b, "e": world.bob_email_hash})
     assert sqlstate(refused.value) == INSUFFICIENT_PRIVILEGE
 
 
 @pytest.mark.parametrize("case", ["self", "not_found"])
 def test_some_viewer_grants_are_refused(conn: Connection, world: World, case: str) -> None:
     # ("account_owner" cannot be reached: an account has one owner, who is the actor.)
-    emails = {"self": world.alice_email, "not_found": "nobody@example.invalid"}
+    emails = {"self": world.alice_email_hash, "not_found": "f" * 64}
     act_as(conn, "api_app", world.alice, world.account_a)
     result = one(
         conn,

@@ -32,17 +32,29 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
 
 from tradeapi.app import create_app
-from tradeapi.auth.crypto import seal_totp_secret
+from tradeapi.auth import pii
+from tradeapi.auth.crypto import email_hash, seal_totp_secret
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.totp import INTERVAL, code_at, new_secret
 from tradeapi.logging import configure_logging
 
-from ..conftest import LogCapture, make_settings
+from ..conftest import PII_KEK, LogCapture, make_settings
 
 OWNER_URL = os.environ.get("DATABASE_URL")
 REDIS_URL = os.environ.get("REDIS_URL")
 ALEMBIC_INI = Path(__file__).resolve().parents[3] / "db" / "alembic.ini"
 DEAD_DB_URL = "postgresql+psycopg://nobody:placeholder-pw@127.0.0.1:1/none"
+# TD-07: login finds a user by the email HMAC, so every client of a run shares one HMAC key and
+# the seeding below computes the same blind index. Clients still get separate rate-limit buckets:
+# each has its own peer address (fresh_peer). The data keys are wrapped by the run's PII_KEK.
+HMAC_KEY = secrets.token_urlsafe(32)
+PII_KEK_BYTES = base64.b64decode(PII_KEK)
+
+
+def fresh_peer() -> str:
+    """A random address in the benchmarking range (RFC 2544), one per test client."""
+    return f"198.18.{secrets.randbelow(256)}.{secrets.randbelow(254) + 1}"
+
 
 # Generated per run, never committed.
 KEK = secrets.token_bytes(32)
@@ -79,15 +91,18 @@ class Services:
 def services() -> Iterator[Services]:
     assert OWNER_URL is not None
     assert REDIS_URL is not None
-    previous = os.environ.get("DATABASE_URL")
-    os.environ["DATABASE_URL"] = OWNER_URL  # Alembic's env.py reads it
+    # Alembic's env.py reads DATABASE_URL; migration 0009 needs the run's keys when rows exist.
+    names = {"DATABASE_URL": OWNER_URL, "PII_KEK": PII_KEK, "AUTH_HMAC_KEY": HMAC_KEY}
+    previous = {name: os.environ.get(name) for name in names}
+    os.environ.update(names)
     try:
         command.upgrade(Config(str(ALEMBIC_INI)), "head")
     finally:
-        if previous is None:
-            os.environ.pop("DATABASE_URL", None)
-        else:
-            os.environ["DATABASE_URL"] = previous
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
     password = "probe-" + secrets.token_urlsafe(24)
     plain = OWNER_URL.replace("postgresql+psycopg://", "postgresql://", 1)
     with psycopg.connect(plain) as conn, conn.cursor() as cur:
@@ -129,20 +144,44 @@ def seed_user(
     email = f"{uuid.uuid4().hex}@example.invalid"
     password = secrets.token_urlsafe(18)
     secret = new_secret()
+    user_id = uuid.uuid4()
+    dek, wrapped = pii.new_user_keys(PII_KEK_BYTES, user_id)  # TD-07
+    sealed_email = pii.seal_email(dek, user_id, email)
     with services.owner.begin() as conn:
-        user_id = conn.execute(
+        conn.execute(
             text(
-                "INSERT INTO users (email, password_hash, platform_role, disabled_at)"
-                " VALUES (:e, :h, :r, CASE WHEN :d THEN now() END) RETURNING id"
+                "INSERT INTO users (id, email_hash, email_ct, email_nonce, password_hash,"
+                " platform_role, disabled_at)"
+                " VALUES (:u, :eh, :ec, :en, :h, :r, CASE WHEN :d THEN now() END)"
             ),
-            {"e": email, "h": FAST_HASHER.hash(password), "r": platform_role, "d": disabled},
-        ).scalar_one()
+            {
+                "u": user_id,
+                "eh": email_hash(HMAC_KEY.encode(), email),
+                "ec": sealed_email.ciphertext,
+                "en": sealed_email.nonce,
+                "h": FAST_HASHER.hash(password),
+                "r": platform_role,
+                "d": disabled,
+            },
+        )
+        conn.execute(
+            text(
+                "INSERT INTO user_data_keys (user_id, wrapped_dek, nonce, kek_version)"
+                " VALUES (:u, :w, :n, :v)"
+            ),
+            {"u": user_id, "w": wrapped.wrapped, "n": wrapped.nonce, "v": wrapped.kek_version},
+        )
         account_ids = []
         for i in range(accounts):
-            account_id = conn.execute(
-                text("INSERT INTO accounts (display_name) VALUES (:n) RETURNING id"),
-                {"n": f"acct-{i}-{uuid.uuid4().hex[:8]}"},
-            ).scalar_one()
+            account_id = uuid.uuid4()
+            name = pii.seal_account_name(dek, account_id, user_id, f"acct-{i}-{account_id.hex[:8]}")
+            conn.execute(
+                text(
+                    "INSERT INTO accounts (id, display_name_ct, display_name_nonce,"
+                    " display_name_key_user) VALUES (:a, :c, :n, :u)"
+                ),
+                {"a": account_id, "c": name.ciphertext, "n": name.nonce, "u": user_id},
+            )
             set_local(conn, "app.account_id", str(account_id))
             conn.execute(
                 text(
@@ -260,15 +299,15 @@ def make_auth(services: Services, logs: LogCapture) -> Iterator[AuthFactory]:
         kek_b64: str = KEK_B64,
         db_url: str | None = None,
         hmac_key: str | None = None,
-        peer: str = "testclient",
+        peer: str | None = None,
         trusted_proxies: str = "",
     ) -> AuthClient:
         settings = make_settings(
             DATABASE_URL=db_url or services.api_url,
             REDIS_URL=services.redis_url,
             TOTP_KEK=kek_b64,
-            # A fresh key per client: its email, IP and rate-limit hashes are its own.
-            AUTH_HMAC_KEY=hmac_key or secrets.token_urlsafe(32),
+            # One HMAC key per run (the blind index); a fresh peer keeps rate-limit buckets apart.
+            AUTH_HMAC_KEY=hmac_key or HMAC_KEY,
             TRUSTED_PROXIES=trusted_proxies,  # TD-03; empty: forwarded headers are ignored
         )
         clock = FakeClock()
@@ -278,7 +317,7 @@ def make_auth(services: Services, logs: LogCapture) -> Iterator[AuthFactory]:
             app,
             base_url="https://testserver",
             backend_options=BACKEND_OPTIONS,
-            client=(peer, 50000),  # TD-03: the socket peer the API sees
+            client=(peer or fresh_peer(), 50000),  # TD-03: the peer the API sees
         )
         client.__enter__()
         clients.append(client)
