@@ -826,6 +826,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none; non-critical (logging only): self-merge when CI is green and the branch is current (owner's instruction, 7 Dec 2026).
 - **Next recommended task:** S2-08 (#42), stacked on S2-07 (#153).
 
+## 2026-12-07 TD-08 (#141): RBAC probes for the capital ledger
+- **Objective:** Prove at the HTTP and database level that a platform admin and another account's user cannot read an account's capital ledger, and require later per-account tables to join the probes in the PR that creates them.
+- **Implementation completed:** The RBAC matrix world seeds a ledger row in every account involved; the account and platform probe routes each try `SELECT ... FROM capital_ledger` inside a savepoint and report what they can read. The matrix asserts **permission denied (SQLSTATE 42501)** in both scopes, with a comment saying what to assert instead if a future migration grants `api_app` SELECT. Database tests: `trading_app` sees only account A's rows with `app.account_id` = A, only B's with B, none with nothing set and none in the platform scope; `api_app` is denied in every scope. S2-14, S4-10, S4-12 and S4-13 each gain the acceptance line "The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141)". No grant, policy or migration changed.
+- **Files changed:** `api/tests/rbac/test_matrix.py`, `db/tests/test_isolation.py`, the S2-14, S4-10, S4-12 and S4-13 ticket files, this register.
+- **Tests executed:** `ruff check .`: all passed; `ruff format`: clean; `mypy`: no issues in 106 files (local, VERIFIED). The database and HTTP tests run in CI (`quality` and `database` jobs): NOT VERIFIED locally, because Docker Desktop on this machine stopped responding (low memory); CI is the evidence, see the PR.
+- **Results:** see the PR's CI.
+- **Security findings:** none; the ledger was already closed to `api_app` (0002), now asserted.
+- **Known limitations:** orders, balances and exchange-key tables do not exist yet; they join the probes in their own PRs (acceptance line added).
+- **Outstanding dependencies:** Claude Web's review recommendation (A34 gate 1; not docs-only), then self-merge.
+- **Next recommended task:** TD-01 (#58).
+
 ## 2026-12-07 TD-06 (#139): audit rows last; `lock_timeout` on the audit chain head
 - **Objective:** Stop one slow transaction from blocking every audit writer through the chain-head lock (S2-06 review).
 - **Implementation completed:** `tradeapi.auth.audit.record` runs `SET LOCAL lock_timeout = '2s'` before the insert; SQLSTATE 55P03 becomes `ApiError` 503 `audit_busy` with `Retry-After: 1` (new optional fixed headers on `ApiError`), logged as `audit_lock_timeout`, and the transaction rolls back. Every audit-writing path now writes its audit rows last: `_totp_failed` checks the lockout and revokes the pending session before auditing; `/login`'s failure path checks the lockout before its audits; `/account` reads the database clock before its audit; `/logout` revokes both tokens, then audits; WebAuthn `register/verify` re-reads the new key before its audit. The other paths (login success, TOTP success, context switch, step-up, revocation, owner bootstrap) already ended with the audit. CODING_STANDARDS rule added; DATABASE_ARCHITECTURE note.
