@@ -68,7 +68,20 @@ describe("createClient", () => {
     ["a 200 that is not an object", json(200, 42), 200, "invalid_response"],
   ])("treats %s as a failure", async (_name, response, status, code) => {
     const { fetcher } = fake(response);
-    expect(await createClient(fetcher).probeSession()).toEqual({ ok: false, status, code });
+    expect(await createClient(fetcher).session()).toEqual({ ok: false, status, code });
+  });
+
+  it("reads the current session with a GET to /api/v1/auth/session, no CSRF needed (TD-10)", async () => {
+    const body = { context: "viewer", active_account_id: null, accounts: [], expires_at: "e", as_of: "a" };
+    const { fetcher, seen } = fake(json(200, body));
+    expect(await createClient(fetcher).session()).toEqual({ ok: true, data: body });
+    expect(seen.map((s) => [s.url, s.init.method, s.init.credentials, s.init.cache])).toEqual([
+      ["/api/v1/auth/session", "GET", "same-origin", "no-store"],
+    ]);
+  });
+
+  it("never asks /api/v1/halt to learn whether the session is valid (TD-10)", () => {
+    expect(Object.keys(createClient(fake().fetcher))).not.toContain("probeSession");
   });
 
   it("stops before the POST when no CSRF token can be fetched", async () => {

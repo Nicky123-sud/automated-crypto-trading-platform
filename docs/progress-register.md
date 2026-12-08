@@ -959,3 +959,14 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no code change.
 - **Outstanding dependencies:** the owner's "merge N" (A47).
 - **Next recommended task:** TD-10 (#161).
+
+## 2026-12-08 TD-10 (#161): current-session endpoint for the dashboard
+- **Objective:** One server-side answer to "who am I, in which context, with which accounts", so the shell stops reading `sessionStorage` and stops probing `/api/v1/halt`.
+- **Implementation completed:** `GET /api/v1/auth/session` (`session` declaration; pending refused) returns `context`, `active_account_id`, `accounts` (own memberships in active accounts, user-scoped RLS), `expires_at`, `as_of`, with `Cache-Control: no-store`; an active account the caller is no longer a member of is `null`. Mounted on `session_router` (same prefix, without the per-IP login limiter: a signed-in read like `/halt`, so page loads do not spend the login budget). `rbac.deps._authorize` maps a database failure to 503 `service_unavailable` (was 500) for every signed-in route. Web: `client.session()` replaces `probeSession`; `viewForSession` decides the shell view (200 shown as returned, 401 to `/login`, anything else "unavailable", never last-known accounts); `features/session/store.ts` deleted; login and logout no longer touch storage.
+- **Files changed:** `api/src/tradeapi/{app.py,auth/routes.py,rbac/deps.py}`, `api/openapi.json`, `api/tests/auth/test_current_session.py`, `api/tests/test_current_session_unit.py`, `api/tests/rbac/test_startup_check.py`; `web/src/api/{client.ts,client.test.ts,schema.ts}`, `web/src/features/{auth/LoginForm.tsx,auth/LogoutRunner.tsx,shell/*}`, `web/src/no-browser-storage.test.ts`; `docs/architecture/SYSTEM_ARCHITECTURE.md`, `docs/roadmap/{BACKLOG.md,TRACEABILITY_MATRIX.md}`, this register.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (150 files): clean; `pytest api/tests` without services: 434 passed, 9 skipped (the database tests, including the 16 in `test_current_session.py`, run in CI); web `lint`, `typecheck`: clean; `vitest`: 79 passed; `next build`: OK. Security: bandit 0 issues; gitleaks (staged diff) no leaks; pip-audit and `pnpm audit --prod` no known vulnerabilities; governance check 0 problems. Semgrep: CI only (uvx fails on this OneDrive profile).
+- **Results:** CI run 48011460318 (`bc243b2`): all 11 checks green; `test_current_session.py` 16 passed; `tradeapi` coverage 97.38% (gate 90%), `auth/routes.py` 96%, `rbac/deps.py` 99%.
+- **Security findings:** none new. Two decisions for review: the route is not under the login limiter; database failures during authorisation are now 503.
+- **Known limitations:** NOT VERIFIED locally against TimescaleDB and Redis (CI). No browser check of the shell (Playwright arrives with S2-11).
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth code path).
+- **Next recommended task:** TD-03 (#127).
