@@ -232,6 +232,13 @@ def reset_owner(
         text("UPDATE sessions SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL"),
         {"u": user_id},
     ).rowcount
+    # TD-03: device cookies are revoked with the sessions (the owner connection; RLS on user id).
+    conn.execute(
+        text(
+            "UPDATE login_devices SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL"
+        ),
+        {"u": user_id},
+    )
     conn.execute(
         text("DELETE FROM login_attempts WHERE email_hash = :h"),
         {"h": email_hash(settings.auth_hmac_key_bytes, email)},

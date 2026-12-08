@@ -980,3 +980,20 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** NOT VERIFIED locally against TimescaleDB and Redis (CI). No browser check of the shell (Playwright arrives with S2-11).
 - **Outstanding dependencies:** the owner's "merge N" (critical: auth code path).
 - **Next recommended task:** TD-03 (#127).
+
+## 2026-12-08 TD-03 (#127) rework: no unauthenticated account lockout (owner decision, 09:37 UTC)
+- **Objective:** Nobody who merely knows an email can lock that person out. **This changes S2-03's merged lockout rule** as well as TD-03's per-email limit.
+- **Implementation completed:** Removed the hard per-email limit (`ratelimit.py`) and the email-wide lockout (`auth/lockout.py` deleted). New `auth/throttle.py`, computed from `login_attempts`:
+  - **pair** (email, address): 5 failures in 15 min start `60 s x 2^(n-5)`, capped at 1 h;
+  - **address** across emails: 20 failures in 15 min, same progression, capped at 1 h;
+  - **email** across addresses: 10 failures in 15 min start `2 s x 2^(n-10)`, capped at 60 s, for clients without a valid device cookie only.
+  - A failed TOTP code is a pair failure. Throttled attempts get 429 `throttled` with `Retry-After` before Argon2 and are not recorded. Each one writes an `auth.login.throttled` audit row and a `login_throttled` log line with HMACs only.
+  - New `auth/devices.py`: a `__Host-device` cookie (30 days) set after password and TOTP, stored as an HMAC; it makes the holder's pair (email, device), so other people's failures never delay them.
+  - Migration **0007** (`0007_login_devices.py`): `login_devices` (forced RLS; `api_app` INSERT only), `login_attempts.device_hash`, `auth_device_valid()`. The owner reset revokes devices with sessions. The per-address limit (20 per minute) is unchanged.
+- **Files changed:** `api/src/tradeapi/auth/{throttle.py,devices.py,routes.py,ratelimit.py,crypto.py,audit.py}`, `auth/lockout.py` (deleted), `owner/routes.py`, `bootstrap_owner.py`; `db/migrations/versions/0007_login_devices.py`; tests `api/tests/auth/{test_throttle_rules.py,test_no_lockout.py}` (new), `test_lockout_rules.py` (deleted), `test_flow.py`, `test_client_rate_limits.py`, `test_bootstrap_db.py`, `test_audit_lock_timeout.py`, `db/tests/test_login_devices.py` (new), `db/tests/test_migrations.py`; `docs/security/{SECURITY_CONTROLS.md,THREAT_MODEL.md}`, `docs/operations/RUNBOOK.md`, the TD-03 ticket, this register. `main` merged in (TD-10).
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format --check`, `mypy` clean; against throwaway TimescaleDB and Redis: the throttle, device, flow, bootstrap and client-limit tests (`test_login_devices.py`, `test_throttle_rules.py`, `test_no_lockout.py`, `test_flow.py`, `test_bootstrap_db.py`, `test_client_rate_limits.py`) **89 passed**. The full local suite was stopped by the machine (low memory) and not rerun; CI runs the full `db/tests` and `api/tests` on the PR.
+- **Results:** CI: see PR #169.
+- **Security findings:** none open. Residual: a victim without a device cookie can be made to wait at most 60 s per attempt by distributed failures.
+- **Known limitations:** migration revision 0007 collides with S2-13a's 0007 (#171, stacked on this branch); #171 is renumbered to 0008 when it takes this rework. Disabling a user (S2-13a) must also revoke device cookies; added there.
+- **Outstanding dependencies:** the owner's re-review and "merge N" (critical: auth).
+- **Next recommended task:** #171 (S2-13a) rework.

@@ -77,7 +77,7 @@ The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. 
 
 **After an Alembic downgrade below 0002** (which drops `api_app`), repeat step 3 after upgrading again so that `api_login` rejoins `api_app`.
 
-### 6.2 Platform owner: bootstrap, reset and lockout recovery (Current, S2-03)
+### 6.2 Platform owner: bootstrap and reset (Current, S2-03, TD-03)
 
 **Create the owner (once).** It needs the migrations at head and the same `TOTP_KEK` and `AUTH_HMAC_KEY` the API uses:
 
@@ -92,15 +92,15 @@ uv run python -m tradeapi.bootstrap_owner --email you@example.com
 - It prints the `otpauth://` URI once. Add it to an authenticator app straight away; it is not shown again and is never logged.
 - Exit codes: 2 bad settings, bad input or an unreachable database (names only, never values); 3 not migrated; 4 an owner already exists.
 
-**Reset or lockout recovery.** If the owner is locked out (5 failures in 15 minutes locks for up to 4 hours), has lost the authenticator or suspects the password:
+**Reset.** There is no account lockout since TD-03 (8 Dec 2026): failed attempts only add a delay (`Retry-After`, at most 1 hour for one address, at most 60 seconds from failures elsewhere, none for a browser with the device cookie). Wait it out, or sign in from the browser you normally use. If the owner has lost the authenticator or suspects the password:
 
 ```sh
 uv run python -m tradeapi.bootstrap_owner --email you@example.com --reset
 ```
 
-It replaces the password and the TOTP secret, revokes every session of the owner and clears their failed-login history. Add the new URI to the authenticator and delete the old entry.
+It replaces the password and the TOTP secret, revokes every session and device cookie of the owner and clears their failed-login history. Add the new URI to the authenticator and delete the old entry.
 
-**Rotating the auth secrets.** Changing `AUTH_HMAC_KEY` discards the lockout history and rate-limit counters (harmless). Changing `TOTP_KEK` makes every stored TOTP secret unreadable: run `--reset` straight afterwards. Both live only in `infra/compose/.env` (gitignored) for now, and in Secrets Manager later (S6-02).
+**Rotating the auth secrets.** Changing `AUTH_HMAC_KEY` discards the throttle history, the rate-limit counters and every device cookie (harmless: users wait out nothing and get a new device cookie at their next full login). Changing `TOTP_KEK` makes every stored TOTP secret unreadable: run `--reset` straight afterwards. Both live only in `infra/compose/.env` (gitignored) for now, and in Secrets Manager later (S6-02).
 
 **Planned:**
 - The production key ceremony (S8-02), for an owner-only key: create the new key, run the key checker, store it in Secrets Manager, revoke the old key.

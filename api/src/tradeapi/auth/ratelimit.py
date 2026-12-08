@@ -3,8 +3,10 @@
 - Per client: 20 requests per minute per HMAC of the client address on every ``/api/v1/auth``
   route. The address is the socket peer, or with ``TRUSTED_PROXIES`` set, the client a trusted
   proxy reports (``tradeapi.client_ip``).
-- Per email (TD-03): 10 ``POST /auth/login`` requests per 15 minutes per email HMAC, counting
-  every attempt (not only failures), so guesses spread over many addresses still stop.
+
+TD-03 (owner decision, 8 Dec 2026): there is no hard per-email limit. A request cap keyed on the
+email let anyone lock a known person out; failures are throttled per (email, address) pair, per
+address and, with a short cap, per email instead (``tradeapi.auth.throttle``).
 
 Redis never holds a raw IP or email. If Redis cannot be reached, the caller fails closed (503).
 """
@@ -17,9 +19,6 @@ from collections.abc import Callable
 from redis.asyncio import Redis
 
 __all__ = [
-    "EMAIL_KEY_PREFIX",
-    "EMAIL_LIMIT",
-    "EMAIL_WINDOW_SECONDS",
     "LIMIT",
     "WINDOW_SECONDS",
     "RateLimiter",
@@ -28,9 +27,6 @@ __all__ = [
 LIMIT = 20
 WINDOW_SECONDS = 60
 KEY_PREFIX = "tradeapi:rl:auth:"
-EMAIL_LIMIT = 10
-EMAIL_WINDOW_SECONDS = 15 * 60
-EMAIL_KEY_PREFIX = "tradeapi:rl:login-email:"
 
 
 class RateLimiter:

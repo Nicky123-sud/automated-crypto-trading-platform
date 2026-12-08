@@ -22,16 +22,26 @@ Refined by Claude Web on 8 Dec 2026 against `main` at `8852eaf` plus PR #160 (`6
 |---|---|
 | Branch | `fix/127-trusted-proxy-rate-limit` |
 | Owner approvals | Before starting: none. Before merging: **critical** (authentication, A34): the owner's "merge N" |
-| Migration | None |
+| Migration | `0007_login_devices.py` (owner decision of 8 Dec 2026: device cookies and `login_attempts.device_hash`) |
 | New dependencies | None (uvicorn's `--forwarded-allow-ips` or a small middleware in `tradeapi`) |
 | Files (hypotheses, checked against PR #160) | `api/src/tradeapi/auth/routes.py` (`AuthService.ip_hash`), `api/src/tradeapi/auth/ratelimit.py`, `api/src/tradeapi/settings.py` (`TRUSTED_PROXIES`), new `api/src/tradeapi/client_ip.py`, `api/Dockerfile` (CMD), `infra/compose/compose.yaml` (`api` and `web` services), `api/tests/auth/`, `docs/security/SECURITY_CONTROLS.md`, `docs/security/THREAT_MODEL.md`, `docs/development/DEVELOPMENT_SETUP.md`, `docs/operations/RUNBOOK.md` if present |
 | Facts from the code | PR #160 rewrites `/api/:path*` from the Next.js server to `http://api:8000` (`web/next.config.ts`). Every browser request therefore reaches the API with the `web` container as its socket peer, so today all dashboard users share one 20-per-minute auth bucket. The API container runs `uvicorn --host 0.0.0.0` with uvicorn's default forwarded-header trust (127.0.0.1 only) |
 
 ### Decisions (refinement)
 1. **The web hop is a trusted proxy.** Compose gives the internal network a fixed subnet, and `TRUSTED_PROXIES` in compose names only that subnet. Outside compose it stays empty (today's behaviour).
-2. **Per-email limit value:** 10 `POST /auth/login` requests per 15 minutes per email HMAC, counted on every attempt, fail closed (503) when Redis is down.
+2. ~~**Per-email limit value:** 10 `POST /auth/login` requests per 15 minutes per email HMAC, counted on every attempt.~~ **Superseded by the owner on 8 Dec 2026, 09:37 UTC (see below):** the hard per-email limit and the S2-03 email lockout let anyone lock a known person out; both are removed.
 3. **What Next.js forwards must be verified, not assumed.** A test against the built `web` image (or the `stack` job) records the headers the rewrite sends (`X-Forwarded-For` appended, not replaced). If the header is not forwarded, the ticket adds it in the proxy and says so in the PR.
 4. Client IP resolution as in requirement 2: the right-most `X-Forwarded-For` address that is not a trusted proxy. A browser-supplied `X-Forwarded-For` passes through Next.js, so only the right-most untrusted entry counts.
+
+### Owner decision, 8 Dec 2026, 09:37 UTC: no unauthenticated account lockout (binding)
+Changes S2-03's merged lockout rule as well as this ticket's per-email limit.
+- Remove the hard per-email limit and the account-wide lockout that failed attempts alone can trigger.
+- Throttle per (email HMAC, client-address HMAC) pair: after 5 failures in 15 min, progressive delay (`Retry-After`, doubling, capped at 1 h) for that pair only.
+- Keep the per-address limit (20 per minute) and add a per-address failure budget across emails (20 failures in 15 min, same progression).
+- Distributed guessing on one email: a per-email failure count adds a short progressive delay (capped at 60 s) only for clients without a valid device cookie.
+- Device cookie: set after a full login (password and TOTP), `__Host-`, HttpOnly, Secure, SameSite=Strict, opaque random value stored only as an HMAC with the user id and a 30-day expiry, revoked with the user's sessions.
+- TOTP stays required; a failed code is a pair failure. Responses identical for unknown and known emails. `auth.login.throttled` audit event and a log line with hashes only.
+- Implemented in `api/src/tradeapi/auth/throttle.py`, `devices.py`, migration 0007; tests `test_throttle_rules.py`, `test_no_lockout.py`, `db/tests/test_login_devices.py`.
 
 ### Failure modes
 | Failure | Behaviour |
