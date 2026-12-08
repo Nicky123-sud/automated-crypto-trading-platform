@@ -47,7 +47,8 @@ export function stampClientAddress(headers, remoteAddress) {
  * Patch `server.prototype.emit` so every "request" and "upgrade" is stamped first. Idempotent.
  *
  * TD-11: an "upgrade" then goes to `onUpgrade` (the price-socket proxy, `ws-proxy.mjs`) and never
- * to Next.js, which would answer it with 404. The proxy refuses every path but the price socket.
+ * to Next.js, which would forward any `/api/*` upgrade with the browser's headers. The proxy
+ * refuses every path but the price socket.
  *
  * @param {typeof http.Server} [server]
  * @param {{ onUpgrade?: typeof proxyUpgrade }} [options]

@@ -35,14 +35,14 @@ afterEach(async () => {
   );
 });
 
-async function listen(server: Server): Promise<number> {
+async function listen(server: Server, port = 0): Promise<number> {
   open.push(server);
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
   return (server.address() as AddressInfo).port;
 }
 
 /** A fake API: "upgrade" answers 101 and echoes bytes back prefixed with "echo:", unless told otherwise. */
-async function fakeUpstream(mode: "echo" | "refuse" | "stall" = "echo"): Promise<Upstream> {
+async function fakeUpstream(mode: "echo" | "refuse" | "stall" = "echo", atPort = 0): Promise<Upstream> {
   const seen: IncomingHttpHeaders[] = [];
   const upstreamSockets: Socket[] = [];
   const server = new Server((req, res) => {
@@ -70,7 +70,7 @@ async function fakeUpstream(mode: "echo" | "refuse" | "stall" = "echo"): Promise
     }
     socket.on("data", (chunk: Buffer) => socket.write(Buffer.concat([Buffer.from("echo:"), chunk])));
   });
-  const port = await listen(server);
+  const port = await listen(server, atPort);
   return { server, origin: new URL(`http://127.0.0.1:${port}`), seen, sockets: upstreamSockets };
 }
 
@@ -275,6 +275,47 @@ describe("price socket proxy (TD-11)", () => {
     await c.waitFor("101 Switching Protocols");
     up.sockets[0]!.destroy();
     await c.closed;
+  });
+
+  it("recovers when the API restarts: refused while it is down, piped again once it is back", async () => {
+    const first = await fakeUpstream();
+    const port = await webServer(first.origin);
+    const before = client(port, upgradeRequest(WS_PATH));
+    await before.waitFor("101 Switching Protocols");
+    const dropped = before.closed;
+    await new Promise<void>((done) => {
+      first.server.closeAllConnections();
+      first.server.close(() => done());
+      first.sockets.forEach((s) => s.destroy());
+    });
+    open.splice(open.indexOf(first.server), 1);
+    await dropped; // the browser sees its socket close and falls back to polling (S2-10)
+    const during = client(port, upgradeRequest(WS_PATH));
+    await during.closed;
+    expect(during.received()).toMatch(/^HTTP\/1\.1 502 /);
+    const second = await fakeUpstream("echo", Number(first.origin.port));
+    const after = client(port, upgradeRequest(WS_PATH));
+    await after.waitFor("101 Switching Protocols");
+    after.socket.write("again");
+    await after.waitFor("echo:again");
+    expect(second.seen).toHaveLength(1);
+    after.socket.destroy();
+  });
+
+  it("survives many reconnects without leaking sockets", async () => {
+    const up = await fakeUpstream();
+    const port = await webServer(up.origin);
+    for (let i = 0; i < 40; i += 1) {
+      const c = client(port, upgradeRequest(WS_PATH));
+      await c.waitFor("101 Switching Protocols");
+      const upstreamGone = hungUp(up.sockets[i]!);
+      c.socket.destroy();
+      await upstreamGone;
+    }
+    expect(up.seen).toHaveLength(40);
+    // Every upstream socket was released when its browser socket went away.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(up.sockets.filter((s) => !s.destroyed && !s.readableEnded)).toEqual([]);
   });
 
   it("does not hand the upgrade to Next.js", async () => {

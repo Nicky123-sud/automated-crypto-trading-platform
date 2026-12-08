@@ -1,10 +1,14 @@
 /**
  * TD-11: the live-price WebSocket through the dashboard's web server (option A, no new package).
  *
- * Next.js rewrites ordinary `/api/*` requests to the API but answers a WebSocket upgrade with 404,
- * so the Overview fell back to polling. The preload (`forwarded-for.mjs`) hands every "upgrade"
- * to `proxyUpgrade` instead of Next.js. Exactly one path is proxied, `GET /api/v1/ws/prices`
- * with no query; every other upgrade gets 404 and its socket is destroyed.
+ * Next.js 16 does forward WebSocket upgrades through its `/api/*` rewrite, for every path and with
+ * the browser's own headers (verified in PR #178). The 404 seen with S2-10 came from the API image,
+ * which had no WebSocket library (fixed in the same PR). This proxy narrows what the web server
+ * forwards: the preload (`forwarded-for.mjs`) hands every "upgrade" to `proxyUpgrade` instead of
+ * Next.js. Exactly one path is proxied, `GET /api/v1/ws/prices` with no query; every other upgrade
+ * gets 404 from this proxy and its socket is destroyed.
+ *
+ * Prices on this path are display-only: no order, risk or sizing code reads them.
  *
  * The API stays the only authority: the session cookie, the Origin allow-list (the socket's CSRF
  * protection) and the per-session socket limit are checked there (S2-07). This proxy adds no

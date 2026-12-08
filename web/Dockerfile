@@ -31,7 +31,8 @@ COPY --from=build --chown=node:node /src/web/.next/standalone ./
 COPY --from=build --chown=node:node /src/web/.next/static ./web/.next/static
 # TD-03: overwrite X-Forwarded-For with this server's TCP peer before Next.js proxies /api/* (Next.js
 # itself forwards the browser's value unchanged). Loaded with --import below. TD-11: the same preload
-# proxies the price WebSocket (/api/v1/ws/prices only) to API_ORIGIN; Next.js answers it with 404.
+# proxies the price WebSocket (/api/v1/ws/prices only) to API_ORIGIN, instead of Next.js forwarding
+# every /api/* upgrade with the browser's headers.
 COPY --from=build --chown=node:node /src/web/forwarded-for.mjs /src/web/forwarded-for-preload.mjs /src/web/ws-proxy.mjs ./web/
 USER node
 EXPOSE 3000
