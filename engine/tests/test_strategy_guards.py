@@ -11,6 +11,7 @@ from typing import Any, ClassVar
 import pytest
 
 from engine.strategy.guards import (
+    FORBIDDEN_ATTRIBUTES,
     FORBIDDEN_FLAGS,
     FORBIDDEN_OVERRIDES,
     StrategyContractError,
@@ -109,3 +110,92 @@ def test_the_message_names_the_class_and_the_item() -> None:
         make("SneakyStrategy", {"confirm_trade_entry": lambda *a, **k: True})
     assert "SneakyStrategy" in str(raised.value)
     assert "confirm_trade_entry" in str(raised.value)
+
+
+# TD-04: the exit path ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["confirm_trade_exit", "custom_exit_price"])
+def test_exit_callbacks_cannot_be_overridden(name: str) -> None:
+    assert name in FORBIDDEN_OVERRIDES
+    with pytest.raises(StrategyContractError, match=name):
+        make("Bad", {name: lambda *args, **kwargs: False})
+
+
+@pytest.mark.parametrize("name", FORBIDDEN_ATTRIBUTES)
+@pytest.mark.parametrize("value", [{}, {"exit": "market"}, None, "same"])
+def test_order_settings_cannot_be_defined_whatever_the_value(name: str, value: object) -> None:
+    with pytest.raises(StrategyContractError, match=name):
+        make("Bad", {name: value})
+
+
+@pytest.mark.parametrize("name", FORBIDDEN_ATTRIBUTES)
+def test_order_settings_in_a_mixin_are_caught(name: str) -> None:
+    mixin = type("Mixin", (), {name: {"stoploss_on_exchange": False}})
+    with pytest.raises(StrategyContractError, match=name):
+        type("Child", (mixin, StandInBase), {})
+
+
+# TD-04 review (8 Dec 2026): a mixin listed after the base -----------------------------------------
+
+
+class StandInFreqtradeParent:
+    """Plays IStrategy: a parent of the base that does not define ``unfilledtimeout``."""
+
+    def confirm_trade_exit(self, *args: object, **kwargs: object) -> bool:
+        return True
+
+
+class StandInBaseWithParent(StandInFreqtradeParent):
+    can_short: ClassVar[bool] = False
+    position_adjustment_enable: ClassVar[bool] = False
+    use_custom_stoploss: ClassVar[bool] = True
+    use_exit_signal: ClassVar[bool] = True
+    exit_profit_only: ClassVar[bool] = False
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        check_strategy_class(cls, StandInBaseWithParent)
+
+
+class TimeoutMixin:
+    unfilledtimeout: ClassVar[dict[str, int | str]] = {"entry": 1, "exit": 1, "unit": "minutes"}
+
+
+def test_unfilledtimeout_from_a_mixin_after_the_base_is_refused() -> None:
+    # The mixin is after the base in the MRO, yet the base never defines unfilledtimeout, so
+    # without the check Freqtrade would read the mixin's value.
+    with pytest.raises(StrategyContractError, match="unfilledtimeout"):
+
+        class Sneaky(StandInBaseWithParent, TimeoutMixin):
+            timeframe = "5m"
+
+    # The same layout, without the guard, really does put the mixin after the base.
+    plain = type("Plain", (StandInFreqtradeParent,), {})
+    layout = type("Layout", (plain, TimeoutMixin), {})
+    assert layout.__mro__.index(TimeoutMixin) > layout.__mro__.index(plain)
+    assert layout.unfilledtimeout == TimeoutMixin.unfilledtimeout  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize("name", [*FORBIDDEN_OVERRIDES, *FORBIDDEN_ATTRIBUTES])
+def test_any_forbidden_name_in_a_mixin_after_the_base_is_refused(name: str) -> None:
+    mixin = type("Mixin", (), {name: {"exit": 1}})
+    with pytest.raises(StrategyContractError, match=name):
+        type("Child", (StandInBase, mixin), {})
+
+
+def test_a_mixin_that_subclasses_the_base_parent_cannot_shadow_its_callbacks() -> None:
+    # class Mixin(IStrategy) after the base lands *before* IStrategy in the MRO.
+    mixin = type("VetoMixin", (StandInFreqtradeParent,), {"confirm_trade_exit": lambda *a: False})
+    with pytest.raises(StrategyContractError, match="confirm_trade_exit"):
+        type("Child", (StandInBaseWithParent, mixin), {})
+
+
+def test_a_harmless_mixin_after_the_base_is_accepted() -> None:
+    mixin = type("Helpers", (), {"band": staticmethod(lambda x: x)})
+    child = type("Child", (StandInBaseWithParent, mixin), {"timeframe": "5m"})
+    assert child.band(3) == 3  # type: ignore[attr-defined]
+
+
+def test_the_order_settings_cover_the_ticket() -> None:
+    assert set(FORBIDDEN_ATTRIBUTES) == {"order_types", "order_time_in_force", "unfilledtimeout"}
