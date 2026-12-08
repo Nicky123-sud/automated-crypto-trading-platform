@@ -64,6 +64,13 @@ jobs:
         run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py backtest/src
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
+      - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
+        # Separate from the tradecore gate above, so neither package dilutes the other. The source
+        # path (not the bare name, which coverage reads as the backtest/ directory) keeps the test
+        # files out of the measurement.
+        run: >-
+          uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch
+          --cov-fail-under=95 --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
         env:
           DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
@@ -256,7 +263,9 @@ jobs:
         run: |
           # S3-02: backtest/src is mounted read-only into this test container only, so the
           # export test can check backtest.intents against the pinned image's real export.
-          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T             -v "$PWD/backtest/src:/opt/backtest_src:ro" --entrypoint sh freqtrade -c '
+          docker compose -f infra/compose/compose.yaml run --rm --no-deps -T \
+            -v "$PWD/backtest/src:/opt/backtest_src:ro" \
+            --entrypoint sh freqtrade -c '
             set -eu
             python -m pip install --quiet --disable-pip-version-check --no-cache-dir --no-deps \
               --require-hashes --only-binary=:all: --target /tmp/cov \
@@ -304,10 +313,42 @@ jobs:
       - name: Checkov (pinned, isolated)
         run: uvx --python 3.12 checkov@3.4.14 -d infra/terraform --framework terraform --compact --skip-download
 
+
+  # S2-09: the dashboard. Runs in a digest-pinned Node 22 image (no extra action needed); the
+  # lock file is frozen, so nothing unpinned is installed.
+  web:
+    name: web (lint, types, tests, schema, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: node:22.23.5-trixie@sha256:7c1d7ed634ec5ae8e3f90c04dce4711ea396b275cbb47f6ed235354dc0d84062
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install (frozen lock file)
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: ESLint (no warnings; includes the no-float rule)
+        run: pnpm --filter web lint
+      - name: Type-check (strict)
+        run: pnpm --filter web typecheck
+      - name: Vitest
+        run: pnpm --filter web test
+      - name: Generated API types match api/openapi.json
+        run: |
+          pnpm --filter web exec openapi-typescript ../api/openapi.json --output "$RUNNER_TEMP/schema.ts"
+          cmp web/src/api/schema.ts "$RUNNER_TEMP/schema.ts" || { echo "web/src/api/schema.ts is stale: run pnpm --filter web gen:api"; exit 1; }
+      - name: Production build
+        run: pnpm --filter web build
+
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, database, stack, terraform]
+    needs: [quality, security, database, stack, terraform, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

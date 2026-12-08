@@ -16,3 +16,4 @@
 **/*.tfstate*
 .coverage
 htmlcov/
+**/.next/
