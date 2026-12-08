@@ -1287,6 +1287,7 @@ dependencies = [
     { name = "redis" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "structlog" },
+    { name = "tradecore" },
     { name = "uvicorn" },
     { name = "webauthn" },
 ]
@@ -1304,6 +1305,7 @@ requires-dist = [
     { name = "redis", specifier = ">=8.2.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
     { name = "structlog", specifier = ">=26.1.0" },
+    { name = "tradecore", editable = "libs/tradecore" },
     { name = "uvicorn", specifier = ">=0.55.0" },
     { name = "webauthn", specifier = "==3.0.1" },
 ]
@@ -1321,6 +1323,7 @@ dependencies = [
     { name = "alembic" },
     { name = "backtest" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "redis" },
     { name = "sqlalchemy" },
     { name = "tradeapi" },
     { name = "tradecore" },
@@ -1345,6 +1348,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20.1" },
     { name = "backtest", editable = "backtest" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
+    { name = "redis", specifier = ">=8.2.0" },
     { name = "sqlalchemy", specifier = ">=2.1.9" },
     { name = "tradeapi", editable = "api" },
     { name = "tradecore", editable = "libs/tradecore" },

@@ -128,6 +128,11 @@ def test_model_fields_cover_documented_variables() -> None:
         "webauthn_rp_id",  # S2-05
         "webauthn_rp_name",
         "webauthn_origins",
+        "web_origins",  # S2-07
+        "freqtrade_dryrun_account_id",  # S2-08
+        "freqtrade_api_url",
+        "freqtrade_api_username",
+        "freqtrade_api_password",
     }
 
 

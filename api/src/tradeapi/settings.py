@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -43,6 +44,18 @@ def _check_rp_id(value: str | None, env: str) -> str | None:
     if env == "production" and value in LOCAL_HOSTS:
         raise ValueError("must not be localhost in production")
     return value
+
+
+def _check_web_origin(origin: str, env: str) -> str:
+    """scheme://host[:port], https only (http only for localhost outside production)."""
+    parts = urlsplit(origin)
+    host = parts.hostname or ""
+    if parts.path or parts.query or parts.fragment or parts.username or not host:
+        raise ValueError("each origin must be scheme://host[:port] only")
+    local_http = parts.scheme == "http" and host in LOCAL_HOSTS and env != "production"
+    if parts.scheme != "https" and not local_http:
+        raise ValueError("origins must use https (http only for localhost outside production)")
+    return origin
 
 
 def _check_origins(origins: tuple[str, ...], rp_id: str | None, env: str) -> tuple[str, ...]:
@@ -139,6 +152,21 @@ class Settings(BaseSettings):
     webauthn_origins: Annotated[tuple[str, ...], NoDecode] = Field(
         default=(), validate_default=True, validation_alias="WEBAUTHN_ORIGINS"
     )
+    # Browser origins allowed to open the API's WebSockets (S2-07). Unset: every WebSocket is
+    # refused (4403), because the Origin check is the WebSocket's CSRF protection.
+    web_origins: Annotated[tuple[str, ...], NoDecode] = Field(
+        default=(), validation_alias="WEB_ORIGINS"
+    )
+    # The one local dry-run Freqtrade bot (S2-08): bound to at most one account. Every other
+    # account's portfolio and metrics are "unavailable", never zero. Unset: all unavailable.
+    freqtrade_dryrun_account_id: UUID | None = Field(
+        default=None, validation_alias="FREQTRADE_DRYRUN_ACCOUNT_ID"
+    )
+    freqtrade_api_url: str | None = Field(default=None, validation_alias="FREQTRADE_API_URL")
+    freqtrade_api_username: str = Field(default="", validation_alias="FREQTRADE_API_USERNAME")
+    freqtrade_api_password: SecretStr = Field(
+        default=SecretStr(""), validation_alias="FREQTRADE_API_PASSWORD"
+    )
 
     @field_validator("database_url")
     @classmethod
@@ -162,7 +190,7 @@ class Settings(BaseSettings):
     def _rp_id(cls, value: str | None, info: ValidationInfo) -> str | None:
         return _check_rp_id(value, str(info.data.get("env", "production")))
 
-    @field_validator("webauthn_origins", mode="before")
+    @field_validator("webauthn_origins", "web_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):  # comma-separated in the environment
@@ -176,6 +204,22 @@ class Settings(BaseSettings):
         if "webauthn_rp_id" not in info.data:  # the RP ID itself failed validation
             return value
         return _check_origins(value, info.data["webauthn_rp_id"], env)
+
+    @field_validator("freqtrade_api_url")
+    @classmethod
+    def _freqtrade_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        parts = urlsplit(value)
+        if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username:
+            raise ValueError("must be http(s)://host[:port] without credentials")
+        return value.rstrip("/")
+
+    @field_validator("web_origins")
+    @classmethod
+    def _web_origins(cls, value: tuple[str, ...], info: ValidationInfo) -> tuple[str, ...]:
+        env = str(info.data.get("env", "production"))
+        return tuple(_check_web_origin(origin, env) for origin in value)
 
     @property
     def webauthn(self) -> WebAuthnConfig | None:
