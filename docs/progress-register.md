@@ -840,6 +840,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the 24-hour local run (connect and reconnect counts) is owner-machine evidence and not yet done; staleness does not yet pause trading (S4-06).
 - **Outstanding dependencies:** the owner's "merge N" (critical: exchange integration, RBAC change, CI no-float paths).
 - **Next recommended task:** S3-02 (#48).
+- **Review fixes (8 Dec 2026, Claude Web):** the PR says `Refs #41`, not `Closes #41` (VERIFIED: GitHub lists no closing issue for #153); #41 stays open until the 24-hour local run is done. `main` merged in; the RBAC matrix conflict kept both sides (this PR's WebSocket probes and TD-08's ledger probes). Local: `ruff`, `mypy` (129 files) clean; `pytest api/tests` without services: 374 passed, 7 skipped (the matrix runs in CI).
 
 ## 2026-12-07 TD-08 (#141): RBAC probes for the capital ledger
 - **Objective:** Prove at the HTTP and database level that a platform admin and another account's user cannot read an account's capital ledger, and require later per-account tables to join the probes in the PR that creates them.
