@@ -982,3 +982,22 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** (1) NOT VERIFIED: screenshots at 375 x 812 and 1440 x 900 and the "visible without scrolling" criterion at phone width. Docker is not running here and a signed-in page needs the owner's TOTP; evidence owed from the owner's machine (or S2-11's Playwright). (2) The owner's own-phone check (definition of done). (3) A local vitest run once hit EBUSY on a OneDrive-locked ESLint plugin file under parallel load; the rerun passed 150/150.
 - **Outstanding dependencies:** TD-10 (PR #168) merged first (this branch is stacked on it); the owner's decision on the CSP hash; the owner's "merge N" (critical: new dependency).
 - **Next recommended task:** S2-13a (#110).
+
+## 2026-12-08 S2-10 (#44) evidence: screenshots and browser CSP check (owner approved the CSP hash)
+- **Objective:** The screenshots owed by PR #170 and a browser check of the CSP. The owner approved the single SHA-256 for the chart's attribution style on 8 Dec 2026; no `unsafe-inline`, `unsafe-eval` or `unsafe-hashes`.
+- **Done:** `main` merged into the branch (TD-10 is on `main`, so the stack is gone; the PR diff is now S2-10 only).
+  - Throwaway local stack: a separate compose project `s210shot`, a scratchpad env file with fresh random `TOTP_KEK`, `AUTH_HMAC_KEY` and database passwords (never committed), and ports 55433, 18000 and 13000. Migrated; `api_login` provisioned; a throwaway test user bootstrapped.
+  - Real public BTC/USDT 1d candles (Jan to Oct 2026, 304 rows, checksum-verified) loaded with the existing downloader (`engine.downloader`). No sample data.
+  - Headless Edge signed in with password and TOTP and captured the Overview at 375 x 812 (plus full page) and 1440 x 900.
+  - Afterwards the stack was removed with its volume (`down -v`, which deletes the user), and the env file, credentials file and browser profiles were deleted.
+- **Results (VERIFIED from the capture report):**
+  - Every card shows its source label. With no prices, portfolio or metrics, no number appears (UNAVAILABLE with the reason); the chart is badged LIVE with real candles.
+  - At 375 x 812, halt state, prices, portfolio value and key metrics (incl. drawdown) sit above the fold, the lowest ending at y = 662.
+  - CSP header: `style-src 'self' 'nonce-...' 'sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY='`, no `unsafe-*`.
+  - The chart rendered with its attribution logo. **CSP violations: 0** (a `securitypolicyviolation` listener plus the browser log).
+  - `web/src/chart-csp.test.ts`: 3 passed. Web suite: 150 passed (a first run had 1 failure, gone on the rerun, consistent with the known OneDrive file-lock flake).
+- **Observed, not fixed (the owner asked for nothing else on #170):**
+  1. The browser console shows `WebSocket connection to 'ws://localhost:13000/api/v1/ws/prices' failed ... 404`: the Next.js rewrite does not proxy WebSocket upgrades, so the tiles use the 5-second polling fallback.
+  2. At 375 px the metric values wrap mid-word ("unavailabl / e").
+  3. A favicon 404.
+- **Outstanding dependencies:** the owner's review and "merge N"; the screenshot files are attached to the PR by the owner (no API upload for comment images); the owner's own-phone check.
