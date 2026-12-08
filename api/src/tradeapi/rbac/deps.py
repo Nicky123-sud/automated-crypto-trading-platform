@@ -19,6 +19,7 @@ from typing import Any, Final
 from fastapi import Depends, FastAPI, WebSocketException
 from fastapi.dependencies.models import Dependant
 from fastapi.routing import APIRoute, APIWebSocketRoute, iter_route_contexts
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.requests import HTTPConnection
 
@@ -56,8 +57,16 @@ def engine_of(request: HTTPConnection) -> AsyncEngine:
 
 
 async def _authorize(request: HTTPConnection, declaration: Declaration) -> Authz:
+    """Refuse or describe the caller. A database failure is 503 (fail closed, TD-10), not 500."""
     if declaration is Declaration.PUBLIC:
         return Authz(declaration)
+    try:
+        return await _authorize_signed_in(request, declaration)
+    except (SQLAlchemyError, OSError):
+        raise UNAVAILABLE from None
+
+
+async def _authorize_signed_in(request: HTTPConnection, declaration: Declaration) -> Authz:
     pending = declaration is Declaration.PENDING
     token = request.cookies.get(PENDING_COOKIE if pending else SESSION_COOKIE)
     if not token:

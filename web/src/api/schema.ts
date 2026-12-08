@@ -89,6 +89,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Session
+         * @description The caller's own session, re-read from the database on every call (TD-10).
+         *
+         *     ``accounts`` are the caller's memberships in active accounts, read under the user-scoped
+         *     row-level security. An active account the caller is no longer a member of is reported as
+         *     null, never as the stale id the session row still holds.
+         */
+        get: operations["current_session_api_v1_auth_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/totp": {
         parameters: {
             query?: never;
@@ -409,6 +433,32 @@ export interface components {
         CsrfOut: {
             /** Csrf */
             csrf: string;
+        };
+        /**
+         * CurrentSessionOut
+         * @description TD-10: who is signed in, in which context, with which accounts. Nothing secret: no token or
+         *     its hash, no email or its hash, no password or TOTP material, no IP hash.
+         */
+        CurrentSessionOut: {
+            /** Accounts */
+            accounts: components["schemas"]["AccountOut"][];
+            /** Active Account Id */
+            active_account_id: string | null;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Context
+             * @enum {string}
+             */
+            context: "viewer" | "admin";
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -824,6 +874,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoutOut"];
+                };
+            };
+        };
+    };
+    current_session_api_v1_auth_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentSessionOut"];
                 };
             };
         };

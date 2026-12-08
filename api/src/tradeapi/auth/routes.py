@@ -7,6 +7,10 @@ the CSRF double-submit check, both before any database work, then the route's RB
 
 Every failure of ``POST /login`` (unknown email, disabled user, wrong password) gives the same
 status and body, after the same amount of Argon2 work.
+
+``GET /session`` (TD-10) is the one exception to the per-IP limit: it is a signed-in read like
+``/halt`` and ``/metrics``, and the dashboard calls it on every page, so it is mounted on
+``session_router`` (same prefix, no limiter) rather than spending the login attempts' budget.
 """
 
 from __future__ import annotations
@@ -25,6 +29,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from tradeapi.auth import audit, lockout
@@ -53,7 +58,7 @@ from tradeapi.logging import get_logger
 from tradeapi.rbac import Declaration, requires
 from tradeapi.settings import AuthSecrets
 
-__all__ = ["PENDING_COOKIE", "SESSION_COOKIE", "AuthService", "router"]
+__all__ = ["PENDING_COOKIE", "SESSION_COOKIE", "AuthService", "router", "session_router"]
 
 CSRF_MAX_AGE = 12 * 3600
 ADMIN_ROLES = frozenset({"owner", "admin"})
@@ -176,6 +181,19 @@ class LogoutOut(BaseModel):
     status: Literal["logged_out"]
 
 
+class CurrentSessionOut(BaseModel):
+    """TD-10: who is signed in, in which context, with which accounts. Nothing secret: no token or
+    its hash, no email or its hash, no password or TOTP material, no IP hash."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    context: Literal["viewer", "admin"]
+    active_account_id: UUID | None
+    accounts: list[AccountOut]
+    expires_at: datetime
+    as_of: datetime
+
+
 # Dependencies (run before any database work) -----------------------------------------------------
 
 
@@ -216,7 +234,10 @@ def require_csrf(request: Request) -> None:
 
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"], dependencies=[Depends(rate_limit)])
+# TD-10: signed-in reads under the same prefix, without the per-IP login limiter (see the module).
+session_router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 CSRF = [Depends(require_csrf)]
+NO_STORE = {"Cache-Control": "no-store"}
 
 
 # Helpers -----------------------------------------------------------------------------------------
@@ -480,6 +501,40 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
     )
     _set_cookie(response, SESSION_COOKIE, token, _seconds_until(expires, now))
     return response
+
+
+@session_router.get(
+    "/session", response_model=CurrentSessionOut, dependencies=[requires(Declaration.SESSION)]
+)
+async def current_session(request: Request, service: Service) -> JSONResponse:
+    """The caller's own session, re-read from the database on every call (TD-10).
+
+    ``accounts`` are the caller's memberships in active accounts, read under the user-scoped
+    row-level security. An active account the caller is no longer a member of is reported as
+    null, never as the stale id the session row still holds.
+    """
+    try:
+        async with service.engine.begin() as conn:
+            _, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
+            members = await store.memberships(conn, user.id)
+            now = await store.db_now(conn)
+    except (SQLAlchemyError, OSError) as exc:  # fail closed, never the last known accounts
+        log.warning("session_read_unavailable", error_type=type(exc).__name__)
+        raise UNAVAILABLE from None
+    owned = {m.account_id for m in members}
+    active = session.active_account_id if session.active_account_id in owned else None
+    context: Literal["viewer", "admin"] = "admin" if session.role_context == "admin" else "viewer"
+    out = CurrentSessionOut(
+        context=context,
+        active_account_id=active,
+        accounts=[
+            AccountOut(account_id=m.account_id, display_name=m.display_name, role=m.role)
+            for m in members
+        ],
+        expires_at=session.expires_at,
+        as_of=now,
+    )
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
 @router.post(

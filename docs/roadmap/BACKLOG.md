@@ -82,7 +82,7 @@ Last updated: 8 Dec 2026, 03:40 UTC (owner decisions A42 to A47: S3 storage, S2-
 | [TD-06](issues/phase-02/TD-06-audit-lock-timeout.md) ⚠ #139 | Audit chain lock contention: audit rows last, `lock_timeout`. **DONE** (PR #155, `7226796`) | high | S2-06 (DONE); before engine code writes audit rows | FR-31, NFR-01 |
 | [TD-08](issues/phase-02/TD-08-rbac-ledger-probes.md) #141 | RBAC probes for the capital ledger; later per-account tables join the probes. **DONE** (PR #148, `e67fe48`) | medium | S2-04 (DONE) | FR-02, NEW-8 |
 | [TD-09](issues/phase-02/TD-09-login-hash-residual-risk.md) #142 | SECURITY_CONTROLS: residual risk of the login hash lookup. **DONE** (PR #147, `59ec1a5`) | low | S2-04 (DONE) | NFR-03 |
-| [TD-10](issues/phase-02/TD-10-current-session-endpoint.md) ⚠ #161 | Current-session endpoint for the dashboard (proposed in PR #160). **REFINED** (8 Dec) | high | S2-09 (#43, PR #160) | FR-01, FR-02, NEW-8 |
+| [TD-10](issues/phase-02/TD-10-current-session-endpoint.md) ⚠ #161 | Current-session endpoint for the dashboard (proposed in PR #160). **IN REVIEW** (8 Dec; draft PR, waits for "merge N") | high | S2-09 (#43, PR #160) | FR-01, FR-02, NEW-8 |
 | [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 

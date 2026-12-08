@@ -7,7 +7,7 @@
 | State | **READY** (8 Dec 2026: the owner approved crypto-shredding with nine acceptance conditions, A48, and named TD-07 for implementation). Works after S2-13a in the Phase 2 track |
 | GitHub | #140 |
 | Labels | `priority:high`, `type:security`, `area:backend`, `area:database` |
-| Depends on | S2-06 (DONE); S2-13a (#110): invitations create users, so they must create the user's data key; stack on it while unmerged. Design decided by the owner (A48, 8 Dec 2026). O22 (legal opinion, retention periods, ODPC registration) stays open and does not block this ticket |
+| Depends on | S2-06 (DONE); S2-13a (#110, PR #171): invitations create users, so they must create the user's data key; stack on it while unmerged. TD-07 reworks S2-13a's email lookups (acceptance, viewer grant, users list) onto the blind index and the per-user DEK. Design decided by the owner (A48, 8 Dec 2026). O22 (legal opinion, retention periods, ODPC registration) stays open and does not block this ticket |
 | Blocks | S2-14 (#111): exchange keys and any later personal data use the per-user data key |
 | Requirements | FR-01, FR-02, FR-31, NEW-8, NFR-03; Kenya Data Protection Act 2019 (via O22) |
 
@@ -34,12 +34,18 @@ Also from the owner: do not invent statutory retention periods; retention schedu
 | Owner approvals | Before starting: none (A48). Before merging: **critical** (auth, crypto, key handling, a migration that alters data): the owner's "merge N" |
 | New dependencies | None: `cryptography` (AES-GCM) is already approved |
 | New secret | `PII_KEK` (standard base64 of 32 bytes), separate from `TOTP_KEK` and `AUTH_HMAC_KEY`; same handling as `TOTP_KEK` (settings validation, never echoed, never logged, never committed). A cloud KMS for production is a later, separately approved step (S6) |
-| Migration | Yes, the next free revision. Adds `user_data_keys`, encrypts existing `users.email` and `users.display_name` in place, adds the email blind index, and changes `auth_user_by_email`. Alters data: the downgrade decrypts back with `PII_KEK` and is tested |
+| Migration | Yes, the next free revision. Adds `user_data_keys`, encrypts existing `users.email` and `accounts.display_name` in place, adds the email blind index, and changes `auth_user_by_email`. Alters data: the downgrade decrypts back with `PII_KEK` and is tested |
 | Facts from the code | `users.email` is plain text and UNIQUE (0002); `auth_user_by_email` and `auth_user_by_id` read it (0004); TOTP secrets are AES-GCM under `TOTP_KEK` with the user id as AAD (`api/src/tradeapi/auth/crypto.py`); login attempts hold only HMACs of email and IP; `audit_log.actor_user_id` references `users` and audit rows are hash-chained and immutable (0005) |
 
 ### Decisions (A48 and refinement)
 1. **One data key per user.** A random 256-bit data key (DEK) per user, stored only wrapped: AES-GCM under `PII_KEK`, AAD = user id and key version, in `user_data_keys (user_id PK, wrapped_dek, nonce, kek_version, created_at, destroyed_at)`. RLS: only the auth functions and the erasure function reach it (SECURITY DEFINER, narrow grants).
-2. **Personal fields are encrypted under the DEK** with AES-GCM, AAD = user id and column name: `users.email` and `users.display_name` now; S2-14 exchange keys and every later personal field must use the same DEK. TOTP secrets and WebAuthn credentials are deleted on erasure, so they keep their current protection.
+2. **Personal fields are encrypted under the DEK** with AES-GCM, AAD = user id and column name. *Corrected 8 Dec 2026 (Claude Web review of PR #171): `users` has no `display_name` column; the only personal column on `users` is `email`.* In scope:
+   - `users.email`: encrypted under the user's DEK (blind index below for lookups).
+   - `accounts.display_name`: free text a person chooses, so it may hold their name. Encrypted under the account owner's DEK and decrypted server-side for members; after the owner's erasure it reads "Erased account".
+   - `invitations.account_display_name` (added by S2-13a, 0007): cleared when the invitation is accepted (the name moves to the account) or expires, and never kept longer than 72 hours.
+   - `invitations.email_hash` of used invitations: removed on the invitee's erasure (derived data, condition 6).
+   - The TOTP provisioning URI (it contains the email) is returned once at acceptance and never stored or logged (test).
+   - S2-14 exchange keys and every later personal field use the same per-user DEK. TOTP secrets and WebAuthn credentials are deleted on erasure, so they keep their current protection.
 3. **Login lookup by blind index:** `users.email_hash = HMAC-SHA-256(AUTH_HMAC_KEY, "email:" + normalised email)`, UNIQUE where not NULL; `auth_user_by_email` takes the hash. The plain-text email column is removed.
 4. **Erasure** (conditions 2, 5, 7) (`POST /api/v1/admin/users/{id}/erase`, platform owner only, `step_up("user.erase")` bound to the user id, an idempotency key, one transaction, audit row last): verify the target exists and is not the last platform owner; disable the user; revoke sessions; delete TOTP secrets, WebAuthn credentials, open invitations and the user's login attempts (by email hash); set `email_hash` to NULL; destroy the DEK (overwrite and delete the wrapped key, set `destroyed_at`); set `users.erased_at`. The user id stays, so audit rows and their chain are untouched. Erasure is idempotent (a repeat returns the first result) and irreversible. The audit row and the erasure ledger carry a random `erasure_ref` (UUID), never the email or name; the request and its outcome are recorded against that reference.
 5. **No plaintext personal data in logs, audit events or error reports (condition 3):** the log redaction (TD-02 rule) covers email, name, IP and key material, and error responses never echo submitted personal data (tests). **Audit details hold no personal data (condition 4):** a database CHECK or trigger refuses `audit_log.details` keys named like email, name, ip, phone or address, and a test proves it; existing writers are checked.
@@ -76,7 +82,7 @@ uv run alembic upgrade head && uv run alembic downgrade -1 && uv run alembic upg
 - Retention schedule file present with every period `pending-legal-review`; key-lifecycle and restore procedures documented.
 - Login, invitations and the owner bootstrap work with the blind index; a duplicate email is still refused.
 - `audit_log.details` with a personal-data key is refused (test).
-- The migration round trip (up, down, up) preserves every user's email and name exactly.
+- The migration round trip (up, down, up) preserves every user's email and every account's display name exactly.
 - A cross-account test: an account owner cannot erase or read another user's data; only the platform owner can erase.
 
 ### Evidence artefacts
@@ -95,7 +101,7 @@ Other users (A27) will hold accounts. Kenya's Data Protection Act 2019 gives the
 See Ticket control decisions 1 to 7.
 
 ## Implementation scope
-**In:** data-key table, encryption of email and display name, blind index, erasure endpoint, audit-details guard, erasure ledger, runbook and docs.
+**In:** data-key table, encryption of the email and account display names, blind index, erasure endpoint, audit-details guard, erasure ledger, runbook and docs.
 **Out:** retention periods and the legal basis (O22, S8-01); a production KMS (S6); the erasure screen (after S2-05b and S2-13b).
 
 ## Files or components
