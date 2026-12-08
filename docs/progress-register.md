@@ -60,6 +60,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 TD-11 (#175): live-price WebSocket through the web server (Claude Code)
+- **Objective:** let `WS /api/v1/ws/prices` work from the browser through the dashboard's web server (option A, no new package).
+- **Implementation completed:** `web/ws-proxy.mjs`: the TD-03 preload hands every upgrade to it instead of Next.js. Exactly one path is proxied to `API_ORIGIN`; other upgrades get 404. Allow-listed headers, a 10 s upgrade timeout, no half-open sockets, nothing logged. `web/Dockerfile` ships the module and sets the runtime `API_ORIGIN`. The CI check of the built server now opens a WebSocket through it.
+- **Files changed:** `web/ws-proxy.mjs`, `web/ws-proxy.d.mts`, `web/forwarded-for.mjs`, `web/forwarded-for.d.mts`, `web/src/server/ws-proxy.test.ts`, `web/scripts/check-forwarded-headers.mjs`, `web/Dockerfile`, `docs/security/THREAT_MODEL.md`, this register.
+- **Tests executed:** `pnpm --dir web lint`, `typecheck`, `test`; `pnpm --filter web build`; `node web/scripts/check-forwarded-headers.mjs`.
+- **Results:** VERIFIED: lint clean; typecheck clean; 107 web tests passed (23 new for the proxy); the built-server check passed (101 and an echoed frame through the preload, the real peer as `X-Forwarded-For`, the cookie and Origin unchanged; another path 404, never reaching the upstream).
+- **Security findings:** VERIFIED on the built server: Next.js 16.5.1 as shipped **does** forward WebSocket upgrades, for every `/api/*` path. The proxy narrows this to the one path.
+- **Known limitations:** BLOCKED, OWNER DECISION REQUIRED. The 404 seen with S2-10 does not come from Next.js. The API image has no WebSocket library (VERIFIED: `websockets` and `wsproto` are missing in `tradeplat-api:local`; `uv export --package tradeapi` lists only `uvicorn`), so uvicorn treats the upgrade as plain HTTP and Starlette answers 404. `websockets` 17.4 is in `uv.lock` and the tooling inventory for S1-09 only. Pushed prices in compose need it added to `api/pyproject.toml`, a dependency change for `tradeapi` that the ticket does not cover ("New dependencies: None"). The Overview check also needs S2-10 (#170).
+- **Outstanding dependencies:** the owner's decision on adding `websockets` to `tradeapi`; S2-10 for the end-to-end Overview check.
+- **Next recommended task:** TD-12 (#176).
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.

@@ -19,7 +19,10 @@ COPY web web
 RUN pnpm --filter web build
 
 FROM ${NODE_IMAGE} AS runtime
+# TD-11: the price-socket proxy (ws-proxy.mjs) reads the same API origin the rewrites were built with.
+ARG API_ORIGIN=http://api:8000
 ENV NODE_ENV=production \
+    API_ORIGIN=${API_ORIGIN} \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \
     PORT=3000
@@ -27,8 +30,9 @@ WORKDIR /app
 COPY --from=build --chown=node:node /src/web/.next/standalone ./
 COPY --from=build --chown=node:node /src/web/.next/static ./web/.next/static
 # TD-03: overwrite X-Forwarded-For with this server's TCP peer before Next.js proxies /api/* (Next.js
-# itself forwards the browser's value unchanged). Loaded with --import below.
-COPY --from=build --chown=node:node /src/web/forwarded-for.mjs /src/web/forwarded-for-preload.mjs ./web/
+# itself forwards the browser's value unchanged). Loaded with --import below. TD-11: the same preload
+# proxies the price WebSocket (/api/v1/ws/prices only) to API_ORIGIN; Next.js answers it with 404.
+COPY --from=build --chown=node:node /src/web/forwarded-for.mjs /src/web/forwarded-for-preload.mjs /src/web/ws-proxy.mjs ./web/
 USER node
 EXPOSE 3000
 CMD ["node", "--import", "/app/web/forwarded-for-preload.mjs", "web/server.js"]
