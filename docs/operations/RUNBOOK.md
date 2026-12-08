@@ -145,6 +145,21 @@ DATABASE_URL=postgresql+psycopg://<owner>:<password>@<host>:5432/<db>     uv run
 
 Limit: a superuser who rewrites the whole chain and the head is not detected until the head hash is anchored outside the database (S7-04).
 
+### 8.2 Invite a user, disable a user or an account (Current, API only, S2-13a)
+The screens arrive with S2-13b. Until then, as the platform owner in the admin context (`POST /api/v1/auth/context` with a TOTP code), with a registered hardware key; every call below needs a step-up (`POST /api/v1/owner/challenge` with the same `action` and `payload`, then the typed phrase):
+
+| Task | Call | Step-up action and phrase |
+|---|---|---|
+| Invite | `POST /api/v1/platform/invitations` `{"payload": {"email", "account_display_name"}, "step_up": ...}` | `platform.invite`, `INVITE` |
+| List users (status only) | `GET /api/v1/platform/users` | none |
+| Disable or enable a user | `PATCH /api/v1/platform/users/{id}` `{"payload": {"user_id", "disabled"}}` | `platform.user.disable` / `.enable`, `DISABLE USER` / `ENABLE USER` |
+| Disable or enable an account | `PATCH /api/v1/platform/accounts/{id}` `{"payload": {"account_id", "status"}}` | `platform.account.disable` / `.enable`, `DISABLE ACCOUNT` / `ENABLE ACCOUNT` |
+
+- The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, invite again; the old link stays usable until it expires (no revoke call yet).
+- The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
+- Disabling a user ends their sessions at once. Disabling an account halts it; enabling it again leaves it halted.
+- Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`).
+
 ## 9. Handover and maintenance
 **Planned (S9-03, O13):**
 - Who maintains the system, the patch cadence, exchange maintenance windows, monthly drills, and where every credential lives (names only).

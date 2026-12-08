@@ -72,6 +72,15 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "owner.ping": ActionSpec("PING", "account"),
     "webauthn.register": ActionSpec("ADD KEY", "user"),
     "webauthn.revoke": ActionSpec("REVOKE KEY", "user"),
+    # S2-13a, decision 4: the platform owner (admin context, no account) ...
+    "platform.invite": ActionSpec("INVITE", "user"),
+    "platform.user.disable": ActionSpec("DISABLE USER", "user"),
+    "platform.user.enable": ActionSpec("ENABLE USER", "user"),
+    "platform.account.disable": ActionSpec("DISABLE ACCOUNT", "user"),
+    "platform.account.enable": ActionSpec("ENABLE ACCOUNT", "user"),
+    # ... and the account owner, bound to the session's active account.
+    "account.viewer.grant": ActionSpec("GRANT VIEWER", "account"),
+    "account.viewer.revoke": ActionSpec("REVOKE VIEWER", "account"),
 }
 
 UNAVAILABLE: Final = ApiError(

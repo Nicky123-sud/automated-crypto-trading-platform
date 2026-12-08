@@ -24,6 +24,7 @@ __all__ = [
     "DecryptionError",
     "Sealed",
     "email_hash",
+    "invitation_token_hash",
     "ip_hash",
     "keyed_hash",
     "new_token",
@@ -38,7 +39,7 @@ NONCE_BYTES = 12
 TOKEN_BYTES = 32
 _AAD_PREFIX = b"tradeapi.totp.v1:"
 
-Purpose = Literal["email", "ip"]
+Purpose = Literal["email", "ip", "invitation"]
 
 
 class DecryptionError(Exception):
@@ -77,6 +78,11 @@ def email_hash(key: bytes, email: str) -> str:
 
 def ip_hash(key: bytes, ip: str) -> str:
     return keyed_hash(key, "ip", ip)
+
+
+def invitation_token_hash(key: bytes, token: str) -> str:
+    """S2-13a: the stored form of an invitation token, an HMAC under ``AUTH_HMAC_KEY``."""
+    return keyed_hash(key, "invitation", token)
 
 
 def _aad(user_id: UUID) -> bytes:

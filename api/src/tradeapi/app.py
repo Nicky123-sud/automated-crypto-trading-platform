@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tradeapi import __version__
 from tradeapi.account.routes import router as account_router
+from tradeapi.admin.routes import accounts_router, invite_router, platform_router
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
@@ -149,6 +150,9 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(account_router)
     app.include_router(webauthn_router)
     app.include_router(owner_router)
+    app.include_router(invite_router)  # S2-13a: invitations and user administration
+    app.include_router(platform_router)
+    app.include_router(accounts_router)
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:
