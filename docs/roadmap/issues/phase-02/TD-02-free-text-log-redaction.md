@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-02 |
 | Phase | 2: Backend and owner dashboard (technical debt from the S2-01 review) |
-| State | REFINED (7 Dec 2026). Must be DONE before S2-14. Not READY until Claude Web marks it READY |
+| State | REFINED (7 Dec 2026). Must be DONE before S2-14a. READY when the owner names it in the Claude Code prompt (A38) |
 | GitHub | #113 (published 4 Dec 2026) |
 | Labels | `priority:high`, `type:security`, `area:backend` |
 | Depends on | S2-01 (merged) |
