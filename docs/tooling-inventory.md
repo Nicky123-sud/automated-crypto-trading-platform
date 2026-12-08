@@ -21,8 +21,17 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | AWS provider | 6.72.0 (exact) | `required_providers` in `infra/terraform` |
 | Checkov | 3.4.14 | `uvx checkov@3.4.14` in `ci.yml`, isolated from project deps |
 | gitleaks | v8.30.0 | `.pre-commit-config.yaml`, commit SHA 2ca41cc1 |
-| Node.js | 22.x | `package.json` engines |
+| Node.js | 22.x (`>=22.12 <23`); CI and image: `node:22.23.5` by digest | `package.json` engines, `ci.yml`, `web/Dockerfile` |
 | pnpm | 10.28.0 | `package.json` packageManager, `pnpm-lock.yaml` |
+| next | 16.5.1 (MIT) | `web/package.json`, `pnpm-lock.yaml` (S2-09; owner approved the package set 7 Dec 2026, 17:37 UTC; newest release, includes the November 2026 fixes GHSA-f3mh/7qx7/pc58/rhh4/vvgp patched in 16.4.5) |
+| react, react-dom | 19.3.1 (MIT) | same (S2-09; patched for the critical RSC advisory GHSA-xqc2-xf4c-x3h3, fixed in 19.3.1) |
+| typescript | 5.9.3 (Apache-2.0) | same (S2-09; not 6.x/7.x: `eslint-config-next` 16.5.1 needs `<6.1.0` and `openapi-typescript` 7.13.0 needs `^5.x`) |
+| eslint | 9.39.5 (MIT) | same (S2-09; not 10.x: the React, import and a11y plugins in `eslint-config-next` accept ESLint up to 9; npm marks 9.x "deprecated" only because 10 exists; no open advisory) |
+| eslint-config-next | 16.5.1 (MIT) | same (S2-09) |
+| vitest | 5.1.2 (MIT) | same (S2-09; above every published Vitest advisory) |
+| vite | 8.4.1 (MIT) | `pnpm-lock.yaml` only: Vitest's required peer, installed by pnpm (S2-09; no open advisory for 8.4.1) |
+| openapi-typescript | 7.13.0 (MIT) | `web/package.json` (S2-09; generates `web/src/api/schema.ts`) |
+| @types/react, @types/react-dom, @types/node | 19.3.3, 19.3.0, 22.20.7 (MIT) | `web/package.json` (S2-09) |
 
 ## Runtime and build
 
@@ -30,7 +39,8 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 |---|---|---|---|---|
 | Python 3.12 | All backend services | python.org / official Docker image | Approved (A16) | |
 | uv | Python dependency locking (`uv.lock`) | astral.sh | Provisional | NFR-10, S1-02 |
-| Node.js LTS + pnpm | Dashboard (`pnpm-lock.yaml`) | nodejs.org, pnpm.io | Provisional | Not used until Sprint 2 |
+| Node.js LTS + pnpm | Dashboard (`pnpm-lock.yaml`) | nodejs.org, pnpm.io | Provisional | In use from S2-09 (`web/`) |
+| Next.js, React, TypeScript, ESLint (+ eslint-config-next), Vitest, openapi-typescript, @types/* | Dashboard (`web/`, S2-09) | npm registry | Approved (owner, 7 Dec 2026, 17:37 UTC: "Approve the web package set"); exact versions in the pinned table, confirmed at merge | Critical PR: the owner's "merge N" |
 | Docker + Compose | Local stack | docker.com | Provisional | S1-04 |
 | Freqtrade (one pinned release, dry-run only) | Execution engine | github.com/freqtrade | Provisional (ADR-001) | GPL-3.0; private use |
 | PostgreSQL + TimescaleDB | Candles, ledger, audit | timescale official image | Provisional (P16) | Not RDS: TimescaleDB is not an RDS for PostgreSQL extension |
