@@ -27,9 +27,18 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 
-from tradeapi.auth import audit, lockout
+from tradeapi.auth import audit
 from tradeapi.auth import sessions as auth_store
-from tradeapi.auth.routes import CSRF, LOCKED, _check_totp, _totp_failed, auth_service, rate_limit
+from tradeapi.auth.routes import (
+    CSRF,
+    _check_totp,
+    _totp_failed,
+    auth_service,
+    check_throttle,
+    client_of,
+    rate_limit,
+    record_attempt,
+)
 from tradeapi.errors import ApiError
 from tradeapi.owner import store
 from tradeapi.owner.ceremony import (
@@ -165,24 +174,23 @@ async def register_options(body: RegisterOptionsIn, request: Request) -> JSONRes
         if user is None or user.disabled:
             raise INVALID_CODE
         active = await store.active_keys(conn)
-        email_h, ip_h = service.email_hash(user.email), service.ip_hash(request)
+        client = await client_of(conn, service, request, service.email_hash(user.email), user.id)
         if len(active) >= store.MAX_ACTIVE_KEYS:
             failure = TOO_MANY_KEYS
         elif body.payload.label in {k.label for k in active}:
             failure = LABEL_TAKEN
         elif active and body.step_up is None:
             failure = None  # verify_step_up below audits and refuses the missing proof
-        elif await lockout.is_locked(conn, email_h):
-            await audit.record(conn, "auth.login.locked", user_id, stage="webauthn")
-            failure = LOCKED
+        elif (refused := await check_throttle(conn, client, user_id, "webauthn")) is not None:
+            failure = refused
         else:
             result = await _check_totp(conn, service, user, body.code)
             if result != "ok":
                 if result == "bad":
-                    await _totp_failed(conn, user, email_h, ip_h, "webauthn")
+                    await _totp_failed(conn, user, client, "webauthn")
                 failure = INVALID_CODE
             else:
-                await lockout.record_attempt(conn, email_h, ip_h, success=True)
+                await record_attempt(conn, client, success=True)
     if failure is not None:
         raise failure
     if active:  # a further key needs a step-up with an existing active key

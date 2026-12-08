@@ -104,7 +104,7 @@ def test_logout_and_account_switch_keep_the_session_when_audit_is_busy(
     chain_ok(services)
 
 
-def test_a_wrong_code_does_not_count_toward_lockout_when_audit_is_busy(
+def test_a_wrong_code_does_not_count_toward_the_throttle_when_audit_is_busy(
     auth: AuthClient, services: Services
 ) -> None:
     user = seed_user(services)

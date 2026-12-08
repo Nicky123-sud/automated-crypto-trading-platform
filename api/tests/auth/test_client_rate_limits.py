@@ -1,5 +1,4 @@
-"""TD-03 through the real app and Redis: per-client buckets behind the trusted web hop, and the
-per-email login limit.
+"""TD-03 through the real app and Redis: per-client buckets behind the trusted web hop.
 
 The app sees the socket peer chosen per test (``make_auth(peer=...)``); ``TRUSTED_PROXIES`` names
 the web container's address only, as in compose.
@@ -8,11 +7,8 @@ the web container's address only, as in compose.
 from __future__ import annotations
 
 import httpx
-import pytest
-from redis.exceptions import ConnectionError as RedisConnectionError
 
-from tradeapi.auth.ratelimit import EMAIL_LIMIT, LIMIT
-from tradeapi.auth.routes import AuthService
+from tradeapi.auth.ratelimit import LIMIT
 
 from ..conftest import LogCapture
 from .conftest import AUTH, AuthClient, AuthFactory, Services, require_services, seed_user
@@ -76,76 +72,8 @@ def test_an_unusable_header_from_the_web_hop_uses_the_shared_bucket_and_logs_no_
     assert WEB not in logs.server_text
 
 
-# Per-email login limit --------------------------------------------------------------------------
-
-
-def test_the_eleventh_login_for_one_email_is_refused_across_addresses(
-    make_auth: AuthFactory, services: Services
-) -> None:
-    user, other = seed_user(services), seed_user(services)
-    auth = make_auth(peer=WEB, trusted_proxies=f"{WEB}/32")
-    # Correct passwords: lockout (failures only) never engages, so only the new limit can refuse.
-    for i in range(EMAIL_LIMIT):
-        response = auth.post(
-            "/login",
-            {"email": user.email, "password": user.password},
-            headers={"X-Forwarded-For": f"203.0.113.{i + 1}"},
-        )
-        assert response.status_code == 200, response.text
-    refused = auth.post(
-        "/login",
-        {"email": user.email, "password": user.password},
-        headers={"X-Forwarded-For": "203.0.113.250"},
-    )
-    assert refused.status_code == 429
-    assert refused.json()["code"] == "rate_limited"
-    # The email is normalised before hashing: case does not open a new window.
-    upper = auth.post(
-        "/login",
-        {"email": user.email.upper(), "password": user.password},
-        headers={"X-Forwarded-For": "203.0.113.251"},
-    )
-    assert upper.status_code == 429
-    # Another email is unaffected.
-    fine = auth.post(
-        "/login",
-        {"email": other.email, "password": other.password},
-        headers={"X-Forwarded-For": "203.0.113.252"},
-    )
-    assert fine.status_code == 200
-
-
-def test_the_email_limit_counts_unknown_emails_too(make_auth: AuthFactory) -> None:
-    auth = make_auth(peer=WEB, trusted_proxies=f"{WEB}/32")
-    email = "nobody-td03@example.invalid"
-    codes = [
-        auth.post(
-            "/login",
-            {"email": email, "password": "x" * 12},
-            headers={"X-Forwarded-For": f"203.0.113.{i + 1}"},
-        ).json()["code"]
-        for i in range(EMAIL_LIMIT + 1)
-    ]
-    # Five failures lock the email (S2-03); the per-email window is checked first and counts every
-    # attempt, locked ones included, so the eleventh is refused by the new limit.
-    assert codes == ["invalid_credentials"] * 5 + ["locked"] * 5 + ["rate_limited"]
-
-
-def test_the_email_limit_fails_closed_when_redis_is_down(
-    make_auth: AuthFactory, services: Services, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    user = seed_user(services)
-    auth = make_auth()
-    service = auth.client.app.state.auth  # type: ignore[attr-defined]
-    assert isinstance(service, AuthService)
-
-    async def down(_: str) -> bool:
-        raise RedisConnectionError("down")
-
-    monkeypatch.setattr(service.email_limiter, "allow", down)
-    refused = auth.post("/login", {"email": user.email, "password": user.password})
-    assert refused.status_code == 503
-    assert refused.json()["code"] == "service_unavailable"
+# Logs ---------------------------------------------------------------------------------------------
+# (TD-03, 8 Dec 2026: the hard per-email limit was removed; see test_no_lockout.py.)
 
 
 def test_no_raw_address_or_email_is_logged(

@@ -18,8 +18,8 @@ privilege; it also loses ``SELECT`` on ``invitations`` (no route reads the table
   sealed TOTP secret; marks the invitation used, all in the caller's transaction. A refusal changes
   nothing and returns a reason for the audit row only (the API answers one generic message).
 - ``platform_set_user_disabled``: disables or enables a user; disabling revokes every live session
-  of that user in the same transaction (decision 5). The platform owner cannot disable themself or
-  another platform owner.
+  and device cookie (TD-03) of that user in the same transaction (decision 5). The platform
+  owner cannot disable themself or another platform owner.
 - ``platform_set_account_status``: disables or enables an account. Disabling sets the account's
   halt (an L1 pause becomes L2, an L3 stays); enabling never clears a halt (decision 5).
 - ``account_set_viewer``: the account owner of the account in ``app.account_id`` grants or revokes
@@ -31,19 +31,19 @@ privilege; it also loses ``SELECT`` on ``invitations`` (no route reads the table
   user. Login and acceptance events stay on ``record_auth_event``.
 
 Refusals of the caller's authority raise SQLSTATE 42501 (insufficient privilege). Migrations 0001 to
-0006 are unchanged; the downgrade drops the functions and the three columns (acceptance links are
+0007 are unchanged; the downgrade drops the functions and the three columns (acceptance links are
 lost; invitations, users and accounts are kept) and gives ``api_app`` back ``SELECT`` on
-``invitations``, the 0006 shape exactly.
+``invitations``, the 0007 shape exactly.
 
-Revision ID: 0007
-Revises: 0006
+Revision ID: 0008
+Revises: 0007
 Create Date: 2026-12-08
 """
 
 from alembic import op
 
-revision = "0007"
-down_revision = "0006"
+revision = "0008"
+down_revision = "0007"
 branch_labels = None
 depends_on = None
 
@@ -219,6 +219,9 @@ BEGIN
         UPDATE public.sessions SET revoked_at = now()
          WHERE user_id = platform_set_user_disabled.target AND revoked_at IS NULL;
         GET DIAGNOSTICS revoked = ROW_COUNT;
+        -- TD-03: device cookies go with the sessions (login_devices is per user too).
+        UPDATE public.login_devices SET revoked_at = now()
+         WHERE user_id = platform_set_user_disabled.target AND revoked_at IS NULL;
         PERFORM set_config('app.user_id', coalesce(previous, ''), true);
     ELSE
         UPDATE public.users SET disabled_at = NULL WHERE id = platform_set_user_disabled.target;

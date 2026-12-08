@@ -1,4 +1,4 @@
-"""Database calls for invitations and user administration (S2-13a, migration 0007).
+"""Database calls for invitations and user administration (S2-13a, migration 0008).
 
 Every write is one ``SECURITY DEFINER`` function (decision 1); ``api_app`` has no INSERT, UPDATE
 or DELETE on ``users``, ``accounts``, ``account_memberships``, ``invitations`` or ``sessions`` for

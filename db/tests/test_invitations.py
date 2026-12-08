@@ -1,4 +1,4 @@
-"""Migration 0007: invitations and user administration through narrow functions (S2-13a).
+"""Migration 0008: invitations and user administration through narrow functions (S2-13a).
 
 Each test runs in a transaction that is rolled back, as the owner role ``DATABASE_URL`` names,
 switching to ``api_app``, ``trading_app`` or PUBLIC with ``SET LOCAL ROLE``. The race test commits

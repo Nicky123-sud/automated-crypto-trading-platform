@@ -22,7 +22,8 @@ __all__ = ["ACTIONS", "AUDIT_BUSY", "AUDIT_LOCK_TIMEOUT", "Action", "record"]
 
 Action = Literal[
     "auth.login.failure",
-    "auth.login.locked",
+    "auth.login.locked",  # S2-03 lockout, removed by TD-03; kept for existing rows
+    "auth.login.throttled",  # TD-03: a delay applied (scope, retry_after); hashes only
     "auth.login.password_ok",
     "auth.totp.failure",
     "auth.login.success",

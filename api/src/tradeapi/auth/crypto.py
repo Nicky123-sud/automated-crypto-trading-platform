@@ -39,7 +39,7 @@ NONCE_BYTES = 12
 TOKEN_BYTES = 32
 _AAD_PREFIX = b"tradeapi.totp.v1:"
 
-Purpose = Literal["email", "ip", "invitation"]
+Purpose = Literal["email", "ip", "invitation", "device"]
 
 
 class DecryptionError(Exception):
