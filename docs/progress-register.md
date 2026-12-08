@@ -60,6 +60,12 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 Review of PRs #178 to #181; TD-13, TD-14, TD-15 filed (Claude Web)
+
+- PRs: #178 TD-11 (recommend, after the dependency decision), #179 TD-12 (recommend), #180 S2-14a (recommend, one small fix: no HTTP redirects on the key check), #181 S2-11 (CI design sound; blocked: needs TD-13, TD-14 and S2-10 #170 merged first). Record: /mnt/project-files/reviews/2026-12-08-pr178-pr181-review.md.
+- Finding: the price relay writes `source: "public"`, which the API's label set and the dashboard do not know, and `GET /api/v1/prices` labels everything `live` (TD-13, #182). Trivy findings become TD-14 (#183). LOW follow-ups: TD-15 (#184).
+- Tests executed: governance_check (see PR). Nothing merged by this entry.
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
