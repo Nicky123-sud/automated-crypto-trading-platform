@@ -836,6 +836,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** partial fills are not modelled (ADR-005); the entry window is a parameter (default one candle) whose calibration is S7-01; `NoCost` only until S3-03.
 - **Outstanding dependencies:** the owner's "merge N" (critical: financial calculation, CI line).
 - **Next recommended task:** TD-06 (#139).
+- **Review fixes (8 Dec 2026, Claude Web):** (1) `pyproject.toml` no longer adds `backtest` to `[tool.coverage.run] source` (it diluted the 95% `tradecore` gate); backtest coverage is cited from CI run 47924348599 (`eec323d`, `quality` job): `fills.py` 99% (line 60), `intents.py` 100%, `costs.py` 100%. (2) Slow loop: the exit target and entry limit are rounded once per intent, not per candle, and each pair's candles are indexed once per `simulate` call with their last open time (was a full `max()` scan per intent). New tests count the calls and fail on the old code (3 failed), pass on the new: `pytest backtest/tests`: 62 passed (local, VERIFIED); `ruff`, `ruff format`, `mypy` (127 files): clean.
 
 ## 2026-12-07 TD-08 (#141): RBAC probes for the capital ledger
 - **Objective:** Prove at the HTTP and database level that a platform admin and another account's user cannot read an account's capital ledger, and require later per-account tables to join the probes in the PR that creates them.
