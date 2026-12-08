@@ -42,6 +42,7 @@ An unknown order is treated as a possible compromise, so the system halts.
 - Testnet run with induced differences.
 
 ## Acceptance criteria
+- The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141).
 - Each scenario produces the expected classification.
 - The start-up reconciliation blocks entries until it is clean.
 

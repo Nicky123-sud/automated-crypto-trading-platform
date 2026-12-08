@@ -270,3 +270,67 @@ def test_output_is_deterministic_and_has_no_float() -> None:
     assert b'"entry_price":"100.00"' in first and b'"status":"rejected"' in first
     with pytest.raises(TypeError):
         to_json([replace(run(series)[0], reason=object())])  # type: ignore[arg-type]
+
+
+# Loop invariants are hoisted (review, 8 Dec 2026) ----------------------------------------------
+
+
+def flat(count: int) -> list[Candle]:
+    """``count`` quiet candles that never reach 95 (stop) or 110 (target)."""
+    return [candle(i, "101", "102", "99.5", "101") for i in range(count)]
+
+
+def counted(monkeypatch: pytest.MonkeyPatch, name: str) -> list[Decimal]:
+    calls: list[Decimal] = []
+    original = getattr(SymbolRules, name)
+
+    def wrapper(self: SymbolRules, price: Decimal) -> Decimal:
+        calls.append(price)
+        result: Decimal = original(self, price)
+        return result
+
+    monkeypatch.setattr(SymbolRules, name, wrapper)
+    return calls
+
+
+def test_the_target_is_rounded_once_not_once_per_candle(monkeypatch: pytest.MonkeyPatch) -> None:
+    downs = counted(monkeypatch, "round_price_down")
+    (fill,) = run(flat(2_000))
+    assert fill.status == "open_at_end"
+    assert downs == [D("110.00")]  # was 1,998 calls, one per candle walked
+
+
+def test_the_entry_limit_is_rounded_once_per_intent(monkeypatch: pytest.MonkeyPatch) -> None:
+    ups = counted(monkeypatch, "round_price_up")
+    (fill,) = run(flat(60), intent(entry_price=D("99.00")), window=50)
+    assert fill.status == "not_filled"
+    assert ups == [D("99.00")]  # was 50 calls, one per candle in the entry window
+
+
+def test_each_pair_is_indexed_once_for_all_its_intents(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backtest import fills  # noqa: PLC0415 - the module whose helper is counted
+
+    built: list[int] = []
+    original = fills._Series.of.__func__  # type: ignore[attr-defined]
+
+    def of(cls: type, candles: list[Candle]) -> object:
+        built.append(len(candles))
+        return original(cls, candles)
+
+    monkeypatch.setattr(fills._Series, "of", classmethod(of))
+    result = run(flat(500), *(intent(id=i) for i in range(200)))
+    assert len(result) == 200 and {f.status for f in result} == {"open_at_end"}
+    assert built == [500]  # the last candle was a full scan per intent before
+
+
+def test_a_stop_exit_waits_for_the_stop_and_never_exits_at_market() -> None:
+    (fill,) = run(flat(5), intent(exit_type="stop"))
+    assert fill.status == "open_at_end" and fill.exit_kind is None
+    series = [*flat(3), candle(3, "96", "97", "94", "95")]
+    (fill,) = run(series, intent(exit_type="stop"))
+    assert fill.exit_kind == "stop" and fill.exit_price == D("95.00")
+
+
+def test_an_empty_series_is_no_data() -> None:
+    fills = simulate([intent()], {"BTC/USDT": []}, {"BTC/USDT": RULES}, NoCost(), timeframe=TF)
+    assert fills[0].status == "no_data"

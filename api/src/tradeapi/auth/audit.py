@@ -7,15 +7,18 @@
 from __future__ import annotations
 
 import json
+from http import HTTPStatus
 from typing import Final, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from tradeapi.errors import ApiError
 from tradeapi.logging import get_logger
 
-__all__ = ["ACTIONS", "Action", "record"]
+__all__ = ["ACTIONS", "AUDIT_BUSY", "AUDIT_LOCK_TIMEOUT", "Action", "record"]
 
 Action = Literal[
     "auth.login.failure",
@@ -42,12 +45,35 @@ Detail = str | int | bool | None
 
 log = get_logger("tradeapi.auth.audit")
 
+AUDIT_LOCK_TIMEOUT: Final = "2s"
+LOCK_NOT_AVAILABLE: Final = "55P03"
+AUDIT_BUSY: Final = ApiError(
+    HTTPStatus.SERVICE_UNAVAILABLE,
+    "audit_busy",
+    "Busy; try again in a moment",
+    headers={"Retry-After": "1"},
+)
+
 
 async def record(
     conn: AsyncConnection, action: Action, user_id: UUID | None, **details: Detail
 ) -> None:
-    await conn.execute(
-        text("SELECT record_auth_event(:u, :a, CAST(:d AS jsonb))"),
-        {"u": user_id, "a": action, "d": json.dumps(details, sort_keys=True)},
-    )
+    """Write one auth audit row. Call it as the **last** statement of the transaction (TD-06).
+
+    The hash-chain trigger (0005) locks the chain head until commit. ``lock_timeout`` stops a
+    slow writer from blocking this one for more than 2 s: the insert then fails with
+    SQLSTATE 55P03, the transaction rolls back (nothing half-done), and the request gets 503
+    with ``Retry-After: 1``. Audit rows are never skipped.
+    """
+    try:
+        await conn.execute(text("SET LOCAL lock_timeout = '2s'"))  # AUDIT_LOCK_TIMEOUT
+        await conn.execute(
+            text("SELECT record_auth_event(:u, :a, CAST(:d AS jsonb))"),
+            {"u": user_id, "a": action, "d": json.dumps(details, sort_keys=True)},
+        )
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) != LOCK_NOT_AVAILABLE:
+            raise
+        log.warning("audit_lock_timeout", action=action)
+        raise AUDIT_BUSY from None
     log.info("auth_event", action=action, user_id=str(user_id) if user_id else None, **details)
