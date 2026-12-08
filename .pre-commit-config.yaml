@@ -24,7 +24,7 @@ repos:
         types_or: [python, pyi]
       - id: no-floats
         name: no floats in financial code
-        entry: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py backtest/src
+        entry: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py backtest/src
         language: system
         pass_filenames: false
         types: [python]

@@ -11,7 +11,7 @@ Development exchange: **Binance spot testnet and public data** (P1, Provisional)
 | Key permission check (testnet) | `testnet.binance.vision` `/api/v3/account` | Owner's testnet key, environment only | `engine/keycheck` | **Built** (S1-10); owner run outstanding |
 | Key permission check (production) | `/sapi/v1/account/apiRestrictions` | Production key: **never** used before Phase 8 | `tradecore.keycheck` adapter | Adapter built and tested on fixtures only |
 | Stop order behaviour | testnet `/api/v3/exchangeInfo`, order endpoints | Owner's testnet key | `spikes/m19` | `info` and `probe` not yet run (HTTP 451 to CI; needs the owner's machine) |
-| Live tickers | `wss://data-stream.binance.vision` `@bookTicker` | None | `engine/marketfeed` | Planned (S2-07) |
+| Live tickers | `wss://data-stream.binance.vision` `@bookTicker` (best bid and ask; **no event time**) and `@miniTicker` (last price and event time `E`), for BTC/USDT, ETH/USDT and BNB/USDT only | None | `engine/marketfeed` into Redis; `GET /api/v1/ws/prices` relays to signed-in browsers | **Built** (S2-07); compose profile `marketfeed` |
 | Orders (testnet) | testnet REST | Owner's testnet key | Freqtrade; `engine/execution` | Planned (Phase 4) |
 
 **Geo-restriction.** The Binance spot testnet answered HTTP 451 to a GitHub-hosted runner (run 47005494689). Every testnet step runs on the owner's machine. Exchange keys are never stored in GitHub Actions secrets.
@@ -55,3 +55,4 @@ Freqtrade **fails open** when the callback raises, so our callback catches every
 ## 7. Reconnection and stale data
 - Recorder and feed: capped exponential backoff, every reconnect logged, a forced resync on a sequence gap or crossed book.
 - Prices older than 30 s are stale and trigger L1 (Phase 4).
+- Live prices (S2-07): `exchange_ts` is the latest miniTicker `E` (verified on recorded frames: bookTicker carries no event time). The API relay, not the publisher, sets `stale: true` when `now - exchange_ts > 30 s`, and sends a heartbeat per pair every 5 s from `prices:last:<SYMBOL>`, so a dead feed shows stale within 31 s rather than silence. Redis unreachable: the relay sends `unavailable`, never an old price without its flag. Prices stay the exchange's strings (no-float check covers `engine/marketfeed` and `tradeapi/market`). Reconnects: 1 s to 60 s, jittered, logged with a reason class only (no host or address). CI uses recorded frames (`engine/tests/fixtures/marketfeed_frames.jsonl`); a 24-hour run is local evidence on the owner's machine.

@@ -107,5 +107,27 @@ services:
       retries: 20
       start_period: 10s
 
+  # S2-07: public prices (no key) into Redis. Opt-in profile: `docker compose --profile marketfeed
+  # up -d marketfeed`. Not started by default, so CI (whose runners Binance refuses) never runs it.
+  marketfeed:
+    profiles: ["marketfeed"]
+    build:
+      context: ../..
+      dockerfile: engine/marketfeed/Dockerfile
+    image: tradeplat-marketfeed:local
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 volumes:
   db-data:

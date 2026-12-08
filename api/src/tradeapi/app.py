@@ -7,6 +7,7 @@ the environment and exits at start if any required setting is missing or invalid
 from __future__ import annotations
 
 import time
+from collections import Counter
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tradeapi import __version__
+from tradeapi.account.routes import router as account_router
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
@@ -23,6 +25,8 @@ from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
 from tradeapi.logging import configure_logging, get_logger
+from tradeapi.market.routes import router as market_router
+from tradeapi.market.ws import router as market_ws_router
 from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
 from tradeapi.settings import Settings, load_settings
@@ -131,6 +135,15 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(auth_router)
     # S2-05: hardware keys and step-up. The ping endpoint exists only outside production.
     app.state.webauthn = settings.webauthn
+    # S2-07: live prices. The clock is the TOTP clock (frozen in tests); origins gate WebSockets.
+    app.state.clock = clock
+    app.state.web_origins = settings.web_origins
+    app.state.price_sockets = Counter()
+    app.include_router(market_ws_router)
+    # S2-08: read endpoints. Settings are kept for the dry-run binding and the bot client.
+    app.state.settings = settings
+    app.include_router(market_router)
+    app.include_router(account_router)
     app.include_router(webauthn_router)
     app.include_router(owner_router)
     if settings.env in {"local", "test"}:
