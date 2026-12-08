@@ -26,3 +26,7 @@ coverage.xml
 
 # S3-03: calibration output stays private until S3-10 decides storage (A32)
 backtest/.private/
+
+# S2-11: Playwright output (reports are kept as CI artifacts, never committed)
+web/playwright-report/
+web/test-results/

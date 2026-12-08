@@ -71,7 +71,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | pytest, pytest-cov, hypothesis | Tests, coverage gates, property tests | Provisional |
 | coverage (in the Freqtrade test container) | Measures `engine/strategy/base.py` in the CI `stack` job (TD-05) | Same package and version as `uv.lock` (`coverage==7.18.0`, Apache-2.0), installed at test time into `/tmp` of the throwaway `docker compose run --rm` container only, from `engine/strategy/container_tests/requirements-coverage.txt` with `--require-hashes --only-binary=:all: --no-deps` (the manylinux x86_64 wheel for CPython 3.14, the pinned image's Python, found by CI on PR #150; hash from PyPI's JSON for 7.18.0). Never in an image that runs the bot; the image digest is unchanged. Critical (CI change): owner's merge |
 | pre-commit | Local hooks (ruff, mypy, gitleaks) | Provisional |
-| Playwright | Dashboard end-to-end tests | Provisional, Sprint 2 |
+| Playwright | Dashboard end-to-end tests (S2-11 `e2e` job) | Approved (owner, 8 Dec 2026, A43): `@playwright/test` 1.65.2 exact in `pnpm-lock.yaml` (with `playwright`, `playwright-core` 1.65.2), Apache-2.0; `pnpm audit`: no known vulnerabilities (8 Dec 2026); Chromium installed in CI only. Report kept 30 days |
 
 ## Security (NEW-5 independent verification)
 
@@ -82,9 +82,9 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Semgrep CE | Static analysis (SAST) | Provisional (P15) | Second independent ruleset |
 | Bandit | Python security lint | Provisional | |
 | pip-audit, pnpm audit | Dependency vulnerabilities | Provisional | |
-| Trivy | Container image scan | Provisional | |
+| Trivy | Container image scan (S2-11 `images` job) | Approved (owner, 8 Dec 2026, A43): image `aquasec/trivy:0.77.0` pinned by digest `sha256:6c905f47…`, Apache-2.0; fails on CRITICAL/HIGH with a fix available; exceptions only in `.trivyignore` with reason and expiry (none). JSON and SARIF reports kept 30 days | Run as an image by digest, not through `trivy-action`, so no third-party action code runs |
 | Checkov | Terraform/IaC scan | Provisional | |
-| OWASP ZAP | Dashboard DAST | Provisional, Sprint 2+ | |
+| OWASP ZAP | Dashboard DAST (S2-11 `dast` job, baseline) | Approved (owner, 8 Dec 2026, A43): image `ghcr.io/zaproxy/zaproxy:2.17.1` pinned by digest `sha256:d0fa70b1…`, Apache-2.0; fails on any High alert (`.github/scripts/zap_gate.py`). JSON, HTML and Markdown reports kept 30 days | Run as an image by digest, not through `action-baseline`, which would need `issues: write` |
 | Dependabot alerts and version updates | Dependency alerts | Owner to enable in repo settings | Alerts are available on Free; could not confirm state from this session |
 
 ## GitHub
@@ -92,6 +92,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Item | Status |
 |---|---|
 | GitHub Actions | Available on Free (private repos have a monthly minutes quota) |
+| Actions used by `ci.yml` (all GitHub-owned, pinned by commit SHA) | `actions/checkout` v4.2.2, `actions/upload-artifact` v4.6.2, `actions/setup-node` v7.2.0 (`8fccf151…`, added by S2-11 for the `e2e` job: Node 22.23.5 on the runner, which also needs Docker for the compose stack). Pending the owner's approval of the new `setup-node` pin with the S2-11 merge |
 | Rulesets / branch protection | Available on Free for public repos. Ruleset prepared in docs/governance/main-ruleset.json; owner applies it |
 | governance workflow | `.github/workflows/governance.yml`, stdlib-only checks; the required status check until S1-03 |
 | CODEOWNERS | Requests owner review; not set as required (approvals = 0, single owner) |

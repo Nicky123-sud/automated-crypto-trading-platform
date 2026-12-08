@@ -60,6 +60,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 S2-11 (#45): CI web checks, Playwright, Trivy and ZAP (Claude Code)
+- **Objective:** test and scan the dashboard, its end-to-end flows and the container images on every PR (A43), and make `governance-checks` require the new jobs.
+- **Implementation completed:** `web` job: `pnpm audit --audit-level high`. New jobs: `e2e` (compose db, redis, api and web; two seeded users with their own accounts; a recorded price fixture labelled `simulated`; Playwright in Chromium), `images` (api and web images; Trivy fails on CRITICAL/HIGH with a fix available), `dast` (ZAP baseline against the dashboard; fails on High). Reports kept as artifacts for 30 days. `governance-checks` needs all three. Trivy and ZAP run as images pinned by digest; actions pinned by SHA; `contents: read`; no secrets (every value generated per run).
+- **Files changed:** `.github/workflows/ci.yml`, `.github/scripts/{ci_random_env.sh,e2e_seed.py,trivy_count.py,zap_gate.py}`, `web/playwright.config.ts`, `web/e2e/`, `web/package.json`, `pnpm-lock.yaml`, `.gitignore`, `engine/tests/test_ci_scan_gates.py`, `docs/tooling-inventory.md`, this register.
+- **Tests executed:** ruff, mypy, `pytest engine/tests/test_ci_scan_gates.py` (11 passed); web typecheck and lint; `pnpm audit --audit-level high` ("No known vulnerabilities found").
+- **Results:** the new jobs run only in CI (the e2e stack and the browsers are not run on the owner's machine, which is low on memory). See the PR.
+- **Security findings:** see the PR and the scan reports.
+- **Known limitations:** stacked on S2-10 (#170), which is held for the owner's screenshot review. The canary PR (vulnerable dependency plus an XSS sink) is opened after this PR's own run is green, then closed unmerged.
+- **Outstanding dependencies:** #170 merge; the owner's "merge N".
+- **Next recommended task:** S2-05b (step-up screens), after S2-11.
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
