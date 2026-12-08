@@ -32,6 +32,8 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | vite | 8.4.1 (MIT) | `pnpm-lock.yaml` only: Vitest's required peer, installed by pnpm (S2-09; no open advisory for 8.4.1) |
 | openapi-typescript | 7.13.0 (MIT) | `web/package.json` (S2-09; generates `web/src/api/schema.ts`) |
 | @types/react, @types/react-dom, @types/node | 19.3.3, 19.3.0, 22.20.7 (MIT) | `web/package.json` (S2-09) |
+| lightweight-charts | 5.3.0 (Apache-2.0), exact | `web/package.json`, `pnpm-lock.yaml` (S2-10; owner approval 8 Dec 2026, 01:36 UTC; `pnpm audit`: no known vulnerabilities, 8 Dec 2026) |
+| fancy-canvas | 2.1.0 (MIT) | `pnpm-lock.yaml` only: the one dependency of lightweight-charts (S2-10; same audit) |
 
 ## Runtime and build
 
@@ -41,6 +43,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | uv | Python dependency locking (`uv.lock`) | astral.sh | Provisional | NFR-10, S1-02 |
 | Node.js LTS + pnpm | Dashboard (`pnpm-lock.yaml`) | nodejs.org, pnpm.io | Provisional | In use from S2-09 (`web/`) |
 | Next.js, React, TypeScript, ESLint (+ eslint-config-next), Vitest, openapi-typescript, @types/* | Dashboard (`web/`, S2-09) | npm registry | Approved (owner, 7 Dec 2026, 17:37 UTC: "Approve the web package set"); exact versions in the pinned table, confirmed at merge | Critical PR: the owner's "merge N" |
+| TradingView Lightweight Charts (+ fancy-canvas) | Candlestick chart on the Overview (S2-10) | npm registry (tradingview/lightweight-charts) | Approved (owner, 8 Dec 2026, 01:36 UTC: pinned, licence-verified, advisory-checked; no trading permission or execution path) | Apache-2.0; upstream NOTICE kept in `web/NOTICE`; attribution logo stays on. Critical PR (new dependency): the owner's "merge N" |
 | Docker + Compose | Local stack | docker.com | Provisional | S1-04 |
 | Freqtrade (one pinned release, dry-run only) | Execution engine | github.com/freqtrade | Provisional (ADR-001) | GPL-3.0; private use |
 | PostgreSQL + TimescaleDB | Candles, ledger, audit | timescale official image | Provisional (P16) | Not RDS: TimescaleDB is not an RDS for PostgreSQL extension |
@@ -68,7 +71,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | pytest, pytest-cov, hypothesis | Tests, coverage gates, property tests | Provisional |
 | coverage (in the Freqtrade test container) | Measures `engine/strategy/base.py` in the CI `stack` job (TD-05) | Same package and version as `uv.lock` (`coverage==7.18.0`, Apache-2.0), installed at test time into `/tmp` of the throwaway `docker compose run --rm` container only, from `engine/strategy/container_tests/requirements-coverage.txt` with `--require-hashes --only-binary=:all: --no-deps` (the manylinux x86_64 wheel for CPython 3.14, the pinned image's Python, found by CI on PR #150; hash from PyPI's JSON for 7.18.0). Never in an image that runs the bot; the image digest is unchanged. Critical (CI change): owner's merge |
 | pre-commit | Local hooks (ruff, mypy, gitleaks) | Provisional |
-| Playwright | Dashboard end-to-end tests | Provisional, Sprint 2 |
+| Playwright | Dashboard end-to-end tests (S2-11 `e2e` job) | Approved (owner, 8 Dec 2026, A43): `@playwright/test` 1.65.2 exact in `pnpm-lock.yaml` (with `playwright`, `playwright-core` 1.65.2), Apache-2.0; `pnpm audit`: no known vulnerabilities (8 Dec 2026); Chromium installed in CI only. Report kept 30 days |
 
 ## Security (NEW-5 independent verification)
 
@@ -79,9 +82,9 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Semgrep CE | Static analysis (SAST) | Provisional (P15) | Second independent ruleset |
 | Bandit | Python security lint | Provisional | |
 | pip-audit, pnpm audit | Dependency vulnerabilities | Provisional | |
-| Trivy | Container image scan | Provisional | |
+| Trivy | Container image scan (S2-11 `images` job) | Approved (owner, 8 Dec 2026, A43): image `aquasec/trivy:0.77.0` pinned by digest `sha256:6c905f47…`, Apache-2.0; fails on CRITICAL/HIGH with a fix available; exceptions only in `.trivyignore` with reason and expiry (none). JSON and SARIF reports kept 30 days | Run as an image by digest, not through `trivy-action`, so no third-party action code runs |
 | Checkov | Terraform/IaC scan | Provisional | |
-| OWASP ZAP | Dashboard DAST | Provisional, Sprint 2+ | |
+| OWASP ZAP | Dashboard DAST (S2-11 `dast` job, baseline) | Approved (owner, 8 Dec 2026, A43): image `ghcr.io/zaproxy/zaproxy:2.17.1` pinned by digest `sha256:d0fa70b1…`, Apache-2.0; fails on any High alert (`.github/scripts/zap_gate.py`). JSON, HTML and Markdown reports kept 30 days | Run as an image by digest, not through `action-baseline`, which would need `issues: write` |
 | Dependabot alerts and version updates | Dependency alerts | Owner to enable in repo settings | Alerts are available on Free; could not confirm state from this session |
 
 ## GitHub
@@ -89,6 +92,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Item | Status |
 |---|---|
 | GitHub Actions | Available on Free (private repos have a monthly minutes quota) |
+| Actions used by `ci.yml` (all GitHub-owned, pinned by commit SHA) | `actions/checkout` v4.2.2, `actions/upload-artifact` v4.6.2, `actions/setup-node` v7.2.0 (`8fccf151…`, added by S2-11 for the `e2e` job: Node 22.23.5 on the runner, which also needs Docker for the compose stack). Pending the owner's approval of the new `setup-node` pin with the S2-11 merge |
 | Rulesets / branch protection | Available on Free for public repos. Ruleset prepared in docs/governance/main-ruleset.json; owner applies it |
 | governance workflow | `.github/workflows/governance.yml`, stdlib-only checks; the required status check until S1-03 |
 | CODEOWNERS | Requests owner review; not set as required (approvals = 0, single owner) |

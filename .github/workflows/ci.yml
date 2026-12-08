@@ -334,6 +334,8 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile
+      - name: Dependency audit (fails on high or critical; S2-11)
+        run: pnpm audit --audit-level high
       - name: ESLint (no warnings; includes the no-float rule)
         run: pnpm --filter web lint
       - name: Type-check (strict)
@@ -352,10 +354,160 @@ jobs:
         # fails unless the preload replaces a forged X-Forwarded-For with the real peer.
         run: node web/scripts/check-forwarded-headers.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # S2-11 (A43): end-to-end tests, image scanning and DAST. Every job: contents: read (workflow
+  # default), actions pinned by SHA, scanners pinned by image digest, no secrets (every value is
+  # generated per run), reports kept as artifacts for 30 days.
+  e2e:
+    name: e2e (Playwright, two accounts, simulated prices)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23.5"
+      - name: Random local secrets (never stored)
+        run: .github/scripts/ci_random_env.sh > infra/compose/.env
+      - name: Start db, redis and api (no exchange feed, no bot)
+        run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
+      - name: Migrate, provision api_login, seed two users (credentials stay in RUNNER_TEMP)
+        run: |
+          set -a; . infra/compose/.env; set +a
+          export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"
+          python3 -m venv "$RUNNER_TEMP/uv" && "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          "$RUNNER_TEMP/uv/bin/uv" sync --locked --python 3.12
+          "$RUNNER_TEMP/uv/bin/uv" run --locked alembic -c db/alembic.ini upgrade head
+          "$RUNNER_TEMP/uv/bin/uv" run --locked python -m db.roles provision-api-login
+          E2E_USERS_FILE="$RUNNER_TEMP/e2e-users.json" \
+            "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/e2e_seed.py
+          docker compose -f infra/compose/compose.yaml exec -T api \
+            python - --prices-only < .github/scripts/e2e_seed.py
+      - name: Build and start the dashboard
+        run: docker compose -f infra/compose/compose.yaml --profile web up -d --build --wait --wait-timeout 300 web
+      - name: Install Playwright and Chromium (frozen lock file)
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter web exec playwright install --with-deps chromium
+      - name: Playwright
+        env:
+          E2E_BASE_URL: http://localhost:3000
+        run: E2E_USERS_FILE="$RUNNER_TEMP/e2e-users.json" pnpm --filter web exec playwright test
+      - name: Keep the Playwright report (30 days)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Logs on failure (no secrets are printed by the stack)
+        if: failure()
+        run: docker compose -f infra/compose/compose.yaml --profile web logs --no-color --tail 80 api web
+      - name: Stop stack
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/e2e-users.json"
+          docker compose -f infra/compose/compose.yaml --profile web down -v
+
+  images:
+    name: images (build, Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # aquasec/trivy 0.77.0, pinned by digest (A43).
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build the api and web images
+        run: |
+          docker build -f api/Dockerfile -t tradeplat-api:ci .
+          docker build -f web/Dockerfile --build-arg API_ORIGIN=http://api:8000 -t tradeplat-web:ci .
+      - name: Trivy (fails on CRITICAL or HIGH with a fix available)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/trivy"
+          # Exceptions only through .trivyignore (each with a reason and an expiry); none today.
+          ignore=()
+          [ -f .trivyignore ] && ignore=(--ignorefile /src/.trivyignore)
+          status=0
+          for image in tradeplat-api:ci tradeplat-web:ci; do
+            name=${image%%:*}
+            for format in json sarif; do
+              docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v "$PWD:/src:ro" \
+                -v "$RUNNER_TEMP/trivy:/out" "$TRIVY_IMAGE" image --quiet --scanners vuln \
+                --ignore-unfixed --severity CRITICAL,HIGH "${ignore[@]}" \
+                --format "$format" --output "/out/$name.$format" --exit-code 0 "$image"
+            done
+            found=$(python3 .github/scripts/trivy_count.py "$RUNNER_TEMP/trivy/$name.json")
+            echo "$image: $found fixable CRITICAL/HIGH vulnerabilities" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$found" = "0" ] || python3 .github/scripts/trivy_count.py "$RUNNER_TEMP/trivy/$name.json" --table | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$found" = "0" ] || status=1
+          done
+          exit $status
+      - name: Keep the Trivy reports (30 days)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-reports
+          path: ${{ runner.temp }}/trivy/
+          retention-days: 30
+          if-no-files-found: error
+
+  dast:
+    name: dast (OWASP ZAP baseline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # ghcr.io/zaproxy/zaproxy 2.17.1, pinned by digest (A43).
+      ZAP_IMAGE: ghcr.io/zaproxy/zaproxy:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Random local secrets (never stored)
+        run: .github/scripts/ci_random_env.sh > infra/compose/.env
+      - name: Start db, redis, api and the dashboard
+        run: |
+          docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
+          set -a; . infra/compose/.env; set +a
+          export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"
+          python3 -m venv "$RUNNER_TEMP/uv" && "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          "$RUNNER_TEMP/uv/bin/uv" sync --locked --python 3.12
+          "$RUNNER_TEMP/uv/bin/uv" run --locked alembic -c db/alembic.ini upgrade head
+          "$RUNNER_TEMP/uv/bin/uv" run --locked python -m db.roles provision-api-login
+          docker compose -f infra/compose/compose.yaml --profile web up -d --build --wait --wait-timeout 300 web
+      - name: ZAP baseline (passive; fails on any High alert)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap" && chmod 777 "$RUNNER_TEMP/zap"
+          # -I: warnings alone do not fail the scan; the High check below decides.
+          docker run --rm --network host -v "$RUNNER_TEMP/zap:/zap/wrk:rw" "$ZAP_IMAGE" \
+            zap-baseline.py -t http://localhost:3000 -I -J zap.json -r zap.html -w zap.md \
+            || { code=$?; [ "$code" -le 2 ] || { echo "::error::ZAP did not run (exit $code)"; exit 1; }; }
+          python3 .github/scripts/zap_gate.py "$RUNNER_TEMP/zap/zap.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the ZAP report (30 days)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zap-report
+          path: ${{ runner.temp }}/zap/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Stop stack
+        if: always()
+        run: docker compose -f infra/compose/compose.yaml --profile web down -v
+
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, database, stack, terraform, web]
+    needs: [quality, security, database, stack, terraform, web, e2e, images, dast]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
