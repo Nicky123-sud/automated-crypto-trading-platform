@@ -4,9 +4,10 @@
 - ``PUT /api/v1/accounts/{account_id}/exchange-key`` (account owner, CSRF, hardware-key step-up
   ``account.exchange_key.put``). Every attempt first counts against **5 per account per hour**
   (database counter; the sixth attempt in an hour is audited once, later ones are refused
-  silently with the same 429). The step-up payload is ``{"account_id", "api_key_sha256"}``: it
-  binds the API key without ever carrying the secret, because step-up payload hashes are stored
-  and audited. The key is checked on the Binance Spot Testnet only (``keys.check``); a refused key
+  silently with the same 429). The step-up payload is ``{"account_id", "api_key_hint"}``: the
+  account and the last 4 characters of the API key, which the owner sees and confirms. It never
+  carries the secret (or any digest of the key), because step-up payload hashes are stored and
+  audited. The key is checked on the Binance Spot Testnet only (``keys.check``); a refused key
   stores nothing and the refusal is audited with its reasons, never key material.
 - ``GET`` (account owner): status only (present, venue, permissions as checked, when, and the last
   4 characters of the API key). Never the secret.
@@ -20,7 +21,6 @@ read) is not imported here.
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -72,10 +72,11 @@ class _Body(BaseModel):
 
 
 class PutPayload(_Body):
-    """What the step-up binds: the account and the SHA-256 of the API key, never the secret."""
+    """What the step-up binds: the account and the API key's last 4 characters (shown to the
+    owner when confirming), never the secret or a digest of the key."""
 
     account_id: UUID
-    api_key_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    api_key_hint: str = Field(pattern=r"^[A-Za-z0-9]{4}$")
 
 
 class DeletePayload(_Body):
@@ -188,8 +189,8 @@ async def put_key(account_id: UUID, body: PutKeyIn, request: Request) -> JSONRes
         payload = PutPayload.model_validate(body.payload)
     except ValidationError:
         raise INVALID_PAYLOAD from None
-    digest = hashlib.sha256(body.api_key.encode("ascii")).hexdigest()
-    if payload.account_id != account_id or not hmac.compare_digest(payload.api_key_sha256, digest):
+    hint = key_hint(body.api_key)
+    if payload.account_id != account_id or not hmac.compare_digest(payload.api_key_hint, hint):
         raise INVALID_PAYLOAD
     await _count_submission(request, account_id)  # every attempt counts, before the step-up
     await verify_step_up(request, "account.exchange_key.put", body.payload, body.step_up)

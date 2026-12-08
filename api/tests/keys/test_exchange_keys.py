@@ -98,7 +98,7 @@ def owner_with_key_client(
 def put_payload(account: object, key: ExchangeKey) -> dict[str, Any]:
     return {
         "account_id": str(account),
-        "api_key_sha256": hashlib.sha256(key.api_key.encode()).hexdigest(),
+        "api_key_hint": key.api_key[-4:],
     }
 
 
@@ -285,13 +285,15 @@ def test_an_unreachable_exchange_stores_nothing_and_answers_502(
     )
 
 
-def test_the_step_up_binds_the_api_key_and_never_the_secret(
+def test_the_step_up_binds_the_key_hint_and_never_the_secret(
     make_keys: Any, services: Services
 ) -> None:
     alice = owner_with_key_client(make_keys)
     account = alice.user.accounts[0]
     key, other = fake_key(), fake_key()
-    payload = put_payload(account, other)  # signed for another key
+    while other.api_key[-4:] == key.api_key[-4:]:
+        other = fake_key()
+    payload = put_payload(account, other)  # signed for another key (other last 4 characters)
     body = {
         "payload": payload,
         "step_up": alice.proof("k1", PUT, payload),
