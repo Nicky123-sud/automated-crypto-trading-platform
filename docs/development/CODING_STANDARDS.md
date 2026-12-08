@@ -35,6 +35,7 @@ These are enforced by tooling where possible. Configuration lives in `pyproject.
 ## 6. Database
 - Change the schema only through Alembic migrations. Each migration has a working downgrade and tests.
 - `NUMERIC` for money. Append-only tables never get UPDATE or DELETE grants.
+- **Audit rows are the last statement of a transaction, and every audit-writing helper sets `lock_timeout` (TD-06).** The hash-chain trigger locks `audit_chain_head` until commit, so an audit row written early holds every other audit writer while the rest of the transaction runs. `tradeapi.auth.audit.record` sets `SET LOCAL lock_timeout = '2s'`; a timeout (SQLSTATE 55P03) rolls the whole transaction back and answers 503 `audit_busy` with `Retry-After: 1`. Audit rows are never skipped. Phase 3 and 4 writers (engine, risk, halts) follow the same rule, and their tickets cite it.
 
 ## 7. Tests
 See [TESTING_STRATEGY.md](TESTING_STRATEGY.md). Every behaviour change ships with tests; financial code needs property tests and known answers.

@@ -10,6 +10,13 @@ account (ADR-012), never from a request parameter. Source labels are exactly ``l
   (``FREQTRADE_DRYRUN_ACCOUNT_ID``). For that account they are ``simulated``. For every other
   account, or when the bot cannot answer, they are ``unavailable`` with a ``reason`` and **every
   number null**: never zero, never a cached value. Sources are never summed together.
+- Freqtrade prints trade dates without a time zone (``2026-01-01 10:00:00``); they are UTC. At this
+  boundary a naive date is read as UTC and an aware one is converted to UTC, because ``tradecore``
+  refuses naive datetimes.
+- ``metrics`` reads the bot's whole closed-trade history, page by page (the bot serves at most
+  ``TRADES_PAGE`` per call). If the pages do not add up to the bot's ``total_trades``, or the
+  history exceeds ``MAX_TRADES``, the answer is ``unavailable``: metrics are never computed on a
+  silently truncated history.
 """
 
 from __future__ import annotations
@@ -36,6 +43,9 @@ Source = Literal["live", "testnet", "simulated", "unavailable"]
 NOT_BOUND: Final = "no simulated account bound"
 NO_TRADES: Final = "no closed trades yet"
 BAD_DATA: Final = "bot answered unexpected data"
+TRUNCATED: Final = "trade history incomplete"
+TRADES_PAGE: Final = 500
+MAX_TRADES: Final = 100_000
 ACCOUNT = [requires(Declaration.ACCOUNT_VIEWER)]
 
 router = APIRouter(prefix="/api/v1", tags=["account"])
@@ -188,9 +198,46 @@ def _optional(value: Decimal | None) -> str | None:
     return None if value is None else str(value)
 
 
+def utc(value: Any) -> datetime:
+    """A Freqtrade date as an aware UTC datetime; a date without a time zone is UTC."""
+    if not isinstance(value, str):
+        raise TypeError("a trade date must be a string")
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
+
+
+class TruncatedHistoryError(Exception):
+    """The bot's trade pages do not cover its whole history."""
+
+
+async def _all_trades(settings: Settings) -> list[Any]:
+    """Every trade the bot holds, following ``offset`` until ``total_trades`` is reached."""
+    collected: list[Any] = []
+    total: int | None = None
+    while total is None or len(collected) < total:
+        page = await get_json(settings, f"trades?limit={TRADES_PAGE}&offset={len(collected)}")
+        rows = page["trades"]
+        reported = page["total_trades"]
+        if not isinstance(rows, list) or type(reported) is not int or reported < 0:
+            raise TypeError("unexpected trade page")
+        if total is None:
+            total = reported
+            if total > MAX_TRADES:
+                raise TruncatedHistoryError
+        elif reported != total:
+            raise TruncatedHistoryError  # the history changed while it was being read
+        if not rows and len(collected) < total:
+            raise TruncatedHistoryError
+        collected.extend(rows)
+    if len(collected) != total:
+        raise TruncatedHistoryError
+    return collected
+
+
 def _trades(raw: list[Any]) -> list[Trade]:
     closed = [t for t in raw if not t["is_open"] and t.get("close_date")]
-    closed.sort(key=lambda t: str(t["close_date"]))
     trades = []
     for t in closed:
         amount = _dec(t["amount"])
@@ -199,14 +246,15 @@ def _trades(raw: list[Any]) -> list[Trade]:
         fees = entry * _dec(t["fee_open"]) + exit_ * _dec(t["fee_close"])
         trades.append(
             Trade(
-                entry_time=datetime.fromisoformat(str(t["open_date"]).replace("Z", "+00:00")),
-                exit_time=datetime.fromisoformat(str(t["close_date"]).replace("Z", "+00:00")),
+                entry_time=utc(t["open_date"]),
+                exit_time=utc(t["close_date"]),
                 entry_notional=entry,
                 exit_notional=exit_,
                 fees=fees,
                 net_pnl=_dec(t["close_profit_abs"]),
             )
         )
+    trades.sort(key=lambda trade: trade.exit_time)
     return trades
 
 
@@ -220,8 +268,7 @@ async def metrics(
     try:
         settings = _settings(request)
         balance = await get_json(settings, "balance")
-        listing = await get_json(settings, "trades?limit=500")
-        trades = _trades(listing["trades"])
+        trades = _trades(await _all_trades(settings))
         start = _dec(balance["starting_capital"])
         if not trades:
             return MetricsOut(source="unavailable", as_of=_now(), scope=scope, reason=NO_TRADES)
@@ -232,11 +279,13 @@ async def metrics(
             equity=equity,
             trades=trades,
             periods_per_year=365,
-            period_start=trades[0].entry_time,
+            period_start=min(trade.entry_time for trade in trades),
             period_end=trades[-1].exit_time,
         )
     except FreqtradeUnavailable as exc:
         return MetricsOut(source="unavailable", as_of=_now(), scope=scope, reason=exc.reason)
+    except TruncatedHistoryError:
+        return MetricsOut(source="unavailable", as_of=_now(), scope=scope, reason=TRUNCATED)
     except (KeyError, TypeError, ValueError, MoneyError):
         return MetricsOut(source="unavailable", as_of=_now(), scope=scope, reason=BAD_DATA)
     return MetricsOut(

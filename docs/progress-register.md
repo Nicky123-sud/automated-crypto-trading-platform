@@ -862,3 +862,51 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** (1) **NOT VERIFIED:** the login flow against the running local API (Docker does not run on this machine; the flow is covered by client and message tests only). The owner can check it with `docker compose --profile web up -d --build web`. (2) The `/login` and shell screenshots at phone width are not attached, for the same reason. (3) The API has no "current session" read: the shell keeps the sign-in answer (accounts, active account, context; no secret) in `sessionStorage` and probes the session with `GET /api/v1/halt` without showing its values. A new tab shows "account details unavailable". The user's own name is not exposed by the API. **Follow-up proposed:** `GET /api/v1/auth/session` returning the user's name, memberships and active account. (4) Behind the Next.js rewrite, the API's rate limiter sees the web server's address for every browser. Trusted-proxy handling of `X-Forwarded-For` is a follow-up for S2-11.
 - **Outstanding dependencies:** #153, then #158, then this PR. Critical (new dependencies, CI workflow): the owner's "merge N" and confirmation of the exact versions.
 - **Next recommended task:** the batch is complete; await merges and Claude Web's next READY set.
+
+## 2026-12-08 S2-08 (#42) review fixes (PR #158)
+
+- **Objective:** Claude Web review: metrics were always `unavailable` on a real bot, and only the first 500 trades were read.
+- **Implementation completed:** `account/routes.py`: `utc()` reads a Freqtrade date without a time zone as UTC and converts an aware one to UTC (documented in the module and SYSTEM_ARCHITECTURE section 5). `_all_trades()` follows `offset` in pages of 500 until the bot's `total_trades`; a short or empty page, a `total_trades` that changes during the read, or more than 100,000 trades gives `unavailable` with reason `trade history incomplete` and every number null. Trades are sorted by parsed exit time; `period_start` is the earliest entry.
+- **Files changed:** `api/src/tradeapi/account/routes.py`, `api/tests/test_read_endpoints_unit.py`, `docs/architecture/SYSTEM_ARCHITECTURE.md`, this register.
+- **Tests executed:** `pytest api/tests` (no services): 427 passed, 7 skipped (service tests run in CI). New: a closed trade in Freqtrade's own `/api/v1/trades` shape with naive dates gives `simulated` with exact Decimals; `utc()` on naive, `Z` and `+02:00`; 1,203 trades read as offsets 0, 500, 1000; short, empty-page, over-cap and changing histories are `unavailable` with null numbers; malformed pages are `bot answered unexpected data`.
+- **Results:** VERIFIED locally. The old parsing raised `MoneyError: trade times must be timezone-aware` on a naive Freqtrade date (VERIFIED, reproduced). CI: see the PR.
+- **Security findings:** none. `ruff`, `ruff format`, `mypy` (73 files) clean.
+- **Known limitations:** NOT VERIFIED against a running Freqtrade bot (no Docker on this machine); the payload shape follows Freqtrade's REST schema.
+- **Outstanding dependencies:** owner "merge 158" after #153.
+- **Next recommended task:** S3-02 (#154) review fixes.
+
+- **Review fixes (8 Dec 2026, Claude Web):** the PR says `Refs #41`, not `Closes #41` (VERIFIED: GitHub lists no closing issue for #153); #41 stays open until the 24-hour local run is done. `main` merged in; the RBAC matrix conflict kept both sides (this PR's WebSocket probes and TD-08's ledger probes). Local: `ruff`, `mypy` (129 files) clean; `pytest api/tests` without services: 374 passed, 7 skipped (the matrix runs in CI).
+
+## 2026-12-07 TD-08 (#141): RBAC probes for the capital ledger
+- **Objective:** Prove at the HTTP and database level that a platform admin and another account's user cannot read an account's capital ledger, and require later per-account tables to join the probes in the PR that creates them.
+- **Implementation completed:** The RBAC matrix world seeds a ledger row in every account involved; the account and platform probe routes each try `SELECT ... FROM capital_ledger` inside a savepoint and report what they can read. The matrix asserts **permission denied (SQLSTATE 42501)** in both scopes, with a comment saying what to assert instead if a future migration grants `api_app` SELECT. Database tests: `trading_app` sees only account A's rows with `app.account_id` = A, only B's with B, none with nothing set and none in the platform scope; `api_app` is denied in every scope. S2-14, S4-10, S4-12 and S4-13 each gain the acceptance line "The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141)". No grant, policy or migration changed.
+- **Files changed:** `api/tests/rbac/test_matrix.py`, `db/tests/test_isolation.py`, the S2-14, S4-10, S4-12 and S4-13 ticket files, this register.
+- **Tests executed:** `ruff check .`: all passed; `ruff format`: clean; `mypy`: no issues in 106 files (local, VERIFIED). The database and HTTP tests run in CI (`quality` and `database` jobs): NOT VERIFIED locally, because Docker Desktop on this machine stopped responding (low memory); CI is the evidence, see the PR.
+- **Results:** see the PR's CI.
+- **Security findings:** none; the ledger was already closed to `api_app` (0002), now asserted.
+- **Known limitations:** orders, balances and exchange-key tables do not exist yet; they join the probes in their own PRs (acceptance line added).
+- **Outstanding dependencies:** Claude Web's review recommendation (A34 gate 1; not docs-only), then self-merge.
+- **Next recommended task:** TD-01 (#58).
+
+## 2026-12-07 TD-06 (#139): audit rows last; `lock_timeout` on the audit chain head
+- **Objective:** Stop one slow transaction from blocking every audit writer through the chain-head lock (S2-06 review).
+- **Implementation completed:** `tradeapi.auth.audit.record` runs `SET LOCAL lock_timeout = '2s'` before the insert; SQLSTATE 55P03 becomes `ApiError` 503 `audit_busy` with `Retry-After: 1` (new optional fixed headers on `ApiError`), logged as `audit_lock_timeout`, and the transaction rolls back. Every audit-writing path now writes its audit rows last: `_totp_failed` checks the lockout and revokes the pending session before auditing; `/login`'s failure path checks the lockout before its audits; `/account` reads the database clock before its audit; `/logout` revokes both tokens, then audits; WebAuthn `register/verify` re-reads the new key before its audit. The other paths (login success, TOTP success, context switch, step-up, revocation, owner bootstrap) already ended with the audit. CODING_STANDARDS rule added; DATABASE_ARCHITECTURE note.
+- **Files changed:** `api/src/tradeapi/auth/{audit,routes}.py`, `api/src/tradeapi/errors.py`, `api/src/tradeapi/owner/routes.py`, `api/tests/auth/test_audit_lock_timeout.py`, `db/tests/test_audit_chain.py`, `docs/development/CODING_STANDARDS.md`, `docs/architecture/DATABASE_ARCHITECTURE.md`, this register.
+- **Tests executed:** local `ruff`, `ruff format`, `mypy` (121 files): clean; API tests without services: pass. The held-lock tests (database: a writer fails with 55P03 in 1.5 to 3.5 s; API: failed login, password step, account switch, logout and a wrong TOTP code each answer 503 within 4 s, leave no attempt row, session or revocation behind, and the chain verifies) need the services: CI only, NOT VERIFIED locally (Docker Desktop unresponsive here).
+- **Results:** see the PR's CI.
+- **Security findings:** none; availability only. Audit rows stay mandatory.
+- **Known limitations:** `statement_timeout` is not set (not in scope); engine writers adopt the rule when they exist (Phase 3 and 4).
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth code paths and database session settings).
+- **Next recommended task:** TD-04 (#134).
+
+## 2026-12-07 TD-01 (#58): unit tests for the candle downloader CLI and store
+- **Objective:** Raise unit coverage of `engine/downloader/__main__.py` and `store.py` (0% outside the database job) to at least 90% with branch coverage, with no behaviour change.
+- **Implementation completed:** `engine/tests/test_downloader_cli.py` (fake HTTP and connection; real archive parsing and checksums): approved pairs only (BNB/USDT included, A30), timeframe refusal, inclusive months across a year, DSN driver, a full run with report file and gap lines, missing archives counted, no-checksum stop, checksum mismatch stops before any insert, defaults cover 3 pairs x 4 timeframes, rerun reports zero. `engine/tests/test_downloader_store.py` (fake connection): COPY staging and upsert-once, Decimal prices into COPY, timeframe refused before SQL, gap step per timeframe. `db/tests/test_candle_store.py`: NUMERIC(38, 18) round-trip returns the exact Decimals. `pyproject.toml`: `engine.downloader` joins `[tool.coverage.run] source`, so the quality job's existing `pytest --cov` report shows it (no workflow edit, no threshold change). Finding named (not a defect, no behaviour change): the CLI does not retry a checksum mismatch; it stops the run before inserting (fail closed). Transient HTTP errors are retried inside `fetch` (tested in `test_binance_vision.py`).
+- **Files changed:** `engine/tests/test_downloader_cli.py`, `engine/tests/test_downloader_store.py`, `db/tests/test_candle_store.py`, `pyproject.toml`, this register.
+- **Tests executed (local, VERIFIED unless noted):** `pytest engine/tests/test_downloader_cli.py engine/tests/test_downloader_store.py --cov=engine.downloader --cov-branch`: 23 passed; `__main__.py` 98% (the missed line is the `__main__` guard), `store.py` 100%; full `pytest --cov` (no database): 1,649 passed, 99.10% against 95%, downloader rows in the report; `ruff`, `ruff format`, `mypy` (108 files): clean. The new database test runs in CI only (Docker Desktop unresponsive here): NOT VERIFIED locally.
+- **Results:** acceptance criteria met locally for both modules (>= 90% with branch coverage); CI evidence in the PR.
+- **Security findings:** none (public data only).
+- **Known limitations:** none.
+- **Outstanding dependencies:** Claude Web's review recommendation (A34 gate 1), then self-merge.
+- **Next recommended task:** TD-05 (#135).
+
