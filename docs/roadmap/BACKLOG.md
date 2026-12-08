@@ -83,6 +83,7 @@ Last updated: 8 Dec 2026, 03:40 UTC (owner decisions A42 to A47: S3 storage, S2-
 | [TD-08](issues/phase-02/TD-08-rbac-ledger-probes.md) #141 | RBAC probes for the capital ledger; later per-account tables join the probes. **DONE** (PR #148, `e67fe48`) | medium | S2-04 (DONE) | FR-02, NEW-8 |
 | [TD-09](issues/phase-02/TD-09-login-hash-residual-risk.md) #142 | SECURITY_CONTROLS: residual risk of the login hash lookup. **DONE** (PR #147, `59ec1a5`) | low | S2-04 (DONE) | NFR-03 |
 | [TD-10](issues/phase-02/TD-10-current-session-endpoint.md) ⚠ #161 | Current-session endpoint for the dashboard (proposed in PR #160). **IN REVIEW** (8 Dec; draft PR, waits for "merge N") | high | S2-09 (#43, PR #160) | FR-01, FR-02, NEW-8 |
+| [TD-11](issues/phase-02/TD-11-web-websocket-proxy.md) ⚠ | Live-price WebSocket through the dashboard's web server (found with S2-10: the upgrade gets a 404, so prices poll). **SPEC** | medium | S2-07, S2-09, TD-03 (#169) | FR-05, NFR-08 |
 | [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 
