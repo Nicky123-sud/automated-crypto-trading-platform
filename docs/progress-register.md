@@ -1008,3 +1008,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** migration revision 0007 collides with S2-13a's 0007 (#171, stacked on this branch); #171 is renumbered to 0008 when it takes this rework. Disabling a user (S2-13a) must also revoke device cookies; added there.
 - **Outstanding dependencies:** the owner's re-review and "merge N" (critical: auth).
 - **Next recommended task:** #171 (S2-13a) rework.
+
+## 2026-12-08 S2-13a (#110) rework: no account-existence disclosure (owner decision, 09:37 UTC)
+- **Objective:** The unauthenticated acceptance route and the signed-in viewer route must not reveal whether an email belongs to a registered user.
+- **Implementation completed:**
+  - Acceptance: every refusal (`unknown`, `used`, `expired`, `email_mismatch`, `email_taken`) gives one 400 `invalid_invitation`, byte-identical in body and headers. Each does the same work before the database answers: one Argon2 hash and one TOTP sealing (unchanged order, now tested).
+  - Viewer grant and revoke: always 202 `{"status": "request_recorded", "account_id", "access"}`, whatever the outcome. The audit row (`account.viewer.granted`/`revoked`) records the true result (`ok`, `unchanged`, `not_found`, `self`) for every attempt. A per-account-owner limit of 10 attempts per hour (Redis, keyed on the user id, counted before the step-up; 429; 503 if Redis is down).
+  - Invitation creation stays platform-owner only.
+  - Branch brought current: `main` merged (TD-10), then the reworked TD-03 branch. The migration is renumbered **0007 to 0008** (TD-03's 0007 comes first), and disabling a user now also revokes their device cookies.
+- **Files changed:** `api/src/tradeapi/admin/{routes.py,store.py}`, `db/migrations/versions/0008_invitations_user_admin.py` (renamed), `api/openapi.json`, `web/src/api/schema.ts`, `api/tests/admin/{conftest.py,test_invitations.py}`, `db/tests/{test_invitations.py,test_migrations.py}`, `docs/security/SECURITY_CONTROLS.md` (5.4 rows and the residual), `docs/operations/RUNBOOK.md` (8.2), `docs/roadmap/TRACEABILITY_MATRIX.md`, this register.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format --check`, `mypy` (165 files) clean; `api/tests/admin` + `db/tests/test_invitations.py` + `db/tests/test_login_devices.py` **77 passed** (new: `test_every_acceptance_refusal_is_byte_identical_and_does_the_same_work`, `test_the_viewer_answer_does_not_reveal_whether_an_email_is_registered`, `test_viewer_changes_are_limited_to_ten_per_account_owner_per_hour`); `db/tests/test_migrations.py` + `test_isolation.py` **157 passed** (round trip through 0007 and 0008, `test_downgrade_restores_the_0007_shape_exactly`); unit `test_owner_ceremony.py`, `test_startup_check.py`, `test_openapi_contract.py` 47 passed. The full suites run in CI (this machine stopped a full local run for low memory earlier today).
+- **Results:** CI: see PR #171.
+- **Security findings:** none open. **Residual (recorded in SECURITY_CONTROLS 5.4):** once a grant succeeds, the viewer shows among the account's members, so a successful grant reveals that the email was registered; limited by the 10-per-hour cap, the step-up and invite-only onboarding.
+- **Known limitations:** as before (no invitation revoke call, no email delivery, screens in S2-13b).
+- **Outstanding dependencies:** #169 (TD-03) merges first (this branch is stacked on it); the owner's re-review and "merge N".
+- **Next recommended task:** #170 screenshots, then TD-07.

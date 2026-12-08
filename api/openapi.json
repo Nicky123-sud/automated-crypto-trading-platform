@@ -1350,6 +1350,7 @@
         "type": "object"
       },
       "ViewerOut": {
+        "description": "The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the\nemail belongs to a registered user. The audit row keeps the true outcome.",
         "properties": {
           "access": {
             "enum": [
@@ -1364,25 +1365,16 @@
             "title": "Account Id",
             "type": "string"
           },
-          "result": {
-            "enum": [
-              "ok",
-              "unchanged"
-            ],
-            "title": "Result",
-            "type": "string"
-          },
-          "viewer_id": {
-            "format": "uuid",
-            "title": "Viewer Id",
+          "status": {
+            "const": "request_recorded",
+            "title": "Status",
             "type": "string"
           }
         },
         "required": [
+          "status",
           "account_id",
-          "viewer_id",
-          "access",
-          "result"
+          "access"
         ],
         "title": "ViewerOut",
         "type": "object"
@@ -1421,7 +1413,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {

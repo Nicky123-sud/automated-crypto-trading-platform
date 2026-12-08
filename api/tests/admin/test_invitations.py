@@ -11,15 +11,22 @@ import secrets
 import uuid
 from typing import Any
 
+import pytest
+
+from tradeapi.admin import routes as admin_routes
+from tradeapi.auth.crypto import seal_totp_secret
+
 from ..auth.conftest import Services, owner_execute, owner_rows, require_services, seed_user
 from ..conftest import LogCapture
 from ..owner.conftest import KeyClient
 from .conftest import (
     Browser,
+    Invited,
     accept,
     admin_context,
     as_seeded,
     invite,
+    invite_email,
     step_up_patch,
     step_up_post,
 )
@@ -186,6 +193,65 @@ def test_a_tampered_token_or_another_email_is_refused_with_the_same_answer(
     assert accept(browser, invited, password()).status_code == 201
 
 
+def test_every_acceptance_refusal_is_byte_identical_and_does_the_same_work(
+    make_keys: Any, services: Services, browser_for: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = platform_owner(make_keys)
+    browser = browser_for(owner)
+    service = getattr(browser.client.app, "state").auth  # noqa: B009 - typed as an ASGI app
+    work = {"hash": 0, "seal": 0}
+    real_hash, real_seal = service.passwords.hash, seal_totp_secret
+
+    def counting_hash(password: str) -> str:
+        work["hash"] += 1
+        return str(real_hash(password))
+
+    def counting_seal(*args: Any) -> Any:
+        work["seal"] += 1
+        return real_seal(*args)
+
+    monkeypatch.setattr(service.passwords, "hash", counting_hash)
+    monkeypatch.setattr(admin_routes, "seal_totp_secret", counting_seal)
+
+    used = invite(owner)
+    assert accept(browser, used, password()).status_code == 201
+    expired = invite(owner)
+    owner_execute(
+        services,
+        "UPDATE invitations SET expires_at = now() - interval '1 second' WHERE id = :i",
+        i=expired.invitation_id,
+    )
+    mismatch = invite(owner)
+    registered = seed_user(services, accounts=0)
+    taken = invite_email(owner, registered.email)
+    unknown = Invited("x" * 43, f"{uuid.uuid4().hex}@example.invalid", "")
+    cases = {
+        "used": (used, None),
+        "expired": (expired, None),
+        "unknown": (unknown, None),
+        "email_mismatch": (mismatch, f"{uuid.uuid4().hex}@example.invalid"),
+        "email_taken": (taken, None),
+    }
+    answers = {}
+    for label, (invited, email) in cases.items():
+        before = dict(work)
+        browser.clock.now += 61
+        response = browser.post(
+            "/accept-invitation",
+            {"token": invited.token, "email": email or invited.email, "password": password()},
+            headers={"X-Request-ID": "same-request-id"},
+        )
+        answers[label] = (response.status_code, response.content, sorted(response.headers.items()))
+        # The same work before the database answers: one Argon2 hash and one TOTP sealing.
+        assert (work["hash"] - before["hash"], work["seal"] - before["seal"]) == (1, 1), label
+    first = answers["used"]
+    assert first[0] == 400
+    for label, answer in answers.items():
+        assert answer == first, label
+    reasons = [r[3]["reason"] for r in audit(services, "auth.invitation.refused")[-5:]]
+    assert reasons == list(cases)
+
+
 def test_two_invited_users_cannot_see_each_others_accounts(
     make_keys: Any, browser_for: Browser
 ) -> None:
@@ -296,7 +362,16 @@ def test_platform_users_lists_status_only(make_keys: Any, browser_for: Browser) 
     assert rows[str(user.id)]["disabled"] is False
 
 
-# Viewers -----------------------------------------------------------------------------------------
+# Viewers (owner decision, 8 Dec 2026: no account-existence disclosure) ----------------------------
+
+
+def membership(services: Services, account: object, user_id: object) -> list[tuple[Any, ...]]:
+    return owner_rows(
+        services,
+        "SELECT role FROM account_memberships WHERE account_id = :a AND user_id = :u",
+        a=account,
+        u=user_id,
+    )
 
 
 def test_an_account_owner_grants_and_revokes_a_viewer(make_keys: Any, services: Services) -> None:
@@ -307,29 +382,24 @@ def test_an_account_owner_grants_and_revokes_a_viewer(make_keys: Any, services: 
     path = f"/accounts/{account}/viewers"
     grant = {"account_id": str(account), "email": bob.email, "access": "grant"}
     response = step_up_post(alice, path, "account.viewer.grant", grant)
-    assert response.status_code == 200, response.text
-    assert response.json()["viewer_id"] == str(bob.id)
-    memberships = owner_rows(
-        services,
-        "SELECT role FROM account_memberships WHERE account_id = :a AND user_id = :u",
-        a=account,
-        u=bob.id,
-    )
-    assert memberships == [("viewer",)]
+    assert response.status_code == 202, response.text
+    assert response.json() == {
+        "status": "request_recorded",
+        "account_id": str(account),
+        "access": "grant",
+    }
+    assert membership(services, account, bob.id) == [("viewer",)]
     row = audit(services, "account.viewer.granted")[-1]
-    assert (row[1], row[2], row[3]["viewer"]) == (alice.user.id, account, str(bob.id))
+    assert (row[1], row[2], row[3]["viewer"], row[3]["result"]) == (
+        alice.user.id,
+        account,
+        str(bob.id),
+        "ok",
+    )
 
     revoke = {"account_id": str(account), "email": bob.email, "access": "revoke"}
-    assert step_up_post(alice, path, "account.viewer.revoke", revoke).status_code == 200
-    assert (
-        owner_rows(
-            services,
-            "SELECT role FROM account_memberships WHERE account_id = :a AND user_id = :u",
-            a=account,
-            u=bob.id,
-        )
-        == []
-    )
+    assert step_up_post(alice, path, "account.viewer.revoke", revoke).status_code == 202
+    assert membership(services, account, bob.id) == []
 
 
 def test_a_viewer_grant_is_only_for_the_sessions_own_account(
@@ -345,11 +415,46 @@ def test_a_viewer_grant_is_only_for_the_sessions_own_account(
     assert response.json()["code"] == "forbidden"
 
 
-def test_an_unknown_viewer_email_gets_one_generic_answer(make_keys: Any) -> None:
+def test_the_viewer_answer_does_not_reveal_whether_an_email_is_registered(
+    make_keys: Any, services: Services
+) -> None:
     alice: KeyClient = make_keys()
     assert alice.register("k1").status_code == 201
     account = alice.user.accounts[0]
-    payload = {"account_id": str(account), "email": "nobody@example.invalid", "access": "grant"}
-    response = step_up_post(alice, f"/accounts/{account}/viewers", "account.viewer.grant", payload)
-    assert response.status_code == 404
-    assert response.json()["code"] == "not_found"
+    path = f"/accounts/{account}/viewers"
+    registered = seed_user(services, accounts=0).email
+    cases = {
+        "registered": registered,
+        "unknown": f"nobody-{uuid.uuid4().hex[:8]}@example.invalid",
+        "self": alice.user.email,
+    }
+    answers = {}
+    for label, email in cases.items():
+        payload = {"account_id": str(account), "email": email, "access": "grant"}
+        response = step_up_post(alice, path, "account.viewer.grant", payload)
+        answers[label] = (
+            response.status_code,
+            response.content,
+            response.headers.get("cache-control"),
+        )
+    assert answers["registered"] == answers["unknown"] == answers["self"]
+    assert answers["unknown"][0] == 202
+    # The audit rows keep the true outcomes.
+    results = [r[3]["result"] for r in audit(services, "account.viewer.granted")[-3:]]
+    assert results == ["ok", "not_found", "self"]
+
+
+def test_viewer_changes_are_limited_to_ten_per_account_owner_per_hour(make_keys: Any) -> None:
+    alice: KeyClient = make_keys()
+    assert alice.register("k1").status_code == 201
+    account = alice.user.accounts[0]
+    path = f"/accounts/{account}/viewers"
+    codes = []
+    for i in range(11):  # no step-up: each attempt still counts, before the step-up check
+        payload = {
+            "account_id": str(account),
+            "email": f"probe-{i}@example.invalid",
+            "access": "grant",
+        }
+        codes.append(alice.post(path, {"payload": payload}).status_code)
+    assert codes == [403] * 10 + [429]

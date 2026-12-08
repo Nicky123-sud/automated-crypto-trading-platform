@@ -934,7 +934,11 @@ export interface components {
             /** Error Type */
             type: string;
         };
-        /** ViewerOut */
+        /**
+         * ViewerOut
+         * @description The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the
+         *     email belongs to a registered user. The audit row keeps the true outcome.
+         */
         ViewerOut: {
             /**
              * Access
@@ -947,15 +951,10 @@ export interface components {
              */
             account_id: string;
             /**
-             * Result
-             * @enum {string}
+             * Status
+             * @constant
              */
-            result: "ok" | "unchanged";
-            /**
-             * Viewer Id
-             * Format: uuid
-             */
-            viewer_id: string;
+            status: "request_recorded";
         };
     };
     responses: never;
@@ -982,7 +981,7 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };

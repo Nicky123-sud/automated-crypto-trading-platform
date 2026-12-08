@@ -18,7 +18,9 @@ Under ``/api/v1``, with the per-client rate limit and, on every write, the CSRF 
   ``platform.account.disable`` or ``.enable``): disabling also sets the account's halt; enabling
   never clears it.
 - ``POST accounts/{account_id}/viewers`` (``account_owner``, step-up ``account.viewer.grant`` or
-  ``.revoke``): the account is the session's active account; the path must name it.
+  ``.revoke``): the account is the session's active account; the path must name it. Always 202
+  ``request_recorded``, whether or not the email is a registered user's (owner decision, 8 Dec
+  2026: no account-existence disclosure); at most 10 attempts per account owner per hour.
 
 Tokens, emails and passwords are never logged or audited; audit rows carry ids and reasons only.
 O22 (decision 6): nothing here enables live trading; a new account starts halted.
@@ -37,12 +39,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from redis.exceptions import RedisError
 
 from tradeapi.admin import store
 from tradeapi.auth import audit
 from tradeapi.auth.crypto import invitation_token_hash, normalise_email, seal_totp_secret
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
-from tradeapi.auth.routes import CSRF, NO_STORE, Service, auth_service, rate_limit
+from tradeapi.auth.ratelimit import RateLimiter
+from tradeapi.auth.routes import CSRF, NO_STORE, UNAVAILABLE, Service, auth_service, rate_limit
 from tradeapi.auth.totp import new_secret, provisioning_uri
 from tradeapi.db import account_tx, platform_tx
 from tradeapi.errors import ApiError
@@ -58,21 +62,26 @@ __all__ = [
 ]
 
 INVITATION_TTL_HOURS: Final = 72  # computed by the database function; stated here for the docs
+VIEWER_LIMIT: Final = 10  # grant or revoke attempts per account owner per hour (owner, 8 Dec 2026)
+VIEWER_WINDOW_SECONDS: Final = 3600
+VIEWER_KEY_PREFIX: Final = "tradeapi:rl:viewer-change:"
 TOKEN_BYTES: Final = 32  # 256 bits (decision 3)
 
 INVALID_INVITATION: Final = ApiError(
     HTTPStatus.BAD_REQUEST, "invalid_invitation", "This invitation cannot be used"
 )
 NOT_FOUND: Final = ApiError(HTTPStatus.NOT_FOUND, "not_found", "Not found")
-NO_SUCH_USER: Final = ApiError(HTTPStatus.NOT_FOUND, "not_found", "No such user")
+VIEWER_RATE_LIMITED: Final = ApiError(
+    HTTPStatus.TOO_MANY_REQUESTS,
+    "rate_limited",
+    "Too many requests",
+    headers={"Retry-After": "3600"},
+)
 CANNOT_CHANGE_SELF: Final = ApiError(
     HTTPStatus.CONFLICT, "cannot_change_self", "You cannot change your own access here"
 )
 CANNOT_CHANGE_OWNER: Final = ApiError(
     HTTPStatus.CONFLICT, "cannot_change_owner", "The platform owner cannot be disabled here"
-)
-IS_ACCOUNT_OWNER: Final = ApiError(
-    HTTPStatus.CONFLICT, "is_account_owner", "That user owns this account"
 )
 
 invite_router = APIRouter(prefix="/api/v1/auth", tags=["auth"], dependencies=[Depends(rate_limit)])
@@ -157,10 +166,12 @@ class ViewerPayload(_Body):
 
 
 class ViewerOut(BaseModel):
+    """The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the
+    email belongs to a registered user. The audit row keeps the true outcome."""
+
+    status: Literal["request_recorded"]
     account_id: UUID
-    viewer_id: UUID
     access: Literal["grant", "revoke"]
-    result: Literal["ok", "unchanged"]
 
 
 def _payload[T: BaseModel](model: type[T], payload: dict[str, Any]) -> T:
@@ -368,9 +379,29 @@ async def account_status(account_id: UUID, body: StepUpBody, request: Request) -
 # Account owner -----------------------------------------------------------------------------------
 
 
+async def _viewer_limit(request: Request, actor: UUID) -> None:
+    """10 grant or revoke attempts per account owner per hour (Redis; 503 if unavailable), so the
+    route cannot be used to test many emails. Keyed on the user id, which is not personal data."""
+    service = auth_service(request)
+    limiter = RateLimiter(
+        service.redis,
+        limit=VIEWER_LIMIT,
+        window_seconds=VIEWER_WINDOW_SECONDS,
+        clock=service.clock,
+        key_prefix=VIEWER_KEY_PREFIX,
+    )
+    try:
+        allowed = await limiter.allow(str(actor))
+    except (RedisError, OSError, TimeoutError):
+        raise UNAVAILABLE from None
+    if not allowed:
+        raise VIEWER_RATE_LIMITED
+
+
 @accounts_router.post(
     "/{account_id}/viewers",
     response_model=ViewerOut,
+    status_code=HTTPStatus.ACCEPTED,
     dependencies=[*CSRF, requires(Declaration.ACCOUNT_OWNER)],
 )
 async def viewers(account_id: UUID, body: StepUpBody, request: Request) -> JSONResponse:
@@ -380,33 +411,24 @@ async def viewers(account_id: UUID, body: StepUpBody, request: Request) -> JSONR
     payload = _payload(ViewerPayload, body.payload)
     if payload.account_id != account_id:
         raise INVALID_PAYLOAD
+    actor = user_of(authz)
+    await _viewer_limit(request, actor)  # every attempt counts, before the step-up
     grant = payload.access == "grant"
     action = "account.viewer.grant" if grant else "account.viewer.revoke"
     await verify_step_up(request, action, body.payload, body.step_up)
-    actor = user_of(authz)
     async with account_tx(auth_service(request).engine, authz) as conn:
         result, viewer = await store.set_viewer(
             conn, actor, account_id, normalise_email(payload.email), grant=grant
         )
-        if result in {"ok", "unchanged"} and viewer is not None:
-            await store.record_admin(
-                conn,
-                "account.viewer.granted" if grant else "account.viewer.revoked",
-                actor,
-                account_id,
-                viewer=str(viewer),
-                result=result,
-            )
-    if result == "not_found" or viewer is None:
-        raise NO_SUCH_USER
-    if result == "self":
-        raise CANNOT_CHANGE_SELF
-    if result == "account_owner":
-        raise IS_ACCOUNT_OWNER
-    out = ViewerOut(
-        account_id=account_id,
-        viewer_id=viewer,
-        access=payload.access,
-        result="ok" if result == "ok" else "unchanged",
+        await store.record_admin(  # the true outcome, never shown to the caller
+            conn,
+            "account.viewer.granted" if grant else "account.viewer.revoked",
+            actor,
+            account_id,
+            viewer=str(viewer) if viewer is not None else None,
+            result=result,
+        )
+    out = ViewerOut(status="request_recorded", account_id=account_id, access=payload.access)
+    return JSONResponse(
+        out.model_dump(mode="json"), status_code=HTTPStatus.ACCEPTED, headers=NO_STORE
     )
-    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)

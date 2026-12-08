@@ -157,8 +157,8 @@ The screens arrive with S2-13b. Until then, as the platform owner in the admin c
 
 - The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, invite again; the old link stays usable until it expires (no revoke call yet).
 - The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
-- Disabling a user ends their sessions at once. Disabling an account halts it; enabling it again leaves it halted.
-- Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`).
+- Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
+- Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
 
 ## 9. Handover and maintenance
 **Planned (S9-03, O13):**

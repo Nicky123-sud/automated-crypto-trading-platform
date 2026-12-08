@@ -69,7 +69,10 @@ class Invited:
 
 
 def invite(owner: KeyClient, name: str = "New account") -> Invited:
-    email = f"{uuid.uuid4().hex}@example.invalid"
+    return invite_email(owner, f"{uuid.uuid4().hex}@example.invalid", name)
+
+
+def invite_email(owner: KeyClient, email: str, name: str = "New account") -> Invited:
     response = step_up_post(
         owner,
         "/platform/invitations",
