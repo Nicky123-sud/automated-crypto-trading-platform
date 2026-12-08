@@ -62,6 +62,18 @@ CI run link; local run log summary (connect and reconnect counts only, no IPs or
 ### Rollback
 Revert; remove the compose service. No schema change.
 
+### Residual risks (recorded 8 Dec 2026, after merge of PR #153)
+Both are known limits of the merged relay, not defects against its acceptance criteria. Prices are public market data and the socket sends nothing account-specific, so neither exposes account data. Neither may be relied on by a trading decision: the stale-data pause (S4-06, ADR-007 L1) must not reuse this flag as-is.
+
+1. **The stale flag follows the miniTicker time only.** `exchange_ts` is the event time `E` of the latest `<symbol>@miniTicker` frame (`engine/marketfeed/binance_public.py`). The `@bookTicker` stream that carries bid and ask has no event time. So:
+   - if bookTicker stops while miniTicker keeps arriving, bid and ask can be old while `stale` is `false`;
+   - the relay compares the exchange's clock with the API host's clock (`now - exchange_ts > 30 s`, `api/src/tradeapi/market/ws.py`). A host clock running behind hides staleness by the size of the skew; one running ahead marks fresh prices stale.
+
+   Mitigation if the flag ever feeds a decision: keep a receive time per stream at the publisher (today one `received_ts` covers the whole quote), take staleness from the older of the bid/ask and last-price receive times, and require NTP on the host (alarm on skew).
+2. **An open price socket outlives a revoked session.** The session cookie, Origin and socket count are checked once, before the socket is accepted. The relay loop never checks the session again, so after logout, session revocation, user disablement or role change an already-open socket keeps receiving prices until the browser or the server closes it. The per-session socket counter lives in the API process's memory, so it is per process and resets on restart.
+
+   Mitigation (proposed follow-up, not in any authorised ticket): re-check the session on each 5 s heartbeat (or subscribe to a revocation channel) and close with 4401 when it is gone; test logout and revocation closing an open socket.
+
 ## Objective
 Stream public BTC/USDT, ETH/USDT and BNB/USDT (A30, ADR-013) tickers from the exchange's market-data WebSocket into Redis pub/sub and on to browsers through an authenticated API WebSocket, with explicit staleness.
 
