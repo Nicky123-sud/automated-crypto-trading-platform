@@ -24,5 +24,11 @@ coverage.xml
 *.tfvars
 *.tfplan
 
+# S3-10: research output lives in the research store (RESEARCH_STORE, outside the repository);
+# these names are also refused by governance_check.py if ever forced in (A32).
+results/
+models/
+*.params.json
+research-data/
 # S3-03: calibration output stays private until S3-10 decides storage (A32)
 backtest/.private/
