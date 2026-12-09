@@ -58,6 +58,11 @@ AdminAction = Literal[
     "account.viewer.granted",
     "account.viewer.revoked",
     "admin.user.erased",  # TD-07: details carry the erasure_ref only
+    # S2-14a: exchange keys (details never carry key material)
+    "account.exchange_key.stored",
+    "account.exchange_key.refused",
+    "account.exchange_key.deleted",
+    "account.exchange_key.limited",
 ]
 Detail = str | int | bool | None
 

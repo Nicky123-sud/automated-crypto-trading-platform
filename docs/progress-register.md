@@ -60,6 +60,29 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 TD-11 (#175): live-price WebSocket through the web server (Claude Code)
+- **Objective:** let `WS /api/v1/ws/prices` work from the browser through the dashboard's web server (option A, no new package).
+- **Implementation completed:** `web/ws-proxy.mjs`: the TD-03 preload hands every upgrade to it instead of Next.js. Exactly one path is proxied to `API_ORIGIN`; other upgrades get 404. Allow-listed headers, a 10 s upgrade timeout, no half-open sockets, nothing logged. `web/Dockerfile` ships the module and sets the runtime `API_ORIGIN`. The CI check of the built server now opens a WebSocket through it.
+- **Files changed:** `web/ws-proxy.mjs`, `web/ws-proxy.d.mts`, `web/forwarded-for.mjs`, `web/forwarded-for.d.mts`, `web/src/server/ws-proxy.test.ts`, `web/scripts/check-forwarded-headers.mjs`, `web/Dockerfile`, `docs/security/THREAT_MODEL.md`, this register.
+- **Tests executed:** `pnpm --dir web lint`, `typecheck`, `test`; `pnpm --filter web build`; `node web/scripts/check-forwarded-headers.mjs`.
+- **Results:** VERIFIED: lint clean; typecheck clean; 107 web tests passed (23 new for the proxy); the built-server check passed (101 and an echoed frame through the preload, the real peer as `X-Forwarded-For`, the cookie and Origin unchanged; another path 404, never reaching the upstream).
+- **Security findings:** VERIFIED on the built server: Next.js 16.5.1 as shipped **does** forward WebSocket upgrades, for every `/api/*` path. The proxy narrows this to the one path.
+- **Known limitations:** BLOCKED, OWNER DECISION REQUIRED. The 404 seen with S2-10 does not come from Next.js. The API image has no WebSocket library (VERIFIED: `websockets` and `wsproto` are missing in `tradeplat-api:local`; `uv export --package tradeapi` lists only `uvicorn`), so uvicorn treats the upgrade as plain HTTP and Starlette answers 404. `websockets` 17.4 is in `uv.lock` and the tooling inventory for S1-09 only. Pushed prices in compose need it added to `api/pyproject.toml`, a dependency change for `tradeapi` that the ticket does not cover ("New dependencies: None"). The Overview check also needs S2-10 (#170).
+- **Outstanding dependencies:** the owner's decision on adding `websockets` to `tradeapi`; S2-10 for the end-to-end Overview check.
+- **Next recommended task:** TD-12 (#176).
+- **Review fixes, 9 Dec 2026 (owner, 8 Dec 20:47 and 20:48 UTC):** `websockets>=17.4` added to `tradeapi` (owner-approved; lock metadata only, 17.4 unchanged; `pip-audit` on the API requirements: "No known vulnerabilities found"). CI `stack` step: the built API image answers an upgrade of `/api/v1/ws/prices` without a session with 403, not 404. Proxy tests: API restart (502 while down, piped again once back) and 40 reconnects without leaked sockets (30 proxy tests). `api/tests/test_price_stream_display_only.py`: only the relay and the two market endpoints touch the price stream; strategy, guard, `tradecore` and backtest code cannot import it. Comments that said Next.js answers upgrades with 404 corrected. The Overview's stale and unavailable labels are S2-10's (#170, `view.test.ts`, `data.test.ts`); the browser check is S2-11's e2e.
+## 2026-12-08 S2-14a (#111): per-account exchange keys, testnet only (Claude Code)
+- **Objective:** let each account owner store their own Binance Spot Testnet key, checked for permissions, sealed for that account only and never shown again (A46, A48).
+- **Implementation completed:** migration 0010 (`exchange_keys`, `exchange_key_submissions`, owner-only functions, erasure extension); `api/src/tradeapi/keys/` (`seal`, `check`, `store`, `routes`, `execution`); `GET`, `PUT` and `DELETE /api/v1/accounts/{account_id}/exchange-key`; step-up actions `account.exchange_key.put` and `.delete`; four `account.exchange_key.*` audit actions; OpenAPI and web types regenerated.
+- **Files changed:** the above, `api/src/tradeapi/app.py`, `owner/stepup.py`, `admin/store.py`, `api/openapi.json`, `web/src/api/schema.ts`; tests `api/tests/keys/`, `db/tests/test_exchange_keys.py`, `db/tests/test_isolation.py`, `db/tests/test_migrations.py`, `api/tests/rbac/test_startup_check.py`; `docs/security/SECRETS_MANAGEMENT.md`, `THREAT_MODEL.md`, this register.
+- **Tests executed:** ruff, mypy; `pytest api/tests`, `pytest db/tests` with TimescaleDB and Redis (throwaway local containers).
+- **Results:** see the PR (local and CI).
+- **Security findings:** step-up payload hashes are stored and audited, so the PUT's step-up binds the account and the API key's last 4 characters, never the secret or a digest of the key (a first version bound the key's SHA-256; CodeQL flagged it as weak hashing of sensitive data, and the design was changed rather than the alert dismissed). The testnet's account endpoint cannot report transfer, futures or options; the checker refuses any permission-list entry other than `SPOT`.
+- **Known limitations:** NOT VERIFIED against the real testnet (no key; CO-3 is blocked): whether a real testnet key reports `canWithdraw: false`. If it reports true, every testnet key is refused (fail closed) and the rule needs the owner's decision. The screen is S2-14b.
+- **Outstanding dependencies:** the owner's merge; a real testnet key on the owner's machine for the live check (CO-3).
+- **Next recommended task:** S2-11 (#45), stacked on S2-10 (#170).
+- **Review fix, 9 Dec 2026 (owner, 8 Dec 20:48 UTC):** the key check no longer follows HTTP redirects (`NO_REDIRECTS` opener; `urlopen` followed them and, VERIFIED with a one-off script, sent the `X-MBX-APIKEY` header to the redirect target). `api/tests/test_keys_redirects.py`: 301, 302, 303, 307 and 308 to an external host, the production Binance host and a plain-http testnet URL each make no second request, report the key unreachable, and leave the key, secret, signature and redirect URL out of the result and the logs (16 passed). The step-up payload and the submission-count order are unchanged (the latter is TD-15).
+
 ## 2026-12-08 TD-12 (#176): login hardening follow-ups (Claude Code)
 - **Objective:** close the three LOW findings from the TD-03 and S2-13a review without weakening A49 or A50.
 - **Implementation completed:** (1) IPv6 clients count as their /64 for the per-address limit and the pair (`client_ip.bucket`); IPv4 exact. (2) The fifth wrong TOTP code from the session's own pair ends a `pending_totp` session; the next request answers as an expired session. Counted from `login_attempts`, no migration. (3) `auth.login.throttled` and `auth.invitation.refused` rows capped at one per (scope, subject) per 15 minutes, with a `suppressed` count in the next row (`auth/audit_cap.py`, Redis, per-process subject tags).
@@ -81,6 +104,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the before/after Trivy count needs S2-11's `images` job (#181) or a local scan; the web image is not built on this machine (memory).
 - **Outstanding dependencies:** the owner's decision on the Debian findings; "merge N".
 - **Next recommended task:** the owner's decisions, then #181.
+## 2026-12-09 TD-13 (#182): price endpoints keep the stored source label (Claude Code)
+- **Objective:** A40: a price shown on the dashboard carries the label of the message it came from, on `GET /api/v1/prices` and `WS /api/v1/ws/prices` alike.
+- **Implementation completed:** `api/src/tradeapi/market/sources.py`: one table, `public` (the relay) to `live`; `live`, `testnet`, `simulated` pass through; anything else or missing to `unavailable` with the fixed reason "price source not recognised". `annotate` (the socket) applies it and sends an unknown source as that pair's `unavailable` status; the endpoint uses the message's label instead of the hard-coded `live`. The relay is unchanged.
+- **Files changed:** `api/src/tradeapi/market/{sources,ws,routes}.py`, `api/tests/test_price_source_labels.py` (new), `api/tests/test_market_ws_unit.py` (one assertion that expected `public` to pass through), this register.
+- **Tests executed:** ruff, mypy; `pytest` (default suite, no services).
+- **Results:** VERIFIED: the new tests could not even be collected on `main` (no mapping module), and #181's e2e run showed the endpoint answering LIVE for a simulated price; with the change, 2,012 passed, 22 skipped. `api/openapi.json` unchanged.
+- **Security findings:** none. No limit or risk code touched.
+- **Known limitations:** the Overview's browser check is S2-11's e2e job (#181), after #170, TD-13 and TD-14 merge.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** TD-14 (#183).
 
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 

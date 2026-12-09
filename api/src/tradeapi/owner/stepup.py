@@ -83,6 +83,9 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "account.viewer.revoke": ActionSpec("REVOKE VIEWER", "account"),
     # TD-07: the platform owner erases a user's personal data (bound to the user id).
     "user.erase": ActionSpec("ERASE USER", "user"),
+    # S2-14a: the account owner stores or deletes the account's testnet exchange key.
+    "account.exchange_key.put": ActionSpec("SAVE EXCHANGE KEY", "account"),
+    "account.exchange_key.delete": ActionSpec("DELETE EXCHANGE KEY", "account"),
 }
 
 UNAVAILABLE: Final = ApiError(

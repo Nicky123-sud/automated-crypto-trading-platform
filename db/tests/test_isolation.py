@@ -58,6 +58,17 @@ PER_ACCOUNT = {
         "INSERT INTO halt_state (account_id, halted, set_by) VALUES (:a, TRUE, 'probe')",
         "reason = reason",
     ),
+    # S2-14a (0010): no application role has a grant on these; the probe role proves the policy.
+    "exchange_keys": (
+        "INSERT INTO exchange_keys (account_id, owner_user_id, venue, key_hint, sealed, nonce,"
+        " permissions, checked_at) VALUES (:a, :u, 'binance-spot-testnet', 'abcd',"
+        " decode(repeat('00', 32), 'hex'), decode(repeat('00', 12), 'hex'), '{}', now())",
+        "key_hint = key_hint",
+    ),
+    "exchange_key_submissions": (
+        "INSERT INTO exchange_key_submissions (account_id) VALUES (:a)",
+        "at = at",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",

@@ -1290,6 +1290,7 @@ dependencies = [
     { name = "tradecore" },
     { name = "uvicorn" },
     { name = "webauthn" },
+    { name = "websockets" },
 ]
 
 [package.metadata]
@@ -1308,6 +1309,7 @@ requires-dist = [
     { name = "tradecore", editable = "libs/tradecore" },
     { name = "uvicorn", specifier = ">=0.55.0" },
     { name = "webauthn", specifier = "==3.0.1" },
+    { name = "websockets", specifier = ">=17.4" },
 ]
 
 [[package]]
