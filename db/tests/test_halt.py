@@ -222,6 +222,44 @@ def test_the_risk_service_cannot_set_l3_or_halt_another_account(
     assert halt_row(conn, world.account_b)[0] is False
 
 
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE halt_state SET halted = TRUE, level = 'L2' WHERE account_id = :a",
+        "UPDATE halt_state SET level = 'L1' WHERE account_id = :a",  # lowering a set halt
+        "UPDATE halt_state SET halted = FALSE WHERE account_id = :a",
+        "UPDATE halt_state SET reason = 'x' WHERE account_id = :a",
+    ],
+)
+def test_r1_the_risk_service_cannot_update_the_halt_directly(
+    conn: Connection, world: World, statement: str
+) -> None:
+    """R1: 0013 revokes 0011's column UPDATE; the only path is risk_halt_set."""
+    act_as(conn, "risk_app", account_id=world.account_a)
+    with pytest.raises(DBAPIError, match=DENIED), conn.begin_nested():
+        conn.execute(text(statement), {"a": world.account_a})
+    (allowed,) = one(conn, "SELECT has_table_privilege('risk_app', 'halt_state', 'UPDATE')")
+    assert allowed is False
+    (columns,) = one(
+        conn,
+        "SELECT count(*) FROM information_schema.column_privileges"
+        " WHERE grantee = 'risk_app' AND table_name = 'halt_state' AND privilege_type = 'UPDATE'",
+    )
+    assert columns == 0
+
+
+def test_r1_the_risk_service_still_raises_a_halt_through_its_function(
+    conn: Connection, world: World
+) -> None:
+    unhalt(conn, world.account_a)
+    assert risk_set(conn, world.account_a, "L2") == "set"
+    assert halt_row(conn, world.account_a) == (True, "L2", "risk service")
+    act_as(conn, "risk_app", account_id=world.account_a)  # and it can still read the halt
+    assert one(conn, "SELECT halted FROM halt_state WHERE account_id = :a", a=world.account_a) == (
+        True,
+    )
+
+
 def test_the_risk_service_needs_a_reason(conn: Connection, world: World) -> None:
     unhalt(conn, world.account_a)
     act_as(conn, "risk_app", account_id=world.account_a)

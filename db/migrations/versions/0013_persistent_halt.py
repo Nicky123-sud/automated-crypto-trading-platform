@@ -18,8 +18,12 @@ Every write to ``halt_state`` goes through one internal function, ``halt_apply``
 
 No table or column is added. ``api_app`` and ``risk_app`` get EXECUTE on their functions only.
 
+R1 (review of 9 Dec 2026): ``risk_app`` loses the column UPDATE on ``halt_state`` that 0011
+granted, so the risk service can change a halt only through ``risk_halt_set`` (which never lowers
+one). It keeps SELECT. The downgrade restores the 0011 grant.
+
 Revision ID: 0013
-Revises: 0011
+Revises: 0012
 Create Date: 2026-12-09
 """
 
@@ -28,7 +32,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0013"
-down_revision = "0011"
+down_revision = "0012"
 branch_labels = None
 depends_on = None
 
@@ -204,9 +208,13 @@ GRANT EXECUTE ON FUNCTION risk_halt_set(uuid, text, text) TO risk_app;
 GRANT EXECUTE ON FUNCTION account_emergency_stop(uuid, uuid, text) TO api_app;
 GRANT EXECUTE ON FUNCTION platform_emergency_stop(uuid, text) TO api_app;
 GRANT EXECUTE ON FUNCTION platform_clear_halt(uuid, uuid, text, text) TO api_app;
+
+-- R1: the risk service changes a halt only through risk_halt_set.
+REVOKE UPDATE (halted, level, reason, set_by, set_at) ON halt_state FROM risk_app;
 """
 
 DOWNGRADE = r"""
+GRANT UPDATE (halted, level, reason, set_by, set_at) ON halt_state TO risk_app;
 DROP FUNCTION platform_clear_halt(uuid, uuid, text, text);
 DROP FUNCTION platform_emergency_stop(uuid, text);
 DROP FUNCTION account_emergency_stop(uuid, uuid, text);

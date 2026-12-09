@@ -85,7 +85,7 @@ def test_exact_table_grants(conn: Connection) -> None:
             )
         )
     }
-    assert columns == {"halted", "level", "reason", "set_by", "set_at"}
+    assert columns == set()  # R1 (0013): no direct UPDATE; the halt changes via risk_halt_set
 
 
 @pytest.mark.parametrize(
@@ -132,21 +132,16 @@ def test_a_refusal_never_carries_an_order(conn: Connection) -> None:
 
 
 def test_the_role_can_set_the_halt_but_never_clear_it(conn: Connection) -> None:
+    """Since 0013 (R1) the role sets a halt only through risk_halt_set; it cannot clear one."""
     account = add_account(conn)  # a new account starts halted (0002 trigger)
     set_local(conn, "app.account_id", account)
     conn.execute(text("UPDATE halt_state SET halted = FALSE WHERE account_id = :a"), {"a": account})
     as_risk(conn, account)
-    conn.execute(
-        text(
-            "UPDATE halt_state SET halted = TRUE, level = 'L1', set_by = 'risk'"
-            " WHERE account_id = :a"
-        ),
-        {"a": account},
-    )
-    with (
-        pytest.raises(DBAPIError, match="only the owner role may clear the halt"),
-        conn.begin_nested(),
-    ):
+    result = conn.execute(
+        text("SELECT risk_halt_set(:a, 'L1', 'daily loss limit')"), {"a": account}
+    ).scalar_one()
+    assert result == "set"
+    with pytest.raises(DBAPIError, match=DENIED), conn.begin_nested():
         conn.execute(
             text("UPDATE halt_state SET halted = FALSE WHERE account_id = :a"), {"a": account}
         )

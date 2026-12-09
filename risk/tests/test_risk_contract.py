@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
+from risk_signing import TEST_KEY, signing_client
 from riskengine import pipeline
 from riskengine.app import LATENCY_BUCKETS_MS, Latency, create_app
 from riskengine.contracts import ApprovalRequest, ApprovalResponse
@@ -137,7 +138,7 @@ def test_a_pipeline_exception_is_a_refusal(monkeypatch: pytest.MonkeyPatch) -> N
 
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(create_app(None))
+    return signing_client(create_app(None, TEST_KEY))
 
 
 def test_health_and_not_ready_without_a_database(client: TestClient) -> None:

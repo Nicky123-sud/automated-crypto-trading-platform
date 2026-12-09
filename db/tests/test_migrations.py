@@ -85,7 +85,7 @@ EXCHANGE_KEYS_SHA256 = (
     "ba6e950437064d78fd1fc128fe25ce4f3bd396dccb71e706c2676852215db9c8"  # gitleaks:allow
 )
 EXCHANGE_KEYS = BASELINE.with_name("0010_exchange_keys.py")
-# S4-07a: 0011 (S4-02) is frozen too now that 0013 builds on it (S3-10's 0012 freezes it as well).
+# S3-10: 0011 (S4-02) is frozen too now that 0012 builds on it.
 RISK_SERVICE_SHA256 = "2f55b0bdd33f277a17266ee3edc4b9b960cfb6ee68c1347e9893b4b5a211dc38"
 RISK_SERVICE = BASELINE.with_name("0011_risk_service.py")
 
@@ -111,7 +111,7 @@ UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
        rolbypassrls, rolcanlogin) FROM pg_roles
-  WHERE rolname IN ('trading_app', 'api_app', 'risk_app')
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'research_app')
 ORDER BY 1, 2
 """
 
@@ -160,6 +160,8 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0011")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0012")
+    command.upgrade(alembic_config(), "head")
 
 
 def test_risk_service_migration_is_unchanged() -> None:
@@ -167,9 +169,22 @@ def test_risk_service_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == RISK_SERVICE_SHA256
 
 
+def test_downgrade_restores_the_0011_shape_exactly() -> None:
+    """S3-10: 0012's downgrade drops the research tables, the trigger function and the role."""
+    command.downgrade(alembic_config(), "0011")
+    try:
+        at_0011 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0011  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0011")
+        assert schema_shape() == at_0011
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
 def test_downgrade_of_the_halt_functions_restores_the_previous_shape_exactly() -> None:
     """S4-07a: 0013's downgrade drops the five halt functions (and so their grants)."""
-    previous = "0011"  # 0012 once S3-10 (#189) is merged before this branch
+    previous = "0012"  # S3-10
     command.downgrade(alembic_config(), previous)
     try:
         before = schema_shape()

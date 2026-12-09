@@ -58,6 +58,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | pyotp | TOTP, RFC 6238 (S2-03) | PyPI | As above | 2.12.1, MIT; pinned `==` |
 | cryptography | AES-256-GCM for TOTP secrets (S2-03); later envelope encryption (S2-14) | PyPI (pyca) | As above | 50.0.2, Apache-2.0 or BSD-3-Clause; pinned `==` |
 | webauthn (py_webauthn) | WebAuthn/FIDO2 registration and step-up assertions (S2-05) | PyPI (duo-labs/py_webauthn) | Approved (owner, 7 Dec 2026, 15:15 UTC, A39) | `webauthn==3.0.1`, BSD-3-Clause, pinned `==` in `api/pyproject.toml`. Transitive, locked with hashes in `uv.lock` (S2-05): `cbor2` 6.3.0, `pyasn1` 0.6.5, `pyasn1-modules` 0.4.2, `pyopenssl` 26.5.1; `cryptography` stays at the pinned 50.0.2. `pip-audit --strict` on the locked export: no known vulnerabilities (7 Dec 2026) |
+| boto3 (with botocore, s3transfer, jmespath, python-dateutil, six) | Research store S3 backend (S3-10, `backtest.store`) | PyPI (AWS) | Approved (owner, 8 Dec 2026, A42) | `boto3==1.44.21` (botocore 1.44.21, s3transfer 0.19.3, jmespath 1.1.0, python-dateutil 2.9.0.post0, six 1.17.0), Apache-2.0 (boto3, botocore, s3transfer), MIT (jmespath, six), Apache-2.0 or BSD (python-dateutil); hash-pinned in `uv.lock`; `pip-audit --strict`: no known vulnerabilities (9 Dec 2026). No `moto`: tests use `botocore.stub.Stubber`; CI never reaches AWS |
 | httpx | Test client for the API (S2-01, dev only) | PyPI | Approved (as above) | 0.29.0, dev group only |
 
 ## Quality
