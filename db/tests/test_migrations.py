@@ -76,6 +76,9 @@ LOGIN_DEVICES = BASELINE.with_name("0007_login_devices.py")
 # TD-07: 0008 (S2-13a) is frozen too now that 0009 builds on it.
 INVITATIONS_SHA256 = "08fc669f37bb397b24cf772ec54502dbf5bd44620e41879091201e4a3a5bd20c"
 INVITATIONS = BASELINE.with_name("0008_invitations_user_admin.py")
+# S2-14a: 0009 (TD-07) is frozen too now that 0010 builds on it (0010 re-reads erase_user_data).
+CRYPTO_SHREDDING_SHA256 = "6c8177388044fd41835b7fcb7e9606267e30f571a7b82a54eabdb12e47217ac1"
+CRYPTO_SHREDDING = BASELINE.with_name("0009_crypto_shredding.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -141,6 +144,27 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0008")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0009")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_crypto_shredding_migration_is_unchanged() -> None:
+    content = CRYPTO_SHREDDING.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CRYPTO_SHREDDING_SHA256
+
+
+def test_downgrade_restores_the_0009_shape_exactly() -> None:
+    """S2-14a: 0010's downgrade drops the exchange-key tables and functions and restores 0009's
+    erase_user_data."""
+    command.downgrade(alembic_config(), "0009")
+    try:
+        at_0009 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0009  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0009")
+        assert schema_shape() == at_0009
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_invitations_migration_is_unchanged() -> None:
