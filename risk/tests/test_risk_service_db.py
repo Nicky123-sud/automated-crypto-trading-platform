@@ -9,6 +9,7 @@ Needs ``DATABASE_URL`` (an owner connection; CI provides it); skips without it u
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import secrets
 import sys
@@ -23,8 +24,10 @@ from alembic import command
 from alembic.config import Config
 from db import roles
 from fastapi.testclient import TestClient
+from risk_signing import TEST_KEY, signing_client
 from riskengine import pipeline
 from riskengine.app import create_app
+from riskengine.auth import signed_headers
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -77,8 +80,8 @@ def account(owner: Engine) -> uuid.UUID:
 
 @pytest.fixture
 def client(risk_url: str) -> Iterator[TestClient]:
-    app = create_app(create_async_engine(risk_url))
-    with TestClient(app, backend_options=BACKEND) as test_client:
+    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    with signing_client(app, backend_options=BACKEND) as test_client:
         yield test_client
 
 
@@ -175,8 +178,8 @@ def test_a_pipeline_exception_is_a_recorded_refusal(
 
 
 def test_a_database_failure_is_503_refuse(account: uuid.UUID) -> None:
-    app = create_app(create_async_engine(DEAD_URL))
-    with TestClient(app, backend_options=BACKEND) as dead:
+    app = create_app(create_async_engine(DEAD_URL), TEST_KEY)
+    with signing_client(app, backend_options=BACKEND) as dead:
         response = dead.post("/v1/approvals", json=request(account))
         assert dead.get("/ready").status_code == 503
     assert response.status_code == 503
@@ -192,3 +195,70 @@ def test_an_unknown_account_cannot_be_recorded_and_is_refused(client: TestClient
     out = client.post("/v1/approvals", json=request(uuid.uuid4()))  # no such account (FK)
     assert out.status_code == 503
     assert out.json()["decision"] == "refuse"
+
+
+# TD-17: caller authentication ------------------------------------------------------------------
+
+
+def test_an_unsigned_request_records_nothing(
+    risk_url: str, owner: Engine, account: uuid.UUID
+) -> None:
+    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    with TestClient(app, backend_options=BACKEND) as unsigned:
+        response = unsigned.post("/v1/approvals", json=request(account))
+    assert response.status_code == 401
+    assert response.json()["reasons"] == ["unauthenticated"]
+    assert rows(owner, account) == []
+
+
+def test_a_replayed_signed_request_returns_the_first_decision(
+    risk_url: str, owner: Engine, account: uuid.UUID
+) -> None:
+    """The same signed bytes sent twice inside the window: one row, the same approval id."""
+    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    data = json.dumps(request(account)).encode()
+    headers = {"Content-Type": "application/json"} | signed_headers(
+        TEST_KEY, "POST", "/v1/approvals", data
+    )
+    with TestClient(app, backend_options=BACKEND) as replayer:
+        first = replayer.post("/v1/approvals", content=data, headers=headers).json()
+        second = replayer.post("/v1/approvals", content=data, headers=headers).json()
+    assert first["approval_id"] == second["approval_id"]
+    assert len(rows(owner, account)) == 1
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"entry_price": "3100.06"},
+        {"stop_price": "3049.99"},
+        {"symbol": "BTC/USDT"},
+        {"strategy": "other_strategy"},
+        {"config_version": "v2"},
+        {"signal_ts": "2026-12-09T00:00:01+00:00"},
+    ],
+)
+def test_a_reused_request_id_with_another_body_is_refused(
+    client: TestClient, owner: Engine, account: uuid.UUID, change: dict[str, str]
+) -> None:
+    payload = request(account)
+    first = client.post("/v1/approvals", json=payload).json()
+    reused = client.post("/v1/approvals", json={**payload, **change}).json()
+    assert (reused["decision"], reused["reasons"]) == ("refuse", ["request_id_reuse"])
+    assert reused["quantity"] is None and reused["client_order_id"] is None
+    (row,) = rows(owner, account)  # recorded once: the first request only
+    assert str(row["id"]) == first["approval_id"]
+
+
+def test_the_same_body_in_another_notation_is_not_a_reuse(
+    client: TestClient, owner: Engine, account: uuid.UUID
+) -> None:
+    """Equal values are the same request: 3100.050 is 3100.05, and +00:00 is Z."""
+    payload = request(account)
+    first = client.post("/v1/approvals", json=payload).json()
+    again = client.post(
+        "/v1/approvals",
+        json={**payload, "entry_price": "3100.050", "signal_ts": "2026-12-09T00:00:00Z"},
+    ).json()
+    assert again["approval_id"] == first["approval_id"]
+    assert again["reasons"] == first["reasons"]

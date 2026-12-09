@@ -17,6 +17,10 @@ Status: math core **Built** (Phase 1); service **Planned** (Phase 4). Decisions:
 | Risk client contract (S3-01) | `engine/strategy/risk_client.py` | `EntryRequest`, `RiskDecision`, `RiskClient`. `RefuseAllRiskClient` everywhere except backtest and hyperopt; `BacktestRiskClient` sizes with `tradecore.sizing` at the `config/risk.toml` ceiling and approves only up to the sized quantity. Decimal only, no-float scanned. S4-09 replaces the implementation with the risk-service client, not the contract |
 | Strategy guards (S3-01) | `engine/strategy/guards.py` | A strategy defining a base-owned callback or helper, or setting `can_short`, `position_adjustment_enable` or `use_custom_stoploss` to a risky value, fails at import. An AST import guard refuses network, process and exchange-side imports in strategy code |
 | Risk service skeleton (S4-02) | `risk/` (package `riskengine`), compose service `risk` (internal network, no published port), migration 0011 | Contract v1 (`riskengine.contracts`): `POST /v1/approvals` with `account_id` (ADR-012) and Decimal strings only (a JSON number is refused). **Refuses everything** (`not_implemented`) until S4-03 to S4-06. Every invalid body, unknown symbol, sell side and pipeline error is a refusal; a decision that cannot be recorded answers 503 with a refusal body. A caller treats anything but HTTP 200 with `approve` as a refusal (S4-09). Every identified request is recorded in `risk_approvals` (RLS per account); a repeated request returns its first decision. Latency logged per decision with a millisecond histogram. Connects as `risk_login` (member of `risk_app`): no access to the ledger, users, sessions or keys; may set a halt, never clear one |
+| Caller authentication (TD-17) | `risk/src/riskengine/auth.py`, `RISK_SERVICE_KEY` | Every `POST /v1/approvals` carries `X-Risk-Timestamp` (Unix seconds, within 30 s either way) and `X-Risk-Signature` (hex HMAC-SHA-256 over `METHOD
+PATH
+TIMESTAMP
+` + the exact body, keyed by `RISK_SERVICE_KEY`). Missing, malformed, wrong or stale is HTTP 401 with a `refuse` body (`unauthenticated`), counted and logged by reason only, and nothing is recorded. A replay inside the window returns the first decision; the same `request_id` with a different body is refused with `request_id_reuse` and recorded once. The service does not start without a key of at least 32 characters. `/health` and `/ready` stay open. Network position is no longer the only control |
 
 ## 2. Request flow (Phase 4)
 
@@ -70,6 +74,8 @@ Each step can only refuse. The first refusal ends the request, and the reason is
 - Profit-split ratio unset (O1): no sweep instruction.
 - ML unavailable or drifted: the entry is vetoed or the gate fails.
 - **Exits are never blocked** by any of the above.
+
+**Caller contract (TD-17; S4-09 implements it).** The caller signs every approval request with `RISK_SERVICE_KEY` (`riskengine.auth.signed_headers`) and sends the exact bytes it signed. Only HTTP 200 with `"decision": "approve"` and a valid `approval_id` counts as an approval. Everything else is a refusal: 401 (`unauthenticated`), 503, any other status, a malformed body, `request_id_reuse`, or a timeout. A retry reuses the same `request_id` with the same body and gets the first decision; a new decision needs a new `request_id`.
 
 ## 6. Independence
 - Separate process and database role (`risk_app`). It holds no trade key.

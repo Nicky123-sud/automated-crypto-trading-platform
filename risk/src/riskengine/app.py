@@ -8,6 +8,10 @@
 - ``GET /health``: the process is up (the compose health check). ``GET /ready``: the database
   answers.
 
+TD-17: every approval request must be signed with ``RISK_SERVICE_KEY`` (:mod:`riskengine.auth`);
+an unsigned, wrongly signed or stale request is answered 401 with a refusal body and records
+nothing. The service does not start without the key. ``/health`` and ``/ready`` stay open.
+
 Internal network only: compose publishes no port. Nothing here logs a request body; log lines
 carry ids, the decision, reasons and the latency.
 """
@@ -21,7 +25,7 @@ import sys
 import time
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 from uuid import UUID
 
@@ -32,6 +36,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from riskengine import auth
 from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse
 from riskengine.pipeline import Decision, decide_safely
 from riskengine.store import record
@@ -41,6 +46,7 @@ __all__ = ["LATENCY_BUCKETS_MS", "create_app", "create_app_from_env"]
 INVALID_REQUEST: Final = "invalid_request"
 UNRECORDED: Final = "decision_not_recorded"
 INTERNAL_ERROR: Final = "internal_error"
+UNAUTHENTICATED: Final = "unauthenticated"
 MAX_BODY_BYTES: Final = 16_384
 LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
 
@@ -102,10 +108,19 @@ class Latency:
         return elapsed_ms, bucket
 
 
-def create_app(engine: AsyncEngine | None) -> FastAPI:
+def create_app(
+    engine: AsyncEngine | None,
+    key: bytes,
+    *,
+    clock: Callable[[], float] = time.time,
+) -> FastAPI:
+    """The service. ``key`` is the caller-authentication key (TD-17); ``clock`` is for tests."""
+    if len(key) < auth.MIN_KEY_LENGTH:
+        raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
     app = FastAPI(title="riskengine", openapi_url=None, docs_url=None, redoc_url=None)
     latency = Latency()
     app.state.latency = latency
+    app.state.auth_failures = Counter()
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -127,7 +142,18 @@ def create_app(engine: AsyncEngine | None) -> FastAPI:
     async def approvals(request: Request) -> JSONResponse:
         started = time.perf_counter_ns()
         try:
-            return await _approve(request, engine, latency, started)
+            body = await request.body()
+            incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
+            failure = auth.verify(key, incoming, now=clock)
+            if failure is not None:
+                app.state.auth_failures[failure] += 1
+                log.warning(
+                    "approval_unauthenticated",
+                    reason=failure,
+                    failures=dict(app.state.auth_failures),
+                )
+                return _refusal([UNAUTHENTICATED], status=401)
+            return await _approve(body, engine, latency, started)
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
             return _refusal([INTERNAL_ERROR], status=503)
@@ -136,9 +162,8 @@ def create_app(engine: AsyncEngine | None) -> FastAPI:
 
 
 async def _approve(
-    request: Request, engine: AsyncEngine | None, latency: Latency, started: int
+    body: bytes, engine: AsyncEngine | None, latency: Latency, started: int
 ) -> JSONResponse:
-    body = await request.body()
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
         try:
@@ -195,10 +220,14 @@ async def _approve(
 
 
 def create_app_from_env() -> FastAPI:
-    """The uvicorn factory: ``DATABASE_URL`` is the ``risk_login`` connection."""
+    """The uvicorn factory: ``DATABASE_URL`` is the ``risk_login`` connection.
+
+    Raises :class:`riskengine.auth.ServiceKeyError` without ``RISK_SERVICE_KEY``: the service
+    does not start (TD-17, fail closed)."""
     configure_logging(os.environ.get("RISK_LOG_LEVEL", "INFO"))
+    key = auth.key_from_env(os.environ)
     url = os.environ.get("DATABASE_URL", "")
     engine = create_async_engine(url, pool_pre_ping=True) if url else None
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
-    return create_app(engine)
+    return create_app(engine, key)

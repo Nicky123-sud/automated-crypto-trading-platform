@@ -3,11 +3,15 @@
 The service connects as ``risk_login`` (member of ``risk_app``). Every write first sets
 ``app.account_id``, so row-level security confines it to the request's account. A repeated
 ``(account_id, request_id)`` does not record a second decision: the first one is returned.
+
+TD-17: a repeated ``request_id`` whose fields differ from the first request's is not answered with
+the first decision either: it is refused with ``request_id_reuse`` and nothing new is recorded, so
+a caller cannot get a different answer by reusing an id.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
@@ -18,7 +22,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from riskengine.contracts import CONTRACT_VERSION
 from riskengine.pipeline import Decision
 
-__all__ = ["Recorded", "record"]
+__all__ = ["REQUEST_ID_REUSE", "Recorded", "record"]
+
+REQUEST_ID_REUSE = "request_id_reuse"
 
 _COLUMNS = (
     "strategy",
@@ -53,9 +59,27 @@ _INSERT = text(
     " RETURNING id, decision, reasons, quantity, client_order_id, risk_amount"
 )
 _EXISTING = text(
-    "SELECT id, decision, reasons, quantity, client_order_id, risk_amount FROM risk_approvals"
-    " WHERE account_id = :account_id AND request_id = :request_id"
+    "SELECT id, decision, reasons, quantity, client_order_id, risk_amount,"
+    " strategy, config_version, symbol, side, entry_price, stop_price, signal_ts"  # = _COLUMNS
+    " FROM risk_approvals WHERE account_id = :account_id AND request_id = :request_id"
 )
+
+
+def _normal(name: str, value: object) -> object:
+    """A field as comparable: prices as Decimal (``3100.050`` is ``3100.05``); the signal time
+    arrives as an aware datetime and compares by instant."""
+    if value is None:
+        return None
+    if name in ("entry_price", "stop_price"):
+        return Decimal(str(value))
+    return value
+
+
+def _same_request(stored: Sequence[object], params: Mapping[str, object]) -> bool:
+    return all(
+        _normal(name, stored[i]) == _normal(name, params.get(name))
+        for i, name in enumerate(_COLUMNS)
+    )
 
 
 async def record(
@@ -86,6 +110,16 @@ async def record(
         row = (
             await conn.execute(_EXISTING, {"account_id": account_id, "request_id": request_id})
         ).one()
+        if not _same_request(row[6:], params):
+            return Recorded(
+                approval_id=row[0],
+                decision="refuse",
+                reasons=(REQUEST_ID_REUSE,),
+                quantity=None,
+                client_order_id=None,
+                risk_amount=None,
+                repeated=True,
+            )
     return Recorded(
         approval_id=row[0],
         decision=str(row[1]),

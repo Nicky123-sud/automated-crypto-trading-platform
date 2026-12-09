@@ -1173,3 +1173,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no erasure screen (after S2-05b and S2-13b); the rotation command is a follow-up; O22 retention periods are pending legal review.
 - **Outstanding dependencies:** #169 (TD-03) and #171 (S2-13a) merge first (this branch is stacked on #171, which is stacked on #169). The owner's "merge N" (critical: crypto, key handling, a migration that alters data, a CI workflow change). **Before deploying:** add `PII_KEK` to the local `.env` and back it up offline (RUNBOOK 8.4).
 - **Next recommended task:** S2-11 (#45).
+
+## 2026-12-09 TD-17 (#191): caller authentication for the risk service (A57: before S4-03)
+- **Objective:** no approval can be recorded without a valid caller signature; network position is no longer the only control.
+- **Implementation completed:**
+  - `riskengine.auth`: HMAC-SHA-256 over method, path, timestamp and the exact body, keyed by `RISK_SERVICE_KEY` (at least 32 characters). 30 s window either way; constant-time comparison; `sign` and `signed_headers` for callers.
+  - `POST /v1/approvals`: a missing, malformed, wrong or stale signature answers 401 with a `refuse` body (`unauthenticated`), is counted and logged by reason only, and records nothing. `/health` and `/ready` stay open. The service does not start without the key.
+  - `store.record`: the same `request_id` with a different body is refused with `request_id_reuse` and recorded once; the same values in another notation are not a reuse.
+  - Compose passes `RISK_SERVICE_KEY` to the service (`:?` required); `.env.example`; the CI stack job generates a key per run, includes it in the no-secret-in-logs check, signs its probe and checks that an unsigned probe gets 401 and records nothing.
+  - Docs: RISK_ENGINE_ARCHITECTURE (row and caller contract for S4-09), SECRETS_MANAGEMENT.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` clean; `risk/tests` 60 passed (the slow dead-database test deselected locally; CI runs it), `riskengine` coverage **98.48%** (floor 80%).
+- **Results:** CI: see the PR.
+- **Security findings:** none open. The key is a shared secret: anything holding it can sign. A per-caller key or mTLS is a later option if more callers appear.
+- **Known limitations:** no caller exists yet (S4-09 uses `signed_headers`); `ci_random_env.sh`, named in the ticket, does not exist; CI generates the key in its stack job instead. When #193 (S4-07a) merges, its restart-drill probe must sign too (one of the two PRs is updated at merge).
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk path, service authentication, CI workflow). S4-03 starts only after this merges (A57).
+- **Next recommended task:** S3-09a (#55) while Docker is unavailable for S3-04, or S3-04 if it is.

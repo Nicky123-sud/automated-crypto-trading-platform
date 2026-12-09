@@ -166,6 +166,8 @@ jobs:
           echo "AUTH_HMAC_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> infra/compose/.env
           # TD-07: the personal-data KEK, base64 of 32 random bytes (throwaway, per run).
           echo "PII_KEK=$(python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')" >> infra/compose/.env
+          # TD-17: the risk service's caller-authentication key (throwaway, per run).
+          echo "RISK_SERVICE_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> infra/compose/.env
       - name: Start stack and wait for health checks
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300
       - name: Show health
@@ -254,7 +256,7 @@ jobs:
           # Prints HTTP statuses only: no password, code, token, cookie or provisioning URI.
           "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/stack_auth_smoke.py | tee -a "$GITHUB_STEP_SUMMARY"
           docker compose -f infra/compose/compose.yaml logs --no-color api > "$RUNNER_TEMP/api-auth.log"
-          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$PII_KEK" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD" "$RISK_DB_PASSWORD"; do
+          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$PII_KEK" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD" "$RISK_DB_PASSWORD" "$RISK_SERVICE_KEY"; do
             if grep -qF -- "$secret" "$RUNNER_TEMP/api-auth.log"; then
               echo "::error::a secret reached the API log"; exit 1
             fi
@@ -274,19 +276,31 @@ jobs:
           account=$(compose exec -T db psql -U trading_owner -d trading -qtAc \
             "INSERT INTO accounts (display_name) VALUES ('ci risk probe') RETURNING id")
           compose exec -T -e ACCOUNT="$account" risk python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
-          import json, os, urllib.request, uuid
-          def call(path, body=None):
+          import json, os, urllib.error, urllib.request, uuid
+          from riskengine.auth import key_from_env, signed_headers
+          def call(path, body=None, signed=True):
               data = None if body is None else json.dumps(body).encode()
+              headers = {"Content-Type": "application/json"}
+              if data is not None and signed:  # TD-17: the key comes from the container's env
+                  headers.update(signed_headers(key_from_env(os.environ), "POST", path, data))
               req = urllib.request.Request(f"http://127.0.0.1:8100{path}", data=data,
-                                           headers={"Content-Type": "application/json"})
-              with urllib.request.urlopen(req, timeout=5) as r:
-                  return r.status, json.loads(r.read())
+                                           headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=5) as r:
+                      return r.status, json.loads(r.read())
+              except urllib.error.HTTPError as e:
+                  return e.code, json.loads(e.read())
           print("risk /ready:", call("/ready"))
-          status, out = call("/v1/approvals", {
+          probe = {
               "request_id": str(uuid.uuid4()), "account_id": os.environ["ACCOUNT"].strip(),
               "strategy": "ci_probe", "config_version": "v1", "symbol": "BTC/USDT", "side": "buy",
               "entry_price": "64000.10", "stop_price": "63000.00",
-              "signal_ts": "2026-12-09T00:00:00+00:00"})
+              "signal_ts": "2026-12-09T00:00:00+00:00"}
+          status, out = call("/v1/approvals", {**probe, "request_id": str(uuid.uuid4())},
+                             signed=False)
+          print("risk approval, unsigned:", status, out["decision"], out["reasons"])
+          assert status == 401 and out["decision"] == "refuse" and out["approval_id"] is None
+          status, out = call("/v1/approvals", probe)
           print("risk approval:", status, out["decision"], out["reasons"])
           assert status == 200 and out["decision"] == "refuse" and out["approval_id"]
           PY
