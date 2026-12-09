@@ -13,6 +13,7 @@
 | TOTP seeds | Bootstrap CLI, Phase 2 | Database, encrypted with an environment-held key | API | Logs |
 | `PII_KEK` (TD-07) | Owner (base64 of 32 random bytes) | `infra/compose/.env` (gitignored); Secrets Manager or a KMS later (S6, separately approved); an offline backup kept by the owner like `TOTP_KEK` | API and the owner CLI (`bootstrap_owner`), and migration 0009 when it runs | Git, GitHub Actions secrets (CI generates a throwaway key per run), logs, audit rows |
 | Per-user data keys (DEKs, TD-07) | API or bootstrap, one per user | Database (`user_data_keys`), only wrapped by `PII_KEK` | Nothing reads them directly; `SECURITY DEFINER` functions return the wrapped form to the API | Logs, exports |
+| `RISK_SERVICE_KEY` (TD-17) | Operator, random (at least 32 characters, `secrets.token_urlsafe(32)`); a throwaway per CI run | `infra/compose/.env` (gitignored); Secrets Manager later (S6, separately approved) | The risk service and its callers (the engine's risk client, S4-09) | Git, logs, error bodies, GitHub Actions secrets (CI generates its own) |
 | WebAuthn keys | Each user (primary and backup hardware keys; S2-05) | Physical; the server keeps public keys only | The user; recovery by the owner (RUNBOOK 6.3) | n/a |
 | AWS access | GitHub OIDC to a role; no long-lived keys | n/a | CI deploy role | Git, Actions secrets |
 
@@ -86,6 +87,7 @@ Five environments exist, or are planned. Nothing moves from one to the next with
 | `DATABASE_URL` | Migrations, database tests, downloader, recorder | Local, CI |
 | `REQUIRE_DB` | Makes database tests fail instead of skip | Local, CI |
 | `POSTGRES_PASSWORD`, `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD`, `FREQTRADE_JWT_SECRET` | Local compose stack (`infra/compose/.env`) | Local |
+| `RISK_SERVICE_KEY` | Risk service (verifies) and its callers (sign), TD-17; the service will not start without it | Local, CI (random per run) |
 | `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | `engine.keycheck`, `spikes/m19 probe` | Testnet, owner's shell only |
 
 ### Separation rules

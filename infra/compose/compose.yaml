@@ -125,6 +125,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql+psycopg://risk_login:${RISK_DB_PASSWORD:?set RISK_DB_PASSWORD in infra/compose/.env}@db:5432/trading
+      # TD-17: callers sign every approval request with this key; the service will not start
+      # without it. The engine's risk client (S4-09) gets the same variable.
+      RISK_SERVICE_KEY: ${RISK_SERVICE_KEY:?set RISK_SERVICE_KEY in infra/compose/.env}
       RISK_LOG_LEVEL: ${RISK_LOG_LEVEL:-INFO}
     read_only: true
     tmpfs:
