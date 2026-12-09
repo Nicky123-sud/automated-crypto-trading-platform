@@ -67,7 +67,10 @@ jobs:
       - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
         # Separate from the tradecore gate above, so neither package dilutes the other. The source
         # path (not the bare name, which coverage reads as the backtest/ directory) keeps the test
-        # files out of the measurement.
+        # files out of the measurement. S3-10: the research catalog tests need the database.
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
         run: >-
           uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch
           --cov-fail-under=95 --cov-report=term-missing
@@ -369,7 +372,8 @@ jobs:
           persist-credentials: false
       - name: terraform fmt and validate (no credentials, no backend, no apply)
         run: |
-          for root in envs/platform envs/watchdog; do
+          # S3-10: the research-store module is validated as its own root (never applied).
+          for root in envs/platform envs/watchdog modules/research-store; do
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" fmt -check -recursive /tf
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" init -backend=false -input=false -lockfile=readonly
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" validate
