@@ -17,7 +17,7 @@ Four independent layers (blueprint A4); none relies only on the AI that wrote th
 | pip-audit | Known vulnerabilities in locked deps | CI `security` | **Active** |
 | Dependabot alerts and security updates | Dependency advisories | GitHub | **Enabled 3 Dec 2026** |
 | Checkov 3.4.14 | Terraform misconfiguration | CI `terraform` | **Active** (38 passed, 0 failed) |
-| Trivy | Container images | CI `images` | Planned S2-11 |
+| Trivy | Container images | CI `images` | Planned S2-11. TD-14 (9 Dec 2026): the web runtime image no longer ships npm, npx or corepack (the `stack` job fails if they return), which removes the 35 findings in npm's bundled packages. The 12 remaining findings (Debian 13.8 `openssl`, `libssl3t64`, `openssl-provider-legacy`, `libzstd1`; 7 in the api image, 5 in the web image) have Debian fixes, but no newer official base image yet: OWNER DECISION REQUIRED (see PR). Nothing is suppressed |
 | pnpm audit | Web dependencies | CI `web` | Planned S2-11 |
 | OWASP ZAP baseline | Dashboard DAST | CI `dast` | Planned S2-11 |
 

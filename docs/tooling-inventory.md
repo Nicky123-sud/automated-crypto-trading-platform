@@ -22,6 +22,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Checkov | 3.4.14 | `uvx checkov@3.4.14` in `ci.yml`, isolated from project deps |
 | gitleaks | v8.30.0 | `.pre-commit-config.yaml`, commit SHA 2ca41cc1 |
 | Node.js | 22.x (`>=22.12 <23`); CI and image: `node:22.23.5` by digest | `package.json` engines, `ci.yml`, `web/Dockerfile` |
+| Base images (TD-14, checked 9 Dec 2026 against Docker Hub's registry manifests) | `python:3.12.16-slim-trixie@sha256:5b5fe805…` (api) and `node:22.23.5-trixie-slim@sha256:f0960f8d…` (web) are the **newest builds** of those official images: `python:3.12-slim-trixie` and `node:22-trixie-slim` resolve to the same digests, so the pins are unchanged. The web runtime stage removes npm, npx and corepack | `api/Dockerfile`, `web/Dockerfile` |
 | pnpm | 10.28.0 | `package.json` packageManager, `pnpm-lock.yaml` |
 | next | 16.5.1 (MIT) | `web/package.json`, `pnpm-lock.yaml` (S2-09; owner approved the package set 7 Dec 2026, 17:37 UTC; newest release, includes the November 2026 fixes GHSA-f3mh/7qx7/pc58/rhh4/vvgp patched in 16.4.5) |
 | react, react-dom | 19.3.1 (MIT) | same (S2-09; patched for the critical RSC advisory GHSA-xqc2-xf4c-x3h3, fixed in 19.3.1) |

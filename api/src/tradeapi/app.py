@@ -29,6 +29,7 @@ from tradeapi.auth.routes import session_router as auth_session_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
+from tradeapi.keys.routes import router as keys_router
 from tradeapi.logging import configure_logging, get_logger
 from tradeapi.market.routes import router as market_router
 from tradeapi.market.ws import router as market_ws_router
@@ -182,6 +183,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(platform_router)
     app.include_router(accounts_router)
     app.include_router(admin_router)  # TD-07: erasure
+    app.include_router(keys_router)  # S2-14a: testnet exchange keys
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:
