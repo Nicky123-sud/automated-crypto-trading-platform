@@ -60,6 +60,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-08 S2-14a (#111): per-account exchange keys, testnet only (Claude Code)
+- **Objective:** let each account owner store their own Binance Spot Testnet key, checked for permissions, sealed for that account only and never shown again (A46, A48).
+- **Implementation completed:** migration 0010 (`exchange_keys`, `exchange_key_submissions`, owner-only functions, erasure extension); `api/src/tradeapi/keys/` (`seal`, `check`, `store`, `routes`, `execution`); `GET`, `PUT` and `DELETE /api/v1/accounts/{account_id}/exchange-key`; step-up actions `account.exchange_key.put` and `.delete`; four `account.exchange_key.*` audit actions; OpenAPI and web types regenerated.
+- **Files changed:** the above, `api/src/tradeapi/app.py`, `owner/stepup.py`, `admin/store.py`, `api/openapi.json`, `web/src/api/schema.ts`; tests `api/tests/keys/`, `db/tests/test_exchange_keys.py`, `db/tests/test_isolation.py`, `db/tests/test_migrations.py`, `api/tests/rbac/test_startup_check.py`; `docs/security/SECRETS_MANAGEMENT.md`, `THREAT_MODEL.md`, this register.
+- **Tests executed:** ruff, mypy; `pytest api/tests`, `pytest db/tests` with TimescaleDB and Redis (throwaway local containers).
+- **Results:** see the PR (local and CI).
+- **Security findings:** step-up payload hashes are stored and audited, so the PUT's step-up binds the account and the API key's last 4 characters, never the secret or a digest of the key (a first version bound the key's SHA-256; CodeQL flagged it as weak hashing of sensitive data, and the design was changed rather than the alert dismissed). The testnet's account endpoint cannot report transfer, futures or options; the checker refuses any permission-list entry other than `SPOT`.
+- **Known limitations:** NOT VERIFIED against the real testnet (no key; CO-3 is blocked): whether a real testnet key reports `canWithdraw: false`. If it reports true, every testnet key is refused (fail closed) and the rule needs the owner's decision. The screen is S2-14b.
+- **Outstanding dependencies:** the owner's merge; a real testnet key on the owner's machine for the live check (CO-3).
+- **Next recommended task:** S2-11 (#45), stacked on S2-10 (#170).
+- **Review fix, 9 Dec 2026 (owner, 8 Dec 20:48 UTC):** the key check no longer follows HTTP redirects (`NO_REDIRECTS` opener; `urlopen` followed them and, VERIFIED with a one-off script, sent the `X-MBX-APIKEY` header to the redirect target). `api/tests/test_keys_redirects.py`: 301, 302, 303, 307 and 308 to an external host, the production Binance host and a plain-http testnet URL each make no second request, report the key unreachable, and leave the key, secret, signature and redirect URL out of the result and the logs (16 passed). The step-up payload and the submission-count order are unchanged (the latter is TD-15).
+
 ## 2026-12-08 TD-12 (#176): login hardening follow-ups (Claude Code)
 - **Objective:** close the three LOW findings from the TD-03 and S2-13a review without weakening A49 or A50.
 - **Implementation completed:** (1) IPv6 clients count as their /64 for the per-address limit and the pair (`client_ip.bucket`); IPv4 exact. (2) The fifth wrong TOTP code from the session's own pair ends a `pending_totp` session; the next request answers as an expired session. Counted from `login_attempts`, no migration. (3) `auth.login.throttled` and `auth.invitation.refused` rows capped at one per (scope, subject) per 15 minutes, with a `suppressed` count in the next row (`auth/audit_cap.py`, Redis, per-process subject tags).
