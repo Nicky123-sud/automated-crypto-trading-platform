@@ -86,6 +86,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     # S2-14a: the account owner stores or deletes the account's testnet exchange key.
     "account.exchange_key.put": ActionSpec("SAVE EXCHANGE KEY", "account"),
     "account.exchange_key.delete": ActionSpec("DELETE EXCHANGE KEY", "account"),
+    # S3-09a: the account owner approves a strategy configuration (bound to id and hash).
+    "strategy_config.approve": ActionSpec("APPROVE CONFIG", "account"),
 }
 
 UNAVAILABLE: Final = ApiError(

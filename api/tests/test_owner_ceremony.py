@@ -177,6 +177,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "user.erase",  # TD-07
         "account.exchange_key.put",  # S2-14a
         "account.exchange_key.delete",  # S2-14a
+        "strategy_config.approve",  # S3-09a
     }
     # Every action has its own phrase, so a typed confirmation names exactly one action.
     assert len({spec.phrase for spec in ACTIONS.values()}) == len(ACTIONS)
@@ -187,6 +188,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "account.viewer.revoke",
         "account.exchange_key.put",  # S2-14a: bound to the session's account
         "account.exchange_key.delete",
+        "strategy_config.approve",  # S3-09a: bound to the session's account
     }
 
 

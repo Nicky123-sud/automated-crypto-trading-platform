@@ -217,6 +217,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/configs/{config_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_api_v1_configs__config_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configs/{config_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_configs__config_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt": {
         parameters: {
             query?: never;
@@ -404,6 +438,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Strategies */
+        get: operations["list_strategies_api_v1_strategies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/strategies/{strategy}/configs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose */
+        post: operations["propose_api_v1_strategies__strategy__configs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webauthn/credentials": {
         parameters: {
             query?: never;
@@ -545,6 +613,24 @@ export interface components {
              */
             status: "active" | "disabled";
         };
+        /** ApprovedOut */
+        ApprovedOut: {
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+        };
         /** Balance */
         Balance: {
             /** Asset */
@@ -555,6 +641,19 @@ export interface components {
             total: string | null;
             /** Used */
             used: string | null;
+        };
+        /** CancelledOut */
+        CancelledOut: {
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /**
+             * Result
+             * @constant
+             */
+            result: "cancelled";
         };
         /** CandleOut */
         CandleOut: {
@@ -605,6 +704,46 @@ export interface components {
         CodeIn: {
             /** Code */
             code: string;
+        };
+        /** ConfigOut */
+        ConfigOut: {
+            /** Allocation */
+            allocation: string;
+            /** Approved At */
+            approved_at: string | null;
+            /** Cancelled At */
+            cancelled_at: string | null;
+            /** Config Hash */
+            config_hash: string;
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Effective At */
+            effective_at: string | null;
+            /** Pairs */
+            pairs: string[];
+            /** Params */
+            params: {
+                [key: string]: string;
+            };
+            /** Risk Increasing */
+            risk_increasing: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled";
+            /** Strategy */
+            strategy: string;
+            /** Version */
+            version: number;
         };
         /** ContextIn */
         ContextIn: {
@@ -821,6 +960,15 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** ListOut */
+        ListOut: {
+            /** Configs */
+            configs: components["schemas"]["ConfigOut"][];
+            /** In Force */
+            in_force: {
+                [key: string]: string;
+            };
+        };
         /** LoginIn */
         LoginIn: {
             /** Email */
@@ -923,6 +1071,25 @@ export interface components {
             as_of: string;
             /** Prices */
             prices: components["schemas"]["PriceOut"][];
+        };
+        /** ProposedOut */
+        ProposedOut: {
+            /** Config Hash */
+            config_hash: string;
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /** Risk Increasing */
+            risk_increasing: boolean;
+            /**
+             * Takes Effect
+             * @enum {string}
+             */
+            takes_effect: "24 hours after approval" | "on approval";
+            /** Version */
+            version: number;
         };
         /** PutKeyIn */
         PutKeyIn: {
@@ -1537,6 +1704,72 @@ export interface operations {
             };
         };
     };
+    approve_api_v1_configs__config_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_configs__config_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelledOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     halt_api_v1_halt_get: {
         parameters: {
             query?: never;
@@ -1829,6 +2062,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyBody"];
+                };
+            };
+        };
+    };
+    list_strategies_api_v1_strategies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListOut"];
+                };
+            };
+        };
+    };
+    propose_api_v1_strategies__strategy__configs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                strategy: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
