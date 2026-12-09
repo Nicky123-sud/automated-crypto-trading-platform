@@ -23,6 +23,9 @@ ALLOWED = {
     "engine/marketfeed/binance_public.py",  # the relay: writes
     "api/src/tradeapi/market/routes.py",  # GET /api/v1/prices: reads for display
     "api/src/tradeapi/market/ws.py",  # WS /api/v1/ws/prices: relays for display
+    # TD-13: the label table. It names the endpoints in its docstring only; it holds no Redis key,
+    # channel or client (the import test below would also fail if trading code imported it).
+    "api/src/tradeapi/market/sources.py",
 }
 TRADING_CODE = ["engine/strategy", "engine/guard", "libs/tradecore/src", "backtest/src", "risk"]
 FORBIDDEN_IMPORTS = ("tradeapi.market", "redis", "engine.marketfeed", "websockets")
