@@ -1,0 +1,204 @@
+"""The risk service (S4-02, ADR-003): one endpoint, fail closed everywhere.
+
+- ``POST /v1/approvals``: validates the request against contract v1, runs the pipeline (which
+  refuses everything until S4-03), records the decision in ``risk_approvals`` and answers it.
+  An invalid body is a refusal with its reasons (recorded when the request names a valid account
+  and request id; otherwise it cannot belong to an account and is only logged). A pipeline error
+  is a refusal. If the decision cannot be recorded, the answer is 503 with a refusal body.
+- ``GET /health``: the process is up (the compose health check). ``GET /ready``: the database
+  answers.
+
+Internal network only: compose publishes no port. Nothing here logs a request body; log lines
+carry ids, the decision, reasons and the latency.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sys
+import time
+from bisect import bisect_left
+from collections import Counter
+from collections.abc import Mapping
+from typing import Any, Final
+from uuid import UUID
+
+import structlog
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse
+from riskengine.pipeline import Decision, decide_safely
+from riskengine.store import record
+
+__all__ = ["LATENCY_BUCKETS_MS", "create_app", "create_app_from_env"]
+
+INVALID_REQUEST: Final = "invalid_request"
+UNRECORDED: Final = "decision_not_recorded"
+INTERNAL_ERROR: Final = "internal_error"
+MAX_BODY_BYTES: Final = 16_384
+LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
+
+log = structlog.get_logger("riskengine")
+
+
+def configure_logging(level: str = "INFO") -> None:
+    logging.basicConfig(stream=sys.stdout, level=level, format="%(message)s")
+    structlog.configure(
+        processors=[
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            structlog.processors.JSONRenderer(),
+        ],
+        logger_factory=structlog.stdlib.LoggerFactory(),
+    )
+
+
+def _refusal(reasons: list[str], status: int = 200) -> JSONResponse:
+    body = ApprovalResponse(decision="refuse", reasons=reasons)
+    return JSONResponse(body.model_dump(mode="json"), status_code=status)
+
+
+def _uuid(value: object) -> UUID | None:
+    try:
+        return UUID(str(value)) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def _safe_fields(raw: Mapping[str, Any]) -> dict[str, object]:
+    """What an invalid request may record: only values that pass their own allow-list."""
+    fields: dict[str, object] = {}
+    if raw.get("symbol") in PAIRS:
+        fields["symbol"] = raw["symbol"]
+    if raw.get("side") in ("buy", "sell"):
+        fields["side"] = raw["side"]
+    return fields
+
+
+def _reasons(error: ValidationError) -> list[str]:
+    fields = sorted({str(e["loc"][0]) for e in error.errors() if e["loc"]})
+    return [INVALID_REQUEST] + [f"invalid:{name}" for name in fields]
+
+
+class Latency:
+    """A latency histogram (ms buckets), logged with every decision."""
+
+    def __init__(self) -> None:
+        self.counts: Counter[str] = Counter()
+
+    def observe(self, started_ns: int) -> tuple[int, str]:
+        elapsed_ms = (time.perf_counter_ns() - started_ns) // 1_000_000
+        index = bisect_left(LATENCY_BUCKETS_MS, elapsed_ms)
+        bucket = (
+            f"le_{LATENCY_BUCKETS_MS[index]}ms" if index < len(LATENCY_BUCKETS_MS) else "gt_1000ms"
+        )
+        self.counts[bucket] += 1
+        return elapsed_ms, bucket
+
+
+def create_app(engine: AsyncEngine | None) -> FastAPI:
+    app = FastAPI(title="riskengine", openapi_url=None, docs_url=None, redoc_url=None)
+    latency = Latency()
+    app.state.latency = latency
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/ready")
+    async def ready() -> JSONResponse:
+        try:
+            if engine is None:
+                raise RuntimeError("no database configured")
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+        except Exception as exc:
+            log.warning("not_ready", error_type=type(exc).__name__)
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ok"})
+
+    @app.post("/v1/approvals")
+    async def approvals(request: Request) -> JSONResponse:
+        started = time.perf_counter_ns()
+        try:
+            return await _approve(request, engine, latency, started)
+        except Exception as exc:
+            log.error("approval_internal_error", error_type=type(exc).__name__)
+            return _refusal([INTERNAL_ERROR], status=503)
+
+    return app
+
+
+async def _approve(
+    request: Request, engine: AsyncEngine | None, latency: Latency, started: int
+) -> JSONResponse:
+    body = await request.body()
+    raw: object = None
+    if len(body) <= MAX_BODY_BYTES:
+        try:
+            raw = json.loads(body)
+        except ValueError:
+            raw = None
+    if not isinstance(raw, dict):
+        log.info("approval_unrecorded", reason="malformed_body")
+        return _refusal([INVALID_REQUEST, "malformed_body"])
+
+    account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
+    try:
+        valid = ApprovalRequest.model_validate(raw)
+    except ValidationError as error:
+        decision = Decision("refuse", tuple(_reasons(error)))
+        fields = _safe_fields(raw)
+    else:
+        decision = decide_safely(valid)
+        fields = valid.model_dump(exclude={"account_id", "request_id"})
+
+    if account_id is None or request_id is None:
+        log.info("approval_unrecorded", reason="unidentified", reasons=list(decision.reasons))
+        return _refusal(list(decision.reasons))
+    if engine is None:
+        return _refusal([*decision.reasons, UNRECORDED], status=503)
+    try:
+        async with engine.begin() as conn:
+            recorded = await record(conn, account_id, request_id, fields, decision)
+    except Exception as exc:
+        log.error("approval_unrecorded", reason="database", error_type=type(exc).__name__)
+        return _refusal([*decision.reasons, UNRECORDED], status=503)
+
+    elapsed_ms, bucket = latency.observe(started)
+    log.info(
+        "approval_decided",
+        approval_id=str(recorded.approval_id),
+        account_id=str(account_id),
+        decision=recorded.decision,
+        reasons=list(recorded.reasons),
+        repeated=recorded.repeated,
+        latency_ms=elapsed_ms,
+        latency_bucket=bucket,
+        latency_histogram=dict(latency.counts),
+    )
+    out = ApprovalResponse(
+        decision="approve" if recorded.decision == "approve" else "refuse",
+        reasons=list(recorded.reasons),
+        quantity=None if recorded.quantity is None else str(recorded.quantity),
+        client_order_id=recorded.client_order_id,
+        risk_amount=None if recorded.risk_amount is None else str(recorded.risk_amount),
+        approval_id=recorded.approval_id,
+    )
+    return JSONResponse(out.model_dump(mode="json"))
+
+
+def create_app_from_env() -> FastAPI:
+    """The uvicorn factory: ``DATABASE_URL`` is the ``risk_login`` connection."""
+    configure_logging(os.environ.get("RISK_LOG_LEVEL", "INFO"))
+    url = os.environ.get("DATABASE_URL", "")
+    engine = create_async_engine(url, pool_pre_ping=True) if url else None
+    if engine is None:
+        log.warning("no_database_configured")  # every approval then answers 503 refuse
+    return create_app(engine)

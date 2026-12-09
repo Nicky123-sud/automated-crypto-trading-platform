@@ -22,6 +22,8 @@ COPY api api
 # Workspace member since S3-02: needed only so `uv sync --locked` can verify the lock file;
 # tradeapi does not depend on it and it is not installed into the runtime image.
 COPY backtest backtest
+# S4-02: the risk service is a workspace member too (lock verification only).
+COPY risk risk
 RUN uv sync --locked --no-dev --package tradeapi --no-editable
 
 FROM ${PYTHON_IMAGE} AS runtime
