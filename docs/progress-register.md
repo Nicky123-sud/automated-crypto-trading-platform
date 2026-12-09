@@ -60,6 +60,11 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-09 #190 merged (S4-02); owner conditions A57 and A58 recorded (Claude Web)
+
+- On the owner's conditional approval (A57) I verified in the code before merging: the `risk` compose service has no `ports` (reachable only on the internal compose network, to the containers on it), the service exposes only /health, /ready and POST /v1/approvals and contains no halt code, and `risk_app` can set but never clear a halt (database test). #190 merged as `86096c5`. TD-17 (#191) is a prerequisite of S4-03.
+- #189 waits for its renumbering to 0012 and a green rerun (A58).
+
 ## 2026-12-09 Review of #189 (S3-10) and #190 (S4-02); TD-17 filed (Claude Web)
 
 - #189 and #190: RECOMMEND, CI 11/11, both current with main 8df51d2, both add migration 0011. Merge #190 first; #189 is then renumbered to 0012 by Claude Code.
