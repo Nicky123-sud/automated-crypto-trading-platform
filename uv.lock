@@ -5,6 +5,7 @@ requires-python = "==3.12.*"
 [manifest]
 members = [
     "backtest",
+    "riskengine",
     "tradeapi",
     "tradecore",
     "trading-platform",
@@ -1153,6 +1154,29 @@ wheels = [
 ]
 
 [[package]]
+name = "riskengine"
+version = "0.0.0"
+source = { editable = "risk" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pydantic" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "structlog" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.165.1" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
+    { name = "structlog", specifier = ">=26.1.0" },
+    { name = "uvicorn", specifier = ">=0.55.0" },
+]
+
+[[package]]
 name = "ruff"
 version = "0.17.6"
 source = { registry = "https://pypi.org/simple" }
@@ -1326,6 +1350,7 @@ dependencies = [
     { name = "backtest" },
     { name = "psycopg", extra = ["binary"] },
     { name = "redis" },
+    { name = "riskengine" },
     { name = "sqlalchemy" },
     { name = "tradeapi" },
     { name = "tradecore" },
@@ -1351,6 +1376,7 @@ requires-dist = [
     { name = "backtest", editable = "backtest" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "redis", specifier = ">=8.2.0" },
+    { name = "riskengine", editable = "risk" },
     { name = "sqlalchemy", specifier = ">=2.1.9" },
     { name = "tradeapi", editable = "api" },
     { name = "tradecore", editable = "libs/tradecore" },

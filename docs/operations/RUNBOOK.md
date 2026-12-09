@@ -76,6 +76,7 @@ The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. 
    set -a; . infra/compose/.env; set +a
    export DATABASE_URL=postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading
    uv run python -m db.roles provision-api-login      # prints "api_login created" or "api_login updated"
+   uv run python -m db.roles provision-risk-login     # S4-02: risk_login, password in RISK_DB_PASSWORD
    ```
    - The command never prints the password, and it sends the server only a SCRAM-SHA-256 verifier.
    - It exits 2 if `API_DB_PASSWORD` or `DATABASE_URL` is missing or invalid, naming only the variable.

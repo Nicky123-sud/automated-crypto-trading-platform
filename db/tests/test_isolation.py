@@ -69,6 +69,12 @@ PER_ACCOUNT = {
         "INSERT INTO exchange_key_submissions (account_id) VALUES (:a)",
         "at = at",
     ),
+    # S4-02 (0011): risk_app's per-account approvals.
+    "risk_approvals": (
+        "INSERT INTO risk_approvals (account_id, request_id, contract_version, decision, reasons)"
+        " VALUES (:a, gen_random_uuid(), 'v1', 'refuse', ARRAY['probe'])",
+        "decision = decision",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",

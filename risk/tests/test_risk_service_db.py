@@ -1,0 +1,194 @@
+"""S4-02: the risk service against PostgreSQL, as ``risk_login`` (member of ``risk_app``).
+
+Every request gets a recorded refusal; a repeated request returns its first decision; invalid
+requests are recorded with only allow-listed fields; a database failure answers 503 refuse.
+Needs ``DATABASE_URL`` (an owner connection; CI provides it); skips without it unless
+``REQUIRE_DB=1``.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import secrets
+import sys
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import psycopg
+import pytest
+from alembic import command
+from alembic.config import Config
+from db import roles
+from fastapi.testclient import TestClient
+from riskengine import pipeline
+from riskengine.app import create_app
+from sqlalchemy import Engine, create_engine, make_url, text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+OWNER_URL = os.environ.get("DATABASE_URL")
+if not OWNER_URL:
+    if os.environ.get("REQUIRE_DB") == "1":
+        raise RuntimeError("REQUIRE_DB=1 but DATABASE_URL is not set")
+    pytest.skip("DATABASE_URL not set; risk service DB tests run in CI", allow_module_level=True)
+
+ALEMBIC_INI = Path(__file__).resolve().parents[2] / "db" / "alembic.ini"
+BACKEND: dict[str, Any] = (
+    {"loop_factory": asyncio.SelectorEventLoop} if sys.platform == "win32" else {}
+)
+DEAD_URL = "postgresql+psycopg://nobody:placeholder@127.0.0.1:1/none"
+
+
+@pytest.fixture(scope="module")
+def owner() -> Iterator[Engine]:
+    assert OWNER_URL is not None
+    command.upgrade(Config(str(ALEMBIC_INI)), "head")
+    engine = create_engine(OWNER_URL)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture(scope="module")
+def risk_url(owner: Engine) -> str:
+    assert OWNER_URL is not None
+    password = secrets.token_urlsafe(24)
+    plain = OWNER_URL.replace("postgresql+psycopg://", "postgresql://", 1)
+    with psycopg.connect(plain) as conn, conn.cursor() as cur:
+        roles.provision_login(cur, password, roles.LOGINS["provision-risk-login"])
+    return (
+        make_url(OWNER_URL)
+        .set(username="risk_login", password=password)
+        .render_as_string(hide_password=False)
+    )
+
+
+@pytest.fixture
+def account(owner: Engine) -> uuid.UUID:
+    account_id = uuid.uuid4()
+    with owner.begin() as conn:
+        conn.execute(
+            text("INSERT INTO accounts (id, display_name) VALUES (:a, 'risk probe')"),
+            {"a": account_id},
+        )
+    return account_id
+
+
+@pytest.fixture
+def client(risk_url: str) -> Iterator[TestClient]:
+    app = create_app(create_async_engine(risk_url))
+    with TestClient(app, backend_options=BACKEND) as test_client:
+        yield test_client
+
+
+def rows(owner: Engine, account_id: uuid.UUID) -> list[dict[str, Any]]:
+    with owner.begin() as conn:
+        conn.execute(text("SELECT set_config('app.account_id', :a, true)"), {"a": str(account_id)})
+        result = conn.execute(
+            text(
+                "SELECT id, request_id, decision, reasons, symbol, side, entry_price, quantity"
+                " FROM risk_approvals WHERE account_id = :a ORDER BY decided_at"
+            ),
+            {"a": account_id},
+        )
+        return [dict(r._mapping) for r in result]
+
+
+def request(account_id: uuid.UUID, **overrides: Any) -> dict[str, Any]:
+    fields: dict[str, Any] = {
+        "request_id": str(uuid.uuid4()),
+        "account_id": str(account_id),
+        "strategy": "ema_rsi_trend",
+        "config_version": "v1.0.0",
+        "symbol": "ETH/USDT",
+        "side": "buy",
+        "entry_price": "3100.05",
+        "stop_price": "3050.00",
+        "signal_ts": "2026-12-09T00:00:00+00:00",
+    }
+    fields.update(overrides)
+    return fields
+
+
+def test_a_valid_request_gets_a_recorded_refusal(
+    client: TestClient, owner: Engine, account: uuid.UUID
+) -> None:
+    payload = request(account)
+    response = client.post("/v1/approvals", json=payload)
+    assert response.status_code == 200
+    out = response.json()
+    assert (out["decision"], out["reasons"]) == ("refuse", ["not_implemented"])
+    assert out["quantity"] is None and out["client_order_id"] is None
+    (row,) = rows(owner, account)
+    assert str(row["id"]) == out["approval_id"] and str(row["request_id"]) == payload["request_id"]
+    assert (row["decision"], row["symbol"], str(row["entry_price"])) == (
+        "refuse",
+        "ETH/USDT",
+        "3100.05",
+    )
+
+
+def test_a_repeated_request_returns_its_first_decision(
+    client: TestClient, owner: Engine, account: uuid.UUID
+) -> None:
+    payload = request(account)
+    first = client.post("/v1/approvals", json=payload).json()
+    second = client.post("/v1/approvals", json=payload).json()
+    assert first["approval_id"] == second["approval_id"]
+    assert len(rows(owner, account)) == 1
+
+
+INVALID_CASES = [
+    ({"side": "sell"}, "invalid:side", "sell"),
+    ({"entry_price": 3100.05}, "invalid:entry_price", "buy"),
+    ({"symbol": "DOGE/USDT"}, "invalid:symbol", "buy"),
+]
+
+
+@pytest.mark.parametrize("case", INVALID_CASES, ids=["sell", "float", "symbol"])
+def test_an_invalid_request_is_a_recorded_refusal(
+    client: TestClient,
+    owner: Engine,
+    account: uuid.UUID,
+    case: tuple[dict[str, Any], str, str],
+) -> None:
+    override, reason, side = case
+    out = client.post("/v1/approvals", json=request(account, **override)).json()
+    assert out["decision"] == "refuse" and reason in out["reasons"]
+    (row,) = rows(owner, account)
+    assert row["decision"] == "refuse" and reason in row["reasons"]
+    assert row["side"] == side
+    assert row["entry_price"] is None  # only allow-listed fields of an invalid request are kept
+
+
+def test_a_pipeline_exception_is_a_recorded_refusal(
+    client: TestClient, owner: Engine, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(_: object) -> pipeline.Decision:
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(pipeline, "decide", boom)
+    out = client.post("/v1/approvals", json=request(account)).json()
+    assert (out["decision"], out["reasons"]) == ("refuse", ["pipeline_error"])
+    assert rows(owner, account)[0]["reasons"] == ["pipeline_error"]
+
+
+def test_a_database_failure_is_503_refuse(account: uuid.UUID) -> None:
+    app = create_app(create_async_engine(DEAD_URL))
+    with TestClient(app, backend_options=BACKEND) as dead:
+        response = dead.post("/v1/approvals", json=request(account))
+        assert dead.get("/ready").status_code == 503
+    assert response.status_code == 503
+    assert response.json()["decision"] == "refuse"
+    assert "decision_not_recorded" in response.json()["reasons"]
+
+
+def test_ready_with_the_database(client: TestClient) -> None:
+    assert client.get("/ready").json() == {"status": "ok"}
+
+
+def test_an_unknown_account_cannot_be_recorded_and_is_refused(client: TestClient) -> None:
+    out = client.post("/v1/approvals", json=request(uuid.uuid4()))  # no such account (FK)
+    assert out.status_code == 503
+    assert out.json()["decision"] == "refuse"
