@@ -42,7 +42,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis.exceptions import RedisError
 
 from tradeapi.admin import store
-from tradeapi.auth import audit, pii
+from tradeapi.auth import audit, audit_cap, pii
 from tradeapi.auth.crypto import invitation_token_hash, normalise_email, seal_totp_secret
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from tradeapi.auth.ratelimit import RateLimiter
@@ -191,7 +191,7 @@ def _payload[T: BaseModel](model: type[T], payload: dict[str, Any]) -> T:
     status_code=HTTPStatus.CREATED,
     dependencies=[*CSRF, requires(Declaration.PUBLIC)],
 )
-async def accept_invitation(body: AcceptIn, service: Service) -> JSONResponse:
+async def accept_invitation(body: AcceptIn, request: Request, service: Service) -> JSONResponse:
     email = normalise_email(body.email)
     key = service.secrets.auth_hmac_key_bytes
     new_user, new_account = uuid.uuid4(), uuid.uuid4()
@@ -224,9 +224,21 @@ async def accept_invitation(body: AcceptIn, service: Service) -> JSONResponse:
         )
         invitation = str(outcome.invitation_id) if outcome.invitation_id else None
         if outcome.result != "ok" or outcome.user_id is None or outcome.account_id is None:
-            await audit.record(
-                conn, "auth.invitation.refused", None, reason=outcome.result, invitation=invitation
+            # TD-12: at most one refusal row per client address per 15 minutes; the next row
+            # carries how many were suppressed. One scope for every reason, so whether a row is
+            # written never depends on the reason (A50: refusals stay indistinguishable).
+            suppressed = await audit_cap.admit(
+                service.redis, "auth.invitation.refused", "refused", service.ip_hash(request)
             )
+            if suppressed is not None:
+                await audit.record(
+                    conn,
+                    "auth.invitation.refused",
+                    None,
+                    reason=outcome.result,
+                    invitation=invitation,
+                    **({"suppressed": suppressed} if suppressed else {}),
+                )
         else:
             await audit.record(
                 conn,
