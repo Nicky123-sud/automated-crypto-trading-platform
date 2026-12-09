@@ -101,3 +101,6 @@ Branch `feat/<issue>-research-store`.
 
 ## Risks and rollback
 The owner's local disk is a single copy; the owner must back it up. Rollback: revert.
+
+## Review note (9 Dec 2026, PR #189)
+The four Checkov skips in `infra/terraform/modules/research-store` (CKV_AWS_18 access logging, CKV_AWS_144 replication, CKV_AWS_145 KMS, CKV2_AWS_62 notifications) are accepted for a module that is validated and never applied. Before the first `terraform apply` (needs the owner's separate spend approval, S6), revisit access logging (CKV_AWS_18) and whether SSE-KMS is wanted. S3-11 must keep research pages owner-only: `api_app` can SELECT the catalog.

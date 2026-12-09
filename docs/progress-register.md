@@ -60,6 +60,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-09 #190 merged (S4-02); owner conditions A57 and A58 recorded (Claude Web)
+
+- On the owner's conditional approval (A57) I verified in the code before merging: the `risk` compose service has no `ports` (reachable only on the internal compose network, to the containers on it), the service exposes only /health, /ready and POST /v1/approvals and contains no halt code, and `risk_app` can set but never clear a halt (database test). #190 merged as `86096c5`. TD-17 (#191) is a prerequisite of S4-03.
+- #189 waits for its renumbering to 0012 and a green rerun (A58).
+
+## 2026-12-09 Review of #189 (S3-10) and #190 (S4-02); TD-17 filed (Claude Web)
+
+- #189 and #190: RECOMMEND, CI 11/11, both current with main 8df51d2, both add migration 0011. Merge #190 first; #189 is then renumbered to 0012 by Claude Code.
+- Finding: the risk service takes `account_id` from the request body and has no caller authentication; harmless while it refuses everything, required before S4-03 can approve: TD-17 (#191), a prerequisite of S4-03. Note for later: the same `request_id` with a different body returns the first decision (TD-17 requirement 5).
+- S3-10: the four Checkov skips are accepted for a never-applied module; revisit access logging and KMS before any `terraform apply`. `api_app` can SELECT the research catalog, so S3-11 pages must stay owner-only.
+- Compose now requires `RISK_DB_PASSWORD` in `infra/compose/.env` (any compose command fails without it once #190 is merged).
+
 ## 2026-12-09 Merges of #179, #186, #180, #178, #187; TD-14 decision; TD-16 filed (Claude Web)
 
 - Merged on the owner's "merge N": #179 `2ba0107` (TD-12), #186 `0dd5f6d` (TD-13), #180 `8e40faf` (S2-14a, migration 0010), #178 `3d842c4` (TD-11), #187 `f66c7f9` (TD-14, npm removal only). Each had main merged in and CI 11/11 on the head before merge. After TD-13 merged, #178's display-only guard (which fails on any new file naming the price stream) flagged `market/sources.py`, which names the endpoints in a docstring only; the guard's allow-list got that one entry and CI went green.
