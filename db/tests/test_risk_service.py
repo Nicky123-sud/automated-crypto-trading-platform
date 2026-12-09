@@ -1,0 +1,152 @@
+"""S4-02 (0011): ``risk_app`` grants, the halt it may set but not clear, and account isolation."""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.exc import DBAPIError
+
+from .test_crypto_shredding import set_local
+
+URL = os.environ.get("DATABASE_URL")
+if not URL:
+    if os.environ.get("REQUIRE_DB") == "1":
+        raise RuntimeError("REQUIRE_DB=1 but DATABASE_URL is not set")
+    pytest.skip("DATABASE_URL not set; database tests run in CI", allow_module_level=True)
+
+DENIED = "permission denied"
+INSERT = (
+    "INSERT INTO risk_approvals (account_id, request_id, contract_version, decision, reasons)"
+    " VALUES (:a, :r, 'v1', 'refuse', ARRAY['not_implemented'])"
+)
+
+
+@pytest.fixture
+def conn() -> Iterator[Connection]:
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        yield connection
+        transaction.rollback()
+    engine.dispose()
+
+
+def add_account(conn: Connection) -> str:
+    account = str(uuid.uuid4())
+    conn.execute(text("RESET ROLE"))
+    conn.execute(
+        text("INSERT INTO accounts (id, display_name) VALUES (:a, 'probe')"), {"a": account}
+    )
+    return account
+
+
+def as_risk(conn: Connection, account: str) -> None:
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", account)
+    conn.execute(text('SET LOCAL ROLE "risk_app"'))
+
+
+def test_the_role_cannot_log_in_or_bypass_rls(conn: Connection) -> None:
+    row = conn.execute(
+        text("SELECT rolcanlogin, rolbypassrls, rolsuper FROM pg_roles WHERE rolname = 'risk_app'")
+    ).one()
+    assert tuple(row) == (False, False, False)
+
+
+def test_exact_table_grants(conn: Connection) -> None:
+    grants = {
+        (table, privilege)
+        for table, privilege in conn.execute(
+            text(
+                "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
+                " WHERE grantee = 'risk_app'"
+            )
+        )
+    }
+    assert grants == {
+        ("risk_approvals", "INSERT"),
+        ("risk_approvals", "SELECT"),
+        ("risk_events", "INSERT"),
+        ("risk_events", "SELECT"),
+        ("halt_state", "SELECT"),
+    }
+    columns = {
+        column
+        for (column,) in conn.execute(
+            text(
+                "SELECT column_name FROM information_schema.column_privileges"
+                " WHERE grantee = 'risk_app' AND table_name = 'halt_state'"
+                " AND privilege_type = 'UPDATE'"
+            )
+        )
+    }
+    assert columns == {"halted", "level", "reason", "set_by", "set_at"}
+
+
+@pytest.mark.parametrize(
+    "table", ["capital_ledger", "users", "sessions", "user_data_keys", "exchange_keys"]
+)
+def test_no_access_to_money_people_or_keys(conn: Connection, table: str) -> None:
+    account = add_account(conn)
+    as_risk(conn, account)
+    with pytest.raises(DBAPIError, match=DENIED), conn.begin_nested():
+        conn.execute(text(f"SELECT 1 FROM {table} LIMIT 1"))  # noqa: S608 - fixed allow-list
+
+
+def test_records_only_for_its_session_account(conn: Connection) -> None:
+    mine, other = add_account(conn), add_account(conn)
+    as_risk(conn, other)
+    conn.execute(text(INSERT), {"a": other, "r": uuid.uuid4()})
+    as_risk(conn, mine)
+    conn.execute(text(INSERT), {"a": mine, "r": uuid.uuid4()})
+    assert conn.execute(text("SELECT count(*) FROM risk_approvals")).scalar_one() == 1
+    with pytest.raises(DBAPIError, match="row-level security"), conn.begin_nested():
+        conn.execute(text(INSERT), {"a": other, "r": uuid.uuid4()})
+
+
+def test_approvals_cannot_be_changed_or_deleted_by_the_role(conn: Connection) -> None:
+    account = add_account(conn)
+    as_risk(conn, account)
+    conn.execute(text(INSERT), {"a": account, "r": uuid.uuid4()})
+    for sql in ("UPDATE risk_approvals SET decision = 'approve'", "DELETE FROM risk_approvals"):
+        with pytest.raises(DBAPIError, match=DENIED), conn.begin_nested():
+            conn.execute(text(sql))
+
+
+def test_a_refusal_never_carries_an_order(conn: Connection) -> None:
+    account = add_account(conn)
+    as_risk(conn, account)
+    with pytest.raises(DBAPIError, match="check constraint"), conn.begin_nested():
+        conn.execute(
+            text(
+                "INSERT INTO risk_approvals (account_id, request_id, contract_version, decision,"
+                " reasons, quantity) VALUES (:a, :r, 'v1', 'refuse', ARRAY['x'], 1)"
+            ),
+            {"a": account, "r": uuid.uuid4()},
+        )
+
+
+def test_the_role_can_set_the_halt_but_never_clear_it(conn: Connection) -> None:
+    account = add_account(conn)  # a new account starts halted (0002 trigger)
+    set_local(conn, "app.account_id", account)
+    conn.execute(text("UPDATE halt_state SET halted = FALSE WHERE account_id = :a"), {"a": account})
+    as_risk(conn, account)
+    conn.execute(
+        text(
+            "UPDATE halt_state SET halted = TRUE, level = 'L1', set_by = 'risk'"
+            " WHERE account_id = :a"
+        ),
+        {"a": account},
+    )
+    with (
+        pytest.raises(DBAPIError, match="only the owner role may clear the halt"),
+        conn.begin_nested(),
+    ):
+        conn.execute(
+            text("UPDATE halt_state SET halted = FALSE WHERE account_id = :a"), {"a": account}
+        )

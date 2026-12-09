@@ -127,6 +127,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N".
 - **Next recommended task:** TD-14 (#183).
 
+## 2026-12-09 S4-02 (#60): risk service skeleton, refuse-all, risk_app and risk_approvals (Claude Code)
+- **Objective:** a separate risk service (ADR-003) with a versioned approval contract, persisted decisions and a fail-closed path everywhere, before any real check exists.
+- **Implementation completed:** workspace member `risk` (package `riskengine`, the approved API stack only). Contract v1 (`account_id`, Decimal strings; floats, unknown symbols, sell side and naive times refused). `POST /v1/approvals` refuses everything (`not_implemented`); invalid bodies and pipeline errors are refusals; an unrecordable decision answers 503 with a refusal body. Decisions are recorded in `risk_approvals`, and a repeated request returns its first decision. `/health`, `/ready`, a latency histogram. Migration **0011** (`risk_app`, `risk_approvals` with FORCE RLS). `db.roles provision-risk-login` (`risk_login`). Dockerfile and compose service (internal network, no port). CI: a `riskengine` coverage gate of 80% with the database, nofloat over `risk/src`, and a stack step that provisions the role, starts the service and checks one recorded refusal.
+- **Files changed:** `risk/`, `pyproject.toml`, `uv.lock`, `db/migrations/versions/0011_risk_service.py`, `db/roles.py`, `db/tests/{test_risk_service,test_roles,test_isolation,test_migrations}.py`, `api/Dockerfile` (copies the new workspace member), `infra/compose/{compose.yaml,.env.example}`, `.github/workflows/ci.yml`, `docs/architecture/{RISK_ENGINE_ARCHITECTURE,DATABASE_ARCHITECTURE}.md`, `docs/operations/RUNBOOK.md`, `docs/development/DEVELOPMENT_SETUP.md`, this register.
+- **Tests executed:** ruff, mypy, `pytest risk/tests` and `db/tests/test_roles.py` without a database; database tests, images and the stack in CI only (local Docker did not respond).
+- **Results:** see the PR.
+- **Security findings:** none. `risk_app` has no grant on money, people or keys and cannot clear a halt (tested).
+- **Known limitations:** migration 0011 is also used by S3-10 (#189); whichever merges second is renumbered to 0012. A local `infra/compose/.env` now needs `RISK_DB_PASSWORD`.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S3-04 (#50), stacked on S3-10.
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
