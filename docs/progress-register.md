@@ -1173,3 +1173,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no erasure screen (after S2-05b and S2-13b); the rotation command is a follow-up; O22 retention periods are pending legal review.
 - **Outstanding dependencies:** #169 (TD-03) and #171 (S2-13a) merge first (this branch is stacked on #171, which is stacked on #169). The owner's "merge N" (critical: crypto, key handling, a migration that alters data, a CI workflow change). **Before deploying:** add `PII_KEK` to the local `.env` and back it up offline (RUNBOOK 8.4).
 - **Next recommended task:** S2-11 (#45).
+
+## 2026-12-09 S4-07a (#65): persistent halt without order cancel
+- **Objective:** L2 persistent halt: set by the risk service and the API emergency stop, cleared only by the platform owner with a hardware-key step-up and an incident report; the risk pipeline checks the halt first. No order is placed, changed or cancelled (cancel is S4-07b, after S4-10).
+- **Implementation completed:**
+  - **Migration 0013** (functions and grants only, no table or column): internal `halt_apply` (never granted; only raises, L1 < L2 < L3; idempotent; writes `halt_state`, `risk_events` and `audit_log` in one transaction, audit row last); `risk_halt_set` (`risk_app`: L1 or L2, session account only); `account_emergency_stop`, `platform_emergency_stop`, `platform_clear_halt` (`api_app`, each re-checking the session user and account; the clear needs a 20 to 4000 character report and runs as the table owner, so the 0002 guard allows it).
+  - **Risk service:** `riskengine.halt` (`read_halt`, `set_halt`); the pipeline refuses with `account_halt:Lx` / `platform_halt:Lx`, and with `halt_unknown` when the halt cannot be read (fail closed). Still approves nothing.
+  - **API:** `POST /api/v1/halt/stop` (account owner, step-up `halt.stop.account`), `POST /api/v1/halt/platform/stop` (platform owner, `halt.stop.platform`), `POST /api/v1/halt/clear` (platform owner, `halt.clear`); a clear with an invalid report is refused 422 and audited (`admin.halt.clear_refused`). OpenAPI and web types regenerated.
+  - **CI (`stack` job):** a halt set through `risk_halt_set` survives risk, API, database and full-stack restarts, and the risk service still refuses for it after each.
+  - **Docs:** RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE (grants), INCIDENT_RESPONSE (stop and clear procedure).
+- **Design decisions for review:** (1) the platform stop has its own path (`/halt/platform/stop`) so each route keeps one RBAC declaration; the ticket named one path. (2) The ticket expected a migration only for a new column; 0013 adds functions because `api_app` must not clear directly. (3) The reconciliation run is recorded as "not available" until S4-12. (4) The 0011 direct set-only UPDATE grant of `risk_app` is unchanged; it can still lower a set level by a direct UPDATE (never clear). Narrowing it to the function is a follow-up.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (152 files) clean; governance check 0 problems; `db/tests/test_halt.py` 35 passed; `risk/tests` 49 passed; `api/tests/halt` 12 passed. Full `db/tests` and `api/tests` with coverage: CI (local full run limited by this machine).
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** no order cancel on L2 (S4-07b); no UI (S6-05); heartbeat, reconciler and watchdog triggers come with S6-04, S4-12, S6-07; migration 0013 revises 0011 and must be renumbered to revise 0012 if S3-10 (#189) merges first.
+- **Outstanding dependencies:** the owner's "merge N" (critical: kill switch and halt, auth step-up, grants migration, CI workflow change).
+- **Next recommended task:** TD-17 (#191), then S4-03 only after TD-17 is merged (A57).

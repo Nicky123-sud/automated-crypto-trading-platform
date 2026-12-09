@@ -63,6 +63,7 @@ AdminAction = Literal[
     "account.exchange_key.refused",
     "account.exchange_key.deleted",
     "account.exchange_key.limited",
+    "admin.halt.clear_refused",  # S4-07a: a clear without a valid incident report
 ]
 Detail = str | int | bool | None
 

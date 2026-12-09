@@ -294,6 +294,48 @@ jobs:
             "SET app.account_id = '$account'; SELECT count(*) FROM risk_approvals WHERE account_id = '$account'" | tail -1)
           echo "risk approvals recorded for the probe account: $recorded" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$recorded" = "1" ]
+      - name: A halt set by the risk service survives risk, API, database and stack restarts (S4-07a)
+        run: |
+          compose() { docker compose -f infra/compose/compose.yaml "$@"; }
+          q() { compose exec -T db psql -U trading_owner -d trading -v ON_ERROR_STOP=1 -qtAc "$1"; }
+          account=$(q "INSERT INTO accounts (display_name) VALUES ('ci halt probe') RETURNING id" | head -1)
+          # A new account starts halted: the table owner clears it, then risk_app raises L2 through
+          # risk_halt_set, the only way the risk service changes a halt.
+          q "BEGIN; SELECT set_config('app.account_id', '$account', true);
+             UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = '$account'; COMMIT;"
+          q "BEGIN; SET LOCAL ROLE risk_app; SELECT set_config('app.account_id', '$account', true);
+             SELECT risk_halt_set('$account', 'L2', 'ci restart drill'); COMMIT;"
+          check() {
+            state=$(q "BEGIN; SELECT set_config('app.account_id', '$account', true);
+              SELECT halted || '|' || level || '|' || set_by FROM halt_state WHERE account_id = '$account';
+              COMMIT;" | grep '|')
+            reasons=$(compose exec -T -e ACCOUNT="$account" risk python - <<'PY'
+          import json, os, urllib.request, uuid
+          body = {"request_id": str(uuid.uuid4()), "account_id": os.environ["ACCOUNT"].strip(),
+                  "strategy": "ci_probe", "config_version": "v1", "symbol": "BTC/USDT",
+                  "side": "buy", "entry_price": "64000.10", "stop_price": "63000.00",
+                  "signal_ts": "2026-12-09T00:00:00+00:00"}
+          req = urllib.request.Request("http://127.0.0.1:8100/v1/approvals",
+                                       data=json.dumps(body).encode(),
+                                       headers={"Content-Type": "application/json"})
+          with urllib.request.urlopen(req, timeout=5) as r:
+              out = json.loads(r.read())
+          print(out["decision"], ",".join(out["reasons"]))
+          PY
+            )
+            echo "after $1: halt $state; risk answers: $reasons" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$state" = "true|L2|risk service" ] || { echo "::error::halt lost after $1"; exit 1; }
+            case "$reasons" in *account_halt:L2*) ;; *) echo "::error::risk did not refuse for the halt after $1"; exit 1;; esac
+          }
+          check "set"
+          compose restart risk && compose up -d --wait --wait-timeout 180 risk
+          check "risk restart"
+          compose restart api && compose up -d --wait --wait-timeout 180 api
+          check "api restart"
+          compose restart db && compose up -d --wait --wait-timeout 180 db risk
+          check "database restart"
+          compose restart && compose up -d --wait --wait-timeout 300
+          check "full stack restart"
       - name: Guard refuses a live (dry_run false) config
         run: |
           python3 -c "import json;c=json.load(open('engine/config/config.dry-run.json'));c['dry_run']=False;json.dump(c,open('$RUNNER_TEMP/live.json','w'))"

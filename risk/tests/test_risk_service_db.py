@@ -23,8 +23,10 @@ from alembic import command
 from alembic.config import Config
 from db import roles
 from fastapi.testclient import TestClient
+from riskengine import app as risk_app
 from riskengine import pipeline
 from riskengine.app import create_app
+from riskengine.halt import Halt, read_halt, set_halt
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -64,19 +66,60 @@ def risk_url(owner: Engine) -> str:
     )
 
 
-@pytest.fixture
-def account(owner: Engine) -> uuid.UUID:
+def new_account(owner: Engine) -> uuid.UUID:
+    """A new account starts halted (0002); the table owner clears it so the pipeline is reached."""
     account_id = uuid.uuid4()
     with owner.begin() as conn:
         conn.execute(
             text("INSERT INTO accounts (id, display_name) VALUES (:a, 'risk probe')"),
             {"a": account_id},
         )
+        set_scope(conn, account_id)
+        conn.execute(
+            text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = :a"),
+            {"a": account_id},
+        )
     return account_id
 
 
+def set_scope(conn: Any, account_id: uuid.UUID | None) -> None:
+    conn.execute(
+        text(
+            "SELECT set_config('app.account_id', :a, true),"
+            " set_config('app.scope', 'platform', true)"
+        ),
+        {"a": "" if account_id is None else str(account_id)},
+    )
+
+
 @pytest.fixture
-def client(risk_url: str) -> Iterator[TestClient]:
+def account(owner: Engine) -> uuid.UUID:
+    return new_account(owner)
+
+
+@pytest.fixture
+def platform_clear(owner: Engine) -> Iterator[None]:
+    """The platform row starts halted; clear it for this test and restore it afterwards."""
+    with owner.begin() as conn:
+        set_scope(conn, None)
+        before = conn.execute(
+            text("SELECT halted, level, reason, set_by FROM halt_state WHERE account_id IS NULL")
+        ).one()
+        conn.execute(text("UPDATE halt_state SET halted = FALSE WHERE account_id IS NULL"))
+    yield
+    with owner.begin() as conn:
+        set_scope(conn, None)
+        conn.execute(
+            text(
+                "UPDATE halt_state SET halted = :h, level = :l, reason = :r, set_by = :s"
+                " WHERE account_id IS NULL"
+            ),
+            {"h": before[0], "l": before[1], "r": before[2], "s": before[3]},
+        )
+
+
+@pytest.fixture
+def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
     app = create_app(create_async_engine(risk_url))
     with TestClient(app, backend_options=BACKEND) as test_client:
         yield test_client
@@ -165,7 +208,7 @@ def test_an_invalid_request_is_a_recorded_refusal(
 def test_a_pipeline_exception_is_a_recorded_refusal(
     client: TestClient, owner: Engine, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def boom(_: object) -> pipeline.Decision:
+    def boom(*_: object) -> pipeline.Decision:
         raise RuntimeError("bug")
 
     monkeypatch.setattr(pipeline, "decide", boom)
@@ -192,3 +235,109 @@ def test_an_unknown_account_cannot_be_recorded_and_is_refused(client: TestClient
     out = client.post("/v1/approvals", json=request(uuid.uuid4()))  # no such account (FK)
     assert out.status_code == 503
     assert out.json()["decision"] == "refuse"
+    assert out.json()["reasons"][0] == "halt_unknown"  # no halt row: never read as "not halted"
+
+
+# S4-07a: the persistent halt ----------------------------------------------------------------------
+
+
+def halt_set(owner: Engine, account_id: uuid.UUID | None, level: str) -> None:
+    with owner.begin() as conn:
+        set_scope(conn, account_id)
+        conn.execute(
+            text(
+                "UPDATE halt_state SET halted = TRUE, level = :l, reason = 'test', set_by = 'test'"
+                " WHERE account_id IS NOT DISTINCT FROM CAST(:a AS uuid)"
+            ),
+            {"a": account_id, "l": level},
+        )
+
+
+def halt_of(owner: Engine, account_id: uuid.UUID) -> tuple[Any, ...]:
+    with owner.begin() as conn:
+        set_scope(conn, account_id)
+        return tuple(
+            conn.execute(
+                text("SELECT halted, level, set_by FROM halt_state WHERE account_id = :a"),
+                {"a": account_id},
+            ).one()
+        )
+
+
+def test_a_halted_account_is_refused_and_the_refusal_recorded(
+    client: TestClient, owner: Engine, account: uuid.UUID
+) -> None:
+    halt_set(owner, account, "L2")
+    out = client.post("/v1/approvals", json=request(account)).json()
+    assert (out["decision"], out["reasons"]) == ("refuse", ["account_halt:L2"])
+    assert rows(owner, account)[0]["reasons"] == ["account_halt:L2"]
+
+
+def test_the_platform_halt_refuses_every_account(client: TestClient, owner: Engine) -> None:
+    first, second = new_account(owner), new_account(owner)
+    halt_set(owner, None, "L2")  # restored by the platform_clear fixture
+    for account_id in (first, second):
+        out = client.post("/v1/approvals", json=request(account_id)).json()
+        assert (out["decision"], out["reasons"]) == ("refuse", ["platform_halt:L2"])
+
+
+def test_a_halt_on_one_account_does_not_touch_another(
+    client: TestClient, owner: Engine, account: uuid.UUID
+) -> None:
+    other = new_account(owner)
+    halt_set(owner, account, "L1")
+    assert client.post("/v1/approvals", json=request(other)).json()["reasons"] == [
+        "not_implemented"
+    ]
+
+
+def test_an_unreadable_halt_is_a_refusal(
+    client: TestClient, owner: Engine, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_: object) -> object:
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(risk_app, "read_halt", broken)
+    out = client.post("/v1/approvals", json=request(account)).json()
+    assert (out["decision"], out["reasons"]) == ("refuse", ["halt_unknown"])
+
+
+def test_the_risk_service_sets_a_halt_it_cannot_clear(risk_url: str, owner: Engine) -> None:
+    """As risk_login: set_halt raises L1 then L2, never lowers, and a direct clear is refused."""
+    account_id = new_account(owner)
+    engine = create_async_engine(risk_url)
+
+    async def scenario() -> tuple[str, str, str, Halt | None, Exception | None]:
+        async with engine.begin() as conn:
+            first = await set_halt(conn, account_id, "L1", "daily loss limit")
+        async with engine.begin() as conn:
+            second = await set_halt(conn, account_id, "L2", "drawdown")
+        async with engine.begin() as conn:
+            third = await set_halt(conn, account_id, "L1", "lower")
+        async with engine.begin() as conn:
+            seen = await read_halt(conn, account_id)
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text("SELECT set_config('app.account_id', :a, true)"), {"a": str(account_id)}
+                )
+                await conn.execute(
+                    text("UPDATE halt_state SET halted = FALSE WHERE account_id = :a"),
+                    {"a": account_id},
+                )
+        except Exception as exc:
+            refused: Exception | None = exc
+        else:
+            refused = None
+        await engine.dispose()
+        return first, second, third, seen, refused
+
+    runner = asyncio.Runner(loop_factory=BACKEND.get("loop_factory"))
+    try:
+        first, second, third, seen, refused = runner.run(scenario())
+    finally:
+        runner.close()
+    assert (first, second, third) == ("set", "set", "unchanged")
+    assert seen is not None and (seen.account_halted, seen.account_level) == (True, "L2")
+    assert refused is not None and "only the owner role may clear the halt" in str(refused)
+    assert halt_of(owner, account_id) == (True, "L2", "risk service")

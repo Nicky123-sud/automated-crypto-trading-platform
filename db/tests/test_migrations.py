@@ -85,6 +85,9 @@ EXCHANGE_KEYS_SHA256 = (
     "ba6e950437064d78fd1fc128fe25ce4f3bd396dccb71e706c2676852215db9c8"  # gitleaks:allow
 )
 EXCHANGE_KEYS = BASELINE.with_name("0010_exchange_keys.py")
+# S4-07a: 0011 (S4-02) is frozen too now that 0013 builds on it (S3-10's 0012 freezes it as well).
+RISK_SERVICE_SHA256 = "2f55b0bdd33f277a17266ee3edc4b9b960cfb6ee68c1347e9893b4b5a211dc38"
+RISK_SERVICE = BASELINE.with_name("0011_risk_service.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -155,6 +158,27 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0010")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0011")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_risk_service_migration_is_unchanged() -> None:
+    content = RISK_SERVICE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RISK_SERVICE_SHA256
+
+
+def test_downgrade_of_the_halt_functions_restores_the_previous_shape_exactly() -> None:
+    """S4-07a: 0013's downgrade drops the five halt functions (and so their grants)."""
+    previous = "0011"  # 0012 once S3-10 (#189) is merged before this branch
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_exchange_keys_migration_is_unchanged() -> None:
