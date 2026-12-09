@@ -112,7 +112,7 @@ def create_app(
     engine: AsyncEngine | None,
     key: bytes,
     *,
-    clock: Callable[[], float] = time.time,
+    clock: Callable[[], int] = auth.unix_seconds,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``clock`` is for tests."""
     if len(key) < auth.MIN_KEY_LENGTH:

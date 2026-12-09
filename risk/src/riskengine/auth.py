@@ -36,6 +36,7 @@ __all__ = [
     "key_from_env",
     "sign",
     "signed_headers",
+    "unix_seconds",
     "verify",
 ]
 
@@ -62,6 +63,11 @@ def key_from_env(environ: Mapping[str, str]) -> bytes:
     return value.encode("utf-8")
 
 
+def unix_seconds() -> int:
+    """The clock: whole seconds since the Unix epoch (integer arithmetic only, NEW-6)."""
+    return time.time_ns() // 1_000_000_000
+
+
 def _message(method: str, path: str, timestamp: str, body: bytes) -> bytes:
     return f"{method.upper()}\n{path}\n{timestamp}\n".encode() + body
 
@@ -72,10 +78,10 @@ def sign(key: bytes, method: str, path: str, timestamp: int, body: bytes) -> str
 
 
 def signed_headers(
-    key: bytes, method: str, path: str, body: bytes, *, now: Callable[[], float] = time.time
+    key: bytes, method: str, path: str, body: bytes, *, now: Callable[[], int] = unix_seconds
 ) -> dict[str, str]:
     """Both headers for a request made now (for callers and tests)."""
-    timestamp = int(now())
+    timestamp = now()
     return {
         TIMESTAMP_HEADER: str(timestamp),
         SIGNATURE_HEADER: sign(key, method, path, timestamp, body),
@@ -93,7 +99,7 @@ class Incoming:
 
 
 def verify(
-    key: bytes, incoming: Incoming, *, now: Callable[[], float] = time.time
+    key: bytes, incoming: Incoming, *, now: Callable[[], int] = unix_seconds
 ) -> AuthFailure | None:
     """``None`` if the request is signed with ``key`` and fresh, else why it is not."""
     timestamp = incoming.headers.get(TIMESTAMP_HEADER)

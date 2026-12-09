@@ -17,7 +17,7 @@ from risk_signing import TEST_KEY
 from riskengine import auth
 from riskengine.app import create_app, create_app_from_env
 
-NOW = 1_800_000_000.0
+NOW = 1_800_000_000
 PATH = "/v1/approvals"
 
 
@@ -47,7 +47,7 @@ def post(client: TestClient, data: bytes, headers: dict[str, str]) -> Any:
 
 
 def headers_for(
-    data: bytes, *, key: bytes = TEST_KEY, at: float = NOW, path: str = PATH
+    data: bytes, *, key: bytes = TEST_KEY, at: int = NOW, path: str = PATH
 ) -> dict[str, str]:
     return auth.signed_headers(key, "POST", path, data, now=lambda: at)
 
