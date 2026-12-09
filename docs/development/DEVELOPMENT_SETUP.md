@@ -116,6 +116,15 @@ REQUIRE_DB=1 uv run pytest db/tests -v --no-cov
 uv run python -m engine.downloader --help    # 3 years of public candles; rerun inserts nothing
 ```
 
+## 5a. Research store (S3-10)
+Backtest results, tuned parameters and later models never go into this public repository (A32). Point `RESEARCH_STORE` at a directory **outside** the repository before running research code; it has no default, and a path inside the repository is refused:
+
+```sh
+export RESEARCH_STORE=file:///home/you/research-store   # Windows: file:///C:/research-store
+```
+
+Back that directory up yourself: it is the only copy. `s3://bucket/prefix` is supported by the code, but the bucket does not exist until the owner approves its creation and cost (`infra/terraform/modules/research-store`, never applied from here). The catalog tables come with `alembic upgrade head` (migration 0011).
+
 ## 6. Testnet steps (owner's machine only)
 The Binance spot testnet blocks GitHub runners (HTTP 451), so these steps run locally with the owner's **testnet** key in the environment. The key is never written to a file in the repo and never pasted into a Claude session.
 

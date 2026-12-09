@@ -60,6 +60,11 @@ files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", "
 # engine/strategy/base.py and its container_tests import freqtrade, which exists only in the pinned
 # image; they are type-checked by use there (S3-01).
 
+# S3-10: boto3 and botocore ship no type information (A42 approved boto3; no stubs package added).
+[[tool.mypy.overrides]]
+module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
 testpaths = ["libs/tradecore/tests", "api/tests", "engine/tests", "db/tests", "backtest/tests"]

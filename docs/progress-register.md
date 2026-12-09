@@ -127,6 +127,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N".
 - **Next recommended task:** TD-14 (#183).
 
+## 2026-12-09 S3-10 (#56): research store, local and S3 backends, PostgreSQL catalog (Claude Code)
+- **Objective:** a private, integrity-checked home for research output outside the public repository (A42, A32).
+- **Implementation completed:** `backtest.store`: `put(kind, data)` returns a manifest (SHA-256 address, kind, size, UTC time, inputs hash, code commit) and `get(sha)` verifies the hash on every read. Local backend (atomic writes) and S3 backend (`ChecksumSHA256`, SSE-S3; no fallback). `RESEARCH_STORE` has no default, and a path inside the repository is refused. Catalog: migration **0011** (`research_artifacts`, `research_runs`, append-only trigger, NOLOGIN `research_app` with INSERT and SELECT, `api_app` SELECT; platform-level data, so no RLS); `store_and_record` reports an orphan object if the catalog insert fails. Terraform module `infra/terraform/modules/research-store` (Block Public Access, ownership enforced, versioning, SSE-S3, TLS-only policy, abort-incomplete-uploads lifecycle), validated and scanned in CI, never applied. Governance rule: no tracked `results/`, `models/` or `*.params.json`.
+- **Files changed:** `backtest/src/backtest/store/`, `backtest/tests/test_store*.py`, `backtest/pyproject.toml`, `uv.lock`, `pyproject.toml` (mypy override for boto3 and botocore), `db/migrations/versions/0011_research_store.py`, `db/tests/test_migrations.py`, `infra/terraform/modules/research-store/`, `.github/workflows/ci.yml`, `.github/scripts/governance_check.py`, `engine/tests/test_governance_check.py`, `.gitignore`, `docs/security/SECRETS_MANAGEMENT.md`, `docs/development/DEVELOPMENT_SETUP.md`, `docs/tooling-inventory.md`, this register.
+- **Tests executed:** ruff, mypy, nofloat, bandit, `pip-audit --strict` (backtest requirements), the default test suite; database, Terraform and Checkov in CI only.
+- **Results:** see the PR. Local Docker did not respond (`docker info` hung), so no local database, Terraform or Checkov run; those are NOT VERIFIED locally and rely on CI.
+- **Security findings:** none. Four Checkov checks are skipped inline with written reasons (access logging, cross-region replication, KMS instead of SSE-S3, event notifications): owner review items.
+- **Known limitations:** the bucket does not exist (spend approval needed); the local store is a single copy the owner backs up.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S4-02 (#60).
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
