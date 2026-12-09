@@ -1,4 +1,4 @@
-"""The research catalog in PostgreSQL (S3-10, migration 0011): metadata only (A42, A32).
+"""The research catalog in PostgreSQL (S3-10, migration 0012): metadata only (A42, A32).
 
 ``research_artifacts`` records what the store holds; ``research_runs`` records each run's
 strategy, period, pairs, configuration and inputs hashes, the artifact with its report, a

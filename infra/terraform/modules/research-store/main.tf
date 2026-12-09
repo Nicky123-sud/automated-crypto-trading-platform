@@ -1,7 +1,7 @@
 # Research store bucket (S3-10, A42). Validated and scanned only: NEVER applied without the
 # owner's separate written approval of the cloud spend (A37 exclusion). Holds backtest datasets,
 # reports, tuned parameters and later models, content-addressed by SHA-256 (backtest.store), so
-# none of it enters the public repository (A32). Metadata lives in PostgreSQL (migration 0011).
+# none of it enters the public repository (A32). Metadata lives in PostgreSQL (migration 0012).
 
 resource "aws_s3_bucket" "research" {
   #checkov:skip=CKV_AWS_18:Access logging needs a second log bucket; decided with S6 observability, not in S3-10 (owner review item).

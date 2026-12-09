@@ -38,6 +38,7 @@ docker compose -f infra/compose/compose.yaml up -d --wait
 - Freqtrade starts through `engine/guard/validate_config.py`, which refuses anything but dry-run, and `--dry-run` is also forced on the command line.
 - Every halt row (one per account plus the platform row) is seeded **halted**.
 - The API (`api`, S2-01) is built from `api/Dockerfile` and published on `127.0.0.1:8000`. It connects as the `api_login` role (S2-02). Its readiness needs the migrations at head and that role, so after the first `up` run `uv run alembic -c db/alembic.ini upgrade head` (section 4) and then `uv run python -m db.roles provision-api-login` ([RUNBOOK](../operations/RUNBOOK.md) section 6.1).
+- The risk service (`risk`, S4-02) is built from `risk/Dockerfile` and is **not** published (internal network only). It connects as `risk_login`: set `RISK_DB_PASSWORD` in `infra/compose/.env` (compose refuses to start without it) and run `uv run python -m db.roles provision-risk-login` after the migrations. It refuses every approval until S4-03.
 
 ### 3.1 API service (S2-01)
 
@@ -123,7 +124,7 @@ Backtest results, tuned parameters and later models never go into this public re
 export RESEARCH_STORE=file:///home/you/research-store   # Windows: file:///C:/research-store
 ```
 
-Back that directory up yourself: it is the only copy. `s3://bucket/prefix` is supported by the code, but the bucket does not exist until the owner approves its creation and cost (`infra/terraform/modules/research-store`, never applied from here). The catalog tables come with `alembic upgrade head` (migration 0011).
+Back that directory up yourself: it is the only copy. `s3://bucket/prefix` is supported by the code, but the bucket does not exist until the owner approves its creation and cost (`infra/terraform/modules/research-store`, never applied from here). The catalog tables come with `alembic upgrade head` (migration 0012).
 
 ## 6. Testnet steps (owner's machine only)
 The Binance spot testnet blocks GitHub runners (HTTP 451), so these steps run locally with the owner's **testnet** key in the environment. The key is never written to a file in the repo and never pasted into a Claude session.

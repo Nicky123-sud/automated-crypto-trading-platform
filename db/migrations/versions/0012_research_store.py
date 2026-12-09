@@ -16,8 +16,8 @@ run records its configuration's hash, and the values stay in the store.
 - Platform-level research data with no ``account_id``: it belongs to no user's account, so no
   row-level security (ADR-012 applies RLS to per-account tables).
 
-Revision ID: 0011
-Revises: 0010
+Revision ID: 0012
+Revises: 0011
 Create Date: 2026-12-09
 """
 
@@ -25,8 +25,8 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0011"
-down_revision = "0010"
+revision = "0012"
+down_revision = "0011"
 branch_labels = None
 depends_on = None
 

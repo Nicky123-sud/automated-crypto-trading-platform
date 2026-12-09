@@ -61,7 +61,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py backtest/src
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py backtest/src risk/src
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
@@ -74,6 +74,13 @@ jobs:
         run: >-
           uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch
           --cov-fail-under=95 --cov-report=term-missing
+      - name: Risk service tests with coverage gate (S4-02, riskengine >= 80%)
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
+        run: >-
+          uv run --locked pytest risk/tests --cov=risk/src --cov-branch
+          --cov-fail-under=80 --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
         env:
           DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
@@ -154,7 +161,7 @@ jobs:
           persist-credentials: false
       - name: Random local secrets (never stored)
         run: |
-          for k in POSTGRES_PASSWORD API_DB_PASSWORD FREQTRADE_API_USERNAME FREQTRADE_API_PASSWORD FREQTRADE_JWT_SECRET; do
+          for k in POSTGRES_PASSWORD API_DB_PASSWORD RISK_DB_PASSWORD FREQTRADE_API_USERNAME FREQTRADE_API_PASSWORD FREQTRADE_JWT_SECRET; do
             echo "$k=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
           done > infra/compose/.env
           # S2-03 auth secrets: base64 of 32 random bytes, and a random HMAC key.
@@ -250,7 +257,7 @@ jobs:
           # Prints HTTP statuses only: no password, code, token, cookie or provisioning URI.
           "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/stack_auth_smoke.py | tee -a "$GITHUB_STEP_SUMMARY"
           docker compose -f infra/compose/compose.yaml logs --no-color api > "$RUNNER_TEMP/api-auth.log"
-          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$PII_KEK" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD"; do
+          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$PII_KEK" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD" "$RISK_DB_PASSWORD"; do
             if grep -qF -- "$secret" "$RUNNER_TEMP/api-auth.log"; then
               echo "::error::a secret reached the API log"; exit 1
             fi
@@ -260,6 +267,36 @@ jobs:
             echo "::error::an email reached the API log"; exit 1
           fi
           echo "api log: no secret, no email"
+      - name: Risk service in the stack refuses and records (S4-02)
+        run: |
+          set -a; . infra/compose/.env; set +a
+          export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"
+          "$RUNNER_TEMP/uv/bin/uv" run --locked python -m db.roles provision-risk-login
+          compose() { docker compose -f infra/compose/compose.yaml "$@"; }
+          compose up -d --wait --wait-timeout 180 risk
+          account=$(compose exec -T db psql -U trading_owner -d trading -qtAc \
+            "INSERT INTO accounts (display_name) VALUES ('ci risk probe') RETURNING id")
+          compose exec -T -e ACCOUNT="$account" risk python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, urllib.request, uuid
+          def call(path, body=None):
+              data = None if body is None else json.dumps(body).encode()
+              req = urllib.request.Request(f"http://127.0.0.1:8100{path}", data=data,
+                                           headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=5) as r:
+                  return r.status, json.loads(r.read())
+          print("risk /ready:", call("/ready"))
+          status, out = call("/v1/approvals", {
+              "request_id": str(uuid.uuid4()), "account_id": os.environ["ACCOUNT"].strip(),
+              "strategy": "ci_probe", "config_version": "v1", "symbol": "BTC/USDT", "side": "buy",
+              "entry_price": "64000.10", "stop_price": "63000.00",
+              "signal_ts": "2026-12-09T00:00:00+00:00"})
+          print("risk approval:", status, out["decision"], out["reasons"])
+          assert status == 200 and out["decision"] == "refuse" and out["approval_id"]
+          PY
+          recorded=$(compose exec -T db psql -U trading_owner -d trading -qtAc \
+            "SET app.account_id = '$account'; SELECT count(*) FROM risk_approvals WHERE account_id = '$account'" | tail -1)
+          echo "risk approvals recorded for the probe account: $recorded" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$recorded" = "1" ]
       - name: Guard refuses a live (dry_run false) config
         run: |
           python3 -c "import json;c=json.load(open('engine/config/config.dry-run.json'));c['dry_run']=False;json.dump(c,open('$RUNNER_TEMP/live.json','w'))"

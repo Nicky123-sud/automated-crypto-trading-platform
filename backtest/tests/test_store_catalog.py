@@ -1,4 +1,4 @@
-"""S3-10: the research catalog in PostgreSQL (migration 0011): grants, append-only, orphan objects.
+"""S3-10: the research catalog in PostgreSQL (migration 0012): grants, append-only, orphan objects.
 
 Needs ``DATABASE_URL`` (an owner connection); CI's quality job provides it. Without it the module
 skips, unless ``REQUIRE_DB=1``, in which case it fails. Every test runs in a rolled-back

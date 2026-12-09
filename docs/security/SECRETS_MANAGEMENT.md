@@ -31,7 +31,7 @@
 
 Private research data goes to the research store (S3-10, A42), never to Git:
 - **Where:** `RESEARCH_STORE` names it, with no default (unset means the store refuses to start): `file:///abs/path` (a local directory, which must be **outside** the repository; the owner backs it up) or `s3://bucket/prefix` (a private bucket: Block Public Access, SSE-S3, versioning, TLS only; `infra/terraform/modules/research-store`, validated and scanned, **never applied** without the owner's spend approval).
-- **What:** objects are addressed by SHA-256 and verified on every read; a manifest records the UTC time, the inputs hash and the code commit. PostgreSQL (`research_artifacts`, `research_runs`, migration 0011) holds metadata only: hashes, verdicts and Decimal-string metrics, never a report body or a tuned value.
+- **What:** objects are addressed by SHA-256 and verified on every read; a manifest records the UTC time, the inputs hash and the code commit. PostgreSQL (`research_artifacts`, `research_runs`, migration 0012) holds metadata only: hashes, verdicts and Decimal-string metrics, never a report body or a tuned value.
 - **Credentials:** the standard AWS chain on the owner's machine (a named profile). Never in the repository, never in GitHub Actions; CI never reaches AWS (tests use botocore's `Stubber`).
 - **Guard:** `governance_check.py` fails on any tracked file under a `results/` or `models/` directory or named `*.params.json`.
 
