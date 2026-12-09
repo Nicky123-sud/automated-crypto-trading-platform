@@ -60,6 +60,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-09 Merges of #179, #186, #180, #178, #187; TD-14 decision; TD-16 filed (Claude Web)
+
+- Merged on the owner's "merge N": #179 `2ba0107` (TD-12), #186 `0dd5f6d` (TD-13), #180 `8e40faf` (S2-14a, migration 0010), #178 `3d842c4` (TD-11), #187 `f66c7f9` (TD-14, npm removal only). Each had main merged in and CI 11/11 on the head before merge. After TD-13 merged, #178's display-only guard (which fails on any new file naming the price stream) flagged `market/sources.py`, which names the endpoints in a docstring only; the guard's allow-list got that one entry and CI went green.
+- Owner decisions: websockets 17.4 in the API package (A54); TD-13 and TD-14 as separate PRs from main (A55); the 12 Debian image findings wait for rebuilt official images (A56): no `.trivyignore`, no apt pins, findings stay visible, a follow-up PR (TD-16, #188) bumps the digests and re-runs Trivy; S2-11 stays incomplete until they are resolved.
+- Verified: pinned `python:3.12.16-slim-trixie` (`5b5fe805`) and `node:22.23.5-trixie-slim` (`f0960f8d`) are still the registry's newest official builds on 9 Dec.
+- Held: #170 (owner's screenshots), #181 (after #170, TD-16).
+
+## 2026-12-08 Review of PRs #178 to #181; TD-13, TD-14, TD-15 filed (Claude Web)
+
+- PRs: #178 TD-11 (recommend, after the dependency decision), #179 TD-12 (recommend), #180 S2-14a (recommend, one small fix: no HTTP redirects on the key check), #181 S2-11 (CI design sound; blocked: needs TD-13, TD-14 and S2-10 #170 merged first). Record: /mnt/project-files/reviews/2026-12-08-pr178-pr181-review.md.
+- Finding: the price relay writes `source: "public"`, which the API's label set and the dashboard do not know, and `GET /api/v1/prices` labels everything `live` (TD-13, #182). Trivy findings become TD-14 (#183). LOW follow-ups: TD-15 (#184).
+- Tests executed: governance_check (see PR). Nothing merged by this entry.
 ## 2026-12-08 TD-11 (#175): live-price WebSocket through the web server (Claude Code)
 - **Objective:** let `WS /api/v1/ws/prices` work from the browser through the dashboard's web server (option A, no new package).
 - **Implementation completed:** `web/ws-proxy.mjs`: the TD-03 preload hands every upgrade to it instead of Next.js. Exactly one path is proxied to `API_ORIGIN`; other upgrades get 404. Allow-listed headers, a 10 s upgrade timeout, no half-open sockets, nothing logged. `web/Dockerfile` ships the module and sets the runtime `API_ORIGIN`. The CI check of the built server now opens a WebSocket through it.
