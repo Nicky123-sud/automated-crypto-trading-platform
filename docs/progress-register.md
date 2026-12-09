@@ -83,6 +83,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none.
 - **Next recommended task:** TD-02 (#113).
 
+## 2026-12-09 TD-13 (#182): price endpoints keep the stored source label (Claude Code)
+- **Objective:** A40: a price shown on the dashboard carries the label of the message it came from, on `GET /api/v1/prices` and `WS /api/v1/ws/prices` alike.
+- **Implementation completed:** `api/src/tradeapi/market/sources.py`: one table, `public` (the relay) to `live`; `live`, `testnet`, `simulated` pass through; anything else or missing to `unavailable` with the fixed reason "price source not recognised". `annotate` (the socket) applies it and sends an unknown source as that pair's `unavailable` status; the endpoint uses the message's label instead of the hard-coded `live`. The relay is unchanged.
+- **Files changed:** `api/src/tradeapi/market/{sources,ws,routes}.py`, `api/tests/test_price_source_labels.py` (new), `api/tests/test_market_ws_unit.py` (one assertion that expected `public` to pass through), this register.
+- **Tests executed:** ruff, mypy; `pytest` (default suite, no services).
+- **Results:** VERIFIED: the new tests could not even be collected on `main` (no mapping module), and #181's e2e run showed the endpoint answering LIVE for a simulated price; with the change, 2,012 passed, 22 skipped. `api/openapi.json` unchanged.
+- **Security findings:** none. No limit or risk code touched.
+- **Known limitations:** the Overview's browser check is S2-11's e2e job (#181), after #170, TD-13 and TD-14 merge.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** TD-14 (#183).
+
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
 - Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
