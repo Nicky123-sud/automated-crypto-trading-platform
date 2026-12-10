@@ -1,0 +1,350 @@
+"""One command: Freqtrade backtest, pessimistic re-fill at 1x and 2x costs, metrics, baselines,
+splits, a private report and a catalog row (S3-04, #50; FR-16).
+
+    DATABASE_URL=postgresql+psycopg://... RESEARCH_STORE=file:///abs/outside/repo \\
+    uv run python -m backtest.run --strategy SignalWithStop --strategy-file path/to/strategy.py \\
+        --from 2026-11-01T00:00:00+00:00 --to 2026-11-08T00:00:00+00:00 --pairs BTC/USDT \\
+        --calibration backtest/.private/costs_2026-12-08.toml
+
+Inputs: candles from the local ``candles`` table (a gap refuses the run), the strategy file, the
+fee table, the slippage and spread calibration (git-ignored, A32), the exchange rules, and the
+code commit. ``--export`` reuses a Freqtrade export instead of running Docker (re-runs, tests).
+
+Output: the JSON and Markdown report go to the research store (``RESEARCH_STORE``) and the JSON
+gets a ``research_runs`` row. Standard output carries **only** a redacted summary (strategy,
+verdict, inputs hash, report address): no parameters, no balances, no metrics (A32).
+
+Exit codes: 0 done; 2 refused (bad arguments, a gap, a missing cost model); 3 Freqtrade failed
+or timed out; 4 the store or the catalog failed (no ``research_runs`` row).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, Final, TextIO
+
+from backtest import report as rpt
+from backtest.calibrate import load_calibration
+from backtest.candles import TIMEFRAMES, GapError, check_period
+from backtest.costs import CostModel, RealisticCosts, load_fee_table
+from backtest.fills import Candle, simulate
+from backtest.freqtrade_job import (
+    MARKETS,
+    REPO_ROOT,
+    FreqtradeError,
+    prepare,
+    rules_from_snapshot,
+    run_in_docker,
+)
+from backtest.intents import IntentFormatError, from_freqtrade
+from backtest.regime import ATR_PERIOD, labels
+from backtest.store import Store, StoreError, open_store
+from backtest.store.catalog import Run
+from tradecore.money import MoneyError
+
+__all__ = ["DEFAULT_FEES", "Seams", "catalog_name", "main"]
+
+DEFAULT_FEES: Final = REPO_ROOT / "backtest" / "fees" / "binance_spot_v1.toml"
+REFUSED, FREQTRADE_FAILED, STORE_FAILED = 2, 3, 4
+RUN_METRICS: Final = ("net_pnl", "max_drawdown", "sharpe", "profit_factor", "trade_count")
+
+CandleLoader = Callable[[Sequence[str], str, datetime, datetime], dict[str, list[Candle]]]
+Backtester = Callable[[Path, str, datetime, datetime], str]
+Recorder = Callable[[Store, bytes, bytes, Run, str], tuple[str, str]]
+
+
+_CLASS: Final = re.compile(r"^[A-Z][A-Za-z0-9]{0,63}$")
+_SNAKE: Final = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
+def catalog_name(strategy_class: str) -> str:
+    """The catalog's strategy id for a Freqtrade class name: ``SignalWithStop`` gives
+    ``signal_with_stop`` (the pattern ``research_runs`` and the risk contract require)."""
+    if not _CLASS.match(strategy_class):
+        raise ValueError(f"{strategy_class!r} is not a strategy class name (CamelCase)")
+    snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", strategy_class).lower()
+    if not _SNAKE.match(snake):
+        raise ValueError(f"{strategy_class!r} does not give a valid catalog name")
+    return snake
+
+
+def _aware(text: str) -> datetime:
+    value = datetime.fromisoformat(text)
+    if value.tzinfo is None:
+        raise argparse.ArgumentTypeError(f"{text!r} has no time zone (UTC required, A44)")
+    return value
+
+
+def _pairs(text: str) -> list[str]:
+    return [p.strip() for p in text.split(",") if p.strip()]
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m backtest.run", description=__doc__)
+    parser.add_argument("--strategy", required=True, help="the strategy class name")
+    parser.add_argument("--strategy-file", required=True, type=Path)
+    parser.add_argument("--from", dest="start", required=True, type=_aware)
+    parser.add_argument("--to", dest="end", required=True, type=_aware)
+    parser.add_argument("--pairs", required=True, type=_pairs, help="comma-separated")
+    parser.add_argument("--timeframe", default="5m", choices=sorted(TIMEFRAMES))
+    parser.add_argument("--calibration", required=True, type=Path, help="slippage and spreads")
+    parser.add_argument("--fees", default=DEFAULT_FEES, type=Path)
+    parser.add_argument("--markets", default=MARKETS, type=Path, help="exchangeInfo snapshot")
+    parser.add_argument("--balance", default=1000, type=int, help="simulated starting balance")
+    parser.add_argument("--entry-window", default=1, type=int)
+    parser.add_argument("--export", type=Path, help="reuse this Freqtrade export (no Docker)")
+    return parser
+
+
+def _code_commit(environ: Mapping[str, str]) -> str:
+    override = environ.get("BACKTEST_CODE_COMMIT", "").strip()
+    if override:
+        return override
+    git = shutil.which("git")
+    if git is None:
+        raise ValueError("the code commit is unknown: set BACKTEST_CODE_COMMIT")
+    try:
+        head = subprocess.run(  # noqa: S603 - absolute git path, fixed arguments
+            [git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True, cwd=REPO_ROOT
+        ).stdout.strip()
+        dirty = subprocess.run(  # noqa: S603 - absolute git path, fixed arguments
+            [git, "status", "--porcelain"],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=REPO_ROOT,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        raise ValueError("the code commit is unknown: set BACKTEST_CODE_COMMIT") from None
+    return f"{head}+dirty" if dirty else head
+
+
+def _psycopg_url(url: str) -> str:
+    return url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+def _load_from_database(environ: Mapping[str, str]) -> CandleLoader:
+    def load(
+        pairs: Sequence[str], timeframe: str, start: datetime, end: datetime
+    ) -> dict[str, list[Candle]]:
+        import psycopg  # noqa: PLC0415 - only when the database is used
+
+        from backtest.candles import load_candles  # noqa: PLC0415
+
+        url = environ.get("DATABASE_URL", "")
+        if not url:
+            raise ValueError("DATABASE_URL is not set")
+        with psycopg.connect(_psycopg_url(url)) as conn:
+            return load_candles(conn, pairs, timeframe, start, end)
+
+    return load
+
+
+def _record_in_database(environ: Mapping[str, str]) -> Recorder:
+    def record(
+        store: Store, report_json: bytes, report_md: bytes, run: Run, commit: str
+    ) -> tuple[str, str]:
+        from sqlalchemy import create_engine  # noqa: PLC0415 - only when the catalog is used
+
+        from backtest.store.catalog import record_artifact, store_and_record  # noqa: PLC0415
+
+        url = environ.get("DATABASE_URL", "")
+        if not url:
+            raise StoreError("DATABASE_URL is not set")
+        engine = create_engine(url)
+        try:
+            with engine.begin() as conn:
+                manifest, run_id = store_and_record(
+                    store,
+                    conn,
+                    "report",
+                    report_json,
+                    run=run,
+                    inputs_hash=run.inputs_hash,
+                    code_commit=commit if len(commit) == 40 else None,
+                )
+                readable = store.put("report", report_md, inputs_hash=run.inputs_hash)
+                record_artifact(conn, readable, store.backend, store.object_key(readable.sha256))
+        finally:
+            engine.dispose()
+        return manifest.sha256, str(run_id)
+
+    return record
+
+
+def _docker(workdir: Path, strategy: str, start: datetime, end: datetime) -> str:
+    return run_in_docker(workdir, strategy, start, end)
+
+
+@dataclass
+class Seams:
+    """What :func:`main` reaches outside the process; tests replace each one."""
+
+    load: CandleLoader | None = None
+    backtest: Backtester = _docker
+    record: Recorder | None = None
+    store: Callable[[Mapping[str, str]], Store] = open_store
+    out: TextIO = field(default_factory=lambda: sys.stdout)
+
+
+def _cost_models(
+    fees_path: Path, calibration: Path, pairs: Sequence[str], multiplier: int
+) -> rpt.PerPairCosts:
+    fees = load_fee_table(fees_path)
+    models: dict[str, CostModel] = {}
+    for pair in pairs:
+        slippage, spreads = load_calibration(calibration, pair)
+        models[pair] = RealisticCosts(fees, spreads, slippage, multiplier=multiplier)
+    return rpt.PerPairCosts(models)
+
+
+def _run_metrics(report: Mapping[str, Any]) -> dict[str, str]:
+    stressed = report["costs"]["x2"]["metrics"]
+    return {name: str(stressed[name]) for name in RUN_METRICS if stressed.get(name) is not None}
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    environ: Mapping[str, str] | None = None,
+    seams: Seams | None = None,
+) -> int:
+    env = dict(os.environ if environ is None else environ)
+    seams = seams or Seams()
+    err = sys.stderr
+    args = _parser().parse_args(argv)
+    try:
+        check_period(args.pairs, args.timeframe, args.start, args.end)
+        name = catalog_name(args.strategy)
+        if args.balance <= 0 or args.entry_window < 1:
+            raise ValueError("--balance and --entry-window must be positive")
+        if not args.strategy_file.is_file():
+            raise ValueError(f"no strategy file at {args.strategy_file}")
+        commit = _code_commit(env)
+        loaded = (seams.load or _load_from_database(env))(
+            sorted({*args.pairs, rpt.BASELINE_SYMBOL}), args.timeframe, args.start, args.end
+        )
+        candles = {pair: loaded[pair] for pair in args.pairs}
+        if len(loaded[rpt.BASELINE_SYMBOL]) <= ATR_PERIOD + 2:
+            raise ValueError("the period is too short for the baseline (ATR warm-up)")
+        all_pairs = sorted({*args.pairs, rpt.BASELINE_SYMBOL})
+        rules = rules_from_snapshot(args.markets, all_pairs)
+        levels_models = {m: _cost_models(args.fees, args.calibration, all_pairs, m) for m in (1, 2)}
+        store = seams.store(env)
+    except GapError as gap:
+        err.write(f"REFUSED: {gap}\n")
+        return REFUSED
+    except (ValueError, MoneyError, OSError, KeyError, StoreError, FreqtradeError) as exc:
+        err.write(f"REFUSED: {exc}\n")
+        return REFUSED
+
+    step = TIMEFRAMES[args.timeframe]
+    with tempfile.TemporaryDirectory(prefix="backtest-") as tmp:
+        workdir = Path(tmp)
+        config = prepare(
+            workdir,
+            candles,
+            args.timeframe,
+            args.balance,
+            args.strategy_file,
+            markets=args.markets,
+        )
+        try:
+            if args.export is not None:
+                export = args.export.read_text(encoding="utf-8")
+            else:
+                export = seams.backtest(workdir, args.strategy, args.start, args.end)
+            intents = from_freqtrade(export, strategy=args.strategy)
+        except (FreqtradeError, IntentFormatError, OSError) as exc:
+            err.write(f"FAILED: {exc}\n")
+            return FREQTRADE_FAILED
+
+    unknown = sorted({i.pair for i in intents} - set(args.pairs))
+    if unknown:
+        err.write(f"REFUSED: the export trades pairs outside the run: {unknown}\n")
+        return REFUSED
+    levels = [
+        rpt.Level(
+            m,
+            simulate(
+                intents,
+                candles,
+                rules,
+                levels_models[m],
+                timeframe=step,
+                entry_window=args.entry_window,
+            ),
+            levels_models[m],
+        )
+        for m in (1, 2)
+    ]
+    hashed = rpt.inputs_hash(
+        candles=loaded,
+        strategy=args.strategy,
+        strategy_source=args.strategy_file.read_bytes(),
+        config=config,
+        cost_files={
+            "fees": args.fees.read_bytes(),
+            "calibration": args.calibration.read_bytes(),
+            "markets": args.markets.read_bytes(),
+        },
+        rules=rules,
+        timeframe=args.timeframe,
+        start=args.start,
+        end=args.end,
+        code_commit=commit,
+    )
+    built = rpt.build(
+        strategy=args.strategy,
+        pairs=args.pairs,
+        timeframe=args.timeframe,
+        step=step,
+        start=args.start,
+        end=args.end,
+        candles=candles,
+        baseline_candles=loaded[rpt.BASELINE_SYMBOL],
+        rules=rules,
+        levels=levels,
+        regimes={pair: labels(series) for pair, series in candles.items()},
+        start_balance=Decimal(args.balance),
+        inputs=hashed,
+        entry_index=ATR_PERIOD + 1,
+    )
+    run = Run(
+        strategy=name,
+        run_kind="backtest",
+        period_start=args.start,
+        period_end=args.end,
+        pairs=args.pairs,
+        config_hash=hashlib.sha256(rpt.canonical(config)).hexdigest(),
+        inputs_hash=hashed,
+        verdict=built["verdict"],
+        metrics=_run_metrics(built),
+    )
+    try:
+        report_sha, run_id = (seams.record or _record_in_database(env))(
+            store, rpt.to_json(built), rpt.to_markdown(built).encode("utf-8"), run, commit
+        )
+    except Exception as exc:
+        err.write(f"FAILED: the report was not recorded: {type(exc).__name__}: {exc}\n")
+        return STORE_FAILED
+    seams.out.write(
+        f"strategy={args.strategy} verdict={built['verdict']} inputs_hash={hashed}"
+        f" report={report_sha} run={run_id}\n"
+    )
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
