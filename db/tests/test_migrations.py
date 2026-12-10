@@ -97,6 +97,9 @@ PERSISTENT_HALT = BASELINE.with_name("0013_persistent_halt.py")
 # S4-03: 0014 (S3-09a, merged as ac77dd7) is frozen too now that 0015 builds on it.
 STRATEGY_CONFIG_SHA256 = "435d059343b2cb625c8e05e9358a8e9c96f15231fa2669cce0673187dbf0a39b"
 STRATEGY_CONFIG = BASELINE.with_name("0014_strategy_config.py")
+# S4-05: 0015 (S4-03) is frozen too now that 0016 builds on it.
+EQUITY_CAPITAL_SHA256 = "2a67b1a078681c156fcc9f58af9fccd39ab8564ef1ec13586c967366f7836824"
+EQUITY_CAPITAL = BASELINE.with_name("0015_equity_capital.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -175,11 +178,32 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0014")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0015")
+    command.upgrade(alembic_config(), "head")
 
 
 def test_research_store_migration_is_unchanged() -> None:
     content = RESEARCH_STORE.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == RESEARCH_STORE_SHA256
+
+
+def test_equity_capital_migration_is_unchanged() -> None:
+    content = EQUITY_CAPITAL.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == EQUITY_CAPITAL_SHA256
+
+
+def test_downgrade_of_the_daily_loss_pause_restores_the_previous_shape_exactly() -> None:
+    """S4-05: 0016's downgrade drops the pause table, both functions and the lateness column."""
+    previous = "0015"  # S4-03
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_strategy_config_migration_is_unchanged() -> None:

@@ -15,6 +15,24 @@ export type AccountSummary = Schemas["AccountOut"];
 export type SignedIn = Schemas["SignedInOut"];
 export type Session = Schemas["SessionOut"];
 export type CurrentSession = Schemas["CurrentSessionOut"];
+// S2-10: the Overview's reads (S2-08 contracts). Every amount is a Decimal string.
+export type Prices = Schemas["PricesOut"];
+export type Price = Schemas["PriceOut"];
+export type Candles = Schemas["CandlesOut"];
+export type Candle = Schemas["CandleOut"];
+export type Portfolio = Schemas["PortfolioOut"];
+export type Halt = Schemas["HaltOut"];
+export type HaltRow = Schemas["HaltRow"];
+export type Metrics = Schemas["MetricsOut"];
+export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
+export type Timeframe = "1m" | "5m" | "1h" | "1d";
+export interface CandleQuery {
+  symbol: Pair;
+  timeframe: Timeframe;
+  /** ISO 8601 with a time zone (the API refuses naive times). */
+  from: string;
+  to: string;
+}
 
 export interface ApiFailure {
   ok: false;
@@ -34,10 +52,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-async function call<T>(fetcher: Fetcher, path: keyof paths, init: RequestInit): Promise<ApiResult<T>> {
+async function call<T>(
+  fetcher: Fetcher,
+  path: keyof paths,
+  init: RequestInit,
+  query?: Record<string, string>,
+): Promise<ApiResult<T>> {
+  const url = query ? `${path}?${new URLSearchParams(query).toString()}` : path;
   let response: Response;
   try {
-    response = await fetcher(path, {
+    response = await fetcher(url, {
       ...init,
       credentials: "same-origin",
       cache: "no-store",
@@ -98,6 +122,13 @@ export function createClient(fetcher: Fetcher = browserFetch) {
      * caller's own accounts. The shell shows only this; nothing is kept in browser storage.
      */
     session: () => call<CurrentSession>(fetcher, "/api/v1/auth/session", { method: "GET" }),
+    prices: () => call<Prices>(fetcher, "/api/v1/prices", { method: "GET" }),
+    candles: (q: CandleQuery) =>
+      call<Candles>(fetcher, "/api/v1/candles", { method: "GET" }, { ...q }),
+    portfolio: () => call<Portfolio>(fetcher, "/api/v1/portfolio", { method: "GET" }),
+    halt: () => call<Halt>(fetcher, "/api/v1/halt", { method: "GET" }),
+    metrics: () =>
+      call<Metrics>(fetcher, "/api/v1/metrics", { method: "GET" }, { scope: "simulated" }),
   };
 }
 

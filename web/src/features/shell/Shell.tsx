@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import type { AccountSummary } from "@/api/client";
 
@@ -23,6 +24,8 @@ export type ShellView =
 interface Props {
   view: ShellView;
   onSwitch: (accountId: string) => void;
+  /** The page body once the session is known (S2-10: the Overview). */
+  children?: ReactNode;
 }
 
 function ActiveAccount({ view }: { view: Extract<ShellView, { kind: "ready" }> }) {
@@ -67,7 +70,7 @@ function Switcher({ view, onSwitch }: { view: Extract<ShellView, { kind: "ready"
   );
 }
 
-export function Shell({ view, onSwitch }: Props) {
+export function Shell({ view, onSwitch, children }: Props) {
   return (
     <div className="shell">
       <header>
@@ -88,7 +91,7 @@ export function Shell({ view, onSwitch }: Props) {
           <>
             <ActiveAccount view={view} />
             <Switcher view={view} onSwitch={onSwitch} />
-            <p className="muted">Dashboard views are not built yet. No account data is shown.</p>
+            {children}
           </>
         ) : null}
       </main>
