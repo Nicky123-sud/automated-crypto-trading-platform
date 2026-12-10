@@ -93,6 +93,10 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "halt.stop.account": ActionSpec("STOP ACCOUNT", "account"),
     "halt.stop.platform": ActionSpec("STOP PLATFORM", "user"),
     "halt.clear": ActionSpec("CLEAR HALT", "user"),
+    # S4-03: the platform owner sets an account's starting capital (once) and its floor ratchet
+    # (A45), bound to the payload: the account, the amount and label, or the ratchet setting.
+    "capital.starting.set": ActionSpec("SET STARTING CAPITAL", "user"),
+    "capital.ratchet.set": ActionSpec("SET FLOOR RATCHET", "user"),
 }
 
 UNAVAILABLE: Final = ApiError(

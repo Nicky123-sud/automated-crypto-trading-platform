@@ -52,6 +52,9 @@ EXPECTED_ROUTES = {
     "POST /api/v1/halt/stop": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/halt/platform/stop": Declaration.PLATFORM_OWNER,
     "POST /api/v1/halt/clear": Declaration.PLATFORM_OWNER,
+    # S4-03: starting capital and the floor ratchet
+    "POST /api/v1/capital/starting": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/capital/ratchet": Declaration.PLATFORM_OWNER,
     "WS /api/v1/ws/prices": Declaration.SESSION,  # S2-07
     # S2-08: read endpoints
     "GET /api/v1/candles": Declaration.SESSION,
