@@ -28,7 +28,7 @@ __all__ = ["TESTNET_HOST", "fetch_account", "main", "signed_query"]
 
 TESTNET_HOST = "https://testnet.binance.vision"
 _KEY_VAR = "BINANCE_TESTNET_API_KEY"
-_SECRET_VAR = "BINANCE_TESTNET_API_SECRET"  # noqa: S105 - name of an environment variable
+_SECRET_VAR = "BINANCE_TESTNET_API_SECRET"  # noqa: S105  # nosec B105 - a variable name, not a secret
 # A fixed literal (issue #29): CodeQL infers taint from identifiers named "secret", so the
 # message must not be built from _SECRET_VAR even though it holds only a variable name.
 _MISSING_ENV_MESSAGE = (

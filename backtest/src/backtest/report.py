@@ -97,7 +97,13 @@ class Account:
 
 
 def _trade(fill: Fill) -> Trade:
-    assert fill.entry_time and fill.exit_time and fill.entry_price and fill.exit_price  # noqa: S101
+    if (
+        fill.entry_time is None
+        or fill.exit_time is None
+        or fill.entry_price is None
+        or fill.exit_price is None
+    ):
+        raise ValueError("a filled trade needs its entry and exit times and prices")
     quantity = fill.quantity
     gross = (fill.exit_price - fill.entry_price) * quantity
     return Trade(
@@ -125,7 +131,8 @@ def account(
     for at in timeline:
         value = start_balance
         for fill in closed:
-            assert fill.entry_time and fill.exit_time and fill.entry_price  # noqa: S101
+            if fill.entry_time is None or fill.exit_time is None or fill.entry_price is None:
+                raise ValueError("a filled trade needs its entry and exit times and prices")
             if fill.exit_time <= at:
                 value += _trade(fill).net_pnl
             elif fill.entry_time <= at:
@@ -144,7 +151,8 @@ def account(
 
 
 def _mark(fill: Fill, close: Decimal | None) -> Decimal:
-    assert fill.entry_price is not None  # noqa: S101
+    if fill.entry_price is None:
+        raise ValueError("an open position needs its entry price")
     if close is None:
         return -fill.entry_costs.total
     return (close - fill.entry_price) * fill.quantity - fill.entry_costs.total

@@ -25,7 +25,7 @@ import hashlib
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - asks git for the code commit, fixed arguments only
 import sys
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
@@ -116,10 +116,10 @@ def _code_commit(environ: Mapping[str, str]) -> str:
     if git is None:
         raise ValueError("the code commit is unknown: set BACKTEST_CODE_COMMIT")
     try:
-        head = subprocess.run(  # noqa: S603 - absolute git path, fixed arguments
+        head = subprocess.run(  # noqa: S603  # nosec B603 - absolute git path, fixed arguments
             [git, "rev-parse", "HEAD"], capture_output=True, text=True, check=True, cwd=REPO_ROOT
         ).stdout.strip()
-        dirty = subprocess.run(  # noqa: S603 - absolute git path, fixed arguments
+        dirty = subprocess.run(  # noqa: S603  # nosec B603 - absolute git path, fixed arguments
             [git, "status", "--porcelain"],
             capture_output=True,
             text=True,

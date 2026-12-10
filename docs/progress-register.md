@@ -59,6 +59,19 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
+- **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
+- **Implementation completed:**
+  - CI: `bandit -r libs api .github/scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'`.
+  - 13 findings. **Fixed in code (4, B101):** the asserts in `report._trade`, `report.account` and `report._mark`, and in `walkforward._window`, became explicit checks that raise `ValueError`, so they hold under `python -O`.
+  - **`# nosec` with a reason (9):** B404 ×2 (subprocess for Docker and git, fixed argument lists); B603 ×3 (the same calls, no shell, absolute git path); B105 ×2 (an empty Freqtrade key placeholder; an environment-variable name); B310 ×2 (the downloader and recorder `urlopen`, which refuse anything but https just before the call).
+  - Docs: CI_CD_STRATEGY.
+- **Tests executed (local, VERIFIED):** the widened Bandit run printed "No issues identified" (exit 0, 14,103 lines; 20 nosec skips, 9 of them new). `ruff`, `mypy` (268 files) and no-float are clean. `backtest/tests` and `engine/tests`: 593 passed, 2 skipped; backtest coverage 96%.
+- **Security findings:** the 13 above, each fixed or justified; none suppressed to get green.
+- **Known limitations:** `db/` is not in the Bandit paths (migrations and test helpers); it can be added in a later ticket if wanted.
+- **Outstanding dependencies:** the owner's own "merge N" (critical: security workflow).
+- **Next recommended task:** none in batch 9; the final report follows.
+
 ## 2026-12-10 Docs: TD-18 to TD-21 published (#214 to #217) (Claude Code)
 - **Objective:** after TD-22 (#202) merged, publish the four filed specs and record their issue numbers (owner, batch 8b step 2).
 - **Implementation completed:** a Phase 4 dry run listed exactly 4 to create (S4-01 to S4-15 and TD-17 skipped as existing; no S4-08 duplicate). `--apply` created TD-18 #214, TD-19 #215, TD-20 #216, TD-21 #217. Each spec's GitHub row now names its issue.
