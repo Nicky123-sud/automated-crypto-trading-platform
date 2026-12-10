@@ -23,7 +23,7 @@ Every ticket has exactly one state. [roadmap/BACKLOG.md](roadmap/BACKLOG.md) rec
 | `NOT AUTHORISED` | Its phase is not approved by the owner | Default for every later phase |
 | `SPEC` | Written in the 16-field format, but not yet refined to the full standard (section 6) | Claude Web |
 | `REFINED` | Meets the full ticket standard; waiting for prerequisites or its turn | Claude Web |
-| `READY` | Next to be implemented. **One ticket per track, or a READY batch in dependency order** (two tracks since A29: Phase 2 and Phase 3 research; batches since A38) | Claude Web, only when the phase is approved, every prerequisite is met and every owner approval the ticket needs is recorded |
+| `READY` | Next to be implemented. **One ticket per track, or a READY batch in dependency order** (two tracks since A29; batches since A38; three tracks, backend, research and frontend, since A59, with up to two tracks and three tickets per track in one prompt) | Claude Web, only when the phase is approved, every prerequisite is met and every owner approval the ticket needs is recorded |
 | `IN PROGRESS` | Claude Code is working on it | Claude Code, when it starts |
 | `IN REVIEW` | A draft PR is open and the evidence is attached | Claude Code |
 | `BLOCKED` | Waiting on an owner action, an owner decision, time or an external service. The blocker is named | Anyone, with the reason |
@@ -39,7 +39,7 @@ Claude Code reads the repository instead of relying on chat history.
 1. Read [CLAUDE.md](../CLAUDE.md), then this protocol, [progress-register.md](progress-register.md), [decision-register.md](decision-register.md), [roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md](roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md) and [roadmap/BACKLOG.md](roadmap/BACKLOG.md).
 2. Find the ticket marked `READY` (see the track rule below), then open its ticket file and every ticket it depends on.
    - If no ticket is READY, stop and report: "No READY ticket", followed by the top item of the owner decision queue.
-   - Since A29 there are two tracks (Phase 2 and the Phase 3 research track). Each has one READY ticket, or a READY batch in dependency order (A38). Take the one the owner names; if the owner names none, take the Phase 2 track. If READY tickets conflict, stop and report the conflict.
+   - Since A59 there are three tracks (backend, research and frontend; A29 started the second). Each has one READY ticket, or a READY batch in dependency order (A38). A prompt runs up to two tracks with up to three tickets each (A59). Take the tracks the owner names; if the owner names none, take the backend track. If READY tickets conflict, stop and report the conflict.
 3. Run `git fetch origin`, check the branch, the working-tree status and `git log -1`, and confirm the branch is not behind `origin/main`. Never discard someone else's uncommitted changes. If the tree is dirty, stop and ask.
 4. Confirm the ticket's prerequisites and owner approvals are present in the registers. If one is missing, set the ticket to `BLOCKED` in the report and stop.
 5. Create the branch named in the ticket (`<type>/<issue-number>-<slug>`).
@@ -90,7 +90,13 @@ For every draft PR:
    - update the roadmap and progress-register status table;
    - choose the next ticket and refine it to the full standard if needed;
    - mark it `READY` only when its prerequisites and approvals hold.
-6. **A47 (8 Dec 2026): no automatic merges.** Until the owner says otherwise, every PR, docs-only included, waits for the owner's "merge N"; the self-merge allowed by A34 and A38 (items 4 and 5) is suspended. Tickets are worked one at a time, each with its own branch, tests, security checks, evidence and draft PR.
+6. **A47 (8 Dec 2026): no automatic merges.** Until the owner says otherwise, every PR, docs-only included, waits for the owner's "merge N"; the self-merge allowed by A34 and A38 (items 4 and 5) is suspended. Each ticket has its own branch, tests, security checks, evidence and draft PR. (A47 originally also said "one ticket at a time"; that part is superseded by A59, item 7.)
+7. **A59 (10 Dec 2026): parallel development and merge efficiency.** Supersedes A47 only for development pace and parallel execution; every security, governance, testing and owner-approval requirement is unchanged.
+   - Three tracks: backend, research and frontend. A normal execution prompt runs up to two tracks, with up to three tickets per track, in dependency order. This pattern needs no new owner authorisation. Dependent work never starts before its prerequisites are satisfied.
+   - At most three unmerged non-critical PRs per track, subject to dependencies and review capacity. This is a concurrency limit, not permission to skip review or merge requirements. Until the owner says otherwise, critical PRs count toward the same cap (the stricter reading).
+   - Bulk merge: for non-critical PRs with independent review complete, every required check green, the branch current with `main` and dependencies satisfied, the owner may authorise several merges in one instruction ("merge 205, 206, 207"). Claude merges them in dependency order; after each merge it brings the next branch up to date with `main`, reconciles migrations (revision and `down_revision`, frozen-hash and downgrade tests) and waits for CI to be green again before merging it. If a PR in the list fails a gate, Claude stops at that PR and reports.
+   - Critical PRs (A34 widened list, including risk controls, order execution, authentication, authorisation and the persistent halt) are reviewed one at a time and merged only on the owner's explicit authorisation for that PR. A critical PR named in a bulk list is not merged on the list alone; Claude asks for its individual authorisation.
+   - Unchanged: no direct commits to `main`; no bypassing branch protection or CI; no weakening of security controls; no live trading or production credentials; testnet and paper only.
 
 ## 5. Phase boundaries
 

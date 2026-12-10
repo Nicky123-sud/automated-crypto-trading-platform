@@ -7,7 +7,7 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
-| Working mode | A47: every PR waits for the owner's "merge N". Batch 8 (10 Dec): two tracks, up to three tickets each, never more than two unmerged PRs deep in one stack (owner's instruction for this batch; A59 is a proposal, not recorded) |
+| Working mode | A59 (10 Dec 2026, supersedes A47 for pace only): three tracks (backend, research, frontend); up to two tracks and three tickets per track per prompt; up to three unmerged non-critical PRs per track. A47's no-automatic-merge rule stands: every PR waits for the owner's "merge N", which may list several non-critical PRs; critical PRs are authorised one by one |
 | Issues closed per phase (GitHub milestones, 10 Dec) | P1 13/17; P2 12/20; P3 7/14; P4 2/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
 | Gates | G1: Awaiting (the runner exists, S3-04; no candidate assessed). G2: Awaiting (S3-05 not merged). G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Migrations on `main` | 0001 to 0013 (0013 persistent halt, S4-07a). #197 holds 0014 |
@@ -55,9 +55,20 @@
 |---|---|
 | Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); exposure-cap values (S4-04, S4-06, S4-09); O22 |
 | Awaiting the owner's merge | See the open PRs and the batch 8 report: sync PR, #198, then the batch 8 PRs; #197 after Claude Web's second review; held #170 and #181 |
-| Owner decisions outstanding | A59 (two-track pace); see the owner decision queue in [decision-register.md](decision-register.md) |
+| Owner decisions outstanding | M19 testnet probe test case (proposal to be prepared, A59 item 4); AfrikaFX brand specifications and assets; see the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-10 Record A59: parallel development and merge efficiency (#204, Claude Code)
+- **Objective:** record the owner's decision A59 (10 Dec 2026, 14:32 UTC) and align the execution-workflow documents, keeping A47's record.
+- **Implementation completed:** A59 row in [decision-register.md](decision-register.md) with the owner's words, the provisions it supersedes (A47's one-ticket-at-a-time workflow; the two-tracks, two-unmerged-deep batch limit) and those it leaves in force (no automatic merges, critical list, A37, A46, gates). A47 row kept, with one added sentence. CLAUDE.md (current authorisation and GitHub workflow), EXECUTION_PROTOCOL section 2 (READY, tracks), section 3 step 2 and section 4 item 7 (new), MERGE_POLICY note, this status table and BACKLOG owner actions updated.
+- **Files changed:** `CLAUDE.md`, `docs/decision-register.md`, `docs/EXECUTION_PROTOCOL.md`, `docs/governance/MERGE_POLICY.md`, `docs/progress-register.md`, `docs/roadmap/BACKLOG.md`.
+- **Tests executed:** `python .github/scripts/governance_check.py` (see the PR for the output). No code changed.
+- **Results:** see the PR.
+- **Security findings:** none. No workflow, ruleset, permission or risk-limit change.
+- **Known limitations:** INFERRED readings, for the owner to confirm: (1) critical PRs count toward the three-per-track cap (stricter reading; A59 sets the cap for non-critical work only); (2) a critical PR named in a bulk "merge N, N, N" list is not merged on the list alone, it needs its own authorisation; (3) with no track named, the backend track is taken first.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: governance documents are critical (A34), so this PR waits for the owner's "merge N".
+- **Next recommended task:** prepare the M19 probe proposal and the AfrikaFX branding ticket (A59 item 4).
 
 ## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
 - **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
