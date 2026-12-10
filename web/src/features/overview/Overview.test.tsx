@@ -252,6 +252,18 @@ describe("TD-23 and TD-24: layout rules", () => {
     expect(CSS).not.toMatch(/word-break:\s*break-all/);
   });
 
+  it("a price tile's market-data badge sits under the symbol and never wraps (#228 review)", () => {
+    expect(CSS).toMatch(/\.tile header \{\s*flex-direction: column;/);
+    expect(CSS).toMatch(/\.tile \.source \{[^}]*white-space: nowrap;/);
+    expect(CSS).toMatch(/\.tile \.source \{[^}]*font-size: 0\.65rem;/);
+    // A tile is never narrower than the badge needs, so nowrap can never overflow it.
+    expect(CSS).toMatch(/\.tiles \{\s*display: grid;\s*grid-template-columns: repeat\(auto-fit, minmax\(12rem, 1fr\)\);/);
+    const tile = renderToStaticMarkup(
+      <PriceTile tile={{ symbol: "BTC/USDT", state: "fresh", label: "LIVE", last: "1", bid: null, ask: null, since: null, reason: null }} />,
+    );
+    expect(tile).toMatch(/<header><span class="symbol">BTC\/USDT<\/span><span class="source[^"]*">LIVE MARKET DATA<\/span><\/header>/);
+  });
+
   it("wide screens get a wider content area", () => {
     expect(CSS).toMatch(/@media \(min-width: 1200px\) \{\s*\.shell main \{\s*max-width: 88rem;/);
   });

@@ -135,9 +135,11 @@ button {
   background: color-mix(in srgb, #b26a00 10%, var(--bg));
 }
 
+/* #228 review: a tile is at least 12rem wide, so its one-line market-data badge always fits:
+   one tile per row on phones, up to three side by side on wider screens. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.5rem;
 }
 
@@ -200,6 +202,19 @@ button {
   overflow-wrap: normal;
   word-break: keep-all;
   hyphens: none;
+}
+
+/* #228 review: in a price tile the badge sits on its own line under the symbol and never wraps,
+   so "LIVE MARKET DATA" (TD-25 wording, unchanged) stays on one line in a narrow tile. */
+.tile header {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.tile .source {
+  white-space: nowrap;
+  font-size: 0.65rem;
+  letter-spacing: 0;
 }
 
 .source-live {

@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 TD-25 follow-up (PR #228): price-tile label on one line (Claude Code)
+- **Objective:** the owner's review fix R-228 (batch 10): keep "LIVE MARKET DATA", put the badge on its own line under the symbol, never wrap it.
+- **Implementation completed:** `.tile header` stacks the symbol and the badge; `.tile .source` has `white-space: nowrap`, `font-size: 0.65rem` and no letter spacing. At 390 px a three-column tile is about 95 px wide inside, too narrow for "LIVE MARKET DATA" (and "MARKET DATA UNAVAILABLE") on one line, so the badge spilled over the border. `.tiles` therefore uses `repeat(auto-fit, minmax(12rem, 1fr))`: one tile per row on phones, three side by side on wide screens. Label text unchanged.
+- **Tests executed (local, VERIFIED):** web lint (0 warnings), `tsc --noEmit`, `vitest run`: 14 files, 196 tests passed. The new test checks the stacked header, `white-space: nowrap`, the 0.65rem size, the 12rem tile minimum and the rendered order (symbol, then badge). Screenshots at 390 and 1440 px retaken (fixture data).
+- **Security findings:** none. No inline style; CSP unchanged.
+- **Known limitations:** on phones the three price tiles now stack, so the Overview is taller; the bid/ask line stays hidden at 420 px and below as before. This tile reflow goes beyond the literal review instruction and needs the owner's screenshot review.
+- **Outstanding dependencies:** the owner's screenshot review and "merge 228" (non-critical).
+- **Next recommended task:** batch 10 step 0.
+
 ## 2026-12-10 TD-23 (#208), TD-24 (#209), TD-25 (#210), TD-26 (#211): Overview follow-ups (Claude Code)
 - **Objective:** the owner's four follow-ups from the #170 screenshot review, in one grouped PR (batch 9, Track C1).
 - **Implementation completed:**
