@@ -70,6 +70,8 @@ Tests: `test_dsr.py` checks the paper's example (SR₀ 0.1132 a day, DSR 0.9004)
 
 A value that cannot be read fails its criterion; it never passes by default. The reasons name criteria and counts only. The sideways rule (at least 60 days within a 20% band of daily closes) is a proposal and OWNER DECISION REQUIRED. Tests (`test_g1.py`) sit at, just under and just over every threshold: 1.2, 10%, 100 trades, three years less one day, the whole of 2022, one missing day, the band and length boundaries, and 29 February.
 
+**A Freqtrade strategy through the walk-forward (S3-06).** `python -m backtest.walkforward_run` runs one Freqtrade backtest per window and variant in the pinned image, with `--network none` and the guard first (`backtest.freqtrade_source`). Each variant reaches Freqtrade as its parameter file, written next to the strategy in a temporary work directory that is deleted after the call. The command writes the full report to the research store with a `walk_forward` catalog row, and prints only the redacted summary. A strategy's own tests run inside the pinned image (`engine/strategy/container_tests/`), because pandas and Freqtrade exist only there. For `TrendEmaRsi` they cover: entries only on closed candles after the cross; a stop on every signal and nowhere else; adding later candles never changes an earlier signal; at most 3 tuned parameters; and a parameter file that sets them.
+
 ## 5. Rules
 - Never skip, delete or weaken a failing test to get green. Fix the code, or record the failure and keep the issue open.
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.
