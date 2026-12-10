@@ -62,6 +62,14 @@ Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_d
 
 Tests: `test_dsr.py` checks the paper's example (SR₀ 0.1132 a day, DSR 0.9004) and the normal CDF and its inverse. `test_montecarlo.py` covers fixed-seed determinism and the nearest-rank percentile. `test_walkforward.py` covers windows, sources never handed later candles, the future-peeking dummy (it looks perfect until it is caught and voided) and an end-to-end pass. `test_verdict.py` covers each criterion at its boundaries: 3 of 5 and 3 of 6 windows, a drawdown of 9.99% and of exactly 10%.
 
+**The G1 verdict (S3-12).** `backtest.g1.g1(report, daily_closes)` applies the G1 criteria unchanged, at the cost level each one names:
+- **data:** at least 3 years, the whole of 2022, at least one sideways period, and no missing day;
+- **at ADR-005 costs (`x1`):** a profit factor above 1.2, a maximum drawdown below 10%, and 100 or more trades;
+- **at doubled costs (`x2`):** a net PnL above 0;
+- **both levels:** the full metric set.
+
+A value that cannot be read fails its criterion; it never passes by default. The reasons name criteria and counts only. The sideways rule (at least 60 days within a 20% band of daily closes) is a proposal and OWNER DECISION REQUIRED. Tests (`test_g1.py`) sit at, just under and just over every threshold: 1.2, 10%, 100 trades, three years less one day, the whole of 2022, one missing day, the band and length boundaries, and 29 February.
+
 ## 5. Rules
 - Never skip, delete or weaken a failing test to get green. Fix the code, or record the failure and keep the issue open.
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.
