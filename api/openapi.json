@@ -303,6 +303,50 @@
         "title": "ChallengeIn",
         "type": "object"
       },
+      "ClearOut": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "reconciliation_run": {
+            "default": "not available",
+            "title": "Reconciliation Run",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "cleared",
+              "not_halted"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "platform"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "account_id",
+          "result"
+        ],
+        "title": "ClearOut",
+        "type": "object"
+      },
       "CodeIn": {
         "additionalProperties": false,
         "properties": {
@@ -1469,6 +1513,51 @@
         "title": "StepUpIn",
         "type": "object"
       },
+      "StopOut": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "level": {
+            "const": "L2",
+            "default": "L2",
+            "title": "Level",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "set",
+              "unchanged"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "platform"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "account_id",
+          "result"
+        ],
+        "title": "StopOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "created_at": {
@@ -2263,6 +2352,129 @@
         "summary": "Halt",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/halt/clear": {
+      "post": {
+        "operationId": "clear_api_v1_halt_clear_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear",
+        "tags": [
+          "halt"
+        ]
+      }
+    },
+    "/api/v1/halt/platform/stop": {
+      "post": {
+        "operationId": "stop_platform_api_v1_halt_platform_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Platform",
+        "tags": [
+          "halt"
+        ]
+      }
+    },
+    "/api/v1/halt/stop": {
+      "post": {
+        "operationId": "stop_account_api_v1_halt_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Account",
+        "tags": [
+          "halt"
         ]
       }
     },

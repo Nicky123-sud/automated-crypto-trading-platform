@@ -41,6 +41,18 @@
 - Baselines: hold cash and buy-and-hold BTC. The full metric set; win rate is never shown alone.
 - Gates G1 and G2 in [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md).
 
+**The runner (S3-04).** One command, `python -m backtest.run`, does a full backtest:
+- It reads gapless candles from the local `candles` table; any gap refuses the run.
+- It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from.
+- It re-fills every intent with the pessimistic rules at 1× and 2× costs. `NoCost` is refused.
+- It computes the full metric set at each cost level, with both baselines and splits by pair and by regime label.
+- It writes the JSON and Markdown report to the research store, and the JSON gets a `research_runs` row.
+- Its standard output is a redacted summary only: strategy, verdict, inputs hash and report address.
+
+The inputs hash covers the candles, the strategy source, the config, the cost files, the market snapshot, the period and the code commit. The same inputs give the same hash and a byte-identical report. The runner's verdict is taken at 2× costs and is not a gate assessment.
+
+Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_db.py` (catalog, CI database). The run against the pinned image is local evidence for each PR.
+
 ## 5. Rules
 - Never skip, delete or weaken a failing test to get green. Fix the code, or record the failure and keep the issue open.
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.

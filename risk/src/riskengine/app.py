@@ -1,7 +1,8 @@
 """The risk service (S4-02, ADR-003): one endpoint, fail closed everywhere.
 
-- ``POST /v1/approvals``: validates the request against contract v1, runs the pipeline (which
-  refuses everything until S4-03), records the decision in ``risk_approvals`` and answers it.
+- ``POST /v1/approvals``: validates the request against contract v1, reads the persistent halt
+  (S4-07a; unreadable means refuse), runs the pipeline (which refuses
+  everything until S4-03), records the decision in ``risk_approvals`` and answers it.
   An invalid body is a refusal with its reasons (recorded when the request names a valid account
   and request id; otherwise it cannot belong to an account and is only logged). A pipeline error
   is a refusal. If the decision cannot be recorded, the answer is 503 with a refusal body.
@@ -38,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from riskengine import auth
 from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse
+from riskengine.halt import Halt, read_halt
 from riskengine.pipeline import Decision, decide_safely
 from riskengine.store import record
 
@@ -161,6 +163,18 @@ def create_app(
     return app
 
 
+async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
+    """The halt state for a decision; ``None`` (refuse, ``halt_unknown``) if it cannot be read."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            return await read_halt(conn, account_id)
+    except Exception as exc:
+        log.error("halt_unreadable", error_type=type(exc).__name__)
+        return None
+
+
 async def _approve(
     body: bytes, engine: AsyncEngine | None, latency: Latency, started: int
 ) -> JSONResponse:
@@ -181,7 +195,8 @@ async def _approve(
         decision = Decision("refuse", tuple(_reasons(error)))
         fields = _safe_fields(raw)
     else:
-        decision = decide_safely(valid)
+        halt = await _halt_of(engine, valid.account_id)
+        decision = decide_safely(valid, halt)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
 
     if account_id is None or request_id is None:
