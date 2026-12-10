@@ -14,6 +14,7 @@ from risk_signing import TEST_KEY, signing_client
 from riskengine import pipeline
 from riskengine.app import LATENCY_BUCKETS_MS, Latency, create_app
 from riskengine.contracts import ApprovalRequest, ApprovalResponse
+from riskengine.halt import Halt
 
 
 def body(**overrides: Any) -> dict[str, Any]:
@@ -75,18 +76,60 @@ def test_the_response_always_names_its_contract() -> None:
 # The pipeline -------------------------------------------------------------------------------------
 
 
+NOT_HALTED = Halt(False, None, False, None)
+
+
+def decide(halt: Halt | None, **overrides: Any) -> pipeline.Decision:
+    return pipeline.decide_safely(ApprovalRequest.model_validate(body(**overrides)), halt)
+
+
 def test_the_pipeline_refuses_everything() -> None:
-    decision = pipeline.decide_safely(ApprovalRequest.model_validate(body()))
+    decision = decide(NOT_HALTED)
     assert (decision.decision, decision.reasons) == ("refuse", ("not_implemented",))
     assert decision.quantity is None and decision.client_order_id is None
 
 
+@pytest.mark.parametrize(
+    ("halt", "reasons"),
+    [
+        (Halt(True, "L1", False, None), ("account_halt:L1",)),
+        (Halt(True, "L2", False, None), ("account_halt:L2",)),
+        (Halt(True, "L3", False, None), ("account_halt:L3",)),
+        (Halt(False, None, True, "L2"), ("platform_halt:L2",)),
+        (Halt(True, "L1", True, "L2"), ("platform_halt:L2", "account_halt:L1")),
+        (Halt(True, None, False, None), ("account_halt:unknown",)),  # a halt with no level
+        (Halt(True, "bogus", False, None), ("account_halt:unknown",)),  # never echoes the value
+    ],
+)
+def test_a_halt_refuses_every_entry_with_its_level(halt: Halt, reasons: tuple[str, ...]) -> None:
+    decision = decide(halt)
+    assert (decision.decision, decision.reasons) == ("refuse", reasons)
+    assert decision.quantity is None and decision.client_order_id is None
+
+
+def test_a_halt_that_could_not_be_read_refuses() -> None:
+    decision = decide(None)
+    assert (decision.decision, decision.reasons) == ("refuse", ("halt_unknown",))
+
+
+def test_the_halt_is_checked_before_anything_else() -> None:
+    """A halted account is refused for the halt, not for the pipeline being unfinished."""
+    assert "not_implemented" not in decide(Halt(True, "L2", False, None)).reasons
+
+
+def test_nothing_the_halt_state_holds_can_make_the_pipeline_approve() -> None:
+    for halted in (True, False):
+        for level in (None, "L1", "L2", "L3", "x"):
+            assert decide(Halt(halted, level, False, None)).decision == "refuse"
+            assert decide(Halt(False, None, halted, level)).decision == "refuse"
+
+
 def test_a_pipeline_exception_is_a_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
-    def boom(_: ApprovalRequest) -> pipeline.Decision:
+    def boom(*_: object) -> pipeline.Decision:
         raise RuntimeError("bug")
 
     monkeypatch.setattr(pipeline, "decide", boom)
-    decision = pipeline.decide_safely(ApprovalRequest.model_validate(body()))
+    decision = decide(NOT_HALTED)
     assert (decision.decision, decision.reasons) == ("refuse", ("pipeline_error",))
 
 
@@ -124,7 +167,8 @@ def test_without_a_database_the_answer_is_503_refuse(client: TestClient) -> None
     response = client.post("/v1/approvals", json=body())
     assert response.status_code == 503
     assert response.json()["decision"] == "refuse"
-    assert response.json()["reasons"] == ["not_implemented", "decision_not_recorded"]
+    # S4-07a: without a database the halt cannot be read, so the refusal says so first.
+    assert response.json()["reasons"] == ["halt_unknown", "decision_not_recorded"]
 
 
 def test_an_unexpected_error_is_503_refuse(

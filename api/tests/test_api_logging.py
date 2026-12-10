@@ -248,6 +248,9 @@ def test_a_sensitive_value_never_survives(
     name: str, value: str, separator: str, frame: str
 ) -> None:
     assume(value.lower() not in name.lower())
+    # A value that already occurs in the fixed frame (e.g. "timestam" in "&timestamp=1") is not
+    # a leak of the sensitive parameter: the property is about the parameter's value only.
+    assume(value not in frame)
     text = frame.format(p=f"{name}{separator}{value}")
     assert value not in scrub_text(text)
 
