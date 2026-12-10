@@ -17,7 +17,7 @@ Before doing any work, read in this order:
 3. docs/progress-register.md (status table first), then docs/decision-register.md (wins over every other document;
    its "Owner decision queue" lists what is pending).
 4. docs/roadmap/COMPLETE_DEVELOPMENT_ROADMAP.md and docs/roadmap/BACKLOG.md.
-5. The ticket marked **READY** in BACKLOG.md (one per track since A29; take the one the owner names, else the Phase 2 track), its ticket file (docs/sprint-1/closeout/, docs/sprint-1/issues/ or
+5. The ticket marked **READY** in BACKLOG.md (one per track, or a READY batch; three tracks since A59: backend, research, frontend; take the tracks the owner names, else the backend track), its ticket file (docs/sprint-1/closeout/, docs/sprint-1/issues/ or
    docs/roadmap/issues/), every ticket it depends on, the relevant ADRs, the existing code and its tests.
 Then run `git fetch`, check the current branch and working-tree status, and confirm the local branch is not behind
 `origin/main` before relying on any file. The index of all documents is docs/README.md.
