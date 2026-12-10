@@ -59,6 +59,14 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 S2-15 and S2-16 updated with the owner's 18:47 UTC decisions (Claude Code, docs only)
+- **Objective:** record the owner's decisions on C1 (provisional internal name; KIPI, WIPO, class, company-name, domain and legal checks before launch; no clearance claims), C9 (local assets with source, version, licence and attribution recorded), C10 (Inter and Space Grotesk approved) and C5 refined (ENVIRONMENT UNVERIFIED blocks exposure-increasing actions only; no automatic cancel of confirmed stops; backend-enforced and audited).
+- **Implementation completed:** S2-15 section 4, sub-tickets, file structure (`docs/brand/ASSET_REGISTER.md`), acceptance criteria 2a and 2b, sequence and risks; S2-16 objective, requirement 4, tests, acceptance criteria 4, 4a, 4b and risks.
+- **Conflict (OWNER DECISION REQUIRED, recorded):** C9 assumes a private repository; the repository is public (A24; GitHub API `visibility: public`, 10 Dec 2026). The owner answered "not right now" to making it private (18:48 UTC), so logo and font files are deferred until it is private or public assets are separately approved.
+- **Tests executed:** governance check (see the PR). **Results:** docs only, no code, no orders (VERIFIED). **Security findings:** none.
+- **Outstanding dependencies:** implementation authorisation; recording the 10 Dec brand decisions in the decision register (governance document, separate critical PR); optional C12 and C13.
+- **Next recommended task:** on authorisation, S2-16a, then S2-15b without font files.
+
 ## 2026-12-10 S2-15 finalised with the owner's C2 to C5 decisions; S2-16 environment ticket (Claude Code, docs only)
 - **Objective:** apply the owner's decisions of 10 Dec 2026, 14:50 UTC (C2 contrast, C3 amber warning, C4 no PROTECTED label, C5 backend-authoritative environment) to the S2-15 spec, and specify the backend environment ticket first.
 - **Implementation completed:** S2-15 section 4 marks each conflict Decided, Resolved or Owner; colour tokens with text, UI-boundary, amber and tint variants (brand hex values unchanged); seven status labels (STOPS CONFIRMED, UNVERIFIED, STALE DATA, WARNING, HALTED, REQUIRES OWNER ACTION, ENVIRONMENT UNVERIFIED); environment indicator moved to S2-15d after S2-16a; acceptance criteria 4, 6, 6a, 6b, tests, screenshots, sequence and risks updated. New `docs/roadmap/issues/phase-02/S2-16-trading-environment-source.md` (S2-16a read endpoint, S2-16b risk-service refusal, critical).
