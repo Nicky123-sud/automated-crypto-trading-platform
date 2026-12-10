@@ -73,6 +73,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
 - **Next recommended task:** A1, the #219 changes R1 to R4.
 
+## 2026-12-10 AfrikaFX assessment and master specification (Claude Web, docs only)
+- **Objective:** the owner's AfrikaFX master directive (10 Dec 2026): an evidence-based assessment of the repository and deliverables 1 to 10.
+- **Implementation completed:** `docs/product/afrikafx/` (assessment, PRD, functional architecture, technical assessment, capability matrix, accounting and profit-allocation spec, risk and failure register, testing strategy, roadmap, Claude Code batch 12 prompt, investor description); ADR-014 (Provisional, one order-submission authority) with its P17 rows in the decision register and the ADR index; a docs index line.
+- **Files changed:** the files above, `docs/adr/README.md`, `docs/decision-register.md` (P17 row and one queue row only), `docs/README.md`, this register.
+- **Tests executed:** governance check (link and leak check). No code changed.
+- **Results:** see the PR. VERIFIED facts are cited by file, migration, PR or CI run; INFERRED items are labelled.
+- **Security findings:** none new. Finding C-1 (two order-submission paths once PR #219 merges) is an architecture risk, addressed by ADR-014 (OWNER DECISION REQUIRED, PD-2).
+- **Known limitations:** proposal only. No decision recorded, no ticket marked READY, no issue created or closed. The 50 / 30 / 20 allocation is unapproved (PD-1); no percentage exists in code or config.
+- **Outstanding dependencies:** PD-1 to PD-9 (assessment section 12) and the existing owner queue.
+- **Next recommended task:** owner decides PD-2 before PR #219 merges; then batch 12 step 0 after batch 11 step 0.
+
 ## 2026-12-10 S3-06 (#52): EMA/RSI trend candidate and the Freqtrade walk-forward (Claude Code)
 - **Objective:** an EMA-crossover trend strategy with an RSI filter on the `TradeSignalStrategy` base, taken through G1 and G2 (FR-10).
 - **Implementation completed:**
