@@ -25,7 +25,7 @@ Moved to [quality/DEFINITION_OF_DONE.md](../quality/DEFINITION_OF_DONE.md) (tick
 | Gate | Pass criteria | Decides |
 |---|---|---|
 | G1 Backtest → walk-forward | At least 3 years of data, including the 2022 bear market and a sideways period. Profit factor > 1.2 after fees, spread and slippage (ADR-005 model). Still profitable with costs doubled. Maximum drawdown below the approved 10%. 100+ trades. Full metric set reported; win rate never shown alone. | Developer, recorded; owner sees the report |
-| G2 Walk-forward → paper | At least 5 rolling in-sample/out-of-sample windows. Profitable in most out-of-sample windows. Stable parameters. Deflated Sharpe ratio reported. Monte Carlo worst-case drawdown within the limit. | Developer, recorded; owner sees the report |
+| G2 Walk-forward → paper | At least 5 rolling in-sample/out-of-sample windows. Profitable in most out-of-sample windows. Stable parameters. Deflated Sharpe ratio reported (no pass/fail threshold until validated on real data; owner, 10 Dec 2026). Monte Carlo 95th-percentile drawdown (10,000 bootstrap resamples of trade order) within the limit. | Developer, recorded; owner sees the report |
 | G3 Paper → small live | 4+ weeks of paper trading. Results within the O11 tolerance of backtest (proposal: net return within 30%, slippage within 2× the model). Zero unhandled errors. Kill-switch and watchdog drills passed. External review and pen test complete. Legal opinion received. | **Owner signs** |
 | G4 Small live → scale (**pending owner decision O17**: keep as the Phase 8 to 9 gate, or fold into Phase 9 acceptance) | 4+ weeks live with small capital; slippage and fees as modelled; limits behaved as designed | **Owner signs** |
 
