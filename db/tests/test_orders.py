@@ -1,0 +1,342 @@
+"""Migration 0017 (S4-10): orders, their transitions and fills, per account, through functions.
+
+Each test runs in a transaction that is rolled back, as the owner role ``DATABASE_URL`` names,
+switching to ``trading_app`` (or another role) with ``SET LOCAL ROLE``. The cross-account probes
+for these tables are in ``test_isolation.py`` (PER_ACCOUNT).
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import Connection, create_engine, text
+from sqlalchemy.exc import DBAPIError
+
+from .test_invitations import add_account, add_user
+
+URL = os.environ.get("DATABASE_URL")
+if not URL:
+    if os.environ.get("REQUIRE_DB") == "1":
+        raise RuntimeError("REQUIRE_DB=1 but DATABASE_URL is not set")
+    pytest.skip("DATABASE_URL not set; database tests run in CI", allow_module_level=True)
+
+CREATE = "order_create(uuid, text, text, text, text, text, text, text, numeric, numeric)"
+TRANSITION = "order_transition(uuid, uuid, text, text, text)"
+FILL = "fill_record(uuid, uuid, text, numeric, numeric, numeric, text, timestamptz)"
+CID = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+VENUE = "binance-spot-testnet"
+
+
+@pytest.fixture
+def conn() -> Iterator[Connection]:
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        yield connection
+        transaction.rollback()
+    engine.dispose()
+
+
+def act_as(conn: Connection, account: str, role: str = "trading_app") -> None:
+    conn.execute(text("RESET ROLE"))
+    conn.execute(text("SELECT set_config('app.account_id', :v, true)"), {"v": account})
+    conn.execute(text(f'SET LOCAL ROLE "{role}"'))
+
+
+def one(conn: Connection, sql: str, **params: object) -> tuple[object, ...]:
+    return tuple(conn.execute(text(sql), params).one())
+
+
+def an_account(conn: Connection) -> str:
+    user, _ = add_user(conn)
+    return str(add_account(conn, user))
+
+
+def create(  # noqa: PLR0913 - one argument per column of the order
+    conn: Connection,
+    account: str,
+    *,
+    cid: str = CID,
+    quantity: str = "0.002",
+    price: str | None = "50000.01",
+    order_type: str = "limit",
+    venue: str = VENUE,
+    pair: str = "BTC/USDT",
+) -> str:
+    act_as(conn, account)
+    (order_id,) = one(
+        conn,
+        "SELECT order_create(CAST(:a AS uuid), :v, :c, 'platform', 'ladder-1', :p, 'buy', :t,"
+        " CAST(:q AS numeric), CAST(:pr AS numeric))",
+        a=account,
+        v=venue,
+        c=cid,
+        p=pair,
+        t=order_type,
+        q=quantity,
+        pr=price,
+    )
+    return str(order_id)
+
+
+def move(conn: Connection, account: str, order_id: str, state: str, x: str | None = None) -> str:
+    act_as(conn, account)
+    (result,) = one(
+        conn,
+        "SELECT order_transition(CAST(:a AS uuid), CAST(:o AS uuid), :s, :x, 'test')",
+        a=account,
+        o=order_id,
+        s=state,
+        x=x,
+    )
+    return str(result)
+
+
+def fill(conn: Connection, account: str, order_id: str, trade: str, quantity: str) -> str:
+    act_as(conn, account)
+    (result,) = one(
+        conn,
+        "SELECT fill_record(CAST(:a AS uuid), CAST(:o AS uuid), :t, CAST(:q AS numeric), 50000,"
+        " 0.0000001, 'BTC', now())",
+        a=account,
+        o=order_id,
+        t=trade,
+        q=quantity,
+    )
+    return str(result)
+
+
+def order(conn: Connection, account: str, order_id: str) -> tuple[object, ...]:
+    act_as(conn, account)
+    return one(
+        conn,
+        "SELECT state, CAST(filled_quantity AS text), exchange_order_id FROM orders WHERE id = :o",
+        o=order_id,
+    )
+
+
+def history(conn: Connection, account: str, order_id: str) -> list[tuple[object, object]]:
+    act_as(conn, account)
+    return [
+        (r.from_state, r.to_state)
+        for r in conn.execute(
+            text(
+                "SELECT from_state, to_state FROM order_transitions WHERE order_id = :o ORDER BY id"
+            ),
+            {"o": order_id},
+        )
+    ]
+
+
+def raises(conn: Connection, match: str, call: object) -> None:
+    savepoint = conn.begin_nested()
+    with pytest.raises(DBAPIError, match=match):
+        call()  # type: ignore[operator]
+    savepoint.rollback()
+
+
+# Grants ------------------------------------------------------------------------------------------
+
+
+def test_only_trading_app_may_call_the_functions(conn: Connection) -> None:
+    for signature in (CREATE, TRANSITION, FILL):
+        for role, expected in (
+            ("trading_app", True),
+            ("risk_app", False),
+            ("api_app", False),
+            ("public", False),
+        ):
+            (allowed,) = one(
+                conn, "SELECT has_function_privilege(:r, :s, 'EXECUTE')", r=role, s=signature
+            )
+            assert allowed is expected, (signature, role)
+        definer, config = one(
+            conn,
+            "SELECT prosecdef, proconfig FROM pg_proc WHERE oid = CAST(:s AS regprocedure)",
+            s=signature,
+        )
+        assert definer is True and config == ["search_path=pg_catalog, public"]
+
+
+@pytest.mark.parametrize("table", ["orders", "order_transitions", "fills"])
+def test_trading_app_only_reads_and_no_role_writes_directly(conn: Connection, table: str) -> None:
+    for role in ("trading_app", "risk_app", "api_app"):
+        for privilege in ("INSERT", "UPDATE", "DELETE"):
+            (allowed,) = one(
+                conn, "SELECT has_table_privilege(:r, :t, :p)", r=role, t=table, p=privilege
+            )
+            assert allowed is False, (role, table, privilege)
+        (reads,) = one(conn, "SELECT has_table_privilege(:r, :t, 'SELECT')", r=role, t=table)
+        assert reads is (role == "trading_app"), (role, table)
+    forced, enabled = one(
+        conn,
+        "SELECT relforcerowsecurity, relrowsecurity FROM pg_class WHERE oid = CAST(:t AS regclass)",
+        t=table,
+    )
+    assert forced is True and enabled is True
+
+
+# order_create ------------------------------------------------------------------------------------
+
+
+def test_create_records_a_new_order_and_its_first_transition(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    assert order(conn, account, order_id) == ("new", "0", None)
+    assert history(conn, account, order_id) == [(None, "new")]
+
+
+def test_the_same_client_id_and_fields_return_the_same_order(conn: Connection) -> None:
+    account = an_account(conn)
+    first = create(conn, account)
+    assert create(conn, account) == first  # a retry or restart: still one row
+    act_as(conn, account)
+    (count,) = one(conn, "SELECT count(*) FROM orders")
+    assert count == 1
+
+
+def test_a_client_id_is_never_reused_for_a_different_order(conn: Connection) -> None:
+    account = an_account(conn)
+    create(conn, account)
+    raises(conn, "different order", lambda: create(conn, account, quantity="0.003"))
+
+
+def test_another_account_may_use_the_same_client_id(conn: Connection) -> None:
+    a, b = an_account(conn), an_account(conn)
+    assert create(conn, a) != create(conn, b)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        ({"venue": "binance-spot"}, "orders_venue_check"),  # no production venue (A46)
+        ({"pair": "SOL/USDT"}, "orders_pair_check"),
+        ({"cid": "bad id!"}, "orders_client_order_id_check"),
+        ({"quantity": "0"}, "orders_quantity_check"),
+        ({"price": None}, "orders_check"),  # a limit order needs a price
+    ],
+)
+def test_create_refuses_what_the_platform_does_not_trade(
+    conn: Connection, kwargs: dict[str, object], match: str
+) -> None:
+    account = an_account(conn)
+    raises(conn, match, lambda: create(conn, account, **kwargs))  # type: ignore[arg-type]
+
+
+def test_the_functions_refuse_another_account(conn: Connection) -> None:
+    a, b = an_account(conn), an_account(conn)
+    order_id = create(conn, a)
+    act_as(conn, b)
+    raises(
+        conn,
+        "the session account only",
+        lambda: conn.execute(
+            text(
+                "SELECT order_transition(CAST(:a AS uuid), CAST(:o AS uuid), 'submitted', NULL,"
+                " NULL)"
+            ),
+            {"a": a, "o": order_id},
+        ),
+    )
+    raises(conn, "no such order", lambda: move(conn, b, order_id, "submitted"))
+    raises(conn, "no such order", lambda: fill(conn, b, order_id, "t1", "0.001"))
+
+
+# order_transition --------------------------------------------------------------------------------
+
+
+def test_the_full_lifecycle_is_recorded_with_every_transition(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    assert move(conn, account, order_id, "submitted", "1001") == "moved"
+    assert fill(conn, account, order_id, "t1", "0.0005") == "recorded"
+    assert order(conn, account, order_id) == ("partially_filled", "0.0005", "1001")
+    assert fill(conn, account, order_id, "t2", "0.0015") == "recorded"
+    assert order(conn, account, order_id) == ("filled", "0.0020", "1001")
+    assert history(conn, account, order_id) == [
+        (None, "new"),
+        ("new", "submitted"),
+        ("submitted", "partially_filled"),
+        ("partially_filled", "filled"),
+    ]
+
+
+def test_the_same_state_again_is_unchanged_and_writes_no_transition(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    move(conn, account, order_id, "submitted", "1001")
+    assert move(conn, account, order_id, "submitted", "1001") == "unchanged"
+    assert len(history(conn, account, order_id)) == 2
+
+
+@pytest.mark.parametrize(
+    ("path", "illegal"),
+    [
+        (["submitted", "cancelled"], "submitted"),  # terminal never changes
+        (["submitted"], "new"),  # backwards
+        (["rejected"], "submitted"),
+        (["submitted"], "bogus"),
+    ],
+)
+def test_illegal_moves_are_refused(conn: Connection, path: list[str], illegal: str) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    for state in path:
+        move(conn, account, order_id, state)
+    raises(conn, "illegal order transition", lambda: move(conn, account, order_id, illegal))
+
+
+def test_filled_needs_the_full_quantity_in_fills(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    move(conn, account, order_id, "submitted")
+    raises(conn, "full quantity", lambda: move(conn, account, order_id, "filled"))
+
+
+def test_the_exchange_order_id_never_changes(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    move(conn, account, order_id, "submitted", "1001")
+    raises(conn, "never changes", lambda: move(conn, account, order_id, "cancelled", "2002"))
+
+
+# fill_record -------------------------------------------------------------------------------------
+
+
+def test_the_same_fill_twice_is_counted_once(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    move(conn, account, order_id, "submitted")
+    assert fill(conn, account, order_id, "t1", "0.001") == "recorded"
+    assert fill(conn, account, order_id, "t1", "0.001") == "duplicate"
+    assert order(conn, account, order_id)[1] == "0.001"
+
+
+def test_fills_never_exceed_the_order_quantity(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    move(conn, account, order_id, "submitted")
+    raises(conn, "exceed the order quantity", lambda: fill(conn, account, order_id, "t1", "0.003"))
+
+
+def test_a_late_fill_of_a_cancelled_order_is_kept_but_the_state_stays(conn: Connection) -> None:
+    account = an_account(conn)
+    order_id = create(conn, account)
+    move(conn, account, order_id, "submitted")
+    move(conn, account, order_id, "cancelled")
+    assert fill(conn, account, order_id, "t1", "0.001") == "recorded"
+    assert order(conn, account, order_id)[:2] == ("cancelled", "0.001")
+
+
+def test_transitions_are_append_only_even_for_the_owner(conn: Connection) -> None:
+    account = an_account(conn)
+    create(conn, account)
+    conn.execute(text("RESET ROLE"))
+    conn.execute(text("SELECT set_config('app.account_id', :v, true)"), {"v": account})
+    raises(conn, "append-only", lambda: conn.execute(text("DELETE FROM order_transitions")))
+    raises(
+        conn, "append-only", lambda: conn.execute(text("UPDATE order_transitions SET reason = 'x'"))
+    )

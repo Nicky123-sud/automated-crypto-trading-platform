@@ -12,7 +12,7 @@ Development exchange: **Binance spot testnet and public data** (P1, Provisional)
 | Key permission check (production) | `/sapi/v1/account/apiRestrictions` | Production key: **never** used before Phase 8 | `tradecore.keycheck` adapter | Adapter built and tested on fixtures only |
 | Stop order behaviour | testnet `/api/v3/exchangeInfo`, order endpoints | Owner's testnet key | `spikes/m19` | `info` and `probe` not yet run (HTTP 451 to CI; needs the owner's machine) |
 | Live tickers | `wss://data-stream.binance.vision` `@bookTicker` (best bid and ask; **no event time**) and `@miniTicker` (last price and event time `E`), for BTC/USDT, ETH/USDT and BNB/USDT only | None | `engine/marketfeed` into Redis; `GET /api/v1/ws/prices` relays to signed-in browsers | **Built** (S2-07); compose profile `marketfeed` |
-| Orders (testnet) | testnet REST | Owner's testnet key | Freqtrade; `engine/execution` | Planned (Phase 4) |
+| Orders (testnet) | `testnet.binance.vision` `/api/v3/order` (GET by `origClientOrderId`, POST, DELETE), `/api/v3/order/amend/keepPriority`, `/api/v3/myTrades` | Owner's testnet key, environment only, keycheck first | `engine/execution` (our own orders); Freqtrade (observed) | **Built** (S4-10, PR to follow); testnet runs need the owner's authorisation (A21) |
 
 **Geo-restriction.** The Binance spot testnet answered HTTP 451 to a GitHub-hosted runner (run 47005494689). Every testnet step runs on the owner's machine. Exchange keys are never stored in GitHub Actions secrets.
 
@@ -31,6 +31,14 @@ Production keys must also be IP-restricted. All 1,024 flag combinations are test
 - Partial fills are tracked per fill. Cancels are idempotent.
 - Rate limits: honour weight headers and `Retry-After`; exponential backoff with jitter; a circuit breaker raises L1.
 - The production host is refused by config validation until Phase 8.
+
+**Built (S4-10, `engine/execution`).**
+- **Ids:** `client_order_id = base32(sha256(namespace|source_id|attempt_scope))[:32]` (`order_ids.py`). The parts may not contain `|`, so the joined text is unambiguous.
+- **Place at most once:** `TestnetClient.place` looks the client id up before **every** send, the first included. It sends only when the exchange confirms the order is absent (`-2013`). A timeout, a connection error, a 5xx, a 429 or a 418 after a send is never repeated blindly; the next attempt looks the order up first, and a lookup that cannot answer sends nothing. When the attempts run out, the outcome is reported as unknown, to be reconciled.
+- **Lifecycle:** `lifecycle.submit` records the order as `new` and commits **before** the send. `lifecycle.reconcile` runs at start and on schedule. An order found on the exchange has its state and fills applied. One still `new` and confirmed absent is placed under the same id. One that was submitted and is now absent is reported, never re-sent.
+- **States and fills:** `states.py` and migration 0017 enforce the same machine. A fill is recorded once per trade id.
+- **Rate limits:** `Retry-After` is honoured (capped at 5 minutes). At 80% of the 6,000 request weight a minute, the client waits for the next minute. Backoff is exponential with full jitter. After 5 failures in a row, the circuit breaker emits one L1 `exchange_errors` event and refuses calls for 30 s, then lets one trial call through.
+- **Transport:** the standard library `urllib`, like `engine/keycheck`. There is no CCXT and no new dependency: five endpoints are needed, and owning the transport keeps the retry rules exact and testable. The host allowlist holds `testnet.binance.vision` alone; it is checked on every request and in config validation, with no flag to change it. Errors carry only the exception type or the exchange's code and message, never the signed URL.
 
 ## 4. Exchange-side stops (ADR-010)
 - Binance spot supports only `stop_loss_limit` for Freqtrade's `stoploss_on_exchange`. A resting stop locks the coins it would sell (`stoploss_blocks_assets`).
