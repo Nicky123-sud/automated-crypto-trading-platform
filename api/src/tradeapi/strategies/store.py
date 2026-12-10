@@ -49,6 +49,8 @@ class ConfigRow:
     approved_at: datetime | None
     effective_at: datetime | None
     cancelled_at: datetime | None
+    superseded_at: datetime | None
+    superseded_by: UUID | None
 
     @property
     def content(self) -> ConfigContent:
@@ -59,20 +61,23 @@ class ConfigRow:
 # the SQL text; every value is a bound parameter.
 _SELECT_ALL: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
-    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
+    " a.superseded_at, a.superseded_by"
     " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
     " ORDER BY c.strategy, c.version"
 )
 _SELECT_EFFECTIVE: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
-    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
+    " a.superseded_at, a.superseded_by"
     " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
-    " WHERE c.strategy = :s AND a.cancelled_at IS NULL"
-    " AND a.effective_at <= now() ORDER BY a.effective_at DESC, c.version DESC LIMIT 1"
+    # The one definition of "in force" (migration 0014): never "the latest effective_at wins".
+    " WHERE c.id = strategy_config_in_force(app_account_id(), :s, now())"
 )
 _SELECT_BY_ID: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
-    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
+    " a.superseded_at, a.superseded_by"
     " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
     " WHERE c.id = :c"
 )
@@ -93,6 +98,8 @@ def _row(r: Any) -> ConfigRow:
         approved_at=r[9],
         effective_at=r[10],
         cancelled_at=r[11],
+        superseded_at=r[12],
+        superseded_by=r[13],
     )
 
 
@@ -102,7 +109,11 @@ async def list_configs(conn: AsyncConnection) -> list[ConfigRow]:
 
 
 async def effective(conn: AsyncConnection, strategy: str) -> ConfigRow | None:
-    """The configuration in force now for ``strategy`` (database clock), or None (cash)."""
+    """The configuration in force now for ``strategy`` (database clock), or None (cash).
+
+    ``strategy_config_in_force`` decides: a cancelled or superseded approval, or a delayed one
+    whose baseline is no longer in force or that no longer validates, never takes over.
+    """
     rows = await conn.execute(
         text(_SELECT_EFFECTIVE),
         {"s": strategy},
@@ -120,10 +131,11 @@ async def by_id(conn: AsyncConnection, config: UUID) -> ConfigRow | None:
 
 @dataclass(frozen=True)
 class Approval:
-    result: str  # approved | not_found | hash_mismatch | already_approved | halted
+    result: str  # approved | not_found | hash_mismatch | already_approved | superseded | halted
     approved_at: datetime | None
     effective_at: datetime | None
     risk_increasing: bool | None  # decided again by the database at approval
+    superseded: tuple[UUID, ...]  # pending approvals of the strategy this one superseded
 
 
 async def _call(conn: AsyncConnection, sql: str, params: dict[str, object]) -> Any:
@@ -175,12 +187,12 @@ async def approve(  # noqa: PLR0913 - the actor, the account, the config and bot
 ) -> Approval:
     result = await _call(
         conn,
-        "SELECT result, approved_at, effective_at, risk_increasing"
+        "SELECT result, approved_at, effective_at, risk_increasing, superseded"
         " FROM strategy_config_approve(:u, :a, :c, :h, :x)",
         {"u": actor, "a": account, "c": config, "h": digest, "x": assertion},
     )
     row = result.one()
-    return Approval(str(row[0]), row[1], row[2], row[3])
+    return Approval(str(row[0]), row[1], row[2], row[3], tuple(row[4] or ()))
 
 
 async def cancel(conn: AsyncConnection, actor: UUID, account: UUID, config: UUID) -> str:

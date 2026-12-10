@@ -4,7 +4,11 @@ Under ``/api/v1``, per account (ADR-012: the account comes from the session), wi
 rate limit and, on every write, the CSRF check:
 
 - ``GET strategies`` (``account_viewer``): every configuration of the account with its approval
-  state, and the one in force per strategy.
+  state, and the one in force per strategy. States: ``proposed``, ``pending`` (approved, not yet in
+  force), ``effective`` (in force), ``superseded`` (a newer approval was made while it was pending;
+  it never takes effect), ``cancelled``, ``inactive`` (no longer, or never, in force: replaced, or
+  void at expiry because what it was compared with is no longer in force) and ``invalid`` (in
+  force by the database but failing today's validation: treated as cash, fail closed).
 - ``POST strategies/{strategy}/configs`` (``account_owner``): propose ``{pairs, allocation,
   params}``. The server validates it (A30 pairs only, Decimal strings, no risk limits), computes
   ``risk_increasing`` against the configuration in force (a client flag is refused) and the
@@ -15,7 +19,10 @@ rate limit and, on every write, the CSRF check:
   it increases risk, against the configuration in force at approval (never only the proposal's
   flag), so a stale proposal cannot skip the delay. A risk increase takes effect 24 hours after
   approval (UTC, database clock) and is refused while the account or the platform is halted; a
-  decrease takes effect at once.
+  decrease takes effect at once. Approving supersedes every other pending approval of the strategy
+  (an audit row each, ``account.strategy_config.superseded``); a superseded configuration cannot
+  be approved again (409 ``config_superseded``): propose it again, with the full delay if it is an
+  increase. "In force" has one definition, the database's ``strategy_config_in_force``.
 - ``POST configs/{config_id}/cancel`` (``account_owner``): cancels an approval that is not yet in
   force; once in force, a new decreasing configuration replaces it at once.
 
@@ -71,6 +78,11 @@ HALTED: Final = ApiError(
 CONFIG_INVALID: Final = ApiError(
     HTTPStatus.CONFLICT, "config_invalid", "The stored configuration no longer passes validation"
 )
+SUPERSEDED: Final = ApiError(
+    HTTPStatus.CONFLICT,
+    "config_superseded",
+    "A newer approval superseded this configuration; propose it again",
+)
 NO_ACCOUNT: Final = ApiError(
     HTTPStatus.FORBIDDEN, "no_active_account", "This session has no active account"
 )
@@ -107,11 +119,15 @@ class ConfigOut(BaseModel):
     params: dict[str, str]
     risk_increasing: bool
     config_hash: str
-    state: Literal["proposed", "pending", "effective", "superseded", "cancelled"]
+    state: Literal[
+        "proposed", "pending", "effective", "superseded", "cancelled", "inactive", "invalid"
+    ]
     created_at: datetime
     approved_at: datetime | None
     effective_at: datetime | None
     cancelled_at: datetime | None
+    superseded_at: datetime | None
+    superseded_by: UUID | None
 
 
 class ListOut(BaseModel):
@@ -160,16 +176,40 @@ def _revalidate(row: store.ConfigRow) -> None:
     )
 
 
-def _state(row: store.ConfigRow, in_force: dict[str, UUID], now: datetime) -> str:
+def _valid(row: store.ConfigRow) -> bool:
+    try:
+        _revalidate(row)
+    except ConfigError:
+        return False
+    return True
+
+
+async def _in_force(conn: Any, strategy: str) -> store.ConfigRow | None:
+    """The configuration in force, or None (cash) if there is none or it no longer validates.
+
+    Fail closed: an invalid configuration in force is never used as the comparison baseline
+    (every proposal is then an increase) and is never reported as in force.
+    """
+    current = await store.effective(conn, strategy)
+    return current if current is not None and _valid(current) else None
+
+
+def _state(  # noqa: PLR0911 - one return per state
+    row: store.ConfigRow, in_force: dict[str, UUID], db_in_force: set[UUID], now: datetime
+) -> str:
     if row.approved_at is None:
         return "proposed"
     if row.cancelled_at is not None:
         return "cancelled"
+    if row.superseded_at is not None:
+        return "superseded"
     if in_force.get(row.strategy) == row.id:
         return "effective"
+    if row.id in db_in_force:
+        return "invalid"
     if row.effective_at is not None and row.effective_at > now:
         return "pending"
-    return "superseded"
+    return "inactive"
 
 
 def _out(row: store.ConfigRow, state: str) -> ConfigOut:
@@ -187,6 +227,8 @@ def _out(row: store.ConfigRow, state: str) -> ConfigOut:
         approved_at=row.approved_at,
         effective_at=row.effective_at,
         cancelled_at=row.cancelled_at,
+        superseded_at=row.superseded_at,
+        superseded_by=row.superseded_by,
     )
 
 
@@ -199,11 +241,18 @@ async def list_strategies(request: Request) -> JSONResponse:
         rows = await store.list_configs(conn)
         now = (await conn.execute(_NOW)).scalar_one()
         in_force: dict[str, UUID] = {}
+        db_in_force: set[UUID] = set()
         for strategy in sorted({r.strategy for r in rows}):
             current = await store.effective(conn, strategy)
-            if current is not None:
+            if current is None:
+                continue
+            db_in_force.add(current.id)
+            if _valid(current):
                 in_force[strategy] = current.id
-    out = ListOut(configs=[_out(r, _state(r, in_force, now)) for r in rows], in_force=in_force)
+    out = ListOut(
+        configs=[_out(r, _state(r, in_force, db_in_force, now)) for r in rows],
+        in_force=in_force,
+    )
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
@@ -231,7 +280,7 @@ async def propose(strategy: str, request: Request) -> JSONResponse:
         raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, "invalid_config", reason[:200]) from None
     digest = config_hash(strategy, proposed)
     async with account_tx(auth_service(request).engine, authz) as conn:
-        current = await store.effective(conn, strategy)
+        current = await _in_force(conn, strategy)
         increasing = risk_increasing(proposed, None if current is None else current.content)
         config_id, version = await store.propose(
             conn, actor, account, strategy, proposed, increasing=increasing, digest=digest
@@ -303,6 +352,15 @@ async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONRe
             digest=payload.config_hash,
             assertion=step.payload_hash.hex(),
         )
+        for replaced in decided.superseded:
+            await admin_store.record_admin(
+                conn,
+                "account.strategy_config.superseded",
+                actor,
+                account,
+                config=str(replaced),
+                superseded_by=str(config_id),
+            )
         await admin_store.record_admin(
             conn,
             "account.strategy_config.approved"
@@ -321,6 +379,8 @@ async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONRe
         raise HASH_MISMATCH
     if decided.result == "halted":
         raise HALTED
+    if decided.result == "superseded":
+        raise SUPERSEDED
     if (
         decided.result != "approved"
         or decided.approved_at is None

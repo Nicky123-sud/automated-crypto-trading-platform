@@ -250,3 +250,94 @@ def test_a_stored_config_that_no_longer_validates_is_refused(
         c=proposed["config_id"],
     )
     assert approvals == [(0,)]
+
+
+# Second review of #197: an older pending increase never becomes active after a newer reduction
+
+
+def _review_sequence(alice: KeyClient, services: Services) -> tuple[str, dict[str, Any], str]:
+    """v1 at 0.05 in force; v2 at 0.5 approved (pending 24 hours); v3 at 0.04 approved (at once)."""
+    account = alice.user.accounts[0]
+    v1 = propose(alice, {**CONFIG, "allocation": "0.05"}).json()
+    assert approve(alice, v1).status_code == 200
+    _backdate(services, account, v1["config_id"])
+    v2 = propose(alice, {**CONFIG, "allocation": "0.5"}).json()
+    assert _delay(approve(alice, v2)) == timedelta(hours=24)
+    v3 = propose(alice, {**CONFIG, "allocation": "0.04"}).json()
+    assert _delay(approve(alice, v3)) == timedelta(0)
+    return v1["config_id"], v2, v3["config_id"]
+
+
+def test_a_newer_reduction_supersedes_the_pending_increase(
+    make_keys: Any, services: Services
+) -> None:
+    alice = owner_client(make_keys, services)
+    account = alice.user.accounts[0]
+    v1, v2, v3 = _review_sequence(alice, services)
+    listed = alice.get("/strategies").json()
+    states = {c["config_id"]: c for c in listed["configs"]}
+    assert states[v2["config_id"]]["state"] == "superseded"
+    assert states[v2["config_id"]]["superseded_by"] == v3
+    assert states[v3]["state"] == "effective"
+    assert listed["in_force"]["ema_rsi_trend"] == v3
+    trail = audit(services, account)
+    assert trail[-2:] == ["account.strategy_config.superseded", "account.strategy_config.approved"]
+    # A day later (every stored time moved back 25 hours), v2's effective_at is past: still v3.
+    for config in (v1, v2["config_id"], v3):
+        owner_execute(
+            services,
+            "UPDATE config_approvals SET approved_at = approved_at - interval '25 hours',"
+            " effective_at = effective_at - interval '25 hours',"
+            " superseded_at = superseded_at - interval '25 hours'"
+            " WHERE config_id = :c AND account_id = :a",
+            c=config,
+            a=account,
+        )
+    later = alice.get("/strategies").json()
+    assert later["in_force"]["ema_rsi_trend"] == v3
+    assert {c["config_id"]: c["state"] for c in later["configs"]}[v2["config_id"]] == "superseded"
+
+
+def test_a_superseded_configuration_cannot_be_approved_again(
+    make_keys: Any, services: Services
+) -> None:
+    alice = owner_client(make_keys, services)
+    account = alice.user.accounts[0]
+    _, v2, v3 = _review_sequence(alice, services)
+    refused = approve(alice, v2)
+    assert refused.status_code == 409 and refused.json()["code"] == "config_superseded"
+    assert audit(services, account)[-1] == "account.strategy_config.refused"
+    cancel = alice.post(f"/configs/{v2['config_id']}/cancel", {})
+    assert cancel.status_code == 409 and cancel.json()["code"] == "not_cancellable"
+    # The way back to 0.5 is a fresh proposal, judged against v3 (0.04): the full 24 hours.
+    again = propose(alice, {**CONFIG, "allocation": "0.5"}).json()
+    assert again["risk_increasing"] is True
+    assert _delay(approve(alice, again)) == timedelta(hours=24)
+    assert alice.get("/strategies").json()["in_force"]["ema_rsi_trend"] == v3
+
+
+def test_a_configuration_in_force_that_no_longer_validates_counts_as_cash(
+    make_keys: Any, services: Services
+) -> None:
+    """Fail closed: reported as invalid, absent from in_force, never the baseline, and the older
+    (larger) configuration is not brought back."""
+    alice = owner_client(make_keys, services)
+    account = alice.user.accounts[0]
+    first = propose(alice, {**CONFIG, "allocation": "0.5"}).json()
+    assert approve(alice, first).status_code == 200
+    _backdate(services, account, first["config_id"])
+    cut = propose(alice, {**CONFIG, "allocation": "0.25"}).json()
+    assert _delay(approve(alice, cut)) == timedelta(0)
+    owner_execute(
+        services,
+        'UPDATE strategy_configs SET params = \'{"leverage": "3"}\''
+        " WHERE id = :c AND account_id = :a",
+        c=cut["config_id"],
+        a=account,
+    )
+    listed = alice.get("/strategies").json()
+    assert listed["in_force"] == {}
+    states = {c["config_id"]: c["state"] for c in listed["configs"]}
+    assert states == {first["config_id"]: "inactive", cut["config_id"]: "invalid"}
+    smaller = propose(alice, {**CONFIG, "allocation": "0.1"}).json()
+    assert smaller["risk_increasing"] is True  # nothing valid in force: cash to trading

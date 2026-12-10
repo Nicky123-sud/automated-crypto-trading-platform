@@ -812,9 +812,13 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled";
+            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "inactive" | "invalid";
             /** Strategy */
             strategy: string;
+            /** Superseded At */
+            superseded_at: string | null;
+            /** Superseded By */
+            superseded_by: string | null;
             /** Version */
             version: number;
         };

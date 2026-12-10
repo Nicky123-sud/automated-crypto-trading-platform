@@ -1,8 +1,12 @@
 """The engine reads only approved configurations that are in force (S3-09a, #55; FR-11, FR-32).
 
 :func:`effective_configs` returns, for one account, the configuration in force per strategy at
-``now``: approved, not cancelled, and ``effective_at <= now``; the latest such one wins. A strategy
-with none is not run: the account stays in cash for it (decision 4). ``now`` is passed in, never
+``now``, as the database's ``strategy_config_in_force`` defines it (migration 0014): approvals are
+taken in the order they take effect, and one takes over only if it is not cancelled or superseded,
+the configuration it was compared with at approval is still in force, and (a delayed increase)
+it still passes validation. "The latest effective_at wins" is not used: an older pending increase
+never takes effect after a newer change. A strategy with none is not run: the account stays in
+cash for it (decision 4). ``now`` is passed in, never
 read here, so the 24-hour delay is tested with a frozen clock.
 
 The engine connects as ``trading_app`` (SELECT on both tables since migration 0014); every read
@@ -27,8 +31,9 @@ PAIRS: Final = frozenset({"BTC/USDT", "ETH/USDT", "BNB/USDT"})  # A30
 _QUERY: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, a.effective_at"
     " FROM strategy_configs c JOIN config_approvals a ON a.config_id = c.id"
-    " WHERE c.account_id = %(account)s AND a.cancelled_at IS NULL AND a.effective_at <= %(now)s"
-    " ORDER BY c.strategy, a.effective_at DESC, c.version DESC"
+    " WHERE c.account_id = %(account)s"
+    " AND c.id = strategy_config_in_force(%(account)s, c.strategy, %(now)s)"
+    " ORDER BY c.strategy"
 )
 
 
@@ -70,18 +75,14 @@ def effective_configs(
         raise ValueError("now must be timezone-aware (UTC)")
     found: dict[str, EffectiveConfig] = {}
     skipped: list[UUID] = []
-    decided: set[str] = set()
     with conn.cursor() as cur:
         cur.execute("SELECT set_config('app.account_id', %s, true)", (str(account_id),))
         cur.execute(_QUERY, {"account": account_id, "now": now})
         for row in cur.fetchall():
-            strategy = row[1]
-            if strategy in decided:
-                continue  # an older configuration of a strategy already decided
-            decided.add(strategy)
+            # One row per strategy: one approval per configuration, one id per strategy.
             parsed = _parse(row)
             if parsed is None:
                 skipped.append(row[0])
                 continue  # fail closed: an invalid row is never run, and older rows are not used
-            found[strategy] = parsed
+            found[row[1]] = parsed
     return found, skipped

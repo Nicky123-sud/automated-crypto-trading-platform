@@ -6,6 +6,7 @@ switching to ``api_app``, ``trading_app`` or PUBLIC with ``SET LOCAL ROLE``.
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from collections.abc import Iterator
@@ -15,6 +16,8 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
+
+from tradeapi.strategies.classify import ConfigError, content
 
 from .test_invitations import add_account, add_user
 
@@ -503,3 +506,247 @@ def test_a_missing_halt_row_refuses_a_risk_increase(conn: Connection, world: Wor
     conn.execute(text("DELETE FROM halt_state WHERE account_id = :a"), {"a": world.account_a})
     conn.execute(text("ALTER TABLE halt_state ENABLE TRIGGER USER"))
     assert decide(conn, world, config) == ("halted", None, True)
+
+
+# Second review of #197: an older pending increase never becomes active after a newer change -----
+
+READERS = (
+    "strategy_config_in_force(uuid, text, timestamptz)",
+    "strategy_config_valid(text[], numeric, jsonb)",
+)
+STRATEGY = "ema_rsi_trend"
+
+
+@pytest.mark.parametrize("signature", READERS)
+def test_the_readers_are_invoker_functions_for_the_api_and_the_engine(
+    conn: Connection, signature: str
+) -> None:
+    definer, config = one(
+        conn,
+        "SELECT prosecdef, proconfig FROM pg_proc WHERE oid = CAST(:s AS regprocedure)",
+        s=signature,
+    )
+    assert definer is False  # row-level security applies to the caller
+    assert isinstance(config, list) and str(config[0]).startswith("search_path=pg_catalog")
+    for role, expected in (("api_app", True), ("trading_app", True), ("public", False)):
+        (allowed,) = one(
+            conn, "SELECT has_function_privilege(:r, :s, 'EXECUTE')", r=role, s=signature
+        )
+        assert allowed is expected, role
+
+
+def force_at(conn: Connection, world: World, hours: float) -> str | None:
+    """The configuration in force ``hours`` from now (database clock), read as ``api_app``."""
+    act_as(conn, "api_app", world.alice, world.account_a)
+    (found,) = one(
+        conn,
+        "SELECT strategy_config_in_force(:a, :s, now() + make_interval(secs => :h * 3600))",
+        a=world.account_a,
+        s=STRATEGY,
+        h=hours,
+    )
+    return None if found is None else str(found)
+
+
+def approval_row(conn: Connection, world: World, config: str) -> tuple[object, ...]:
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", world.account_a)
+    return one(
+        conn,
+        "SELECT superseded_at IS NOT NULL, CAST(superseded_by AS text),"
+        " CAST(baseline_config_id AS text) FROM config_approvals WHERE config_id = :c",
+        c=config,
+    )
+
+
+def the_review_sequence(conn: Connection, world: World) -> tuple[str, str, str]:
+    """v1 at 0.05 in force; v2 at 0.5 approved (pending 24 hours); v3 at 0.04 approved (a
+    reduction, at once)."""
+    v1 = propose_config(conn, world, allocation="0.05")
+    in_force(conn, world, v1)
+    v2 = propose_config(conn, world, allocation="0.5", increasing=True)
+    assert decide(conn, world, v2) == ("approved", DAY, True)
+    v3 = propose_config(conn, world, allocation="0.04", increasing=False)
+    assert decide(conn, world, v3) == ("approved", AT_ONCE, False)
+    return v1, v2, v3
+
+
+def test_a_newer_reduction_supersedes_an_older_pending_increase(
+    conn: Connection, world: World
+) -> None:
+    v1, v2, v3 = the_review_sequence(conn, world)
+    assert approval_row(conn, world, v2) == (True, v3, v1)
+    assert approval_row(conn, world, v3) == (False, None, v1)
+    # v3 is in force now and after v2's effective_at; v2 is never in force.
+    for hours in (0, 23.99, 24, 24.01, 48, 24 * 30):
+        assert force_at(conn, world, hours) == v3, hours
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", world.account_a)
+    events = conn.execute(
+        text(
+            "SELECT severity, details ->> 'config', details ->> 'superseded_by' FROM risk_events"
+            " WHERE account_id = :a AND event_type = 'strategy_config_superseded'"
+        ),
+        {"a": world.account_a},
+    ).all()
+    assert [tuple(e) for e in events] == [("warning", v2, v3)]
+
+
+def test_a_superseded_configuration_cannot_be_approved_or_cancelled_again(
+    conn: Connection, world: World
+) -> None:
+    _, v2, v3 = the_review_sequence(conn, world)
+    assert decide(conn, world, v2) == ("superseded", None, None)
+    act_as(conn, "api_app", world.alice, world.account_a)
+    assert one(conn, CANCEL, u=world.alice, a=world.account_a, c=v2) == ("already_superseded",)
+    assert force_at(conn, world, 25) == v3
+
+
+def test_superseding_with_the_clock_moved_past_the_old_effective_at(
+    conn: Connection, world: World
+) -> None:
+    """The stored times moved 25 hours into the past (as if a day went by): v2's effective_at is
+    behind us, and the configuration in force is still v3."""
+    _, v2, v3 = the_review_sequence(conn, world)
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", world.account_a)
+    conn.execute(
+        text(
+            "UPDATE config_approvals SET approved_at = approved_at - interval '25 hours',"
+            " effective_at = effective_at - interval '25 hours',"
+            " superseded_at = superseded_at - interval '25 hours'"
+            " WHERE config_id IN (:v2, :v3)"
+        ),
+        {"v2": v2, "v3": v3},
+    )
+    assert force_at(conn, world, 0) == v3
+
+
+def test_a_newer_approval_supersedes_whatever_is_pending(conn: Connection, world: World) -> None:
+    """Superseding on any newer approval (not only a reduction): one pending approval at most."""
+    v1 = propose_config(conn, world, allocation="0.1")
+    in_force(conn, world, v1)
+    up = propose_config(conn, world, allocation="0.5", increasing=True)
+    decide(conn, world, up)
+    higher = propose_config(conn, world, allocation="0.6", increasing=True)
+    assert decide(conn, world, higher) == ("approved", DAY, True)
+    assert approval_row(conn, world, up)[:2] == (True, higher)
+    assert force_at(conn, world, 25) == higher
+    assert force_at(conn, world, 23) == v1
+
+
+def test_a_baseline_changed_by_another_path_voids_the_pending_approval(
+    conn: Connection, world: World
+) -> None:
+    """v2 pending against v1; the table owner then puts v3 in force without the approve function
+    (so nothing supersedes v2). At v2's effective_at its baseline is no longer in force: void."""
+    v1 = propose_config(conn, world, allocation="0.05")
+    in_force(conn, world, v1)
+    v2 = propose_config(conn, world, allocation="0.5", increasing=True)
+    decide(conn, world, v2)
+    v3 = propose_config(conn, world, allocation="0.04")
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", world.account_a)
+    conn.execute(
+        text(
+            "INSERT INTO config_approvals (account_id, config_id, approved_by, approved_at,"
+            " effective_at, assertion_hash, baseline_config_id)"
+            " VALUES (:a, :c, :u, now(), now(), :x, :b)"
+        ),
+        {"a": world.account_a, "c": v3, "u": world.alice, "x": ASSERTION, "b": v1},
+    )
+    assert approval_row(conn, world, v2)[0] is False  # not superseded: only the baseline voids it
+    assert force_at(conn, world, 25) == v3
+    assert force_at(conn, world, 24 * 7) == v3
+
+
+def test_a_delayed_approval_that_no_longer_validates_is_void_at_expiry(
+    conn: Connection, world: World
+) -> None:
+    """The previous configuration stays in force; the invalid one never takes over."""
+    v1 = propose_config(conn, world, allocation="0.05")
+    in_force(conn, world, v1)
+    v2 = propose_config(conn, world, allocation="0.5", increasing=True)
+    decide(conn, world, v2)
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", world.account_a)
+    conn.execute(
+        text('UPDATE strategy_configs SET params = \'{"leverage": "2"}\' WHERE id = :c'),
+        {"c": v2},
+    )
+    assert force_at(conn, world, 25) == v1
+
+
+def test_a_cancelled_approval_stays_out(conn: Connection, world: World) -> None:
+    v1 = propose_config(conn, world, allocation="0.05")
+    in_force(conn, world, v1)
+    v2 = propose_config(conn, world, allocation="0.5", increasing=True)
+    decide(conn, world, v2)
+    act_as(conn, "api_app", world.alice, world.account_a)
+    assert one(conn, CANCEL, u=world.alice, a=world.account_a, c=v2) == ("cancelled",)
+    for hours in (0, 25, 24 * 30):
+        assert force_at(conn, world, hours) == v1
+
+
+def test_the_approval_baseline_is_the_configuration_in_force(
+    conn: Connection, world: World
+) -> None:
+    """After v3, a fresh 0.5 proposal is compared with v3 (0.04), so it waits 24 hours again: no
+    path restores the higher value without a fresh proposal, approval and delay."""
+    _, _, v3 = the_review_sequence(conn, world)
+    again = propose_config(conn, world, allocation="0.5", increasing=False)
+    assert decide(conn, world, again) == ("approved", DAY, True)
+    assert approval_row(conn, world, again)[2] == v3
+    assert force_at(conn, world, 23) == v3
+
+
+def test_another_accounts_reader_sees_nothing(conn: Connection, world: World) -> None:
+    v1 = propose_config(conn, world, allocation="0.05")
+    in_force(conn, world, v1)
+    act_as(conn, "trading_app", "", world.account_b)
+    (found,) = one(
+        conn,
+        "SELECT strategy_config_in_force(:a, :s, now() + interval '1 day')",
+        a=world.account_a,
+        s=STRATEGY,
+    )
+    assert found is None  # row-level security: account_b's session cannot see account_a's rows
+
+
+@pytest.mark.parametrize(
+    ("pairs", "allocation", "params"),
+    [
+        (["BTC/USDT"], "0.25", {"stop_distance": "0.02"}),
+        (["BTC/USDT", "ETH/USDT", "BNB/USDT"], "1", {}),
+        (["BTC/USDT", "BTC/USDT"], "0.25", {}),  # a pair twice
+        (["DOGE/USDT"], "0.25", {}),  # not approved (A30)
+        ([], "0.25", {}),
+        (["BTC/USDT"], "0", {}),
+        (["BTC/USDT"], "1.5", {}),
+        (["BTC/USDT"], "0.1234567890123456789", {}),  # 19 decimals
+        (["BTC/USDT"], "0.25", {"leverage": "2"}),  # a risk limit
+        (["BTC/USDT"], "0.25", {"Rsi": "30"}),  # not snake_case
+        (["BTC/USDT"], "0.25", {"rsi": 30}),  # a number, not a Decimal string
+        (["BTC/USDT"], "0.25", {"rsi": "1e3"}),
+        (["BTC/USDT"], "0.25", {"stop_distance": "0"}),
+        (["BTC/USDT"], "0.25", {"stop_distance": "-0.01"}),
+        (["BTC/USDT"], "0.25", {f"p{i}": "1" for i in range(40)}),
+        (["BTC/USDT"], "0.25", {f"p{i}": "1" for i in range(41)}),
+    ],
+)
+def test_the_database_validates_like_the_api(
+    conn: Connection, pairs: list[str], allocation: str, params: dict[str, object]
+) -> None:
+    try:
+        content(pairs, allocation, params)
+        expected = True
+    except ConfigError:
+        expected = False
+    (valid,) = one(
+        conn,
+        "SELECT strategy_config_valid(CAST(:p AS text[]), CAST(:al AS numeric), CAST(:j AS jsonb))",
+        p=pairs,
+        al=allocation,
+        j=json.dumps(params),
+    )
+    assert valid is expected

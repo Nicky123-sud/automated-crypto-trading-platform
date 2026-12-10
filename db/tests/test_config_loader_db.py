@@ -111,6 +111,17 @@ def _propose_and_approve(  # noqa: PLR0913
     return config, effective_at
 
 
+def _in_force_now(cur: Any, account: str, config: str) -> None:
+    """Move ``config``'s approval 25 hours into the past (as the table owner), so it is in force."""
+    cur.execute("RESET ROLE")
+    _set(cur, "app.account_id", account)
+    cur.execute(
+        "UPDATE config_approvals SET approved_at = approved_at - interval '25 hours',"
+        " effective_at = approved_at - interval '25 hours' WHERE config_id = %s",
+        (config,),
+    )
+
+
 def _load(
     db: psycopg.Connection[Any], account: str, now: datetime
 ) -> tuple[dict[str, Any], list[Any]]:
@@ -160,6 +171,7 @@ def test_a_cancelled_increase_never_takes_effect(db: psycopg.Connection[Any]) ->
     with db.cursor() as cur:
         user, account = _world(cur)
         kept, _kept_at = _propose_and_approve(cur, user, account, increasing=False)
+        _in_force_now(cur, account, kept)
         pending, pending_at = _propose_and_approve(
             cur, user, account, allocation="0.50", increasing=True
         )
@@ -186,10 +198,36 @@ def test_an_invalid_newest_row_fails_closed_without_falling_back(
 ) -> None:
     with db.cursor() as cur:
         user, account = _world(cur)
-        _propose_and_approve(cur, user, account, increasing=False)
+        first, _ = _propose_and_approve(cur, user, account, increasing=False)
+        _in_force_now(cur, account, first)
+        # The same content against the first in force: not an increase, so in force at once.
         newest, newest_at = _propose_and_approve(cur, user, account, increasing=False)
         _set(cur, "app.account_id", account)  # the table owner corrupts the newest row
         cur.execute("UPDATE strategy_configs SET params = '{\"x\": 1}' WHERE id = %s", (newest,))
     assert newest_at is not None
     in_force, skipped = _load(db, account, newest_at)
     assert in_force == {} and [str(s) for s in skipped] == [newest]
+
+
+def test_an_older_pending_increase_never_replaces_a_newer_reduction(
+    db: psycopg.Connection[Any],
+) -> None:
+    """The second review of #197: v1 at 0.05 in force; v2 at 0.5 approved (pending 24 hours);
+    v3 at 0.04 approved (at once). The loader returns v3 before and long after v2's effective_at."""
+    with db.cursor() as cur:
+        user, account = _world(cur)
+        v1, _ = _propose_and_approve(cur, user, account, allocation="0.05", increasing=False)
+        _in_force_now(cur, account, v1)
+        _v2, v2_at = _propose_and_approve(cur, user, account, allocation="0.5", increasing=True)
+        v3, _ = _propose_and_approve(cur, user, account, allocation="0.04", increasing=False)
+    assert v2_at is not None
+    for when in (
+        v2_at - timedelta(seconds=1),
+        v2_at,
+        v2_at + timedelta(seconds=1),
+        v2_at + timedelta(days=30),
+    ):
+        in_force, skipped = _load(db, account, when)
+        assert str(in_force["ema_rsi_trend"].config_id) == v3, when
+        assert in_force["ema_rsi_trend"].allocation == Decimal("0.04")
+        assert skipped == []
