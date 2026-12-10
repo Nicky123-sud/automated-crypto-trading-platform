@@ -59,6 +59,20 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 Docs: backlog sync before batch 9 (#220) (Claude Code)
+- **Objective:** batch 9 step 0. Bring BACKLOG.md up to date with the merges since batch 8, file the S3-12 and TD-27 specs, publish the unpublished specs, and set the batch 9 Now table (A59: three tracks).
+- **Implementation completed:**
+  - DONE with commits: S4-03 (#200 `14058f8`), S4-05 (#203 `c9a1e39`), S3-05 (#207 `dd3e5dc`), S3-09a (#197 `ac77dd7`; S3-09b open, so #55 stays open), S2-10 (#170 `6a69693`), TD-22 (#202 `8b16a88`).
+  - TD-23 to TD-26 rows (specs merged with #212 `bc0f145`), READY in batch 9. TD-18 to TD-21 have issues #214 to #217.
+  - S3-11 BLOCKED by S2-11 (#181); S4-07b BLOCKED until #219 merges.
+  - New specs, with every standard field: `phase-03/S3-12-g1-evaluator.md` and `phase-02/TD-27-bandit-full-coverage.md`.
+  - Published: S2-05b #221, TD-27 #222, S3-12 #223.
+  - Issue #43: `status:ready` removed; it keeps `status:blocked` and stays open for the owner's local login check.
+- **Tests executed (VERIFIED):** the dry runs for Phases 2 and 3 listed exactly S2-05b, TD-27 and S3-12 (S2-16 is not on main: #206 is unmerged). After `--apply`, both dry runs printed "0 to create; nothing created". Governance check: 0 problem(s).
+- **Known limitations:** the Phase 2 dry run reports six older issues whose titles differ from their specs (TD-03 #127, TD-06 #139, TD-07 #140, TD-14 #183, TD-15 #184, TD-16 #188); none was changed. This PR closes no issue (#41, #43 and #127 wait for the owner's checks; #52 and #68 for evidence).
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
+- **Next recommended task:** A1, the #219 changes R1 to R4.
+
 ## 2026-12-10 Docs: TD-18 to TD-21 published (#214 to #217) (Claude Code)
 - **Objective:** after TD-22 (#202) merged, publish the four filed specs and record their issue numbers (owner, batch 8b step 2).
 - **Implementation completed:** a Phase 4 dry run listed exactly 4 to create (S4-01 to S4-15 and TD-17 skipped as existing; no S4-08 duplicate). `--apply` created TD-18 #214, TD-19 #215, TD-20 #216, TD-21 #217. Each spec's GitHub row now names its issue.
