@@ -186,7 +186,8 @@ def test_a_valid_request_gets_a_recorded_refusal(
     assert (out["decision"], out["reasons"]) == ("refuse", ["start_of_day_unknown"])
     assert out["quantity"] is None and out["client_order_id"] is None
     (row,) = rows(owner, account)
-    assert str(row["id"]) == out["approval_id"] and str(row["request_id"]) == payload["request_id"]
+    assert out["approval_id"] is None  # TD-19: a refusal never carries an approval id
+    assert str(row["request_id"]) == payload["request_id"]
     assert (row["decision"], row["symbol"], str(row["entry_price"])) == (
         "refuse",
         "ETH/USDT",
@@ -200,7 +201,7 @@ def test_a_repeated_request_returns_its_first_decision(
     payload = request(account)
     first = client.post("/v1/approvals", json=payload).json()
     second = client.post("/v1/approvals", json=payload).json()
-    assert first["approval_id"] == second["approval_id"]
+    assert second == first  # the first decision again (a refusal: no approval id, TD-19)
     assert len(rows(owner, account)) == 1
 
 
@@ -391,7 +392,7 @@ def test_a_replayed_signed_request_returns_the_first_decision(
     with TestClient(app, backend_options=BACKEND) as replayer:
         first = replayer.post("/v1/approvals", content=data, headers=headers).json()
         second = replayer.post("/v1/approvals", content=data, headers=headers).json()
-    assert first["approval_id"] == second["approval_id"]
+    assert second == first
     assert len(rows(owner, account)) == 1
 
 
@@ -414,8 +415,9 @@ def test_a_reused_request_id_with_another_body_is_refused(
     reused = client.post("/v1/approvals", json={**payload, **change}).json()
     assert (reused["decision"], reused["reasons"]) == ("refuse", ["request_id_reuse"])
     assert reused["quantity"] is None and reused["client_order_id"] is None
+    assert reused["approval_id"] is None and reused["risk_amount"] is None  # TD-19
     (row,) = rows(owner, account)  # recorded once: the first request only
-    assert str(row["id"]) == first["approval_id"]
+    assert str(row["request_id"]) == payload["request_id"] and row["decision"] == first["decision"]
 
 
 def test_the_same_body_in_another_notation_is_not_a_reuse(
@@ -428,8 +430,8 @@ def test_the_same_body_in_another_notation_is_not_a_reuse(
         "/v1/approvals",
         json={**payload, "entry_price": "3100.050", "signal_ts": "2026-12-09T00:00:00Z"},
     ).json()
-    assert again["approval_id"] == first["approval_id"]
-    assert again["reasons"] == first["reasons"]
+    assert again == first  # the same decision, not a request_id_reuse
+    assert len(rows(owner, account)) == 1
 
 
 # S4-03: equity snapshots, the capital floor and the pipeline ------------------------------------
