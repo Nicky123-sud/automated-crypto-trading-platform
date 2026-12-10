@@ -59,6 +59,21 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 S3-12 (#223): G1 evaluator (Claude Code)
+- **Objective:** a recorded G1 verdict from an S3-04 backtest report, the criteria of ACCEPTANCE_CRITERIA section 3 unchanged (batch 9, Track B1).
+- **Implementation completed:** `backtest/src/backtest/g1.py`, with one reason per criterion:
+  - data coverage from the period and the reference pair's daily closes (3 years, the whole of 2022, a sideways period, no missing day);
+  - at `x1`: a profit factor above 1.2, a drawdown below 10%, and at least 100 trades;
+  - at `x2`: a net PnL above 0;
+  - the full metric set at both levels;
+  - plus `summary()` (redacted) and a `daily_closes()` helper.
+- **Design decisions for review:** (1) Each criterion is checked at the cost level G1 names (profit factor, drawdown and trades at ADR-005 costs; profitability at doubled costs). The spec's sentence "every criterion at both cost levels" would tighten G1, so the criteria are kept unchanged. (2) **Sideways period: OWNER DECISION REQUIRED.** The proposal: at least 60 consecutive days in which the daily closes stay within a 20% band (max over min, minus one). (3) "The whole of 2022" means the period starts on or before 1 Jan 2022 and ends on or after 1 Jan 2023. (4) A profit factor that cannot be computed (no losing trade) fails, never passes by default.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (270 files) and the no-float check are clean. `test_g1.py`: 26 passed, `g1.py` 100%. `backtest/tests` with the gate: 299 passed, 2 skipped (database tests, which run in CI), 96.89% (gate 95%).
+- **Security findings:** none. The reasons carry no value (tested).
+- **Known limitations:** no real verdict yet; it needs the backfilled candles, the owner's calibration file and the sideways decision. The runner does not call `g1` yet; wiring it into `backtest.run` is a small follow-up, once the definition is decided.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, research tooling).
+- **Next recommended task:** B2, S3-08.
+
 ## 2026-12-10 Docs: backlog sync before batch 9 (#220) (Claude Code)
 - **Objective:** batch 9 step 0. Bring BACKLOG.md up to date with the merges since batch 8, file the S3-12 and TD-27 specs, publish the unpublished specs, and set the batch 9 Now table (A59: three tracks).
 - **Implementation completed:**
