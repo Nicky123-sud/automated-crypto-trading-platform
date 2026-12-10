@@ -5,7 +5,7 @@
 | ID | TD-20 (F3) |
 | Phase | 4: Risk and execution (finding F3 from the review of PRs #193 and #194, 9 Dec 2026) |
 | State | FILED (9 Dec 2026, specs only). Must be DONE before S4-09 (the first real caller). Refinement and READY by Claude Web and the owner |
-| GitHub | Not yet published (publish with `.github/scripts/publish_phase_issues.sh` after this PR merges) |
+| GitHub | #216 (published 10 Dec 2026 with `.github/scripts/publish_phase_issues.sh 4 --apply`, TD-22; no `status:not-authorised` label, A37) |
 | Labels | `priority:high`, `type:security`, `area:risk`, `area:infra` |
 | Depends on | TD-17 (#194) |
 | Requirements | NFR-03, SECRETS_MANAGEMENT section 6 (rotation) |
