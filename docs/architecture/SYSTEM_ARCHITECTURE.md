@@ -122,7 +122,7 @@ The account always comes from the session, never from a parameter. The Freqtrade
 
 **Still planned:**
 - Phone-first (NFR-08). Every money value is rendered from Decimal strings.
-- Every figure carries a data-source badge (`LIVE`, `TESTNET`, `SIMULATED` for dry-run or backtest, `UNAVAILABLE` when there is no fresh value); sources are never mixed in a total. A value that cannot be obtained is shown as unavailable, never as zero or a stale number (constitution section 4.3).
+- Every figure carries a data-source badge (`LIVE`, `TESTNET`, `SIMULATED` for dry-run or backtest, `UNAVAILABLE` when there is no fresh value); sources are never mixed in a total. A value that cannot be obtained is shown as unavailable, never as zero or a stale number (constitution section 4.3). **Rule (TD-26): unavailable means no value; never substitute a value; HALTED is always visible.** Market data names itself (`LIVE MARKET DATA`, `MARKET DATA UNAVAILABLE`, TD-25) so it is never read as the trading environment (TESTNET / SIMULATED) or the execution state (HALTED). Regression tests in `web/src/features/overview/Overview.test.tsx` fail if either rule breaks.
 - "Not trading because" panel and emergency stop (Phases 4 and 6). The halt banner is built (S2-10).
 
 ## 6. Infrastructure

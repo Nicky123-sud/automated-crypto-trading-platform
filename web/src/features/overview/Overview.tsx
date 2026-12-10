@@ -30,6 +30,21 @@ export function SourceBadge({ label }: { label: SourceLabel }) {
   return <span className={`source source-${label.toLowerCase()}`}>{label}</span>;
 }
 
+/**
+ * TD-25: market data (public prices and candles) names itself, so it is never confused with the
+ * trading environment (TESTNET / SIMULATED) or the execution state (HALTED). The bare word
+ * `LIVE` is never shown for market data.
+ */
+export function marketDataText(label: SourceLabel): string {
+  if (label === "LIVE") return "LIVE MARKET DATA";
+  if (label === "UNAVAILABLE") return "MARKET DATA UNAVAILABLE";
+  return `${label} MARKET DATA`;
+}
+
+export function MarketDataBadge({ label }: { label: SourceLabel }) {
+  return <span className={`source source-${label.toLowerCase()}`}>{marketDataText(label)}</span>;
+}
+
 function haltText(name: string, row: HaltRowView): string {
   if (row.state === "unavailable") {
     return `${name}: halt state unavailable`;
@@ -61,7 +76,7 @@ export function PriceTile({ tile }: { tile: TileView }) {
     <article className={`tile tile-${tile.state}`} aria-label={`${tile.symbol} price`}>
       <header>
         <span className="symbol">{tile.symbol}</span>
-        <SourceBadge label={tile.label} />
+        <MarketDataBadge label={tile.label} />
       </header>
       {tile.state === "unavailable" ? (
         <p className="value muted">unavailable</p>
@@ -168,7 +183,7 @@ export function ChartPanel({
             </button>
           ))}
         </div>
-        <SourceBadge label={view.state === "ready" ? "LIVE" : "UNAVAILABLE"} />
+        <MarketDataBadge label={view.state === "ready" ? "LIVE" : "UNAVAILABLE"} />
       </header>
       {view.state === "ready" ? (
         <CandleChart bars={view.bars} label={`${view.symbol} ${view.timeframe} candlesticks`} />

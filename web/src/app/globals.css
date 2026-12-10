@@ -81,6 +81,13 @@ button {
   max-width: 60rem;
 }
 
+/* TD-24: wide screens use the width for the chart and the tiles, not for longer text lines. */
+@media (min-width: 1200px) {
+  .shell main {
+    max-width: 88rem;
+  }
+}
+
 .brand {
   font-weight: 600;
 }
@@ -128,9 +135,11 @@ button {
   background: color-mix(in srgb, #b26a00 10%, var(--bg));
 }
 
+/* #228 review: a tile is at least 12rem wide, so its one-line market-data badge always fits:
+   one tile per row on phones, up to three side by side on wider screens. */
 .tiles {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.5rem;
 }
 
@@ -159,7 +168,10 @@ button {
   font-size: 1.05rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  /* TD-23: break only between words, never inside "unavailable", "testnet" or "halted". */
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
 .tile .sub,
@@ -186,6 +198,23 @@ button {
   padding: 0 0.35rem;
   border-radius: 4px;
   border: 1px solid currentColor;
+  /* TD-23: a badge wraps between its words only ("LIVE MARKET / DATA"), never mid-word. */
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+}
+
+/* #228 review: in a price tile the badge sits on its own line under the symbol and never wraps,
+   so "LIVE MARKET DATA" (TD-25 wording, unchanged) stays on one line in a narrow tile. */
+.tile header {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.tile .source {
+  white-space: nowrap;
+  font-size: 0.65rem;
+  letter-spacing: 0;
 }
 
 .source-live {
@@ -210,11 +239,18 @@ button {
   gap: 0.5rem;
 }
 
+/* TD-23: two columns on phones, four from 600 px. */
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.25rem 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.75rem;
   margin: 0.25rem 0 0;
+}
+
+@media (min-width: 600px) {
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .metrics dt {
@@ -226,7 +262,9 @@ button {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
 .chart-card header {
@@ -281,5 +319,11 @@ button {
   }
   .chart {
     height: 420px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .chart {
+    height: 520px;
   }
 }
