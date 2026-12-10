@@ -616,9 +616,9 @@ class Scripted:
     def __call__(self, method: str, url: str, headers: Mapping[str, str], timeout: int) -> Response:
         self.paths.append(f"{method} {urlsplit(url).path}")
         answer = self.answers.pop(0)
-        if answer == "timeout":
+        if isinstance(answer, str):  # "timeout"
             raise TransportError("TimeoutError")
-        status, body = answer  # type: ignore[misc]
+        status, body = answer
         return Response(status, {}, body)
 
 
