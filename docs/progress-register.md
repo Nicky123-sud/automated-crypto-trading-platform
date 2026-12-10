@@ -59,6 +59,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 S4-10 (#68, PR #219): review changes R5 and R6 (Claude Code)
+- **Objective:** Claude Web's required changes R5 and R6 to #219 (batch 10, step R-219).
+- **Implementation completed:**
+  - **R5:** `submit` and `reconcile` hold one session-level advisory lock per account (`lifecycle.account_lock`, keys `(5410, 32 bits of SHA-256 of the account id)`): `submit` from before the insert until after its last commit, `reconcile` for its whole pass. A reconcile during an in-flight send waits, then applies what the send placed; it never expires a `new` row still being sent. If the session's transaction has failed, the connection is invalidated, which releases the lock. R1 is kept: reconcile still never places.
+  - **R6:** `order_ids.py` checks the Binance pattern with `if not BINANCE_PATTERN.fullmatch(value): raise ValueError(...)` instead of an `assert`.
+  - Docs: EXCHANGE_INTEGRATION. No migration change (0017 still revises 0016).
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (284 files), the no-float check and Bandit on `engine/execution` are clean. New tests: a reconcile started while a send is held open waits on the account's advisory lock (seen in `pg_locks`), the row stays `new`, then the send's result is applied (`submitted`), reconcile counts it as applied and nothing is re-sent; the lock is free after an unknown outcome; a failed transaction invalidates the session and frees the lock; the lock keys; R6's explicit refusal. Full `db/tests` on a fresh TimescaleDB: **691 passed**. `engine/execution` coverage from the unit and database tests: 98% (gate 95%), `lifecycle.py` 100%.
+- **Security findings:** none.
+- **Known limitations:** **A0 (ADR-014 import boundary) is not done:** the owner's written PD-2 approval of ADR-014 has not been given, so per batch 10 nothing else was done for it. Two submits for one account now run one after the other, and a reconcile waits for at most one send's worst case. The exchange-side in-flight gap (INFERRED) is unchanged. The testnet runs are still not authorised; #68 stays open.
+- **Outstanding dependencies:** Claude Web's re-review, then the owner's "merge 219" (critical).
+- **Next recommended task:** R-228, the tile label CSS fix.
+
 ## 2026-12-10 S4-10 (#68, PR #219): review changes R1 to R4 (Claude Code)
 - **Objective:** Claude Web's required changes to #219 (batch 9, step A1); everything else unchanged.
 - **Implementation completed:**

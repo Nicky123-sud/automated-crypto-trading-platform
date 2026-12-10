@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -53,6 +54,15 @@ def test_the_id_is_32_base32_characters_inside_binances_pattern() -> None:
     assert len(CID) == 32
     assert set(CID) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
     assert order_ids.BINANCE_PATTERN.fullmatch(CID)
+
+
+def test_r6_the_pattern_check_is_an_explicit_refusal_not_an_assert(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R6 (#219): the check holds under ``python -O``, so Bandit's B101 has nothing to flag."""
+    monkeypatch.setattr(order_ids, "BINANCE_PATTERN", re.compile("never"))
+    with pytest.raises(ValueError, match="allowed pattern"):
+        order_ids.client_order_id("ns", "src", "a1")
 
 
 def test_any_change_in_any_part_changes_the_id() -> None:

@@ -32,5 +32,6 @@ def client_order_id(namespace: str, source_id: str, attempt_scope: str) -> str:
             raise ValueError(f"{name}: 1 to 128 printable characters, no '|'")
     digest = hashlib.sha256(f"{namespace}|{source_id}|{attempt_scope}".encode()).digest()
     value = base64.b32encode(digest).decode("ascii")[:LENGTH]
-    assert BINANCE_PATTERN.fullmatch(value)  # noqa: S101 - base32 cannot produce anything else
+    if not BINANCE_PATTERN.fullmatch(value):  # base32 cannot produce anything else; holds under -O
+        raise ValueError("client order id outside Binance's allowed pattern")
     return value

@@ -13,15 +13,18 @@ no-ops, so nothing outlives the test.
 from __future__ import annotations
 
 import os
+import threading
+import uuid
 from collections.abc import Iterator
 from decimal import Decimal
 
 import pytest
 from engine.execution import lifecycle, order_ids, ratelimit, store
-from engine.execution.client import OrderRequest, OutcomeUnknownError
+from engine.execution.client import ExchangeOrder, OrderRequest, OutcomeUnknownError, Response
 from engine.execution.states import State
 from engine.tests.test_execution import FakeExchange, client
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy.exc import DBAPIError
 
 from .test_invitations import add_account, add_user
 
@@ -282,3 +285,162 @@ def test_an_order_the_exchange_reports_rejected_is_recorded_as_rejected(conn: Co
         commit=noop,
     )
     assert conn.execute(text("SELECT state FROM orders")).scalar_one() == "rejected"
+
+
+# --- R5 (#219): reconcile never expires an order whose send is still in progress -------------
+#
+# These tests commit on separate sessions, as the engine and a restarted reconciler would. Each
+# uses a fresh account, so its rows are invisible to every other test (row-level security);
+# order_transitions is append-only, so the committed rows stay in the throwaway database.
+
+
+class HeldSend(FakeExchange):
+    """The exchange takes the order, but its answer is held until ``release`` is set."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_send = threading.Event()
+        self.release = threading.Event()
+
+    def _handle(self, method: str, path: str, params: dict[str, str]) -> Response:
+        result = super()._handle(method, path, params)
+        if method == "POST":
+            self.in_send.set()
+            assert self.release.wait(30), "the test never released the send"
+        return result
+
+
+def committed_account() -> str:
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.begin() as setup:
+        user, _ = add_user(setup)
+        account = str(add_account(setup, user))
+    engine.dispose()
+    return account
+
+
+def engine_session(engine: Engine, account: str) -> Connection:
+    """A session acting as trading_app for ``account`` across commits (as the engine does)."""
+    session = engine.connect()
+    session.execute(text("SELECT set_config('app.account_id', :v, false)"), {"v": account})
+    session.execute(text('SET ROLE "trading_app"'))
+    session.commit()
+    return session
+
+
+def advisory_waiters(engine: Engine) -> int:
+    with engine.connect() as probe:
+        return int(
+            probe.execute(
+                text(
+                    "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'"
+                    " AND NOT granted AND classid = :ns"
+                ),
+                {"ns": lifecycle.LOCK_NAMESPACE},
+            ).scalar_one()
+        )
+
+
+def stored_state(engine: Engine, account: str) -> list[str]:
+    with engine_session(engine, account) as probe:
+        return [str(s) for s in probe.execute(text("SELECT state FROM orders")).scalars()]
+
+
+def test_r5_a_reconcile_during_an_in_flight_send_waits_and_then_applies_the_send() -> None:
+    assert URL is not None
+    account = committed_account()
+    engine = create_engine(URL)
+    exchange = HeldSend()
+    order = request(f"r5-{uuid.uuid4().hex[:8]}")
+    submitted: list[tuple[object, ExchangeOrder]] = []
+    reconciled: list[lifecycle.Reconciled] = []
+    sender, reconciler = engine_session(engine, account), engine_session(engine, account)
+    try:
+
+        def send() -> None:
+            submitted.append(
+                lifecycle.submit(
+                    sender, account, client(exchange), order, source="platform", source_id="r5"
+                )
+            )
+
+        def restart_reconcile() -> None:
+            reconciled.append(lifecycle.reconcile(reconciler, account, client(exchange)))
+
+        sending = threading.Thread(target=send)
+        sending.start()
+        assert exchange.in_send.wait(10), "the send never reached the exchange"
+        # The row is committed as new and its POST is in flight: now a reconcile starts.
+        assert stored_state(engine, account) == ["new"]
+        reconciling = threading.Thread(target=restart_reconcile)
+        reconciling.start()
+        reconciling.join(timeout=1)
+        assert reconciling.is_alive(), "reconcile must wait for the in-flight send"
+        assert advisory_waiters(engine) >= 1  # it waits on the account's lifecycle lock
+        assert stored_state(engine, account) == ["new"]  # left new, never expired
+        exchange.release.set()
+        sending.join(timeout=10)
+        reconciling.join(timeout=10)
+        assert not sending.is_alive() and not reconciling.is_alive()
+    finally:
+        exchange.release.set()
+        sender.close()
+        reconciler.close()
+    assert submitted[0][1].state == State.SUBMITTED
+    assert stored_state(engine, account) == ["submitted"]  # the send's result was applied
+    (result,) = reconciled
+    assert (result.applied, result.expired_unplaced, result.missing, result.unknown) == (1, 0, 0, 0)
+    assert exchange.sends() == 1 and len(exchange.orders) == 1  # R1 holds: nothing re-sent
+    engine.dispose()
+
+
+def test_r5_the_lock_is_released_after_an_unknown_outcome_so_reconcile_runs_at_once() -> None:
+    assert URL is not None
+    account = committed_account()
+    engine = create_engine(URL)
+    exchange = FakeExchange(script=["ok", "timeout_after"] + ["timeout"] * 8)
+    with engine_session(engine, account) as sender:
+        with pytest.raises(OutcomeUnknownError):
+            lifecycle.submit(
+                sender,
+                account,
+                client(exchange, max_attempts=2),
+                request(f"r5-{uuid.uuid4().hex[:8]}"),
+                source="platform",
+                source_id="r5",
+            )
+        # The session that gave up is still open, yet another session gets the lock at once.
+        with engine_session(engine, account) as other:
+            other.execute(text("SET lock_timeout = '2s'"))
+            exchange.script.clear()
+            result = lifecycle.reconcile(other, account, client(exchange))
+    assert result.applied == 1 and exchange.sends() == 1
+    assert stored_state(engine, account) == ["submitted"]
+    engine.dispose()
+
+
+def test_r5_a_failed_transaction_invalidates_the_session_so_the_lock_is_released() -> None:
+    assert URL is not None
+    account = committed_account()
+    engine = create_engine(URL)
+    session = engine_session(engine, account)
+    with (
+        pytest.raises(DBAPIError, match="division by zero"),
+        lifecycle.account_lock(session, account),
+    ):
+        session.execute(text("SELECT 1 / 0"))  # the transaction is now aborted
+    assert session.invalidated
+    session.close()
+    with engine.connect() as other:
+        key = {"ns": lifecycle.LOCK_NAMESPACE, "key": lifecycle.lock_key(account)}
+        assert other.execute(text("SELECT pg_try_advisory_lock(:ns, :key)"), key).scalar_one()
+        other.execute(text("SELECT pg_advisory_unlock(:ns, :key)"), key)
+    engine.dispose()
+
+
+def test_r5_lock_keys_are_stable_32_bit_and_differ_per_account() -> None:
+    a, b = str(uuid.uuid4()), str(uuid.uuid4())
+    assert lifecycle.lock_key(a) == lifecycle.lock_key(a)
+    assert -(2**31) <= lifecycle.lock_key(a) < 2**31
+    assert lifecycle.lock_key(a) != lifecycle.lock_key(b)
