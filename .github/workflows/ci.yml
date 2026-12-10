@@ -110,7 +110,8 @@ jobs:
       - name: gitleaks (SHA-pinned pre-commit hook) on all files
         run: uv run --locked pre-commit run gitleaks --all-files --show-diff-on-failure
       - name: Bandit
-        run: uv run --locked bandit -r libs api .github/scripts -x '*/tests/*'
+        # TD-27: every Python package, engine, risk and backtest included; tests excluded.
+        run: uv run --locked bandit -r libs api .github/scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
       - name: pip-audit (locked dependencies)
         run: |
           uv export --locked --no-emit-workspace --no-hashes --format requirements-txt > "$RUNNER_TEMP/req.txt"

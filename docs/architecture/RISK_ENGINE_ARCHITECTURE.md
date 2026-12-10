@@ -75,7 +75,7 @@ Each step can only refuse. The first refusal ends the request, and the reason is
 - ML unavailable or drifted: the entry is vetoed or the gate fails.
 - **Exits are never blocked** by any of the above.
 
-**Caller contract (TD-17; S4-09 implements it).** The caller signs every approval request with `RISK_SERVICE_KEY` (`riskengine.auth.signed_headers`) and sends the exact bytes it signed. Only HTTP 200 with `"decision": "approve"` and a valid `approval_id` counts as an approval. Everything else is a refusal: 401 (`unauthenticated`), 503, any other status, a malformed body, `request_id_reuse`, or a timeout. A retry reuses the same `request_id` with the same body and gets the first decision; a new decision needs a new `request_id`.
+**Caller contract (TD-17; S4-09 implements it).** The caller signs every approval request with `RISK_SERVICE_KEY` (`riskengine.auth.signed_headers`) and sends the exact bytes it signed. Only HTTP 200 with `"decision": "approve"` and a valid `approval_id` counts as an approval. Everything else is a refusal: 401 (`unauthenticated`), 413 (`body_too_large`, TD-18: the body is refused before it is read past 16 KiB, ahead of the signature check), 503, any other status, a malformed body, `request_id_reuse`, or a timeout. **A refusal never carries an `approval_id`** (TD-19): only an `approve` answer does, so a caller can never act on an id from a refusal. During a key rotation the service also accepts the previous key (TD-20). A retry reuses the same `request_id` with the same body and gets the first decision; a new decision needs a new `request_id`.
 
 ## 6. Independence
 - Separate process and database role (`risk_app`). It holds no trade key.
