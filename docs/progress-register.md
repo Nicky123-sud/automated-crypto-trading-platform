@@ -59,6 +59,19 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
+- **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
+- **Implementation completed:**
+  - CI: `bandit -r libs api .github/scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'`.
+  - 13 findings. **Fixed in code (4, B101):** the asserts in `report._trade`, `report.account` and `report._mark`, and in `walkforward._window`, became explicit checks that raise `ValueError`, so they hold under `python -O`.
+  - **`# nosec` with a reason (9):** B404 ×2 (subprocess for Docker and git, fixed argument lists); B603 ×3 (the same calls, no shell, absolute git path); B105 ×2 (an empty Freqtrade key placeholder; an environment-variable name); B310 ×2 (the downloader and recorder `urlopen`, which refuse anything but https just before the call).
+  - Docs: CI_CD_STRATEGY.
+- **Tests executed (local, VERIFIED):** the widened Bandit run printed "No issues identified" (exit 0, 14,103 lines; 20 nosec skips, 9 of them new). `ruff`, `mypy` (268 files) and no-float are clean. `backtest/tests` and `engine/tests`: 593 passed, 2 skipped; backtest coverage 96%.
+- **Security findings:** the 13 above, each fixed or justified; none suppressed to get green.
+- **Known limitations:** `db/` is not in the Bandit paths (migrations and test helpers); it can be added in a later ticket if wanted.
+- **Outstanding dependencies:** the owner's own "merge N" (critical: security workflow).
+- **Next recommended task:** none in batch 9; the final report follows.
+
 ## 2026-12-10 S3-08 (#54): range mean-reversion candidate (Claude Code)
 - **Objective:** a range mean-reversion strategy on `TradeSignalStrategy`, one entry and one exit at a time, active only in a detected range (FR-10; the grid replacement, ADR-006). Batch 9, Track B2.
 - **Implementation completed:** `engine/user_data/strategies/range_mean_reversion.py` (`RangeMeanReversion`, 5m):

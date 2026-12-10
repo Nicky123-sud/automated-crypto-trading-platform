@@ -61,7 +61,8 @@ def fetch(url: str, *, attempts: int = 5, timeout: float = 60, backoff: float = 
     delay = backoff
     for attempt in range(1, attempts + 1):
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310 - https only, checked above
+            # https only, checked above (B310 is about file: and custom schemes)
+            with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310  # nosec B310
                 data: bytes = response.read()
                 return data
         except urllib.error.HTTPError as exc:
