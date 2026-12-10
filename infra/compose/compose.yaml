@@ -128,6 +128,8 @@ services:
       # TD-17: callers sign every approval request with this key; the service will not start
       # without it. The engine's risk client (S4-09) gets the same variable.
       RISK_SERVICE_KEY: ${RISK_SERVICE_KEY:?set RISK_SERVICE_KEY in infra/compose/.env}
+      # TD-20: only during a rotation, the old key for a bounded overlap; empty otherwise.
+      RISK_SERVICE_KEY_PREVIOUS: ${RISK_SERVICE_KEY_PREVIOUS:-}
       RISK_LOG_LEVEL: ${RISK_LOG_LEVEL:-INFO}
     read_only: true
     tmpfs:
