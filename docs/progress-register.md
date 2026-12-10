@@ -69,8 +69,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Results:** CI: see the PR. **No G1 or G2 verdict yet** (BLOCKED, below).
 - **Security findings:** none. No dependency added. Parameter files and exports live only in temporary directories; standard output carries only the verdict and its reasons.
 - **Known limitations:** the G1/G2 evaluation on real data is **BLOCKED**. The local `candles` table holds 0 rows: it needs at least 3 years of BTC/USDT, ETH/USDT and BNB/USDT 5m public candles, including 2022. And there is no private slippage and spread calibration file on this machine (`backtest/.private/`, git-ignored, A32). No G1 evaluator exists yet beyond the S3-04 runner's non-gate verdict (G1 criteria: 3 years, PF > 1.2, profitable at 2x costs, drawdown below 10%, 100+ trades). The `docs/reports/` summary waits for the verdict. The issue stays open until then.
-- **Outstanding dependencies:** the owner's "merge N" (critical: strategy code that will feed orders, #125). #207 (S3-05) first: this PR is stacked on it. For the evaluation: public candles loaded locally and the private calibration file, which are owner inputs.
+- **Outstanding dependencies:** the owner's "merge N" (critical: strategy code that will feed orders, #125). S3-05 merged as #207 (`dd3e5dc`). For the evaluation: public candles loaded locally and the private calibration file, which are owner inputs.
 - **Next recommended task:** S4-10 (#68), code and tests only; its testnet smoke run is not authorised.
+
+## 2026-12-10 S4-05 (#63): daily loss limit, L1 pause and the start-of-day rule (Claude Code)
+- **Objective:** pause new entries for the rest of the UTC day when the loss since the start-of-day snapshot reaches 2% (FR-22, A5, A44, ADR-007 L1), and refuse every entry while the day's start of day is missing or late (owner's acceptance criterion, batch 8b). Stacked on #200 (S4-03).
+- **Implementation completed:** migration 0016 (revises 0015; one head): `daily_loss_pauses` (one row per account and UTC day, forced RLS, no direct writes, `limit_fraction` at most 0.02 by check), `daily_loss_pause_set` (session account only; critical risk event and audit row) and `daily_loss_pause_expire` (earlier days only, by the database clock; info event and audit row), and `equity_snapshots.lateness` (start-of-day rows). `riskengine.daily_loss` (Decimal; `DAILY_LOSS_LIMIT` 0.02 tested equal to the approved ceiling; `START_OF_DAY_TOLERANCE` 5 minutes, Provisional). The pipeline checks, right after the halt: unreadable day (`daily_loss_unknown`); a recorded pause (`daily_loss_limit`); a missing, late or non-positive start of day (`start_of_day_unknown`, no loss computed, no pause); known-missing equity (pauses, ticket decision 2); loss >= 2% (pauses). The service records the pause, records the end of earlier days' pauses before each decision, and has an injectable clock for tests. The acceptance criterion was added to the ticket file and to issue #63's body.
+- **Design decisions for review:** (1) L1 is a per-day table, not `halt_state`: a persistent halt is cleared only by the owner's incident procedure, and L1 must end by itself at 00:00 UTC. (2) Enforcement reads the pause for the service's UTC day; expiry is only a record, by the database clock, so `risk_app` can never end today's pause. (3) Unreadable capital refuses (`capital_unknown`) without a pause; only equity known to be missing pauses.
+- **Tests executed (local, VERIFIED, fresh throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (258 files) clean; `alembic upgrade head` / `downgrade 0015` / `upgrade head` and one head `0016`; `db/tests/test_daily_loss.py` 20 passed; full risk suite with the DB tests 166 passed, coverage 98.76% (gate 95%; `daily_loss.py` 100%), plus 2 tests added after it for the two uncovered paths (32 passed); full `db/tests`: see the PR.
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** OWNER DECISION REQUIRED: unknown equity pauses for the rest of the day, as ticket decision 2 says; a short snapshot gap would stop entries until 00:00 UTC (alternative: refuse without pausing). The 5-minute tolerance is Provisional; a reader down over midnight stops entries for the day. No balance reader yet, so every request is still refused. Intraday gaps can exceed 2% before the check. Alerts are S6-04.
+- **Outstanding dependencies:** #200 merges first (this PR is stacked on it), then the owner's "merge N" (critical).
+- **Next recommended task:** S4-10 (#68). Track B is blocked: S3-05 needs a decision on NumPy/pandas (not locked).
 
 ## 2026-12-10 S3-05 (#51): walk-forward, deflated Sharpe ratio and Monte Carlo (Claude Code)
 - **Objective:** evaluate a strategy over at least 5 rolling in-sample and out-of-sample windows, with parameter stability, the deflated Sharpe ratio, a Monte Carlo drawdown and the G2 verdict (FR-17, G2).
@@ -81,7 +92,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Security findings:** none. No dependency added. Results and tuned parameters go to the private store only (A32). The redacted summary carries no parameter, balance or metric, and a test checks that.
 - **Known limitations:** no command-line runner and no Freqtrade source yet; S3-06 brings the first real strategy through it. A deflated Sharpe threshold is not part of G2: OWNER DECISION REQUIRED if one is wanted. A real run has not been made, so no gate is assessed.
 - **Outstanding dependencies:** the owner's "merge N" (A47; not critical under A34: research code that places no order).
+- **Owner decision (10 Dec 2026, merge approval for #207):** the deflated Sharpe ratio stays a reported metric with no pass/fail threshold until validated on real data; the G2 row in docs/project/ACCEPTANCE_CRITERIA.md now says "95th-percentile Monte Carlo drawdown", matching the code.
 - **Next recommended task:** S3-06 (#52), stacked on this PR while it is unmerged.
+
+## 2026-12-10 TD-22 (#201): idempotent issue publishing (Claude Code)
+- **Objective:** publish S and TD specs without duplicates (owner's option A, batch 8b step 2). In batch 8 the old script read only `S*.md` and matched exact titles, so it offered a duplicate of #66 (S4-08) and could not publish TD-18 to TD-21.
+- **Implementation completed:** spec `docs/roadmap/issues/phase-02/TD-22-idempotent-issue-publishing.md` and issue #201 (created by hand, after checking that no such issue existed; #108 was the closed one-off publication task). New `.github/scripts/publish_issues.py` (standard library only): reads `S*.md` and `TD-*.md`, with the first `# [ID]` heading as the title (TD-03, TD-04 and TD-05 have a status note above it); treats a spec as published when any issue, open or closed, has a title starting with the same `[ID]` (whole-ID match, so `[S4-07a]` does not publish S4-07); pages through `gh api repos/{owner}/{repo}/issues?state=all&per_page=100&page=N` until an empty page, skipping pull requests; dry run by default, `--apply` to create, `--not-authorised` to add that label (no longer automatic, A37); reports title mismatches without editing anything; stops before any creation on a malformed spec, a duplicate ID or a bad GitHub answer. `publish_phase_issues.sh` is now a thin wrapper with the same command line.
+- **Tests executed (local, VERIFIED):** `engine/tests/test_publish_issues.py` 20 passed (fake `gh`: existing skipped, missing created, changed title with the same ID skipped and reported, closed issue counts, two runs create nothing the second time, dry run by default, the label only with the flag, paging until an empty page and pull requests ignored, whole-ID match, malformed specs and bad answers create nothing, every committed spec folder parses); `ruff`, `ruff format`, `mypy` (230 files) clean; Bandit on CI's paths clean. Real read-only dry run for Phase 4: skips S4-01 to S4-15 and TD-17 (#191), reports `title differs: S4-08 ... issue #66 '[S4-08] L3 kill switch exit ladder (ADR-007, O4)'`, and would create exactly TD-18, TD-19, TD-20 and TD-21.
+- **Security findings:** Bandit B404, B603 and B607 (Low) on the `gh` call, handled as in `governance_check.py`: a `nosec` naming the three checks, with the reason in a comment (a fixed program, an argument list, no shell, only repository spec data).
+- **Known limitations:** #66's title differs from its refined spec; left unchanged (the owner decides whether to rename it).
+- **Outstanding dependencies:** the owner's "merge N" (A47). After the merge: Phase 4 dry run, then `--apply` for TD-18 to TD-21, with the numbers recorded in a docs PR.
+- **Next recommended task:** S4-05 (#63), stacked on #200.
 
 ## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
 - **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
@@ -1071,7 +1092,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** owner "merge 158" after #153.
 - **Next recommended task:** S3-02 (#154) review fixes.
 
-
 ## 2026-12-07 TD-04 (#134): guard the exit path
 - **Objective:** Make sure no strategy can block, delay or re-price an exit, including the fail-closed `stop_missing` exit and the stop-loss (review of PR #133).
 - **Implementation completed:** `confirm_trade_exit` and `custom_exit_price` join `FORBIDDEN_OVERRIDES` (the base keeps Freqtrade's defaults: accept every exit, use the proposed rate). New `FORBIDDEN_ATTRIBUTES` (`order_types`, `order_time_in_force`, `unfilledtimeout`): any definition in a subclass or a mixin before the base is refused at class creation, whatever the value. The pre-start config guard refuses a config that sets any of the three keys (Freqtrade lets the config override them). ADR-009 bypass-table row added.
@@ -1173,6 +1193,38 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** NOT VERIFIED locally against TimescaleDB and Redis (CI). No browser check of the shell (Playwright arrives with S2-11).
 - **Outstanding dependencies:** the owner's "merge N" (critical: auth code path).
 - **Next recommended task:** TD-03 (#127).
+
+## 2026-12-08 S2-10 (#44): Overview screens, phone-first
+- **Objective:** The owner's Overview: halt state, live price tiles with a stale indicator, portfolio value with a source badge, key metrics and a candlestick chart, for the active account only, from real API answers only (A40).
+- **Implementation completed:** `web/src/features/overview/` (`view.ts` pure view logic, `prices.ts` snapshot and WebSocket messages, `chartData.ts` candles to plot points, `Overview.tsx` presentational, `OverviewClient.tsx` loading, `CandleChart.tsx`), shown inside the shell once `GET /api/v1/auth/session` answers and remounted per account. Client reads for prices, candles, portfolio, halt and metrics. `formatDecimal` accepts exponent notation (`1E-8` shows `0.00000001`; refinement decision 2) with string operations only. Chart: `lightweight-charts` 5.3.0 exactly (with `fancy-canvas` 2.1.0); zoom, pan, crosshair; `extend` hook for volume, indicators and trade markers; attribution logo on; upstream NOTICE in `web/NOTICE` and under the chart. `chartData.ts` is the one ESLint no-float exception (plotting only; decision 1). No order, trade or control action; no `dangerouslySetInnerHTML`; nothing in browser storage.
+- **CSP (OWNER DECISION REQUIRED):** the library injects one fixed `<style>` (no nonce) for its attribution logo. `style-src` now also allows that stylesheet's SHA-256 (`CHART_STYLE_HASH`); no `unsafe-inline`, `unsafe-eval` or `unsafe-hashes`. Decision 3 says "CSP unchanged"; a hash is narrower than either forbidden source but is still a CSP change, so it is named for the owner. `web/src/chart-csp.test.ts` recomputes the hash from every installed bundle and pins the version. Alternative if refused: switch the logo off and keep the link in the NOTICE line (the licence accepts a link on the page).
+- **Files changed:** `web/package.json`, `pnpm-lock.yaml`, `web/eslint.config.mjs`, `web/NOTICE`, `web/src/{proxy.ts,chart-csp.test.ts}`, `web/src/api/client.ts`, `web/src/lib/{money.ts,money.test.ts}`, `web/src/app/globals.css`, `web/src/features/shell/{Shell.tsx,ShellClient.tsx}`, `web/src/features/overview/*`; `docs/architecture/SYSTEM_ARCHITECTURE.md`, `docs/tooling-inventory.md`, this register.
+- **Tests executed (local, VERIFIED):** web `lint` clean; `typecheck` clean; `vitest` 150 passed (12 files; overview: 37 new across `view.test.ts`, `data.test.ts`, `Overview.test.tsx`, plus 11 exponent cases and 3 CSP tests); `next build` OK. Security: `pnpm audit` no known vulnerabilities (lightweight-charts 5.3.0, fancy-canvas 2.1.0, 8 Dec 2026); gitleaks on the branch commits; governance check 0 problems. No Python change (bandit, pip-audit not affected). Semgrep: CI only.
+- **Results:** CI: see the PR.
+- **Security findings:** none. The CSP hash above is for the owner's decision.
+- **Known limitations:** (1) NOT VERIFIED: screenshots at 375 x 812 and 1440 x 900 and the "visible without scrolling" criterion at phone width. Docker is not running here and a signed-in page needs the owner's TOTP; evidence owed from the owner's machine (or S2-11's Playwright). (2) The owner's own-phone check (definition of done). (3) A local vitest run once hit EBUSY on a OneDrive-locked ESLint plugin file under parallel load; the rerun passed 150/150.
+- **Outstanding dependencies:** TD-10 (PR #168) merged first (this branch is stacked on it); the owner's decision on the CSP hash; the owner's "merge N" (critical: new dependency).
+- **Next recommended task:** S2-13a (#110).
+
+## 2026-12-08 S2-10 (#44) evidence: screenshots and browser CSP check (owner approved the CSP hash)
+- **Objective:** The screenshots owed by PR #170 and a browser check of the CSP. The owner approved the single SHA-256 for the chart's attribution style on 8 Dec 2026; no `unsafe-inline`, `unsafe-eval` or `unsafe-hashes`.
+- **Done:** `main` merged into the branch (TD-10 is on `main`, so the stack is gone; the PR diff is now S2-10 only).
+  - Throwaway local stack: a separate compose project `s210shot`, a scratchpad env file with fresh random `TOTP_KEK`, `AUTH_HMAC_KEY` and database passwords (never committed), and ports 55433, 18000 and 13000. Migrated; `api_login` provisioned; a throwaway test user bootstrapped.
+  - Real public BTC/USDT 1d candles (Jan to Oct 2026, 304 rows, checksum-verified) loaded with the existing downloader (`engine.downloader`). No sample data.
+  - Headless Edge signed in with password and TOTP and captured the Overview at 375 x 812 (plus full page) and 1440 x 900.
+  - Afterwards the stack was removed with its volume (`down -v`, which deletes the user), and the env file, credentials file and browser profiles were deleted.
+- **Results (VERIFIED from the capture report):**
+  - Every card shows its source label. With no prices, portfolio or metrics, no number appears (UNAVAILABLE with the reason); the chart is badged LIVE with real candles.
+  - At 375 x 812, halt state, prices, portfolio value and key metrics (incl. drawdown) sit above the fold, the lowest ending at y = 662.
+  - CSP header: `style-src 'self' 'nonce-...' 'sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY='`, no `unsafe-*`.
+  - The chart rendered with its attribution logo. **CSP violations: 0** (a `securitypolicyviolation` listener plus the browser log).
+  - `web/src/chart-csp.test.ts`: 3 passed. Web suite: 150 passed (a first run had 1 failure, gone on the rerun, consistent with the known OneDrive file-lock flake).
+- **Observed, not fixed (the owner asked for nothing else on #170):**
+  1. The browser console shows `WebSocket connection to 'ws://localhost:13000/api/v1/ws/prices' failed ... 404`: the Next.js rewrite does not proxy WebSocket upgrades, so the tiles use the 5-second polling fallback.
+  2. At 375 px the metric values wrap mid-word ("unavailabl / e").
+  3. A favicon 404.
+- **Outstanding dependencies:** the owner's review and "merge N"; the screenshot files are attached to the PR by the owner (no API upload for comment images); the owner's own-phone check.
+
 ## 2026-12-08 TD-03 (#127) rework: no unauthenticated account lockout (owner decision, 09:37 UTC)
 - **Objective:** Nobody who merely knows an email can lock that person out. **This changes S2-03's merged lockout rule** as well as TD-03's per-email limit.
 - **Implementation completed:** Removed the hard per-email limit (`ratelimit.py`) and the email-wide lockout (`auth/lockout.py` deleted). New `auth/throttle.py`, computed from `login_attempts`:

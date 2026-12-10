@@ -30,10 +30,30 @@ describe("formatDecimal", () => {
     expect(formatDecimal(input, { places })).toBe(expected);
   });
 
-  it.each([null, undefined, "", "abc", "1e5", "0x10", "1.2.3", "NaN", "Infinity", "+1", ".5"])(
+  it.each([null, undefined, "", "abc", "0x10", "1.2.3", "NaN", "Infinity", "+1", ".5", "1e", "1e+", "1e1000", "1e-61"])(
     "returns null (shown as unavailable) for %s",
     (input) => {
       expect(formatDecimal(input)).toBeNull();
     },
   );
+});
+
+// S2-10: exponent notation from Python's str(Decimal) ------------------------------------------
+
+describe("formatDecimal with an exponent (S2-10)", () => {
+  it.each([
+    ["1E-8", undefined, "0.00000001"], // shown, never "unavailable"
+    ["0E-18", undefined, "0.000000000000000000"],
+    ["0E-18", 2, "0.00"],
+    ["1.5E+3", undefined, "1,500"],
+    ["1.5e3", undefined, "1,500"],
+    ["12.345E1", undefined, "123.45"],
+    ["-2.5E-2", undefined, "-0.025"],
+    ["-0E-8", undefined, "0.00000000"],
+    ["6.5E+4", 2, "65,000.00"],
+    ["1E+60", undefined, "1" + ",000".repeat(20)],
+    ["1E-60", undefined, "0." + "0".repeat(59) + "1"],
+  ])("formats %s (places %s) as %s", (input, places, expected) => {
+    expect(formatDecimal(input, places === undefined ? {} : { places })).toBe(expected);
+  });
 });

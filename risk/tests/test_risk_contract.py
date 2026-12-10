@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -16,6 +17,7 @@ from riskengine import pipeline
 from riskengine.app import LATENCY_BUCKETS_MS, Latency, create_app
 from riskengine.capital import CapitalState
 from riskengine.contracts import ApprovalRequest, ApprovalResponse
+from riskengine.daily_loss import Daily, StartOfDay
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
 
@@ -84,7 +86,10 @@ NOT_HALTED = Halt(False, None, False, None)
 
 def decide(halt: Halt | None, **overrides: Any) -> pipeline.Decision:
     capital = Capital(CapitalState(Decimal(1000), Decimal(900), Decimal(1000)), Decimal(5000))
-    return pipeline.decide_safely(ApprovalRequest.model_validate(body(**overrides)), halt, capital)
+    taken = datetime(2026, 12, 9, 0, 1, tzinfo=UTC)
+    daily = Daily(taken.date(), StartOfDay(Decimal(5000), taken), paused=False)  # S4-05 passes
+    request = ApprovalRequest.model_validate(body(**overrides))
+    return pipeline.decide_safely(request, halt, daily, capital)
 
 
 def test_the_pipeline_refuses_everything() -> None:
