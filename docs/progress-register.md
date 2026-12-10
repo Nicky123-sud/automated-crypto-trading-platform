@@ -67,6 +67,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document; A47).
 - **Next recommended task:** S4-10 (#68), code and tests only.
 
+## 2026-12-10 Docs: frontend follow-ups TD-23 to TD-26 from the #170 screenshot review (Claude Web)
+- **Objective:** record the owner's four frontend follow-ups (10 Dec 2026, 15:04 UTC) as separate tickets, outside PR #170.
+- **Implementation completed:** specs TD-23 (mobile key metrics, #208), TD-24 (desktop width, #209), TD-25 ("LIVE" chart label to "LIVE MARKET DATA", #210), TD-26 (unavailable-data and HALTED visibility guard, #211) in `docs/roadmap/issues/phase-02/`; issue bodies equal the spec files.
+- **Tests executed:** `governance_check.py` 0 problems; `publish_issues.py 2` dry run skips all four (VERIFIED).
+- **Security findings:** none. No halt, permission or CSP change is in scope of any of the four.
+- **Known limitations:** none are READY; Claude Web marks READY.
+- **Outstanding dependencies:** #170 is merged (6a69693, 10 Dec 2026); this docs PR waits for the owner's "merge N".
+- **Next recommended task:** TD-26 first (guard), then TD-25, TD-23, TD-24.
+
 ## 2026-12-10 S4-05 (#63): daily loss limit, L1 pause and the start-of-day rule (Claude Code)
 - **Objective:** pause new entries for the rest of the UTC day when the loss since the start-of-day snapshot reaches 2% (FR-22, A5, A44, ADR-007 L1), and refuse every entry while the day's start of day is missing or late (owner's acceptance criterion, batch 8b). Stacked on #200 (S4-03).
 - **Implementation completed:** migration 0016 (revises 0015; one head): `daily_loss_pauses` (one row per account and UTC day, forced RLS, no direct writes, `limit_fraction` at most 0.02 by check), `daily_loss_pause_set` (session account only; critical risk event and audit row) and `daily_loss_pause_expire` (earlier days only, by the database clock; info event and audit row), and `equity_snapshots.lateness` (start-of-day rows). `riskengine.daily_loss` (Decimal; `DAILY_LOSS_LIMIT` 0.02 tested equal to the approved ceiling; `START_OF_DAY_TOLERANCE` 5 minutes, Provisional). The pipeline checks, right after the halt: unreadable day (`daily_loss_unknown`); a recorded pause (`daily_loss_limit`); a missing, late or non-positive start of day (`start_of_day_unknown`, no loss computed, no pause); known-missing equity (pauses, ticket decision 2); loss >= 2% (pauses). The service records the pause, records the end of earlier days' pauses before each decision, and has an injectable clock for tests. The acceptance criterion was added to the ticket file and to issue #63's body.
