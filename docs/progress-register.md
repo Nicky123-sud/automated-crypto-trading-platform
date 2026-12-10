@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 Docs: frontend follow-ups TD-23 to TD-26 from the #170 screenshot review (Claude Web)
+- **Objective:** record the owner's four frontend follow-ups (10 Dec 2026, 15:04 UTC) as separate tickets, outside PR #170.
+- **Implementation completed:** specs TD-23 (mobile key metrics, #208), TD-24 (desktop width, #209), TD-25 ("LIVE" chart label to "LIVE MARKET DATA", #210), TD-26 (unavailable-data and HALTED visibility guard, #211) in `docs/roadmap/issues/phase-02/`; issue bodies equal the spec files.
+- **Tests executed:** `governance_check.py` 0 problems; `publish_issues.py 2` dry run skips all four (VERIFIED).
+- **Security findings:** none. No halt, permission or CSP change is in scope of any of the four.
+- **Known limitations:** none are READY; Claude Web marks READY.
+- **Outstanding dependencies:** #170 merged; the owner's "merge N" for this docs PR.
+- **Next recommended task:** TD-26 first (guard), then TD-25, TD-23, TD-24.
+
 ## 2026-12-10 S3-05 (#51): walk-forward, deflated Sharpe ratio and Monte Carlo (Claude Code)
 - **Objective:** evaluate a strategy over at least 5 rolling in-sample and out-of-sample windows, with parameter stability, the deflated Sharpe ratio, a Monte Carlo drawdown and the G2 verdict (FR-17, G2).
 - **Implementation completed:** `backtest.walkforward` (windows, grid of at most 3 parameters, every variant counted, in-sample selection at 1x, out-of-sample at 1x and 2x through `fills.simulate`, look-ahead check, stability, a private report and a redacted summary); `backtest.dsr` (Bailey and López de Prado, Decimal normal CDF and inverse); `backtest.montecarlo` (10,000 bootstrap resamples, seeded, 95th percentile by nearest rank); `backtest.verdict` (G2 criteria unchanged, at both cost levels). Docs: TESTING_STRATEGY section 4.
