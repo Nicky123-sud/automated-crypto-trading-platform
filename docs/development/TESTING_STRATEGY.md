@@ -62,6 +62,8 @@ Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_d
 
 Tests: `test_dsr.py` checks the paper's example (SR₀ 0.1132 a day, DSR 0.9004) and the normal CDF and its inverse. `test_montecarlo.py` covers fixed-seed determinism and the nearest-rank percentile. `test_walkforward.py` covers windows, sources never handed later candles, the future-peeking dummy (it looks perfect until it is caught and voided) and an end-to-end pass. `test_verdict.py` covers each criterion at its boundaries: 3 of 5 and 3 of 6 windows, a drawdown of 9.99% and of exactly 10%.
 
+**A Freqtrade strategy through the walk-forward (S3-06).** `python -m backtest.walkforward_run` runs one Freqtrade backtest per window and variant in the pinned image, with `--network none` and the guard first (`backtest.freqtrade_source`). Each variant reaches Freqtrade as its parameter file, written next to the strategy in a temporary work directory that is deleted after the call. The command writes the full report to the research store with a `walk_forward` catalog row, and prints only the redacted summary. A strategy's own tests run inside the pinned image (`engine/strategy/container_tests/`), because pandas and Freqtrade exist only there. For `TrendEmaRsi` they cover: entries only on closed candles after the cross; a stop on every signal and nowhere else; adding later candles never changes an earlier signal; at most 3 tuned parameters; and a parameter file that sets them.
+
 ## 5. Rules
 - Never skip, delete or weaken a failing test to get green. Fix the code, or record the failure and keep the issue open.
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.
