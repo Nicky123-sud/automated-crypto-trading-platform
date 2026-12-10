@@ -63,6 +63,12 @@ AdminAction = Literal[
     "account.exchange_key.refused",
     "account.exchange_key.deleted",
     "account.exchange_key.limited",
+    # S3-09a: strategy configurations (details carry ids, hashes and results only)
+    "account.strategy_config.proposed",
+    "account.strategy_config.approved",
+    "account.strategy_config.cancelled",
+    "account.strategy_config.superseded",
+    "account.strategy_config.refused",
     "admin.halt.clear_refused",  # S4-07a: a clear without a valid incident report
 ]
 Detail = str | int | bool | None

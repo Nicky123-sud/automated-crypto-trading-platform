@@ -43,6 +43,11 @@ EXPECTED_ROUTES = {
     "GET /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
     "PUT /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
     "DELETE /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
+    # S3-09a: strategy configurations
+    "GET /api/v1/strategies": Declaration.ACCOUNT_VIEWER,
+    "POST /api/v1/strategies/{strategy}/configs": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/configs/{config_id}/approve": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/configs/{config_id}/cancel": Declaration.ACCOUNT_OWNER,
     # S4-07a: the persistent halt
     "POST /api/v1/halt/stop": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/halt/platform/stop": Declaration.PLATFORM_OWNER,
