@@ -155,7 +155,7 @@ def test_health_and_not_ready_without_a_database(client: TestClient) -> None:
     assert client.get("/ready").status_code == 503
 
 
-@pytest.mark.parametrize("raw", [b"not json", b"[1, 2]", b"", b"x" * 20_000])
+@pytest.mark.parametrize("raw", [b"not json", b"[1, 2]", b""])  # oversized: TD-18 tests
 def test_a_malformed_body_is_refused(client: TestClient, raw: bytes) -> None:
     response = client.post(
         "/v1/approvals", content=raw, headers={"content-type": "application/json"}

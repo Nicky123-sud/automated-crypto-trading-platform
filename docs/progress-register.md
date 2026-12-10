@@ -73,6 +73,52 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's individual "merge N" (critical: strategy code that feeds orders).
 - **Next recommended task:** C1, TD-23 to TD-26.
 
+## 2026-12-10 TD-18 (#214), TD-19 (#215), TD-20 (#216): risk-service hardening (Claude Code)
+- **Objective:** batch 9 step A2, one grouped PR. Refuse an oversized body before reading it; no refusal carries an approval id; a tested rotation for `RISK_SERVICE_KEY`.
+- **Implementation completed:**
+  - **TD-18:** `_bounded_body` refuses a `Content-Length` over `MAX_BODY_BYTES` (or one that is unreadable) without reading. Otherwise it reads the stream in chunks and abandons it once past the limit. The answer is 413 (`invalid_request`, `body_too_large`), before the signature check; it is counted and logged without the body or the signature.
+  - **TD-19:** the response carries `approval_id` only for `approve`; every refusal answers null (`request_id_reuse` included). The log line keeps the row id.
+  - **TD-20:** `RISK_SERVICE_KEY_PREVIOUS` is accepted only as a bounded overlap (`auth.authenticate`, counted as `approval_previous_key`). A previous key that is too short or equals the current one stops the service. The window, replay and reuse rules apply to both keys. The procedure is in SECRETS_MANAGEMENT section 6.1 and RUNBOOK 6.0, with the compose variable and `.env.example`.
+  - The caller contract (RISK_ENGINE_ARCHITECTURE section 5) states that a refusal never carries an `approval_id`. No migration.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (269 files) and the no-float check are clean.
+  - `risk/tests` with a throwaway TimescaleDB: 183 passed; `riskengine` coverage **99.31%** (gate 80%), `app.py` 99%, `auth.py` 100%.
+  - New `test_risk_hardening.py`, 16 tests: exactly the limit is decided; one byte over is 413; a correct `Content-Length` over the limit is refused with 0 bytes consumed; a false `Content-Length` and a chunked 1 MiB body stop at the limit plus one 4 KiB chunk; the limit applies before the signature; every refusal path without a database has a null `approval_id`; current, previous and unknown keys; freshness for the previous key; start-up refusals with no key in the message.
+  - The database refusal tests were updated for TD-19.
+  - **End to end in the local stack** (`risk/e2e/key_rotation.py`, two throwaway keys, never printed): step 1 A `[200 x5]`; step 2 (B current, A previous) A callers `[200 x5]`, B callers `[200 x5]`, 5 `previous_key` lines; step 3 (B only) B `[200 x5]`, A `[401 x5]`. **Refused signed requests during the rotation: 0. PASS.**
+- **Security findings:** none open.
+- **Known limitations:** TD-18: the service never keeps more than `MAX_BODY_BYTES`, but it receives at most one more transport chunk (h11 reads up to 64 KiB at a time) before dropping it. The criterion's "read" is met at the application level; the uvicorn or proxy-level cap (TD-18 requirement 4, optional) is not added. Hence "Refs #214" until the owner or Claude Web decides.
+- **Outstanding dependencies:** the owner's individual "merge N" (critical: risk service and authentication).
+- **Next recommended task:** B1, S3-12.
+
+## 2026-12-10 S3-12 (#223): G1 evaluator (Claude Code)
+- **Objective:** a recorded G1 verdict from an S3-04 backtest report, the criteria of ACCEPTANCE_CRITERIA section 3 unchanged (batch 9, Track B1).
+- **Implementation completed:** `backtest/src/backtest/g1.py`, with one reason per criterion:
+  - data coverage from the period and the reference pair's daily closes (3 years, the whole of 2022, a sideways period, no missing day);
+  - at `x1`: a profit factor above 1.2, a drawdown below 10%, and at least 100 trades;
+  - at `x2`: a net PnL above 0;
+  - the full metric set at both levels;
+  - plus `summary()` (redacted) and a `daily_closes()` helper.
+- **Design decisions for review:** (1) Each criterion is checked at the cost level G1 names (profit factor, drawdown and trades at ADR-005 costs; profitability at doubled costs). The spec's sentence "every criterion at both cost levels" would tighten G1, so the criteria are kept unchanged. (2) **Sideways period: OWNER DECISION REQUIRED.** The proposal: at least 60 consecutive days in which the daily closes stay within a 20% band (max over min, minus one). (3) "The whole of 2022" means the period starts on or before 1 Jan 2022 and ends on or after 1 Jan 2023. (4) A profit factor that cannot be computed (no losing trade) fails, never passes by default.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (270 files) and the no-float check are clean. `test_g1.py`: 26 passed, `g1.py` 100%. `backtest/tests` with the gate: 299 passed, 2 skipped (database tests, which run in CI), 96.89% (gate 95%).
+- **Security findings:** none. The reasons carry no value (tested).
+- **Known limitations:** no real verdict yet; it needs the backfilled candles, the owner's calibration file and the sideways decision. The runner does not call `g1` yet; wiring it into `backtest.run` is a small follow-up, once the definition is decided.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, research tooling).
+- **Next recommended task:** B2, S3-08.
+
+## 2026-12-10 Docs: backlog sync before batch 9 (#220) (Claude Code)
+- **Objective:** batch 9 step 0. Bring BACKLOG.md up to date with the merges since batch 8, file the S3-12 and TD-27 specs, publish the unpublished specs, and set the batch 9 Now table (A59: three tracks).
+- **Implementation completed:**
+  - DONE with commits: S4-03 (#200 `14058f8`), S4-05 (#203 `c9a1e39`), S3-05 (#207 `dd3e5dc`), S3-09a (#197 `ac77dd7`; S3-09b open, so #55 stays open), S2-10 (#170 `6a69693`), TD-22 (#202 `8b16a88`).
+  - TD-23 to TD-26 rows (specs merged with #212 `bc0f145`), READY in batch 9. TD-18 to TD-21 have issues #214 to #217.
+  - S3-11 BLOCKED by S2-11 (#181); S4-07b BLOCKED until #219 merges.
+  - New specs, with every standard field: `phase-03/S3-12-g1-evaluator.md` and `phase-02/TD-27-bandit-full-coverage.md`.
+  - Published: S2-05b #221, TD-27 #222, S3-12 #223.
+  - Issue #43: `status:ready` removed; it keeps `status:blocked` and stays open for the owner's local login check.
+- **Tests executed (VERIFIED):** the dry runs for Phases 2 and 3 listed exactly S2-05b, TD-27 and S3-12 (S2-16 is not on main: #206 is unmerged). After `--apply`, both dry runs printed "0 to create; nothing created". Governance check: 0 problem(s).
+- **Known limitations:** the Phase 2 dry run reports six older issues whose titles differ from their specs (TD-03 #127, TD-06 #139, TD-07 #140, TD-14 #183, TD-15 #184, TD-16 #188); none was changed. This PR closes no issue (#41, #43 and #127 wait for the owner's checks; #52 and #68 for evidence).
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
+- **Next recommended task:** A1, the #219 changes R1 to R4.
+
 ## 2026-12-10 AfrikaFX assessment and master specification (Claude Web, docs only)
 - **Objective:** the owner's AfrikaFX master directive (10 Dec 2026): an evidence-based assessment of the repository and deliverables 1 to 10.
 - **Implementation completed:** `docs/product/afrikafx/` (assessment, PRD, functional architecture, technical assessment, capability matrix, accounting and profit-allocation spec, risk and failure register, testing strategy, roadmap, Claude Code batch 12 prompt, investor description); ADR-014 (Provisional, one order-submission authority) with its P17 rows in the decision register and the ADR index; a docs index line.
