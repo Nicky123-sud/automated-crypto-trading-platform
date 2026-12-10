@@ -1541,6 +1541,37 @@
         "title": "PutKeyIn",
         "type": "object"
       },
+      "RatchetOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraction"
+          }
+        },
+        "required": [
+          "account_id",
+          "enabled",
+          "fraction"
+        ],
+        "title": "RatchetOut",
+        "type": "object"
+      },
       "ReadyBody": {
         "properties": {
           "checks": {
@@ -1712,6 +1743,39 @@
           "context"
         ],
         "title": "SignedInOut",
+        "type": "object"
+      },
+      "StartingOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "floor": {
+            "title": "Floor",
+            "type": "string"
+          },
+          "label": {
+            "enum": [
+              "testnet",
+              "simulated"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "starting_capital": {
+            "title": "Starting Capital",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "starting_capital",
+          "floor",
+          "label"
+        ],
+        "title": "StartingOut",
         "type": "object"
       },
       "StepUpBody": {
@@ -2585,6 +2649,88 @@
         "summary": "Candles",
         "tags": [
           "market"
+        ]
+      }
+    },
+    "/api/v1/capital/ratchet": {
+      "post": {
+        "operationId": "set_ratchet_api_v1_capital_ratchet_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatchetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Ratchet",
+        "tags": [
+          "capital"
+        ]
+      }
+    },
+    "/api/v1/capital/starting": {
+      "post": {
+        "operationId": "set_starting_api_v1_capital_starting_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Starting",
+        "tags": [
+          "capital"
         ]
       }
     },

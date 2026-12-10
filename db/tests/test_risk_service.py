@@ -74,6 +74,11 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("risk_events", "INSERT"),
         ("risk_events", "SELECT"),
         ("halt_state", "SELECT"),
+        # 0015 (S4-03): periodic and start-of-day snapshots; the floor is read, changed only
+        # through capital_observe.
+        ("equity_snapshots", "INSERT"),
+        ("equity_snapshots", "SELECT"),
+        ("capital_floor_state", "SELECT"),
     }
     columns = {
         column

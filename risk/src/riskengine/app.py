@@ -1,8 +1,8 @@
 """The risk service (S4-02, ADR-003): one endpoint, fail closed everywhere.
 
 - ``POST /v1/approvals``: validates the request against contract v1, reads the persistent halt
-  (S4-07a; unreadable means refuse), runs the pipeline (which refuses
-  everything until S4-03), records the decision in ``risk_approvals`` and answers it.
+  (S4-07a; unreadable means refuse) and the capital state (S4-03), runs the pipeline (which
+  refuses everything until S4-04), records the decision in ``risk_approvals`` and answers it.
   An invalid body is a refusal with its reasons (recorded when the request names a valid account
   and request id; otherwise it cannot belong to an account and is only logged). A pipeline error
   is a refusal. If the decision cannot be recorded, the answer is 503 with a refusal body.
@@ -27,6 +27,7 @@ import time
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
 
@@ -38,9 +39,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from riskengine import auth
+from riskengine.capital import read_capital
 from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse
+from riskengine.equity import utc
 from riskengine.halt import Halt, read_halt
-from riskengine.pipeline import Decision, decide_safely
+from riskengine.pipeline import Capital, Decision, decide_safely
+from riskengine.snapshots import latest_equity
 from riskengine.store import record
 
 __all__ = ["LATENCY_BUCKETS_MS", "create_app", "create_app_from_env"]
@@ -175,6 +179,20 @@ async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
         return None
 
 
+async def _capital_of(engine: AsyncEngine | None, account_id: UUID) -> Capital | None:
+    """C0, the floor and the current equity (S4-03); ``None`` (refuse) if they cannot be read."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            state = await read_capital(conn, account_id)
+            equity = await latest_equity(conn, account_id, utc(datetime.now(UTC)))
+    except Exception as exc:
+        log.error("capital_unreadable", error_type=type(exc).__name__)
+        return None
+    return Capital(state, equity)
+
+
 async def _approve(
     body: bytes, engine: AsyncEngine | None, latency: Latency, started: int
 ) -> JSONResponse:
@@ -196,7 +214,8 @@ async def _approve(
         fields = _safe_fields(raw)
     else:
         halt = await _halt_of(engine, valid.account_id)
-        decision = decide_safely(valid, halt)
+        capital = await _capital_of(engine, valid.account_id)
+        decision = decide_safely(valid, halt, capital)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
 
     if account_id is None or request_id is None:

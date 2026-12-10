@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -13,8 +14,10 @@ from pydantic import ValidationError
 from risk_signing import TEST_KEY, signing_client
 from riskengine import pipeline
 from riskengine.app import LATENCY_BUCKETS_MS, Latency, create_app
+from riskengine.capital import CapitalState
 from riskengine.contracts import ApprovalRequest, ApprovalResponse
 from riskengine.halt import Halt
+from riskengine.pipeline import Capital
 
 
 def body(**overrides: Any) -> dict[str, Any]:
@@ -80,7 +83,8 @@ NOT_HALTED = Halt(False, None, False, None)
 
 
 def decide(halt: Halt | None, **overrides: Any) -> pipeline.Decision:
-    return pipeline.decide_safely(ApprovalRequest.model_validate(body(**overrides)), halt)
+    capital = Capital(CapitalState(Decimal(1000), Decimal(900), Decimal(1000)), Decimal(5000))
+    return pipeline.decide_safely(ApprovalRequest.model_validate(body(**overrides)), halt, capital)
 
 
 def test_the_pipeline_refuses_everything() -> None:

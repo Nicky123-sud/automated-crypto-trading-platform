@@ -70,6 +70,7 @@ AdminAction = Literal[
     "account.strategy_config.superseded",
     "account.strategy_config.refused",
     "admin.halt.clear_refused",  # S4-07a: a clear without a valid incident report
+    "admin.capital.refused",  # S4-03: starting capital already set, or a bad ratchet value
 ]
 Detail = str | int | bool | None
 
