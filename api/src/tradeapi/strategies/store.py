@@ -55,10 +55,26 @@ class ConfigRow:
         return ConfigContent(self.pairs, self.allocation, self.params)
 
 
-_SELECT: Final = (
+# Each statement is one complete constant literal (no string building), so no value can reach
+# the SQL text; every value is a bound parameter.
+_SELECT_ALL: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
     " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at"
     " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
+    " ORDER BY c.strategy, c.version"
+)
+_SELECT_EFFECTIVE: Final = (
+    "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at"
+    " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
+    " WHERE c.strategy = :s AND a.cancelled_at IS NULL"
+    " AND a.effective_at <= now() ORDER BY a.effective_at DESC, c.version DESC LIMIT 1"
+)
+_SELECT_BY_ID: Final = (
+    "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at"
+    " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
+    " WHERE c.id = :c"
 )
 
 
@@ -81,17 +97,14 @@ def _row(r: Any) -> ConfigRow:
 
 
 async def list_configs(conn: AsyncConnection) -> list[ConfigRow]:
-    rows = await conn.execute(text(_SELECT + " ORDER BY c.strategy, c.version"))
+    rows = await conn.execute(text(_SELECT_ALL))
     return [_row(r) for r in rows]
 
 
 async def effective(conn: AsyncConnection, strategy: str) -> ConfigRow | None:
     """The configuration in force now for ``strategy`` (database clock), or None (cash)."""
     rows = await conn.execute(
-        text(
-            _SELECT + " WHERE c.strategy = :s AND a.cancelled_at IS NULL"
-            " AND a.effective_at <= now() ORDER BY a.effective_at DESC, c.version DESC LIMIT 1"
-        ),
+        text(_SELECT_EFFECTIVE),
         {"s": strategy},
     )
     found = rows.first()
@@ -100,7 +113,7 @@ async def effective(conn: AsyncConnection, strategy: str) -> ConfigRow | None:
 
 async def by_id(conn: AsyncConnection, config: UUID) -> ConfigRow | None:
     """One configuration of the session's account (row-level security), or None."""
-    rows = await conn.execute(text(_SELECT + " WHERE c.id = :c"), {"c": config})
+    rows = await conn.execute(text(_SELECT_BY_ID), {"c": config})
     found = rows.first()
     return None if found is None else _row(found)
 
