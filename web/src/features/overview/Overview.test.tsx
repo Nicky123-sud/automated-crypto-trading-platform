@@ -147,7 +147,7 @@ describe("TD-26: unavailable means no value", () => {
     ["sharpe", "Sharpe"],
   ])("a missing %s shows unavailable and no number for that metric", (field, name) => {
     const html = renderToStaticMarkup(<MetricsStrip view={metricsWith(field)} />);
-    const row = html.match(new RegExp(`<dt>${name.replace("&", "&amp;")}</dt><dd[^>]*>([^<]*)</dd>`));
+    const row = html.match(new RegExp(`<dt>${name.replaceAll("&", "&amp;")}</dt><dd[^>]*>([^<]*)</dd>`));
     expect(row?.[1]).toBe("unavailable");
   });
 
