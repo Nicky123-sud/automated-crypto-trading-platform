@@ -444,15 +444,15 @@ def run[T](risk_url: str, body: Callable[[AsyncConnection], Awaitable[T]]) -> T:
 
 
 def a_user(owner: Engine) -> str:
+    """A stand-in for ``set_by``: an erased user (no email to open), so the API suites that list
+    every user (``/platform/users``) and share this database never meet an unreadable email."""
     with owner.begin() as conn:
         return str(
             conn.execute(
                 text(
-                    "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash) VALUES"
-                    " (encode(sha256(convert_to(:e, 'UTF8')), 'hex'), decode('01', 'hex'),"
-                    " decode(repeat('00', 12), 'hex'), 'not-a-real-hash') RETURNING id"
-                ),
-                {"e": f"{uuid.uuid4().hex}@example.invalid"},
+                    "INSERT INTO users (password_hash, erased_at)"
+                    " VALUES ('not-a-real-hash', now()) RETURNING id"
+                )
             ).scalar_one()
         )
 
