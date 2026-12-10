@@ -14,6 +14,17 @@
 TD-17: every approval request must be signed with ``RISK_SERVICE_KEY`` (:mod:`riskengine.auth`);
 an unsigned, wrongly signed or stale request is answered 401 with a refusal body and records
 nothing. The service does not start without the key. ``/health`` and ``/ready`` stay open.
+TD-20: during a rotation the previous key (``RISK_SERVICE_KEY_PREVIOUS``) is accepted too, and
+counted as ``previous_key``.
+
+TD-18: the body is never read past :data:`MAX_BODY_BYTES`, **before** the signature is checked.
+A ``Content-Length`` over the limit is refused without reading; without one (chunked), or with
+a false one, the stream is read in chunks and abandoned once the limit is passed. Either way the
+answer is 413 ``body_too_large`` and nothing is recorded. The service holds at most the limit
+plus one transport chunk.
+
+TD-19: a refusal never carries an ``approval_id``, so a caller can never act on one; only an
+``approve`` answer does. The log line keeps the recorded row's id for an investigation.
 
 Internal network only: compose publishes no port. Nothing here logs a request body; log lines
 carry ids, the decision, reasons and the latency.
@@ -56,6 +67,7 @@ INVALID_REQUEST: Final = "invalid_request"
 UNRECORDED: Final = "decision_not_recorded"
 INTERNAL_ERROR: Final = "internal_error"
 UNAUTHENTICATED: Final = "unauthenticated"
+BODY_TOO_LARGE: Final = "body_too_large"
 MAX_BODY_BYTES: Final = 16_384
 LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
 
@@ -117,10 +129,29 @@ class Latency:
         return elapsed_ms, bucket
 
 
+async def _bounded_body(request: Request, limit: int) -> bytes | None:
+    """The body, or None as soon as it is known to exceed ``limit`` (TD-18).
+
+    ``Content-Length`` over the limit is refused without reading a byte; the stream is then read
+    in chunks and abandoned once the total passes the limit, whatever the header said."""
+    declared = request.headers.get("content-length")
+    if declared is not None and (not declared.isdigit() or int(declared) > limit):
+        return None
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def create_app(
     engine: AsyncEngine | None,
     key: bytes,
     *,
+    previous_key: bytes | None = None,
     clock: Callable[[], int] = auth.unix_seconds,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
@@ -128,10 +159,16 @@ def create_app(
     and ``now`` (the UTC day, equity freshness) are for tests."""
     if len(key) < auth.MIN_KEY_LENGTH:
         raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
+    if previous_key is not None and (
+        len(previous_key) < auth.MIN_KEY_LENGTH or previous_key == key
+    ):
+        raise auth.ServiceKeyError("the previous key must be long enough and differ from the key")
     app = FastAPI(title="riskengine", openapi_url=None, docs_url=None, redoc_url=None)
     latency = Latency()
     app.state.latency = latency
     app.state.auth_failures = Counter()
+    app.state.previous_key_uses = 0
+    app.state.too_large = 0
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -153,9 +190,18 @@ def create_app(
     async def approvals(request: Request) -> JSONResponse:
         started = time.perf_counter_ns()
         try:
-            body = await request.body()
+            body = await _bounded_body(request, MAX_BODY_BYTES)
+            if body is None:  # TD-18: before the signature, so no caller can make us buffer more
+                app.state.too_large += 1
+                log.warning("approval_body_too_large", refusals=app.state.too_large)
+                return _refusal([INVALID_REQUEST, BODY_TOO_LARGE], status=413)
             incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
-            failure = auth.verify(key, incoming, now=clock)
+            failure, used_previous = auth.authenticate(
+                key, incoming, previous=previous_key, now=clock
+            )
+            if used_previous:  # TD-20: counted so a rotation can be seen to finish
+                app.state.previous_key_uses += 1
+                log.info("approval_previous_key", previous_key=app.state.previous_key_uses)
             if failure is not None:
                 app.state.auth_failures[failure] += 1
                 log.warning(
@@ -295,7 +341,8 @@ async def _approve(
         quantity=None if recorded.quantity is None else str(recorded.quantity),
         client_order_id=recorded.client_order_id,
         risk_amount=None if recorded.risk_amount is None else str(recorded.risk_amount),
-        approval_id=recorded.approval_id,
+        # TD-19: only an approval carries its id; no refusal (request_id_reuse included) does.
+        approval_id=recorded.approval_id if recorded.decision == "approve" else None,
     )
     return JSONResponse(out.model_dump(mode="json"))
 
@@ -307,8 +354,9 @@ def create_app_from_env() -> FastAPI:
     does not start (TD-17, fail closed)."""
     configure_logging(os.environ.get("RISK_LOG_LEVEL", "INFO"))
     key = auth.key_from_env(os.environ)
+    previous = auth.previous_key_from_env(os.environ, key)  # TD-20: None outside a rotation
     url = os.environ.get("DATABASE_URL", "")
     engine = create_async_engine(url, pool_pre_ping=True) if url else None
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
-    return create_app(engine, key)
+    return create_app(engine, key, previous_key=previous)

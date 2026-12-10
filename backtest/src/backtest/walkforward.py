@@ -374,7 +374,8 @@ def _window(
         sharpes.append(dsr.sharpe(_returns(acc.equity)) or _ZERO)
         if best is None or change > best[0]:
             best = (change, params)
-    assert best is not None  # noqa: S101 - the grid has at least one variant
+    if best is None:  # Grid.of refuses an empty grid; this keeps the guarantee under -O
+        raise ValueError("the grid has no variant")
     chosen = best[1]
     intents = _intents(source, candles, chosen, window.oos_start, window.oos_end, setup.warmup)
     levels = {}
