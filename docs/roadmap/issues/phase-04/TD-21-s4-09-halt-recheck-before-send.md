@@ -5,7 +5,7 @@
 | ID | TD-21 (N2) |
 | Phase | 4: Risk and execution (note N2 from the review of PRs #193 and #194, 9 Dec 2026) |
 | State | FILED (9 Dec 2026, specs only). A requirement for S4-09; to be folded into the S4-09 ticket at its refinement |
-| GitHub | Not yet published (publish with `.github/scripts/publish_phase_issues.sh` after this PR merges) |
+| GitHub | #217 (published 10 Dec 2026 with `.github/scripts/publish_phase_issues.sh 4 --apply`, TD-22; no `status:not-authorised` label, A37) |
 | Labels | `priority:critical`, `type:security`, `area:risk`, `area:trading` |
 | Depends on | S4-07a (#193), S4-09 |
 | Requirements | ADR-007 (L2), FR-29, NEW-7 |
