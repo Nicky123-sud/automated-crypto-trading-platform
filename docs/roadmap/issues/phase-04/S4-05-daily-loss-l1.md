@@ -57,7 +57,7 @@ The approved daily loss limit (A5) is a primary capital control.
 `risk/src/riskengine/limits/daily_loss.py`, tests.
 
 ## Dependencies
-S4-03, S4-04.
+S4-03 (stack on it while unmerged); O12 decided (A44). S4-04 is not a prerequisite: the check sits in S4-02's pipeline right after the halt check, and the pipeline still refuses everything S4-04 has not yet approved.
 
 ## Security considerations
 The limit is read through the ceiling guard; there is no API to raise it.

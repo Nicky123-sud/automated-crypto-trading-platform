@@ -23,7 +23,7 @@ Forced RLS on both tables (per account). ``risk_app``: SELECT and INSERT on ``eq
 SELECT on ``capital_floor_state``; ``api_app``: SELECT on both.
 
 Revision ID: 0015
-Revises: 0013 (S4-07a; #197's 0014 is unmerged and is repointed before it merges)
+Revises: 0014 (S3-09a, merged as ac77dd7; first written against 0013, repointed in batch 8b)
 Create Date: 2026-12-10
 """
 
@@ -32,7 +32,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0015"
-down_revision = "0013"
+down_revision = "0014"
 branch_labels = None
 depends_on = None
 

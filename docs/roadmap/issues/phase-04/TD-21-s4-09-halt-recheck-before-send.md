@@ -1,4 +1,4 @@
-# [TD-21] S4-09 re-checks the halt immediately before sending any order
+# [TD-21] S4-09 re-checks the halt immediately before sending any entry order
 
 | Field | Value |
 |---|---|
