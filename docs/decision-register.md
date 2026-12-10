@@ -76,6 +76,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | P14 | Staged kill switch, manual sweep, AWS architecture | Provisional | ADR-002, ADR-007, Architecture tab | Sprint 4 to 6 |
 | P15 | Static analysis | Provisional | Public repository makes CodeQL and GitHub secret scanning with push protection available free: CodeQL + Semgrep CE + Bandit, and gitleaks in pre-commit. CodeQL default setup must be re-confirmed by the owner after the private interval on 3 Dec (A24) | Sprint 1 |
 | P16 | Database hosting | Provisional | Self-hosted Postgres + TimescaleDB on EC2. Conflict found: the SDLC document's later "RDS" option does not support TimescaleDB on RDS for PostgreSQL | Sprint 6 |
+| P17 | Order-submission authority | Provisional | Freqtrade is the only order placer; the platform client reads, reconciles and cancels entry orders on halt; `place`/`amend` are test and probe only (ADR-014) | Before PR #219 merges |
 | O1 | Profit split ratio | Open | No default; owner's explicit written approval required | Sprint 4 |
 | O2 | Final exchange | Open | Must serve Kenya, sub-accounts, IP-locked keys; cancel-only preferred | Sprint 3 |
 | O3 | Starting and small-live capital | Open | Undecided by design | Sprint 8 |
@@ -118,6 +119,7 @@ Ordered by deadline. A recommendation is Claude's advice, never an approval. Onl
 | O2 / P1 | Final exchange (Kenya access, sub-accounts, IP-locked keys) | Binance; Kraken (cancel-only permission); others | Keep Binance testnet for development; decide final by Sprint 3 | Calibration uses wrong fee tiers | Sprint 3 | S3-03, S7-01 |
 | C6 | Capped DCA | Drop from v1; separate risk-approved entries | Drop from v1 (simplest safe option) | S3-07 cannot start | Phase 3 | S3-07 |
 | P3 / ADR-001, ADR-009 | Freqtrade as execution engine with mitigations | Keep with Sprint 4 mitigations; replace | Keep; mitigations tested in S4-09 | None until Sprint 4 | Sprint 4 start | S4-09 |
+| P17 / ADR-014 | One order-submission authority per account | Approve; Freqtrade for everything including cancels; platform engine as sole placer | Approve as proposed | Two placement paths can reach the exchange once PR #219 merges | Before PR #219 merges | S4-10, S4-07b, S4-08 |
 | P5, P6, P9, ADR-003, -004, -007 | Risk service, watchdog authority, kill-switch ladder | Approve as proposed; amend | Approve at Sprint 4 start | Sprint 4 blocked | Sprint 4 start | S4-02 onward |
 | O4 | Exit rule when protected exits fail | A: market-sell remainder with alert; B: hold behind exchange stops | **B chosen by the owner, 8 Dec 2026 (A53)** | Resolved | Sprint 4 | S4-08 |
 | O1 | Profit split ratio | Owner sets a ratio; no default exists | No recommendation (owner's financial choice) | No sweep instruction is ever produced | Sprint 4 | S4-13 split part |
