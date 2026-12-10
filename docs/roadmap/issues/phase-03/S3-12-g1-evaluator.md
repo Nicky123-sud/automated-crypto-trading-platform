@@ -62,7 +62,7 @@ Unit tests at, just under and just over every threshold (1.2, 10%, 100 trades, 3
 
 ## Acceptance criteria
 - Each G1 criterion is computed from the documented criteria, unchanged, with its own reason.
-- `pass` needs every criterion at both cost levels; a `fail` is a valid result.
+- `pass` needs every criterion, each at the cost level G1 names (profit factor, drawdown and trades at ADR-005 costs; profitability at doubled costs; the metric set at both); a `fail` is a valid result.
 - The sideways definition is stated and testable, and marked OWNER DECISION REQUIRED.
 - CI green; backtest coverage at least 95%.
 
