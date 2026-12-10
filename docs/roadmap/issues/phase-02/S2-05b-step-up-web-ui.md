@@ -5,7 +5,7 @@
 | ID | S2-05b |
 | Phase | 2: Backend and owner dashboard |
 | State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
-| GitHub | To be published (see BACKLOG) |
+| GitHub | #221 (published 10 Dec 2026 with `publish_phase_issues.sh`, batch 9 step 0) |
 | Labels | `priority:high`, `type:security`, `area:frontend` |
 | Depends on | S2-05 (DONE), S2-09 (DONE), S2-11 (Playwright in CI; stack on it while unmerged) |
 | Requirements | FR-01 (hardware-key step-up), NFR-03, NFR-08, NEW-8 |
