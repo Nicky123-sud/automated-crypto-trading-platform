@@ -26,6 +26,7 @@ from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
 from tradeapi.auth.routes import session_router as auth_session_router
+from tradeapi.capital.routes import router as capital_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.halt.routes import router as halt_router
 from tradeapi.health import Check, database_check, migrations_check, redis_check
@@ -186,6 +187,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(admin_router)  # TD-07: erasure
     app.include_router(keys_router)  # S2-14a: testnet exchange keys
     app.include_router(halt_router)  # S4-07a: emergency stop and clear
+    app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:

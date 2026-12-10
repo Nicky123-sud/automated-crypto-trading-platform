@@ -64,6 +64,7 @@ AdminAction = Literal[
     "account.exchange_key.deleted",
     "account.exchange_key.limited",
     "admin.halt.clear_refused",  # S4-07a: a clear without a valid incident report
+    "admin.capital.refused",  # S4-03: starting capital already set, or a bad ratchet value
 ]
 Detail = str | int | bool | None
 

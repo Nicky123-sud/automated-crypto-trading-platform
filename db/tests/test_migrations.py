@@ -88,6 +88,9 @@ EXCHANGE_KEYS = BASELINE.with_name("0010_exchange_keys.py")
 # S3-10: 0011 (S4-02) is frozen too now that 0012 builds on it.
 RISK_SERVICE_SHA256 = "2f55b0bdd33f277a17266ee3edc4b9b960cfb6ee68c1347e9893b4b5a211dc38"
 RISK_SERVICE = BASELINE.with_name("0011_risk_service.py")
+# S4-03: 0013 (S4-07a) is frozen too now that 0015 builds on it.
+PERSISTENT_HALT_SHA256 = "29cacabe57bde90dd59f9cb40a1a90b55d437c49586c5bd0176759e47fa3b32d"
+PERSISTENT_HALT = BASELINE.with_name("0013_persistent_halt.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -162,6 +165,8 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0012")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0013")
+    command.upgrade(alembic_config(), "head")
 
 
 def test_risk_service_migration_is_unchanged() -> None:
@@ -178,6 +183,25 @@ def test_downgrade_restores_the_0011_shape_exactly() -> None:
         assert schema_shape() != at_0011  # the comparison below is not vacuous
         command.downgrade(alembic_config(), "0011")
         assert schema_shape() == at_0011
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_persistent_halt_migration_is_unchanged() -> None:
+    content = PERSISTENT_HALT.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == PERSISTENT_HALT_SHA256
+
+
+def test_downgrade_of_equity_and_capital_restores_the_previous_shape_exactly() -> None:
+    """S4-03: 0015's downgrade drops both tables, both triggers, the five functions and grants."""
+    previous = "0013"  # S4-07a
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
     finally:
         command.upgrade(alembic_config(), "head")
 

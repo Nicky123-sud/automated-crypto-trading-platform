@@ -60,6 +60,21 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
+- **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
+- **Implementation completed:**
+  - **Migration 0015** (revises 0013): `equity_snapshots` (start of day, one per UTC day, and periodic; testnet or simulated label) and `capital_floor_state` (C0 set once; the floor starts at C0 x 0.90 and never decreases, by trigger; no DELETE), forced RLS on both; `capital_set_starting` and `capital_set_ratchet` (`api_app`, platform owner, audited), `capital_observe` (`risk_app`, session account only; raises high water and the ratcheted floor, `floor_raised` risk event).
+  - **Risk service:** `riskengine.equity` (best-bid marks, 30 s staleness, naive times refused), `riskengine.capital` (base, ratchet and effective floor), `riskengine.snapshots` (`take_snapshot`, `latest_equity`, `start_of_day_equity` for S4-05). After the halt, the pipeline refuses `capital_unknown`, `no_starting_capital`, `equity_unknown` or `capital_floor_breached`; everything else is still `not_implemented` (S4-04).
+  - **API:** `POST /api/v1/capital/starting` and `POST /api/v1/capital/ratchet` (platform owner, step-up `capital.starting.set` / `capital.ratchet.set`; refusals audited as `admin.capital.refused`).
+  - CI's no-float check covers `api/src/tradeapi/capital`. Docs: RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Design decisions for review:** (1) The spec's `config/capital.toml` is replaced by `capital_floor_state` (ticket decision 2). (2) The drawdown ceiling is a constant in `riskengine.capital`, tested equal to `tradecore.config.APPROVED_CEILINGS`, so the service gains no library dependency. (3) Equity for the pipeline is the newest periodic snapshot no older than 90 s (Provisional). (4) The start-of-day snapshot is the first observation at or after 00:00 UTC. (5) An asset outside the approved pairs is valued at zero (conservative). (6) The decision register is not changed: O10 and O12 are already decided (A44, A45).
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (240 files) clean; risk unit tests (equity known answers, stale marks, UTC boundary, floor arithmetic, ratchet property test over random paths, pipeline refusals) and the contract and inventory tests 119 passed; `db/tests/test_equity_capital.py` and `test_isolation.py` (new probes) 172 passed; `api/tests/capital` 6 passed; full risk suite with the DB tests (`REQUIRE_DB=1`) 125 passed, coverage 99.24% (branch).
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** the testnet balance reader (read-only key, keycheck first, owner's machine only) is not built: nothing writes periodic snapshots outside tests, so equity is unknown and every entry is refused (fail closed). No GET endpoint for capital yet (dashboard). Acting on a breach is S4-05 and S4-08.
+- **Outstanding dependencies:** the owner's "merge N" (critical: capital, risk engine, migration with RLS and grants, CI workflow). If #197 merges first, 0015 is repointed to 0014.
+- **Next recommended task:** S4-05 (#63), stacked on this branch.
+
 ## 2026-12-09 #190 merged (S4-02); owner conditions A57 and A58 recorded (Claude Web)
 
 - On the owner's conditional approval (A57) I verified in the code before merging: the `risk` compose service has no `ports` (reachable only on the internal compose network, to the containers on it), the service exposes only /health, /ready and POST /v1/approvals and contains no halt code, and `risk_app` can set but never clear a halt (database test). #190 merged as `86096c5`. TD-17 (#191) is a prerequisite of S4-03.

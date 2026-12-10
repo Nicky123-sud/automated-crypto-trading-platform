@@ -14,7 +14,9 @@ import os
 import secrets
 import sys
 import uuid
-from collections.abc import Iterator
+from collections.abc import Awaitable, Callable, Iterator
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -29,9 +31,12 @@ from riskengine import app as risk_app
 from riskengine import pipeline
 from riskengine.app import create_app
 from riskengine.auth import signed_headers
+from riskengine.capital import read_capital
+from riskengine.equity import Balance, Mark
 from riskengine.halt import Halt, read_halt, set_halt
+from riskengine.snapshots import latest_equity, start_of_day_equity, take_snapshot
 from sqlalchemy import Engine, create_engine, make_url, text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 OWNER_URL = os.environ.get("DATABASE_URL")
 if not OWNER_URL:
@@ -164,7 +169,8 @@ def test_a_valid_request_gets_a_recorded_refusal(
     response = client.post("/v1/approvals", json=payload)
     assert response.status_code == 200
     out = response.json()
-    assert (out["decision"], out["reasons"]) == ("refuse", ["not_implemented"])
+    # S4-03: an account with no starting capital is refused before anything else is checked.
+    assert (out["decision"], out["reasons"]) == ("refuse", ["no_starting_capital"])
     assert out["quantity"] is None and out["client_order_id"] is None
     (row,) = rows(owner, account)
     assert str(row["id"]) == out["approval_id"] and str(row["request_id"]) == payload["request_id"]
@@ -290,7 +296,7 @@ def test_a_halt_on_one_account_does_not_touch_another(
     other = new_account(owner)
     halt_set(owner, account, "L1")
     assert client.post("/v1/approvals", json=request(other)).json()["reasons"] == [
-        "not_implemented"
+        "no_starting_capital"  # past the halt check, which is what this test proves
     ]
 
 
@@ -411,3 +417,255 @@ def test_the_same_body_in_another_notation_is_not_a_reuse(
     ).json()
     assert again["approval_id"] == first["approval_id"]
     assert again["reasons"] == first["reasons"]
+
+
+# S4-03: equity snapshots, the capital floor and the pipeline ------------------------------------
+
+D = Decimal
+USDT_ONLY = [Balance("USDT", D("1000.50"), D("0"))]
+
+
+def run[T](risk_url: str, body: Callable[[AsyncConnection], Awaitable[T]]) -> T:
+    """Run ``body`` in one risk_login transaction (committed) on the right event loop."""
+    engine = create_async_engine(risk_url)
+
+    async def scenario() -> T:
+        try:
+            async with engine.begin() as conn:
+                return await body(conn)
+        finally:
+            await engine.dispose()
+
+    runner = asyncio.Runner(loop_factory=BACKEND.get("loop_factory"))
+    try:
+        return runner.run(scenario())
+    finally:
+        runner.close()
+
+
+def a_user(owner: Engine) -> str:
+    with owner.begin() as conn:
+        return str(
+            conn.execute(
+                text(
+                    "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash) VALUES"
+                    " (encode(sha256(convert_to(:e, 'UTF8')), 'hex'), decode('01', 'hex'),"
+                    " decode(repeat('00', 12), 'hex'), 'not-a-real-hash') RETURNING id"
+                ),
+                {"e": f"{uuid.uuid4().hex}@example.invalid"},
+            ).scalar_one()
+        )
+
+
+def set_capital(owner: Engine, account_id: uuid.UUID, c0: str, **extra: Any) -> None:
+    """As the table owner (the API path is the platform owner's ``capital_set_starting``)."""
+    with owner.begin() as conn:
+        set_scope(conn, account_id)
+        conn.execute(
+            text(
+                "INSERT INTO capital_floor_state (account_id, starting_capital, label, floor,"
+                " high_water_equity, ratchet_enabled, ratchet_fraction, set_by)"
+                " VALUES (:a, :c, 'testnet', :c * 0.90, :c, :on, :f, :u)"
+            ),
+            {
+                "a": account_id,
+                "c": D(c0),
+                "on": extra.get("ratchet", False),
+                "f": extra.get("fraction"),
+                "u": a_user(owner),
+            },
+        )
+
+
+def snapshot(risk_url: str, account_id: uuid.UUID, now: datetime, **kw: Any) -> Any:
+    balances = kw.get("balances", USDT_ONLY)
+    marks = kw.get("marks", {})
+    return run(
+        risk_url,
+        lambda conn: take_snapshot(conn, account_id, balances, marks, now, source="testnet"),
+    )
+
+
+def owner_rows(owner: Engine, account_id: uuid.UUID, sql: str) -> list[tuple[Any, ...]]:
+    with owner.begin() as conn:
+        set_scope(conn, account_id)
+        return [tuple(r) for r in conn.execute(text(sql), {"a": account_id})]
+
+
+# The pipeline -------------------------------------------------------------------------------------
+
+
+def test_with_c0_and_fresh_equity_the_service_still_refuses_until_s4_04(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    set_capital(owner, account, "1000")
+    snapshot(risk_url, account, datetime.now(UTC))
+    out = client.post("/v1/approvals", json=request(account)).json()
+    assert (out["decision"], out["reasons"]) == ("refuse", ["not_implemented"])
+
+
+def test_stale_equity_is_unknown_and_refuses(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    set_capital(owner, account, "1000")
+    snapshot(risk_url, account, datetime.now(UTC) - timedelta(minutes=5))
+    out = client.post("/v1/approvals", json=request(account)).json()
+    assert out["reasons"] == ["equity_unknown"]
+
+
+def test_no_snapshot_at_all_is_unknown_equity(
+    client: TestClient, owner: Engine, account: uuid.UUID
+) -> None:
+    set_capital(owner, account, "1000")
+    assert client.post("/v1/approvals", json=request(account)).json()["reasons"] == [
+        "equity_unknown"
+    ]
+
+
+def test_equity_at_or_below_the_floor_refuses(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    set_capital(owner, account, "1111.67")  # floor 1000.503 > 1000.50
+    snapshot(risk_url, account, datetime.now(UTC))
+    out = client.post("/v1/approvals", json=request(account)).json()
+    assert out["reasons"] == ["capital_floor_breached"]
+
+
+def test_unreadable_capital_refuses(
+    client: TestClient, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_: object) -> object:
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(risk_app, "read_capital", broken)
+    assert client.post("/v1/approvals", json=request(account)).json()["reasons"] == [
+        "capital_unknown"
+    ]
+
+
+# Snapshots (A44: the day turns at 00:00 UTC) ---------------------------------------------------
+
+
+def test_start_of_day_is_the_first_snapshot_at_or_after_midnight_utc(
+    owner: Engine, risk_url: str
+) -> None:
+    account_id = new_account(owner)
+    set_capital(owner, account_id, "1000")
+    last_moment = datetime(2026, 12, 10, 23, 59, 59, 999999, tzinfo=UTC)
+    midnight = datetime(2026, 12, 11, 0, 0, tzinfo=UTC)
+    before = snapshot(risk_url, account_id, last_moment, balances=[Balance("USDT", D("1"), D(0))])
+    at = snapshot(risk_url, account_id, midnight, balances=[Balance("USDT", D("2"), D(0))])
+    later = snapshot(
+        risk_url,
+        account_id,
+        midnight + timedelta(seconds=1),
+        balances=[Balance("USDT", D("3"), D(0))],
+    )
+    assert (before.trading_day, before.start_of_day) == (date(2026, 12, 10), True)
+    assert (at.trading_day, at.start_of_day) == (date(2026, 12, 11), True)
+    assert (later.trading_day, later.start_of_day) == (date(2026, 12, 11), False)
+    day1 = run(risk_url, lambda c: start_of_day_equity(c, account_id, date(2026, 12, 10)))
+    day2 = run(risk_url, lambda c: start_of_day_equity(c, account_id, date(2026, 12, 11)))
+    assert (day1, day2) == (D("1"), D("2"))
+    stored = owner_rows(
+        owner,
+        account_id,
+        "SELECT kind, equity, trading_day FROM equity_snapshots WHERE account_id = :a"
+        " ORDER BY taken_at, kind",
+    )
+    assert [r[0] for r in stored].count("periodic") == 3 and len(stored) == 5
+
+
+def test_unknown_equity_records_nothing(owner: Engine, risk_url: str) -> None:
+    account_id = new_account(owner)
+    held = [Balance("BTC", D("1"), D("0"))]
+    assert snapshot(risk_url, account_id, datetime.now(UTC), balances=held) is None
+    stale = {"BTC/USDT": Mark("BTC/USDT", D("50000"), datetime.now(UTC) - timedelta(minutes=1))}
+    assert snapshot(risk_url, account_id, datetime.now(UTC), balances=held, marks=stale) is None
+    assert (
+        owner_rows(owner, account_id, "SELECT 1 FROM equity_snapshots WHERE account_id = :a") == []
+    )
+
+
+def test_latest_equity_takes_the_newest_fresh_periodic_row(owner: Engine, risk_url: str) -> None:
+    account_id = new_account(owner)
+    now = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    snapshot(
+        risk_url, account_id, now - timedelta(seconds=60), balances=[Balance("USDT", D("5"), D(0))]
+    )
+    snapshot(
+        risk_url, account_id, now - timedelta(seconds=30), balances=[Balance("USDT", D("6"), D(0))]
+    )
+    assert run(risk_url, lambda c: latest_equity(c, account_id, now)) == D("6")
+    later = now + timedelta(seconds=121)  # both older than 90 s
+    assert run(risk_url, lambda c: latest_equity(c, account_id, later)) is None
+    earlier = now - timedelta(seconds=45)  # the 30 s one is in the future then
+    assert run(risk_url, lambda c: latest_equity(c, account_id, earlier)) == D("5")
+
+
+# The floor (A4, A45) ------------------------------------------------------------------------------
+
+
+def test_observations_raise_high_water_and_the_ratcheted_floor_only(
+    owner: Engine, risk_url: str
+) -> None:
+    account_id = new_account(owner)
+    set_capital(owner, account_id, "1000", ratchet=True, fraction=D("0.05"))
+    now = datetime.now(UTC)
+    snapshot(risk_url, account_id, now, balances=[Balance("USDT", D("2000"), D(0))])
+    snapshot(
+        risk_url, account_id, now + timedelta(seconds=1), balances=[Balance("USDT", D("10"), D(0))]
+    )
+    state = run(risk_url, lambda c: read_capital(c, account_id))
+    assert state is not None
+    assert (state.high_water_equity, state.floor) == (D("2000"), D("1900.00"))
+    events = owner_rows(
+        owner,
+        account_id,
+        "SELECT details->>'floor' FROM risk_events WHERE account_id = :a"
+        " AND event_type = 'floor_raised'",
+    )
+    assert events == [("1900.00",)]
+
+
+def test_without_the_ratchet_the_floor_stays_at_c0_x_090(owner: Engine, risk_url: str) -> None:
+    account_id = new_account(owner)
+    set_capital(owner, account_id, "1000")
+    snapshot(risk_url, account_id, datetime.now(UTC), balances=[Balance("USDT", D("5000"), D(0))])
+    state = run(risk_url, lambda c: read_capital(c, account_id))
+    assert state is not None and (state.high_water_equity, state.floor) == (D("5000"), D("900.00"))
+
+
+def test_the_risk_service_cannot_write_the_floor_or_another_accounts_rows(
+    owner: Engine, risk_url: str
+) -> None:
+    mine, theirs = new_account(owner), new_account(owner)
+    set_capital(owner, mine, "1000")
+
+    async def attempts(conn: AsyncConnection) -> list[str]:
+        outcomes = []
+        await conn.execute(text("SELECT set_config('app.account_id', :a, true)"), {"a": str(mine)})
+        for sql, params in (
+            ("UPDATE capital_floor_state SET floor = 1 WHERE account_id = :a", {"a": mine}),
+            ("DELETE FROM capital_floor_state WHERE account_id = :a", {"a": mine}),
+            (
+                "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day,"
+                " source) VALUES (:a, 'periodic', 1, now(), (now() AT TIME ZONE 'UTC')::date,"
+                " 'testnet')",
+                {"a": theirs},
+            ),
+            ("SELECT capital_observe(:a, 5)", {"a": theirs}),
+        ):
+            try:
+                async with conn.begin_nested():
+                    await conn.execute(text(sql), params)
+            except Exception as exc:
+                outcomes.append(str(exc).split("\n")[0])
+            else:
+                outcomes.append("allowed")
+        return outcomes
+
+    outcomes = run(risk_url, attempts)
+    assert "permission denied" in outcomes[0] and "permission denied" in outcomes[1]
+    assert "row-level security" in outcomes[2]
+    assert "session account only" in outcomes[3]

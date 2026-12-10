@@ -75,6 +75,17 @@ PER_ACCOUNT = {
         " VALUES (:a, gen_random_uuid(), 'v1', 'refuse', ARRAY['probe'])",
         "decision = decision",
     ),
+    # S4-03 (0015): equity snapshots and the capital floor.
+    "equity_snapshots": (
+        "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day, source)"
+        " VALUES (:a, 'periodic', 1, now(), (now() AT TIME ZONE 'UTC')::date, 'testnet')",
+        "source = source",
+    ),
+    "capital_floor_state": (
+        "INSERT INTO capital_floor_state (account_id, starting_capital, label, floor,"
+        " high_water_equity, set_by) VALUES (:a, 1000, 'testnet', 900, 1000, :u)",
+        "label = label",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
