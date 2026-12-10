@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 S4-04 Part A (#62): pre-trade checks without cap values (Claude Code)
+- **Objective:** batch 10 Track A1. The real pre-trade checks in their fixed order, with no owner-approved cap values: every entry is still refused.
+- **Implementation completed:** `riskengine/checks/` (typed `PreTrade` inputs; steps 2 to 7: gate stub, stop validation, sizing through `tradecore.sizing` with fees, exposure caps, exchange filters, deterministic client id). With no caps the cap check refuses with `exposure_caps_not_configured`; the gate refuses with `permission_gate_not_implemented` until S4-06, its stub only behind a flag nothing in production can set. `not_implemented` replaced. RISK_ENGINE_ARCHITECTURE section 3 lists every refusal string. No migration.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (277 files), no-float over `risk/src`, Bandit over `risk/src`: clean. `risk/tests` on a fresh TimescaleDB: **239 passed**, riskengine coverage **99.45%** (gate 80%), `checks` 100%, `pipeline.py` 100%. New `test_pre_trade.py`: every refusal path; boundaries (stop distance ±1 tick, minimum notional ±1 step, pair and total cap ±1 unit); property tests at 10,000 examples each (approved risk ≤ 0.005 × equity including fees; no approval with unknown equity, a breached floor, a paused day or no caps).
+- **Security findings:** none.
+- **Known limitations:** the service passes no `PreTrade` yet (no filters cache, stop bounds, exposure source or caps), deliberately; stop-distance bounds also need values before any approval. The client-id scheme exists here and in #219 until they share one function.
+- **Outstanding dependencies:** Claude Web's review and the owner's "merge N" (critical: risk engine). Part B: the owner's cap ADR and values.
+- **Next recommended task:** B1, S3-11 Part A.
+
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
 - **Implementation completed:**
