@@ -59,16 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
-## 2026-12-10 M19 probe proposal (CO-8a, #12) and AfrikaFX branding spec (S2-15) (Claude Code, docs only)
-- **Objective:** A59 item 4: prepare an exact testnet probe proposal for the owner's case-by-case approval, and the AfrikaFX branding ticket with the missing brand inputs.
-- **Implementation completed:** `docs/sprint-1/closeout/CO-8a-m19-probe-proposal.md` (preconditions P0 to P3, cases T1 to T9 with exact requests and expected results, minimum set T1, T4, T2, T3, T6, T7, eight required script fixes, abort and cleanup table, evidence rules); `docs/roadmap/issues/phase-02/S2-15-afrikafx-branding.md` (SPEC, blocked on owner inputs B1 to B10); link from CO-8; row in the issues README.
-- **Files changed:** the two new files, `docs/sprint-1/closeout/CO-8-m19-probe.md`, `docs/roadmap/issues/README.md`, this file.
-- **Tests executed:** none needed (docs only); CI governance checks on the PR.
-- **Results:** no order placed, no key used, no script changed (VERIFIED: docs-only diff).
-- **Security findings:** the current `spikes/m19/stop_orders.py probe` has fixed client IDs, sells back `executedQty` (fails if the fee is taken in BTC), and has no cleanup on failure although CO-8 says it does. Recorded as required fixes in CO-8a section 5; the probe must not run before they merge (INFERRED from the code, not run).
-- **Known limitations:** the T4 and T6 error codes and messages, and the `cancelReplace` behaviour, come from Binance's public API documentation, not from a testnet run (NOT VERIFIED). S2-15 is not published as a GitHub issue yet.
-- **Outstanding dependencies:** OWNER DECISION REQUIRED: which M19 cases to approve; brand inputs B1 to B10 and a legal view on the "FX" name.
-- **Next recommended task:** the M19 script-hardening PR (critical, owner merges), then the approved run on the owner's machine.
+## 2026-12-10 M19 authorisation package (CO-8a, #12) and AfrikaFX brand spec (S2-15) (Claude Code, docs only)
+- **Objective:** A59 item 4 and the owner's two follow-up instructions of 10 Dec 2026: the 11-point M19 Binance Spot Testnet authorisation package, and the AfrikaFX branding specification from the owner's brand direction.
+- **Implementation completed:** `docs/sprint-1/closeout/CO-8a-m19-probe-proposal.md` (objective and AC1 to AC9; BTCUSDT, MARKET and STOP_LOSS_LIMIT; 20 USDT; testnet-only host, key and redirect controls; expected responses and lifecycle per case T1 to T9; cancellation and open-order proof; cleanup and reconciliation R1 to R5; exposure cap; failure handling; no-withdrawal evidence; 11 required script fixes; exact PowerShell procedure; authorisation wording). `docs/roadmap/issues/phase-02/S2-15-afrikafx-branding.md` (frontend assessment, 14 conflicts C1 to C14, logo construction, colour tokens with measured contrast, typography, components, risk-state design, chart theming, sub-tickets S2-15a to S2-15g, file structure, acceptance criteria, test plan, sequence, risks). Link from CO-8; row in the issues README.
+- **Files changed:** the two files above, `docs/sprint-1/closeout/CO-8-m19-probe.md`, `docs/roadmap/issues/README.md`, this file.
+- **Tests executed:** `python3 .github/scripts/governance_check.py` (see the PR); contrast ratios computed with the WCAG relative-luminance formula (VERIFIED by script).
+- **Results:** no order placed, no key used, no code changed (VERIFIED: docs-only diff).
+- **Security findings:** the current `spikes/m19/stop_orders.py probe` has fixed client IDs, sells back `executedQty`, has no cleanup on failure (CO-8 says it does) and follows HTTP redirects with a signed request. Recorded as required fixes in CO-8a section 12; the probe must not run before they merge (INFERRED from the code, not run). The proposed brand colours fail WCAG AA as text (S2-15 C2); text variants proposed.
+- **Known limitations:** the T4, T6 and T8 error codes and `cancelReplace` behaviour come from Binance's public documentation, not a testnet run (NOT VERIFIED). The logo is not drawn yet (S2-15a). S2-15 is not published as a GitHub issue.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: which M19 cases to authorise; answers to S2-15 C1 to C14 (at least C2, C3, C4, C5, C10, C12).
+- **Next recommended task:** the M19 script-hardening PR (critical, owner merges); S2-15a and S2-15b after the spec is approved.
 
 ## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
 - **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
