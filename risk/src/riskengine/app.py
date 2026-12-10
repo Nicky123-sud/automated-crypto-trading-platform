@@ -1,8 +1,10 @@
 """The risk service (S4-02, ADR-003): one endpoint, fail closed everywhere.
 
 - ``POST /v1/approvals``: validates the request against contract v1, reads the persistent halt
-  (S4-07a; unreadable means refuse) and the capital state (S4-03), runs the pipeline (which
-  refuses everything until S4-04), records the decision in ``risk_approvals`` and answers it.
+  (S4-07a; unreadable means refuse), the UTC day (S4-05: it first records that earlier days'
+  pauses ended, then reads the start-of-day snapshot and today's pause) and the capital state
+  (S4-03), runs the pipeline (which refuses everything until S4-04), records a daily-loss pause
+  when the decision asks for one, records the decision in ``risk_approvals`` and answers it.
   An invalid body is a refusal with its reasons (recorded when the request names a valid account
   and request id; otherwise it cannot belong to an account and is only logged). A pipeline error
   is a refusal. If the decision cannot be recorded, the answer is 503 with a refusal body.
@@ -41,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from riskengine import auth
 from riskengine.capital import read_capital
 from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse
+from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, read_halt
 from riskengine.pipeline import Capital, Decision, decide_safely
@@ -119,8 +122,10 @@ def create_app(
     key: bytes,
     *,
     clock: Callable[[], int] = auth.unix_seconds,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
-    """The service. ``key`` is the caller-authentication key (TD-17); ``clock`` is for tests."""
+    """The service. ``key`` is the caller-authentication key (TD-17); ``clock`` (authentication)
+    and ``now`` (the UTC day, equity freshness) are for tests."""
     if len(key) < auth.MIN_KEY_LENGTH:
         raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
     app = FastAPI(title="riskengine", openapi_url=None, docs_url=None, redoc_url=None)
@@ -159,7 +164,7 @@ def create_app(
                     failures=dict(app.state.auth_failures),
                 )
                 return _refusal([UNAUTHENTICATED], status=401)
-            return await _approve(body, engine, latency, started)
+            return await _approve(body, engine, latency, started, utc(now()))
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
             return _refusal([INTERNAL_ERROR], status=503)
@@ -179,14 +184,54 @@ async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
         return None
 
 
-async def _capital_of(engine: AsyncEngine | None, account_id: UUID) -> Capital | None:
+async def _daily_of(engine: AsyncEngine | None, account_id: UUID, now: datetime) -> Daily | None:
+    """The account's UTC day (S4-05); ``None`` (refuse, ``daily_loss_unknown``) if unreadable.
+
+    First records that the pauses of earlier days ended (database clock; logged and audited)."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            ended = await expire_pauses(conn, account_id)
+            daily = await read_daily(conn, account_id, now)
+    except Exception as exc:
+        log.error("daily_unreadable", error_type=type(exc).__name__)
+        return None
+    if ended:
+        log.info("daily_loss_pause_cleared", account_id=str(account_id), pauses=ended)
+    return daily
+
+
+async def _record_pause(engine: AsyncEngine | None, account_id: UUID, decision: Decision) -> None:
+    """Record the pause the decision asks for. The decision is a refusal either way; a failure is
+    logged, and the next decision computes the loss again."""
+    if decision.pause is None or engine is None:
+        return
+    try:
+        async with engine.begin() as conn:
+            result = await pause(conn, account_id, decision.pause)
+    except Exception as exc:
+        log.error("daily_loss_pause_unrecorded", error_type=type(exc).__name__)
+        return
+    log.warning(
+        "daily_loss_pause",
+        account_id=str(account_id),
+        result=result,
+        reason=decision.pause.reason,
+        day=decision.pause.day.isoformat(),
+    )
+
+
+async def _capital_of(
+    engine: AsyncEngine | None, account_id: UUID, now: datetime
+) -> Capital | None:
     """C0, the floor and the current equity (S4-03); ``None`` (refuse) if they cannot be read."""
     if engine is None:
         return None
     try:
         async with engine.begin() as conn:
             state = await read_capital(conn, account_id)
-            equity = await latest_equity(conn, account_id, utc(datetime.now(UTC)))
+            equity = await latest_equity(conn, account_id, now)
     except Exception as exc:
         log.error("capital_unreadable", error_type=type(exc).__name__)
         return None
@@ -194,7 +239,7 @@ async def _capital_of(engine: AsyncEngine | None, account_id: UUID) -> Capital |
 
 
 async def _approve(
-    body: bytes, engine: AsyncEngine | None, latency: Latency, started: int
+    body: bytes, engine: AsyncEngine | None, latency: Latency, started: int, now: datetime
 ) -> JSONResponse:
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
@@ -214,8 +259,10 @@ async def _approve(
         fields = _safe_fields(raw)
     else:
         halt = await _halt_of(engine, valid.account_id)
-        capital = await _capital_of(engine, valid.account_id)
-        decision = decide_safely(valid, halt, capital)
+        daily = await _daily_of(engine, valid.account_id, now)
+        capital = await _capital_of(engine, valid.account_id, now)
+        decision = decide_safely(valid, halt, daily, capital)
+        await _record_pause(engine, valid.account_id, decision)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
 
     if account_id is None or request_id is None:

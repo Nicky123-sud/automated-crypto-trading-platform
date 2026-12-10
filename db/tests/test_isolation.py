@@ -86,6 +86,12 @@ PER_ACCOUNT = {
         " high_water_equity, set_by) VALUES (:a, 1000, 'testnet', 900, 1000, :u)",
         "label = label",
     ),
+    # S4-05 (0016): the daily-loss pause.
+    "daily_loss_pauses": (
+        "INSERT INTO daily_loss_pauses (account_id, trading_day, reason, limit_fraction)"
+        " VALUES (:a, (now() AT TIME ZONE 'UTC')::date, 'equity_unknown', 0.02)",
+        "reason = reason",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
