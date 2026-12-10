@@ -1,0 +1,500 @@
+"""A signed Binance Spot **Testnet** client for our own orders (S4-10; FR-19, NEW-6, NFR-05).
+
+Built on the standard library like ``engine.keycheck`` (no CCXT, no new dependency): the client
+needs five endpoints, and owning the transport lets the retry rules below be exact and tested.
+
+**Lookup before every send.** :meth:`TestnetClient.place` asks the exchange for the client order
+id first (``GET /api/v3/order?origClientOrderId=``) and sends only when the order is confirmed
+absent. A send whose outcome is unknown (timeout, connection error, 5xx, 429/418) is never
+repeated blindly: the next attempt looks the order up again, and if that lookup cannot answer
+either, nothing is sent. So a retry, a duplicate request or a restart re-finds the order instead
+of placing a second one. When the attempts run out, :class:`OutcomeUnknownError` tells the caller
+to reconcile later; it never guesses.
+
+**Safety.** The base URL is fixed to the testnet and re-checked on every request
+(``hosts.require_allowed``); there is no way to point this at production. Keys come from the
+environment, pass ``tradecore.keycheck`` first (refusing withdrawal, transfer or margin
+permission) and are never logged or put in an exception: errors carry the exception type or the
+exchange's own code and message, never the signed URL. Pairs are the three of A30; spot only.
+Quantities and prices are Decimal, sent as their exact text (NEW-6).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any, Final, Literal
+from urllib.parse import urlencode
+
+from engine.execution.hosts import TESTNET_BASE, no_redirect_opener, require_allowed
+from engine.execution.order_ids import BINANCE_PATTERN
+from engine.execution.ratelimit import (
+    DEFAULT_SOFT_WEIGHT,
+    Backoff,
+    CircuitBreaker,
+    CircuitOpenError,
+    retry_after_ms,
+    weight_pause_ms,
+)
+from engine.execution.states import State, from_binance
+from tradecore.keycheck import check_testnet_key
+
+__all__ = [
+    "PAIRS",
+    "ExchangeError",
+    "ExchangeFill",
+    "ExchangeOrder",
+    "KeyRefusedError",
+    "OrderRequest",
+    "OutcomeUnknownError",
+    "Response",
+    "TestnetClient",
+    "TransportError",
+    "urllib_transport",
+]
+
+PAIRS: Final = {"BTC/USDT": "BTCUSDT", "ETH/USDT": "ETHUSDT", "BNB/USDT": "BNBUSDT"}  # A30
+KEY_VAR: Final = "BINANCE_TESTNET_API_KEY"
+SECRET_VAR: Final = "BINANCE_TESTNET_API_SECRET"  # noqa: S105 - the name of a variable
+ORDER_DOES_NOT_EXIST: Final = -2013
+UNKNOWN_ORDER_ON_CANCEL: Final = -2011
+DUPLICATE_ORDER_MESSAGE: Final = "Duplicate order sent."
+TIMEOUT_SECONDS: Final = 10
+RECV_WINDOW_MS: Final = 5000
+
+Side = Literal["buy", "sell"]
+OrderType = Literal["limit", "market"]
+
+
+@dataclass(frozen=True)
+class Response:
+    status: int
+    headers: Mapping[str, str]
+    body: bytes
+
+
+class TransportError(OSError):
+    """No answer (timeout, connection reset): whether the request took effect is unknown."""
+
+
+Transport = Callable[[str, str, Mapping[str, str], int], Response]
+# R3: redirects are never followed (a 3xx comes back as an answer and is refused), so the key
+# header can never be sent to another host.
+_OPENER = no_redirect_opener()
+
+
+def urllib_transport(method: str, url: str, headers: Mapping[str, str], timeout: int) -> Response:
+    request = urllib.request.Request(  # noqa: S310 - the URL passed hosts.require_allowed
+        require_allowed(url), method=method, headers=dict(headers)
+    )
+    try:
+        with _OPENER.open(request, timeout=timeout) as answer:
+            return Response(answer.status, dict(answer.headers.items()), answer.read())
+    except urllib.error.HTTPError as error:
+        return Response(error.code, dict(error.headers.items()), error.read())
+    except (urllib.error.URLError, TimeoutError, OSError) as error:
+        # The message can contain the signed URL: keep only the type.
+        raise TransportError(type(error).__name__) from None
+
+
+class ExchangeError(RuntimeError):
+    """A definitive answer from the exchange (4xx with a code): the request did not take effect."""
+
+    def __init__(self, status: int, code: int | None, message: str) -> None:
+        super().__init__(f"exchange refused ({status}, code {code}): {message}")
+        self.status, self.code, self.message = status, code, message
+
+
+class OutcomeUnknownError(RuntimeError):
+    """Every attempt ended without a definitive answer; reconcile by client order id later."""
+
+
+class KeyRefusedError(PermissionError):
+    """The testnet key is missing, unreadable, or has a permission it must not have."""
+
+
+class _UnansweredError(Exception):
+    def __init__(self, delay_ms: int | None = None) -> None:
+        super().__init__("no definitive answer")
+        self.delay_ms = delay_ms
+
+
+@dataclass(frozen=True)
+class OrderRequest:
+    pair: str
+    side: Side
+    order_type: OrderType
+    quantity: Decimal
+    client_order_id: str
+    price: Decimal | None = None
+
+    def __post_init__(self) -> None:
+        if self.pair not in PAIRS:
+            raise ValueError(f"{self.pair}: only {sorted(PAIRS)} (A30)")
+        if self.side not in ("buy", "sell") or self.order_type not in ("limit", "market"):
+            raise ValueError("side is buy or sell; type is limit or market (spot only)")
+        for name, value in (("quantity", self.quantity), ("price", self.price)):
+            if value is not None and (
+                not isinstance(value, Decimal) or not value.is_finite() or value <= 0
+            ):
+                raise ValueError(f"{name} must be a positive, finite Decimal")
+        if (self.order_type == "limit") != (self.price is not None):
+            raise ValueError("a limit order has a price; a market order has none")
+        if not BINANCE_PATTERN.fullmatch(self.client_order_id):
+            raise ValueError("client_order_id is not a valid Binance client order id")
+
+
+@dataclass(frozen=True)
+class ExchangeOrder:
+    client_order_id: str
+    exchange_order_id: str
+    pair: str
+    state: State
+    status: str  # the exchange's own status text
+    quantity: Decimal
+    filled: Decimal
+    price: Decimal | None
+
+
+@dataclass(frozen=True)
+class ExchangeFill:
+    trade_id: str
+    quantity: Decimal
+    price: Decimal
+    fee: Decimal
+    fee_asset: str
+    at: datetime
+
+
+def _text(value: Decimal) -> str:
+    return format(value, "f")
+
+
+def _decimal(raw: object, name: str) -> Decimal:
+    if isinstance(raw, bool) or not isinstance(raw, str | int | Decimal):
+        raise ValueError(f"{name}: unexpected type")
+    value = Decimal(str(raw))
+    if not value.is_finite():
+        raise ValueError(f"{name}: not finite")
+    return value
+
+
+def _pair_of(symbol: str) -> str:
+    for pair, exchange_symbol in PAIRS.items():
+        if exchange_symbol == symbol:
+            return pair
+    raise ValueError(f"unexpected symbol {symbol!r}")
+
+
+def _order(body: Mapping[str, Any]) -> ExchangeOrder:
+    price = _decimal(body.get("price", "0"), "price")
+    return ExchangeOrder(
+        client_order_id=str(body["clientOrderId"]),
+        exchange_order_id=str(body["orderId"]),
+        pair=_pair_of(str(body["symbol"])),
+        state=from_binance(str(body["status"])),
+        status=str(body["status"]),
+        quantity=_decimal(body["origQty"], "origQty"),
+        filled=_decimal(body["executedQty"], "executedQty"),
+        price=price if price > 0 else None,
+    )
+
+
+def _json(response: Response) -> Any:
+    try:
+        return json.loads(response.body, parse_float=Decimal)
+    except ValueError:
+        raise ExchangeError(response.status, None, "unreadable answer") from None
+
+
+def _refusal(response: Response) -> ExchangeError:
+    body = _json(response)
+    if isinstance(body, dict):
+        code = body.get("code")
+        return ExchangeError(
+            response.status, code if isinstance(code, int) else None, str(body.get("msg", ""))
+        )
+    return ExchangeError(response.status, None, "unexpected answer")
+
+
+def _wall_ms() -> int:
+    return time.time_ns() // 1_000_000
+
+
+def _sleep_ms(ms: int) -> None:
+    time.sleep(ms / 1000)  # time.sleep takes seconds; a delay, never an amount
+
+
+@dataclass
+class TestnetClient:
+    key: str = field(repr=False)
+    secret: str = field(repr=False)
+    transport: Transport = urllib_transport
+    clock_ms: Callable[[], int] = _wall_ms
+    sleep_ms: Callable[[int], None] = _sleep_ms
+    backoff: Backoff = field(default_factory=Backoff)
+    breaker: CircuitBreaker = field(default_factory=CircuitBreaker)
+    max_attempts: int = 4
+    soft_weight: int = DEFAULT_SOFT_WEIGHT
+    sends: int = 0  # order-creating requests actually sent (evidence for the duplicate tests)
+    _uncertain: bool = field(default=False, repr=False)
+
+    __test__ = False  # not a pytest test class, despite the name
+
+    def __post_init__(self) -> None:
+        if not self.key or not self.secret:
+            raise KeyRefusedError("a testnet key and secret are required")
+        if self.max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+
+    @classmethod
+    def from_env(
+        cls,
+        env: Mapping[str, str] | None = None,
+        *,
+        account: Callable[[str, str], Mapping[str, object]] | None = None,
+        **kwargs: Any,
+    ) -> TestnetClient:
+        """Read the testnet key from the environment and refuse it unless keycheck accepts it."""
+        source = os.environ if env is None else env
+        key, secret = source.get(KEY_VAR, ""), source.get(SECRET_VAR, "")
+        if not key or not secret:
+            raise KeyRefusedError("set the testnet key variables on the owner's machine")
+        if account is None:
+            from engine.keycheck.__main__ import fetch_account  # noqa: PLC0415
+
+            account = fetch_account
+        try:
+            permissions = account(key, secret)
+        except (urllib.error.URLError, OSError, ValueError) as error:
+            raise KeyRefusedError(
+                f"permissions could not be read ({type(error).__name__})"
+            ) from None
+        verdict = check_testnet_key(permissions)
+        if not verdict.accepted:
+            raise KeyRefusedError("; ".join(verdict.reasons))
+        return cls(key, secret, **kwargs)
+
+    # Transport ------------------------------------------------------------------------------
+
+    def _signed_url(self, path: str, params: Mapping[str, str]) -> str:
+        query = urlencode(
+            {**params, "timestamp": str(self.clock_ms()), "recvWindow": str(RECV_WINDOW_MS)}
+        )
+        signature = hmac.new(self.secret.encode(), query.encode(), hashlib.sha256).hexdigest()
+        return require_allowed(f"{TESTNET_BASE}{path}?{query}&signature={signature}")
+
+    def _call(
+        self, method: str, path: str, params: Mapping[str, str], *, bypass_breaker: bool = False
+    ) -> Response:
+        """One request. Raises :class:`_UnansweredError` when the outcome is not definitive.
+
+        ``bypass_breaker`` skips the breaker's cool-down (R4: a cancel reduces exposure); the
+        call's result still counts towards it.
+        """
+        if not bypass_breaker:
+            self.breaker.before_call()
+        url = self._signed_url(path, params)
+        try:
+            response = self.transport(method, url, {"X-MBX-APIKEY": self.key}, TIMEOUT_SECONDS)
+        except TransportError as error:
+            self.breaker.failure(f"transport: {error}")
+            raise _UnansweredError from None
+        pause = weight_pause_ms(response.headers, self.clock_ms(), self.soft_weight)
+        if pause:
+            self.sleep_ms(pause)
+        if response.status in (418, 429):
+            self.breaker.failure(f"rate limited ({response.status})")
+            raise _UnansweredError(retry_after_ms(response.headers, self.backoff.cap_ms))
+        if response.status >= 500:
+            self.breaker.failure(f"server error ({response.status})")
+            raise _UnansweredError
+        self.breaker.success()
+        if 300 <= response.status < 400:  # R3: a redirect is a definitive refusal, never followed
+            raise ExchangeError(response.status, None, "redirect refused")
+        return response
+
+    def _wait(self, attempt: int, unanswered: _UnansweredError | None) -> None:
+        if unanswered is not None and unanswered.delay_ms is not None:
+            self.sleep_ms(unanswered.delay_ms)
+        else:
+            self.sleep_ms(self.backoff.delay_ms(attempt))
+
+    # Endpoints ------------------------------------------------------------------------------
+
+    def get(
+        self, pair: str, client_order_id: str, *, bypass_breaker: bool = False
+    ) -> ExchangeOrder | None:
+        """The order by client id; None only when the exchange confirms it does not exist."""
+        response = self._call(
+            "GET",
+            "/api/v3/order",
+            {"symbol": PAIRS[pair], "origClientOrderId": client_order_id},
+            bypass_breaker=bypass_breaker,
+        )
+        if response.status == 200:
+            return _order(_json(response))
+        refusal = _refusal(response)
+        if refusal.code == ORDER_DOES_NOT_EXIST:
+            return None
+        raise refusal
+
+    def lookup(
+        self, pair: str, client_order_id: str, *, bypass_breaker: bool = False
+    ) -> ExchangeOrder | None:
+        """:meth:`get`, retried; raises :class:`OutcomeUnknownError` if it never answers or the
+        circuit breaker is open (R4)."""
+        last: _UnansweredError | None = None
+        for attempt in range(self.max_attempts):
+            if attempt:
+                self._wait(attempt, last)
+            try:
+                return self.get(pair, client_order_id, bypass_breaker=bypass_breaker)
+            except _UnansweredError as unanswered:
+                last = unanswered
+            except CircuitOpenError:
+                raise OutcomeUnknownError("the circuit breaker is open; reconcile later") from None
+        raise OutcomeUnknownError("the order could not be looked up; reconcile later")
+
+    def place(self, request: OrderRequest) -> ExchangeOrder:
+        """Place ``request`` at most once: look up, send only if confirmed absent, repeat.
+
+        R2: once a send went out without a definitive answer, the order may exist. A later
+        definitive refusal (other than "does not exist" on the lookup) then raises
+        :class:`OutcomeUnknownError`, never :class:`ExchangeError`, so the caller leaves the
+        order ``new`` for reconcile and never records it as rejected. R4: an open circuit
+        breaker also raises :class:`OutcomeUnknownError`.
+        """
+        self._uncertain = False  # set once a send goes out and its outcome is unknown
+        try:
+            return self._place(request)
+        except CircuitOpenError:
+            raise OutcomeUnknownError("the circuit breaker is open; reconcile later") from None
+        except ExchangeError:
+            if self._uncertain:
+                raise OutcomeUnknownError(
+                    "refused after a send with no answer; the order may exist; reconcile later"
+                ) from None
+            raise
+
+    def _place(self, request: OrderRequest) -> ExchangeOrder:
+        last: _UnansweredError | None = None
+        for attempt in range(self.max_attempts):
+            if attempt:
+                self._wait(attempt, last)
+            try:
+                found = self.get(request.pair, request.client_order_id)
+            except _UnansweredError as unanswered:
+                last = unanswered
+                continue  # no confirmed absence: never send
+            if found is not None:
+                return found
+            params = {
+                "symbol": PAIRS[request.pair],
+                "side": request.side.upper(),
+                "type": request.order_type.upper(),
+                "quantity": _text(request.quantity),
+                "newClientOrderId": request.client_order_id,
+                "newOrderRespType": "RESULT",
+            }
+            if request.price is not None:
+                params |= {"price": _text(request.price), "timeInForce": "GTC"}
+            self.sends += 1
+            try:
+                response = self._call("POST", "/api/v3/order", params)
+            except _UnansweredError as unanswered:
+                last = unanswered
+                self._uncertain = True
+                continue  # the next attempt looks the order up before anything else
+            if response.status == 200:
+                return _order(_json(response))
+            refusal = _refusal(response)
+            if refusal.message == DUPLICATE_ORDER_MESSAGE:
+                last = None
+                continue  # it exists after all: the next lookup returns it
+            raise refusal
+        raise OutcomeUnknownError("no definitive answer after every attempt; reconcile later")
+
+    def cancel(self, pair: str, client_order_id: str) -> ExchangeOrder:
+        """Cancel by client id; the order's state afterwards (it may have filled first)."""
+        for attempt in range(self.max_attempts):
+            if attempt:
+                self._wait(attempt, None)
+            try:
+                response = self._call(
+                    "DELETE",
+                    "/api/v3/order",
+                    {"symbol": PAIRS[pair], "origClientOrderId": client_order_id},
+                    bypass_breaker=True,  # R4: a cancel reduces exposure; no cool-down for it
+                )
+            except _UnansweredError:
+                continue
+            if response.status == 200:
+                return _order(_json(response))
+            refusal = _refusal(response)
+            if refusal.code != UNKNOWN_ORDER_ON_CANCEL:
+                raise refusal
+            break  # not cancellable: already done, or absent; the lookup says which
+        found = self.lookup(pair, client_order_id, bypass_breaker=True)
+        if found is None:
+            raise ExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
+        return found
+
+    def amend_quantity(self, pair: str, client_order_id: str, quantity: Decimal) -> ExchangeOrder:
+        """Reduce an open order's quantity, keeping its queue priority (``keepPriority``)."""
+        if not isinstance(quantity, Decimal) or not quantity.is_finite() or quantity <= 0:
+            raise ValueError("quantity must be a positive, finite Decimal")
+        try:
+            response = self._call(
+                "PUT",
+                "/api/v3/order/amend/keepPriority",
+                {
+                    "symbol": PAIRS[pair],
+                    "origClientOrderId": client_order_id,
+                    "newQty": _text(quantity),
+                },
+            )
+        except _UnansweredError:
+            response = None
+        except CircuitOpenError:
+            raise OutcomeUnknownError("the circuit breaker is open; reconcile later") from None
+        if response is not None and response.status != 200:
+            raise _refusal(response)
+        found = self.lookup(pair, client_order_id)  # the amended state, read back
+        if found is None:
+            raise ExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
+        return found
+
+    def fills(self, pair: str, exchange_order_id: str) -> Sequence[ExchangeFill]:
+        """The trades of one order (partial fills included)."""
+        try:
+            response = self._call(
+                "GET", "/api/v3/myTrades", {"symbol": PAIRS[pair], "orderId": exchange_order_id}
+            )
+        except (_UnansweredError, CircuitOpenError):
+            raise OutcomeUnknownError("fills could not be read; reconcile later") from None
+        if response.status != 200:
+            raise _refusal(response)
+        body = _json(response)
+        if not isinstance(body, list):
+            raise ExchangeError(response.status, None, "unexpected trades answer")
+        return [
+            ExchangeFill(
+                trade_id=str(item["id"]),
+                quantity=_decimal(item["qty"], "qty"),
+                price=_decimal(item["price"], "price"),
+                fee=_decimal(item["commission"], "commission"),
+                fee_asset=str(item["commissionAsset"]),
+                at=datetime.fromtimestamp(int(item["time"]) // 1000, tz=UTC),
+            )
+            for item in body
+        ]

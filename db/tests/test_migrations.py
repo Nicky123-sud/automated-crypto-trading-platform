@@ -100,6 +100,9 @@ STRATEGY_CONFIG = BASELINE.with_name("0014_strategy_config.py")
 # S4-05: 0015 (S4-03) is frozen too now that 0016 builds on it.
 EQUITY_CAPITAL_SHA256 = "2a67b1a078681c156fcc9f58af9fccd39ab8564ef1ec13586c967366f7836824"
 EQUITY_CAPITAL = BASELINE.with_name("0015_equity_capital.py")
+# S4-10: 0016 (S4-05, merged as c9a1e39) is frozen too now that 0017 builds on it.
+DAILY_LOSS_SHA256 = "d304b71b5106bbffbcf249fab5d80ba0e8b1fe6d641a672d8e13ee70f84d60c1"
+DAILY_LOSS = BASELINE.with_name("0016_daily_loss.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -179,6 +182,8 @@ def test_round_trip() -> None:
     command.downgrade(alembic_config(), "0014")
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0015")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0016")
     command.upgrade(alembic_config(), "head")
 
 
@@ -576,3 +581,22 @@ def test_duplicate_candle_is_rejected(conn: Connection) -> None:
     conn.execute(text(row))
     with pytest.raises(DBAPIError, match="duplicate key"):
         conn.execute(text(row))
+
+
+def test_daily_loss_migration_is_unchanged() -> None:
+    content = DAILY_LOSS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == DAILY_LOSS_SHA256
+
+
+def test_downgrade_of_orders_and_fills_restores_the_previous_shape_exactly() -> None:
+    """S4-10: 0017's downgrade drops the three tables, the four functions and the trigger."""
+    previous = "0016"  # S4-05
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")

@@ -59,6 +59,53 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 S4-10 (#68, PR #219): review changes R5 and R6 (Claude Code)
+- **Objective:** Claude Web's required changes R5 and R6 to #219 (batch 10, step R-219).
+- **Implementation completed:**
+  - **R5:** `submit` and `reconcile` hold one session-level advisory lock per account (`lifecycle.account_lock`, keys `(5410, 32 bits of SHA-256 of the account id)`): `submit` from before the insert until after its last commit, `reconcile` for its whole pass. A reconcile during an in-flight send waits, then applies what the send placed; it never expires a `new` row still being sent. If the session's transaction has failed, the connection is invalidated, which releases the lock. R1 is kept: reconcile still never places.
+  - **R6:** `order_ids.py` checks the Binance pattern with `if not BINANCE_PATTERN.fullmatch(value): raise ValueError(...)` instead of an `assert`.
+  - Docs: EXCHANGE_INTEGRATION. No migration change (0017 still revises 0016).
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (284 files), the no-float check and Bandit on `engine/execution` are clean. New tests: a reconcile started while a send is held open waits on the account's advisory lock (seen in `pg_locks`), the row stays `new`, then the send's result is applied (`submitted`), reconcile counts it as applied and nothing is re-sent; the lock is free after an unknown outcome; a failed transaction invalidates the session and frees the lock; the lock keys; R6's explicit refusal. Full `db/tests` on a fresh TimescaleDB: **691 passed**. `engine/execution` coverage from the unit and database tests: 98% (gate 95%), `lifecycle.py` 100%.
+- **Security findings:** none.
+- **Known limitations:** **A0 (ADR-014 import boundary) is not done:** the owner's written PD-2 approval of ADR-014 has not been given, so per batch 10 nothing else was done for it. Two submits for one account now run one after the other, and a reconcile waits for at most one send's worst case. The exchange-side in-flight gap (INFERRED) is unchanged. The testnet runs are still not authorised; #68 stays open.
+- **Outstanding dependencies:** Claude Web's re-review, then the owner's "merge 219" (critical).
+- **Next recommended task:** R-228, the tile label CSS fix.
+
+## 2026-12-10 S4-10 (#68, PR #219): review changes R1 to R4 (Claude Code)
+- **Objective:** Claude Web's required changes to #219 (batch 9, step A1); everything else unchanged.
+- **Implementation completed:**
+  - **R1:** `reconcile()` never places an order. A row still `new` and confirmed absent moves to `expired` ("not placed before restart; not re-sent"), counted as `expired_unplaced`; the caller decides again through the risk service.
+  - **R2:** after a send with no definitive answer, a later definitive refusal (other than -2013 on the lookup) raises `OutcomeUnknownError`, so `submit()` leaves the row `new`.
+  - **R3:** no redirects. `hosts.no_redirect_opener()` is used by `engine/execution/client.py` and `engine/keycheck`, and a 3xx is a definitive refusal.
+  - **R4:** `CircuitOpenError` maps to `OutcomeUnknownError` in place, lookup, amend and fills; reconcile rolls back and goes on. `cancel()` bypasses the breaker's cool-down.
+  - Migration 0017 is unchanged (R1 uses the existing `new -> expired` move). Docs: EXCHANGE_INTEGRATION.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (281 files) and the no-float check are clean. `engine/tests`: 403 passed, 4 skipped (`testnet_orders`). New tests:
+  - R1: reconcile expires an unsent order and sends nothing, twice.
+  - R2: unit tests for a lookup refusal and a POST refusal after an unanswered send, and a refusal with no earlier send staying a refusal; plus a database test, where the row stays `new` and the next reconcile finds and applies the order.
+  - R3: a 302 answer is refused; local servers show a 302 to another host is not followed and that host never receives `X-MBX-APIKEY`; keycheck's default opener refuses redirects.
+  - R4: an open breaker is an unknown outcome for place, lookup, fills and amend; a cancel goes through during the cool-down; reconcile with an open breaker rolls back twice and finishes.
+  - Two rejected-path tests (lifecycle 100%).
+  - Coverage of `engine/execution` from the unit and database tests together: 98% (gate 95%).
+  - Full `db/tests` on a fresh TimescaleDB: 687 passed.
+- **Security findings:** none. R3 closes a header leak to a redirect target.
+- **Known limitations:** **the in-flight gap (INFERRED):** a lookup right after a timed-out send can answer -2013 while the order is still in flight; backoff and Binance's duplicate check for open ids mitigate it. The testnet runs are still not authorised; #68 stays open.
+- **Outstanding dependencies:** Claude Web's re-review, then the owner's "merge 219" (critical).
+- **Next recommended task:** A2, TD-18 to TD-20.
+
+## 2026-12-10 S4-10 (#68): order lifecycle, deterministic ids, retries, partial fills (Claude Code)
+- **Objective:** model every order our code places, with deterministic client order ids, lookup before any resend, partial fills, rate-limit backoff and a complete state history; Binance Spot Testnet only (FR-19, NEW-6, NFR-05, A46).
+- **Implementation completed:**
+  - `engine/execution/`: `hosts.py` (allowlist `testnet.binance.vision` only, checked on every request and in config validation), `order_ids.py`, `states.py`, `ratelimit.py` (`Retry-After`, used-weight pause, backoff with full jitter, a circuit breaker that emits one L1 `exchange_errors` event), `client.py` (signed `urllib` client; place, look up, cancel, amend by `keepPriority`, fills; key via keycheck first), `store.py` and `lifecycle.py` (record and commit before the send; reconcile at start).
+  - **Migration 0017** (revises 0016; one head): `orders`, `order_transitions` (append-only) and `fills`, with forced RLS. Writes only through `order_create`, `order_transition` and `fill_record`, for `trading_app` and the session account; the state machine is in the database too. 0016 is now frozen by hash.
+  - CI's no-float check covers `engine/execution`; the pytest marker `testnet_orders` is registered.
+- **Design decisions for review:** (1) The standard library, not CCXT and not httpx: no new dependency (`engine/keycheck` uses `urllib`; the ticket's "httpx-based" was inaccurate). (2) A lookup comes before **every** send, the first included. Binance accepts a re-used client id once the earlier order is filled, so only a lookup makes a duplicate request safe. (3) An unknown outcome is never retried blindly. When the attempts run out, `OutcomeUnknownError` leaves the order `new`, and `reconcile` places it only if the exchange confirms it absent. (4) An order that was once submitted and is now absent is reported, never re-sent. (5) A late fill of a cancelled order is recorded, but the state stays cancelled. (6) Every delay is whole milliseconds, so `engine/execution` joins the no-float check.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (281 files) and the no-float check are clean. `engine/tests -m "not testnet_orders"`: all passed; the unit tests give `client.py` 97%, `hosts`, `order_ids` and `states` 100%, `ratelimit` 99%. `db/tests/test_orders.py` and `test_order_lifecycle.py`: 33 passed, covering duplicate requests (one exchange order, one row), a restart mid-order (reconciles to one), partial fills counted once, illegal moves refused, another account refused, and the production venue refused. `test_isolation.py`, with the three tables in the cross-account probes, passed. Full `db/tests` on a fresh container: 683 passed (migration round trip, the 0017 downgrade shape and the frozen 0016 hash included).
+- **Testnet evidence: NOT RUN (not authorised).** The four `testnet_orders` tests (duplicate request, restart mid-order, amend and cancel, a fill read back in full) are written and skipped. They need the owner's written approval of these runs (from the M19 package) and the testnet key on the owner's machine. CI never runs them.
+- **Security findings:** none. Keys only from the environment, keycheck first, never logged. Errors never carry the signed URL (tested). The production host is refused in code, in config validation and in the database (`venue` check).
+- **Known limitations:** the acceptance criterion "duplicate-request and restart tests show exactly one exchange order **on testnet**" is met against the mocked exchange only, until the owner authorises the runs. Freqtrade's own orders are not yet observed into `orders` (S4-12 reconciler). The breaker's L1 event goes to a callback; wiring it to `risk_events` comes with its caller (S4-08).
+- **Outstanding dependencies:** the owner's "merge N" (critical: order paths, exchange integration, a migration with RLS and grants, a CI workflow change). Then the owner's authorisation of the testnet runs.
+- **Next recommended task:** the owner's decision on the S4-10 testnet runs; S4-07b (#65) is blocked until S4-10 merges.
+
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
 - **Implementation completed:**

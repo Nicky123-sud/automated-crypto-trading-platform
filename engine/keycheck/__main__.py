@@ -22,6 +22,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlencode
 
+from engine.execution.hosts import no_redirect_opener
 from tradecore.keycheck import check_testnet_key
 
 __all__ = ["TESTNET_HOST", "fetch_account", "main", "signed_query"]
@@ -31,6 +32,9 @@ _KEY_VAR = "BINANCE_TESTNET_API_KEY"
 _SECRET_VAR = "BINANCE_TESTNET_API_SECRET"  # noqa: S105  # nosec B105 - a variable name, not a secret
 # A fixed literal (issue #29): CodeQL infers taint from identifiers named "secret", so the
 # message must not be built from _SECRET_VAR even though it holds only a variable name.
+# R3 (#219): redirects are never followed, so the key header can never reach another host; a
+# 3xx answer raises HTTPError, which is refused like any unreadable answer.
+_OPEN = no_redirect_opener().open
 _MISSING_ENV_MESSAGE = (
     "REFUSED: set BINANCE_TESTNET_API_KEY and BINANCE_TESTNET_API_SECRET (testnet key only)\n"
 )
@@ -46,7 +50,7 @@ def fetch_account(
     key: str,
     secret: str,
     *,
-    opener: Callable[..., Any] = urllib.request.urlopen,
+    opener: Callable[..., Any] = _OPEN,
     clock: Callable[[], float] = time.time,
 ) -> Mapping[str, object]:
     url = f"{TESTNET_HOST}/api/v3/account?{signed_query(secret, int(clock() * 1000))}"
@@ -61,7 +65,7 @@ def fetch_account(
 def main(
     env: Mapping[str, str] | None = None,
     *,
-    opener: Callable[..., Any] = urllib.request.urlopen,
+    opener: Callable[..., Any] = _OPEN,
 ) -> int:
     env = os.environ if env is None else env
     key, secret = env.get(_KEY_VAR, ""), env.get(_SECRET_VAR, "")

@@ -58,7 +58,7 @@ ignore = ["PLR2004"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "engine/config_loader.py", "spikes", "db", "backtest/src", "backtest/tests", "risk/src", "risk/tests"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/execution", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "engine/config_loader.py", "spikes", "db", "backtest/src", "backtest/tests", "risk/src", "risk/tests"]
 # engine/strategy/base.py and its container_tests import freqtrade, which exists only in the pinned
 # image; they are type-checked by use there (S3-01).
 
@@ -69,6 +69,9 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "-ra --strict-markers"
+markers = [
+    "testnet_orders: places real orders on the Binance Spot Testnet; owner's machine only, never CI (S4-10, A46)",
+]
 testpaths = ["libs/tradecore/tests", "api/tests", "engine/tests", "db/tests", "backtest/tests", "risk/tests"]
 pythonpath = ["."]
 
