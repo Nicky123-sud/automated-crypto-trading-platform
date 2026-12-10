@@ -268,6 +268,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/halt/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear */
+        post: operations["clear_api_v1_halt_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/halt/platform/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Platform */
+        post: operations["stop_platform_api_v1_halt_platform_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/halt/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Account */
+        post: operations["stop_account_api_v1_halt_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -699,6 +750,26 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /** ClearOut */
+        ClearOut: {
+            /** Account Id */
+            account_id: string | null;
+            /**
+             * Reconciliation Run
+             * @default not available
+             */
+            reconciliation_run: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "cleared" | "not_halted";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "platform";
         };
         /** CodeIn */
         CodeIn: {
@@ -1189,6 +1260,27 @@ export interface components {
             credential: {
                 [key: string]: unknown;
             };
+        };
+        /** StopOut */
+        StopOut: {
+            /** Account Id */
+            account_id: string | null;
+            /**
+             * Level
+             * @default L2
+             * @constant
+             */
+            level: "L2";
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "set" | "unchanged";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "platform";
         };
         /** UserOut */
         UserOut: {
@@ -1786,6 +1878,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HaltOut"];
+                };
+            };
+        };
+    };
+    clear_api_v1_halt_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_platform_api_v1_halt_platform_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_account_api_v1_halt_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

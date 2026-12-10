@@ -1200,6 +1200,41 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (critical: risk path, service authentication, CI workflow). S4-03 starts only after this merges (A57).
 - **Next recommended task:** S3-09a (#55) while Docker is unavailable for S3-04, or S3-04 if it is.
 
+## 2026-12-09 S4-07a (#65): persistent halt without order cancel
+- **Objective:** L2 persistent halt: set by the risk service and the API emergency stop, cleared only by the platform owner with a hardware-key step-up and an incident report; the risk pipeline checks the halt first. No order is placed, changed or cancelled (cancel is S4-07b, after S4-10).
+- **Implementation completed:**
+  - **Migration 0013** (revises 0012; functions and grants only, no table or column; revokes `risk_app`'s direct UPDATE on `halt_state`, R1): internal `halt_apply` (never granted; only raises, L1 < L2 < L3; idempotent; writes `halt_state`, `risk_events` and `audit_log` in one transaction, audit row last); `risk_halt_set` (`risk_app`: L1 or L2, session account only); `account_emergency_stop`, `platform_emergency_stop`, `platform_clear_halt` (`api_app`, each re-checking the session user and account; the clear needs a 20 to 4000 character report and runs as the table owner, so the 0002 guard allows it).
+  - **Risk service:** `riskengine.halt` (`read_halt`, `set_halt`); the pipeline refuses with `account_halt:Lx` / `platform_halt:Lx`, and with `halt_unknown` when the halt cannot be read (fail closed). Still approves nothing.
+  - **API:** `POST /api/v1/halt/stop` (account owner, step-up `halt.stop.account`), `POST /api/v1/halt/platform/stop` (platform owner, `halt.stop.platform`), `POST /api/v1/halt/clear` (platform owner, `halt.clear`); a clear with an invalid report is refused 422 and audited (`admin.halt.clear_refused`). OpenAPI and web types regenerated.
+  - **CI (`stack` job):** a halt set through `risk_halt_set` survives risk, API, database and full-stack restarts, and the risk service still refuses for it after each.
+  - **Docs:** RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE (grants), INCIDENT_RESPONSE (stop and clear procedure).
+- **Design decisions for review:** (1) the platform stop has its own path (`/halt/platform/stop`) so each route keeps one RBAC declaration; the ticket named one path. (2) The ticket expected a migration only for a new column; 0013 adds functions because `api_app` must not clear directly. (3) The reconciliation run is recorded as "not available" until S4-12. (4) R1 (review of 9 Dec 2026): 0013 revokes `risk_app`'s 0011 column UPDATE on `halt_state` (restored by the downgrade); the risk service changes a halt only through `risk_halt_set`, which never lowers one. (5) Merged after S3-10 and TD-17: 0013 now revises 0012, and the restart drill signs its approval calls.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (152 files) clean; governance check 0 problems; `db/tests/test_halt.py` 35 passed; `risk/tests` 49 passed; `api/tests/halt` 12 passed. Full `db/tests` and `api/tests` with coverage: CI (local full run limited by this machine).
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** no order cancel on L2 (S4-07b); no UI (S6-05); heartbeat, reconciler and watchdog triggers come with S6-04, S4-12, S6-07; none on migration order (S3-10 is merged; 0013 revises 0012).
+- **Outstanding dependencies:** the owner's "merge N" (critical: kill switch and halt, auth step-up, grants migration, CI workflow change).
+- **Next recommended task:** TD-17 (#191), then S4-03 only after TD-17 is merged (A57).
+
+## 2026-12-09 Docs: TD-18 to TD-21 filed (review of PRs #193 and #194)
+- **Objective:** file the review's follow-ups as tickets, specs only (owner's instruction, 9 Dec 2026).
+- **Implementation completed:** TD-18 (F1, oversized body refused before reading), TD-19 (F2, `request_id_reuse` answers `approval_id` null), TD-20 (F3, `RISK_SERVICE_KEY` rotation with a bounded previous key, before S4-09), TD-21 (N2, S4-09 re-checks the halt immediately before sending an entry); BACKLOG rows added.
+- **Tests executed:** governance check (VERIFIED, see the PR). No code.
+- **Known limitations:** the GitHub issues are not published yet; publish them with `.github/scripts/publish_phase_issues.sh` after this PR merges, so the specs and issues stay in step. State is FILED: refinement and READY belong to Claude Web and the owner.
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** none from this PR.
+
+## 2026-12-09 S3-04 (#50): backtest runner, baselines and doubled-cost reports
+- **Objective:** one command runs a strategy through Freqtrade, re-fills it at 1x and 2x costs, computes the metrics, compares against hold-cash and buy-and-hold BTC, splits by pair and regime, and writes a reproducible report to private storage (FR-16).
+- **Implementation completed:** `backtest.candles` (load from `candles`; gap check, no interpolation), `backtest.freqtrade_job` (pinned image from compose, `--network none`, guard first, read-only mounts; markets from the committed public `exchangeInfo` snapshot, which also gives the exchange rules), `backtest.regime` (simple trend and ATR label until S5-09), `backtest.report` (accounting, mark-to-market equity on a labelled simulated balance, metrics as Decimal strings, baselines, splits, inputs hash, JSON and Markdown; `NoCost` refused), `backtest.run` (CLI; exit 2 refused, 3 Freqtrade, 4 store). `fills.atr_at` exposes the fill rules' ATR for the baseline.
+- **Design decisions for review:** (1) Market metadata from a committed snapshot of Binance's public `exchangeInfo` (three pairs; public data, no key) so Freqtrade makes no exchange call; re-check it before G1. (2) The catalog strategy id is the snake_case form of the Freqtrade class (`SignalWithStop` -> `signal_with_stop`), the pattern `research_runs` requires. (3) The runner's verdict is at 2x costs: `inconclusive` below 30 trades, `pass` only if net PnL is positive and beats both baselines; it is not a gate assessment. (4) An `open_at_end` position is marked to market in the equity curve and is not counted as a closed trade.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (219 files), no-float check clean; `backtest/tests` 191 passed, `backtest/src` coverage **98.50%** (gate 95%). Local evidence with the pinned Freqtrade image: a 3-day synthetic BTC/USDT run of `SignalWithStop` exited 0 twice with the same inputs hash and the same report address (byte-identical report); redacted summary: `strategy=SignalWithStop verdict=inconclusive inputs_hash=085f5f41...`.
+- **Results:** CI: see the PR.
+- **Security findings:** none. Reports stay in the research store (outside the repository); nothing from a run is committed.
+- **Known limitations:** the Docker step runs only locally (CI's quality job has no Docker; adding it to the stack job would be a CI workflow change); the regime label is a placeholder for S5-09; 1m validation runs are possible (`--timeframe 1m`) but not yet exercised on real data.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: research code, places no order).
+- **Next recommended task:** S3-09a (#55); S3-05 depends on this PR.
+
 ## 2026-12-10 S3-09a (#55): owner-approved strategy configuration, database, API and engine loader
 - **Objective:** versioned per-account strategy configurations; the account owner approves with a hardware key; risk increases take effect 24 hours after approval and can be cancelled; the engine runs only configurations in force (FR-11, FR-32, A15).
 - **Implementation completed:**
