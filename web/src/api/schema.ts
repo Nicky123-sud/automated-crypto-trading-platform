@@ -681,6 +681,8 @@ export interface components {
              * Format: date-time
              */
             effective_at: string;
+            /** Risk Increasing */
+            risk_increasing: boolean;
         };
         /** Balance */
         Balance: {

@@ -16,7 +16,11 @@ user and an active owner of the session's account (SQLSTATE 42501 otherwise):
 - ``strategy_config_propose(actor, account, strategy, params, pairs, allocation, risk_increasing,
   config_hash)``: the next version;
 - ``strategy_config_approve(actor, account, config, config_hash, assertion_hash)``: refuses a hash
-  that is not the stored one (the approval is bound to the exact content);
+  that is not the stored one (the approval is bound to the exact content). It decides
+  ``risk_increasing`` again at approval, against the configuration in force then (the stricter of
+  the proposal's flag and the new comparison, ``strategy_config_increases``), so a stale proposal
+  cannot skip the 24-hour delay; a risk-increasing approval is refused while the account or the
+  platform is halted;
 - ``strategy_config_cancel(actor, account, config)``: only while the approval is not yet effective.
 
 ``api_app`` gets EXECUTE on the three functions and SELECT on both tables (its own account
@@ -24,7 +28,7 @@ only); ``trading_app`` gets SELECT (the engine loader). Risk limits are not stor
 (``config/risk.toml``).
 
 Revision ID: 0014
-Revises: 0012 (0013 once S4-07a, PR #193, is merged before this branch)
+Revises: 0013 (S4-07a)
 Create Date: 2026-12-09
 """
 
@@ -33,7 +37,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0014"
-down_revision = "0012"
+down_revision = "0013"
 branch_labels = None
 depends_on = None
 
@@ -143,37 +147,101 @@ BEGIN
 END
 $$;
 
--- result: approved | not_found | hash_mismatch | already_approved
+-- Is `proposed` riskier than `current` (the configuration in force)? The same rule as
+-- tradeapi.strategies.classify.risk_increasing: nothing in force, a new pair, a larger allocation,
+-- a wider stop_distance, or any other parameter added, removed or changed.
+CREATE FUNCTION strategy_config_increases(
+    new_pairs text[], new_allocation numeric, new_params jsonb,
+    cur_pairs text[], cur_allocation numeric, cur_params jsonb
+) RETURNS boolean
+    LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
+    SELECT cur_pairs IS NULL
+        OR NOT (new_pairs <@ cur_pairs)
+        OR new_allocation > cur_allocation
+        OR EXISTS (
+            SELECT 1
+              FROM (SELECT jsonb_object_keys(new_params)
+                    UNION SELECT jsonb_object_keys(cur_params)) AS k (key)
+             WHERE NOT (new_params ? k.key) OR NOT (cur_params ? k.key)
+                OR CASE WHEN k.key = 'stop_distance'
+                        THEN (new_params ->> k.key)::numeric > (cur_params ->> k.key)::numeric
+                        ELSE (new_params ->> k.key)::numeric <> (cur_params ->> k.key)::numeric
+                   END)
+$$;
+REVOKE ALL ON FUNCTION strategy_config_increases(text[], numeric, jsonb, text[], numeric, jsonb)
+    FROM PUBLIC;
+
+-- result: approved | not_found | hash_mismatch | already_approved | halted
+-- Revalidated at approval, never trusted from the proposal (review of #197): under the same lock
+-- as strategy_config_propose, the configuration is compared with the one in force NOW, and it is
+-- risk-increasing if it was at proposal OR is now (the stricter of the two). A risk-increasing
+-- approval is refused while the account or the platform is halted, or if the halt row is missing.
 CREATE FUNCTION strategy_config_approve(
     actor uuid, account uuid, config uuid, config_hash text, assertion_hash text
-) RETURNS TABLE (result text, approved_at timestamptz, effective_at timestamptz)
+) RETURNS TABLE (result text, approved_at timestamptz, effective_at timestamptz,
+                 risk_increasing boolean)
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 #variable_conflict use_column
 DECLARE
-    row_hash TEXT;
+    target public.strategy_configs%ROWTYPE;
+    cur_pairs TEXT[];
+    cur_allocation NUMERIC;
+    cur_params JSONB;
     increasing BOOLEAN;
+    halted_now BOOLEAN;
+    halt_rows BIGINT;
+    previous_scope TEXT := current_setting('app.scope', true);
     now_at TIMESTAMPTZ := now();
     takes_effect TIMESTAMPTZ;
 BEGIN
     PERFORM public.strategy_config_require_owner(strategy_config_approve.actor,
                                                  strategy_config_approve.account);
-    SELECT c.config_hash, c.risk_increasing INTO row_hash, increasing
-      FROM public.strategy_configs c
+    SELECT * INTO target FROM public.strategy_configs c
      WHERE c.id = strategy_config_approve.config
-       AND c.account_id = strategy_config_approve.account
-       FOR UPDATE;
+       AND c.account_id = strategy_config_approve.account;
     IF NOT FOUND THEN
-        RETURN QUERY SELECT 'not_found'::text, NULL::timestamptz, NULL::timestamptz;
+        RETURN QUERY SELECT 'not_found'::text, NULL::timestamptz, NULL::timestamptz, NULL::boolean;
         RETURN;
     END IF;
-    IF row_hash IS DISTINCT FROM strategy_config_approve.config_hash THEN
-        RETURN QUERY SELECT 'hash_mismatch'::text, NULL::timestamptz, NULL::timestamptz;
+    -- Serialise with proposals and other approvals of this account and strategy.
+    PERFORM pg_advisory_xact_lock(hashtextextended(
+        strategy_config_approve.account::text || '/' || target.strategy, 0));
+    PERFORM 1 FROM public.strategy_configs c WHERE c.id = target.id FOR UPDATE;
+    IF target.config_hash IS DISTINCT FROM strategy_config_approve.config_hash THEN
+        RETURN QUERY SELECT 'hash_mismatch'::text, NULL::timestamptz, NULL::timestamptz,
+                            NULL::boolean;
         RETURN;
     END IF;
     IF EXISTS (SELECT 1 FROM public.config_approvals a
                 WHERE a.config_id = strategy_config_approve.config) THEN
-        RETURN QUERY SELECT 'already_approved'::text, NULL::timestamptz, NULL::timestamptz;
+        RETURN QUERY SELECT 'already_approved'::text, NULL::timestamptz, NULL::timestamptz,
+                            NULL::boolean;
         RETURN;
+    END IF;
+    SELECT c.pairs, c.allocation, c.params INTO cur_pairs, cur_allocation, cur_params
+      FROM public.strategy_configs c
+      JOIN public.config_approvals a ON a.config_id = c.id
+     WHERE c.account_id = strategy_config_approve.account
+       AND c.strategy = target.strategy
+       AND a.cancelled_at IS NULL
+       AND a.effective_at <= now_at
+     ORDER BY a.effective_at DESC, c.version DESC
+     LIMIT 1;
+    increasing := target.risk_increasing
+        OR coalesce(public.strategy_config_increases(target.pairs, target.allocation,
+                                                     target.params, cur_pairs, cur_allocation,
+                                                     cur_params), true);
+    IF increasing THEN
+        -- The platform row is visible only in platform scope (0002); restored straight after.
+        PERFORM set_config('app.scope', 'platform', true);
+        SELECT count(*), coalesce(bool_or(h.halted), true) INTO halt_rows, halted_now
+          FROM public.halt_state h
+         WHERE h.account_id = strategy_config_approve.account OR h.account_id IS NULL;
+        PERFORM set_config('app.scope', coalesce(previous_scope, ''), true);
+        IF halted_now OR halt_rows <> 2 THEN
+            RETURN QUERY SELECT 'halted'::text, NULL::timestamptz, NULL::timestamptz, true;
+            RETURN;
+        END IF;
     END IF;
     takes_effect := CASE WHEN increasing THEN now_at + interval '24 hours' ELSE now_at END;
     INSERT INTO public.config_approvals
@@ -181,7 +249,7 @@ BEGIN
     VALUES (strategy_config_approve.account, strategy_config_approve.config,
             strategy_config_approve.actor, now_at, takes_effect,
             strategy_config_approve.assertion_hash);
-    RETURN QUERY SELECT 'approved'::text, now_at, takes_effect;
+    RETURN QUERY SELECT 'approved'::text, now_at, takes_effect, increasing;
 END
 $$;
 
@@ -231,6 +299,7 @@ GRANT EXECUTE ON FUNCTION strategy_config_cancel(uuid, uuid, uuid) TO api_app;
 DOWNGRADE = r"""
 DROP FUNCTION strategy_config_cancel(uuid, uuid, uuid);
 DROP FUNCTION strategy_config_approve(uuid, uuid, uuid, text, text);
+DROP FUNCTION strategy_config_increases(text[], numeric, jsonb, text[], numeric, jsonb);
 DROP FUNCTION strategy_config_propose(uuid, uuid, text, jsonb, text[], numeric, boolean, text);
 DROP FUNCTION strategy_config_require_owner(uuid, uuid);
 DROP TABLE config_approvals;

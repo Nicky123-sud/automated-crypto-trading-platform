@@ -155,12 +155,17 @@
             "format": "date-time",
             "title": "Effective At",
             "type": "string"
+          },
+          "risk_increasing": {
+            "title": "Risk Increasing",
+            "type": "boolean"
           }
         },
         "required": [
           "config_id",
           "approved_at",
-          "effective_at"
+          "effective_at",
+          "risk_increasing"
         ],
         "title": "ApprovedOut",
         "type": "object"

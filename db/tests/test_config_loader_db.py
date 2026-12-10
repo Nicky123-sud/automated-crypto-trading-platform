@@ -56,6 +56,15 @@ def _world(cur: Any) -> tuple[str, str]:
         " VALUES (%s, %s, 'account_owner')",
         (account, user),
     )
+    # Both halts start set (0001, 0002) and a risk-increasing approval is refused while either is;
+    # cleared here inside the test's rolled-back transaction.
+    _set(cur, "app.scope", "platform")
+    cur.execute(
+        "UPDATE halt_state SET halted = FALSE, level = NULL, reason = NULL"
+        " WHERE account_id = %s OR account_id IS NULL",
+        (account,),
+    )
+    _set(cur, "app.scope", "")
     return user, account
 
 
@@ -135,7 +144,7 @@ def test_a_risk_increase_waits_24_hours_with_a_frozen_clock(db: psycopg.Connecti
     assert in_force["ema_rsi_trend"].allocation == Decimal("0.25")
 
 
-def test_a_decrease_is_immediate_and_the_latest_in_force_wins(db: psycopg.Connection[Any]) -> None:
+def test_the_latest_in_force_wins(db: psycopg.Connection[Any]) -> None:
     with db.cursor() as cur:
         user, account = _world(cur)
         _first, first_at = _propose_and_approve(cur, user, account, increasing=False)

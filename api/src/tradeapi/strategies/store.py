@@ -21,7 +21,16 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from tradeapi.rbac.roles import FORBIDDEN
 from tradeapi.strategies.classify import ConfigContent
 
-__all__ = ["ConfigRow", "approve", "cancel", "effective", "list_configs", "propose"]
+__all__ = [
+    "Approval",
+    "ConfigRow",
+    "approve",
+    "by_id",
+    "cancel",
+    "effective",
+    "list_configs",
+    "propose",
+]
 
 INSUFFICIENT_PRIVILEGE: Final = "42501"
 
@@ -89,6 +98,21 @@ async def effective(conn: AsyncConnection, strategy: str) -> ConfigRow | None:
     return None if found is None else _row(found)
 
 
+async def by_id(conn: AsyncConnection, config: UUID) -> ConfigRow | None:
+    """One configuration of the session's account (row-level security), or None."""
+    rows = await conn.execute(text(_SELECT + " WHERE c.id = :c"), {"c": config})
+    found = rows.first()
+    return None if found is None else _row(found)
+
+
+@dataclass(frozen=True)
+class Approval:
+    result: str  # approved | not_found | hash_mismatch | already_approved | halted
+    approved_at: datetime | None
+    effective_at: datetime | None
+    risk_increasing: bool | None  # decided again by the database at approval
+
+
 async def _call(conn: AsyncConnection, sql: str, params: dict[str, object]) -> Any:
     try:
         return await conn.execute(text(sql), params)
@@ -135,14 +159,15 @@ async def approve(  # noqa: PLR0913 - the actor, the account, the config and bot
     *,
     digest: str,
     assertion: str,
-) -> tuple[str, datetime | None, datetime | None]:
+) -> Approval:
     result = await _call(
         conn,
-        "SELECT result, approved_at, effective_at FROM strategy_config_approve(:u, :a, :c, :h, :x)",
+        "SELECT result, approved_at, effective_at, risk_increasing"
+        " FROM strategy_config_approve(:u, :a, :c, :h, :x)",
         {"u": actor, "a": account, "c": config, "h": digest, "x": assertion},
     )
     row = result.one()
-    return str(row[0]), row[1], row[2]
+    return Approval(str(row[0]), row[1], row[2], row[3])
 
 
 async def cancel(conn: AsyncConnection, actor: UUID, account: UUID, config: UUID) -> str:

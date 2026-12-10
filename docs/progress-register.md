@@ -60,6 +60,21 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 S3-09a (#55, PR #197): corrections from the review (Claude Code)
+- **Objective:** the batch 8 corrections to #197 before Claude Web's second review.
+- **Implementation completed:**
+  1. The three `assert account is not None` in `strategies/routes.py` (Bandit B101; removed under `python -O`) became `_account_of`, which refuses with 403 `no_active_account`.
+  2. Approval is revalidated: the stored configuration passes today's `content()` rules again (else 409 `config_invalid`, audited), and `strategy_config_approve` decides `risk_increasing` again under the propose lock against the configuration in force at approval (`strategy_config_increases`, the same rule as `classify.risk_increasing`), keeping the stricter of that and the proposal's flag. A risk increase is refused (409 `halted`, audited) while the account or the platform is halted or the halt row is missing; a decrease stays possible.
+  3. A stale proposal cannot skip the 24-hour delay (the review's case: 0.5 proposed while 0.5 was in force, active cut to 0.05, then approved: an increase with the full 24 hours). Other stale cases tested: nothing in force (always an increase), a cancelled approval is never the baseline, a pending larger configuration is not the baseline, an increase flagged at proposal keeps its delay after the value in force rose, and the halt changing after proposal.
+  4. 0014 revises 0013; one head. 0013 is frozen in the migration tests; the round trip includes 0013.
+  5. Latest `main` merged in (S4-07a and S3-04).
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (242 files) clean; Bandit `No issues identified`; `db/tests/test_strategy_config.py` and `test_config_loader_db.py` 54 passed; `db/tests/test_migrations.py` 45 passed; `api/tests/strategies` and `api/tests/halt` 22 passed; new unit tests and the inventories 86 passed; OpenAPI contract 1 passed.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. Design question for review: a decrease approved while an earlier increase is still pending is overridden when that increase takes effect (unchanged behaviour; owner may want a decrease to cancel pending increases).
+- **Known limitations:** every account and the platform start halted (0001, 0002), so the first configuration of a new account (always an increase) can be approved only after the platform owner clears both halts.
+- **Outstanding dependencies:** Claude Web's second review, then the owner's "merge 197" (critical).
+- **Next recommended task:** S3-05 (#51).
+
 ## 2026-12-09 #190 merged (S4-02); owner conditions A57 and A58 recorded (Claude Web)
 
 - On the owner's conditional approval (A57) I verified in the code before merging: the `risk` compose service has no `ports` (reachable only on the internal compose network, to the containers on it), the service exposes only /health, /ready and POST /v1/approvals and contains no halt code, and `risk_app` can set but never clear a halt (database test). #190 merged as `86096c5`. TD-17 (#191) is a prerequisite of S4-03.
@@ -1238,7 +1253,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 ## 2026-12-10 S3-09a (#55): owner-approved strategy configuration, database, API and engine loader
 - **Objective:** versioned per-account strategy configurations; the account owner approves with a hardware key; risk increases take effect 24 hours after approval and can be cancelled; the engine runs only configurations in force (FR-11, FR-32, A15).
 - **Implementation completed:**
-  - **Migration 0014** (revises 0012; 0013 once #193 is merged first): `strategy_configs`, `config_approvals` (composite FK into the configuration's account), forced RLS, and `strategy_config_propose`, `_approve` (bound to the stored `config_hash`; the database clock sets `effective_at`, +24 h for an increase) and `_cancel` (only before `effective_at`). No role writes either table directly; `api_app` and `trading_app` get SELECT.
+  - **Migration 0014** (revises 0013): `strategy_configs`, `config_approvals` (composite FK into the configuration's account), forced RLS, and `strategy_config_propose`, `_approve` (bound to the stored `config_hash`; the database clock sets `effective_at`, +24 h for an increase) and `_cancel` (only before `effective_at`). No role writes either table directly; `api_app` and `trading_app` get SELECT.
   - **API** (`tradeapi.strategies`): `GET /api/v1/strategies`, `POST /api/v1/strategies/{strategy}/configs`, `POST /api/v1/configs/{id}/approve` (step-up `strategy_config.approve`, payload `{config_id, config_hash}`), `POST /api/v1/configs/{id}/cancel`. The server validates (A30 pairs, Decimal strings, no risk-limit fields), classifies against the configuration in force (cash to trading, a new pair, a larger allocation, a wider stop or any other changed or unknown field is an increase) and audits every action and refusal.
   - **Engine loader** (`engine/config_loader.py`): the latest approved, non-cancelled configuration in force at a given `now` per strategy; none means cash; an invalid newest row is skipped and reported without falling back to an older one (fail closed).
   - Docs: DATABASE_ARCHITECTURE, SECURITY_CONTROLS; CI's no-float check covers the new modules.

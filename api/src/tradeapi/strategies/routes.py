@@ -10,8 +10,12 @@ rate limit and, on every write, the CSRF check:
   ``risk_increasing`` against the configuration in force (a client flag is refused) and the
   canonical ``config_hash``.
 - ``POST configs/{config_id}/approve`` (``account_owner``, step-up ``strategy_config.approve``
-  bound to ``{config_id, config_hash}``): the hash must be the stored one. A risk increase takes
-  effect 24 hours after approval (UTC, database clock); a decrease at once.
+  bound to ``{config_id, config_hash}``): the hash must be the stored one. The stored
+  configuration is validated again under today's rules, and the database decides again whether
+  it increases risk, against the configuration in force at approval (never only the proposal's
+  flag), so a stale proposal cannot skip the delay. A risk increase takes effect 24 hours after
+  approval (UTC, database clock) and is refused while the account or the platform is halted; a
+  decrease takes effect at once.
 - ``POST configs/{config_id}/cancel`` (``account_owner``): cancels an approval that is not yet in
   force; once in force, a new decreasing configuration replaces it at once.
 
@@ -58,6 +62,17 @@ HASH_MISMATCH: Final = ApiError(
 )
 ALREADY_APPROVED: Final = ApiError(
     HTTPStatus.CONFLICT, "already_approved", "This configuration is already approved"
+)
+HALTED: Final = ApiError(
+    HTTPStatus.CONFLICT,
+    "halted",
+    "A risk-increasing configuration cannot be approved while the account or platform is halted",
+)
+CONFIG_INVALID: Final = ApiError(
+    HTTPStatus.CONFLICT, "config_invalid", "The stored configuration no longer passes validation"
+)
+NO_ACCOUNT: Final = ApiError(
+    HTTPStatus.FORBIDDEN, "no_active_account", "This session has no active account"
 )
 NOT_CANCELLABLE: Final = ApiError(
     HTTPStatus.CONFLICT,
@@ -116,6 +131,7 @@ class ApprovedOut(BaseModel):
     config_id: UUID
     approved_at: datetime
     effective_at: datetime
+    risk_increasing: bool  # decided at approval, against the configuration in force then
 
 
 class CancelledOut(BaseModel):
@@ -125,6 +141,23 @@ class CancelledOut(BaseModel):
 
 def _text(value: Any) -> str:
     return format(value.normalize(), "f")
+
+
+def _account_of(authz: Any) -> UUID:
+    """The session's active account; refuse (403) rather than assume one exists."""
+    account = authz.active_account_id
+    if not isinstance(account, UUID):
+        raise NO_ACCOUNT
+    return account
+
+
+def _revalidate(row: store.ConfigRow) -> None:
+    """Run today's validation on the stored configuration; ConfigError if it no longer passes."""
+    content(
+        list(row.pairs),
+        format(row.allocation, "f"),
+        {key: format(value, "f") for key, value in row.params.items()},
+    )
 
 
 def _state(row: store.ConfigRow, in_force: dict[str, UUID], now: datetime) -> str:
@@ -183,8 +216,7 @@ async def list_strategies(request: Request) -> JSONResponse:
 async def propose(strategy: str, request: Request) -> JSONResponse:
     authz = authz_of(request)
     actor = user_of(authz)
-    account = authz.active_account_id
-    assert account is not None  # noqa: S101 - account_owner always has an active account
+    account = _account_of(authz)
     try:
         if not _STRATEGY_RE.match(strategy):
             raise ConfigError("strategy must be snake_case")
@@ -238,10 +270,32 @@ async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONRe
     step = await verify_step_up(request, "strategy_config.approve", body.payload, body.step_up)
     authz = authz_of(request)
     actor = user_of(authz)
-    account = authz.active_account_id
-    assert account is not None  # noqa: S101
-    async with account_tx(auth_service(request).engine, authz) as conn:
-        result, approved_at, effective_at = await store.approve(
+    account = _account_of(authz)
+    engine = auth_service(request).engine
+    async with account_tx(engine, authz) as conn:
+        stored = await store.by_id(conn, config_id)
+    invalid = None
+    try:
+        if stored is not None:
+            _revalidate(stored)
+    except ConfigError as exc:
+        invalid = str(exc)[:200]
+    if invalid is not None:
+        # Audited in its own transaction, so the refusal is recorded (the content never changes:
+        # no role can UPDATE strategy_configs, and the approval re-checks the hash).
+        async with account_tx(engine, authz) as conn:
+            await admin_store.record_admin(
+                conn,
+                "account.strategy_config.refused",
+                actor,
+                account,
+                config=str(config_id),
+                result="config_invalid",
+                reason=invalid,
+            )
+        raise CONFIG_INVALID
+    async with account_tx(engine, authz) as conn:
+        decided = await store.approve(
             conn,
             actor,
             account,
@@ -252,21 +306,34 @@ async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONRe
         await admin_store.record_admin(
             conn,
             "account.strategy_config.approved"
-            if result == "approved"
+            if decided.result == "approved"
             else "account.strategy_config.refused",
             actor,
             account,
             config=str(config_id),
-            result=result,
-            effective_at=None if effective_at is None else effective_at.isoformat(),
+            result=decided.result,
+            risk_increasing=decided.risk_increasing,
+            effective_at=None if decided.effective_at is None else decided.effective_at.isoformat(),
         )
-    if result == "not_found":
+    if decided.result == "not_found":
         raise NOT_FOUND
-    if result == "hash_mismatch":
+    if decided.result == "hash_mismatch":
         raise HASH_MISMATCH
-    if result != "approved" or approved_at is None or effective_at is None:
+    if decided.result == "halted":
+        raise HALTED
+    if (
+        decided.result != "approved"
+        or decided.approved_at is None
+        or decided.effective_at is None
+        or decided.risk_increasing is None
+    ):
         raise ALREADY_APPROVED
-    out = ApprovedOut(config_id=config_id, approved_at=approved_at, effective_at=effective_at)
+    out = ApprovedOut(
+        config_id=config_id,
+        approved_at=decided.approved_at,
+        effective_at=decided.effective_at,
+        risk_increasing=decided.risk_increasing,
+    )
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
@@ -274,8 +341,7 @@ async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONRe
 async def cancel(config_id: UUID, request: Request) -> JSONResponse:
     authz = authz_of(request)
     actor = user_of(authz)
-    account = authz.active_account_id
-    assert account is not None  # noqa: S101
+    account = _account_of(authz)
     async with account_tx(auth_service(request).engine, authz) as conn:
         result = await store.cancel(conn, actor, account, config_id)
         await admin_store.record_admin(
