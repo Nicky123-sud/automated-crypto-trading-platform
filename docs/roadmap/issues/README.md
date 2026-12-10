@@ -32,6 +32,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S2-13](phase-02/S2-13-invitations-user-admin.md) | Invitations and user administration (multi-user) | critical |
 | [TD-02](phase-02/TD-02-free-text-log-redaction.md) | Log redaction: name=value secrets in free text | high |
 | [S2-14](phase-02/S2-14-user-exchange-key-storage.md) | Per-user exchange key storage with permission check | critical |
+| [S2-15](phase-02/S2-15-afrikafx-branding.md) | AfrikaFX brand identity and design system (epic S2-15a to S2-15g; C2 to C5 decided, not authorised for implementation) | medium |
+| [S2-16](phase-02/S2-16-trading-environment-source.md) | Authoritative trading environment and mode, verified server-side (before the AfrikaFX environment indicator) | high |
 | [S2-12](phase-02/S2-12-auth-threat-model-review.md) | Auth threat-model update and phase security review | high |
 
 ## Phase 3: Trading research and backtesting (11)

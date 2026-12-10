@@ -59,6 +59,28 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 S2-15 finalised with the owner's C2 to C5 decisions; S2-16 environment ticket (Claude Code, docs only)
+- **Objective:** apply the owner's decisions of 10 Dec 2026, 14:50 UTC (C2 contrast, C3 amber warning, C4 no PROTECTED label, C5 backend-authoritative environment) to the S2-15 spec, and specify the backend environment ticket first.
+- **Implementation completed:** S2-15 section 4 marks each conflict Decided, Resolved or Owner; colour tokens with text, UI-boundary, amber and tint variants (brand hex values unchanged); seven status labels (STOPS CONFIRMED, UNVERIFIED, STALE DATA, WARNING, HALTED, REQUIRES OWNER ACTION, ENVIRONMENT UNVERIFIED); environment indicator moved to S2-15d after S2-16a; acceptance criteria 4, 6, 6a, 6b, tests, screenshots, sequence and risks updated. New `docs/roadmap/issues/phase-02/S2-16-trading-environment-source.md` (S2-16a read endpoint, S2-16b risk-service refusal, critical).
+- **Files changed:** S2-15 and S2-16 specs, `docs/roadmap/issues/README.md`, this file.
+- **Tests executed:** governance check (see the PR); contrast ratios recomputed with the WCAG formula (VERIFIED by script).
+- **Results:** no code changed, no order placed (VERIFIED: docs-only diff).
+- **Security findings:** none.
+- **Known limitations:** S2-16 file paths are hypotheses; S2-16b's "exits stay possible" follows the constitution and should be confirmed by the owner against "fail closed for trading actions".
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: implementation authorisation; C1 (legal view and trademark search), C9 (assets in the public repo), C10 (font assets); optional C12 and C13.
+- **Next recommended task:** on the owner's authorisation, S2-16a (backend) with S2-15a and S2-15b (frontend).
+
+## 2026-12-10 M19 authorisation package (CO-8a, #12) and AfrikaFX brand spec (S2-15) (Claude Code, docs only)
+- **Objective:** A59 item 4 and the owner's two follow-up instructions of 10 Dec 2026: the 11-point M19 Binance Spot Testnet authorisation package, and the AfrikaFX branding specification from the owner's brand direction.
+- **Implementation completed:** `docs/sprint-1/closeout/CO-8a-m19-probe-proposal.md` (objective and AC1 to AC9; BTCUSDT, MARKET and STOP_LOSS_LIMIT; 20 USDT; testnet-only host, key and redirect controls; expected responses and lifecycle per case T1 to T9; cancellation and open-order proof; cleanup and reconciliation R1 to R5; exposure cap; failure handling; no-withdrawal evidence; 11 required script fixes; exact PowerShell procedure; authorisation wording). `docs/roadmap/issues/phase-02/S2-15-afrikafx-branding.md` (frontend assessment, 14 conflicts C1 to C14, logo construction, colour tokens with measured contrast, typography, components, risk-state design, chart theming, sub-tickets S2-15a to S2-15g, file structure, acceptance criteria, test plan, sequence, risks). Link from CO-8; row in the issues README.
+- **Files changed:** the two files above, `docs/sprint-1/closeout/CO-8-m19-probe.md`, `docs/roadmap/issues/README.md`, this file.
+- **Tests executed:** `python3 .github/scripts/governance_check.py` (see the PR); contrast ratios computed with the WCAG relative-luminance formula (VERIFIED by script).
+- **Results:** no order placed, no key used, no code changed (VERIFIED: docs-only diff).
+- **Security findings:** the current `spikes/m19/stop_orders.py probe` has fixed client IDs, sells back `executedQty`, has no cleanup on failure (CO-8 says it does) and follows HTTP redirects with a signed request. Recorded as required fixes in CO-8a section 12; the probe must not run before they merge (INFERRED from the code, not run). The proposed brand colours fail WCAG AA as text (S2-15 C2); text variants proposed.
+- **Known limitations:** the T4, T6 and T8 error codes and `cancelReplace` behaviour come from Binance's public documentation, not a testnet run (NOT VERIFIED). The logo is not drawn yet (S2-15a). S2-15 is not published as a GitHub issue.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: which M19 cases to authorise; answers to S2-15 C1 to C14 (at least C2, C3, C4, C5, C10, C12).
+- **Next recommended task:** the M19 script-hardening PR (critical, owner merges); S2-15a and S2-15b after the spec is approved.
+
 ## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
 - **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
 - **Implementation completed:**

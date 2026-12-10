@@ -11,6 +11,8 @@
 | Source requirements | FR-20 |
 | Runs where | The owner's machine, with the owner's testnet key |
 
+**Authorisation package (10 Dec 2026):** [CO-8a-m19-probe-proposal.md](CO-8a-m19-probe-proposal.md) answers the owner's 11 points: cases, sizes, endpoint and key controls, expected lifecycle, cancellation, cleanup, exposure, failure handling, the no-withdrawal evidence and the exact commands. Nothing runs until the owner authorises named cases.
+
 ## Business outcome
 Confirms how a resting STOP_LOSS_LIMIT behaves on the testnet before Sprint 4 relies on it.
 
