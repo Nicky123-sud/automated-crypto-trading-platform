@@ -35,12 +35,13 @@ from decimal import Decimal
 from typing import Any, Final, Literal
 from urllib.parse import urlencode
 
-from engine.execution.hosts import TESTNET_BASE, require_allowed
+from engine.execution.hosts import TESTNET_BASE, no_redirect_opener, require_allowed
 from engine.execution.order_ids import BINANCE_PATTERN
 from engine.execution.ratelimit import (
     DEFAULT_SOFT_WEIGHT,
     Backoff,
     CircuitBreaker,
+    CircuitOpenError,
     retry_after_ms,
     weight_pause_ms,
 )
@@ -86,6 +87,9 @@ class TransportError(OSError):
 
 
 Transport = Callable[[str, str, Mapping[str, str], int], Response]
+# R3: redirects are never followed (a 3xx comes back as an answer and is refused), so the key
+# header can never be sent to another host.
+_OPENER = no_redirect_opener()
 
 
 def urllib_transport(method: str, url: str, headers: Mapping[str, str], timeout: int) -> Response:
@@ -93,7 +97,7 @@ def urllib_transport(method: str, url: str, headers: Mapping[str, str], timeout:
         require_allowed(url), method=method, headers=dict(headers)
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310
+        with _OPENER.open(request, timeout=timeout) as answer:
             return Response(answer.status, dict(answer.headers.items()), answer.read())
     except urllib.error.HTTPError as error:
         return Response(error.code, dict(error.headers.items()), error.read())
@@ -242,6 +246,7 @@ class TestnetClient:
     max_attempts: int = 4
     soft_weight: int = DEFAULT_SOFT_WEIGHT
     sends: int = 0  # order-creating requests actually sent (evidence for the duplicate tests)
+    _uncertain: bool = field(default=False, repr=False)
 
     __test__ = False  # not a pytest test class, despite the name
 
@@ -288,9 +293,16 @@ class TestnetClient:
         signature = hmac.new(self.secret.encode(), query.encode(), hashlib.sha256).hexdigest()
         return require_allowed(f"{TESTNET_BASE}{path}?{query}&signature={signature}")
 
-    def _call(self, method: str, path: str, params: Mapping[str, str]) -> Response:
-        """One request. Raises :class:`_UnansweredError` when the outcome is not definitive."""
-        self.breaker.before_call()
+    def _call(
+        self, method: str, path: str, params: Mapping[str, str], *, bypass_breaker: bool = False
+    ) -> Response:
+        """One request. Raises :class:`_UnansweredError` when the outcome is not definitive.
+
+        ``bypass_breaker`` skips the breaker's cool-down (R4: a cancel reduces exposure); the
+        call's result still counts towards it.
+        """
+        if not bypass_breaker:
+            self.breaker.before_call()
         url = self._signed_url(path, params)
         try:
             response = self.transport(method, url, {"X-MBX-APIKEY": self.key}, TIMEOUT_SECONDS)
@@ -307,6 +319,8 @@ class TestnetClient:
             self.breaker.failure(f"server error ({response.status})")
             raise _UnansweredError
         self.breaker.success()
+        if 300 <= response.status < 400:  # R3: a redirect is a definitive refusal, never followed
+            raise ExchangeError(response.status, None, "redirect refused")
         return response
 
     def _wait(self, attempt: int, unanswered: _UnansweredError | None) -> None:
@@ -317,10 +331,15 @@ class TestnetClient:
 
     # Endpoints ------------------------------------------------------------------------------
 
-    def get(self, pair: str, client_order_id: str) -> ExchangeOrder | None:
+    def get(
+        self, pair: str, client_order_id: str, *, bypass_breaker: bool = False
+    ) -> ExchangeOrder | None:
         """The order by client id; None only when the exchange confirms it does not exist."""
         response = self._call(
-            "GET", "/api/v3/order", {"symbol": PAIRS[pair], "origClientOrderId": client_order_id}
+            "GET",
+            "/api/v3/order",
+            {"symbol": PAIRS[pair], "origClientOrderId": client_order_id},
+            bypass_breaker=bypass_breaker,
         )
         if response.status == 200:
             return _order(_json(response))
@@ -329,20 +348,45 @@ class TestnetClient:
             return None
         raise refusal
 
-    def lookup(self, pair: str, client_order_id: str) -> ExchangeOrder | None:
-        """:meth:`get`, retried; raises :class:`OutcomeUnknownError` if it never answers."""
+    def lookup(
+        self, pair: str, client_order_id: str, *, bypass_breaker: bool = False
+    ) -> ExchangeOrder | None:
+        """:meth:`get`, retried; raises :class:`OutcomeUnknownError` if it never answers or the
+        circuit breaker is open (R4)."""
         last: _UnansweredError | None = None
         for attempt in range(self.max_attempts):
             if attempt:
                 self._wait(attempt, last)
             try:
-                return self.get(pair, client_order_id)
+                return self.get(pair, client_order_id, bypass_breaker=bypass_breaker)
             except _UnansweredError as unanswered:
                 last = unanswered
+            except CircuitOpenError:
+                raise OutcomeUnknownError("the circuit breaker is open; reconcile later") from None
         raise OutcomeUnknownError("the order could not be looked up; reconcile later")
 
     def place(self, request: OrderRequest) -> ExchangeOrder:
-        """Place ``request`` at most once: look up, send only if confirmed absent, repeat."""
+        """Place ``request`` at most once: look up, send only if confirmed absent, repeat.
+
+        R2: once a send went out without a definitive answer, the order may exist. A later
+        definitive refusal (other than "does not exist" on the lookup) then raises
+        :class:`OutcomeUnknownError`, never :class:`ExchangeError`, so the caller leaves the
+        order ``new`` for reconcile and never records it as rejected. R4: an open circuit
+        breaker also raises :class:`OutcomeUnknownError`.
+        """
+        self._uncertain = False  # set once a send goes out and its outcome is unknown
+        try:
+            return self._place(request)
+        except CircuitOpenError:
+            raise OutcomeUnknownError("the circuit breaker is open; reconcile later") from None
+        except ExchangeError:
+            if self._uncertain:
+                raise OutcomeUnknownError(
+                    "refused after a send with no answer; the order may exist; reconcile later"
+                ) from None
+            raise
+
+    def _place(self, request: OrderRequest) -> ExchangeOrder:
         last: _UnansweredError | None = None
         for attempt in range(self.max_attempts):
             if attempt:
@@ -369,6 +413,7 @@ class TestnetClient:
                 response = self._call("POST", "/api/v3/order", params)
             except _UnansweredError as unanswered:
                 last = unanswered
+                self._uncertain = True
                 continue  # the next attempt looks the order up before anything else
             if response.status == 200:
                 return _order(_json(response))
@@ -389,6 +434,7 @@ class TestnetClient:
                     "DELETE",
                     "/api/v3/order",
                     {"symbol": PAIRS[pair], "origClientOrderId": client_order_id},
+                    bypass_breaker=True,  # R4: a cancel reduces exposure; no cool-down for it
                 )
             except _UnansweredError:
                 continue
@@ -398,7 +444,7 @@ class TestnetClient:
             if refusal.code != UNKNOWN_ORDER_ON_CANCEL:
                 raise refusal
             break  # not cancellable: already done, or absent; the lookup says which
-        found = self.lookup(pair, client_order_id)
+        found = self.lookup(pair, client_order_id, bypass_breaker=True)
         if found is None:
             raise ExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
         return found
@@ -419,6 +465,8 @@ class TestnetClient:
             )
         except _UnansweredError:
             response = None
+        except CircuitOpenError:
+            raise OutcomeUnknownError("the circuit breaker is open; reconcile later") from None
         if response is not None and response.status != 200:
             raise _refusal(response)
         found = self.lookup(pair, client_order_id)  # the amended state, read back
@@ -432,7 +480,7 @@ class TestnetClient:
             response = self._call(
                 "GET", "/api/v3/myTrades", {"symbol": PAIRS[pair], "orderId": exchange_order_id}
             )
-        except _UnansweredError:
+        except (_UnansweredError, CircuitOpenError):
             raise OutcomeUnknownError("fills could not be read; reconcile later") from None
         if response.status != 200:
             raise _refusal(response)

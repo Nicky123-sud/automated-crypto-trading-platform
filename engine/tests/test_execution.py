@@ -291,6 +291,8 @@ class FakeExchange:
             return Response(503, {}, b"{}")
         if mode == "429":
             return Response(429, {"Retry-After": "2"}, b'{"code":-1003,"msg":"Too many"}')
+        if mode == "-1021":  # a definitive refusal that says nothing about the order
+            return Response(400, {}, b'{"code":-1021,"msg":"Timestamp outside recvWindow."}')
         result = self._handle(method, parts.path, params)
         if mode == "timeout_after":  # the exchange acted, but the answer never arrived
             raise TransportError("TimeoutError")
@@ -451,7 +453,7 @@ def test_repeated_failures_open_the_breaker_and_stop_calls() -> None:
         threshold=3, cooldown_ms=60_000, on_open=events.append, clock=lambda: 0
     )
     c = client(exchange, breaker=breaker, max_attempts=6)
-    with pytest.raises(ratelimit.CircuitOpenError):
+    with pytest.raises(OutcomeUnknownError, match="circuit breaker"):  # R4
         c.place(LIMIT)
     assert len(exchange.requests) == 3
     assert events and events[0]["event_type"] == "exchange_errors"
@@ -573,8 +575,9 @@ def test_the_urllib_transport_maps_answers_and_hides_the_url(
 ) -> None:
     import io  # noqa: PLC0415
     import urllib.error  # noqa: PLC0415
-    import urllib.request  # noqa: PLC0415
     from email.message import Message  # noqa: PLC0415
+
+    from engine.execution import client as client_module  # noqa: PLC0415
 
     url = "https://testnet.binance.vision/api/v3/order?signature=abc"
 
@@ -588,19 +591,19 @@ def test_the_urllib_transport_maps_answers_and_hides_the_url(
         def __exit__(self, *args: object) -> None:
             return None
 
-    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: Answer(b"{}"))
+    monkeypatch.setattr(client_module._OPENER, "open", lambda request, timeout: Answer(b"{}"))
     assert urllib_transport("GET", url, {}, 1) == Response(200, {}, b"{}")
 
     def http_error(request: object, timeout: int) -> None:
         raise urllib.error.HTTPError(url, 400, "bad", Message(), io.BytesIO(b'{"code":-1}'))
 
-    monkeypatch.setattr(urllib.request, "urlopen", http_error)
+    monkeypatch.setattr(client_module._OPENER, "open", http_error)
     assert urllib_transport("GET", url, {}, 1).status == 400
 
     def unreachable(request: object, timeout: int) -> None:
         raise urllib.error.URLError(f"failed {url}")
 
-    monkeypatch.setattr(urllib.request, "urlopen", unreachable)
+    monkeypatch.setattr(client_module._OPENER, "open", unreachable)
     with pytest.raises(TransportError) as failed:
         urllib_transport("GET", url, {}, 1)
     assert "signature" not in str(failed.value)
@@ -702,3 +705,128 @@ def test_a_client_needs_a_key_and_at_least_one_attempt() -> None:
         TestnetClient("", "secret")
     with pytest.raises(ValueError):
         TestnetClient("key", "secret", max_attempts=0)
+
+
+# Review changes R2 to R4 (#219) -------------------------------------------------------------------
+
+
+def test_r2_a_refusal_after_an_unanswered_send_is_outcome_unknown_not_rejected() -> None:
+    # The send reaches the exchange but no answer arrives; the next lookup is refused (-1021).
+    exchange = FakeExchange(script=["ok", "timeout_after", "-1021"])
+    with pytest.raises(OutcomeUnknownError, match="may exist"):
+        client(exchange).place(LIMIT)
+    assert len(exchange.orders) == 1  # it does exist: recording it as rejected would be wrong
+
+
+def test_r2_a_post_refusal_after_an_unanswered_send_is_outcome_unknown() -> None:
+    class RefusesSecondPost(FakeExchange):
+        posts = 0
+
+        def _handle(self, method: str, path: str, params: dict[str, str]) -> Response:
+            if method == "POST":
+                self.posts += 1
+                if self.posts == 1:  # the 5xx was answered before this fake handled a POST
+                    return Response(400, {}, b'{"code":-1013,"msg":"Filter failure"}')
+            return super()._handle(method, path, params)
+
+    exchange = RefusesSecondPost(script=["ok", "5xx"])  # the first send is unanswered (5xx)
+    with pytest.raises(OutcomeUnknownError):
+        client(exchange).place(LIMIT)
+
+
+def test_r2_a_refusal_with_no_earlier_send_stays_a_refusal() -> None:
+    exchange = FakeExchange(script=["-1021"])
+    with pytest.raises(ExchangeError) as refused:
+        client(exchange).place(LIMIT)
+    assert refused.value.code == -1021 and exchange.sends() == 0
+
+
+def test_r3_a_redirect_answer_is_a_definitive_refusal() -> None:
+    with pytest.raises(ExchangeError, match="redirect refused"):
+        scripted((302, b"")).get("BTC/USDT", CID)
+
+
+def test_r3_the_opener_never_follows_a_redirect_or_sends_the_key_elsewhere() -> None:
+    import threading  # noqa: PLC0415
+    import urllib.error  # noqa: PLC0415
+    import urllib.request  # noqa: PLC0415
+    from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: PLC0415
+
+    seen_by_other: list[str | None] = []
+
+    class Other(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen_by_other.append(self.headers.get("X-MBX-APIKEY"))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            return None
+
+    other = HTTPServer(("127.0.0.1", 0), Other)
+
+    class Redirecting(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{other.server_port}/steal")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:
+            return None
+
+    first = HTTPServer(("127.0.0.1", 0), Redirecting)
+    threads = [
+        threading.Thread(target=server.serve_forever, daemon=True) for server in (first, other)
+    ]
+    for thread in threads:
+        thread.start()
+    try:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{first.server_port}/", headers={"X-MBX-APIKEY": "key-7f3a"}
+        )
+        with pytest.raises(urllib.error.HTTPError) as answer:
+            hosts.no_redirect_opener().open(request, timeout=5)
+        assert answer.value.code == 302
+        assert seen_by_other == []  # the other host was never contacted
+    finally:
+        for server in (first, other):
+            server.shutdown()
+            server.server_close()
+
+
+def test_r3_keycheck_uses_the_no_redirect_opener_by_default() -> None:
+    import inspect  # noqa: PLC0415
+
+    from engine.keycheck import __main__ as keycheck  # noqa: PLC0415
+
+    default = inspect.signature(keycheck.fetch_account).parameters["opener"].default
+    assert default is keycheck._OPEN
+    handlers = [type(h).__name__ for h in default.__self__.handlers]  # type: ignore[attr-defined]
+    assert "_RefuseRedirect" in handlers and "HTTPRedirectHandler" not in handlers
+
+
+def _open_breaker() -> ratelimit.CircuitBreaker:
+    breaker = ratelimit.CircuitBreaker(threshold=1, cooldown_ms=60_000, clock=lambda: 0)
+    breaker.failure("down")
+    return breaker
+
+
+def test_r4_an_open_breaker_is_outcome_unknown_for_place_and_lookup() -> None:
+    exchange = FakeExchange()
+    c = client(exchange, breaker=_open_breaker())
+    with pytest.raises(OutcomeUnknownError, match="circuit breaker"):
+        c.place(LIMIT)
+    with pytest.raises(OutcomeUnknownError, match="circuit breaker"):
+        c.lookup("BTC/USDT", CID)
+    with pytest.raises(OutcomeUnknownError):
+        c.fills("BTC/USDT", "1")
+    with pytest.raises(OutcomeUnknownError):
+        c.amend_quantity("BTC/USDT", CID, D("0.001"))
+    assert exchange.requests == []
+
+
+def test_r4_a_cancel_goes_through_while_the_breaker_cools_down() -> None:
+    exchange = FakeExchange()
+    client(exchange).place(LIMIT)
+    c = client(exchange, breaker=_open_breaker())
+    assert c.cancel("BTC/USDT", CID).state == State.CANCELLED

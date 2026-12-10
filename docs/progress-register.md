@@ -59,6 +59,27 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 S4-10 (#68, PR #219): review changes R1 to R4 (Claude Code)
+- **Objective:** Claude Web's required changes to #219 (batch 9, step A1); everything else unchanged.
+- **Implementation completed:**
+  - **R1:** `reconcile()` never places an order. A row still `new` and confirmed absent moves to `expired` ("not placed before restart; not re-sent"), counted as `expired_unplaced`; the caller decides again through the risk service.
+  - **R2:** after a send with no definitive answer, a later definitive refusal (other than -2013 on the lookup) raises `OutcomeUnknownError`, so `submit()` leaves the row `new`.
+  - **R3:** no redirects. `hosts.no_redirect_opener()` is used by `engine/execution/client.py` and `engine/keycheck`, and a 3xx is a definitive refusal.
+  - **R4:** `CircuitOpenError` maps to `OutcomeUnknownError` in place, lookup, amend and fills; reconcile rolls back and goes on. `cancel()` bypasses the breaker's cool-down.
+  - Migration 0017 is unchanged (R1 uses the existing `new -> expired` move). Docs: EXCHANGE_INTEGRATION.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (281 files) and the no-float check are clean. `engine/tests`: 403 passed, 4 skipped (`testnet_orders`). New tests:
+  - R1: reconcile expires an unsent order and sends nothing, twice.
+  - R2: unit tests for a lookup refusal and a POST refusal after an unanswered send, and a refusal with no earlier send staying a refusal; plus a database test, where the row stays `new` and the next reconcile finds and applies the order.
+  - R3: a 302 answer is refused; local servers show a 302 to another host is not followed and that host never receives `X-MBX-APIKEY`; keycheck's default opener refuses redirects.
+  - R4: an open breaker is an unknown outcome for place, lookup, fills and amend; a cancel goes through during the cool-down; reconcile with an open breaker rolls back twice and finishes.
+  - Two rejected-path tests (lifecycle 100%).
+  - Coverage of `engine/execution` from the unit and database tests together: 98% (gate 95%).
+  - Full `db/tests` on a fresh TimescaleDB: 687 passed.
+- **Security findings:** none. R3 closes a header leak to a redirect target.
+- **Known limitations:** **the in-flight gap (INFERRED):** a lookup right after a timed-out send can answer -2013 while the order is still in flight; backoff and Binance's duplicate check for open ids mitigate it. The testnet runs are still not authorised; #68 stays open.
+- **Outstanding dependencies:** Claude Web's re-review, then the owner's "merge 219" (critical).
+- **Next recommended task:** A2, TD-18 to TD-20.
+
 ## 2026-12-10 S4-10 (#68): order lifecycle, deterministic ids, retries, partial fills (Claude Code)
 - **Objective:** model every order our code places, with deterministic client order ids, lookup before any resend, partial fills, rate-limit backoff and a complete state history; Binance Spot Testnet only (FR-19, NEW-6, NFR-05, A46).
 - **Implementation completed:**

@@ -6,9 +6,11 @@
 - :func:`sync`: applies one exchange view of an order and its trades. A fill recorded twice is a
   no-op, so it can run on every fill event, every minute and at start.
 - :func:`reconcile`: at start, every live order (``new``, ``submitted``, partial) is looked up by
-  its client id. Found: its state and fills are applied. Not found and still ``new``: it was never
-  placed, so it is placed now under the **same** client id, and the exchange still holds exactly
-  one. Not found but once submitted: it is reported, never re-sent.
+  its client id. Found: its state and fills are applied. Not found and still ``new``: it was
+  never placed, and it is **not** placed now (R1, #219). It moves to ``expired`` ("not placed
+  before restart; not re-sent") and is counted as ``expired_unplaced``. The caller decides again
+  through the risk service, so an old intent can never bypass a halt set during an outage. Not
+  found but once submitted: it is reported, never re-sent. **reconcile never places an order.**
 
 The connection acts as ``trading_app`` with ``app.account_id`` set **for the session** (not
 ``SET LOCAL``), because :func:`submit` commits. This module never decides to trade: callers
@@ -115,7 +117,7 @@ def submit(  # noqa: PLR0913 - the session, the client, the order and its source
 @dataclass
 class Reconciled:
     applied: int = 0  # found on the exchange; state and fills applied
-    placed: int = 0  # never placed before (still new, confirmed absent): placed now, same id
+    expired_unplaced: int = 0  # still new and confirmed absent: expired, never placed (R1)
     missing: int = 0  # once submitted, now absent: reported, never re-sent
     unknown: int = 0  # the exchange did not answer: left for the next run
 
@@ -135,9 +137,17 @@ def reconcile(
         try:
             seen = client.lookup(order.pair, order.client_order_id)
             if seen is None and order.state == State.NEW:
-                seen = client.place(order.request())
-                result.placed += 1
-            elif seen is None:
+                store.transition(
+                    conn,
+                    account,
+                    order.id,
+                    State.EXPIRED,
+                    reason="not placed before restart; not re-sent",
+                )
+                commit()
+                result.expired_unplaced += 1
+                continue
+            if seen is None:
                 result.missing += 1
                 continue
             else:

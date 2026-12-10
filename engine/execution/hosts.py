@@ -7,8 +7,9 @@ production host included, is refused by :func:`require_allowed`, by the client a
 
 from __future__ import annotations
 
+import urllib.request
 from collections.abc import Mapping
-from typing import Final
+from typing import Any, Final
 from urllib.parse import urlsplit
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     "TESTNET_BASE",
     "VENUE",
     "HostRefusedError",
+    "no_redirect_opener",
     "require_allowed",
     "validate_config",
 ]
@@ -56,3 +58,16 @@ def validate_config(config: Mapping[str, object]) -> str:
     if config.get("venue", VENUE) != VENUE:
         raise HostRefusedError(f"venue must be {VENUE}")
     return TESTNET_BASE
+
+
+class _RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow a redirect: the 3xx comes back to the caller as an answer (R3, #219)."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+def no_redirect_opener() -> urllib.request.OpenerDirector:
+    """An opener that never follows a redirect, so headers (the API key) never reach another
+    host. Used by ``engine.execution.client`` and ``engine.keycheck``."""
+    return urllib.request.build_opener(_RefuseRedirect)
