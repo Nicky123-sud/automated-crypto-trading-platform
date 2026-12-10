@@ -160,6 +160,8 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0011")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0012")
+    command.upgrade(alembic_config(), "head")
 
 
 def test_risk_service_migration_is_unchanged() -> None:
@@ -176,6 +178,20 @@ def test_downgrade_restores_the_0011_shape_exactly() -> None:
         assert schema_shape() != at_0011  # the comparison below is not vacuous
         command.downgrade(alembic_config(), "0011")
         assert schema_shape() == at_0011
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_halt_functions_restores_the_previous_shape_exactly() -> None:
+    """S4-07a: 0013's downgrade drops the five halt functions (and so their grants)."""
+    previous = "0012"  # S3-10
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
     finally:
         command.upgrade(alembic_config(), "head")
 
