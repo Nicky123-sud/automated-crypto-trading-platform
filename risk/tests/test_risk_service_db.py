@@ -15,7 +15,7 @@ import secrets
 import sys
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -49,6 +49,11 @@ BACKEND: dict[str, Any] = (
     {"loop_factory": asyncio.SelectorEventLoop} if sys.platform == "win32" else {}
 )
 DEAD_URL = "postgresql+psycopg://nobody:placeholder@127.0.0.1:1/none"
+# S4-05: the service decides at a frozen moment, noon UTC of the current day, so a test can
+# take an on-time start-of-day snapshot (just after 00:00 UTC) and a fresh one at NOW.
+TODAY = datetime.now(UTC).date()
+NOW = datetime.combine(TODAY, time(12, 0), tzinfo=UTC)
+SOD = datetime.combine(TODAY, time(0, 0, 30), tzinfo=UTC)
 
 
 @pytest.fixture(scope="module")
@@ -128,9 +133,17 @@ def platform_clear(owner: Engine) -> Iterator[None]:
 
 @pytest.fixture
 def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
-    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    app = create_app(create_async_engine(risk_url), TEST_KEY, now=lambda: NOW)
     with signing_client(app, backend_options=BACKEND) as test_client:
         yield test_client
+
+
+def service_at(risk_url: str, moment: datetime) -> Any:
+    """A fresh service (as after a restart) whose clock reads ``moment``."""
+    return signing_client(
+        create_app(create_async_engine(risk_url), TEST_KEY, now=lambda: moment),
+        backend_options=BACKEND,
+    )
 
 
 def rows(owner: Engine, account_id: uuid.UUID) -> list[dict[str, Any]]:
@@ -169,8 +182,8 @@ def test_a_valid_request_gets_a_recorded_refusal(
     response = client.post("/v1/approvals", json=payload)
     assert response.status_code == 200
     out = response.json()
-    # S4-03: an account with no starting capital is refused before anything else is checked.
-    assert (out["decision"], out["reasons"]) == ("refuse", ["no_starting_capital"])
+    # S4-05: with no start-of-day snapshot, entries are refused before the capital check.
+    assert (out["decision"], out["reasons"]) == ("refuse", ["start_of_day_unknown"])
     assert out["quantity"] is None and out["client_order_id"] is None
     (row,) = rows(owner, account)
     assert str(row["id"]) == out["approval_id"] and str(row["request_id"]) == payload["request_id"]
@@ -296,7 +309,7 @@ def test_a_halt_on_one_account_does_not_touch_another(
     other = new_account(owner)
     halt_set(owner, account, "L1")
     assert client.post("/v1/approvals", json=request(other)).json()["reasons"] == [
-        "no_starting_capital"  # past the halt check, which is what this test proves
+        "start_of_day_unknown"  # past the halt check, which is what this test proves
     ]
 
 
@@ -499,7 +512,8 @@ def test_with_c0_and_fresh_equity_the_service_still_refuses_until_s4_04(
     client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
 ) -> None:
     set_capital(owner, account, "1000")
-    snapshot(risk_url, account, datetime.now(UTC))
+    snapshot(risk_url, account, SOD)
+    snapshot(risk_url, account, NOW)
     out = client.post("/v1/approvals", json=request(account)).json()
     assert (out["decision"], out["reasons"]) == ("refuse", ["not_implemented"])
 
@@ -508,9 +522,11 @@ def test_stale_equity_is_unknown_and_refuses(
     client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
 ) -> None:
     set_capital(owner, account, "1000")
-    snapshot(risk_url, account, datetime.now(UTC) - timedelta(minutes=5))
+    snapshot(risk_url, account, SOD)
+    snapshot(risk_url, account, NOW - timedelta(minutes=5))
     out = client.post("/v1/approvals", json=request(account)).json()
-    assert out["reasons"] == ["equity_unknown"]
+    # S4-05: unknown equity counts as a daily-loss breach (it pauses the day).
+    assert out["reasons"] == ["daily_loss_limit"]
 
 
 def test_no_snapshot_at_all_is_unknown_equity(
@@ -518,7 +534,7 @@ def test_no_snapshot_at_all_is_unknown_equity(
 ) -> None:
     set_capital(owner, account, "1000")
     assert client.post("/v1/approvals", json=request(account)).json()["reasons"] == [
-        "equity_unknown"
+        "start_of_day_unknown"  # S4-05: no snapshot means no start of day either
     ]
 
 
@@ -526,18 +542,20 @@ def test_equity_at_or_below_the_floor_refuses(
     client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
 ) -> None:
     set_capital(owner, account, "1111.67")  # floor 1000.503 > 1000.50
-    snapshot(risk_url, account, datetime.now(UTC))
+    snapshot(risk_url, account, SOD)
+    snapshot(risk_url, account, NOW)
     out = client.post("/v1/approvals", json=request(account)).json()
     assert out["reasons"] == ["capital_floor_breached"]
 
 
 def test_unreadable_capital_refuses(
-    client: TestClient, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, risk_url: str, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def broken(*_: object) -> object:
         raise RuntimeError("database gone")
 
     monkeypatch.setattr(risk_app, "read_capital", broken)
+    snapshot(risk_url, account, SOD)
     assert client.post("/v1/approvals", json=request(account)).json()["reasons"] == [
         "capital_unknown"
     ]
@@ -669,3 +687,208 @@ def test_the_risk_service_cannot_write_the_floor_or_another_accounts_rows(
     assert "permission denied" in outcomes[0] and "permission denied" in outcomes[1]
     assert "row-level security" in outcomes[2]
     assert "session account only" in outcomes[3]
+
+
+# S4-05: the daily loss limit and the L1 pause ----------------------------------------------------
+
+
+def usdt(amount: str) -> list[Balance]:
+    return [Balance("USDT", Decimal(amount), Decimal("0"))]
+
+
+def a_day(  # noqa: PLR0913 - the account, its two balances and the two moments
+    owner: Engine,
+    risk_url: str,
+    account_id: uuid.UUID,
+    start: str,
+    now_equity: str,
+    *,
+    start_at: datetime = SOD,
+    now: datetime = NOW,
+) -> None:
+    """C0 at the start of day; an on-time start-of-day snapshot; a fresh one at ``now``."""
+    with owner.begin() as conn:
+        set_scope(conn, account_id)
+        found = conn.execute(
+            text("SELECT 1 FROM capital_floor_state WHERE account_id = :a"), {"a": account_id}
+        ).first()
+    if found is None:
+        set_capital(owner, account_id, start)
+    snapshot(risk_url, account_id, start_at, balances=usdt(start))
+    snapshot(risk_url, account_id, now, balances=usdt(now_equity))
+
+
+def pauses(owner: Engine, account_id: uuid.UUID) -> list[tuple[Any, ...]]:
+    return owner_rows(
+        owner,
+        account_id,
+        "SELECT CAST(trading_day AS text), reason, daily_loss::text, expired_at IS NOT NULL"
+        " FROM daily_loss_pauses WHERE account_id = :a ORDER BY trading_day",
+    )
+
+
+def reasons(client: TestClient, account_id: uuid.UUID) -> list[str]:
+    out = client.post("/v1/approvals", json=request(account_id)).json()
+    assert out["decision"] == "refuse" and out["quantity"] is None
+    return list(out["reasons"])
+
+
+@pytest.mark.parametrize(
+    ("equity", "expected"),
+    [
+        ("9801", "not_implemented"),  # 1.99%: just under
+        ("9800", "daily_loss_limit"),  # 2.00%: at the limit
+        ("9799.99", "daily_loss_limit"),  # just over
+    ],
+)
+def test_the_daily_loss_boundary_through_the_service(  # noqa: PLR0913, PLR0917 - fixtures and the case
+    client: TestClient,
+    owner: Engine,
+    risk_url: str,
+    account: uuid.UUID,
+    equity: str,
+    expected: str,
+) -> None:
+    a_day(owner, risk_url, account, "10000", equity)
+    assert reasons(client, account) == [expected]
+    paused = pauses(owner, account)
+    if expected == "daily_loss_limit":
+        loss = str((Decimal("10000") - Decimal(equity)) / Decimal("10000"))
+        assert paused == [(TODAY.isoformat(), "daily_loss_limit", loss, False)]
+    else:
+        assert paused == []
+
+
+def test_the_pause_holds_after_a_recovery_and_a_restart(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    a_day(owner, risk_url, account, "10000", "9700")
+    assert reasons(client, account) == ["daily_loss_limit"]
+    later = NOW + timedelta(hours=6)
+    snapshot(risk_url, account, later, balances=usdt("10500"))  # recovered above the start
+    with service_at(risk_url, later) as restarted:
+        assert reasons(restarted, account) == ["daily_loss_limit"]
+    events = owner_rows(
+        owner,
+        account,
+        "SELECT severity FROM risk_events WHERE account_id = :a"
+        " AND event_type = 'daily_loss_pause'",
+    )
+    assert events == [("critical",)]  # one pause, written once
+    audit = owner_rows(
+        owner,
+        account,
+        "SELECT action FROM audit_log WHERE account_id = :a AND action LIKE 'risk.daily_loss.%'",
+    )
+    assert audit == [("risk.daily_loss.paused",)]
+
+
+def test_the_pause_ends_at_the_next_midnight_utc_and_the_end_is_recorded(
+    owner: Engine, risk_url: str, account: uuid.UUID, platform_clear: None
+) -> None:
+    """Paused yesterday (by the database clock too); today decides again, and the service
+    records that yesterday's pause ended (risk event and audit row)."""
+    yesterday = TODAY - timedelta(days=1)
+    y_sod = datetime.combine(yesterday, time(0, 0, 10), tzinfo=UTC)
+    y_now = datetime.combine(yesterday, time(23, 59, 59, 999999), tzinfo=UTC)
+    a_day(owner, risk_url, account, "10000", "9000", start_at=y_sod, now=y_now)
+    with service_at(risk_url, y_now) as before_midnight:
+        assert reasons(before_midnight, account) == ["daily_loss_limit"]
+    a_day(owner, risk_url, account, "9500", "9500")  # above the floor (9000)
+    with service_at(risk_url, NOW) as after_midnight:
+        assert reasons(after_midnight, account) == ["not_implemented"]
+    assert pauses(owner, account) == [(yesterday.isoformat(), "daily_loss_limit", "0.1", True)]
+    cleared = owner_rows(
+        owner,
+        account,
+        "SELECT a.action FROM audit_log a WHERE a.account_id = :a"
+        " AND a.action = 'risk.daily_loss.cleared'",
+    )
+    assert cleared == [("risk.daily_loss.cleared",)]
+
+
+def test_unknown_equity_pauses_the_day(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    set_capital(owner, account, "10000")
+    snapshot(risk_url, account, SOD, balances=usdt("10000"))  # no fresh snapshot at NOW
+    assert reasons(client, account) == ["daily_loss_limit"]
+    assert pauses(owner, account) == [(TODAY.isoformat(), "equity_unknown", None, False)]
+
+
+def test_the_service_down_over_midnight_refuses_until_the_next_valid_start(
+    owner: Engine, risk_url: str, account: uuid.UUID, platform_clear: None
+) -> None:
+    """The first observation of the day comes at 00:10 UTC: too late to be the start of day. Every
+    entry is refused all day, with no pause; the next day's on-time snapshot restores them."""
+    yesterday = TODAY - timedelta(days=1)
+    late = datetime.combine(yesterday, time(0, 10), tzinfo=UTC)
+    evening = datetime.combine(yesterday, time(18, 0), tzinfo=UTC)
+    a_day(owner, risk_url, account, "10000", "10000", start_at=late, now=evening)
+    with service_at(risk_url, evening) as down_at_midnight:
+        assert reasons(down_at_midnight, account) == ["start_of_day_unknown"]
+    lateness = owner_rows(
+        owner,
+        account,
+        "SELECT CAST(lateness AS text) FROM equity_snapshots WHERE account_id = :a"
+        " AND kind = 'start_of_day'",
+    )
+    assert lateness == [("00:10:00",)]
+    a_day(owner, risk_url, account, "10000", "10000")
+    with service_at(risk_url, NOW) as next_day:
+        assert reasons(next_day, account) == ["not_implemented"]
+    assert pauses(owner, account) == []
+
+
+@pytest.mark.parametrize(
+    ("start_at", "expected"),
+    [
+        (time(0, 5, 0), "not_implemented"),  # exactly at the tolerance
+        (time(0, 5, 1), "start_of_day_unknown"),  # one second past it
+    ],
+)
+def test_the_start_of_day_tolerance_through_the_service(  # noqa: PLR0913, PLR0917 - fixtures and the case
+    client: TestClient,
+    owner: Engine,
+    risk_url: str,
+    account: uuid.UUID,
+    start_at: time,
+    expected: str,
+) -> None:
+    moment = datetime.combine(TODAY, start_at, tzinfo=UTC)
+    a_day(owner, risk_url, account, "10000", "10000", start_at=moment)
+    assert reasons(client, account) == [expected]
+
+
+def test_a_daily_loss_pause_never_touches_the_persistent_halt(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    before = halt_of(owner, account)
+    a_day(owner, risk_url, account, "10000", "9000")
+    assert reasons(client, account) == ["daily_loss_limit"]
+    assert halt_of(owner, account) == before
+
+
+def test_the_halt_still_comes_before_the_daily_loss(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    a_day(owner, risk_url, account, "10000", "9000")
+    halt_set(owner, account, "L2")
+    assert reasons(client, account) == ["account_halt:L2"]
+    assert pauses(owner, account) == []  # refused by the halt; the daily check never ran
+
+
+def test_a_pause_that_cannot_be_recorded_still_refuses(
+    client: TestClient,
+    owner: Engine,
+    risk_url: str,
+    account: uuid.UUID,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def broken(*_: object) -> str:
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(risk_app, "pause", broken)
+    a_day(owner, risk_url, account, "10000", "9000")
+    assert reasons(client, account) == ["daily_loss_limit"]  # refused all the same
+    assert pauses(owner, account) == []  # not recorded; the next decision computes it again

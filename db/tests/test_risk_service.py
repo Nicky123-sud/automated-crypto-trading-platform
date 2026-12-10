@@ -79,6 +79,8 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("equity_snapshots", "INSERT"),
         ("equity_snapshots", "SELECT"),
         ("capital_floor_state", "SELECT"),
+        # 0016 (S4-05): the daily-loss pause is read; written only through daily_loss_pause_*.
+        ("daily_loss_pauses", "SELECT"),
     }
     columns = {
         column
