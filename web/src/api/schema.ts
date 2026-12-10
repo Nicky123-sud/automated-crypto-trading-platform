@@ -217,6 +217,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/capital/ratchet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Ratchet */
+        post: operations["set_ratchet_api_v1_capital_ratchet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capital/starting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Starting */
+        post: operations["set_starting_api_v1_capital_starting_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt": {
         parameters: {
             query?: never;
@@ -1007,6 +1041,18 @@ export interface components {
             secret: string;
             step_up?: components["schemas"]["StepUpIn"] | null;
         };
+        /** RatchetOut */
+        RatchetOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Fraction */
+            fraction: string | null;
+        };
         /** ReadyBody */
         ReadyBody: {
             /** Checks */
@@ -1068,6 +1114,23 @@ export interface components {
              * @enum {string}
              */
             context: "viewer" | "admin";
+        };
+        /** StartingOut */
+        StartingOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Floor */
+            floor: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "testnet" | "simulated";
+            /** Starting Capital */
+            starting_capital: string;
         };
         /**
          * StepUpBody
@@ -1616,6 +1679,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandlesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_ratchet_api_v1_capital_ratchet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatchetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_starting_api_v1_capital_starting_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartingOut"];
                 };
             };
             /** @description Validation Error */
