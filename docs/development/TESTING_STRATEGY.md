@@ -41,6 +41,27 @@
 - Baselines: hold cash and buy-and-hold BTC. The full metric set; win rate is never shown alone.
 - Gates G1 and G2 in [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md).
 
+**The runner (S3-04).** One command, `python -m backtest.run`, does a full backtest:
+- It reads gapless candles from the local `candles` table; any gap refuses the run.
+- It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from.
+- It re-fills every intent with the pessimistic rules at 1× and 2× costs. `NoCost` is refused.
+- It computes the full metric set at each cost level, with both baselines and splits by pair and by regime label.
+- It writes the JSON and Markdown report to the research store, and the JSON gets a `research_runs` row.
+- Its standard output is a redacted summary only: strategy, verdict, inputs hash and report address.
+
+The inputs hash covers the candles, the strategy source, the config, the cost files, the market snapshot, the period and the code commit. The same inputs give the same hash and a byte-identical report. The runner's verdict is taken at 2× costs and is not a gate assessment.
+
+Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_db.py` (catalog, CI database). The run against the pinned image is local evidence for each PR.
+
+**Walk-forward and G2 (S3-05).** `backtest.walkforward.run` evaluates a strategy, seen as an intent source, over at least 5 rolling windows. In each window it tries every variant of a grid of at most 3 tuned parameters in sample. It picks the variant with the highest in-sample equity change at 1× costs, then tests that variant on the next period at 1× and 2× costs through the same realism layer. The standard library and `Decimal` only, with no NumPy or pandas (owner, 10 Dec 2026).
+- **No leakage.** In-sample and out-of-sample periods never overlap. A source is handed only its period's candles, plus a warm-up before it, and never a candle at or after the period's end. An intent at or after the end is refused.
+- **Look-ahead check.** Each out-of-sample run is repeated on the period cut short. If the entries before a cut change, the source looked ahead. Its window is void: it counts as unprofitable and is left out of the statistics. The comparison leaves out the last candle before the cut, because an honest entry there fills on the next candle, which the shortened run does not have.
+- **Statistics.** Parameter stability flags any jump of more than one grid step. The deflated Sharpe ratio (`backtest.dsr`) is taken on the combined out-of-sample returns against every variant tried, counted automatically. The Monte Carlo (`backtest.montecarlo`) gives the 95th-percentile drawdown over 10,000 bootstrap resamples of trade order, with a recorded seed.
+- **Verdict.** `backtest.verdict.g2` applies the G2 criteria unchanged, at both cost levels: at least 5 windows, profitable in more than half, stable parameters, the deflated Sharpe ratio reported, the Monte Carlo drawdown below the approved 10%, and no look-ahead. A fail is a valid result.
+- **Privacy.** The full report holds the best parameters per window and goes to the private research store only (A32). `walkforward.summary` keeps the verdict and reasons; those name criteria and window counts, never a value.
+
+Tests: `test_dsr.py` checks the paper's example (SR₀ 0.1132 a day, DSR 0.9004) and the normal CDF and its inverse. `test_montecarlo.py` covers fixed-seed determinism and the nearest-rank percentile. `test_walkforward.py` covers windows, sources never handed later candles, the future-peeking dummy (it looks perfect until it is caught and voided) and an end-to-end pass. `test_verdict.py` covers each criterion at its boundaries: 3 of 5 and 3 of 6 windows, a drawdown of 9.99% and of exactly 10%.
+
 ## 5. Rules
 - Never skip, delete or weaken a failing test to get green. Fix the code, or record the failure and keep the issue open.
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.

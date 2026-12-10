@@ -60,6 +60,19 @@ CI run link; migration up and down output from the `database` job; test names.
 ### Rollback
 Revert the PR; the migration's downgrade restores the previous grants and drops what it added.
 
+## S2-13b: screens (refined 8 Dec 2026, after S2-05b)
+
+Refined by Claude Web on 8 Dec 2026 against `main` at `41c510d`. Starts only after S2-05b is merged (the screens use its step-up dialog); until then it is queued, not blocked on a decision.
+
+| Item | Value |
+|---|---|
+| Branch | `feat/110-invitation-screens` |
+| Owner approvals | Before merging: **critical** (auth screens, A34 and #125): the owner's "merge N". Real-data rule: every value comes from the real API; no demo data shown as live |
+| Migration, new dependencies | None |
+| Files (hypotheses) | `web/app/(auth)/accept-invitation/`, `web/app/(owner)/users/`, `web/src/features/users/`, `web/src/api/schema.ts` (regenerated from `api/openapi.json`), web tests, Playwright specs (S2-11) |
+
+Scope: invitation form (owner and admin, step-up), acceptance screen (password, TOTP enrolment, no account-existence disclosure, A50), users list with status and disable action (step-up), and an **erase user** action that calls the TD-07 erasure path with step-up, a typed confirmation phrase and the A48 wording (financial and legally required records are kept; retention periods are pending legal review). Phone-first layout, labels live / testnet / simulated / unavailable, accessible dialogs. Tests: component tests, then Playwright with a virtual authenticator for the step-up path. Acceptance: an invited user completes acceptance in the browser; a viewer sees none of the owner actions; the erase action refuses without step-up and a mismatched phrase.
+
 ## Objective
 Let the platform owner invite a person to the platform. The invited person creates their own login (password, TOTP, hardware key) and gets their own trading account. Let the platform owner disable a user or account.
 

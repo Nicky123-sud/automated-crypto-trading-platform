@@ -22,6 +22,8 @@ COPY api api
 # Workspace member since S3-02: needed only so `uv sync --locked` can verify the lock file;
 # tradeapi does not depend on it and it is not installed into the runtime image.
 COPY backtest backtest
+# S4-02: the risk service is a workspace member too (lock verification only).
+COPY risk risk
 RUN uv sync --locked --no-dev --package tradeapi --no-editable
 
 FROM ${PYTHON_IMAGE} AS runtime
@@ -40,4 +42,6 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 \
     CMD ["python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3)"]
 # 0.0.0.0 inside the container only, so the published port works; compose publishes it on
 # 127.0.0.1. uvicorn's access log is off: the API writes its own redacted access line.
-CMD ["uvicorn", "tradeapi.app:create_app_from_env", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-server-header"]
+# TD-03: --no-proxy-headers keeps request.client the real socket peer; forwarded headers are read
+# only by tradeapi.client_ip, and only from TRUSTED_PROXIES.
+CMD ["uvicorn", "tradeapi.app:create_app_from_env", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-server-header", "--no-proxy-headers"]

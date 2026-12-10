@@ -13,3 +13,9 @@
 - *Halt only, never sell:* avoids selling the bottom, but losses can run past the floor without limit. Kept as option B, with exchange stops.
 
 **Consequences.** The floor is a trigger, not a guaranteed maximum loss, and the expectation statement must say so. The testnet build implements both O4 options.
+
+## Amendment (8 Dec 2026, Provisional until the owner approves it): O4 resolved as option B (A53)
+The owner chose to hold behind exchange-side stops and alert, with no automatic forced market sell. Consequences for this ADR:
+- Option A (market sell in slices) is removed from the automatic path. A forced market exit needs the owner's explicit authorisation at that moment (owner Flatten with step-up), testnet only until the owner says otherwise.
+- The automatic limit-sell ladder is not used on a floor breach, because it cancels the exchange stop before selling, which leaves a position unprotected. On L3 the system blocks entries, cancels entry orders where safe, preserves confirmed exchange stops, reconciles, and alerts. Missing stops are re-placed with bounded retries; a timeout is never read as failure or success.
+- The floor remains a trigger, not a guaranteed maximum loss: a stop can gap or fill late, and the exchange can be unreachable.

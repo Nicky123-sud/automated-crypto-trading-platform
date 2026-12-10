@@ -61,16 +61,26 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py backtest/src
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies engine/config_loader.py backtest/src risk/src
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
         # Separate from the tradecore gate above, so neither package dilutes the other. The source
         # path (not the bare name, which coverage reads as the backtest/ directory) keeps the test
-        # files out of the measurement.
+        # files out of the measurement. S3-10: the research catalog tests need the database.
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
         run: >-
           uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch
           --cov-fail-under=95 --cov-report=term-missing
+      - name: Risk service tests with coverage gate (S4-02, riskengine >= 80%)
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
+        run: >-
+          uv run --locked pytest risk/tests --cov=risk/src --cov-branch
+          --cov-fail-under=80 --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
         env:
           DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
@@ -151,12 +161,16 @@ jobs:
           persist-credentials: false
       - name: Random local secrets (never stored)
         run: |
-          for k in POSTGRES_PASSWORD API_DB_PASSWORD FREQTRADE_API_USERNAME FREQTRADE_API_PASSWORD FREQTRADE_JWT_SECRET; do
+          for k in POSTGRES_PASSWORD API_DB_PASSWORD RISK_DB_PASSWORD FREQTRADE_API_USERNAME FREQTRADE_API_PASSWORD FREQTRADE_JWT_SECRET; do
             echo "$k=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
           done > infra/compose/.env
           # S2-03 auth secrets: base64 of 32 random bytes, and a random HMAC key.
           echo "TOTP_KEK=$(python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')" >> infra/compose/.env
           echo "AUTH_HMAC_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> infra/compose/.env
+          # TD-07: the personal-data KEK, base64 of 32 random bytes (throwaway, per run).
+          echo "PII_KEK=$(python3 -c 'import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())')" >> infra/compose/.env
+          # TD-17: the risk service's caller-authentication key (throwaway, per run).
+          echo "RISK_SERVICE_KEY=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')" >> infra/compose/.env
       - name: Start stack and wait for health checks
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300
       - name: Show health
@@ -211,6 +225,18 @@ jobs:
           compose up -d --wait --wait-timeout 120 db
           wait_ready || { echo "::error::/ready did not return to 200 after the database restarted"; exit 1; }
           echo "database back: $(cat "$RUNNER_TEMP/ready.json")"
+      - name: The API image serves the price WebSocket (TD-11) - refused without a session, never 404
+        run: |
+          # Before TD-11 the API image had no WebSocket library: uvicorn served the upgrade as a plain
+          # GET and answered 404. Now the app refuses an upgrade without a session before accepting it,
+          # which uvicorn answers with HTTP 403.
+          key=$(python3 -c 'import base64, os; print(base64.b64encode(os.urandom(16)).decode())')
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 --http1.1 \
+            -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+            -H "Sec-WebSocket-Key: $key" -H 'Origin: http://localhost:3000' \
+            http://127.0.0.1:8000/api/v1/ws/prices || true)
+          echo "price WebSocket upgrade without a session: HTTP $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$code" = "403" ] || { echo "::error::expected 403 (refused upgrade), got $code"; exit 1; }
       - name: API logs never contain a bearer token; errors use the error model (S2-01)
         run: |
           token="ci-$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
@@ -233,7 +259,7 @@ jobs:
           # Prints HTTP statuses only: no password, code, token, cookie or provisioning URI.
           "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/stack_auth_smoke.py | tee -a "$GITHUB_STEP_SUMMARY"
           docker compose -f infra/compose/compose.yaml logs --no-color api > "$RUNNER_TEMP/api-auth.log"
-          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD"; do
+          for secret in "$TOTP_KEK" "$AUTH_HMAC_KEY" "$PII_KEK" "$POSTGRES_PASSWORD" "$API_DB_PASSWORD" "$RISK_DB_PASSWORD" "$RISK_SERVICE_KEY"; do
             if grep -qF -- "$secret" "$RUNNER_TEMP/api-auth.log"; then
               echo "::error::a secret reached the API log"; exit 1
             fi
@@ -243,6 +269,94 @@ jobs:
             echo "::error::an email reached the API log"; exit 1
           fi
           echo "api log: no secret, no email"
+      - name: Risk service in the stack refuses and records (S4-02)
+        run: |
+          set -a; . infra/compose/.env; set +a
+          export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"
+          "$RUNNER_TEMP/uv/bin/uv" run --locked python -m db.roles provision-risk-login
+          compose() { docker compose -f infra/compose/compose.yaml "$@"; }
+          compose up -d --wait --wait-timeout 180 risk
+          account=$(compose exec -T db psql -U trading_owner -d trading -qtAc \
+            "INSERT INTO accounts (display_name) VALUES ('ci risk probe') RETURNING id")
+          compose exec -T -e ACCOUNT="$account" risk python - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, urllib.error, urllib.request, uuid
+          from riskengine.auth import key_from_env, signed_headers
+          def call(path, body=None, signed=True):
+              data = None if body is None else json.dumps(body).encode()
+              headers = {"Content-Type": "application/json"}
+              if data is not None and signed:  # TD-17: the key comes from the container's env
+                  headers.update(signed_headers(key_from_env(os.environ), "POST", path, data))
+              req = urllib.request.Request(f"http://127.0.0.1:8100{path}", data=data,
+                                           headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=5) as r:
+                      return r.status, json.loads(r.read())
+              except urllib.error.HTTPError as e:
+                  return e.code, json.loads(e.read())
+          print("risk /ready:", call("/ready"))
+          probe = {
+              "request_id": str(uuid.uuid4()), "account_id": os.environ["ACCOUNT"].strip(),
+              "strategy": "ci_probe", "config_version": "v1", "symbol": "BTC/USDT", "side": "buy",
+              "entry_price": "64000.10", "stop_price": "63000.00",
+              "signal_ts": "2026-12-09T00:00:00+00:00"}
+          status, out = call("/v1/approvals", {**probe, "request_id": str(uuid.uuid4())},
+                             signed=False)
+          print("risk approval, unsigned:", status, out["decision"], out["reasons"])
+          assert status == 401 and out["decision"] == "refuse" and out["approval_id"] is None
+          status, out = call("/v1/approvals", probe)
+          print("risk approval:", status, out["decision"], out["reasons"])
+          assert status == 200 and out["decision"] == "refuse" and out["approval_id"]
+          PY
+          recorded=$(compose exec -T db psql -U trading_owner -d trading -qtAc \
+            "SET app.account_id = '$account'; SELECT count(*) FROM risk_approvals WHERE account_id = '$account'" | tail -1)
+          echo "risk approvals recorded for the probe account: $recorded" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$recorded" = "1" ]
+      - name: A halt set by the risk service survives risk, API, database and stack restarts (S4-07a)
+        run: |
+          compose() { docker compose -f infra/compose/compose.yaml "$@"; }
+          q() { compose exec -T db psql -U trading_owner -d trading -v ON_ERROR_STOP=1 -qtAc "$1"; }
+          account=$(q "INSERT INTO accounts (display_name) VALUES ('ci halt probe') RETURNING id" | head -1)
+          # A new account starts halted: the table owner clears it, then risk_app raises L2 through
+          # risk_halt_set, the only way the risk service changes a halt.
+          q "BEGIN; SELECT set_config('app.account_id', '$account', true);
+             UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = '$account'; COMMIT;"
+          q "BEGIN; SET LOCAL ROLE risk_app; SELECT set_config('app.account_id', '$account', true);
+             SELECT risk_halt_set('$account', 'L2', 'ci restart drill'); COMMIT;"
+          check() {
+            state=$(q "BEGIN; SELECT set_config('app.account_id', '$account', true);
+              SELECT halted || '|' || level || '|' || set_by FROM halt_state WHERE account_id = '$account';
+              COMMIT;" | grep '|')
+            reasons=$(compose exec -T -e ACCOUNT="$account" risk python - <<'PY'
+          import json, os, urllib.request, uuid
+          from riskengine.auth import key_from_env, signed_headers
+          body = {"request_id": str(uuid.uuid4()), "account_id": os.environ["ACCOUNT"].strip(),
+                  "strategy": "ci_probe", "config_version": "v1", "symbol": "BTC/USDT",
+                  "side": "buy", "entry_price": "64000.10", "stop_price": "63000.00",
+                  "signal_ts": "2026-12-09T00:00:00+00:00"}
+          data = json.dumps(body).encode()
+          # TD-17: signed with the key the container already holds (never printed).
+          headers = {"Content-Type": "application/json",
+                     **signed_headers(key_from_env(os.environ), "POST", "/v1/approvals", data)}
+          req = urllib.request.Request("http://127.0.0.1:8100/v1/approvals", data=data,
+                                       headers=headers)
+          with urllib.request.urlopen(req, timeout=5) as r:
+              out = json.loads(r.read())
+          print(out["decision"], ",".join(out["reasons"]))
+          PY
+            )
+            echo "after $1: halt $state; risk answers: $reasons" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$state" = "true|L2|risk service" ] || { echo "::error::halt lost after $1"; exit 1; }
+            case "$reasons" in *account_halt:L2*) ;; *) echo "::error::risk did not refuse for the halt after $1"; exit 1;; esac
+          }
+          check "set"
+          compose restart risk && compose up -d --wait --wait-timeout 180 risk
+          check "risk restart"
+          compose restart api && compose up -d --wait --wait-timeout 180 api
+          check "api restart"
+          compose restart db && compose up -d --wait --wait-timeout 180 db risk
+          check "database restart"
+          compose restart && compose up -d --wait --wait-timeout 300
+          check "full stack restart"
       - name: Guard refuses a live (dry_run false) config
         run: |
           python3 -c "import json;c=json.load(open('engine/config/config.dry-run.json'));c['dry_run']=False;json.dump(c,open('$RUNNER_TEMP/live.json','w'))"
@@ -283,9 +397,27 @@ jobs:
           docker compose -f infra/compose/compose.yaml run --rm --no-deps -T \
             -v "$PWD/spikes:/spikes:ro" --entrypoint python freqtrade /spikes/m18/trace_entry_paths.py \
             | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The web runtime image has no npm, npx or corepack, and still serves (TD-14)
+        run: |
+          docker compose -f infra/compose/compose.yaml --profile web up -d --build --wait --wait-timeout 300 web
+          docker run --rm --entrypoint sh tradeplat-web:local -c '
+            set -e
+            for tool in npm npx corepack; do
+              if command -v "$tool"; then echo "found $tool in the runtime image"; exit 1; fi
+            done
+            for dir in npm corepack; do
+              [ ! -e "/usr/local/lib/node_modules/$dir" ] || { echo "found $dir in the runtime image"; exit 1; }
+            done
+            node --version'
+          for _ in $(seq 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3000/login || true)
+            [ "$code" = "200" ] && break; sleep 2
+          done
+          echo "web runtime without npm: /login answered HTTP $code" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$code" = "200" ]
       - name: Stop stack
         if: always()
-        run: docker compose -f infra/compose/compose.yaml down -v
+        run: docker compose -f infra/compose/compose.yaml --profile web down -v
 
   terraform:
     name: terraform (validate, Checkov; never apply)
@@ -300,7 +432,8 @@ jobs:
           persist-credentials: false
       - name: terraform fmt and validate (no credentials, no backend, no apply)
         run: |
-          for root in envs/platform envs/watchdog; do
+          # S3-10: the research-store module is validated as its own root (never applied).
+          for root in envs/platform envs/watchdog modules/research-store; do
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" fmt -check -recursive /tf
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" init -backend=false -input=false -lockfile=readonly
             docker run --rm -v "$PWD/infra/terraform:/tf" -w "/tf/$root" "$TF_IMAGE" validate
@@ -344,6 +477,11 @@ jobs:
           cmp web/src/api/schema.ts "$RUNNER_TEMP/schema.ts" || { echo "web/src/api/schema.ts is stale: run pnpm --filter web gen:api"; exit 1; }
       - name: Production build
         run: pnpm --filter web build
+      - name: Forwarded headers through the built server (TD-03)
+        shell: bash  # -eo pipefail, so a failing check is not hidden by tee
+        # The build's API_ORIGIN is the default http://127.0.0.1:8000; the check listens there and
+        # fails unless the preload replaces a forged X-Forwarded-For with the real peer.
+        run: node web/scripts/check-forwarded-headers.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
   governance-checks:
     name: governance-checks

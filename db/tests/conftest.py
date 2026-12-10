@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import base64
 import os
+import secrets
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -10,6 +12,12 @@ from alembic.config import Config
 from sqlalchemy import create_engine, text
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+
+# TD-07: migration 0009 encrypts existing rows on upgrade and decrypts them on downgrade, so the
+# round-trip tests need a PII_KEK and an AUTH_HMAC_KEY. Generated per run (never committed); kept
+# if the environment already sets them, so one session uses one key throughout.
+os.environ.setdefault("PII_KEK", base64.b64encode(secrets.token_bytes(32)).decode())
+os.environ.setdefault("AUTH_HMAC_KEY", secrets.token_urlsafe(32))
 
 
 @pytest.fixture(scope="session", autouse=True)

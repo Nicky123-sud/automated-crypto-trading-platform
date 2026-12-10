@@ -1,6 +1,68 @@
 {
   "components": {
     "schemas": {
+      "AcceptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "email",
+          "password"
+        ],
+        "title": "AcceptIn",
+        "type": "object"
+      },
+      "AcceptedOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "next": {
+            "const": "login",
+            "title": "Next",
+            "type": "string"
+          },
+          "totp_uri": {
+            "title": "Totp Uri",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "account_id",
+          "totp_uri",
+          "next"
+        ],
+        "title": "AcceptedOut",
+        "type": "object"
+      },
       "AccountIn": {
         "additionalProperties": false,
         "properties": {
@@ -38,6 +100,74 @@
           "role"
         ],
         "title": "AccountOut",
+        "type": "object"
+      },
+      "AccountStatusOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "halted": {
+            "title": "Halted",
+            "type": "boolean"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "unchanged"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "status",
+          "result",
+          "halted"
+        ],
+        "title": "AccountStatusOut",
+        "type": "object"
+      },
+      "ApprovedOut": {
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "risk_increasing": {
+            "title": "Risk Increasing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config_id",
+          "approved_at",
+          "effective_at",
+          "risk_increasing"
+        ],
+        "title": "ApprovedOut",
         "type": "object"
       },
       "Balance": {
@@ -87,6 +217,26 @@
           "total"
         ],
         "title": "Balance",
+        "type": "object"
+      },
+      "CancelledOut": {
+        "properties": {
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "result": {
+            "const": "cancelled",
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config_id",
+          "result"
+        ],
+        "title": "CancelledOut",
         "type": "object"
       },
       "CandleOut": {
@@ -204,6 +354,50 @@
         "title": "ChallengeIn",
         "type": "object"
       },
+      "ClearOut": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "reconciliation_run": {
+            "default": "not available",
+            "title": "Reconciliation Run",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "cleared",
+              "not_halted"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "platform"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "account_id",
+          "result"
+        ],
+        "title": "ClearOut",
+        "type": "object"
+      },
       "CodeIn": {
         "additionalProperties": false,
         "properties": {
@@ -217,6 +411,146 @@
           "code"
         ],
         "title": "CodeIn",
+        "type": "object"
+      },
+      "ConfigOut": {
+        "properties": {
+          "allocation": {
+            "title": "Allocation",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective At"
+          },
+          "pairs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "risk_increasing": {
+            "title": "Risk Increasing",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "pending",
+              "effective",
+              "superseded",
+              "cancelled",
+              "inactive",
+              "invalid"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "superseded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded At"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "config_id",
+          "strategy",
+          "version",
+          "pairs",
+          "allocation",
+          "params",
+          "risk_increasing",
+          "config_hash",
+          "state",
+          "created_at",
+          "approved_at",
+          "effective_at",
+          "cancelled_at",
+          "superseded_at",
+          "superseded_by"
+        ],
+        "title": "ConfigOut",
         "type": "object"
       },
       "ContextIn": {
@@ -306,6 +640,60 @@
           "as_of"
         ],
         "title": "CurrentSessionOut",
+        "type": "object"
+      },
+      "DeleteKeyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "step_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "payload"
+        ],
+        "title": "DeleteKeyIn",
+        "type": "object"
+      },
+      "ErasedOut": {
+        "properties": {
+          "erased_at": {
+            "format": "date-time",
+            "title": "Erased At",
+            "type": "string"
+          },
+          "erasure_ref": {
+            "format": "uuid",
+            "title": "Erasure Ref",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "erased",
+              "already_erased"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "erasure_ref",
+          "erased_at"
+        ],
+        "title": "ErasedOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -420,6 +808,65 @@
         "title": "HealthBody",
         "type": "object"
       },
+      "InvitationOut": {
+        "properties": {
+          "accept_path": {
+            "title": "Accept Path",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "invitation_id": {
+            "format": "uuid",
+            "title": "Invitation Id",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation_id",
+          "token",
+          "accept_path",
+          "expires_at"
+        ],
+        "title": "InvitationOut",
+        "type": "object"
+      },
+      "KeyDeletedOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "halted": {
+            "const": true,
+            "default": true,
+            "title": "Halted",
+            "type": "boolean"
+          },
+          "result": {
+            "enum": [
+              "deleted",
+              "absent"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "result"
+        ],
+        "title": "KeyDeletedOut",
+        "type": "object"
+      },
       "KeyOut": {
         "properties": {
           "aaguid": {
@@ -513,6 +960,114 @@
         "title": "KeyOut",
         "type": "object"
       },
+      "KeyStatusOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "key_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Hint"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          },
+          "present": {
+            "title": "Present",
+            "type": "boolean"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          }
+        },
+        "required": [
+          "account_id",
+          "present",
+          "source"
+        ],
+        "title": "KeyStatusOut",
+        "type": "object"
+      },
+      "KeyStoredOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "key_hint": {
+            "title": "Key Hint",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "created",
+              "replaced"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "result",
+          "key_hint",
+          "checked_at"
+        ],
+        "title": "KeyStoredOut",
+        "type": "object"
+      },
       "LabelPayload": {
         "additionalProperties": false,
         "properties": {
@@ -528,6 +1083,31 @@
           "label"
         ],
         "title": "LabelPayload",
+        "type": "object"
+      },
+      "ListOut": {
+        "properties": {
+          "configs": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigOut"
+            },
+            "title": "Configs",
+            "type": "array"
+          },
+          "in_force": {
+            "additionalProperties": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "In Force",
+            "type": "object"
+          }
+        },
+        "required": [
+          "configs",
+          "in_force"
+        ],
+        "title": "ListOut",
         "type": "object"
       },
       "LoginIn": {
@@ -886,6 +1466,112 @@
         "title": "PricesOut",
         "type": "object"
       },
+      "ProposedOut": {
+        "properties": {
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "risk_increasing": {
+            "title": "Risk Increasing",
+            "type": "boolean"
+          },
+          "takes_effect": {
+            "enum": [
+              "24 hours after approval",
+              "on approval"
+            ],
+            "title": "Takes Effect",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "config_id",
+          "version",
+          "risk_increasing",
+          "config_hash",
+          "takes_effect"
+        ],
+        "title": "ProposedOut",
+        "type": "object"
+      },
+      "PutKeyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key": {
+            "pattern": "^[A-Za-z0-9]{16,128}$",
+            "title": "Api Key",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "secret": {
+            "pattern": "^[A-Za-z0-9]{16,128}$",
+            "title": "Secret",
+            "type": "string"
+          },
+          "step_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StepUpIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "payload",
+          "api_key",
+          "secret"
+        ],
+        "title": "PutKeyIn",
+        "type": "object"
+      },
+      "RatchetOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fraction"
+          }
+        },
+        "required": [
+          "account_id",
+          "enabled",
+          "fraction"
+        ],
+        "title": "RatchetOut",
+        "type": "object"
+      },
       "ReadyBody": {
         "properties": {
           "checks": {
@@ -1059,6 +1745,39 @@
         "title": "SignedInOut",
         "type": "object"
       },
+      "StartingOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "floor": {
+            "title": "Floor",
+            "type": "string"
+          },
+          "label": {
+            "enum": [
+              "testnet",
+              "simulated"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "starting_capital": {
+            "title": "Starting Capital",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "starting_capital",
+          "floor",
+          "label"
+        ],
+        "title": "StartingOut",
+        "type": "object"
+      },
       "StepUpBody": {
         "additionalProperties": false,
         "description": "The body of a protected request: the action's payload and its step-up proof.",
@@ -1112,6 +1831,131 @@
         "title": "StepUpIn",
         "type": "object"
       },
+      "StopOut": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "level": {
+            "const": "L2",
+            "default": "L2",
+            "title": "Level",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "set",
+              "unchanged"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "platform"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "account_id",
+          "result"
+        ],
+        "title": "StopOut",
+        "type": "object"
+      },
+      "UserOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "erased": {
+            "title": "Erased",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "platform_role": {
+            "title": "Platform Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "platform_role",
+          "disabled",
+          "erased",
+          "created_at"
+        ],
+        "title": "UserOut",
+        "type": "object"
+      },
+      "UserStatusOut": {
+        "properties": {
+          "disabled": {
+            "title": "Disabled",
+            "type": "boolean"
+          },
+          "result": {
+            "enum": [
+              "ok",
+              "unchanged"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "sessions_revoked": {
+            "title": "Sessions Revoked",
+            "type": "integer"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "disabled",
+          "result",
+          "sessions_revoked"
+        ],
+        "title": "UserStatusOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1151,6 +1995,36 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "ViewerOut": {
+        "description": "The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the\nemail belongs to a registered user. The audit row keeps the true outcome.",
+        "properties": {
+          "access": {
+            "enum": [
+              "grant",
+              "revoke"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "status": {
+            "const": "request_recorded",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "account_id",
+          "access"
+        ],
+        "title": "ViewerOut",
+        "type": "object"
       }
     }
   },
@@ -1160,6 +2034,314 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/accounts/{account_id}/exchange-key": {
+      "delete": {
+        "operationId": "delete_key_api_v1_accounts__account_id__exchange_key_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyDeletedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Key",
+        "tags": [
+          "exchange keys"
+        ]
+      },
+      "get": {
+        "operationId": "key_status_api_v1_accounts__account_id__exchange_key_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Key Status",
+        "tags": [
+          "exchange keys"
+        ]
+      },
+      "put": {
+        "operationId": "put_key_api_v1_accounts__account_id__exchange_key_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutKeyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyStoredOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Key",
+        "tags": [
+          "exchange keys"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/viewers": {
+      "post": {
+        "operationId": "viewers_api_v1_accounts__account_id__viewers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Viewers",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/erase": {
+      "post": {
+        "operationId": "erase_api_v1_admin_users__user_id__erase_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Erase",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/auth/accept-invitation": {
+      "post": {
+        "operationId": "accept_invitation_api_v1_auth_accept_invitation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Invitation",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/account": {
       "post": {
         "operationId": "account_api_v1_auth_account_post",
@@ -1470,6 +2652,184 @@
         ]
       }
     },
+    "/api/v1/capital/ratchet": {
+      "post": {
+        "operationId": "set_ratchet_api_v1_capital_ratchet_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatchetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Ratchet",
+        "tags": [
+          "capital"
+        ]
+      }
+    },
+    "/api/v1/capital/starting": {
+      "post": {
+        "operationId": "set_starting_api_v1_capital_starting_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Starting",
+        "tags": [
+          "capital"
+        ]
+      }
+    },
+    "/api/v1/configs/{config_id}/approve": {
+      "post": {
+        "operationId": "approve_api_v1_configs__config_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
+    "/api/v1/configs/{config_id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_configs__config_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
     "/api/v1/halt": {
       "get": {
         "operationId": "halt_api_v1_halt_get",
@@ -1488,6 +2848,129 @@
         "summary": "Halt",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/halt/clear": {
+      "post": {
+        "operationId": "clear_api_v1_halt_clear_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear",
+        "tags": [
+          "halt"
+        ]
+      }
+    },
+    "/api/v1/halt/platform/stop": {
+      "post": {
+        "operationId": "stop_platform_api_v1_halt_platform_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Platform",
+        "tags": [
+          "halt"
+        ]
+      }
+    },
+    "/api/v1/halt/stop": {
+      "post": {
+        "operationId": "stop_account_api_v1_halt_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Account",
+        "tags": [
+          "halt"
         ]
       }
     },
@@ -1595,6 +3078,178 @@
         ]
       }
     },
+    "/api/v1/platform/accounts/{account_id}": {
+      "patch": {
+        "operationId": "account_status_api_v1_platform_accounts__account_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Account Status",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/invitations": {
+      "post": {
+        "operationId": "invite_api_v1_platform_invitations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Invite",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/users": {
+      "get": {
+        "operationId": "users_api_v1_platform_users_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UserOut"
+                  },
+                  "title": "Response Users Api V1 Platform Users Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Users",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/users/{user_id}": {
+      "patch": {
+        "operationId": "user_status_api_v1_platform_users__user_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "User Status",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
     "/api/v1/portfolio": {
       "get": {
         "operationId": "portfolio_api_v1_portfolio_get",
@@ -1665,6 +3320,69 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/strategies": {
+      "get": {
+        "operationId": "list_strategies_api_v1_strategies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Strategies",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
+    "/api/v1/strategies/{strategy}/configs": {
+      "post": {
+        "operationId": "propose_api_v1_strategies__strategy__configs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "strategy",
+            "required": true,
+            "schema": {
+              "title": "Strategy",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose",
+        "tags": [
+          "strategies"
         ]
       }
     },

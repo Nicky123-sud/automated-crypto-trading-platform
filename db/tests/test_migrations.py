@@ -63,6 +63,40 @@ USERS_LOOKUP = BASELINE.with_name("0004_users_lookup.py")
 # S2-05: 0005 is frozen too now that 0006 builds on it (the file as merged in 813c498).
 AUDIT_CHAIN_SHA256 = "e88898b51d9372848d62e6d1e0f567916ef7dd021e054ba61d704a21bacf3bd1"
 AUDIT_CHAIN = BASELINE.with_name("0005_audit_hash_chain.py")
+# TD-03: 0006 is frozen too now that 0007 builds on it (the file as merged in 399f644). Not a
+# secret: the public SHA-256 of a committed file (gitleaks' generic-api-key rule matches "auth" in
+# the name WEBAUTHN, hence the inline allow).
+WEBAUTHN_SHA256 = (
+    "0ee816fb582279da9836edba31d04199987e95f42e2ea3d98a9834c942849a61"  # gitleaks:allow
+)
+WEBAUTHN = BASELINE.with_name("0006_webauthn_stepup.py")
+# S2-13a: 0007 (TD-03, login devices) is frozen too now that 0008 builds on it.
+LOGIN_DEVICES_SHA256 = "ac35ca602ae5f97c15bdac55e563528d0c844ce90f2a5654f8d34d20884e94ed"
+LOGIN_DEVICES = BASELINE.with_name("0007_login_devices.py")
+# TD-07: 0008 (S2-13a) is frozen too now that 0009 builds on it.
+INVITATIONS_SHA256 = "08fc669f37bb397b24cf772ec54502dbf5bd44620e41879091201e4a3a5bd20c"
+INVITATIONS = BASELINE.with_name("0008_invitations_user_admin.py")
+# S2-14a: 0009 (TD-07) is frozen too now that 0010 builds on it (0010 re-reads erase_user_data).
+CRYPTO_SHREDDING_SHA256 = "6c8177388044fd41835b7fcb7e9606267e30f571a7b82a54eabdb12e47217ac1"
+CRYPTO_SHREDDING = BASELINE.with_name("0009_crypto_shredding.py")
+# S4-02: 0010 (S2-14a) is frozen too now that 0011 builds on it. Not a secret: the public
+# SHA-256 of a committed file (gitleaks' generic-api-key rule matches "KEYS" in the name).
+EXCHANGE_KEYS_SHA256 = (
+    "ba6e950437064d78fd1fc128fe25ce4f3bd396dccb71e706c2676852215db9c8"  # gitleaks:allow
+)
+EXCHANGE_KEYS = BASELINE.with_name("0010_exchange_keys.py")
+# S3-10: 0011 (S4-02) is frozen too now that 0012 builds on it.
+RISK_SERVICE_SHA256 = "2f55b0bdd33f277a17266ee3edc4b9b960cfb6ee68c1347e9893b4b5a211dc38"
+RISK_SERVICE = BASELINE.with_name("0011_risk_service.py")
+# S3-09a: 0012 (S3-10) is frozen too now that 0014 builds on it.
+RESEARCH_STORE_SHA256 = "a04329a70e6cfd1a6dfa3259a612b473841b294a0646edf48bb165d323e75eb9"
+RESEARCH_STORE = BASELINE.with_name("0012_research_store.py")
+# S3-09a: 0013 (S4-07a) is frozen too now that 0014 builds on it.
+PERSISTENT_HALT_SHA256 = "29cacabe57bde90dd59f9cb40a1a90b55d437c49586c5bd0176759e47fa3b32d"
+PERSISTENT_HALT = BASELINE.with_name("0013_persistent_halt.py")
+# S4-03: 0014 (S3-09a, merged as ac77dd7) is frozen too now that 0015 builds on it.
+STRATEGY_CONFIG_SHA256 = "435d059343b2cb625c8e05e9358a8e9c96f15231fa2669cce0673187dbf0a39b"
+STRATEGY_CONFIG = BASELINE.with_name("0014_strategy_config.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -85,7 +119,8 @@ UNION ALL SELECT 'policy', format('%s.%s', polrelid::regclass, polname) FROM pg_
 UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
-       rolbypassrls, rolcanlogin) FROM pg_roles WHERE rolname IN ('trading_app', 'api_app')
+       rolbypassrls, rolcanlogin) FROM pg_roles
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'research_app')
 ORDER BY 1, 2
 """
 
@@ -122,6 +157,192 @@ def test_round_trip() -> None:
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0005")
     command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0006")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0007")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0008")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0009")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0010")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0011")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0012")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0013")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0014")
+    command.upgrade(alembic_config(), "head")
+
+
+def test_research_store_migration_is_unchanged() -> None:
+    content = RESEARCH_STORE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RESEARCH_STORE_SHA256
+
+
+def test_strategy_config_migration_is_unchanged() -> None:
+    content = STRATEGY_CONFIG.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == STRATEGY_CONFIG_SHA256
+
+
+def test_downgrade_of_the_strategy_configs_restores_the_previous_shape_exactly() -> None:
+    """S3-09a: 0014's downgrade drops both tables, the four functions and their grants."""
+    previous = "0013"  # S4-07a
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_risk_service_migration_is_unchanged() -> None:
+    content = RISK_SERVICE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RISK_SERVICE_SHA256
+
+
+def test_downgrade_restores_the_0011_shape_exactly() -> None:
+    """S3-10: 0012's downgrade drops the research tables, the trigger function and the role."""
+    command.downgrade(alembic_config(), "0011")
+    try:
+        at_0011 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0011  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0011")
+        assert schema_shape() == at_0011
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_persistent_halt_migration_is_unchanged() -> None:
+    content = PERSISTENT_HALT.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == PERSISTENT_HALT_SHA256
+
+
+def test_downgrade_of_equity_and_capital_restores_the_previous_shape_exactly() -> None:
+    """S4-03: 0015's downgrade drops both tables, both triggers, the five functions and grants."""
+    previous = "0014"  # S3-09a
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_halt_functions_restores_the_previous_shape_exactly() -> None:
+    """S4-07a: 0013's downgrade drops the five halt functions (and so their grants)."""
+    previous = "0012"  # S3-10
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_exchange_keys_migration_is_unchanged() -> None:
+    content = EXCHANGE_KEYS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == EXCHANGE_KEYS_SHA256
+
+
+def test_downgrade_restores_the_0010_shape_exactly() -> None:
+    """S4-02: 0011's downgrade drops risk_approvals and risk_app and revokes its grants."""
+    command.downgrade(alembic_config(), "0010")
+    try:
+        at_0010 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0010  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0010")
+        assert schema_shape() == at_0010
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_crypto_shredding_migration_is_unchanged() -> None:
+    content = CRYPTO_SHREDDING.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CRYPTO_SHREDDING_SHA256
+
+
+def test_downgrade_restores_the_0009_shape_exactly() -> None:
+    """S2-14a: 0010's downgrade drops the exchange-key tables and functions and restores 0009's
+    erase_user_data."""
+    command.downgrade(alembic_config(), "0009")
+    try:
+        at_0009 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0009  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0009")
+        assert schema_shape() == at_0009
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_invitations_migration_is_unchanged() -> None:
+    content = INVITATIONS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == INVITATIONS_SHA256
+
+
+def test_downgrade_restores_the_0008_shape_exactly() -> None:
+    """TD-07: 0009's downgrade decrypts back, rebuilds users in its 0002 column order and restores
+    the 0004 and 0008 function bodies."""
+    command.downgrade(alembic_config(), "0008")
+    try:
+        at_0008 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0008  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0008")
+        assert schema_shape() == at_0008
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_login_devices_migration_is_unchanged() -> None:
+    content = LOGIN_DEVICES.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LOGIN_DEVICES_SHA256
+
+
+def test_downgrade_restores_the_0007_shape_exactly() -> None:
+    """S2-13a: 0008's downgrade drops the functions and the three invitation columns, and gives
+    api_app back SELECT on invitations."""
+    command.downgrade(alembic_config(), "0007")
+    try:
+        at_0007 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0007  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0007")
+        assert schema_shape() == at_0007
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_webauthn_migration_is_unchanged() -> None:
+    content = WEBAUTHN.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == WEBAUTHN_SHA256
+
+
+def test_downgrade_restores_the_0006_shape_exactly() -> None:
+    """TD-03: 0007's downgrade drops login_devices, the device column and auth_device_valid."""
+    command.downgrade(alembic_config(), "0006")
+    try:
+        at_0006 = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != at_0006  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0006")
+        assert schema_shape() == at_0006
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_audit_chain_migration_is_unchanged() -> None:

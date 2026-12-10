@@ -8,6 +8,12 @@ the CSRF double-submit check, both before any database work, then the route's RB
 Every failure of ``POST /login`` (unknown email, disabled user, wrong password) gives the same
 status and body, after the same amount of Argon2 work.
 
+TD-03 (owner decision, 8 Dec 2026): no unauthenticated lockout. Failed passwords and codes are
+throttled per (email, address) pair, per address and, briefly, per email (``auth.throttle``); a
+throttled attempt gets 429 ``throttled`` with ``Retry-After`` and the same body whatever the email.
+After a full login the browser gets a device cookie (``auth.devices``), which keeps other people's
+failures from delaying it. This replaces S2-03's email-wide lockout.
+
 ``GET /session`` (TD-10) is the one exception to the per-IP limit: it is a signed-in read like
 ``/halt`` and ``/metrics``, and the dashboard calls it on every page, so it is mounted on
 ``session_router`` (same prefix, no limiter) rather than spending the login attempts' budget.
@@ -16,12 +22,15 @@ status and body, after the same amount of Argon2 work.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
+import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from http import HTTPStatus
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -32,7 +41,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from tradeapi.auth import audit, lockout
+from tradeapi.auth import audit, audit_cap, devices, throttle
 from tradeapi.auth import sessions as store
 from tradeapi.auth.cookies import PENDING_COOKIE, SESSION_COOKIE
 from tradeapi.auth.crypto import (
@@ -47,6 +56,7 @@ from tradeapi.auth.csrf import CSRF_COOKIE, csrf_ok
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, Passwords
 from tradeapi.auth.ratelimit import RateLimiter
 from tradeapi.auth.totp import matching_step
+from tradeapi.client_ip import Network, bucket, client_address
 from tradeapi.errors import ApiError
 from tradeapi.logging import get_logger
 from tradeapi.rbac import Declaration, requires
@@ -69,6 +79,8 @@ class AuthService:
     secrets: AuthSecrets
     passwords: Passwords = field(default_factory=Passwords)
     clock: Callable[[], float] = time.time
+    # TD-03: proxies whose X-Forwarded-For is believed (settings TRUSTED_PROXIES; empty: none).
+    trusted_proxies: tuple[Network, ...] = ()
     limiter: RateLimiter = field(init=False)
 
     def __post_init__(self) -> None:
@@ -78,8 +90,20 @@ class AuthService:
         return email_hash(self.secrets.auth_hmac_key_bytes, email)
 
     def ip_hash(self, request: Request) -> str:
-        peer = request.client.host if request.client else "unknown"
-        return ip_hash(self.secrets.auth_hmac_key_bytes, peer)
+        """HMAC of the client address (TD-03), resolved once per request and cached."""
+        cached = getattr(request.state, "client_ip_hash", None)
+        if isinstance(cached, str):
+            return cached
+        peer = request.client.host if request.client else None
+        resolved = client_address(
+            peer, request.headers.getlist("x-forwarded-for"), self.trusted_proxies
+        )
+        if resolved.problem is not None:  # never the raw header or address
+            log.warning("forwarded_header_unusable", problem=resolved.problem)
+        # TD-12: an IPv6 client counts as its /64; IPv4 stays exact.
+        hashed = ip_hash(self.secrets.auth_hmac_key_bytes, bucket(resolved.address))
+        request.state.client_ip_hash = hashed
+        return hashed
 
 
 # Errors: fixed codes and messages ---------------------------------------------------------------
@@ -89,9 +113,20 @@ INVALID_CREDENTIALS = ApiError(
 )
 INVALID_CODE = ApiError(HTTPStatus.UNAUTHORIZED, "invalid_code", "Invalid code")
 NOT_SIGNED_IN = ApiError(HTTPStatus.UNAUTHORIZED, "unauthorized", "Not signed in")
-LOCKED = ApiError(
-    HTTPStatus.TOO_MANY_REQUESTS, "locked", "Too many failed attempts; try again later"
-)
+THROTTLED_CODE = "throttled"
+THROTTLED_MESSAGE = "Too many attempts; try again later"
+
+
+def throttled(retry_after: int) -> ApiError:
+    """429 with ``Retry-After``: the same code and message for every scope and every email."""
+    return ApiError(
+        HTTPStatus.TOO_MANY_REQUESTS,
+        THROTTLED_CODE,
+        THROTTLED_MESSAGE,
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
 RATE_LIMITED = ApiError(HTTPStatus.TOO_MANY_REQUESTS, "rate_limited", "Too many requests")
 CSRF_FAILED = ApiError(HTTPStatus.FORBIDDEN, "csrf_failed", "CSRF token missing or invalid")
 FORBIDDEN = ApiError(HTTPStatus.FORBIDDEN, "forbidden", "Not permitted")
@@ -247,28 +282,108 @@ async def _check_totp(
     return "ok"
 
 
-async def _totp_failed(  # noqa: PLR0913 - the attempt, the lock check and its audit
-    conn: AsyncConnection,
-    user: store.UserRow,
-    email_h: str,
-    ip_h: str,
-    stage: str,
-    *,
-    revoke: str | None = None,
-) -> bool:
-    """Record a failed code; True if this failure locked the email.
+# TD-07 (A48 conditions 3 and 6): logs cannot be erased, so they never carry the email HMAC (the
+# login blind index), which anyone holding AUTH_HMAC_KEY could match against a candidate email
+# even after an erasure. They carry a tag keyed with a random per-process key that is never
+# stored: lines correlate within a run, and nothing links them to a person afterwards.
+_LOG_TAG_KEY: Final = secrets.token_bytes(32)
 
-    ``revoke`` names a session token to revoke when the email locks. The audit rows are the
-    last statements (TD-06), so the lockout state and the revocation are written first.
+
+def log_tag(value: str) -> str:
+    return hmac.new(_LOG_TAG_KEY, value.encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+
+
+@dataclass(frozen=True)
+class Client:
+    """Who is trying, as the throttle sees it: HMACs only (TD-03)."""
+
+    email_h: str
+    ip_h: str
+    device_h: str | None  # set only for a live device cookie of this email's user
+
+
+async def client_of(
+    conn: AsyncConnection,
+    service: AuthService,
+    request: Request,
+    email_h: str,
+    user_id: UUID | None,
+) -> Client:
+    device_h = None
+    if user_id is not None:
+        device_h = await devices.is_valid(
+            conn,
+            service.secrets.auth_hmac_key_bytes,
+            request.cookies.get(devices.DEVICE_COOKIE),
+            user_id,
+        )
+    return Client(email_h, service.ip_hash(request), device_h)
+
+
+async def check_throttle(
+    conn: AsyncConnection, redis: Redis, client: Client, user_id: UUID | None, stage: str
+) -> ApiError | None:
+    """The 429 to answer if a delay applies, after auditing it (the audit row is last, TD-06).
+
+    TD-12: the ``auth.login.throttled`` row is written at most once per (scope, subject) per
+    15 minutes (``audit_cap``); the next row carries how many were suppressed. The delay and the
+    429 are unchanged.
     """
-    await lockout.record_attempt(conn, email_h, ip_h, success=False)
-    locked = await lockout.is_locked(conn, email_h)
-    if locked and revoke is not None:
-        await store.revoke_session(conn, revoke)
+    attempts, now = await throttle.load_attempts(conn, client.email_h, client.ip_h, client.device_h)
+    decision = throttle.decide(
+        attempts,
+        email_hash=client.email_h,
+        ip_hash=client.ip_h,
+        device_hash=client.device_h,
+        now=now,
+    )
+    if decision is None:
+        return None
+    log.warning(  # correlation tags only, never the email, the address or the blind index
+        "login_throttled",
+        stage=stage,
+        scope=decision.scope,
+        retry_after=decision.retry_after,
+        email_tag=log_tag(client.email_h),
+        ip_tag=log_tag(client.ip_h),
+    )
+    suppressed = await audit_cap.admit(
+        redis, "auth.login.throttled", decision.scope, _throttle_subject(client, decision.scope)
+    )
+    if suppressed is not None:
+        await audit.record(
+            conn,
+            "auth.login.throttled",
+            user_id,
+            stage=stage,
+            scope=decision.scope,
+            retry_after=decision.retry_after,
+            **({"suppressed": suppressed} if suppressed else {}),
+        )
+    return throttled(decision.retry_after)
+
+
+def _throttle_subject(client: Client, scope: str) -> str:
+    """Whom a throttle decision is about: the pair, the address or the email (HMACs only)."""
+    if scope == "address":
+        return client.ip_h
+    if scope == "email":
+        return client.email_h
+    return f"{client.email_h}:{client.device_h or client.ip_h}"
+
+
+async def record_attempt(conn: AsyncConnection, client: Client, *, success: bool) -> None:
+    await throttle.record_attempt(
+        conn, client.email_h, client.ip_h, success=success, device_hash=client.device_h
+    )
+
+
+async def _totp_failed(
+    conn: AsyncConnection, user: store.UserRow, client: Client, stage: str
+) -> None:
+    """Record a failed code as a pair failure; the audit row is the last statement (TD-06)."""
+    await record_attempt(conn, client, success=False)
     await audit.record(conn, "auth.totp.failure", user.id, stage=stage)
-    if locked:
-        await audit.record(conn, "auth.login.locked", user.id, stage=stage, reason="threshold")
-    return locked
 
 
 async def _signed_in(
@@ -298,15 +413,15 @@ async def csrf() -> JSONResponse:
 @router.post("/login", response_model=NextOut, dependencies=[*CSRF, requires(Declaration.PUBLIC)])
 async def login(body: LoginIn, request: Request, service: Service) -> JSONResponse:
     email = normalise_email(body.email)
-    email_h, ip_h = service.email_hash(email), service.ip_hash(request)
+    email_h = service.email_hash(email)
 
     async with service.engine.begin() as conn:
-        user = await store.user_by_email(conn, email)
-        locked = await lockout.is_locked(conn, email_h)
-        if locked:
-            await audit.record(conn, "auth.login.locked", user.id if user else None, stage="login")
-    if locked:
-        raise LOCKED
+        user = await store.user_by_email_hash(conn, email_h)
+        user_id = user.id if user else None
+        client = await client_of(conn, service, request, email_h, user_id)
+        refused = await check_throttle(conn, service.redis, client, user_id, "login")
+    if refused is not None:
+        raise refused  # before Argon2, for registered and unknown emails alike
 
     # Outside the transaction: Argon2 takes a while and needs no connection.
     stored = user.password_hash if user else None
@@ -315,14 +430,8 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
 
     async with service.engine.begin() as conn:
         if user is None or not ok:
-            actor = user.id if user else None
-            await lockout.record_attempt(conn, email_h, ip_h, success=False)
-            locked_now = await lockout.is_locked(conn, email_h)
-            await audit.record(conn, "auth.login.failure", actor, stage="password")
-            if locked_now:  # audit rows last (TD-06)
-                await audit.record(
-                    conn, "auth.login.locked", actor, stage="password", reason="threshold"
-                )
+            await record_attempt(conn, client, success=False)
+            await audit.record(conn, "auth.login.failure", user_id, stage="password")
             token = None
         else:
             now = await store.db_now(conn)
@@ -344,34 +453,52 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
     pending_token = request.cookies.get(PENDING_COOKIE)
     if not pending_token:
         raise NOT_SIGNED_IN
-    ip_h = service.ip_hash(request)
     failure: ApiError | None = None
+    device_token: str | None = None
 
     async with service.engine.begin() as conn:
         pending = await store.find_session(conn, pending_token, ("pending_totp",))
         user = await store.user_by_id(conn, pending.user_id) if pending else None
         if pending is None or user is None or user.disabled:
             raise NOT_SIGNED_IN  # nothing was written; the rollback is harmless
-        email_h = service.email_hash(user.email)
-        if await lockout.is_locked(conn, email_h):
-            await store.revoke_session(conn, pending_token)
-            await audit.record(conn, "auth.login.locked", user.id, stage="totp")
-            failure = LOCKED
-        else:
+        client = await client_of(conn, service, request, user.email_hash or "", user.id)
+        failure = await check_throttle(conn, service.redis, client, user.id, "totp")
+        if failure is None:
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
             elif result == "bad":
-                await _totp_failed(conn, user, email_h, ip_h, "totp", revoke=pending_token)
+                await record_attempt(conn, client, success=False)
+                # TD-12: the fifth wrong code from this pair ends the pending session; the next
+                # request sees it exactly as an expired one (401 unauthorized) and the password
+                # is needed again. The audit row stays last (TD-06).
+                started = pending.expires_at - store.LIFETIMES["pending_totp"]
+                failures = await throttle.pair_failures_since(
+                    conn, client.email_h, client.ip_h, client.device_h, started
+                )
+                revoked = failures >= throttle.PENDING_TOTP_FAILURES
+                if revoked:
+                    await store.revoke_session(conn, pending_token)
+                await audit.record(
+                    conn,
+                    "auth.totp.failure",
+                    user.id,
+                    stage="totp",
+                    **({"pending_revoked": True} if revoked else {}),
+                )
                 failure = INVALID_CODE
             else:
-                await lockout.record_attempt(conn, email_h, ip_h, success=True)
+                await record_attempt(conn, client, success=True)
                 await store.revoke_session(conn, pending_token)
-                members = await store.memberships(conn, user.id)
+                members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
                 active = members[0].account_id if len(members) == 1 else None
                 now = await store.db_now(conn)
                 expires = now + store.LIFETIMES["viewer"]
                 token = await store.create_session(conn, user.id, "viewer", expires, active)
+                if client.device_h is None:  # a full login: this browser becomes a known device
+                    device_token = await devices.issue(
+                        conn, service.secrets.auth_hmac_key_bytes, user.id, now
+                    )
                 await audit.record(conn, "auth.login.success", user.id, accounts=len(members))
     if failure is not None:
         raise failure
@@ -387,6 +514,9 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
     response = JSONResponse(out.model_dump(mode="json"))
     _set_cookie(response, SESSION_COOKIE, token, _seconds_until(expires, now))
     _clear_cookie(response, PENDING_COOKIE)
+    if device_token is not None:
+        lifetime = int(devices.DEVICE_LIFETIME.total_seconds())
+        _set_cookie(response, devices.DEVICE_COOKIE, device_token, lifetime)
     return response
 
 
@@ -396,8 +526,8 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
 async def account(body: AccountIn, request: Request, service: Service) -> JSONResponse:
     async with service.engine.begin() as conn:
         old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
-        members = await store.memberships(conn, user.id)
-        if body.account_id not in {m.account_id for m in members}:
+        roles = await store.member_roles(conn, user.id)
+        if body.account_id not in roles:
             raise FORBIDDEN  # the session is unchanged
         await store.revoke_session(conn, old_token)
         # Rotation keeps the absolute expiry: switching accounts never extends a session.
@@ -419,26 +549,23 @@ async def account(body: AccountIn, request: Request, service: Service) -> JSONRe
     "/context", response_model=SessionOut, dependencies=[*CSRF, requires(Declaration.SESSION)]
 )
 async def context(body: ContextIn, request: Request, service: Service) -> JSONResponse:
-    ip_h = service.ip_hash(request)
     failure: ApiError | None = None
 
     async with service.engine.begin() as conn:
         old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
         if body.context == "admin" and user.platform_role not in ADMIN_ROLES:
             raise FORBIDDEN  # before the code is checked, so no time step is used up
-        email_h = service.email_hash(user.email)
-        if await lockout.is_locked(conn, email_h):
-            await audit.record(conn, "auth.login.locked", user.id, stage="context")
-            failure = LOCKED
-        else:
+        client = await client_of(conn, service, request, user.email_hash or "", user.id)
+        failure = await check_throttle(conn, service.redis, client, user.id, "context")
+        if failure is None:
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
             elif result == "bad":
-                await _totp_failed(conn, user, email_h, ip_h, "context")
+                await _totp_failed(conn, user, client, "context")
                 failure = INVALID_CODE
             else:
-                await lockout.record_attempt(conn, email_h, ip_h, success=True)
+                await record_attempt(conn, client, success=True)
                 await store.revoke_session(conn, old_token)
                 now = await store.db_now(conn)
                 expires = now + store.LIFETIMES[body.context]
@@ -477,7 +604,7 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
     try:
         async with service.engine.begin() as conn:
             _, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
-            members = await store.memberships(conn, user.id)
+            members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
             now = await store.db_now(conn)
     except (SQLAlchemyError, OSError) as exc:  # fail closed, never the last known accounts
         log.warning("session_read_unavailable", error_type=type(exc).__name__)

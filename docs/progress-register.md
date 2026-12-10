@@ -1,64 +1,254 @@
 # Progress register
 
-## Status (7 Dec 2026; update with every entry)
+## Status (10 Dec 2026; update with every entry)
 
 ### 1. Overall
 
 | Item | State |
 |---|---|
-| Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
-| Working mode | A38. Second batch marked READY by the owner on 7 Dec 2026: TD-09, TD-08, S2-08, S2-09, TD-01, TD-05, S3-03, S4-01. S2-08, S2-09 and S3-03 are stopped at the ticket stage (S2-07 and S3-02 not implemented). S2-05 in review (PR #145). Critical PRs wait for the owner's "merge N"; work continues meanwhile |
-| Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
-| Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120"). #122 S3-01-F1 stop-missing exit (PR #133, `00b1028`, 7 Dec, owner's "merge #133") |
-| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 (PR #130 merged 7 Dec); `status:not-authorised` removed from those issues |
+| Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
+| Working mode | A47: every PR waits for the owner's "merge N". Batch 8 (10 Dec): two tracks, up to three tickets each, never more than two unmerged PRs deep in one stack (owner's instruction for this batch; A59 is a proposal, not recorded) |
+| Issues closed per phase (GitHub milestones, 10 Dec) | P1 13/17; P2 12/20; P3 7/14; P4 2/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
+| Gates | G1: Awaiting (the runner exists, S3-04; no candidate assessed). G2: Awaiting (S3-05 not merged). G3: Awaiting. None assessed; development approval never passes a gate (A37) |
+| Migrations on `main` | 0001 to 0013 (0013 persistent halt, S4-07a). #197 holds 0014 |
+| Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
 
 | Component | Status | PR | Tests |
 |---|---|---|---|
-| API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
-| Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
-| RBAC, deny by default (S2-04) | Completed (merged 7 Dec 2026) | #137 | 508 API tests with TimescaleDB and Redis (168 HTTP matrix cases), `tradeapi` coverage 98.22%; 174 database tests |
-| Owner step-up, WebAuthn (S2-05) | Completed (merged 7 Dec 2026); physical-key check before S6-02 (A39) | #145 | 97 owner tests (simulated authenticators, genuine signatures), `tradeapi.owner` 95.79% (branch); 31 new database tests |
-| Hash-chained audit log (S2-06) | Completed (merged 7 Dec 2026) | #138 | 216 database tests (42 new chain tests); 527 API tests; verifier exit 0 on a database with 136 auth rows |
-| Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
-| Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
-| Risk engine (S4-01 to S4-07) | Not started | None | None |
-| Execution: strategy base and Freqtrade dry-run (S3-01, #122) | Completed: S3-01 and #122 (stop-loss fail-closed) | #121, #133 | 185 engine tests, 40 container tests in the pinned Freqtrade image (CI `stack` job) |
-| Watchdog (S6-06 to S6-08) | Not started | None | None |
-| Data and backtest | Candle downloader (S1-08) and L2 recorder (S1-09) completed; realism layer and runner (S3-02 to S3-05) not started | #23, #26 | Included in the 1,126 library tests |
+| API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
+| Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
+| Database and migrations | Completed to 0013, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
+| Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry (`not_implemented`) | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
+| Risk checks (S4-03 equity and floor, S4-05 daily loss), order lifecycle (S4-10) | READY (batch 8) | | |
+| Execution: strategy base and Freqtrade dry-run (S3-01, #122, TD-04) | Completed | #121, #133, #156 | Engine tests and container tests in the pinned Freqtrade image |
+| Research store and catalog (S3-10) | Completed; the S3 bucket is not created (needs the owner's spend approval) | #189 | Local and Stubber tests, catalog database tests |
+| Backtest runner, baselines, doubled costs (S3-04) | Completed | #195 | `backtest` 98.76% in CI (gate 95%) |
+| Strategy configuration approval (S3-09a) | ON HOLD (corrections, then Claude Web's second review) | #197 | |
+| Watchdog (S6-06 to S6-08) | Not started | | |
 
 ### 3. Frontend
 
 | Component | Status | PR | Tests |
 |---|---|---|---|
-| Dashboard foundation (S2-09) | Not started | None | None |
-| Login UI | Not started (the API exists, S2-03) | None | None |
-| Trading views (S2-10 overview screens, S3-11 backtest pages) | Not started | None | None |
-| Admin (S2-13 invitations and user administration) | Not started | None | None |
+| Dashboard foundation and login (S2-09) | Completed; the issue waits for the owner's local login check | #160 | Vitest in CI |
+| Live prices through the web server (TD-11) | Completed; pushed prices in the browser need S2-10 | #178 | |
+| Overview screens (S2-10) | HELD for the owner's screenshot review | #170 | |
+| CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | Not started | | |
 
 ### 4. Security and infrastructure
 
 | Item | State |
 |---|---|
-| CI checks | 9 checks (quality, security with gitleaks/bandit/Semgrep/pip-audit, database, stack, terraform validate/Checkov, CodeQL x3, governance-checks). Green on `main` at `64f48d5` (run 47815211084) |
-| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
-| Secrets scanning | gitleaks passes in CI. GitHub secret-scanning settings are not readable by this token: owner to confirm (CO-1) |
-| Open findings | TD-02 #113 (high, log redaction; before S2-14); TD-03 #127 (medium, trusted-proxy IP and per-email rate limit; before S6-02); LOW notes on #38 (`api_app` reads all of `users`) and #40 (`record_auth_event` actor) |
-| Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
-| Infrastructure | Local compose stack only; no cloud resources (S6-01 needs the owner's approval) |
+| CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks. Green on `main` at `defdfbc` (run 48485631680) |
+| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
+| Open findings | TD-14 #183 partly done (Debian findings wait for TD-16 #188); TD-15 #184; TD-18 to TD-20 (specs, unpublished); TD-21 (spec, #198) |
+| Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
+| Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
 ### 5. Blockers and owner decisions pending
 
 | Item | State |
 |---|---|
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
-| Awaiting the owner's merge | None (#132 merged as `15a9818`, #133 as `00b1028`) |
-| Awaiting the owner | Physical FIDO2 key verification (primary and backup) before production deployment, S6-02 (owner decision, 7 Dec 2026); merge of the A39 decision-register entry |
-| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
+| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); exposure-cap values (S4-04, S4-06, S4-09); O22 |
+| Awaiting the owner's merge | See the open PRs and the batch 8 report: sync PR, #198, then the batch 8 PRs; #197 after Claude Web's second review; held #170 and #181 |
+| Owner decisions outstanding | A59 (two-track pace); see the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-10 S3-05 (#51): walk-forward, deflated Sharpe ratio and Monte Carlo (Claude Code)
+- **Objective:** evaluate a strategy over at least 5 rolling in-sample and out-of-sample windows, with parameter stability, the deflated Sharpe ratio, a Monte Carlo drawdown and the G2 verdict (FR-17, G2).
+- **Implementation completed:** `backtest.walkforward` (windows, grid of at most 3 parameters, every variant counted, in-sample selection at 1x, out-of-sample at 1x and 2x through `fills.simulate`, look-ahead check, stability, a private report and a redacted summary); `backtest.dsr` (Bailey and López de Prado, Decimal normal CDF and inverse); `backtest.montecarlo` (10,000 bootstrap resamples, seeded, 95th percentile by nearest rank); `backtest.verdict` (G2 criteria unchanged, at both cost levels). Docs: TESTING_STRATEGY section 4.
+- **Design decisions for review:** (1) No NumPy or pandas: the standard library and Decimal (owner, 10 Dec 2026). (2) A strategy is an intent source `(candles, params, start, end) -> intents`; a Freqtrade source (one backtest per window and variant) comes with S3-06. (3) Leakage is prevented by construction: a source is never handed a candle at or after its period's end. A look-ahead check re-runs each out-of-sample period cut short; a window whose entries change is void (unprofitable, left out of the statistics), so the future-peeking dummy scores badly. The last candle before a cut is left out of the comparison, because an honest entry there fills on the next candle. (4) "Profitable" means the equity change over the window, open positions marked at the last close (stricter than closed-trade PnL). (5) The deflated Sharpe ratio uses per-period returns. The trials are every in-sample variant of every window; a variant with no variation counts as Sharpe 0. G2 sets no threshold, so "reported" means it could be computed. (6) The Monte Carlo limit is "below 10%": exactly 10% fails. (7) "Most windows" means more than half: 3 of 6 fails.
+- **Tests executed (local, VERIFIED):** `ruff check`, `ruff format --check`, `mypy` (262 files), no-float check on `backtest/src` clean. New tests: 98 passed (`test_dsr`, `test_montecarlo`, `test_walkforward`, `test_verdict`). Coverage: `dsr` 100%, `walkforward` 100%, `verdict` 100%, `montecarlo` 98%. The full `backtest/tests` run with the gate: 273 passed, 2 skipped (the database catalog tests, which run in CI), 96.65% (gate 95%). Known answers: SR0 0.113172 a day and DSR 0.900397, the paper's 0.1132 and 0.9004.
+- **Results:** CI: see the PR.
+- **Security findings:** none. No dependency added. Results and tuned parameters go to the private store only (A32). The redacted summary carries no parameter, balance or metric, and a test checks that.
+- **Known limitations:** no command-line runner and no Freqtrade source yet; S3-06 brings the first real strategy through it. A deflated Sharpe threshold is not part of G2: OWNER DECISION REQUIRED if one is wanted. A real run has not been made, so no gate is assessed.
+- **Outstanding dependencies:** the owner's "merge N" (A47; not critical under A34: research code that places no order).
+- **Owner decision (10 Dec 2026, merge approval for #207):** the deflated Sharpe ratio stays a reported metric with no pass/fail threshold until validated on real data; the G2 row in docs/project/ACCEPTANCE_CRITERIA.md now says "95th-percentile Monte Carlo drawdown", matching the code.
+- **Next recommended task:** S3-06 (#52), stacked on this PR while it is unmerged.
+
+## 2026-12-10 TD-22 (#201): idempotent issue publishing (Claude Code)
+- **Objective:** publish S and TD specs without duplicates (owner's option A, batch 8b step 2). In batch 8 the old script read only `S*.md` and matched exact titles, so it offered a duplicate of #66 (S4-08) and could not publish TD-18 to TD-21.
+- **Implementation completed:** spec `docs/roadmap/issues/phase-02/TD-22-idempotent-issue-publishing.md` and issue #201 (created by hand, after checking that no such issue existed; #108 was the closed one-off publication task). New `.github/scripts/publish_issues.py` (standard library only): reads `S*.md` and `TD-*.md`, with the first `# [ID]` heading as the title (TD-03, TD-04 and TD-05 have a status note above it); treats a spec as published when any issue, open or closed, has a title starting with the same `[ID]` (whole-ID match, so `[S4-07a]` does not publish S4-07); pages through `gh api repos/{owner}/{repo}/issues?state=all&per_page=100&page=N` until an empty page, skipping pull requests; dry run by default, `--apply` to create, `--not-authorised` to add that label (no longer automatic, A37); reports title mismatches without editing anything; stops before any creation on a malformed spec, a duplicate ID or a bad GitHub answer. `publish_phase_issues.sh` is now a thin wrapper with the same command line.
+- **Tests executed (local, VERIFIED):** `engine/tests/test_publish_issues.py` 20 passed (fake `gh`: existing skipped, missing created, changed title with the same ID skipped and reported, closed issue counts, two runs create nothing the second time, dry run by default, the label only with the flag, paging until an empty page and pull requests ignored, whole-ID match, malformed specs and bad answers create nothing, every committed spec folder parses); `ruff`, `ruff format`, `mypy` (230 files) clean; Bandit on CI's paths clean. Real read-only dry run for Phase 4: skips S4-01 to S4-15 and TD-17 (#191), reports `title differs: S4-08 ... issue #66 '[S4-08] L3 kill switch exit ladder (ADR-007, O4)'`, and would create exactly TD-18, TD-19, TD-20 and TD-21.
+- **Security findings:** Bandit B404, B603 and B607 (Low) on the `gh` call, handled as in `governance_check.py`: a `nosec` naming the three checks, with the reason in a comment (a fixed program, an argument list, no shell, only repository spec data).
+- **Known limitations:** #66's title differs from its refined spec; left unchanged (the owner decides whether to rename it).
+- **Outstanding dependencies:** the owner's "merge N" (A47). After the merge: Phase 4 dry run, then `--apply` for TD-18 to TD-21, with the numbers recorded in a docs PR.
+- **Next recommended task:** S4-05 (#63), stacked on #200.
+
+## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
+- **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
+- **Implementation completed:**
+  - **Migration 0015** (revises 0014 since #197 merged as `ac77dd7`; first written against 0013): `equity_snapshots` (start of day, one per UTC day, and periodic; testnet or simulated label) and `capital_floor_state` (C0 set once; the floor starts at C0 x 0.90 and never decreases, by trigger; no DELETE), forced RLS on both; `capital_set_starting` and `capital_set_ratchet` (`api_app`, platform owner, audited), `capital_observe` (`risk_app`, session account only; raises high water and the ratcheted floor, `floor_raised` risk event).
+  - **Risk service:** `riskengine.equity` (best-bid marks, 30 s staleness, naive times refused), `riskengine.capital` (base, ratchet and effective floor), `riskengine.snapshots` (`take_snapshot`, `latest_equity`, `start_of_day_equity` for S4-05). After the halt, the pipeline refuses `capital_unknown`, `no_starting_capital`, `equity_unknown` or `capital_floor_breached`; everything else is still `not_implemented` (S4-04).
+  - **API:** `POST /api/v1/capital/starting` and `POST /api/v1/capital/ratchet` (platform owner, step-up `capital.starting.set` / `capital.ratchet.set`; refusals audited as `admin.capital.refused`).
+  - CI's no-float check covers `api/src/tradeapi/capital`. Docs: RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Design decisions for review:** (1) The spec's `config/capital.toml` is replaced by `capital_floor_state` (ticket decision 2). (2) The drawdown ceiling is a constant in `riskengine.capital`, tested equal to `tradecore.config.APPROVED_CEILINGS`, so the service gains no library dependency. (3) Equity for the pipeline is the newest periodic snapshot no older than 90 s (Provisional). (4) The start-of-day snapshot is the first observation at or after 00:00 UTC. (5) An asset outside the approved pairs is valued at zero (conservative). (6) The decision register is not changed: O10 and O12 are already decided (A44, A45).
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (240 files) clean; risk unit tests (equity known answers, stale marks, UTC boundary, floor arithmetic, ratchet property test over random paths, pipeline refusals) and the contract and inventory tests 119 passed; `db/tests/test_equity_capital.py` and `test_isolation.py` (new probes) 172 passed; `api/tests/capital` 6 passed; full risk suite with the DB tests (`REQUIRE_DB=1`) 125 passed, coverage 99.24% (branch).
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** the testnet balance reader (read-only key, keycheck first, owner's machine only) is not built: nothing writes periodic snapshots outside tests, so equity is unknown and every entry is refused (fail closed). No GET endpoint for capital yet (dashboard). Acting on a breach is S4-05 and S4-08.
+- **Outstanding dependencies:** Claude Web's verification and merge on the owner's conditional approval (critical: capital, risk engine, migration with RLS and grants, CI workflow). Repointed after #197 merged (batch 8b, step 3): 0015's `down_revision` is "0014"; main merged in; 0014 frozen in the migration tests; the round trip includes 0014; the 0015 downgrade test compares with the 0014 shape; the CI no-float list keeps `api/src/tradeapi/capital` beside main's `strategies` and `config_loader.py`.
+- **Next recommended task:** S4-05 (#63), stacked on this branch.
+
+## 2026-12-10 S3-09a (#55, PR #197): an older pending increase can never become active after a newer change (Claude Code)
+- **Objective:** Claude Web's second review of #197 (batch 8b, step 1): a risk increase approved earlier still took effect when its 24 hours ended ("latest effective_at wins") and replaced a cut approved in the meantime.
+- **Implementation completed (migration 0014 changed in place; revision "0014", down_revision "0013"; one head):**
+  1. **Supersede at write time.** `strategy_config_approve`, under the same advisory lock, supersedes every other approval of the account and strategy that is still pending (not cancelled, `effective_at` > now): `superseded_at`, `superseded_by`, a `risk_events` row (`strategy_config_superseded`, warning) each, and the API writes an `account.strategy_config.superseded` audit row each, before the approval's own row. Superseding on any newer approval (not only a reduction), as the ticket allows: at most one approval is ever pending. A superseded configuration cannot be approved again (`superseded`, 409 `config_superseded`) or cancelled (`already_superseded`); a new proposal is needed.
+  2. **Revalidate when the delay expires.** One definition of the configuration in force, `strategy_config_in_force(account, strategy, at)` (security invoker, so row-level security applies to the caller): approvals in the order they take effect; each takes over only if it is not cancelled or superseded, its `baseline_config_id` (stored at approval) is still the configuration in force, and, for a delayed approval, it still passes `strategy_config_valid` (today's rules, kept equal to `classify.content` by a parity test). Otherwise it is void and the previous configuration stays. Used by `store.effective` (and so the `GET /strategies` listing and the proposal comparison), the approval baseline and `engine/config_loader.py`. The API and the loader also run today's Python validation on the result and fail closed (cash; state `invalid`; the loader skips and reports it) without falling back to an older configuration.
+  3. **No automatic restore of higher risk:** nothing brings back an older proposal or approval; returning to 0.5 needs a fresh proposal, approval and the full 24 hours (tested).
+  4. `GET /strategies` states: `proposed`, `pending`, `effective`, `superseded`, `cancelled`, `inactive` (replaced, or void at expiry), `invalid`; `superseded_at` and `superseded_by` are returned. `api/openapi.json` and `web/src/api/schema.ts` regenerated.
+- **Tests (the review's sequence, database and API):** v1 0.05 in force; v2 0.5 approved (pending); v3 0.04 approved (at once) -> v2 superseded by v3 with one risk event; the configuration in force is v3 at 0, 23.99, 24, 24.01, 48 hours and 30 days, with the stored times moved a day back too; v2 is never in force; approving v2 again is refused and audited; the loader returns v3 before, at and after v2's effective_at. Also: a baseline changed by another path (the table owner inserts an approval) voids the pending approval at expiry; a delayed approval that no longer validates is void and the previous one stays; a cancelled approval stays out; a newer increase supersedes a pending one; another account's session sees nothing; GET shows `superseded`, `inactive` and `invalid`; the readers' grants and invoker mode. Two loader tests relied on "latest wins" with a still-pending first approval; they now put the first in force first (their point is unchanged).
+- **Tests executed (local, VERIFIED, fresh throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (242 files) clean; Bandit on the changed packages no issues; `db/tests` 571 passed (fresh database, includes the migration round trip); `api/tests/strategies` 13 passed; `engine/tests/test_config_loader.py` 7 passed; OpenAPI contract 1 passed; `governance_check.py` 0 problems. Semgrep runs in CI only (OneDrive uv cache).
+- **Results:** CI: see the PR.
+- **Security findings:** none open. This resolves the design question recorded in the previous entry (a decrease approved while an increase was pending).
+- **Known limitations:** `strategy_config_valid` mirrors today's Python rules; if those rules change, the SQL mirror changes only with a migration (the parity test fails until it does). A configuration already in force that later fails validation is treated as cash (fail closed), never replaced by an older one.
+- **Outstanding dependencies:** Claude Web's verification, then the merge on the owner's conditional approval (critical). #200 repoints 0015 to 0014 after this merges.
+- **Next recommended task:** TD-22 (idempotent issue publishing), then the #200 repoint, S4-05 and S3-05.
+
+## 2026-12-10 S3-09a (#55, PR #197): corrections from the review (Claude Code)
+- **Objective:** the batch 8 corrections to #197 before Claude Web's second review.
+- **Implementation completed:**
+  1. The three `assert account is not None` in `strategies/routes.py` (Bandit B101; removed under `python -O`) became `_account_of`, which refuses with 403 `no_active_account`.
+  2. Approval is revalidated: the stored configuration passes today's `content()` rules again (else 409 `config_invalid`, audited), and `strategy_config_approve` decides `risk_increasing` again under the propose lock against the configuration in force at approval (`strategy_config_increases`, the same rule as `classify.risk_increasing`), keeping the stricter of that and the proposal's flag. A risk increase is refused (409 `halted`, audited) while the account or the platform is halted or the halt row is missing; a decrease stays possible.
+  3. A stale proposal cannot skip the 24-hour delay (the review's case: 0.5 proposed while 0.5 was in force, active cut to 0.05, then approved: an increase with the full 24 hours). Other stale cases tested: nothing in force (always an increase), a cancelled approval is never the baseline, a pending larger configuration is not the baseline, an increase flagged at proposal keeps its delay after the value in force rose, and the halt changing after proposal.
+  4. 0014 revises 0013; one head. 0013 is frozen in the migration tests; the round trip includes 0013.
+  5. Latest `main` merged in (S4-07a and S3-04).
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (242 files) clean; Bandit `No issues identified`; `db/tests/test_strategy_config.py` and `test_config_loader_db.py` 54 passed; `db/tests/test_migrations.py` 45 passed; `api/tests/strategies` and `api/tests/halt` 22 passed; new unit tests and the inventories 86 passed; OpenAPI contract 1 passed.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. Design question for review: a decrease approved while an earlier increase is still pending is overridden when that increase takes effect (unchanged behaviour; owner may want a decrease to cancel pending increases).
+- **Known limitations:** every account and the platform start halted (0001, 0002), so the first configuration of a new account (always an increase) can be approved only after the platform owner clears both halts.
+- **Outstanding dependencies:** Claude Web's second review, then the owner's "merge 197" (critical).
+- **Next recommended task:** S3-05 (#51).
+
+## 2026-12-10 Docs: backlog sync before batch 8 (Claude Code)
+- **Objective:** bring BACKLOG.md and this register in line with the merges since batch 7 (owner's prompt, step 0).
+- **Implementation completed:** BACKLOG rows set to DONE with PR and commit, each checked against `git log origin/main` (VERIFIED, all twelve matched the owner's list): S3-10 #189 `5e38cdb`, S4-02 #190 `86096c5`, TD-17 #194 `e20f186`, S4-07a #193 `732f5f0` (S4-07b open), S3-04 #195 `defdfbc`, TD-03 #169 `226ad02`, TD-10 #168 `8c83918`, TD-07 #173 `41c510d`, S2-13a #171 `b9026cb`, S2-14a #180 `8e40faf`, TD-02 #157 `8852eaf`, TD-12 #179 `2ba0107`. The "Now" section is one table (READY batch 8, IN REVIEW / ON HOLD, HELD, WAITING, BLOCKED, owner actions). S4-05's "Dependencies" section now matches its header (S4-04 is not a prerequisite). Status table above refreshed.
+- **Not done (BLOCKED, owner's stop rule):** the TD-18, TD-19, TD-20 issues are not published. The dry run of `publish_phase_issues.sh 4` lists no TD spec (the script globs `S*.md` only) and would create `[S4-08] L3 kill switch: hold behind exchange stops and alert (ADR-007 amended, O4 = B)`, a duplicate of #66 under its refined title. TD-21 also waits for "merge 198". The specs' "GitHub" rows are unchanged.
+- **Tests executed:** governance check (see the PR). No code.
+- **Known limitations:** issue #65 is already CLOSED on GitHub, although S4-07b is open (owner to decide: reopen, or file S4-07b as its own issue). #50 and #191 were already closed by their merges.
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** batch 8, Track A S4-03 and Track B the #197 corrections.
+
+## 2026-12-09 #190 merged (S4-02); owner conditions A57 and A58 recorded (Claude Web)
+
+- On the owner's conditional approval (A57) I verified in the code before merging: the `risk` compose service has no `ports` (reachable only on the internal compose network, to the containers on it), the service exposes only /health, /ready and POST /v1/approvals and contains no halt code, and `risk_app` can set but never clear a halt (database test). #190 merged as `86096c5`. TD-17 (#191) is a prerequisite of S4-03.
+- #189 waits for its renumbering to 0012 and a green rerun (A58).
+
+## 2026-12-09 Review of #189 (S3-10) and #190 (S4-02); TD-17 filed (Claude Web)
+
+- #189 and #190: RECOMMEND, CI 11/11, both current with main 8df51d2, both add migration 0011. Merge #190 first; #189 is then renumbered to 0012 by Claude Code.
+- Finding: the risk service takes `account_id` from the request body and has no caller authentication; harmless while it refuses everything, required before S4-03 can approve: TD-17 (#191), a prerequisite of S4-03. Note for later: the same `request_id` with a different body returns the first decision (TD-17 requirement 5).
+- S3-10: the four Checkov skips are accepted for a never-applied module; revisit access logging and KMS before any `terraform apply`. `api_app` can SELECT the research catalog, so S3-11 pages must stay owner-only.
+- Compose now requires `RISK_DB_PASSWORD` in `infra/compose/.env` (any compose command fails without it once #190 is merged).
+
+## 2026-12-09 Merges of #179, #186, #180, #178, #187; TD-14 decision; TD-16 filed (Claude Web)
+
+- Merged on the owner's "merge N": #179 `2ba0107` (TD-12), #186 `0dd5f6d` (TD-13), #180 `8e40faf` (S2-14a, migration 0010), #178 `3d842c4` (TD-11), #187 `f66c7f9` (TD-14, npm removal only). Each had main merged in and CI 11/11 on the head before merge. After TD-13 merged, #178's display-only guard (which fails on any new file naming the price stream) flagged `market/sources.py`, which names the endpoints in a docstring only; the guard's allow-list got that one entry and CI went green.
+- Owner decisions: websockets 17.4 in the API package (A54); TD-13 and TD-14 as separate PRs from main (A55); the 12 Debian image findings wait for rebuilt official images (A56): no `.trivyignore`, no apt pins, findings stay visible, a follow-up PR (TD-16, #188) bumps the digests and re-runs Trivy; S2-11 stays incomplete until they are resolved.
+- Verified: pinned `python:3.12.16-slim-trixie` (`5b5fe805`) and `node:22.23.5-trixie-slim` (`f0960f8d`) are still the registry's newest official builds on 9 Dec.
+- Held: #170 (owner's screenshots), #181 (after #170, TD-16).
+
+## 2026-12-08 Review of PRs #178 to #181; TD-13, TD-14, TD-15 filed (Claude Web)
+
+- PRs: #178 TD-11 (recommend, after the dependency decision), #179 TD-12 (recommend), #180 S2-14a (recommend, one small fix: no HTTP redirects on the key check), #181 S2-11 (CI design sound; blocked: needs TD-13, TD-14 and S2-10 #170 merged first). Record: /mnt/project-files/reviews/2026-12-08-pr178-pr181-review.md.
+- Finding: the price relay writes `source: "public"`, which the API's label set and the dashboard do not know, and `GET /api/v1/prices` labels everything `live` (TD-13, #182). Trivy findings become TD-14 (#183). LOW follow-ups: TD-15 (#184).
+- Tests executed: governance_check (see PR). Nothing merged by this entry.
+## 2026-12-08 TD-11 (#175): live-price WebSocket through the web server (Claude Code)
+- **Objective:** let `WS /api/v1/ws/prices` work from the browser through the dashboard's web server (option A, no new package).
+- **Implementation completed:** `web/ws-proxy.mjs`: the TD-03 preload hands every upgrade to it instead of Next.js. Exactly one path is proxied to `API_ORIGIN`; other upgrades get 404. Allow-listed headers, a 10 s upgrade timeout, no half-open sockets, nothing logged. `web/Dockerfile` ships the module and sets the runtime `API_ORIGIN`. The CI check of the built server now opens a WebSocket through it.
+- **Files changed:** `web/ws-proxy.mjs`, `web/ws-proxy.d.mts`, `web/forwarded-for.mjs`, `web/forwarded-for.d.mts`, `web/src/server/ws-proxy.test.ts`, `web/scripts/check-forwarded-headers.mjs`, `web/Dockerfile`, `docs/security/THREAT_MODEL.md`, this register.
+- **Tests executed:** `pnpm --dir web lint`, `typecheck`, `test`; `pnpm --filter web build`; `node web/scripts/check-forwarded-headers.mjs`.
+- **Results:** VERIFIED: lint clean; typecheck clean; 107 web tests passed (23 new for the proxy); the built-server check passed (101 and an echoed frame through the preload, the real peer as `X-Forwarded-For`, the cookie and Origin unchanged; another path 404, never reaching the upstream).
+- **Security findings:** VERIFIED on the built server: Next.js 16.5.1 as shipped **does** forward WebSocket upgrades, for every `/api/*` path. The proxy narrows this to the one path.
+- **Known limitations:** BLOCKED, OWNER DECISION REQUIRED. The 404 seen with S2-10 does not come from Next.js. The API image has no WebSocket library (VERIFIED: `websockets` and `wsproto` are missing in `tradeplat-api:local`; `uv export --package tradeapi` lists only `uvicorn`), so uvicorn treats the upgrade as plain HTTP and Starlette answers 404. `websockets` 17.4 is in `uv.lock` and the tooling inventory for S1-09 only. Pushed prices in compose need it added to `api/pyproject.toml`, a dependency change for `tradeapi` that the ticket does not cover ("New dependencies: None"). The Overview check also needs S2-10 (#170).
+- **Outstanding dependencies:** the owner's decision on adding `websockets` to `tradeapi`; S2-10 for the end-to-end Overview check.
+- **Next recommended task:** TD-12 (#176).
+- **Review fixes, 9 Dec 2026 (owner, 8 Dec 20:47 and 20:48 UTC):** `websockets>=17.4` added to `tradeapi` (owner-approved; lock metadata only, 17.4 unchanged; `pip-audit` on the API requirements: "No known vulnerabilities found"). CI `stack` step: the built API image answers an upgrade of `/api/v1/ws/prices` without a session with 403, not 404. Proxy tests: API restart (502 while down, piped again once back) and 40 reconnects without leaked sockets (30 proxy tests). `api/tests/test_price_stream_display_only.py`: only the relay and the two market endpoints touch the price stream; strategy, guard, `tradecore` and backtest code cannot import it. Comments that said Next.js answers upgrades with 404 corrected. The Overview's stale and unavailable labels are S2-10's (#170, `view.test.ts`, `data.test.ts`); the browser check is S2-11's e2e.
+## 2026-12-08 S2-14a (#111): per-account exchange keys, testnet only (Claude Code)
+- **Objective:** let each account owner store their own Binance Spot Testnet key, checked for permissions, sealed for that account only and never shown again (A46, A48).
+- **Implementation completed:** migration 0010 (`exchange_keys`, `exchange_key_submissions`, owner-only functions, erasure extension); `api/src/tradeapi/keys/` (`seal`, `check`, `store`, `routes`, `execution`); `GET`, `PUT` and `DELETE /api/v1/accounts/{account_id}/exchange-key`; step-up actions `account.exchange_key.put` and `.delete`; four `account.exchange_key.*` audit actions; OpenAPI and web types regenerated.
+- **Files changed:** the above, `api/src/tradeapi/app.py`, `owner/stepup.py`, `admin/store.py`, `api/openapi.json`, `web/src/api/schema.ts`; tests `api/tests/keys/`, `db/tests/test_exchange_keys.py`, `db/tests/test_isolation.py`, `db/tests/test_migrations.py`, `api/tests/rbac/test_startup_check.py`; `docs/security/SECRETS_MANAGEMENT.md`, `THREAT_MODEL.md`, this register.
+- **Tests executed:** ruff, mypy; `pytest api/tests`, `pytest db/tests` with TimescaleDB and Redis (throwaway local containers).
+- **Results:** see the PR (local and CI).
+- **Security findings:** step-up payload hashes are stored and audited, so the PUT's step-up binds the account and the API key's last 4 characters, never the secret or a digest of the key (a first version bound the key's SHA-256; CodeQL flagged it as weak hashing of sensitive data, and the design was changed rather than the alert dismissed). The testnet's account endpoint cannot report transfer, futures or options; the checker refuses any permission-list entry other than `SPOT`.
+- **Known limitations:** NOT VERIFIED against the real testnet (no key; CO-3 is blocked): whether a real testnet key reports `canWithdraw: false`. If it reports true, every testnet key is refused (fail closed) and the rule needs the owner's decision. The screen is S2-14b.
+- **Outstanding dependencies:** the owner's merge; a real testnet key on the owner's machine for the live check (CO-3).
+- **Next recommended task:** S2-11 (#45), stacked on S2-10 (#170).
+- **Review fix, 9 Dec 2026 (owner, 8 Dec 20:48 UTC):** the key check no longer follows HTTP redirects (`NO_REDIRECTS` opener; `urlopen` followed them and, VERIFIED with a one-off script, sent the `X-MBX-APIKEY` header to the redirect target). `api/tests/test_keys_redirects.py`: 301, 302, 303, 307 and 308 to an external host, the production Binance host and a plain-http testnet URL each make no second request, report the key unreachable, and leave the key, secret, signature and redirect URL out of the result and the logs (16 passed). The step-up payload and the submission-count order are unchanged (the latter is TD-15).
+
+## 2026-12-08 TD-12 (#176): login hardening follow-ups (Claude Code)
+- **Objective:** close the three LOW findings from the TD-03 and S2-13a review without weakening A49 or A50.
+- **Implementation completed:** (1) IPv6 clients count as their /64 for the per-address limit and the pair (`client_ip.bucket`); IPv4 exact. (2) The fifth wrong TOTP code from the session's own pair ends a `pending_totp` session; the next request answers as an expired session. Counted from `login_attempts`, no migration. (3) `auth.login.throttled` and `auth.invitation.refused` rows capped at one per (scope, subject) per 15 minutes, with a `suppressed` count in the next row (`auth/audit_cap.py`, Redis, per-process subject tags).
+- **Files changed:** `api/src/tradeapi/client_ip.py`, `auth/routes.py`, `auth/throttle.py`, `auth/audit_cap.py` (new), `admin/routes.py`, `owner/routes.py`; tests `auth/test_login_hardening.py` (new), `auth/test_audit_cap.py` (new), `test_client_ip.py`, and two existing tests (`auth/test_flow.py`, `admin/test_invitations.py`); `docs/security/SECURITY_CONTROLS.md`, this register.
+- **Tests executed:** `uv run ruff check .`, `ruff format --check .`, `mypy`; `pytest api/tests --cov=tradeapi` and `pytest db/tests` with TimescaleDB 2.32.2-pg16 and Redis 8.12.0 (throwaway local containers).
+- **Results:** see the PR (local and CI).
+- **Security findings:** a cap keyed by refusal reason would let the timing of the audit write reveal the reason (A50), so invitation refusals share one scope per address.
+- **Known limitations:** OWNER DECISION REQUIRED. The ticket asks for the existing suites to pass unchanged, but item 3 by definition writes one throttled row where `test_flow.py` expected two. That assertion and two invitation tests (several refusal rows from one address in one window) are changed, each with a comment saying why; their intent is kept.
+- **Outstanding dependencies:** none.
+- **Next recommended task:** TD-02 (#113).
+
+## 2026-12-09 TD-14 (#183): image vulnerabilities found by Trivy (Claude Code)
+- **Objective:** remove the fixable CRITICAL and HIGH findings S2-11's `images` job reported (api 7, web 40) without suppression (A43).
+- **Implementation completed:** the web image's runtime stage removes npm, npx and corepack and their bundled dependencies (the build stage keeps them for pnpm). The CI `stack` job builds the dashboard image, fails if npm, npx or corepack is present, and checks `/login` answers 200.
+- **Files changed:** `web/Dockerfile`, `.github/workflows/ci.yml`, `docs/tooling-inventory.md`, `docs/security/SECURITY_CONTROLS.md`, this register.
+- **Tests executed:** the removal on the pinned base image (`node v22.23.5 runs without npm`); digests of the official images on the registry (`docker buildx imagetools inspect`).
+- **Results:** VERIFIED: the pinned base digests are already the newest builds (`python:3.12-slim-trixie` and `node:22-trixie-slim` resolve to them). So the digest move cannot clear the Debian findings.
+- **Security findings:** BLOCKED, OWNER DECISION REQUIRED. 12 Debian findings remain (`openssl`, `libssl3t64` and `openssl-provider-legacy` 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1; `libzstd1` 1.5.7+dfsg-1, fixed in +deb13u1): 7 in the api image, 5 in the web image. Choices: wait for the official images to be rebuilt; install those exact fixed versions by pin in both Dockerfiles (not `apt-get upgrade`); or a dated `.trivyignore` exception.
+- **Known limitations:** the before/after Trivy count needs S2-11's `images` job (#181) or a local scan; the web image is not built on this machine (memory).
+- **Outstanding dependencies:** the owner's decision on the Debian findings; "merge N".
+- **Next recommended task:** the owner's decisions, then #181.
+## 2026-12-09 TD-13 (#182): price endpoints keep the stored source label (Claude Code)
+- **Objective:** A40: a price shown on the dashboard carries the label of the message it came from, on `GET /api/v1/prices` and `WS /api/v1/ws/prices` alike.
+- **Implementation completed:** `api/src/tradeapi/market/sources.py`: one table, `public` (the relay) to `live`; `live`, `testnet`, `simulated` pass through; anything else or missing to `unavailable` with the fixed reason "price source not recognised". `annotate` (the socket) applies it and sends an unknown source as that pair's `unavailable` status; the endpoint uses the message's label instead of the hard-coded `live`. The relay is unchanged.
+- **Files changed:** `api/src/tradeapi/market/{sources,ws,routes}.py`, `api/tests/test_price_source_labels.py` (new), `api/tests/test_market_ws_unit.py` (one assertion that expected `public` to pass through), this register.
+- **Tests executed:** ruff, mypy; `pytest` (default suite, no services).
+- **Results:** VERIFIED: the new tests could not even be collected on `main` (no mapping module), and #181's e2e run showed the endpoint answering LIVE for a simulated price; with the change, 2,012 passed, 22 skipped. `api/openapi.json` unchanged.
+- **Security findings:** none. No limit or risk code touched.
+- **Known limitations:** the Overview's browser check is S2-11's e2e job (#181), after #170, TD-13 and TD-14 merge.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** TD-14 (#183).
+
+## 2026-12-09 S3-10 (#56): research store, local and S3 backends, PostgreSQL catalog (Claude Code)
+- **Objective:** a private, integrity-checked home for research output outside the public repository (A42, A32).
+- **Implementation completed:** `backtest.store`: `put(kind, data)` returns a manifest (SHA-256 address, kind, size, UTC time, inputs hash, code commit) and `get(sha)` verifies the hash on every read. Local backend (atomic writes) and S3 backend (`ChecksumSHA256`, SSE-S3; no fallback). `RESEARCH_STORE` has no default, and a path inside the repository is refused. Catalog: migration **0012** (renumbered from 0011 after S4-02 merged) (`research_artifacts`, `research_runs`, append-only trigger, NOLOGIN `research_app` with INSERT and SELECT, `api_app` SELECT; platform-level data, so no RLS); `store_and_record` reports an orphan object if the catalog insert fails. Terraform module `infra/terraform/modules/research-store` (Block Public Access, ownership enforced, versioning, SSE-S3, TLS-only policy, abort-incomplete-uploads lifecycle), validated and scanned in CI, never applied. Governance rule: no tracked `results/`, `models/` or `*.params.json`.
+- **Files changed:** `backtest/src/backtest/store/`, `backtest/tests/test_store*.py`, `backtest/pyproject.toml`, `uv.lock`, `pyproject.toml` (mypy override for boto3 and botocore), `db/migrations/versions/0012_research_store.py`, `db/tests/test_migrations.py`, `infra/terraform/modules/research-store/`, `.github/workflows/ci.yml`, `.github/scripts/governance_check.py`, `engine/tests/test_governance_check.py`, `.gitignore`, `docs/security/SECRETS_MANAGEMENT.md`, `docs/development/DEVELOPMENT_SETUP.md`, `docs/tooling-inventory.md`, this register.
+- **Tests executed:** ruff, mypy, nofloat, bandit, `pip-audit --strict` (backtest requirements), the default test suite; database, Terraform and Checkov in CI only.
+- **Results:** see the PR. Local Docker did not respond (`docker info` hung), so no local database, Terraform or Checkov run; those are NOT VERIFIED locally and rely on CI.
+- **Security findings:** none. Four Checkov checks are skipped inline with written reasons (access logging, cross-region replication, KMS instead of SSE-S3, event notifications): owner review items.
+- **Known limitations:** the bucket does not exist (spend approval needed); the local store is a single copy the owner backs up.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S4-02 (#60).
+
+## 2026-12-09 S4-02 (#60): risk service skeleton, refuse-all, risk_app and risk_approvals (Claude Code)
+- **Objective:** a separate risk service (ADR-003) with a versioned approval contract, persisted decisions and a fail-closed path everywhere, before any real check exists.
+- **Implementation completed:** workspace member `risk` (package `riskengine`, the approved API stack only). Contract v1 (`account_id`, Decimal strings; floats, unknown symbols, sell side and naive times refused). `POST /v1/approvals` refuses everything (`not_implemented`); invalid bodies and pipeline errors are refusals; an unrecordable decision answers 503 with a refusal body. Decisions are recorded in `risk_approvals`, and a repeated request returns its first decision. `/health`, `/ready`, a latency histogram. Migration **0011** (`risk_app`, `risk_approvals` with FORCE RLS). `db.roles provision-risk-login` (`risk_login`). Dockerfile and compose service (internal network, no port). CI: a `riskengine` coverage gate of 80% with the database, nofloat over `risk/src`, and a stack step that provisions the role, starts the service and checks one recorded refusal.
+- **Files changed:** `risk/`, `pyproject.toml`, `uv.lock`, `db/migrations/versions/0011_risk_service.py`, `db/roles.py`, `db/tests/{test_risk_service,test_roles,test_isolation,test_migrations}.py`, `api/Dockerfile` (copies the new workspace member), `infra/compose/{compose.yaml,.env.example}`, `.github/workflows/ci.yml`, `docs/architecture/{RISK_ENGINE_ARCHITECTURE,DATABASE_ARCHITECTURE}.md`, `docs/operations/RUNBOOK.md`, `docs/development/DEVELOPMENT_SETUP.md`, this register.
+- **Tests executed:** ruff, mypy, `pytest risk/tests` and `db/tests/test_roles.py` without a database; database tests, images and the stack in CI only (local Docker did not respond).
+- **Results:** see the PR.
+- **Security findings:** none. `risk_app` has no grant on money, people or keys and cannot clear a halt (tested).
+- **Known limitations:** migration 0011 is also used by S3-10 (#189); whichever merges second is renumbered to 0012. A local `infra/compose/.env` now needs `RISK_DB_PASSWORD`.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S3-04 (#50), stacked on S3-10.
+
+## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
+
+- Owner chose option B (hold behind exchange stops and alert; no automatic forced market sell) with ten requirements; recorded as A53.
+- S4-08 rewritten: no automatic sell of any kind (the ADR-007 ladder cancels the stop first, so it is dropped from the automatic path); owner Flatten with step-up is the only forced exit, testnet only. ADR-007 amendment is Provisional until the owner approves it. S4-15 pass criteria updated.
+- Tests executed: governance_check (see PR). Still held: S4-04, S4-06, S4-09 (exposure-cap card open), S4-12 to S4-14.
+
+## 2026-12-08 Fifth batch refined: TD-11, TD-12, TD-02, S2-14a, S2-13b (Claude Web)
+
+- Objective: refine every ticket whose decisions are settled (docs only, no code).
+- Completed: TD-11 (#175) option A; TD-12 (#176, new: IPv6 /64, pending-TOTP revoke, audit-row rate limit); TD-02 (#113) ready for the batch; S2-14 split into S2-14a (API, database, sealing under the TD-07 data key, testnet only, A46) and S2-14b (screen); S2-13b (screens, with the erase-user action) specified. Issue bodies synced.
+- Files changed: the five ticket files under docs/roadmap/issues/phase-02/, docs/roadmap/BACKLOG.md, this register.
+- Tests executed: `python .github/scripts/governance_check.py`: 0 problems (VERIFIED).
+- Security findings: none new. Limitations: S4-04 and S4-08 still wait for the owner's cards.
+- Next: the owner names the batch in the Claude Code prompt; every PR waits for "merge N" (A47).
 
 ## 2026-12-07 Ticket states after the second batch's merges; review of PRs #148 and #149 (Claude Web)
 - **Objective:** Record the merged tickets as DONE and review the two open tests-only PRs.
@@ -878,7 +1068,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** owner "merge 158" after #153.
 - **Next recommended task:** S3-02 (#154) review fixes.
 
-
 ## 2026-12-07 TD-04 (#134): guard the exit path
 - **Objective:** Make sure no strategy can block, delay or re-price an exit, including the fail-closed `stop_missing` exit and the stop-loss (review of PR #133).
 - **Implementation completed:** `confirm_trade_exit` and `custom_exit_price` join `FORBIDDEN_OVERRIDES` (the base keeps Freqtrade's defaults: accept every exit, use the proposed rate). New `FORBIDDEN_ATTRIBUTES` (`order_types`, `order_time_in_force`, `unfilledtimeout`): any definition in a subclass or a mixin before the base is refused at class creation, whatever the value. The pre-start config guard refuses a config that sets any of the three keys (Freqtrade lets the config override them). ADR-009 bypass-table row added.
@@ -949,6 +1138,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 - **Review fixes (8 Dec 2026, Claude Web):** (1) `pyproject.toml` no longer adds `backtest` to `[tool.coverage.run] source` (it diluted the 95% `tradecore` gate); backtest coverage is cited from CI run 47924348599 (`eec323d`, `quality` job): `fills.py` 99% (line 60), `intents.py` 100%, `costs.py` 100%. (2) Slow loop: the exit target and entry limit are rounded once per intent, not per candle, and each pair's candles are indexed once per `simulate` call with their last open time (was a full `max()` scan per intent). New tests count the calls and fail on the old code (3 failed), pass on the new: `pytest backtest/tests`: 62 passed (local, VERIFIED); `ruff`, `ruff format`, `mypy` (127 files): clean.
 
+## 2026-12-08 TD-03 (#127): trusted-proxy client IP and a per-email login limit
+- **Objective:** Make the auth rate limit count each real client behind the dashboard's web hop, without letting a client forge its address, and add a per-email login limit.
+- **Implementation completed:** `tradeapi.client_ip.client_address` (one rule: peer unless it is in `TRUSTED_PROXIES`; then the right-most untrusted `X-Forwarded-For` entry; missing, malformed, more than 16 hops or only proxies fall back to the peer; IPv4-mapped IPv6 counted as IPv4). `TRUSTED_PROXIES` setting (CIDRs, host bits zero, invalid stops the app, empty by default). `AuthService.ip_hash` resolves once per request (cached) and logs `forwarded_header_unusable` with the problem only. Per-email limit: 10 `POST /auth/login` per 15 minutes per email HMAC, every attempt, before any database work, fail closed. **Recorded:** Next.js 16.5.1 does not add or append the client address on `/api/*` rewrites and passes the browser's `X-Forwarded-For`, `Forwarded` and `X-Real-IP` through unchanged (both `next start` and standalone `server.js`). So `web/forwarded-for.mjs` (loaded with `node --import` in `web/Dockerfile`) overwrites `X-Forwarded-For` with the TCP peer and drops the other two; a CI step checks the built server on every run. Compose: fixed subnet `10.231.27.0/24`, web at `10.231.27.10`, API `TRUSTED_PROXIES=10.231.27.10/32` (stricter than the ticket's "the subnet": host connections to the published API port arrive through the subnet's gateway). uvicorn runs with `--no-proxy-headers`.
+- **Files changed:** `api/src/tradeapi/{client_ip.py,settings.py,app.py,auth/routes.py,auth/ratelimit.py}`, `api/Dockerfile`, `api/tests/{test_client_ip.py,test_api_settings.py,auth/conftest.py,auth/test_client_rate_limits.py}`, `web/{forwarded-for.mjs,forwarded-for-preload.mjs,forwarded-for.d.mts,Dockerfile,scripts/check-forwarded-headers.mjs,src/server/forwarded-for.test.ts}`, `infra/compose/compose.yaml`, `.github/workflows/ci.yml` (one new web step), `docs/security/{SECURITY_CONTROLS.md,THREAT_MODEL.md}`, `docs/development/DEVELOPMENT_SETUP.md`, `docs/operations/RUNBOOK.md`, `docs/roadmap/{BACKLOG.md,TRACEABILITY_MATRIX.md,issues/phase-02/TD-03-trusted-proxy-client-ip.md}`, this register.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (151 files): clean; `pytest` (whole repo, no services): 1972 passed, 15 skipped; `test_client_ip.py` 25 passed (including two Hypothesis properties); web `lint`, `typecheck` clean, `vitest` 72 passed; `node web/scripts/check-forwarded-headers.mjs` against a local build: OK (output in the ticket file). Security: bandit no issues; gitleaks (staged) no leaks; pip-audit and `pnpm audit --prod` no known vulnerabilities; governance check 0 problems.
+- **Results:** service-backed tests (`test_client_rate_limits.py`, 9 tests) and the Docker images run in CI only.
+- **Security findings:** the forwarded-header pass-through above (would have let any browser pick its rate-limit bucket once a proxy was trusted); closed here. No raw IP or email in logs (test).
+- **Known limitations:** NOT VERIFIED: the owner's two-browser check through `docker compose --profile web` (Docker not running here); the web and API images were not built locally (CI `stack` builds the API; the web image build is not in CI). A load balancer in front of the web server (S6-02) needs `forwarded-for.mjs` extended first (runbook). Subnet `10.231.27.0/24` may clash with another local network (documented how to change it).
+- **Outstanding dependencies:** the owner's "merge N" (critical: authentication, CI workflow).
+- **Next recommended task:** S2-10 (#44), stacked on TD-10 (#168).
 ## 2026-12-08 Docs: S2-07 (#41) residual risks
 - **Objective:** Record two known limits of the merged price relay (owner's batch prompt, item 0).
 - **Implementation completed:** `S2-07-live-price-relay.md` gains "Residual risks": (1) the stale flag follows the miniTicker event time only, so bid and ask from bookTicker (no event time) can be old while `stale` is false, and host clock skew shifts the 30 s boundary; (2) the session is checked only before the socket is accepted, so an open price socket outlives logout or revocation. Each has a proposed mitigation; neither may feed a trading decision as-is (S4-06).
@@ -1001,3 +1200,157 @@ One entry per task, newest first, in the format required by CLAUDE.md.
   2. At 375 px the metric values wrap mid-word ("unavailabl / e").
   3. A favicon 404.
 - **Outstanding dependencies:** the owner's review and "merge N"; the screenshot files are attached to the PR by the owner (no API upload for comment images); the owner's own-phone check.
+
+## 2026-12-08 TD-03 (#127) rework: no unauthenticated account lockout (owner decision, 09:37 UTC)
+- **Objective:** Nobody who merely knows an email can lock that person out. **This changes S2-03's merged lockout rule** as well as TD-03's per-email limit.
+- **Implementation completed:** Removed the hard per-email limit (`ratelimit.py`) and the email-wide lockout (`auth/lockout.py` deleted). New `auth/throttle.py`, computed from `login_attempts`:
+  - **pair** (email, address): 5 failures in 15 min start `60 s x 2^(n-5)`, capped at 1 h;
+  - **address** across emails: 20 failures in 15 min, same progression, capped at 1 h;
+  - **email** across addresses: 10 failures in 15 min start `2 s x 2^(n-10)`, capped at 60 s, for clients without a valid device cookie only.
+  - A failed TOTP code is a pair failure. Throttled attempts get 429 `throttled` with `Retry-After` before Argon2 and are not recorded. Each one writes an `auth.login.throttled` audit row and a `login_throttled` log line with HMACs only.
+  - New `auth/devices.py`: a `__Host-device` cookie (30 days) set after password and TOTP, stored as an HMAC; it makes the holder's pair (email, device), so other people's failures never delay them.
+  - Migration **0007** (`0007_login_devices.py`): `login_devices` (forced RLS; `api_app` INSERT only), `login_attempts.device_hash`, `auth_device_valid()`. The owner reset revokes devices with sessions. The per-address limit (20 per minute) is unchanged.
+- **Files changed:** `api/src/tradeapi/auth/{throttle.py,devices.py,routes.py,ratelimit.py,crypto.py,audit.py}`, `auth/lockout.py` (deleted), `owner/routes.py`, `bootstrap_owner.py`; `db/migrations/versions/0007_login_devices.py`; tests `api/tests/auth/{test_throttle_rules.py,test_no_lockout.py}` (new), `test_lockout_rules.py` (deleted), `test_flow.py`, `test_client_rate_limits.py`, `test_bootstrap_db.py`, `test_audit_lock_timeout.py`, `db/tests/test_login_devices.py` (new), `db/tests/test_migrations.py`; `docs/security/{SECURITY_CONTROLS.md,THREAT_MODEL.md}`, `docs/operations/RUNBOOK.md`, the TD-03 ticket, this register. `main` merged in (TD-10).
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format --check`, `mypy` clean; against throwaway TimescaleDB and Redis: the throttle, device, flow, bootstrap and client-limit tests (`test_login_devices.py`, `test_throttle_rules.py`, `test_no_lockout.py`, `test_flow.py`, `test_bootstrap_db.py`, `test_client_rate_limits.py`) **89 passed**. The full local suite was stopped by the machine (low memory) and not rerun; CI runs the full `db/tests` and `api/tests` on the PR.
+- **Results:** CI: see PR #169.
+- **Security findings:** none open. Residual: a victim without a device cookie can be made to wait at most 60 s per attempt by distributed failures.
+- **Known limitations:** migration revision 0007 collides with S2-13a's 0007 (#171, stacked on this branch); #171 is renumbered to 0008 when it takes this rework. Disabling a user (S2-13a) must also revoke device cookies; added there.
+- **Outstanding dependencies:** the owner's re-review and "merge N" (critical: auth).
+- **Next recommended task:** #171 (S2-13a) rework.
+
+## 2026-12-08 S2-13a (#110): invitations and user administration, API and database
+- **Objective:** Invite-only onboarding (ADR-012): the platform owner invites a new account owner, who creates their own login and account; the platform owner disables users or accounts; account owners grant read-only viewers. API and database only (screens: S2-13b).
+- **Implementation completed:** Migration **0008** (`0008_invitations_user_admin.py`; renumbered from 0007 when TD-03's 0007 came first): `invitations` gains `account_display_name`, `used_by`, `account_id` and forced RLS (platform rows); `api_app` loses `SELECT` on it; seven `SECURITY DEFINER` functions with a fixed `search_path` (`platform_create_invitation`, `accept_invitation`, `platform_set_user_disabled`, `platform_set_account_status`, `account_set_viewer`, `platform_users`, `record_admin_event`) plus an internal owner check; `EXECUTE` for `api_app` only. API `tradeapi/admin/`: `POST /auth/accept-invitation` (public, rate-limited, CSRF), `POST /platform/invitations`, `GET /platform/users`, `PATCH /platform/users/{id}`, `PATCH /platform/accounts/{id}` (platform owner), `POST /accounts/{id}/viewers` (account owner); seven new step-up actions with distinct phrases. Token: 256-bit, HMAC-stored, 72 h, single use under a row lock. Disabling a user revokes every session in the same transaction; disabling an account sets its halt and enabling never clears it. Audit: `admin.*`, `account.*` (new `record_admin_event`) and `auth.invitation.*`; ids and reasons only.
+- **Design decisions for review:** (1) acceptance creates the user, account, membership and TOTP secret in one call and answers the TOTP URI once; the first sign-in proves the TOTP and the first hardware key is registered with the existing S2-05 flow (first key: TOTP only), so no second WebAuthn ceremony was added; S2-13b will run both steps in one screen. (2) Added `GET /platform/users` and `PATCH /platform/accounts/{id}`: the ticket asks for a users list and for account disabling (decision 5) but names no route for them. (3) Viewers are granted by email (one generic 404 for unknown or disabled). (4) `invitations` got forced RLS because it now has an `account_id` column (the isolation guard test requires it).
+- **Files changed:** `db/migrations/versions/0008_invitations_user_admin.py`; `api/src/tradeapi/{app.py,admin/__init__.py,admin/routes.py,admin/store.py,auth/audit.py,auth/crypto.py,owner/stepup.py}`; `api/openapi.json`, `web/src/api/schema.ts`; tests `db/tests/test_invitations.py` (new), `db/tests/{test_migrations.py,test_isolation.py}`, `api/tests/admin/{__init__,conftest,test_invitations}.py` (new), `api/tests/rbac/test_startup_check.py`, `api/tests/test_owner_ceremony.py`; `docs/security/SECURITY_CONTROLS.md` (5.4), `docs/operations/RUNBOOK.md` (8.2), `docs/roadmap/TRACEABILITY_MATRIX.md`, this register.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format --check`, `mypy` (161 files): clean. Against a throwaway TimescaleDB 2.32.2-pg16 and Redis 8.12.0 (local containers): `db/tests` **314 passed** (52 new in `test_invitations.py`, including the round trip through 0006 and `test_downgrade_restores_the_0006_shape_exactly`); `api/tests` **1,027 passed** (16 new in `api/tests/admin/`, the RBAC matrix over the six new routes, 10 new step-up phrases checked), `tradeapi` coverage **97%**. Security: bandit 0 issues; governance check 0 problems; no dependency change (pip-audit, pnpm audit unaffected). Semgrep: CI only.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. The guard test `test_every_account_table_has_forced_rls_and_a_policy` caught `invitations` gaining an `account_id` without RLS during development; fixed in the migration.
+- **Known limitations:** no invitation revoke call (a leaked unused link stays valid until it expires, 72 h); no email delivery (S6); screens in S2-13b; the users list shows emails to the platform owner; invited users stay on testnet and paper until O22 (decision 6).
+- **Outstanding dependencies:** TD-10 (PR #168) and TD-03 (PR #169) merged first (this branch is stacked on both); the owner's "merge N" (critical: auth, RLS and grant migration).
+- **Next recommended task:** TD-07 (#140), stacked on this PR.
+
+## 2026-12-08 S2-13a (#110) rework: no account-existence disclosure (owner decision, 09:37 UTC)
+- **Objective:** The unauthenticated acceptance route and the signed-in viewer route must not reveal whether an email belongs to a registered user.
+- **Implementation completed:**
+  - Acceptance: every refusal (`unknown`, `used`, `expired`, `email_mismatch`, `email_taken`) gives one 400 `invalid_invitation`, byte-identical in body and headers. Each does the same work before the database answers: one Argon2 hash and one TOTP sealing (unchanged order, now tested).
+  - Viewer grant and revoke: always 202 `{"status": "request_recorded", "account_id", "access"}`, whatever the outcome. The audit row (`account.viewer.granted`/`revoked`) records the true result (`ok`, `unchanged`, `not_found`, `self`) for every attempt. A per-account-owner limit of 10 attempts per hour (Redis, keyed on the user id, counted before the step-up; 429; 503 if Redis is down).
+  - Invitation creation stays platform-owner only.
+  - Branch brought current: `main` merged (TD-10), then the reworked TD-03 branch. The migration is renumbered **0007 to 0008** (TD-03's 0007 comes first), and disabling a user now also revokes their device cookies.
+- **Files changed:** `api/src/tradeapi/admin/{routes.py,store.py}`, `db/migrations/versions/0008_invitations_user_admin.py` (renamed), `api/openapi.json`, `web/src/api/schema.ts`, `api/tests/admin/{conftest.py,test_invitations.py}`, `db/tests/{test_invitations.py,test_migrations.py}`, `docs/security/SECURITY_CONTROLS.md` (5.4 rows and the residual), `docs/operations/RUNBOOK.md` (8.2), `docs/roadmap/TRACEABILITY_MATRIX.md`, this register.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format --check`, `mypy` (165 files) clean; `api/tests/admin` + `db/tests/test_invitations.py` + `db/tests/test_login_devices.py` **77 passed** (new: `test_every_acceptance_refusal_is_byte_identical_and_does_the_same_work`, `test_the_viewer_answer_does_not_reveal_whether_an_email_is_registered`, `test_viewer_changes_are_limited_to_ten_per_account_owner_per_hour`); `db/tests/test_migrations.py` + `test_isolation.py` **157 passed** (round trip through 0007 and 0008, `test_downgrade_restores_the_0007_shape_exactly`); unit `test_owner_ceremony.py`, `test_startup_check.py`, `test_openapi_contract.py` 47 passed. The full suites run in CI (this machine stopped a full local run for low memory earlier today).
+- **Results:** CI: see PR #171.
+- **Security findings:** none open. **Residual (recorded in SECURITY_CONTROLS 5.4):** once a grant succeeds, the viewer shows among the account's members, so a successful grant reveals that the email was registered; limited by the 10-per-hour cap, the step-up and invite-only onboarding.
+- **Known limitations:** as before (no invitation revoke call, no email delivery, screens in S2-13b).
+- **Outstanding dependencies:** #169 (TD-03) merges first (this branch is stacked on it); the owner's re-review and "merge N".
+- **Next recommended task:** #170 screenshots, then TD-07.
+
+## 2026-12-08 TD-07 (#140): personal-data erasure by crypto-shredding (A48)
+- **Objective:** Personal data under per-user keys, and erasure that destroys the key while the hash-chained audit log stays intact. Built from the corrected ticket on `main` (#172), stacked on S2-13a (#171).
+- **Implementation completed:**
+  - **Migration 0009** (`0009_crypto_shredding.py`):
+    - `user_data_keys`: one DEK per user, wrapped under `PII_KEK`.
+    - `users.email` replaced by `email_hash` (the existing email HMAC, UNIQUE, the login blind index) plus a sealed email, and `erased_at`.
+    - `accounts.display_name` sealed under the account owner's DEK; plain only for an ownerless system account.
+    - `invitations.email_hash` made nullable.
+    - `erasure_ledger` added.
+    - New functions: `auth_user_by_email_hash`, `auth_user_pii`, `auth_member_accounts`, `invitation_account_name`, `purge_invitation_names`, `platform_erase_user`, and owner-only `erase_user_data` and `reapply_erasures`. Reworked: `auth_user_by_id`, S2-13a's `accept_invitation`, `account_set_viewer`, `platform_users`.
+    - `audit_details_guard` trigger.
+    - Existing rows are encrypted in place on upgrade. The downgrade decrypts back and rebuilds `users` in its 0002 column order (shape-tested), and restores the 0004 and 0008 function bodies from those files.
+  - **API:**
+    - `PII_KEK` setting (validated like `TOTP_KEK`), and `auth/pii.py` (wrap, unwrap, seal, open).
+    - Login by blind index; account names opened for members; the users list opens emails.
+    - Acceptance seals the email and the account name under the new user's DEK, with the same work for every outcome.
+    - Viewer grant by blind index.
+    - `POST /api/v1/admin/users/{id}/erase`: platform owner, step-up `user.erase`, `Idempotency-Key`, one transaction, audit row last with `erasure_ref` only. The viewer counter for the user is cleared from Redis afterwards.
+    - A `PiiError` maps to a fail-closed 503.
+    - Background purge of pending invitation names every 10 minutes.
+    - Log redaction now covers personal-data keys.
+    - **The TD-03 throttle log now carries per-process tags instead of the email HMAC** (see Design decisions).
+  - **Bootstrap:** the owner gets a DEK and a sealed email; the system account's name is sealed. `webauthn-reset` now needs `AUTH_HMAC_KEY`.
+  - **Infra:** `PII_KEK` in compose and `.env.example`; CI's stack job generates a throwaway key and checks it never reaches the API log.
+  - **Docs and config:** `config/retention.example.toml` (every period `pending-legal-review`); SECRETS_MANAGEMENT section 5 (key lifecycle); SECURITY_CONTROLS 5.5; RUNBOOK 4.1 (re-apply erasures after a restore), 8.3 (erase) and 8.4 (upgrading to 0009); DEVELOPMENT_SETUP.
+- **Design decisions for review:**
+  1. **Blind index format:** the existing `keyed_hash("email", ...)` HMAC, consistent with `login_attempts` and invitations, rather than a new `"email:"` format.
+  2. **Ownerless system account:** keeps a plain name until the owner bootstrap seals it.
+  3. **Erased users after a downgrade:** they get a placeholder email; an erased owner's account name becomes "Erased account".
+  4. **Endpoint path:** `/api/v1/admin/users/{id}/erase`, as the ticket names it.
+  5. **Throttle log conflict:** TD-03 asked for a throttle log line "with hashes only". A48 forbids anything in logs that is linkable to a person "even with `PII_KEK` and `AUTH_HMAC_KEY`" after erasure. The line now carries an HMAC tag under a random per-process key that is never stored.
+  6. **Test keys:** every API test client shares one per-run HMAC key, because seeded users need the same blind index. Rate-limit counters are cleared between tests instead.
+  7. **Self-erasure:** refused in addition to the last owner. The last-owner check is defensive, since an owner actor always remains.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format --check`, `mypy` (171 files) clean; `db/tests` **372 passed** (new `test_crypto_shredding.py` 46; round trip through 0008; `test_downgrade_restores_the_0008_shape_exactly`); `api/tests` **1,059 passed** (new `api/tests/admin/test_erasure.py` 12, `test_retention_schedule.py` 2), `tradeapi` coverage **97%** (`admin/erase.py` 86%, `auth/pii.py` 88%). Unit tests without services 460. A manual round trip of 0009 with a real user and account restored the email and name exactly. Bandit, gitleaks and the governance check are run before the PR.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. **Residual risks (SECURITY_CONTROLS 5.5):**
+  - Backups keep wrapped keys until they expire; erasures are re-applied after a restore.
+  - PostgreSQL row versions and WAL keep old values until VACUUM or WAL expiry.
+  - A later failed login with an erased email records its HMAC like any unknown email.
+  - A lost `PII_KEK` makes all personal data unreadable.
+  - The `PII_KEK` re-wrap command for rotation is documented, not built.
+- **Known limitations:** no erasure screen (after S2-05b and S2-13b); the rotation command is a follow-up; O22 retention periods are pending legal review.
+- **Outstanding dependencies:** #169 (TD-03) and #171 (S2-13a) merge first (this branch is stacked on #171, which is stacked on #169). The owner's "merge N" (critical: crypto, key handling, a migration that alters data, a CI workflow change). **Before deploying:** add `PII_KEK` to the local `.env` and back it up offline (RUNBOOK 8.4).
+- **Next recommended task:** S2-11 (#45).
+
+## 2026-12-09 TD-17 (#191): caller authentication for the risk service (A57: before S4-03)
+- **Objective:** no approval can be recorded without a valid caller signature; network position is no longer the only control.
+- **Implementation completed:**
+  - `riskengine.auth`: HMAC-SHA-256 over method, path, timestamp and the exact body, keyed by `RISK_SERVICE_KEY` (at least 32 characters). 30 s window either way; constant-time comparison; `sign` and `signed_headers` for callers.
+  - `POST /v1/approvals`: a missing, malformed, wrong or stale signature answers 401 with a `refuse` body (`unauthenticated`), is counted and logged by reason only, and records nothing. `/health` and `/ready` stay open. The service does not start without the key.
+  - `store.record`: the same `request_id` with a different body is refused with `request_id_reuse` and recorded once; the same values in another notation are not a reuse.
+  - Compose passes `RISK_SERVICE_KEY` to the service (`:?` required); `.env.example`; the CI stack job generates a key per run, includes it in the no-secret-in-logs check, signs its probe and checks that an unsigned probe gets 401 and records nothing.
+  - Docs: RISK_ENGINE_ARCHITECTURE (row and caller contract for S4-09), SECRETS_MANAGEMENT.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` clean; `risk/tests` 60 passed (the slow dead-database test deselected locally; CI runs it), `riskengine` coverage **98.48%** (floor 80%).
+- **Results:** CI: see the PR.
+- **Security findings:** none open. The key is a shared secret: anything holding it can sign. A per-caller key or mTLS is a later option if more callers appear.
+- **Known limitations:** no caller exists yet (S4-09 uses `signed_headers`); `ci_random_env.sh`, named in the ticket, does not exist; CI generates the key in its stack job instead. When #193 (S4-07a) merges, its restart-drill probe must sign too (one of the two PRs is updated at merge).
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk path, service authentication, CI workflow). S4-03 starts only after this merges (A57).
+- **Next recommended task:** S3-09a (#55) while Docker is unavailable for S3-04, or S3-04 if it is.
+
+## 2026-12-09 S4-07a (#65): persistent halt without order cancel
+- **Objective:** L2 persistent halt: set by the risk service and the API emergency stop, cleared only by the platform owner with a hardware-key step-up and an incident report; the risk pipeline checks the halt first. No order is placed, changed or cancelled (cancel is S4-07b, after S4-10).
+- **Implementation completed:**
+  - **Migration 0013** (revises 0012; functions and grants only, no table or column; revokes `risk_app`'s direct UPDATE on `halt_state`, R1): internal `halt_apply` (never granted; only raises, L1 < L2 < L3; idempotent; writes `halt_state`, `risk_events` and `audit_log` in one transaction, audit row last); `risk_halt_set` (`risk_app`: L1 or L2, session account only); `account_emergency_stop`, `platform_emergency_stop`, `platform_clear_halt` (`api_app`, each re-checking the session user and account; the clear needs a 20 to 4000 character report and runs as the table owner, so the 0002 guard allows it).
+  - **Risk service:** `riskengine.halt` (`read_halt`, `set_halt`); the pipeline refuses with `account_halt:Lx` / `platform_halt:Lx`, and with `halt_unknown` when the halt cannot be read (fail closed). Still approves nothing.
+  - **API:** `POST /api/v1/halt/stop` (account owner, step-up `halt.stop.account`), `POST /api/v1/halt/platform/stop` (platform owner, `halt.stop.platform`), `POST /api/v1/halt/clear` (platform owner, `halt.clear`); a clear with an invalid report is refused 422 and audited (`admin.halt.clear_refused`). OpenAPI and web types regenerated.
+  - **CI (`stack` job):** a halt set through `risk_halt_set` survives risk, API, database and full-stack restarts, and the risk service still refuses for it after each.
+  - **Docs:** RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE (grants), INCIDENT_RESPONSE (stop and clear procedure).
+- **Design decisions for review:** (1) the platform stop has its own path (`/halt/platform/stop`) so each route keeps one RBAC declaration; the ticket named one path. (2) The ticket expected a migration only for a new column; 0013 adds functions because `api_app` must not clear directly. (3) The reconciliation run is recorded as "not available" until S4-12. (4) R1 (review of 9 Dec 2026): 0013 revokes `risk_app`'s 0011 column UPDATE on `halt_state` (restored by the downgrade); the risk service changes a halt only through `risk_halt_set`, which never lowers one. (5) Merged after S3-10 and TD-17: 0013 now revises 0012, and the restart drill signs its approval calls.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (152 files) clean; governance check 0 problems; `db/tests/test_halt.py` 35 passed; `risk/tests` 49 passed; `api/tests/halt` 12 passed. Full `db/tests` and `api/tests` with coverage: CI (local full run limited by this machine).
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** no order cancel on L2 (S4-07b); no UI (S6-05); heartbeat, reconciler and watchdog triggers come with S6-04, S4-12, S6-07; none on migration order (S3-10 is merged; 0013 revises 0012).
+- **Outstanding dependencies:** the owner's "merge N" (critical: kill switch and halt, auth step-up, grants migration, CI workflow change).
+- **Next recommended task:** TD-17 (#191), then S4-03 only after TD-17 is merged (A57).
+
+## 2026-12-09 Docs: TD-18 to TD-21 filed (review of PRs #193 and #194)
+- **Objective:** file the review's follow-ups as tickets, specs only (owner's instruction, 9 Dec 2026).
+- **Implementation completed:** TD-18 (F1, oversized body refused before reading), TD-19 (F2, `request_id_reuse` answers `approval_id` null), TD-20 (F3, `RISK_SERVICE_KEY` rotation with a bounded previous key, before S4-09), TD-21 (N2, S4-09 re-checks the halt immediately before sending an entry); BACKLOG rows added.
+- **Tests executed:** governance check (VERIFIED, see the PR). No code.
+- **Known limitations:** the GitHub issues are not published yet; publish them with `.github/scripts/publish_phase_issues.sh` after this PR merges, so the specs and issues stay in step. State is FILED: refinement and READY belong to Claude Web and the owner.
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** none from this PR.
+
+## 2026-12-09 S3-04 (#50): backtest runner, baselines and doubled-cost reports
+- **Objective:** one command runs a strategy through Freqtrade, re-fills it at 1x and 2x costs, computes the metrics, compares against hold-cash and buy-and-hold BTC, splits by pair and regime, and writes a reproducible report to private storage (FR-16).
+- **Implementation completed:** `backtest.candles` (load from `candles`; gap check, no interpolation), `backtest.freqtrade_job` (pinned image from compose, `--network none`, guard first, read-only mounts; markets from the committed public `exchangeInfo` snapshot, which also gives the exchange rules), `backtest.regime` (simple trend and ATR label until S5-09), `backtest.report` (accounting, mark-to-market equity on a labelled simulated balance, metrics as Decimal strings, baselines, splits, inputs hash, JSON and Markdown; `NoCost` refused), `backtest.run` (CLI; exit 2 refused, 3 Freqtrade, 4 store). `fills.atr_at` exposes the fill rules' ATR for the baseline.
+- **Design decisions for review:** (1) Market metadata from a committed snapshot of Binance's public `exchangeInfo` (three pairs; public data, no key) so Freqtrade makes no exchange call; re-check it before G1. (2) The catalog strategy id is the snake_case form of the Freqtrade class (`SignalWithStop` -> `signal_with_stop`), the pattern `research_runs` requires. (3) The runner's verdict is at 2x costs: `inconclusive` below 30 trades, `pass` only if net PnL is positive and beats both baselines; it is not a gate assessment. (4) An `open_at_end` position is marked to market in the equity curve and is not counted as a closed trade.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (219 files), no-float check clean; `backtest/tests` 191 passed, `backtest/src` coverage **98.50%** (gate 95%). Local evidence with the pinned Freqtrade image: a 3-day synthetic BTC/USDT run of `SignalWithStop` exited 0 twice with the same inputs hash and the same report address (byte-identical report); redacted summary: `strategy=SignalWithStop verdict=inconclusive inputs_hash=085f5f41...`.
+- **Results:** CI: see the PR.
+- **Security findings:** none. Reports stay in the research store (outside the repository); nothing from a run is committed.
+- **Known limitations:** the Docker step runs only locally (CI's quality job has no Docker; adding it to the stack job would be a CI workflow change); the regime label is a placeholder for S5-09; 1m validation runs are possible (`--timeframe 1m`) but not yet exercised on real data.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: research code, places no order).
+- **Next recommended task:** S3-09a (#55); S3-05 depends on this PR.
+
+## 2026-12-10 S3-09a (#55): owner-approved strategy configuration, database, API and engine loader
+- **Objective:** versioned per-account strategy configurations; the account owner approves with a hardware key; risk increases take effect 24 hours after approval and can be cancelled; the engine runs only configurations in force (FR-11, FR-32, A15).
+- **Implementation completed:**
+  - **Migration 0014** (revises 0013): `strategy_configs`, `config_approvals` (composite FK into the configuration's account), forced RLS, and `strategy_config_propose`, `_approve` (bound to the stored `config_hash`; the database clock sets `effective_at`, +24 h for an increase) and `_cancel` (only before `effective_at`). No role writes either table directly; `api_app` and `trading_app` get SELECT.
+  - **API** (`tradeapi.strategies`): `GET /api/v1/strategies`, `POST /api/v1/strategies/{strategy}/configs`, `POST /api/v1/configs/{id}/approve` (step-up `strategy_config.approve`, payload `{config_id, config_hash}`), `POST /api/v1/configs/{id}/cancel`. The server validates (A30 pairs, Decimal strings, no risk-limit fields), classifies against the configuration in force (cash to trading, a new pair, a larger allocation, a wider stop or any other changed or unknown field is an increase) and audits every action and refusal.
+  - **Engine loader** (`engine/config_loader.py`): the latest approved, non-cancelled configuration in force at a given `now` per strategy; none means cash; an invalid newest row is skipped and reported without falling back to an older one (fail closed).
+  - Docs: DATABASE_ARCHITECTURE, SECURITY_CONTROLS; CI's no-float check covers the new modules.
+- **Design decisions for review:** (1) The account owner proposes and approves (ADR-012 account scope); the ticket's "Admin proposes" has no account scope under RLS. (2) Platform-owner approval of another account's configuration (decision 1's "or the platform owner") is not built. (3) An approved configuration cannot be cancelled once in force: a new decreasing configuration replaces it at once. (4) A later increase approved before a decrease still takes over at its own `effective_at` (the latest in force wins); the owner can cancel it.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (223 files), no-float check clean; `db/tests/test_strategy_config.py` and `test_isolation.py` (with both new tables in the cross-account probes) 177 passed; loader 14 passed (frozen clock: not in force one second before `effective_at`, in force at it); API routes, RBAC inventory and step-up actions 53 passed; classification table 31 passed.
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** no form (S3-09b, after S2-05b); platform-owner approval not built; the loader is not yet wired into the Freqtrade strategies (S4-09 and S3-06 read it).
+- **Outstanding dependencies:** the owner's "merge N" (critical: configuration that feeds orders, step-up, a migration with RLS and grants, a CI workflow change). Migration order with #193.
+- **Next recommended task:** S3-06 depends on S3-04 (#195); the research track is at its two-PR limit.

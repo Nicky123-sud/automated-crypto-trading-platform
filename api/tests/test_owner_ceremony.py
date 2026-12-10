@@ -162,7 +162,40 @@ def test_options_require_user_verification_and_only_two_algorithms() -> None:
 def test_step_up_rejects_an_unknown_action() -> None:
     with pytest.raises(ValueError, match="unknown step-up action"):
         step_up("risk.halt.clear")
-    assert set(ACTIONS) == {"owner.ping", "webauthn.register", "webauthn.revoke"}
+    assert set(ACTIONS) == {
+        "owner.ping",
+        "webauthn.register",
+        "webauthn.revoke",
+        # S2-13a, decision 4
+        "platform.invite",
+        "platform.user.disable",
+        "platform.user.enable",
+        "platform.account.disable",
+        "platform.account.enable",
+        "account.viewer.grant",
+        "account.viewer.revoke",
+        "user.erase",  # TD-07
+        "account.exchange_key.put",  # S2-14a
+        "account.exchange_key.delete",  # S2-14a
+        "strategy_config.approve",  # S3-09a
+        "halt.stop.account",  # S4-07a
+        "halt.stop.platform",
+        "halt.clear",
+        "capital.starting.set",  # S4-03
+        "capital.ratchet.set",
+    }
+    # Every action has its own phrase, so a typed confirmation names exactly one action.
+    assert len({spec.phrase for spec in ACTIONS.values()}) == len(ACTIONS)
+    # Platform actions are never bound to an account; the account owner's always are.
+    assert {a for a, s in ACTIONS.items() if s.scope == "account"} == {
+        "owner.ping",
+        "account.viewer.grant",
+        "account.viewer.revoke",
+        "account.exchange_key.put",  # S2-14a: bound to the session's account
+        "account.exchange_key.delete",
+        "strategy_config.approve",  # S3-09a: bound to the session's account
+        "halt.stop.account",  # S4-07a: bound to the session's account
+    }
 
 
 # Settings ----------------------------------------------------------------------------------------

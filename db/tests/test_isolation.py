@@ -58,14 +58,59 @@ PER_ACCOUNT = {
         "INSERT INTO halt_state (account_id, halted, set_by) VALUES (:a, TRUE, 'probe')",
         "reason = reason",
     ),
+    # S2-14a (0010): no application role has a grant on these; the probe role proves the policy.
+    "exchange_keys": (
+        "INSERT INTO exchange_keys (account_id, owner_user_id, venue, key_hint, sealed, nonce,"
+        " permissions, checked_at) VALUES (:a, :u, 'binance-spot-testnet', 'abcd',"
+        " decode(repeat('00', 32), 'hex'), decode(repeat('00', 12), 'hex'), '{}', now())",
+        "key_hint = key_hint",
+    ),
+    "exchange_key_submissions": (
+        "INSERT INTO exchange_key_submissions (account_id) VALUES (:a)",
+        "at = at",
+    ),
+    # S4-02 (0011): risk_app's per-account approvals.
+    "risk_approvals": (
+        "INSERT INTO risk_approvals (account_id, request_id, contract_version, decision, reasons)"
+        " VALUES (:a, gen_random_uuid(), 'v1', 'refuse', ARRAY['probe'])",
+        "decision = decision",
+    ),
+    # S4-03 (0015): equity snapshots and the capital floor.
+    "equity_snapshots": (
+        "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day, source)"
+        " VALUES (:a, 'periodic', 1, now(), (now() AT TIME ZONE 'UTC')::date, 'testnet')",
+        "source = source",
+    ),
+    "capital_floor_state": (
+        "INSERT INTO capital_floor_state (account_id, starting_capital, label, floor,"
+        " high_water_equity, set_by) VALUES (:a, 1000, 'testnet', 900, 1000, :u)",
+        "label = label",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
     ),
+    # S3-09a (0014): strategy configurations and their approvals (functions write them in use).
+    "strategy_configs": (
+        "INSERT INTO strategy_configs (account_id, strategy, version, pairs, allocation,"
+        " risk_increasing, config_hash, created_by)"
+        " VALUES (:a, 'probe', 1, ARRAY['BTC/USDT'], 0.1, TRUE, repeat('0', 64), :u)",
+        "strategy = strategy",
+    ),
+    # The approval refers to its account's configuration; for another account the lookup sees
+    # nothing (RLS), so a random id is used and the policy refuses before the foreign key.
+    "config_approvals": (
+        "INSERT INTO config_approvals (account_id, config_id, approved_by, approved_at,"
+        " effective_at, assertion_hash) VALUES (:a, coalesce((SELECT id FROM strategy_configs"
+        " WHERE account_id = :a LIMIT 1), gen_random_uuid()), :u, now(), now(), repeat('0', 64))",
+        "assertion_hash = assertion_hash",
+    ),
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
 # app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.
-EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions", "webauthn_challenges"}
+# S2-13a (0007): invitations gains account_id (the account an acceptance created); its rows are
+# platform rows, visible only with app.scope = platform (db/tests/test_invitations.py).
+EXPECTED_RLS_TABLES = {*PER_ACCOUNT, "sessions", "webauthn_challenges", "invitations"}
 SESSION_INSERT = (
     "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
     " VALUES (:h, :u, 'viewer', now() + interval '1 hour')"
@@ -112,7 +157,10 @@ def user(conn: Connection) -> str:
     return str(
         scalar(
             conn,
-            "INSERT INTO users (email, password_hash) VALUES (:e, 'not-a-real-hash') RETURNING id",
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+            " VALUES (encode(sha256(convert_to(:e, 'UTF8')), 'hex'),"
+            " decode('01', 'hex'), decode(repeat('00', 12), 'hex'),"
+            " 'not-a-real-hash') RETURNING id",
             e=email,
         )
     )
@@ -477,11 +525,26 @@ def test_one_account_owner_per_account(conn: Connection, world: World) -> None:
     raises(conn, "duplicate key", owner_sql, a=world.a, u=user(conn))
 
 
-def test_emails_are_stored_lower_case(conn: Connection) -> None:
+def test_users_hold_only_a_blind_index_and_a_sealed_email(conn: Connection) -> None:
+    """TD-07 (0009): the plain-text email column is gone; the email HMAC must be 64 lower-case hex
+    characters, and a live user needs the sealed email (ciphertext and a 12-byte nonce)."""
+    columns = {
+        r[0]
+        for r in conn.execute(
+            text("SELECT column_name FROM information_schema.columns WHERE table_name = 'users'")
+        )
+    }
+    assert "email" not in columns
     raises(
         conn,
         "check constraint",
-        "INSERT INTO users (email, password_hash) VALUES ('Mixed@example.invalid', 'h')",
+        "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+        " VALUES ('Not-A-Hash', decode('01', 'hex'), decode(repeat('00', 12), 'hex'), 'h')",
+    )
+    raises(
+        conn,
+        "check constraint",
+        "INSERT INTO users (email_hash, password_hash) VALUES (repeat('a', 64), 'h')",
     )
 
 
@@ -646,7 +709,7 @@ def test_role_context_is_one_of_the_s2_03_values(
 # Migration 0003: least-privilege grants for api_app ---------------------------------------------
 
 NARROWED = [
-    "INSERT INTO users (email, password_hash) VALUES ('x@example.invalid', 'h')",
+    "INSERT INTO users (email_hash, password_hash) VALUES (repeat('a', 64), 'h')",
     "UPDATE users SET disabled_at = now()",
     "UPDATE users SET platform_role = 'owner'",
     "UPDATE users SET password_hash = 'h'",

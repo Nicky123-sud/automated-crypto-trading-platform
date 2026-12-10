@@ -22,7 +22,8 @@ __all__ = ["ACTIONS", "AUDIT_BUSY", "AUDIT_LOCK_TIMEOUT", "Action", "record"]
 
 Action = Literal[
     "auth.login.failure",
-    "auth.login.locked",
+    "auth.login.locked",  # S2-03 lockout, removed by TD-03; kept for existing rows
+    "auth.login.throttled",  # TD-03: a delay applied (scope, retry_after); hashes only
     "auth.login.password_ok",
     "auth.totp.failure",
     "auth.login.success",
@@ -38,6 +39,9 @@ Action = Literal[
     "auth.webauthn.sign_count_regression",
     "auth.stepup.ok",
     "auth.stepup.failed",
+    # S2-13a: invitation acceptance (the new user is the actor; refusals have none)
+    "auth.invitation.accepted",
+    "auth.invitation.refused",
 ]
 ACTIONS: Final = frozenset(get_args(Action))
 

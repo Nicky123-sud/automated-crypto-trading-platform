@@ -35,6 +35,7 @@ __all__ = [
     "Candle",
     "Fill",
     "Status",
+    "atr_at",
     "limit_buy_fills",
     "limit_sell_fills",
     "simulate",
@@ -195,6 +196,13 @@ def _atr(
         )
         current = previous
     return sum(ranges, ZERO) / ATR_PERIOD
+
+
+def atr_at(
+    by_time: Mapping[datetime, Candle], candle: Candle, timeframe: timedelta
+) -> Decimal | None:
+    """The ATR the cost model sees at ``candle`` (S3-04 baselines use the same rule)."""
+    return _atr(by_time, candle, timeframe)
 
 
 def _charge(  # noqa: PLR0913 - one argument per input of the cost context

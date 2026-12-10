@@ -88,6 +88,11 @@ services:
       # The bootstrap CLI (`python -m tradeapi.bootstrap_owner`) must use the same values.
       TOTP_KEK: ${TOTP_KEK:?set TOTP_KEK in infra/compose/.env}
       AUTH_HMAC_KEY: ${AUTH_HMAC_KEY:?set AUTH_HMAC_KEY in infra/compose/.env}
+      # TD-07: wraps every user's personal-data key (crypto-shredding). Back it up offline.
+      PII_KEK: ${PII_KEK:?set PII_KEK in infra/compose/.env}
+      # TD-03: X-Forwarded-For is believed only from the web container's fixed address (not the
+      # whole subnet: host connections to the published port arrive through its gateway).
+      TRUSTED_PROXIES: 10.231.27.10/32
       # "local" serves the OpenAPI docs at /api/docs; any other value hides them.
       API_ENV: ${API_ENV:-production}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-INFO}
@@ -102,6 +107,37 @@ services:
       - "127.0.0.1:8000:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # S4-02: the risk service (ADR-003). Internal network only: no published port. It refuses every
+  # approval until S4-03; the API does not call it yet. Its login role is created after migrations:
+  # `uv run python -m db.roles provision-risk-login` (RISK_DB_PASSWORD in infra/compose/.env).
+  risk:
+    build:
+      context: ../..
+      dockerfile: risk/Dockerfile
+    image: tradeplat-risk:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://risk_login:${RISK_DB_PASSWORD:?set RISK_DB_PASSWORD in infra/compose/.env}@db:5432/trading
+      # TD-17: callers sign every approval request with this key; the service will not start
+      # without it. The engine's risk client (S4-09) gets the same variable.
+      RISK_SERVICE_KEY: ${RISK_SERVICE_KEY:?set RISK_SERVICE_KEY in infra/compose/.env}
+      RISK_LOG_LEVEL: ${RISK_LOG_LEVEL:-INFO}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8100/health',timeout=3)"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -152,6 +188,16 @@ services:
       - no-new-privileges:true
     ports:
       - "127.0.0.1:3000:3000"
+    networks:
+      default:
+        ipv4_address: 10.231.27.10  # TD-03: the one trusted proxy (TRUSTED_PROXIES on the api)
+
+# TD-03: a fixed subnet, so the web container has a fixed address the API can trust.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.231.27.0/24
 
 volumes:
   db-data:

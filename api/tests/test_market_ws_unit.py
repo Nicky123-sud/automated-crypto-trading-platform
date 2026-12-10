@@ -43,7 +43,8 @@ def test_fresh_at_30_seconds_stale_after() -> None:
 def test_prices_pass_through_as_the_exact_strings() -> None:
     out = annotate(message(), EXCHANGE_MS)
     assert out is not None
-    assert out["type"] == "price" and out["bid"] == "450.53000000" and out["source"] == "public"
+    # TD-13: the relay's "public" is shown as "live" (market.sources); the numbers stay exact.
+    assert out["type"] == "price" and out["bid"] == "450.53000000" and out["source"] == "live"
     assert "heartbeat" not in out
     beat = annotate(message(), EXCHANGE_MS, heartbeat=True)
     assert beat is not None and beat["heartbeat"] is True

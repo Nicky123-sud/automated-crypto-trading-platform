@@ -72,6 +72,31 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "owner.ping": ActionSpec("PING", "account"),
     "webauthn.register": ActionSpec("ADD KEY", "user"),
     "webauthn.revoke": ActionSpec("REVOKE KEY", "user"),
+    # S2-13a, decision 4: the platform owner (admin context, no account) ...
+    "platform.invite": ActionSpec("INVITE", "user"),
+    "platform.user.disable": ActionSpec("DISABLE USER", "user"),
+    "platform.user.enable": ActionSpec("ENABLE USER", "user"),
+    "platform.account.disable": ActionSpec("DISABLE ACCOUNT", "user"),
+    "platform.account.enable": ActionSpec("ENABLE ACCOUNT", "user"),
+    # ... and the account owner, bound to the session's active account.
+    "account.viewer.grant": ActionSpec("GRANT VIEWER", "account"),
+    "account.viewer.revoke": ActionSpec("REVOKE VIEWER", "account"),
+    # TD-07: the platform owner erases a user's personal data (bound to the user id).
+    "user.erase": ActionSpec("ERASE USER", "user"),
+    # S2-14a: the account owner stores or deletes the account's testnet exchange key.
+    "account.exchange_key.put": ActionSpec("SAVE EXCHANGE KEY", "account"),
+    "account.exchange_key.delete": ActionSpec("DELETE EXCHANGE KEY", "account"),
+    # S3-09a: the account owner approves a strategy configuration (bound to id and hash).
+    "strategy_config.approve": ActionSpec("APPROVE CONFIG", "account"),
+    # S4-07a: the persistent halt. The account owner stops their account; the platform owner stops
+    # the platform or clears a halt (bound to the payload: scope, reason or incident report).
+    "halt.stop.account": ActionSpec("STOP ACCOUNT", "account"),
+    "halt.stop.platform": ActionSpec("STOP PLATFORM", "user"),
+    "halt.clear": ActionSpec("CLEAR HALT", "user"),
+    # S4-03: the platform owner sets an account's starting capital (once) and its floor ratchet
+    # (A45), bound to the payload: the account, the amount and label, or the ratchet setting.
+    "capital.starting.set": ActionSpec("SET STARTING CAPITAL", "user"),
+    "capital.ratchet.set": ActionSpec("SET FLOOR RATCHET", "user"),
 }
 
 UNAVAILABLE: Final = ApiError(

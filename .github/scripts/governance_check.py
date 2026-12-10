@@ -45,6 +45,9 @@ FORBIDDEN_NAMES = re.compile(
     re.IGNORECASE,
 )
 ALLOWED_NAMES = {".env.example"}
+# S3-10 (A32): research output (results, trained models, tuned parameters) lives in the private
+# research store (backtest.store), never in this public repository.
+RESEARCH_OUTPUT = re.compile(r"(^|/)(results|models)/|\.params\.json$", re.IGNORECASE)
 # Bandit B105: the strings below are detection regexes, not secrets. The table is named without
 # "secret" so CodeQL does not treat the printed labels as sensitive data (issue #29).
 LEAK_DETECTORS = {  # nosec B105
@@ -95,6 +98,8 @@ def main() -> int:
         name = Path(path).name
         if FORBIDDEN_NAMES.search(path) and name not in ALLOWED_NAMES:
             problems.append(f"forbidden file name tracked: {path}")
+        if RESEARCH_OUTPUT.search(path):
+            problems.append(f"research output tracked (keep it in the research store, A32): {path}")
         if path.endswith((".docx", ".png", ".jpg", ".jpeg", ".gif", ".pdf")):
             continue
         try:

@@ -26,6 +26,7 @@ _PLACEHOLDERS = {
     "REDIS_URL": "redis://127.0.0.1:1/0",
     "TOTP_KEK": "A" * 43 + "=",
     "AUTH_HMAC_KEY": "placeholder-hmac-key-for-the-schema-only",
+    "PII_KEK": "A" * 43 + "=",  # TD-07; a placeholder, never used to encrypt anything
     "env": "production",
 }
 

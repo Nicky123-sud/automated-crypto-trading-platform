@@ -1,0 +1,204 @@
+"""Database calls for strategy configurations (S3-09a, migration 0014).
+
+Reads run under ``account_tx`` (row-level security confines them to the session's account). Every
+write is a ``SECURITY DEFINER`` function that re-checks the actor and account (SQLSTATE 42501 for
+anyone but an active owner of the session's account); ``api_app`` cannot write either table.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, Final
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from tradeapi.rbac.roles import FORBIDDEN
+from tradeapi.strategies.classify import ConfigContent
+
+__all__ = [
+    "Approval",
+    "ConfigRow",
+    "approve",
+    "by_id",
+    "cancel",
+    "effective",
+    "list_configs",
+    "propose",
+]
+
+INSUFFICIENT_PRIVILEGE: Final = "42501"
+
+
+@dataclass(frozen=True)
+class ConfigRow:
+    id: UUID
+    strategy: str
+    version: int
+    pairs: tuple[str, ...]
+    allocation: Decimal
+    params: dict[str, Decimal]
+    risk_increasing: bool
+    config_hash: str
+    created_at: datetime
+    approved_at: datetime | None
+    effective_at: datetime | None
+    cancelled_at: datetime | None
+    superseded_at: datetime | None
+    superseded_by: UUID | None
+
+    @property
+    def content(self) -> ConfigContent:
+        return ConfigContent(self.pairs, self.allocation, self.params)
+
+
+# Each statement is one complete constant literal (no string building), so no value can reach
+# the SQL text; every value is a bound parameter.
+_SELECT_ALL: Final = (
+    "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
+    " a.superseded_at, a.superseded_by"
+    " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
+    " ORDER BY c.strategy, c.version"
+)
+_SELECT_EFFECTIVE: Final = (
+    "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
+    " a.superseded_at, a.superseded_by"
+    " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
+    # The one definition of "in force" (migration 0014): never "the latest effective_at wins".
+    " WHERE c.id = strategy_config_in_force(app_account_id(), :s, now())"
+)
+_SELECT_BY_ID: Final = (
+    "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
+    " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
+    " a.superseded_at, a.superseded_by"
+    " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
+    " WHERE c.id = :c"
+)
+
+
+def _row(r: Any) -> ConfigRow:
+    params = r[5] if isinstance(r[5], dict) else json.loads(r[5])
+    return ConfigRow(
+        id=r[0],
+        strategy=r[1],
+        version=r[2],
+        pairs=tuple(r[3]),
+        allocation=Decimal(r[4]),
+        params={k: Decimal(str(v)) for k, v in params.items()},
+        risk_increasing=r[6],
+        config_hash=r[7],
+        created_at=r[8],
+        approved_at=r[9],
+        effective_at=r[10],
+        cancelled_at=r[11],
+        superseded_at=r[12],
+        superseded_by=r[13],
+    )
+
+
+async def list_configs(conn: AsyncConnection) -> list[ConfigRow]:
+    rows = await conn.execute(text(_SELECT_ALL))
+    return [_row(r) for r in rows]
+
+
+async def effective(conn: AsyncConnection, strategy: str) -> ConfigRow | None:
+    """The configuration in force now for ``strategy`` (database clock), or None (cash).
+
+    ``strategy_config_in_force`` decides: a cancelled or superseded approval, or a delayed one
+    whose baseline is no longer in force or that no longer validates, never takes over.
+    """
+    rows = await conn.execute(
+        text(_SELECT_EFFECTIVE),
+        {"s": strategy},
+    )
+    found = rows.first()
+    return None if found is None else _row(found)
+
+
+async def by_id(conn: AsyncConnection, config: UUID) -> ConfigRow | None:
+    """One configuration of the session's account (row-level security), or None."""
+    rows = await conn.execute(text(_SELECT_BY_ID), {"c": config})
+    found = rows.first()
+    return None if found is None else _row(found)
+
+
+@dataclass(frozen=True)
+class Approval:
+    result: str  # approved | not_found | hash_mismatch | already_approved | superseded | halted
+    approved_at: datetime | None
+    effective_at: datetime | None
+    risk_increasing: bool | None  # decided again by the database at approval
+    superseded: tuple[UUID, ...]  # pending approvals of the strategy this one superseded
+
+
+async def _call(conn: AsyncConnection, sql: str, params: dict[str, object]) -> Any:
+    try:
+        return await conn.execute(text(sql), params)
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) == INSUFFICIENT_PRIVILEGE:
+            raise FORBIDDEN from None
+        raise
+
+
+async def propose(  # noqa: PLR0913 - the actor, the account and the configuration's fields
+    conn: AsyncConnection,
+    actor: UUID,
+    account: UUID,
+    strategy: str,
+    config: ConfigContent,
+    *,
+    increasing: bool,
+    digest: str,
+) -> tuple[UUID, int]:
+    result = await _call(
+        conn,
+        "SELECT config_id, version FROM strategy_config_propose(:u, :a, :s, CAST(:p AS jsonb),"
+        " :pairs, :alloc, :inc, :h)",
+        {
+            "u": actor,
+            "a": account,
+            "s": strategy,
+            "p": json.dumps({k: format(v, "f") for k, v in config.params.items()}),
+            "pairs": list(config.pairs),
+            "alloc": config.allocation,
+            "inc": increasing,
+            "h": digest,
+        },
+    )
+    row = result.one()
+    return row[0], row[1]
+
+
+async def approve(  # noqa: PLR0913 - the actor, the account, the config and both hashes
+    conn: AsyncConnection,
+    actor: UUID,
+    account: UUID,
+    config: UUID,
+    *,
+    digest: str,
+    assertion: str,
+) -> Approval:
+    result = await _call(
+        conn,
+        "SELECT result, approved_at, effective_at, risk_increasing, superseded"
+        " FROM strategy_config_approve(:u, :a, :c, :h, :x)",
+        {"u": actor, "a": account, "c": config, "h": digest, "x": assertion},
+    )
+    row = result.one()
+    return Approval(str(row[0]), row[1], row[2], row[3], tuple(row[4] or ()))
+
+
+async def cancel(conn: AsyncConnection, actor: UUID, account: UUID, config: UUID) -> str:
+    result = await _call(
+        conn,
+        "SELECT strategy_config_cancel(:u, :a, :c)",
+        {"u": actor, "a": account, "c": config},
+    )
+    return str(result.scalar_one())

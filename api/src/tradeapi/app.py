@@ -6,6 +6,7 @@ the environment and exits at start if any required setting is missing or invalid
 
 from __future__ import annotations
 
+import asyncio
 import time
 from collections import Counter
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
@@ -18,19 +19,26 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tradeapi import __version__
 from tradeapi.account.routes import router as account_router
+from tradeapi.admin.erase import admin_router
+from tradeapi.admin.routes import accounts_router, invite_router, platform_router
+from tradeapi.admin.store import purge_invitation_names
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
 from tradeapi.auth.routes import session_router as auth_session_router
+from tradeapi.capital.routes import router as capital_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
+from tradeapi.halt.routes import router as halt_router
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
+from tradeapi.keys.routes import router as keys_router
 from tradeapi.logging import configure_logging, get_logger
 from tradeapi.market.routes import router as market_router
 from tradeapi.market.ws import router as market_ws_router
 from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
 from tradeapi.settings import Settings, load_settings
+from tradeapi.strategies.routes import router as strategies_router
 
 log = get_logger("tradeapi.app")
 
@@ -58,6 +66,24 @@ def build_resources(settings: Settings) -> Resources:
         socket_timeout=timeout,
     )
     return Resources(engine=engine, redis=redis)
+
+
+PURGE_INTERVAL_SECONDS = 600
+
+
+async def _purge_invitation_names(engine: AsyncEngine) -> None:
+    """TD-07: a pending account name is never kept past its invitation's 72 hours (every 10 min)."""
+    while True:
+        try:
+            async with engine.begin() as conn:
+                cleared = await purge_invitation_names(conn)
+            if cleared:
+                log.info("invitation_names_purged", count=cleared)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("invitation_name_purge_failed", error_type=type(exc).__name__)
+        await asyncio.sleep(PURGE_INTERVAL_SECONDS)
 
 
 def _lifespan(
@@ -89,14 +115,22 @@ def _lifespan(
                 secrets=settings.auth_secrets,
                 passwords=passwords or Passwords(),
                 clock=clock,
+                trusted_proxies=settings.trusted_proxies,
             )
             if shared is not None
             else None
         )
         log.info("api_started", env=settings.env)
+        purger = (
+            asyncio.create_task(_purge_invitation_names(shared.engine))
+            if shared is not None
+            else None
+        )
         try:
             yield
         finally:
+            if purger is not None:
+                purger.cancel()
             if owned is not None:
                 await owned.redis.aclose()
                 await owned.engine.dispose()
@@ -148,6 +182,14 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(account_router)
     app.include_router(webauthn_router)
     app.include_router(owner_router)
+    app.include_router(invite_router)  # S2-13a: invitations and user administration
+    app.include_router(platform_router)
+    app.include_router(accounts_router)
+    app.include_router(admin_router)  # TD-07: erasure
+    app.include_router(keys_router)  # S2-14a: testnet exchange keys
+    app.include_router(strategies_router)  # S3-09a: owner-approved strategy configurations
+    app.include_router(halt_router)  # S4-07a: emergency stop and clear
+    app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:

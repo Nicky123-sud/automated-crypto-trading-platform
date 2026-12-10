@@ -18,6 +18,8 @@ from uuid import UUID
 from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from tradeapi.client_ip import Network, parse_networks
+
 ENV_PREFIX = "API_"
 DATABASE_SCHEMES = ("postgresql+psycopg://",)
 REDIS_SCHEMES = ("redis://", "rediss://")
@@ -101,7 +103,7 @@ def _check_hmac_key(value: SecretStr) -> SecretStr:
 
 
 class AuthSecrets(BaseSettings):
-    """The two auth secrets (S2-03). Shared by the API and the bootstrap CLI."""
+    """The auth secrets (S2-03) and the personal-data KEK (TD-07); shared by the API and CLI."""
 
     model_config = SettingsConfigDict(
         env_file=None, case_sensitive=False, extra="ignore", frozen=True
@@ -110,13 +112,20 @@ class AuthSecrets(BaseSettings):
     # Unprefixed, like DATABASE_URL: the bootstrap CLI reads the same variables.
     totp_kek: SecretStr = Field(validation_alias="TOTP_KEK")
     auth_hmac_key: SecretStr = Field(validation_alias="AUTH_HMAC_KEY")
+    # TD-07: wraps every user's data key; standard base64 of 32 bytes, separate from TOTP_KEK.
+    pii_kek: SecretStr = Field(validation_alias="PII_KEK")
 
     _totp_kek = field_validator("totp_kek")(_check_totp_kek)
     _hmac_key = field_validator("auth_hmac_key")(_check_hmac_key)
+    _pii_kek = field_validator("pii_kek")(_check_totp_kek)  # same format and checks
 
     @property
     def totp_kek_bytes(self) -> bytes:
         return decode_totp_kek(self.totp_kek)
+
+    @property
+    def pii_kek_bytes(self) -> bytes:
+        return decode_totp_kek(self.pii_kek)
 
     @property
     def auth_hmac_key_bytes(self) -> bytes:
@@ -139,6 +148,8 @@ class Settings(BaseSettings):
     redis_url: SecretStr = Field(validation_alias="REDIS_URL")
     totp_kek: SecretStr = Field(validation_alias="TOTP_KEK")
     auth_hmac_key: SecretStr = Field(validation_alias="AUTH_HMAC_KEY")
+    # TD-07: wraps every user's data key; standard base64 of 32 bytes, separate from TOTP_KEK.
+    pii_kek: SecretStr = Field(validation_alias="PII_KEK")
     # "local" is the only environment that serves the OpenAPI docs. The default is the strictest.
     env: Literal["local", "test", "production"] = "production"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -156,6 +167,12 @@ class Settings(BaseSettings):
     # refused (4403), because the Origin check is the WebSocket's CSRF protection.
     web_origins: Annotated[tuple[str, ...], NoDecode] = Field(
         default=(), validation_alias="WEB_ORIGINS"
+    )
+    # TD-03: proxies whose X-Forwarded-For is believed, as comma-separated IPs or CIDRs (host bits
+    # zero). Empty (the default): the socket peer is the client and forwarded headers are ignored.
+    # In compose this is the web container's address only (infra/compose/compose.yaml).
+    trusted_proxies: Annotated[tuple[Network, ...], NoDecode] = Field(
+        default=(), validation_alias="TRUSTED_PROXIES"
     )
     # The one local dry-run Freqtrade bot (S2-08): bound to at most one account. Every other
     # account's portfolio and metrics are "unavailable", never zero. Unset: all unavailable.
@@ -184,6 +201,7 @@ class Settings(BaseSettings):
 
     _totp_kek = field_validator("totp_kek")(_check_totp_kek)
     _hmac_key = field_validator("auth_hmac_key")(_check_hmac_key)
+    _pii_kek = field_validator("pii_kek")(_check_totp_kek)  # same format and checks
 
     @field_validator("webauthn_rp_id")
     @classmethod
@@ -215,6 +233,13 @@ class Settings(BaseSettings):
             raise ValueError("must be http(s)://host[:port] without credentials")
         return value.rstrip("/")
 
+    @field_validator("trusted_proxies", mode="before")
+    @classmethod
+    def _trusted_proxies(cls, value: object) -> object:
+        if isinstance(value, str):  # comma-separated in the environment
+            return parse_networks(value.split(","))
+        return value
+
     @field_validator("web_origins")
     @classmethod
     def _web_origins(cls, value: tuple[str, ...], info: ValidationInfo) -> tuple[str, ...]:
@@ -234,7 +259,11 @@ class Settings(BaseSettings):
     @property
     def auth_secrets(self) -> AuthSecrets:
         return AuthSecrets.model_validate(
-            {"TOTP_KEK": self.totp_kek, "AUTH_HMAC_KEY": self.auth_hmac_key}
+            {
+                "TOTP_KEK": self.totp_kek,
+                "AUTH_HMAC_KEY": self.auth_hmac_key,
+                "PII_KEK": self.pii_kek,
+            }
         )
 
 
