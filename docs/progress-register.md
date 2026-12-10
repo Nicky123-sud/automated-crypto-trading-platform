@@ -1199,3 +1199,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no caller exists yet (S4-09 uses `signed_headers`); `ci_random_env.sh`, named in the ticket, does not exist; CI generates the key in its stack job instead. When #193 (S4-07a) merges, its restart-drill probe must sign too (one of the two PRs is updated at merge).
 - **Outstanding dependencies:** the owner's "merge N" (critical: risk path, service authentication, CI workflow). S4-03 starts only after this merges (A57).
 - **Next recommended task:** S3-09a (#55) while Docker is unavailable for S3-04, or S3-04 if it is.
+
+## 2026-12-09 Docs: TD-18 to TD-21 filed (review of PRs #193 and #194)
+- **Objective:** file the review's follow-ups as tickets, specs only (owner's instruction, 9 Dec 2026).
+- **Implementation completed:** TD-18 (F1, oversized body refused before reading), TD-19 (F2, `request_id_reuse` answers `approval_id` null), TD-20 (F3, `RISK_SERVICE_KEY` rotation with a bounded previous key, before S4-09), TD-21 (N2, S4-09 re-checks the halt immediately before sending an entry); BACKLOG rows added.
+- **Tests executed:** governance check (VERIFIED, see the PR). No code.
+- **Known limitations:** the GitHub issues are not published yet; publish them with `.github/scripts/publish_phase_issues.sh` after this PR merges, so the specs and issues stay in step. State is FILED: refinement and READY belong to Claude Web and the owner.
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** none from this PR.
