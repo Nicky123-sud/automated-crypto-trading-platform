@@ -11,6 +11,8 @@
 | Source requirements | FR-20 |
 | Runs where | The owner's machine, with the owner's testnet key |
 
+**Exact proposal (10 Dec 2026):** [CO-8a-m19-probe-proposal.md](CO-8a-m19-probe-proposal.md) lists the test cases, sizes, expected results, script fixes and cleanup. Nothing runs until the owner approves specific cases.
+
 ## Business outcome
 Confirms how a resting STOP_LOSS_LIMIT behaves on the testnet before Sprint 4 relies on it.
 
