@@ -59,6 +59,24 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 TD-23 (#208), TD-24 (#209), TD-25 (#210), TD-26 (#211): Overview follow-ups (Claude Code)
+- **Objective:** the owner's four follow-ups from the #170 screenshot review, in one grouped PR (batch 9, Track C1).
+- **Implementation completed:**
+  - **TD-23:** key metrics in two columns on phones, four from 600 px. Values and badges break only between words (`overflow-wrap: normal`, `word-break: normal` or `keep-all`, `hyphens: none`; `overflow-wrap: anywhere` is removed).
+  - **TD-24:** content up to 88rem (about 1400 px) from 1200 px; the chart is 520 px tall there; the phone layout is unchanged.
+  - **TD-25:** market data (price tiles and the chart) shows `LIVE MARKET DATA` or `MARKET DATA UNAVAILABLE` (`MarketDataBadge`), never the bare `LIVE`. Account data keeps TESTNET, SIMULATED or UNAVAILABLE; HALTED stays separate.
+  - **TD-26:** the rule "unavailable means no value; never substitute a value; HALTED is always visible" is written in SYSTEM_ARCHITECTURE, with regression tests.
+- **Tests executed (local, VERIFIED):** web lint (0 warnings), `tsc --noEmit`, `vitest run`: 14 files, 195 tests passed; `next build` OK. New tests:
+  - each missing metric shows "unavailable"; a portfolio with no total, or with an unknown source, shows no number;
+  - both halts render as an alert; no CSS rule at any width hides `.halt`; the page has exactly 4 buttons and 1 select, and no form or input;
+  - the chart and tiles show `LIVE MARKET DATA`, never a bare `LIVE`; account data keeps TESTNET;
+  - the CSS rules for two and four columns, no mid-word breaks, and the wide content.
+  - Screenshots at 390 and 1440 px, fixture data, running and halted states.
+- **Security findings:** none. No new package; no inline style; the CSP is unchanged.
+- **Known limitations:** at 390 px, `LIVE MARKET DATA` wraps onto three lines inside the narrow price tiles (between words only). A shorter label for tiles would need the owner's agreement (TD-25 allows "an equally precise label agreed in review").
+- **Outstanding dependencies:** the owner's screenshot review and "merge N" (non-critical, UI).
+- **Next recommended task:** C2, TD-27.
+
 ## 2026-12-10 Docs: TD-18 to TD-21 published (#214 to #217) (Claude Code)
 - **Objective:** after TD-22 (#202) merged, publish the four filed specs and record their issue numbers (owner, batch 8b step 2).
 - **Implementation completed:** a Phase 4 dry run listed exactly 4 to create (S4-01 to S4-15 and TD-17 skipped as existing; no S4-08 duplicate). `--apply` created TD-18 #214, TD-19 #215, TD-20 #216, TD-21 #217. Each spec's GitHub row now names its issue.

@@ -120,3 +120,139 @@ describe("components", () => {
     }
   });
 });
+
+// TD-23 to TD-26 (follow-ups from the #170 review) ------------------------------------------------
+
+const CSS = readFileSync(fileURLToPath(new URL("../../app/globals.css", import.meta.url)), "utf8");
+
+function metricsWith(missing: string): ReturnType<typeof metricsView> {
+  const data: Record<string, unknown> = {
+    as_of: "x",
+    scope: "simulated",
+    source: "simulated",
+    net_pnl: "12.5",
+    max_drawdown: "0.05",
+    profit_factor: "1.4",
+    sharpe: "0.9",
+  };
+  delete data[missing];
+  return metricsView({ ok: true, data: data as never });
+}
+
+describe("TD-26: unavailable means no value", () => {
+  it.each([
+    ["net_pnl", "Net P&L"],
+    ["max_drawdown", "Max drawdown"],
+    ["profit_factor", "Profit factor"],
+    ["sharpe", "Sharpe"],
+  ])("a missing %s shows unavailable and no number for that metric", (field, name) => {
+    const html = renderToStaticMarkup(<MetricsStrip view={metricsWith(field)} />);
+    const row = html.match(new RegExp(`<dt>${name.replace("&", "&amp;")}</dt><dd[^>]*>([^<]*)</dd>`));
+    expect(row?.[1]).toBe("unavailable");
+  });
+
+  it("a portfolio with no total shows UNAVAILABLE and no number", () => {
+    const view = portfolioView({
+      ok: true,
+      data: { source: "testnet", as_of: "x", stake_currency: "USDT", total_in_stake: null, balances: [] } as never,
+    });
+    const html = text(renderToStaticMarkup(<PortfolioCard view={view} />));
+    expect(html).toContain("UNAVAILABLE");
+    expect(html).not.toMatch(/\d/);
+  });
+
+  it("an unknown source is never shown as a value", () => {
+    const view = portfolioView({
+      ok: true,
+      data: { source: "bogus", as_of: "x", stake_currency: "USDT", total_in_stake: "99", balances: [] } as never,
+    });
+    expect(text(renderToStaticMarkup(<PortfolioCard view={view} />))).not.toContain("99");
+  });
+});
+
+describe("TD-26: HALTED is always visible", () => {
+  const halted = haltView({
+    ok: true,
+    data: {
+      as_of: "x",
+      account: { source: "live", halted: true, level: "L2", reason: "owner", set_at: null },
+      platform: { source: "live", halted: true, level: "L3", reason: "emergency", set_at: null },
+    },
+  });
+
+  it("renders both halts as an alert on the page", () => {
+    const page = render({ ...nothing, halt: halted });
+    expect(page).toContain('role="alert"');
+    expect(text(page)).toContain("Account: HALTED");
+    expect(text(page)).toContain("Platform: HALTED");
+  });
+
+  it("no style rule, at any width, hides the halt banner", () => {
+    const rules = CSS.match(/[^{}]*\{[^{}]*\}/g) ?? [];
+    for (const rule of rules) {
+      const [selector = "", body = ""] = rule.split("{");
+      if (/\.halt/.test(selector)) {
+        expect(body, selector).not.toMatch(/display:\s*none|visibility:\s*hidden|opacity:\s*0[;\s]/);
+      }
+    }
+  });
+
+  it("the page has no control except the pair and timeframe choices", () => {
+    const page = render({ ...nothing, halt: halted });
+    expect(page.match(/<button/g)?.length).toBe(4); // 1m, 5m, 1h, 1d
+    expect(page.match(/<select/g)?.length).toBe(1); // the pair
+    expect(page).not.toMatch(/<form|<input/);
+  });
+});
+
+describe("TD-25: market data names itself", () => {
+  it("the chart says LIVE MARKET DATA when ready, MARKET DATA UNAVAILABLE otherwise", () => {
+    const ready = render({ ...nothing, chart: { ...nothing.chart, state: "ready", bars: [] } });
+    expect(text(ready)).toContain("LIVE MARKET DATA");
+    expect(text(render(nothing))).toContain("MARKET DATA UNAVAILABLE");
+  });
+
+  it("never shows the bare LIVE label anywhere", () => {
+    const live = priceTile("BTC/USDT", {
+      symbol: "BTC/USDT",
+      source: "live",
+      last: "65000",
+      bid: "64999.9",
+      ask: "65000.1",
+      exchange_ts: "2026-12-08T09:00:00+00:00",
+      stale: false,
+    });
+    const page = render({
+      ...nothing,
+      tiles: [live, ...nothing.tiles.slice(1)],
+      chart: { ...nothing.chart, state: "ready", bars: [] },
+    });
+    const badges = [...page.matchAll(/<span class="source[^"]*">([^<]*)<\/span>/g)].map((m) => m[1]);
+    expect(badges).toContain("LIVE MARKET DATA");
+    expect(badges).not.toContain("LIVE");
+  });
+
+  it("account data keeps its own environment label", () => {
+    const view = portfolioView({
+      ok: true,
+      data: { source: "testnet", as_of: "x", stake_currency: "USDT", total_in_stake: "250", balances: [] },
+    });
+    expect(text(renderToStaticMarkup(<PortfolioCard view={view} />))).toContain("TESTNET");
+  });
+});
+
+describe("TD-23 and TD-24: layout rules", () => {
+  it("key metrics use two columns on phones and four from 600 px", () => {
+    expect(CSS).toMatch(/\.metrics \{\s*display: grid;\s*grid-template-columns: repeat\(2, /);
+    expect(CSS).toMatch(/@media \(min-width: 600px\) \{\s*\.metrics \{\s*grid-template-columns: repeat\(4, /);
+  });
+
+  it("no value or badge may break inside a word", () => {
+    expect(CSS).not.toContain("overflow-wrap: anywhere");
+    expect(CSS).not.toMatch(/word-break:\s*break-all/);
+  });
+
+  it("wide screens get a wider content area", () => {
+    expect(CSS).toMatch(/@media \(min-width: 1200px\) \{\s*\.shell main \{\s*max-width: 88rem;/);
+  });
+});
