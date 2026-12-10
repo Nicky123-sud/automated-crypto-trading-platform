@@ -59,6 +59,23 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 TD-18 (#214), TD-19 (#215), TD-20 (#216): risk-service hardening (Claude Code)
+- **Objective:** batch 9 step A2, one grouped PR. Refuse an oversized body before reading it; no refusal carries an approval id; a tested rotation for `RISK_SERVICE_KEY`.
+- **Implementation completed:**
+  - **TD-18:** `_bounded_body` refuses a `Content-Length` over `MAX_BODY_BYTES` (or one that is unreadable) without reading. Otherwise it reads the stream in chunks and abandons it once past the limit. The answer is 413 (`invalid_request`, `body_too_large`), before the signature check; it is counted and logged without the body or the signature.
+  - **TD-19:** the response carries `approval_id` only for `approve`; every refusal answers null (`request_id_reuse` included). The log line keeps the row id.
+  - **TD-20:** `RISK_SERVICE_KEY_PREVIOUS` is accepted only as a bounded overlap (`auth.authenticate`, counted as `approval_previous_key`). A previous key that is too short or equals the current one stops the service. The window, replay and reuse rules apply to both keys. The procedure is in SECRETS_MANAGEMENT section 6.1 and RUNBOOK 6.0, with the compose variable and `.env.example`.
+  - The caller contract (RISK_ENGINE_ARCHITECTURE section 5) states that a refusal never carries an `approval_id`. No migration.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (269 files) and the no-float check are clean.
+  - `risk/tests` with a throwaway TimescaleDB: 183 passed; `riskengine` coverage **99.31%** (gate 80%), `app.py` 99%, `auth.py` 100%.
+  - New `test_risk_hardening.py`, 16 tests: exactly the limit is decided; one byte over is 413; a correct `Content-Length` over the limit is refused with 0 bytes consumed; a false `Content-Length` and a chunked 1 MiB body stop at the limit plus one 4 KiB chunk; the limit applies before the signature; every refusal path without a database has a null `approval_id`; current, previous and unknown keys; freshness for the previous key; start-up refusals with no key in the message.
+  - The database refusal tests were updated for TD-19.
+  - **End to end in the local stack** (`risk/e2e/key_rotation.py`, two throwaway keys, never printed): step 1 A `[200 x5]`; step 2 (B current, A previous) A callers `[200 x5]`, B callers `[200 x5]`, 5 `previous_key` lines; step 3 (B only) B `[200 x5]`, A `[401 x5]`. **Refused signed requests during the rotation: 0. PASS.**
+- **Security findings:** none open.
+- **Known limitations:** TD-18: the service never keeps more than `MAX_BODY_BYTES`, but it receives at most one more transport chunk (h11 reads up to 64 KiB at a time) before dropping it. The criterion's "read" is met at the application level; the uvicorn or proxy-level cap (TD-18 requirement 4, optional) is not added. Hence "Refs #214" until the owner or Claude Web decides.
+- **Outstanding dependencies:** the owner's individual "merge N" (critical: risk service and authentication).
+- **Next recommended task:** B1, S3-12.
+
 ## 2026-12-10 Docs: TD-18 to TD-21 published (#214 to #217) (Claude Code)
 - **Objective:** after TD-22 (#202) merged, publish the four filed specs and record their issue numbers (owner, batch 8b step 2).
 - **Implementation completed:** a Phase 4 dry run listed exactly 4 to create (S4-01 to S4-15 and TD-17 skipped as existing; no S4-08 duplicate). `--apply` created TD-18 #214, TD-19 #215, TD-20 #216, TD-21 #217. Each spec's GitHub row now names its issue.
