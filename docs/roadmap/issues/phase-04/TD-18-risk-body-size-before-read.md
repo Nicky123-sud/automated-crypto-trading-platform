@@ -5,7 +5,7 @@
 | ID | TD-18 (F1) |
 | Phase | 4: Risk and execution (finding F1 from the review of PRs #193 and #194, 9 Dec 2026) |
 | State | FILED (9 Dec 2026, specs only). Refinement and READY by Claude Web and the owner |
-| GitHub | Not yet published (publish with `.github/scripts/publish_phase_issues.sh` after this PR merges) |
+| GitHub | #214 (published 10 Dec 2026 with `.github/scripts/publish_phase_issues.sh 4 --apply`, TD-22; no `status:not-authorised` label, A37) |
 | Labels | `priority:medium`, `type:security`, `area:risk` |
 | Depends on | S4-02 (#190), TD-17 (#194) |
 | Requirements | ADR-003, NFR-03 |
