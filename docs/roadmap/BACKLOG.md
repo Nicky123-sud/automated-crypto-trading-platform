@@ -15,7 +15,7 @@ Batch 8 (owner's prompt, 10 Dec 2026). Batches 2 to 7 are in the git history of 
 | **HELD** | #170 S2-10 (owner's screenshot review); #181 S2-11 |
 | **WAITING** | TD-16 (#188): rebuilt Debian base images upstream (A56) |
 | **BLOCKED** | S4-11 (#69): the owner's M19 probe run (CO-8), then S4-10. S4-07b (#65): S4-10 merged. S4-04 (#62) and S4-06 (#64): the owner's exposure-cap values. S4-09 (#67): exposure-cap values, TD-20 DONE, folds in TD-21. S4-08 (#66), S4-12 to S4-15: S4-10, S4-11 and their own prerequisites. S3-08 (#54): S3-05 merged. S3-07 (#53): conflict C6. S3-11 (#57): S3-05. S2-05b, S2-13b, S2-14b: screens after S2-11. TD-15 items 2 and 3: #170 and #181. TD-18 to TD-21: specs only until refined. S2-12: end of phase. Phases 5 to 9: not refined |
-| **Owner actions** | "merge 198"; the A59 decision; the M19 probe run (unblocks S4-11); `PII_KEK` offline backup and `provision-risk-login`; the #170 screenshots; the exposure-cap card; the laptop checks (step 0.5) |
+| **Owner actions** | "merge 198"; the M19 probe run (unblocks S4-11); `PII_KEK` offline backup and `provision-risk-login`; the #170 screenshots; the exposure-cap card; the laptop checks (step 0.5) |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ## Phase 1: Foundation and financial core (authorised, A19)

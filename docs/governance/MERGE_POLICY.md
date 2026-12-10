@@ -4,6 +4,8 @@
 
 **6 Dec 2026:** the owner adopted a narrower conditional self-merge rule, **A34** (see [decision-register.md](../decision-register.md) and CLAUDE.md). A34, not this draft, is the operative rule once its PR (issue #123) is merged.
 
+**8 and 10 Dec 2026:** A47 suspended every self-merge; every PR waits for the owner's "merge N". A59 (10 Dec 2026) lets one owner instruction authorise several non-critical merges ("merge 205, 206, 207"), merged by Claude in dependency order with migrations reconciled and CI rerun; critical PRs still need individual authorisation. See [decision-register.md](../decision-register.md) and [EXECUTION_PROTOCOL.md](../EXECUTION_PROTOCOL.md) section 4.
+
 Decision register **A22** (draft, 3 Dec 2026). Originally: written in PR #28, awaiting the owner's explicit approval; never approved. It supersedes **A20** (Sprint 1 blanket self-merge), which stays in the register as a historical record. It amends constitution section 5 (see the constitution's Amendment 1).
 
 ## 1. Eligible routine PRs: Claude Code may merge when ALL of these hold

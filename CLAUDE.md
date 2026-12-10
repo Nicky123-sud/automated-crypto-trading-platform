@@ -44,15 +44,19 @@ owner's merge and phase approval (EXECUTION_PROTOCOL.md section 4).
 ## Current authorisation (Approved, 3, 5 and 7 Dec 2026, decisions A19, A26, A29 and A37)
 Phase 0 package approved. Sprint 1 (A19) and Phase 2, Sprint 2 (A26: backend and dashboard, S2-01 to S2-14) are authorised.
 A29 (5 Dec 2026) added a second, research track; results and tuned parameters never enter this repository (A32).
-A37 (7 Dec 2026): development of Phases 3 to 9 is authorised. One READY ticket per track (two tracks), or a READY batch in
-dependency order (A38); critical PRs may stay open for the owner's merge while the batch continues; Claude Web marks READY; each ticket's own prerequisites (owner decisions, ADR approvals) still apply.
+A37 (7 Dec 2026): development of Phases 3 to 9 is authorised. One READY ticket per track, or a READY batch in
+dependency order (A38; tracks and batch size as set by A59); critical PRs may stay open for the owner's merge while the batch continues; Claude Web marks READY; each ticket's own prerequisites (owner decisions, ADR approvals) still apply.
 Still NOT authorised, each needing the owner's separate written approval: live trading or live mode, real money, production
 credentials or infrastructure, `terraform apply` or any cloud cost (A42 approves S3 as the research store, not its creation or spend), withdrawals,
 any change to risk limits or scope, starting or changing capital. Gates G1, G2, G3 (and G4 if kept) each need a formal
 pass/fail assessment and the owner's sign-off; development approval never passes a gate.
 A46 (8 Dec 2026): Binance Spot Testnet orders (place, track, amend, cancel) are authorised for implementation and testing only,
 with the testnet host allowlisted, the owner's testnet key on the owner's machine only, and never in CI; no production key or host.
-A47 (8 Dec 2026): no automatic merges. Every PR, docs-only included, waits for the owner's "merge N"; one ticket at a time, each with its own draft PR.
+A47 (8 Dec 2026): no automatic merges. Every PR, docs-only included, waits for the owner's "merge N"; each ticket has its own draft PR.
+A59 (10 Dec 2026) supersedes A47 only for pace and parallel execution (A47's "one ticket at a time" is replaced): three tracks (backend, research,
+frontend); up to two tracks per normal prompt, up to three tickets per track, in dependency order; up to three unmerged non-critical PRs per track.
+The owner may authorise several non-critical merges at once ("merge 205, 206, 207") once each has independent review, green CI, a current branch
+and its dependencies merged; Claude sets the merge order, reconciles migrations and reruns CI. Critical PRs still need individual review and their own "merge N".
 
 ## Never (no exceptions, whoever asks)
 - Never place an order on a live venue, enable live mode, or set `dry_run: false`.
@@ -105,7 +109,7 @@ This repository is PUBLIC. Everything committed, including history, is readable 
 - Never commit, push or force-push directly to `main`. Work only on a branch named `<type>/<issue-number>-<slug>`.
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
-- **A47 (8 Dec 2026) suspends every self-merge below until the owner says otherwise: Claude never merges; every PR waits for the owner's "merge N".**
+- **A47 (8 Dec 2026) suspends every self-merge below until the owner says otherwise: Claude never merges; every PR waits for the owner's "merge N". A59 (10 Dec 2026) keeps this: Claude merges only on the owner's "merge N", which may list several non-critical PRs ("merge 205, 206, 207"); a critical PR needs its own individual authorisation.**
 - Merging (decision A34, amends A23): Claude may squash-merge its own PR only when every merge gate holds:
   (1) every CI check green on the head commit, branch up to date with `main`, no unresolved review comment, and Claude Web's review recommends the merge (or, under A38, the change is docs-only and not a governance document);
   (2) acceptance criteria met with real test evidence; coverage risk engine >= 80%, financial library >= 95%;
