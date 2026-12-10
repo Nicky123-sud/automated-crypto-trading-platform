@@ -79,6 +79,21 @@ PER_ACCOUNT = {
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
     ),
+    # S3-09a (0014): strategy configurations and their approvals (functions write them in use).
+    "strategy_configs": (
+        "INSERT INTO strategy_configs (account_id, strategy, version, pairs, allocation,"
+        " risk_increasing, config_hash, created_by)"
+        " VALUES (:a, 'probe', 1, ARRAY['BTC/USDT'], 0.1, TRUE, repeat('0', 64), :u)",
+        "strategy = strategy",
+    ),
+    # The approval refers to its account's configuration; for another account the lookup sees
+    # nothing (RLS), so a random id is used and the policy refuses before the foreign key.
+    "config_approvals": (
+        "INSERT INTO config_approvals (account_id, config_id, approved_by, approved_at,"
+        " effective_at, assertion_hash) VALUES (:a, coalesce((SELECT id FROM strategy_configs"
+        " WHERE account_id = :a LIMIT 1), gen_random_uuid()), :u, now(), now(), repeat('0', 64))",
+        "assertion_hash = assertion_hash",
+    ),
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
 # app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.

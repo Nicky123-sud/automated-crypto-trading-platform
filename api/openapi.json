@@ -139,6 +139,37 @@
         "title": "AccountStatusOut",
         "type": "object"
       },
+      "ApprovedOut": {
+        "properties": {
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "risk_increasing": {
+            "title": "Risk Increasing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "config_id",
+          "approved_at",
+          "effective_at",
+          "risk_increasing"
+        ],
+        "title": "ApprovedOut",
+        "type": "object"
+      },
       "Balance": {
         "properties": {
           "asset": {
@@ -186,6 +217,26 @@
           "total"
         ],
         "title": "Balance",
+        "type": "object"
+      },
+      "CancelledOut": {
+        "properties": {
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "result": {
+            "const": "cancelled",
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config_id",
+          "result"
+        ],
+        "title": "CancelledOut",
         "type": "object"
       },
       "CandleOut": {
@@ -360,6 +411,146 @@
           "code"
         ],
         "title": "CodeIn",
+        "type": "object"
+      },
+      "ConfigOut": {
+        "properties": {
+          "allocation": {
+            "title": "Allocation",
+            "type": "string"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled At"
+          },
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective At"
+          },
+          "pairs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "risk_increasing": {
+            "title": "Risk Increasing",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "pending",
+              "effective",
+              "superseded",
+              "cancelled",
+              "inactive",
+              "invalid"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          },
+          "superseded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded At"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "config_id",
+          "strategy",
+          "version",
+          "pairs",
+          "allocation",
+          "params",
+          "risk_increasing",
+          "config_hash",
+          "state",
+          "created_at",
+          "approved_at",
+          "effective_at",
+          "cancelled_at",
+          "superseded_at",
+          "superseded_by"
+        ],
+        "title": "ConfigOut",
         "type": "object"
       },
       "ContextIn": {
@@ -894,6 +1085,31 @@
         "title": "LabelPayload",
         "type": "object"
       },
+      "ListOut": {
+        "properties": {
+          "configs": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigOut"
+            },
+            "title": "Configs",
+            "type": "array"
+          },
+          "in_force": {
+            "additionalProperties": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "In Force",
+            "type": "object"
+          }
+        },
+        "required": [
+          "configs",
+          "in_force"
+        ],
+        "title": "ListOut",
+        "type": "object"
+      },
       "LoginIn": {
         "additionalProperties": false,
         "properties": {
@@ -1248,6 +1464,44 @@
           "prices"
         ],
         "title": "PricesOut",
+        "type": "object"
+      },
+      "ProposedOut": {
+        "properties": {
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "risk_increasing": {
+            "title": "Risk Increasing",
+            "type": "boolean"
+          },
+          "takes_effect": {
+            "enum": [
+              "24 hours after approval",
+              "on approval"
+            ],
+            "title": "Takes Effect",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "config_id",
+          "version",
+          "risk_increasing",
+          "config_hash",
+          "takes_effect"
+        ],
+        "title": "ProposedOut",
         "type": "object"
       },
       "PutKeyIn": {
@@ -2334,6 +2588,102 @@
         ]
       }
     },
+    "/api/v1/configs/{config_id}/approve": {
+      "post": {
+        "operationId": "approve_api_v1_configs__config_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
+    "/api/v1/configs/{config_id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_configs__config_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
     "/api/v1/halt": {
       "get": {
         "operationId": "halt_api_v1_halt_get",
@@ -2824,6 +3174,69 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/strategies": {
+      "get": {
+        "operationId": "list_strategies_api_v1_strategies_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Strategies",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
+    "/api/v1/strategies/{strategy}/configs": {
+      "post": {
+        "operationId": "propose_api_v1_strategies__strategy__configs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "strategy",
+            "required": true,
+            "schema": {
+              "title": "Strategy",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose",
+        "tags": [
+          "strategies"
         ]
       }
     },
