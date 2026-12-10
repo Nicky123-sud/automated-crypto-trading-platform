@@ -4,9 +4,41 @@
  * The API sends every amount as a Decimal string. These helpers only move characters around:
  * nothing here turns a value into a binary float (an ESLint rule enforces it). An invalid or
  * missing value gives `null`, and the caller shows "unavailable": never zero, never a guess.
+ *
+ * S2-10: Python's `str(Decimal)` can use exponent notation (`0E-18` for a NUMERIC zero, `1E-8`),
+ * so an exponent is accepted and moved into the digits, again with string operations only. An
+ * exponent beyond +/-MAX_EXPONENT is refused rather than expanded into a huge string.
  */
 
-const DECIMAL = /^(-)?(\d+)(?:\.(\d+))?$/;
+const DECIMAL = /^(-)?(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/;
+const MAX_EXPONENT = 60;
+
+/** Move the decimal point `exponent` places, on the digit strings: ("1", "5", 3) -> ["1500", ""]. */
+function shift(integer: string, fraction: string, exponent: number): [string, string] {
+  const digits = integer + fraction;
+  const point = integer.length + exponent;
+  if (point <= 0) {
+    return ["0", "0".repeat(-point) + digits];
+  }
+  if (point >= digits.length) {
+    return [digits + "0".repeat(point - digits.length), ""];
+  }
+  return [digits.slice(0, point), digits.slice(point)];
+}
+
+/** "-12" -> -12 for a short run of ASCII digits, without Number() (the no-float rule). */
+function smallInt(text: string): number | null {
+  const negative = text.startsWith("-");
+  const body = text.replace(/^[+-]/, "");
+  if (body.length > 3) {
+    return null;
+  }
+  let value = 0;
+  for (const ch of body) {
+    value = value * 10 + (ch.charCodeAt(0) - 48);
+  }
+  return negative ? -value : value;
+}
 
 function addOne(digits: string): string {
   const out = digits.split("");
@@ -60,8 +92,16 @@ export function formatDecimal(
     return null;
   }
   const negative = match[1] === "-";
-  let integer = (match[2] ?? "0").replace(/^0+(?=\d)/, "");
+  let integer = match[2] ?? "0";
   let fraction = match[3] ?? "";
+  if (match[4] !== undefined) {
+    const exponent = smallInt(match[4]);
+    if (exponent === null || Math.abs(exponent) > MAX_EXPONENT) {
+      return null;
+    }
+    [integer, fraction] = shift(integer, fraction, exponent);
+  }
+  integer = integer.replace(/^0+(?=\d)/, "");
   if (options.places !== undefined) {
     [integer, fraction] = round(integer, fraction, options.places);
   }
