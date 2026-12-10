@@ -4,11 +4,11 @@
 |---|---|
 | ID | S2-15 (epic), split into S2-15a to S2-15g below |
 | Phase | 2: Backend and owner dashboard (frontend track, A59) |
-| State | **SPEC, for owner review.** Not READY. After the owner approves this spec and answers the conflicts in section 4, Claude Web refines each sub-ticket and marks it READY |
+| State | **SPEC, design decisions C2 to C5 approved by the owner (10 Dec 2026, 14:50 UTC).** Not READY and not authorised for implementation: the owner's separate approval is needed before Claude Code starts. Then Claude Web refines each sub-ticket and marks it READY |
 | GitHub | Not published yet. Publish with `.github/scripts/publish_phase_issues.sh 2` after this spec merges |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
-| Depends on | S2-09 (DONE, PR #160). S2-10 (#44, PR #170, held for the owner's screenshot review): every sub-ticket that touches the Overview lands after #170 merges. S2-11 (#181, held) for the Playwright screenshot job |
-| Requirements | Owner's brand direction, 10 Dec 2026 (16 sections, project thread): approves the design direction, not implementation or merge. A40 (every value labelled live, testnet, simulated or unavailable). A51 (chart stylesheet hash in the CSP). WCAG 2.2 AA |
+| Depends on | S2-16a (authoritative environment read, new backend ticket) before the environment indicator in S2-15d. S2-09 (DONE, PR #160). S2-10 (#44, PR #170, held for the owner's screenshot review): every sub-ticket that touches the Overview lands after #170 merges. S2-11 (#181, held) for the Playwright screenshot job |
+| Requirements | Owner's brand direction, 10 Dec 2026 (16 sections, project thread): approves the design direction, not implementation or merge. Owner's decisions on C2 to C5, 10 Dec 2026, 14:50 UTC (section 4). A40 (every value labelled live, testnet, simulated or unavailable). A51 (chart stylesheet hash in the CSP). WCAG 2.2 AA |
 
 ## 1. Assessment of the existing frontend (VERIFIED on `main` at `14058f8` and on PR #170's branch `feat/44-overview`)
 - **Stack:** Next.js 16.5.1, React 19.3.1, TypeScript 5.9.3, Vitest. No CSS framework, no component library, no icon set. Three runtime dependencies (`next`, `react`, `react-dom`); PR #170 adds `lightweight-charts` 5.3.0 (A51).
@@ -31,23 +31,25 @@ Give the invite-only platform a consistent, original and credible identity (Afri
 - **Logo direction:** original geometric "A" monogram with a subtle movement or network cue, navy and gold, plus a wordmark. Avoid Bitcoin symbols, candlestick logos, continent outlines, flags, emblems, heavy gradients, illustrations and resemblance to existing institutions.
 - **Palette, type, UI, risk-state, chart, component, responsive, accessibility and governance rules:** sections 3 to 15 of the owner's message, applied in section 5 below.
 
-## 4. Conflicts with existing decisions and open points (owner to answer)
-| # | Conflict or gap | Recommendation |
+## 4. Conflicts with existing decisions: resolutions
+Status key: **Decided** (owner's decision), **Resolved** (handled as recommended within existing decisions; no owner action), **Owner** (still needs the owner).
+
+| # | Conflict or gap | Status and resolution |
 |---|---|---|
-| C1 | **"FX" in the name.** "FX" usually means foreign exchange, which is regulated separately in Kenya and elsewhere. The platform is crypto spot only. Links to O22 (legal opinion, not approved) | Use the name internally now. Before any non-owner user sees it, get the legal view under O22 and a trademark search. The spec makes no regulatory claim |
-| C2 | **Proposed colours fail contrast as text.** Measured with the WCAG formula: on white, gold #D6A84B 2.20:1, positive #20A88A 2.99:1, negative #D9534F 3.96:1, info #3985C6 3.93:1, muted #8A99A8 2.92:1 (all below 4.5:1). On navy #101D2B: negative 4.30:1 and info 4.34:1; on #1B2B3A, negative 3.65:1 | Keep the owner's hex values for fills, icons, chart marks and large text. Add text variants (section 5.2) that pass. Owner approves the variants |
-| C3 | **"Negative #D9534F" covers losses, warnings and errors.** A warning would look like a loss, and the brand gold is close to the usual warning amber | A separate **warning** token, distinct from the gold, always with an icon and a word. Gold is never a status colour |
-| C4 | **Status label "PROTECTED"** can read as a guarantee. The constitution says never present a limit as a guarantee | Show PROTECTED only when the backend confirms exchange-side stops, with the tooltip "Exchange-side stops confirmed. Not a guarantee against loss." Until that field exists (S4-11, S4-10), the state shows UNVERIFIED. The owner may prefer "STOPS CONFIRMED" |
-| C5 | **Environment indicator** (Development / Binance Spot Testnet / Paper trading): the API serves no trading-environment field (`settings.env` is local, test or production and is not exposed) | A small backend ticket outside branding adds a read-only `trading_environment` to `/api/v1/auth/context` or `/api/v1/health`. Until then the indicator shows "ENVIRONMENT UNVERIFIED", never a guess. "Paper trading" uses A40's "SIMULATED (dry-run)" wording, so only one term is used |
-| C6 | **"Delayed" data label** (brief section 8) is not in A40's set (`live`, `testnet`, `simulated`, `unavailable`); TD-13 maps any unknown label to unavailable | Do not add it in branding. Staleness is already shown as STALE DATA with the time. A new label needs an API change and a decision |
-| C7 | **Dashboard sections C, E, F and G** need data the API does not serve (equity, drawdown, daily P&L, exposure, strategy status, recent orders, alerts, audit events, notifications) | Brand the layout slots and show each missing value as "UNAVAILABLE: not provided by the service yet". No placeholder figures. The reads come in S4-xx, S6-04 and later tickets |
-| C8 | **Logo artwork.** The owner has not supplied files; the brief asks for original artwork | S2-15a: Claude Code drafts original SVGs from the construction rules in section 5.1, as a proposal. The owner approves them visually before any other sub-ticket uses them. Nothing is final until approved |
-| C9 | **Public repository.** Logo and font files committed here can be copied by anyone | Accept, and protect the name and mark by trademark rather than secrecy (owner's choice). Inter and Space Grotesk are under the SIL Open Font License 1.1, which permits self-hosting; the licence text is committed with them |
-| C10 | **Fonts and the CSP.** `font-src 'self'` forbids Google Fonts' CDN, and `next/font/google` downloads at build time (CI network dependency) | Vendor the WOFF2 files under `web/src/app/fonts/` and load them with `next/font/local` (part of Next, no new npm dependency). Record them in `docs/tooling-inventory.md` and `web/NOTICE`; the owner approves them as third-party assets |
-| C11 | **Chart CSP (A51).** Lightweight Charts injects one fixed stylesheet whose hash is allowed; its attribution logo must stay (licence) | Theme the chart only through its JavaScript options. Do not hide or restyle the attribution. The hash test stays green; no new CSP source |
-| C12 | **Authenticator and passkey labels.** Changing the TOTP issuer and WebAuthn RP name is auth code (critical). Existing TOTP entries keep the old label until re-enrolled. The RP **ID** must not change | Separate, optional sub-ticket S2-15g: critical, owner's individual "merge N" |
-| C13 | **Accessibility tooling.** An automated axe scan needs `@axe-core/playwright` (a new dependency) | Without approval: contrast unit test plus keyboard and ARIA e2e checks. With approval: add axe in S2-15f |
-| C14 | **#170 is held.** Theming the Overview before it merges would invalidate the owner's screenshot review | S2-15d and S2-15e start only after #170 merges |
+| C1 | **"FX" in the name.** "FX" usually means foreign exchange, which is regulated separately in Kenya and elsewhere. The platform is crypto spot only. Links to O22 (legal opinion, not approved) | **Owner.** Use the name internally now. Before any non-owner user sees it, the legal view under O22 and a trademark search. The spec makes no regulatory claim |
+| C2 | **Proposed colours fail contrast as text.** Measured with the WCAG formula: on white, gold #D6A84B 2.20:1, positive #20A88A 2.99:1, negative #D9534F 3.96:1, info #3985C6 3.93:1, muted #8A99A8 2.92:1 (all below 4.5:1). On navy #101D2B: negative 4.30:1 and info 4.34:1; on #1B2B3A, negative 3.65:1 | **Decided (owner, C2 approved).** The palette is kept. Original colours for decorative fills, icons beside a text label, decorative borders and accents; darker text variants (section 5.2) for all foreground text, meaningful chart labels and interactive states. Every text pair meets WCAG 2.2 AA (4.5:1; 3:1 for large text and for UI component boundaries and focus indicators, WCAG 1.4.11) |
+| C3 | **"Negative #D9534F" covers losses, warnings and errors.** A warning would look like a loss, and the brand gold is close to the usual warning amber | **Decided (owner, C3 approved).** A separate amber warning colour. Red: errors, losses, critical failures, dangerous conditions. Amber: warnings, caution, approaching limits. Teal: positive information only where justified. Blue: neutral information. Gold is never a status colour. Every status has a text label and an icon |
+| C4 | **Status label "PROTECTED"** can read as a guarantee. The constitution says never present a limit as a guarantee | **Decided (owner, C4 approved with modification).** No standalone PROTECTED label. STOPS CONFIRMED only when the backend has verified the required exchange-side stops, with the backend's timestamp and the note "Not a guarantee against loss"; UNVERIFIED when unknown, missing or unconfirmable; STALE DATA; WARNING; HALTED. The frontend never declares protection itself or infers it from an order request. Until the backend serves stop verification (S4-11, S4-10), the state is always UNVERIFIED |
+| C5 | **Environment indicator** (Development / Binance Spot Testnet / Paper trading): the API serves no trading-environment field (`settings.env` is the deployment level local, test or production and is not exposed) | **Decided (owner, C5 approved).** New backend ticket [S2-16](S2-16-trading-environment-source.md) comes first: the backend is the authoritative, server-side-verified source of mode (development, Binance Spot Testnet, paper); unknown, inconsistent or unverified shows ENVIRONMENT UNVERIFIED and the risk service refuses entries. The frontend never infers the environment from a URL, browser setting or selected label. The indicator is built in S2-15d only after S2-16a merges. "Paper trading" data keeps A40's SIMULATED label |
+| C6 | **"Delayed" data label** (brief section 8) is not in A40's set (`live`, `testnet`, `simulated`, `unavailable`); TD-13 maps any unknown label to unavailable | **Resolved.** No "delayed" label in branding; staleness is shown as STALE DATA with its time. A new label would need an API change and a decision |
+| C7 | **Dashboard sections C, E, F and G** need data the API does not serve (equity, drawdown, daily P&L, exposure, strategy status, recent orders, alerts, audit events, notifications) | **Resolved.** Layout slots are branded and each missing value shows "UNAVAILABLE: not provided by the service yet". No placeholder figures. The reads come in later backend tickets (section 7) |
+| C8 | **Logo artwork.** The owner has not supplied files; the brief asks for original artwork | **Resolved (process).** S2-15a drafts original SVGs from section 5.1 as a proposal; the owner approves the artwork in that PR before any other sub-ticket uses it |
+| C9 | **Public repository.** Logo and font files committed here can be copied by anyone | **Owner.** Confirm that the logo and font files may be committed to this public repository (anyone can copy them; trademark, not secrecy, protects the brand). Inter and Space Grotesk are SIL Open Font License 1.1, which permits this |
+| C10 | **Fonts and the CSP.** `font-src 'self'` forbids Google Fonts' CDN, and `next/font/google` downloads at build time (CI network dependency) | **Owner (asset approval).** Fonts vendored as WOFF2 under `web/src/app/fonts/` and loaded with `next/font/local` (part of Next, no new npm dependency); recorded in `docs/tooling-inventory.md` and `web/NOTICE`. The owner approves the two font families as third-party assets (CLAUDE.md: new tools need owner approval) |
+| C11 | **Chart CSP (A51).** Lightweight Charts injects one fixed stylesheet whose hash is allowed; its attribution logo must stay (licence) | **Resolved.** The chart is themed only through Lightweight Charts' JavaScript options; the attribution stays; `chart-csp.test.ts` stays green; no new CSP source |
+| C12 | **Authenticator and passkey labels.** Changing the TOTP issuer and WebAuthn RP name is auth code (critical). Existing TOTP entries keep the old label until re-enrolled. The RP **ID** must not change | **Owner (optional).** Whether S2-15g renames the TOTP issuer and WebAuthn RP name (auth, critical; RP ID unchanged; existing TOTP entries keep the old label until re-enrolled). Default if not chosen: not done |
+| C13 | **Accessibility tooling.** An automated axe scan needs `@axe-core/playwright` (a new dependency) | **Owner (optional).** Whether to add `@axe-core/playwright` (new dependency) for automated accessibility scans. Default if not chosen: contrast unit test plus keyboard and ARIA e2e checks only |
+| C14 | **#170 is held.** Theming the Overview before it merges would invalidate the owner's screenshot review | **Resolved.** S2-15d and S2-15e start only after #170 merges |
 
 ## 5. Visual design specification
 ### 5.1 Logo construction (for the S2-15a drafts)
@@ -58,27 +60,35 @@ Give the invite-only platform a consistent, original and credible identity (Afri
 - **Variations:** (1) horizontal, (2) stacked, (3) monogram, (4) white for dark backgrounds, (5) dark for light backgrounds, (6) single colour, (7) favicon/app icon (monogram on a navy rounded square; the node may be dropped below 24 px if illegible).
 - **Formats:** SVG (hand-written, `viewBox` set, no embedded raster, no `<script>`, no external references) and PNG exports with transparent background (icons on navy).
 
-### 5.2 Colour tokens
+### 5.2 Colour tokens (C2 and C3 decided)
+Brand colours (owner, kept as given): navy #101D2B, secondary navy #1B2B3A, gold #D6A84B, positive teal #20A88A, negative red #D9534F, information blue #3985C6, muted grey #8A99A8. They are used for decorative fills, icons that sit beside a text label, decorative borders and accents. **All foreground text, meaningful chart labels and interactive-state indicators use the text or UI variants below**, which pass WCAG 2.2 AA.
+
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--brand-primary` | #101D2B | #101D2B | Navy: header, primary buttons (light), dark background |
+| `--brand-primary` | #101D2B | #101D2B | Navy: header, primary buttons (white text 17.0:1), dark background |
 | `--brand-secondary` | #1B2B3A | #1B2B3A | Panels in dark; secondary surfaces |
-| `--brand-accent` | #D6A84B | #D6A84B | Gold: logo node, selected-tab underline, focus ring on dark. Never body text on light, never a status |
+| `--brand-accent` | #D6A84B | #D6A84B | Gold: logo node, selected-tab underline, focus ring on dark (7.8:1 on navy). Never text on light (2.2:1), never a status |
 | `--bg` | #F4F6F8 | #101D2B | Page background |
 | `--surface` | #FFFFFF | #1B2B3A | Cards |
 | `--fg` | #101D2B (15.7:1 on bg) | #E8EDF2 (14.5:1) | Primary text |
-| `--fg-muted` | #5E6B78 (5.0:1) *proposed* | #9FB0C0 (7.7:1; 6.5:1 on surface) *proposed* | Secondary text (replaces #8A99A8 for text) |
-| `--line` | #D9DEE4 | #2A3A4A | Borders, grid |
-| `--positive` (fill) | #20A88A | #20A88A | Up candles, success icons |
-| `--positive-text` | #167A64 (4.8:1 on bg) *proposed* | #2BBF9D (7.3:1) *proposed* | Gains as text |
-| `--negative` (fill) | #D9534F | #D9534F | Down candles, error icons |
-| `--negative-text` | #B83A36 (5.2:1) *proposed* | #EC7A76 (6.2:1; 5.2:1 on surface) *proposed* | Losses and errors as text |
-| `--info` (fill) | #3985C6 | #3985C6 | Info icons, chart crosshair |
-| `--info-text` | #2A6DA8 (5.0:1) *proposed* | #66A8DE (6.7:1) *proposed* | Links, info text |
-| `--warning` | text #8A6418 (5.0:1) on #FFF4DB *proposed* | text #F0C36A on #2E2614 *proposed* | Warnings, STALE DATA |
-| `--focus` | #2A6DA8, 2 px outline, 2 px offset | #D6A84B, 2 px outline | Visible focus on every control |
+| `--fg-muted` | #5E6B78 (5.0:1 on bg) | #9FB0C0 (7.7:1; 6.5:1 on surface) | Secondary text, chart axis and price-scale labels (brand muted #8A99A8 stays for decorative dividers and icons) |
+| `--line` | #D9DEE4 | #2A3A4A | Decorative borders and chart grid (not required to meet 3:1) |
+| `--line-strong` | #6B7A89 (4.1:1 on bg) | #8A99A8 (5.8:1 on bg; 5.0:1 on surface) | Boundaries of inputs, selects, checkboxes and outline buttons (WCAG 1.4.11, 3:1) |
+| `--positive` (fill) | #20A88A | #20A88A | Up-candle bodies, decorative success marks |
+| `--positive-text` | #167A64 (4.8:1 on bg) | #2BBF9D (7.3:1) | Gains as text; up-candle borders and wicks on light (so the mark reaches 3:1) |
+| `--negative` (fill) | #D9534F | #D9534F | Down-candle bodies, decorative error marks |
+| `--negative-text` | #B83A36 (5.2:1) | #EC7A76 (6.2:1; 5.2:1 on surface) | Errors, losses, critical failures, dangerous conditions as text; danger buttons |
+| `--warning` (fill) | #E8912D | #E8912D | Amber: warning icons beside a label, approaching-limit bars |
+| `--warning-text` | #8F5400 (5.6:1 on bg; 5.6:1 on #FFF4E0) | #F2A541 (8.3:1; 7.0:1 on surface) | Warnings, caution, approaching limits, STALE DATA, UNVERIFIED |
+| `--warning-tint` | #FFF4E0 | #2E2210 | Warning badge and banner background |
+| `--danger-tint` | #FBE7E6 (navy text 14.3:1) | #3A1A1A | Halt banner background |
+| `--info` (fill) | #3985C6 | #3985C6 | Neutral info icons, chart crosshair |
+| `--info-text` | #2A6DA8 (5.0:1) | #66A8DE (6.7:1) | Links, neutral information text |
+| `--focus` | #2A6DA8, 2 px outline, 2 px offset (5.0:1) | #D6A84B, 2 px outline (7.8:1) | Visible focus on every control |
 
-Ratios use the WCAG 2.x relative-luminance formula against `--bg` unless stated. "Proposed" values are new and need the owner's approval (C2, C3); S2-15b's contrast test re-measures every pair, including the warning pair.
+**Meaning of colour (C3):** red = errors, losses, critical failures, dangerous conditions; amber = warnings, caution, approaching limits; teal = positive information only where justified (for example a gain), never "safe"; blue = neutral information; gold = brand accent only. Colour is never the only signal: every status has a text label and an icon.
+
+Ratios use the WCAG 2.x relative-luminance formula against `--bg` unless stated (computed 10 Dec 2026). The exact variant values are Claude Code's proposal within the owner's C2 decision; S2-15b's contrast test re-measures every pair in both themes and fails the build below the thresholds, and a value may be adjusted only to pass that test.
 
 ### 5.3 Typography
 - **Inter** (400, 500, 600) for the interface; **Space Grotesk** (500, 600) for page titles, the wordmark and brand-led headings only.
@@ -90,34 +100,50 @@ Ratios use the WCAG 2.x relative-luminance formula against `--bg` unless stated.
 - **Spacing:** 4 px base (4, 8, 12, 16, 24, 32, 48). **Radii:** 4 (inputs, badges), 8 (cards, buttons), 12 (modals). **Shadows:** one card shadow in light (`0 1px 2px rgb(16 29 43 / 8%)`); none in dark (borders instead).
 - **Breakpoints:** phone < 640 px, tablet 640 to 1023, laptop 1024 to 1439, desktop ≥ 1440 (primary target). No horizontal page overflow; tables become stacked rows below 640 px.
 - **Components** (CSS classes plus small React components, no library): Button (primary navy, secondary outline, danger), Input, Select, Card, MetricCard, Table, Tabs, Badge, StatusIndicator, Alert, Tooltip (keyboard-reachable), Modal (native `<dialog>`), ChartPanel, EmptyState, Skeleton (CSS only, respects `prefers-reduced-motion`), ErrorMessage. States: hover, focus-visible, active and disabled (never colour-only: also `aria-disabled` and cursor).
-- **Top bar:** logo, environment indicator (C5), system status from `/api/v1/ready`, notifications slot (shows unavailable until an API exists, C7), account menu (the existing switcher and sign-out).
+- **Top bar:** logo, environment indicator from `GET /api/v1/environment` (S2-16a; shows ENVIRONMENT UNVERIFIED for `unverified`, an error, a timeout or a missing answer), system status from `/api/v1/ready`, notifications slot (shows unavailable until an API exists, C7), account menu (the existing switcher and sign-out).
 
-### 5.5 Status and risk design (brief section 7)
-- **Status labels:** each a badge with an icon, a word and an accessible name, never colour alone: PROTECTED (C4), WARNING, HALTED, UNVERIFIED, STALE DATA, REQUIRES OWNER ACTION. The data-source labels LIVE, TESTNET, SIMULATED and UNAVAILABLE stay exactly as A40 and TD-13 define them, in their own neutral style, so they cannot be mistaken for risk states.
-- **Halted:** a full-width banner above all content on every page (not only the Overview), with a stop icon, a red-tint background and navy text, `role="alert"`, the text "Trading halted. New entries are disabled.", the backend `reason`, `level` and `set_at` (in UTC) when present, and "Protective exits: UNVERIFIED" until the backend reports confirmation. It never collapses on phones.
-- **Unknown halt state:** the banner shows "Halt state UNVERIFIED" in the warning style. The UI never says "not halted" unless the backend says so.
+### 5.5 Status and risk design (brief section 7; C4 decided)
+- **Risk and protection labels** (badges with an icon, a word and an accessible name; never colour alone):
+
+| Label | Shown only when | Style |
+|---|---|---|
+| STOPS CONFIRMED | The backend reports that the required exchange-side protective stops are verified; the backend's verification time is shown beside it, with the tooltip "Exchange-side stops confirmed at <time UTC>. Not a guarantee against loss." | Neutral (blue text), never teal or green, so it does not read as "safe" |
+| UNVERIFIED | Stop status is unknown, missing, unreadable or not provided by the backend (the default until S4-11/S4-10 serve verification) | Amber |
+| STALE DATA | The latest exchange information is older than the backend's freshness limit (time of the last update shown) | Amber |
+| WARNING | The backend reports a defined risk or operational warning | Amber |
+| HALTED | The backend reports an account or platform halt | Red |
+| REQUIRES OWNER ACTION | The backend reports a state that needs the owner (from the brief, section 7) | Red outline |
+| ENVIRONMENT UNVERIFIED | `GET /api/v1/environment` is `unverified`, fails or is missing (C5) | Amber |
+
+  There is no standalone PROTECTED label. The frontend never declares protection itself and never infers it from an order request, a button press or a local state; it only renders the backend's verified state and timestamp.
+- **Environment indicator** (C5): DEVELOPMENT, BINANCE SPOT TESTNET or PAPER TRADING exactly as the backend's verified `mode` says; otherwise ENVIRONMENT UNVERIFIED. Never derived from the URL, hostname, browser setting, build variable or a user-selected label. No "LIVE" environment value exists.
+- **Data-source labels** LIVE, TESTNET, SIMULATED and UNAVAILABLE stay exactly as A40 and TD-13 define them, in their own neutral style, so they cannot be mistaken for risk states.
+- **Halted:** a full-width banner above all content on every page (not only the Overview), with a stop icon, `--danger-tint` background and navy text, `role="alert"`, the text "Trading halted. New entries are disabled.", the backend `reason`, `level` and `set_at` (UTC) when present, and "Protective stops: UNVERIFIED" unless the backend reports STOPS CONFIRMED with its time. It never collapses on phones.
+- **Unknown halt state:** the banner shows "Halt state UNVERIFIED" in the amber style. The UI never says "not halted" unless the backend says so.
 - **No frontend control** clears or bypasses a halt; this epic adds no buttons for the step-up-protected halt endpoints.
 
 ### 5.6 Charts
-Keep Lightweight Charts 5.3.0. Set through options only: up candles `--positive`, down `--negative` (wicks the same), grid `--line`, crosshair `--info`, axis text `--fg-muted`, price-label background `--brand-secondary` (dark) or `--surface` (light), volume at 40% opacity of the candle colour. A source label and an "as of" time sit above each chart. The library's attribution stays visible.
+Keep Lightweight Charts 5.3.0. Set through options only: up candles `--positive` bodies with `--positive-text` borders and wicks on light, down candles `--negative` bodies with `--negative-text` borders and wicks on light (dark theme: fills only, both above 3:1 on navy), grid `--line`, crosshair `--info`, axis and price-scale text `--fg-muted` (AA), price-label background `--brand-secondary` (dark) or `--surface` (light), volume at 40% opacity of the candle colour. A source label and an "as of" time sit above each chart. The library's attribution stays visible.
 
 ## 6. Scope
 **In:** sub-tickets S2-15a to S2-15g below: branding of the existing screens (login, logout, shell, and the Overview after #170), shared tokens and components, brand guidelines, assets and screenshots.
 
-**Out:** any change to trading logic, strategies, order paths, risk calculations or limits (0.5% / 2% / 10%), halt semantics, or authentication and authorisation logic (S2-15g changes display labels only); API contracts (C5 and C7 are separate backend tickets); new data labels (C6); new chart or UI libraries; a marketing site; renaming the repository, packages, Python modules or Docker images; screens that do not exist yet (they adopt the system in their own tickets: S2-05b, S2-13b, S2-14b, S3-11, S4-xx, S6-04, S6-05).
+**Out:** the backend environment work (S2-16, its own ticket); any change to trading logic, strategies, order paths, risk calculations or limits (0.5% / 2% / 10%), halt semantics, or authentication and authorisation logic (S2-15g changes display labels only); API contracts (C5 is S2-16; C7 reads are later backend tickets); new data labels (C6); new chart or UI libraries; a marketing site; renaming the repository, packages, Python modules or Docker images; screens that do not exist yet (they adopt the system in their own tickets: S2-05b, S2-13b, S2-14b, S3-11, S4-xx, S6-04, S6-05).
 
 ## 7. Task breakdown (one PR each, in this order)
 | Sub-ticket | Content | Critical? | Depends on |
 |---|---|---|---|
 | **S2-15a** Brand assets and guidelines | Draft logo set (section 5.1) as SVG and PNG; favicon and icons; `docs/brand/BRAND_GUIDELINES.md` (logo use, clear space, misuse examples, colours, type, voice, claims to avoid). **The owner approves the artwork in this PR before S2-15c uses it** | No | Spec approved |
 | **S2-15b** Tokens and typography | Token file, vendored Inter and Space Grotesk WOFF2 with OFL, `next/font/local`, tabular numerals, contrast unit test, tooling-inventory and NOTICE entries | No (the fonts need the owner's approval as third-party assets) | Spec approved |
-| **S2-15c** Shell and auth screens | `web/src/lib/brand.ts`; header with logo; environment indicator showing UNVERIFIED (C5); login and logout pages; page titles; favicon via `app/icon.svg` and `app/apple-icon.png`; OpenAPI title | No | S2-15a approved, S2-15b |
-| **S2-15d** Status and halt components | `StatusBadge`, `SourceBadge`, global halt banner per section 5.5, unit tests for every state including unknown | No (display only; the reviewer checks that no logic changed) | S2-15b, #170 merged |
+| **S2-16a** *(backend, first)* Environment read | Authoritative, server-side-verified `GET /api/v1/environment` ([S2-16](S2-16-trading-environment-source.md)) | No | S2-08 |
+| **S2-16b** *(backend)* Environment refusal | Risk service refuses entries with `environment_unverified`; exits stay possible | **Yes** (risk engine) | S2-16a |
+| **S2-15c** Shell and auth screens | `web/src/lib/brand.ts`; header with logo and a reserved environment slot (no indicator yet); login and logout pages; page titles; favicon via `app/icon.svg` and `app/apple-icon.png`; OpenAPI title | No | S2-15a approved, S2-15b |
+| **S2-15d** Status, environment and halt components | `StatusBadge` (the seven labels of section 5.5), `SourceBadge`, `EnvironmentIndicator` reading `GET /api/v1/environment`, global halt banner, unit tests for every state including unknown, error and timeout | No (display only; the reviewer checks that no logic changed) | S2-15b, **S2-16a merged**, #170 merged |
 | **S2-15e** Overview and chart theming | Metric cards, price tiles, chart options, responsive layout, missing values as UNAVAILABLE (C7) | No | S2-15c, S2-15d, #170 merged |
 | **S2-15f** Accessibility and screenshots | Keyboard and focus e2e, ARIA status checks, the screenshots in section 10, axe only if approved (C13) | No | S2-15e, S2-11 (#181) merged |
 | S2-15g *(optional)* Authenticator labels | TOTP issuer and WebAuthn RP name become "AfrikaFX" via settings; RP ID unchanged | **Yes** (auth) | Owner decision C12 |
 
-Backend prerequisites raised by this spec (separate tickets, not branding): the trading-environment field (C5); equity, drawdown, daily P&L and exposure reads; notifications and alerts; audit-event reads; protective-exit confirmation (S4-11).
+Backend prerequisites raised by this spec (separate tickets, not branding): S2-16 (environment, above, specified); equity, drawdown, daily P&L and exposure reads; notifications and alerts; audit-event reads; protective-exit confirmation (S4-11).
 
 ## 8. Proposed file and asset structure (no duplicate asset folders)
 ```
@@ -143,9 +169,11 @@ CSP unchanged (no new source, no `unsafe-inline`, and no inline `style` attribut
 1. All seven logo variations and the icons exist, are original, and the owner approved them in S2-15a.
 2. `docs/brand/BRAND_GUIDELINES.md` documents the logo, colours (with measured ratios), typography and voice, including the claims the product must not make.
 3. No literal "Trading platform" remains in web output; the name comes from `brand.ts` (test).
-4. Every colour pair used for text passes WCAG 2.2 AA (4.5:1 normal text, 3:1 large text and UI parts) in both themes (unit test over the token table).
+4. Every foreground text pair, meaningful chart label and interactive-state indicator passes WCAG 2.2 AA in both themes: 4.5:1 normal text, 3:1 large text, 3:1 control boundaries and focus indicators (unit test over the token table, plus e2e checks of focus and hover states). The seven brand hex values are unchanged.
 5. Every price, quantity and percentage uses tabular numerals and the existing Decimal-string formatting (`lib/money.ts`).
-6. The environment indicator never shows a value the backend did not provide (test: no field means "ENVIRONMENT UNVERIFIED").
+6. The environment indicator shows only the backend's verified mode from S2-16a; `unverified`, an error, a timeout, a missing field or an unknown value shows ENVIRONMENT UNVERIFIED (tests). No code path reads the URL, hostname, browser settings or a user choice to decide the environment (test and review).
+6a. Warnings use amber and never the loss/error red; red is used only for errors, losses, critical failures and dangerous conditions; every status has a text label and an icon (tests).
+6b. No standalone PROTECTED label exists. STOPS CONFIRMED renders only from a backend-verified field and always with the backend's timestamp and "Not a guarantee against loss"; otherwise UNVERIFIED (tests, including that a submitted or pending order never produces STOPS CONFIRMED).
 7. Halted, unknown and not-halted states render as section 5.5 on every page and breakpoint, with `role="alert"` when halted or unknown (tests).
 8. Source labels are unchanged in wording and logic (the TD-13 tests pass untouched).
 9. The chart renders with the new palette; `chart-csp.test.ts` passes unchanged; the attribution is visible.
@@ -154,17 +182,19 @@ CSP unchanged (no new source, no `unsafe-inline`, and no inline `style` attribut
 12. No backend behaviour, API schema (except the OpenAPI title string) or risk file changes (reviewer's diff check).
 13. All CI checks green; screenshots attached.
 
-**Tests:** Vitest unit tests (brand constants, contrast table, badge and banner states, SVG safety); the existing Overview, money, proxy and CSP tests unchanged and green; Playwright after S2-11: login, Overview and halted state at 360, 768, 1280 and 1440 px in light and dark, keyboard tab order, no overflow. Commands: `pnpm --filter web lint`, `pnpm --filter web typecheck`, `pnpm --filter web test`, `pnpm --filter web build`, the e2e job and the standard security jobs (exact script names confirmed against `web/package.json` at refinement).
+**Tests:** Vitest unit tests (brand constants; contrast table for every token pair in both themes; each of the seven status labels with its icon, text and accessible name; environment indicator for each S2-16a answer plus error, timeout, missing and unknown values; STOPS CONFIRMED only with a verified field and timestamp; amber vs red mapping; SVG safety); the existing Overview, money, proxy and CSP tests unchanged and green; Playwright after S2-11: login, Overview and halted state at 360, 768, 1280 and 1440 px in light and dark, keyboard tab order, no overflow. Commands: `pnpm --filter web lint`, `pnpm --filter web typecheck`, `pnpm --filter web test`, `pnpm --filter web build`, the e2e job and the standard security jobs (exact script names confirmed against `web/package.json` at refinement).
 
-**Required screenshots** (S2-15f; throwaway local user, SIMULATED fixtures): login (light, dark, phone); Overview on desktop and phone (light, dark); halted state with reason and time; halt UNVERIFIED state; a stale price tile; UNAVAILABLE metric cards; the focus ring on a button.
+**Required screenshots** (S2-15f; throwaway local user, SIMULATED fixtures): login (light, dark, phone); Overview on desktop and phone (light, dark); halted state with reason and time; halt UNVERIFIED state; ENVIRONMENT UNVERIFIED and each verified environment; a WARNING and a STALE DATA badge; a stale price tile; UNAVAILABLE metric cards; the focus ring on a button.
 
 ## 11. Implementation sequence
-1. The owner reviews this spec and answers C1 to C14 (at least C2, C3, C4, C5, C10 and C12).
-2. Claude Web refines S2-15a and S2-15b; they can run in parallel on the frontend track (A59).
-3. The owner approves the artwork in S2-15a's PR, then gives "merge N".
-4. S2-15c. Then, once #170 has merged, S2-15d and S2-15e (stacked if needed; at most three unmerged per track under A59).
-5. S2-15f after S2-11 (#181) merges. S2-15g only if the owner chooses it.
-6. Every PR: a dedicated branch, tests, lint, types and security scans, a draft PR, Claude Web's review, corrections, and the owner's explicit merge authorisation (a bulk "merge N, N" is allowed for these non-critical PRs under A59; S2-15g individually).
+Nothing starts until the owner separately authorises implementation (owner, 10 Dec 2026: this approval covers design decisions and ticket finalisation only).
+1. Owner: approve implementation, and answer the remaining **Owner** items in section 4 (C1 before other users see the name; C9 and C10 before S2-15a/b; C12 and C13 optional).
+2. Claude Web refines S2-16a (backend track) and S2-15a and S2-15b (frontend track); they can run in parallel (A59).
+3. The owner approves the artwork in S2-15a's PR, then gives "merge N"; S2-15c follows.
+4. S2-16b (critical, individual "merge N") after S2-16a.
+5. Once S2-16a and #170 have merged: S2-15d, then S2-15e (stacked if needed; at most three unmerged per track under A59).
+6. S2-15f after S2-11 (#181) merges. S2-15g only if the owner chooses it.
+7. Every PR: a dedicated branch, tests, lint, types and security scans, a draft PR, Claude Web's review, corrections, and the owner's explicit merge authorisation (bulk "merge N, N" allowed for the non-critical PRs under A59; S2-16b and S2-15g individually).
 
 ## 12. Dependencies and risks
 | Risk | Mitigation |
@@ -173,11 +203,15 @@ CSP unchanged (no new source, no `unsafe-inline`, and no inline `style` attribut
 | The logo resembles an existing mark | Simple original construction; the owner's visual review and a reverse-image check before publication |
 | A brand colour weakens status reading | Status and source labels have fixed styles with words and icons; tests |
 | CSP regression from fonts or inline styles | `next/font/local`; the CSP test unchanged |
+| The indicator shows a mode the backend did not verify | Built only after S2-16a; one component reads one endpoint; tests for every failure path; no client-side inference |
+| STOPS CONFIRMED read as a guarantee | Neutral style, timestamp and "Not a guarantee against loss" always shown; UNVERIFIED by default |
+| Amber confused with the gold accent | Gold is never a status; amber always paired with a label and icon; separate tokens tested |
+| A misconfigured deployment shows ENVIRONMENT UNVERIFIED and refuses entries | Intended fail-closed behaviour (S2-16); the reasons tell the operator what to fix |
 | Screens built later ignore the system | Add "uses the S2-15 tokens and components" to the ticket standard for frontend tickets |
 | The visual review is invalidated by later changes | S2-15d and S2-15e wait for #170 |
 
 ## 13. Documentation and register updates
-`docs/brand/BRAND_GUIDELINES.md`, `README.md` (product name), `docs/progress-register.md`, `docs/tooling-inventory.md` (fonts), `web/NOTICE` (font licences), and a decision-register entry recording the owner's brand direction and the answers to section 4.
+`docs/brand/BRAND_GUIDELINES.md`, `README.md` (product name), `docs/progress-register.md`, `docs/tooling-inventory.md` (fonts), `web/NOTICE` (font licences), and a decision-register entry recording the owner's brand direction and the C2 to C5 decisions of 10 Dec 2026 (and later answers to section 4).
 
 ## 14. Definition of done
 The global definition in docs/quality/DEFINITION_OF_DONE.md, every acceptance criterion above with evidence, and the owner's sign-off on the S2-15a artwork and the S2-15f screenshots.
