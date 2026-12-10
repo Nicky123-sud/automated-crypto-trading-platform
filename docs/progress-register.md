@@ -74,6 +74,20 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (non-critical, research tooling).
 - **Next recommended task:** B2, S3-08.
 
+## 2026-12-10 Docs: backlog sync before batch 9 (#220) (Claude Code)
+- **Objective:** batch 9 step 0. Bring BACKLOG.md up to date with the merges since batch 8, file the S3-12 and TD-27 specs, publish the unpublished specs, and set the batch 9 Now table (A59: three tracks).
+- **Implementation completed:**
+  - DONE with commits: S4-03 (#200 `14058f8`), S4-05 (#203 `c9a1e39`), S3-05 (#207 `dd3e5dc`), S3-09a (#197 `ac77dd7`; S3-09b open, so #55 stays open), S2-10 (#170 `6a69693`), TD-22 (#202 `8b16a88`).
+  - TD-23 to TD-26 rows (specs merged with #212 `bc0f145`), READY in batch 9. TD-18 to TD-21 have issues #214 to #217.
+  - S3-11 BLOCKED by S2-11 (#181); S4-07b BLOCKED until #219 merges.
+  - New specs, with every standard field: `phase-03/S3-12-g1-evaluator.md` and `phase-02/TD-27-bandit-full-coverage.md`.
+  - Published: S2-05b #221, TD-27 #222, S3-12 #223.
+  - Issue #43: `status:ready` removed; it keeps `status:blocked` and stays open for the owner's local login check.
+- **Tests executed (VERIFIED):** the dry runs for Phases 2 and 3 listed exactly S2-05b, TD-27 and S3-12 (S2-16 is not on main: #206 is unmerged). After `--apply`, both dry runs printed "0 to create; nothing created". Governance check: 0 problem(s).
+- **Known limitations:** the Phase 2 dry run reports six older issues whose titles differ from their specs (TD-03 #127, TD-06 #139, TD-07 #140, TD-14 #183, TD-15 #184, TD-16 #188); none was changed. This PR closes no issue (#41, #43 and #127 wait for the owner's checks; #52 and #68 for evidence).
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
+- **Next recommended task:** A1, the #219 changes R1 to R4.
+
 ## 2026-12-10 AfrikaFX assessment and master specification (Claude Web, docs only)
 - **Objective:** the owner's AfrikaFX master directive (10 Dec 2026): an evidence-based assessment of the repository and deliverables 1 to 10.
 - **Implementation completed:** `docs/product/afrikafx/` (assessment, PRD, functional architecture, technical assessment, capability matrix, accounting and profit-allocation spec, risk and failure register, testing strategy, roadmap, Claude Code batch 12 prompt, investor description); ADR-014 (Provisional, one order-submission authority) with its P17 rows in the decision register and the ADR index; a docs index line.
