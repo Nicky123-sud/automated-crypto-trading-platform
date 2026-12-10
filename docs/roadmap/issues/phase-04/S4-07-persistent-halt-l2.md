@@ -51,7 +51,8 @@ Testnet orders are now authorised (A46, Binance Spot Testnet only). **Every PR w
 
 | Item | Value |
 |---|---|
-| Branch | `feat/65-halt-cancel`, after S4-07a and S4-10 (stack while unmerged) |
+| GitHub | #235 (created by hand on 11 Dec 2026, batch 10 step 0: the publish script makes one issue per file, and #65 closed with S4-07a) |
+| Branch | `feat/235-halt-cancel`, from main after S4-10 (#219) merges; never stacked on #219 (batch 10) |
 | Owner approvals | Before merging: **critical** (kill switch, order cancel path): the owner's "merge N" |
 | New dependencies | None (S4-10's client) |
 | Migration | None expected |
