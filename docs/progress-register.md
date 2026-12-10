@@ -59,6 +59,14 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 Docs: TD-18 to TD-21 published (#214 to #217) (Claude Code)
+- **Objective:** after TD-22 (#202) merged, publish the four filed specs and record their issue numbers (owner, batch 8b step 2).
+- **Implementation completed:** a Phase 4 dry run listed exactly 4 to create (S4-01 to S4-15 and TD-17 skipped as existing; no S4-08 duplicate). `--apply` created TD-18 #214, TD-19 #215, TD-20 #216, TD-21 #217. Each spec's GitHub row now names its issue.
+- **Tests executed (VERIFIED):** a second dry run printed "0 to create; nothing created". TD-21's title is the #198 wording ("any entry order"). Governance check: see the PR.
+- **Known limitations:** #66's title still differs from its spec ("[S4-08] L3 kill switch exit ladder (ADR-007, O4)" against "[S4-08] L3 kill switch: hold behind exchange stops and alert (ADR-007 amended, O4 = B)"); left unchanged until the owner says to rename it. On this machine the wrapper's default `python3` is the Store alias, so it ran with `PYTHON=python`.
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document; A47).
+- **Next recommended task:** S4-10 (#68), code and tests only.
+
 ## 2026-12-10 Docs: frontend follow-ups TD-23 to TD-26 from the #170 screenshot review (Claude Web)
 - **Objective:** record the owner's four frontend follow-ups (10 Dec 2026, 15:04 UTC) as separate tickets, outside PR #170.
 - **Implementation completed:** specs TD-23 (mobile key metrics, #208), TD-24 (desktop width, #209), TD-25 ("LIVE" chart label to "LIVE MARKET DATA", #210), TD-26 (unavailable-data and HALTED visibility guard, #211) in `docs/roadmap/issues/phase-02/`; issue bodies equal the spec files.
