@@ -59,6 +59,20 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-10 S3-08 (#54): range mean-reversion candidate (Claude Code)
+- **Objective:** a range mean-reversion strategy on `TradeSignalStrategy`, one entry and one exit at a time, active only in a detected range (FR-10; the grid replacement, ADR-006). Batch 9, Track B2.
+- **Implementation completed:** `engine/user_data/strategies/range_mean_reversion.py` (`RangeMeanReversion`, 5m):
+  - a Donchian channel over `range_period` candles, counted as a range when its width is at most `width_atr` × ATR;
+  - a breakout (a close beyond the previous window's channel) locks entries out for one window;
+  - entry in the lowest fifth of a valid range; exit at the midline;
+  - stop at the range low minus `atr_mult` × ATR on every signal;
+  - long only, no position adjustment, causal rolling and recursive indicators; three tuned parameters, defaults only.
+- **Tests executed (VERIFIED):** in the pinned Freqtrade image, `test_range_mean_reversion` ran 11 tests, OK: entries inside the range; none in the warm-up; **no entry after a breakout**; entries in the lowest fifth; stops positive, below the range and equal to `low - 1 × ATR`; no stop on quiet rows; a too-narrow width allows no entry; **look-ahead (4 prefixes, including just before and after the breakout)**; exactly 3 parameters with their defaults; long only; a parameter file sets the values. Local: the strategy import and guard tests (133 passed), `ruff` and `mypy` (268 files) are clean.
+- **Security findings:** none. The strategy imports nothing banned and overrides no forbidden callback (the guard ran at import in the image).
+- **Known limitations:** no G1/G2 verdict: real data is being backfilled (B3), and the owner's calibration file and the S3-12 sideways definition are pending. The walk-forward command (`backtest.walkforward_run`) is in #213, not yet on main. #54 stays open.
+- **Outstanding dependencies:** the owner's individual "merge N" (critical: strategy code that feeds orders).
+- **Next recommended task:** C1, TD-23 to TD-26.
+
 ## 2026-12-10 TD-18 (#214), TD-19 (#215), TD-20 (#216): risk-service hardening (Claude Code)
 - **Objective:** batch 9 step A2, one grouped PR. Refuse an oversized body before reading it; no refusal carries an approval id; a tested rotation for `RISK_SERVICE_KEY`.
 - **Implementation completed:**
