@@ -1215,3 +1215,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no order cancel on L2 (S4-07b); no UI (S6-05); heartbeat, reconciler and watchdog triggers come with S6-04, S4-12, S6-07; none on migration order (S3-10 is merged; 0013 revises 0012).
 - **Outstanding dependencies:** the owner's "merge N" (critical: kill switch and halt, auth step-up, grants migration, CI workflow change).
 - **Next recommended task:** TD-17 (#191), then S4-03 only after TD-17 is merged (A57).
+
+## 2026-12-09 Docs: TD-18 to TD-21 filed (review of PRs #193 and #194)
+- **Objective:** file the review's follow-ups as tickets, specs only (owner's instruction, 9 Dec 2026).
+- **Implementation completed:** TD-18 (F1, oversized body refused before reading), TD-19 (F2, `request_id_reuse` answers `approval_id` null), TD-20 (F3, `RISK_SERVICE_KEY` rotation with a bounded previous key, before S4-09), TD-21 (N2, S4-09 re-checks the halt immediately before sending an entry); BACKLOG rows added.
+- **Tests executed:** governance check (VERIFIED, see the PR). No code.
+- **Known limitations:** the GitHub issues are not published yet; publish them with `.github/scripts/publish_phase_issues.sh` after this PR merges, so the specs and issues stay in step. State is FILED: refinement and READY belong to Claude Web and the owner.
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** none from this PR.
