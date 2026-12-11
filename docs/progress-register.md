@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 TD-15 item 1 (#184): count key submissions after the step-up (Claude Code)
+- **Objective:** batch 10 Track C3. A session without the hardware key must not be able to use up the owner's five key submissions per hour.
+- **Implementation completed:** `PUT /api/v1/accounts/{id}/exchange-key` now runs `verify_step_up` first and counts the attempt after it succeeds and before the exchange call; a failed step-up is not counted (the step-up rules throttle it). Limit, audit-once rule and 429 unchanged.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy`: clean. `api/tests/keys` with a throwaway TimescaleDB and Redis: 33 passed. New: seven attempts without a step-up are refused (403) and not counted, after which the owner still has five submissions (the sixth is 429): **fails on the old order, passes on the new**; a key the exchange refuses still counts after the step-up (both orders).
+- **Security findings:** none; the change closes the limit-exhaustion path from TD-15.
+- **Known limitations:** items 2 to 4 of TD-15 stay open (#181 and the owner's first testnet key).
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth).
+- **Next recommended task:** none left in batch 10 without the owner; the final report follows.
+
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
 - **Implementation completed:**
