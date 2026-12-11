@@ -10,8 +10,12 @@ dependencies = [
     "pydantic>=2.14.4",
     "sqlalchemy[asyncio]>=2.1.9",
     "structlog>=26.1.0",
+    "tradecore",  # S4-04 Part A: sizing and money rules; the repository's own library, no dependencies
     "uvicorn>=0.55.0",
 ]
+
+[tool.uv.sources]
+tradecore = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
