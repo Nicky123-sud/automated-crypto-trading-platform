@@ -2,7 +2,8 @@
 
 A refused notation is answered 200 ``invalid_request``, recorded as a refusal with only the
 allow-listed fields, and never approved; an id in another notation names no row; a documented
-form still reaches the pipeline. Needs ``DATABASE_URL``; skips without it unless ``REQUIRE_DB=1``.
+form still reaches the last merged step.
+Needs ``DATABASE_URL``; skips without it unless ``REQUIRE_DB=1``.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from typing import Any
 
 import pytest
 import test_risk_service_db as base
+from riskengine.checks.steps import PERMISSION_GATE_NOT_IMPLEMENTED
 from sqlalchemy import Engine
 from test_risk_service_db import a_day, new_account, request, rows
 
@@ -91,4 +93,5 @@ def test_documented_forms_still_reach_the_pipeline(
     ):
         out = client.post(PATH, json=request(account_id) | overrides).json()
         assert_refusal(out)
-        assert out["reasons"] == ["not_implemented"]  # past every check, as before TD-30
+        # past every merged check, as before TD-30 (S4-04 Part A ends at the permission gate)
+        assert out["reasons"] == [PERMISSION_GATE_NOT_IMPLEMENTED]
