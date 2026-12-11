@@ -69,6 +69,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** critical engineering review (Claude Web), then the owner's "merge N".
 - **Next recommended task:** S4-09 (#67) after #237 merges; S2-12 Part A and S3-11 Part A in their tracks.
 
+## 2026-12-11 Docs: backlog sync before batch 10 (#231) (Claude Code)
+- **Objective:** batch 10 step 0 (prompt refreshed by Claude Web on 10 Dec 2026). Bring BACKLOG.md up to date with the batch 9 merges, close what is finished, record Claude Web's refinements, publish the new specs, and set the batch 10 Now table.
+- **Implementation completed:**
+  - DONE with commits: #224 (`92f49d5`), S3-12 (#226 `bb18a53`), TD-18 to TD-20 (#225 `8a66874`; #214 stays open for the owner's wording decision), S3-08 (#227 `61ca09e`), TD-27 (#229 `5a302cc`), S3-06 (#213 `41c58aa`, row corrected). #219 and #228 stay IN REVIEW.
+  - Refinements, each with every standard field (EXECUTION_PROTOCOL section 6): S4-04 Part A/B (with no owner-approved cap values every entry is refused with `exposure_caps_not_configured`), S4-12 Part A/B (room for batch 12's Part C), S5-09 Part A, S6-10 Part A. New specs: S4-16 (orders and fills view), TD-28 (deterministic lockout tests), TD-29 (daily-archive candles). None changes a risk limit, a gate or a scope decision.
+  - Published: TD-28 #232, TD-29 #233, S4-16 #234. S4-07b created by hand as #235 (the script makes one issue per file; #65 closed with S4-07a).
+  - Closes #220. Every other open issue that a merged PR references was checked: none else has every acceptance criterion met on main. #223's criteria are met, but it stays open as the place for the owner's sideways-period decision.
+- **Tests executed (VERIFIED):** dry runs for Phases 2 to 6 listed exactly TD-28, TD-29 and S4-16 (S2-16 is not on main: #206 is unmerged). After `--apply`, every dry run printed "0 to create; nothing created". Governance check: 0 problem(s).
+- **Known limitations:** S3-11 Part A (batch 10 B1) has no Part A section in its spec; the batch prompt defines it, and the backlog row records it.
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
+- **Next recommended task:** A1, S4-04 Part A (#225 has merged; Track A has one critical PR open, #219).
+
 ## 2026-12-11 PD-2 approved: ADR-014 single order-submission authority recorded as A60 (Claude Web)
 - **Objective:** record the owner's "approve PD-2" (11 Dec 2026, 09:45 UTC) so that ADR-014 and P17 stop being Provisional.
 - **Implementation completed:** decision register row A60; P17 marked Approved; the owner-decision-queue row resolved; ADR-014 status Approved and its decision no longer marked "proposed"; ADR index updated. Docs only, no code.
