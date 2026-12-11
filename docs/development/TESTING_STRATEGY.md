@@ -77,3 +77,5 @@ A value that cannot be read fails its criterion; it never passes by default. The
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.
 - Tests use synthetic or public data only; never real balances or keys.
 - Each security control gets a test that fails when the control is removed.
+
+**Time and shared state in auth tests (TD-28, #232).** A test that writes `login_attempts` rows uses the database's `now()`, the clock the throttle reads, and its own client addresses (`fresh_address()`). Fixed addresses shared between tests let one test's failures count against another under the per-address rule, and let tests share Redis request windows, because every client's fake clock starts at the same instant. Never widen a bound to make such a test pass.

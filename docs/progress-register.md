@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 TD-28 (#232): deterministic lockout tests (Claude Code)
+- **Objective:** batch 10 Track C1. Make `api/tests/auth/test_no_lockout.py` pass or fail for a reason; tests only.
+- **Implementation completed:** every test draws its own victim and attacker addresses (`fresh_address()` in 100.64.0.0/10; one `addr` fixture); the pair-delay test deletes its rows by email **or** address before each step. Bounds unchanged (the 60 s bound, the one-hour cap and every step). The throttle code is unchanged. Docs: TESTING_STRATEGY.
+- **Finding (VERIFIED from the code):** the batch's inferred cause does not hold: the throttle reads the database clock (`SELECT now()`), and the test rows are already written with the database's `now()`; the fake clock only drives the Redis request window. A wait of 240 s at five failures means a scope counted more failures than the test wrote, or a last failure ahead of the throttle's clock. **Root cause: NOT VERIFIED.** The flake reproduced in CI a second time on #239 (old test, 00:22 UTC, `assert 240 <= 60`); locally neither the old file (5 of 5, and the pair test alone 10 of 10) nor the new one fails.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy`: clean. With a throwaway TimescaleDB and Redis: the file passed **50 consecutive runs, 50 of 50** (about 00:00 to 00:38 UTC, the window in which CI failed twice).
+- **Security findings:** none.
+- **Known limitations:** because the cause is not confirmed, the PR says "Refs #232", not "Closes": the isolation removes the cross-test sources the code allows, but whether it removes the CI flake is INFERRED until CI runs near 00:00 UTC stay green.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, tests only); #236 first (built on it).
+- **Next recommended task:** C2, the local demo runbook.
+
 ## 2026-12-11 Docs: backlog sync before batch 10 (#231) (Claude Code)
 - **Objective:** batch 10 step 0 (prompt refreshed by Claude Web on 10 Dec 2026). Bring BACKLOG.md up to date with the batch 9 merges, close what is finished, record Claude Web's refinements, publish the new specs, and set the batch 10 Now table.
 - **Implementation completed:**
