@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 S4-14 Part A (#72): adversarial tests for the merged risk service (Claude Code)
+- **Objective:** batch 11 step B2. Show, from an attacker's point of view, that abuse of the merged risk service fails: forged or replayed signatures, oversized and malformed bodies, cross-account request-id reuse, sizing smuggled into the request, halt races, and floor and daily-loss boundaries at full precision. Tests only.
+- **Implementation completed:** `risk/tests/test_adversarial_auth.py` (31 tests, no database; the decision step is a spy whose call count must stay 0) and `risk/tests/test_adversarial_db.py` (42 tests against PostgreSQL as `risk_login`, reusing the S4-02..S4-05 fixtures). Spec Part A recorded in `S4-14-adversarial-suite.md`; TESTING_STRATEGY row updated. No production code, workflow or migration changed.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB 2.32.2-pg16 as in CI):** `pytest risk/tests --cov=risk/src --cov-branch --cov-fail-under=80`: **256 passed** (183 before + 73 new), coverage **99.31%** (unchanged). The database module ran 3 more times: 42 passed each time. `ruff check`, `ruff format --check` and `mypy` (276 files) are clean.
+- **Mutation evidence (VERIFIED, each control broken in turn, then restored):** signature check off: 11 failed; `compare_digest` replaced by `==`: 1; skew check off: 4; `Content-Length` bound off: 6; request-id reuse check off: 1; extra fields ignored: 8; floor `<` for `<=`: 2; daily loss `>` for `>=`: 1; halt check skipped: 3; refusal carries `approval_id`: 38; last step approves: 8. Every control is caught.
+- **Security findings:** one input-validation gap in the approval contract (class only, public repository). It fails closed today: such a request is refused and never approved, and a test pins that. The stricter check is a separate critical fix (risk-engine logic) for the owner's "merge N".
+- **Known limitations:** Part A only. Goals 1, 2, 3 (order side), 6, 7, 8 and 9 need S4-09 to S4-13 (Part B). The separate required CI job is Part B (a workflow change, critical). THREAT_MODEL links to these tests come with S2-12 Part A (C3).
+- **Outstanding dependencies:** the owner's "merge N" (A47). Non-critical: tests and docs only.
+- **Next recommended task:** the contract fix above (critical, its own PR); then C3 S2-12 Part A and B0 S3-11 Part A.
+
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
 - **Implementation completed:**
