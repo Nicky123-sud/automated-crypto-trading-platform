@@ -94,7 +94,7 @@ def decide(halt: Halt | None, **overrides: Any) -> pipeline.Decision:
 
 def test_the_pipeline_refuses_everything() -> None:
     decision = decide(NOT_HALTED)
-    assert (decision.decision, decision.reasons) == ("refuse", ("not_implemented",))
+    assert (decision.decision, decision.reasons) == ("refuse", ("permission_gate_not_implemented",))
     assert decision.quantity is None and decision.client_order_id is None
 
 
@@ -123,7 +123,7 @@ def test_a_halt_that_could_not_be_read_refuses() -> None:
 
 def test_the_halt_is_checked_before_anything_else() -> None:
     """A halted account is refused for the halt, not for the pipeline being unfinished."""
-    assert "not_implemented" not in decide(Halt(True, "L2", False, None)).reasons
+    assert "permission_gate_not_implemented" not in decide(Halt(True, "L2", False, None)).reasons
 
 
 def test_nothing_the_halt_state_holds_can_make_the_pipeline_approve() -> None:

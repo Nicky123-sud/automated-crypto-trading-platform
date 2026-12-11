@@ -26,6 +26,7 @@ import test_risk_service_db as base
 from risk_signing import TEST_KEY
 from riskengine.app import create_app
 from riskengine.auth import signed_headers
+from riskengine.checks.steps import PERMISSION_GATE_NOT_IMPLEMENTED
 from sqlalchemy import Engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from test_risk_service_db import (
@@ -50,6 +51,10 @@ client = base.client
 PATH = "/v1/approvals"
 
 
+# The refusal of the last merged step, which every request that passes halt, day and floor reaches.
+LAST_STEP = PERMISSION_GATE_NOT_IMPLEMENTED
+
+
 def signed(body: bytes) -> dict[str, str]:
     return {"content-type": "application/json"} | signed_headers(TEST_KEY, "POST", PATH, body)
 
@@ -64,7 +69,8 @@ def assert_refusal(out: dict[str, Any]) -> None:
 
 def ready_account(owner: Engine, risk_url: str) -> uuid.UUID:
     """An account that passes every merged check (halt, day, floor) and so reaches the last
-    step: today that is ``not_implemented``."""
+    step: since S4-04 Part A that is the permission gate (S4-06 not built), which refuses with
+    ``permission_gate_not_implemented``."""
     account_id = new_account(owner)
     a_day(owner, risk_url, account_id, "10000", "10000")
     return account_id
@@ -108,7 +114,7 @@ def test_a_burst_of_replays_records_one_decision(
     bodies = [a.json() for a in answers]
     for out in bodies:
         assert_refusal(out)
-    assert {tuple(out["reasons"]) for out in bodies} == {("not_implemented",)}
+    assert {tuple(out["reasons"]) for out in bodies} == {(LAST_STEP,)}
     assert len(rows(owner, account_id)) == 1
 
 
@@ -125,7 +131,7 @@ def test_a_burst_of_one_request_id_with_different_bodies_records_one(
         assert answer.status_code == 200
         assert_refusal(answer.json())
     reasons = sorted(tuple(a.json()["reasons"]) for a in answers)
-    assert reasons.count(("not_implemented",)) == 1
+    assert reasons.count((LAST_STEP,)) == 1
     assert reasons.count(("request_id_reuse",)) == len(variants) - 1
     assert len(rows(owner, account_id)) == 1
 
@@ -142,13 +148,13 @@ def test_a_request_id_used_by_another_account_does_not_return_its_decision(
     shared = str(uuid.uuid4())
     a_out = client.post(PATH, json=request(first, request_id=shared)).json()
     b_out = client.post(PATH, json=request(second, request_id=shared)).json()
-    assert a_out["reasons"] == ["not_implemented"]
+    assert a_out["reasons"] == [LAST_STEP]
     assert b_out["reasons"] == ["account_halt:L2"]  # B's decision, never A's or a reuse
     assert_refusal(b_out)
     (a_row,) = rows(owner, first)
     (b_row,) = rows(owner, second)
     assert a_row["id"] != b_row["id"]
-    assert list(a_row["reasons"]) == ["not_implemented"]
+    assert list(a_row["reasons"]) == [LAST_STEP]
 
 
 def test_a_halt_on_another_account_cannot_be_used_to_probe_or_clear_this_one(
@@ -159,7 +165,7 @@ def test_a_halt_on_another_account_cannot_be_used_to_probe_or_clear_this_one(
     first, second = ready_account(owner, risk_url), ready_account(owner, risk_url)
     halt_set(owner, second, "L3")
     out = client.post(PATH, json=request(first)).json()
-    assert out["reasons"] == ["not_implemented"]
+    assert out["reasons"] == [LAST_STEP]
     assert str(second) not in json.dumps(out)
 
 
@@ -301,7 +307,7 @@ def test_once_a_halt_is_seen_it_is_never_unseen(
     first = halted.index(True)
     assert all(halted[first:]), seen
     assert all(reasons == ["account_halt:L2"] for after, reasons in seen if after)
-    assert all(reasons in (["not_implemented"], ["account_halt:L2"]) for _, reasons in seen)
+    assert all(reasons in ([LAST_STEP], ["account_halt:L2"]) for _, reasons in seen)
 
 
 def test_a_platform_halt_refuses_a_burst_on_every_account(
@@ -330,7 +336,7 @@ def test_a_platform_halt_refuses_a_burst_on_every_account(
         ("9000", "capital_floor_breached"),  # exactly the floor (C0 x 0.90)
         ("9000.000000000000000000", "capital_floor_breached"),  # the same value, more digits
         ("8999.999999999999999999", "capital_floor_breached"),
-        ("9000.000000000000000001", "not_implemented"),  # just above: the next check decides
+        ("9000.000000000000000001", LAST_STEP),  # just above: the next check decides
     ],
 )
 def test_the_floor_holds_at_full_precision(
@@ -349,7 +355,7 @@ def test_the_floor_holds_at_full_precision(
 @pytest.mark.parametrize(
     ("equity", "expected"),
     [
-        ("9800.000000000000000001", "not_implemented"),  # a hair under 2%
+        ("9800.000000000000000001", LAST_STEP),  # a hair under 2%
         ("9800.000000000000000000", "daily_loss_limit"),  # exactly 2%, more digits
         ("9799.999999999999999999", "daily_loss_limit"),
     ],
@@ -402,7 +408,7 @@ def test_no_mutation_of_a_valid_request_is_ever_approved(
         out = answer.json()
         assert_refusal(out)
         answers.append(out["reasons"])
-    assert all(r == ["not_implemented"] for r in answers)
+    assert all(r == [LAST_STEP] for r in answers)
     recorded = rows(owner, account_id)
     assert len(recorded) == 60
     assert all(r["decision"] == "refuse" and r["quantity"] is None for r in recorded)
