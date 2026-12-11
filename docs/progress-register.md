@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 PD-2 approved: ADR-014 single order-submission authority recorded as A60 (Claude Web)
+- **Objective:** record the owner's "approve PD-2" (11 Dec 2026, 09:45 UTC) so that ADR-014 and P17 stop being Provisional.
+- **Implementation completed:** decision register row A60; P17 marked Approved; the owner-decision-queue row resolved; ADR-014 status Approved and its decision no longer marked "proposed"; ADR index updated. Docs only, no code.
+- **Files changed:** `docs/decision-register.md`, `docs/adr/ADR-014-single-order-submission-authority.md`, `docs/adr/README.md`, this file.
+- **Tests executed:** `python .github/scripts/governance_check.py` locally (0 problems, 613 files); CI on the PR.
+- **Security findings:** none.
+- **Known limitations:** the A0 boundary (import-boundary test fencing `place` and `amend`; `cancel` refuses protective stops) is not in this PR; it goes into PR #219 (S4-10). A59 is still in unmerged PR #205, so this row is A60.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document). PR #219 still needs A0, a fresh review and the owner's "merge 219".
+- **Next recommended task:** A0 in PR #219 (batch 11 prompt, step C0).
+
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
 - **Implementation completed:**
