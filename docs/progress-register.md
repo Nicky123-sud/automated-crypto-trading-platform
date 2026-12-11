@@ -1540,3 +1540,12 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no form (S3-09b, after S2-05b); platform-owner approval not built; the loader is not yet wired into the Freqtrade strategies (S4-09 and S3-06 read it).
 - **Outstanding dependencies:** the owner's "merge N" (critical: configuration that feeds orders, step-up, a migration with RLS and grants, a CI workflow change). Migration order with #193.
 - **Next recommended task:** S3-06 depends on S3-04 (#195); the research track is at its two-PR limit.
+
+## 2026-12-11 S7-04 Part A (#96): audit-chain anchors and the tamper drill
+- **Objective:** close the S2-06 gap (a superuser who edits a row and recomputes every later hash and the head) with head anchors kept outside the database.
+- **Implementation completed:** `tradeapi.audit.anchor` (`--out <file>`; verifies first, also against the file's earlier anchors, in one REPEATABLE READ snapshot; refuses a path inside a git work tree; appends only; never reads `details`). `tradeapi.audit.verify --anchors <file>`: new reasons `anchor_mismatch` and `anchor_beyond_head`; malformed, empty or unreadable anchor file exits 2 naming the line number only. Without `--anchors`, output and exit codes unchanged. Docs: DATABASE_ARCHITECTURE, SECURITY_CONTROLS.
+- **Tests executed (local, VERIFIED):** `api/tests/test_audit_anchor.py` and the unchanged `api/tests/test_audit_verify.py`: 47 passed, `tradeapi.audit` 98.68% (branch). `db/tests/test_audit_anchor_drill.py` (4 tests, the drill) on a throwaway `timescale/timescaledb:2.32.2-pg16`; full `db/tests`: 637 passed. ruff, ruff format, mypy (280 files), bandit clean.
+- **Security findings:** none. No migration, no change to how audit rows are written, no grant, role or dependency change.
+- **Known limitations:** the local anchor file is not write-once; nothing takes anchors on a schedule yet (Part B: nightly job, Object Lock bucket after the owner's A42 approval, S6-04 alert).
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: read-only tooling and tests).
+- **Next recommended task:** S7-04 Part B after S6-03.
