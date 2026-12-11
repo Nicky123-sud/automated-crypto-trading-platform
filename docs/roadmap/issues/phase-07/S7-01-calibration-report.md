@@ -28,7 +28,7 @@ G3 fails if paper results are outside tolerance. Calibration is also the honest 
 **Out:** the G3 decision.
 
 ## Files or components
-`backtest/src/backtest/calibrate.py`, `docs/reports/phase-07-calibration.md` (redacted).
+`backtest/src/backtest/paper_compare.py` (new, the comparison; batch 11c correction), `docs/reports/phase-07-calibration.md` (redacted). `backtest/src/backtest/calibrate.py` (S3-03 slippage fit) already exists and is not overwritten or renamed; Part B's re-fit calls it.
 
 ## Dependencies
 S6-09; O11.
@@ -53,3 +53,45 @@ Branch `research/<issue>-calibration`.
 
 ## Risks and rollback
 Outside tolerance means G3 fails. That moves the dates, not the standard.
+
+## Batch 11c refinement: Part A, comparison tool (Claude Web, 11 Dec 2026; filed in step 0, #247)
+This refinement changes no risk limit, gate, tolerance or scope decision. Part A produces no verdict: it compares two result sets against tolerances the caller supplies. The G3 decision stays out of scope.
+
+### Ticket control
+| Item | Value |
+|---|---|
+| State | Part A: READY in batch 11c (Track B1), once step 0 (#247) is opened. Part B (the real comparison over the S6-09 window, the re-fit, the report): after S6-09 has run for 4 weeks and O11 is decided |
+| GitHub | #93 ("Refs #93"; the issue stays open for Part B) |
+| Branch | `feat/93-calibration-compare-a` |
+| Requirements | NEW-2, G3, O11 |
+| Prerequisites | S3-03 (DONE, the slippage fit), S3-04 (DONE, the runner), `tradecore.metrics` (DONE) |
+
+**Business outcome.** When the paper run exists, the paper-versus-backtest comparison is already tested code, so the S7-01 report measures the run instead of the tool.
+
+**Part A scope.** A new module `backtest/src/backtest/paper_compare.py`: compares a paper result set with a backtest result set over the same window (net return, trade count, per-trade P&L distribution, fees, modelled versus observed slippage) and states, per metric, whether the supplied tolerance is met. The tolerances are **required inputs with no default** (O11 is undecided; the 30% / 2x proposal is not built in). Money metrics in `Decimal`; the metrics come from `tradecore.metrics`, never re-implemented. A metric that cannot be computed is reported as unavailable, never as met.
+
+**Out of scope (Part A).** The re-fit of the S3-03 parameters, re-running G1 and G2, `docs/reports/phase-07-calibration.md`, any real paper data (Part B); the G3 decision.
+
+**Files likely affected (hypotheses).** `backtest/src/backtest/paper_compare.py` (new), `backtest/tests/test_paper_compare.py` (new). **`backtest/src/backtest/calibrate.py` already exists (S3-03 slippage fit) and is not overwritten, renamed or changed.** The "Files or components" line above is corrected accordingly.
+
+**API and data contracts.** A pure function and a small CLI over documented inputs; no table, no migration, no API.
+
+**Security and financial impact.** None on behaviour: research tooling, reaching no order path. Results stay out of the repository (A32): output only to `backtest/.private/`.
+
+**Failure modes.** A missing tolerance: refused with a named error, never defaulted. Mismatched windows: refused. A float input: refused (NEW-6).
+
+**Tests.** Known-answer tests on synthetic results (S7-01's testing requirement); each refusal; tolerance at, just inside and just outside.
+
+**Test commands.** `uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch --cov-fail-under=95`; the no-float check over `backtest/src`.
+
+**Acceptance criteria (Part A).** Every metric states met, not met or unavailable against the supplied tolerance; no default tolerance exists; backtest coverage ≥ 95%; CI green.
+
+**Evidence.** CI run link; the known-answer test names.
+
+**Documentation.** The module docstring; the progress register.
+
+**Rollback.** Revert.
+
+**Owner approvals.** The owner's "merge N" (non-critical). The O11 tolerances remain the owner's decision.
+
+**Definition of done.** The general DoD; the issue stays open for Part B.
