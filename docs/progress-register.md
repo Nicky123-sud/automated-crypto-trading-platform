@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 TD-29 (#233): daily-archive candles (Claude Code)
+- **Objective:** batch 10 Track B3. The public candle downloader also reads Binance Vision daily archives after the last month, so the store reaches the last complete UTC day.
+- **Implementation completed:** `daily_archive_url`; `--daily` in `python -m engine.downloader` reads every day after `--end` up to yesterday (UTC), each checksum-verified like the monthly files (a mismatch stops the run before that file is inserted); an unpublished day is skipped and counted; the stored-row and gap counts cover the extended range. Same three pairs, public data, no key. Stacked on #236.
+- **Tests executed (VERIFIED):** `ruff`, `ruff format`, `mypy` (274 files): clean. `engine/tests/test_downloader_cli.py` and `test_binance_vision.py`: 30 passed; `binance_vision.py` 100%, `__main__.py` 98% (the `__main__` guard). No network in the tests.
+- **Local load (VERIFIED from the database):** daily archives 1 to 9 Dec 2026 (the last complete UTC day at run time), 5m: 2,592 rows inserted per pair, 0 gaps; a rerun inserted 0. Each of BTC/USDT, ETH/USDT and BNB/USDT now holds 519,536 5m candles, 2022-01-01 00:00 to 2026-12-09 23:55 UTC. No data committed.
+- **Security findings:** none (https-only fetch unchanged; checksum before parsing).
+- **Known limitations:** the 2023-03-24 gap (16 candles per pair, Binance halt, INFERRED) is unchanged; Binance publishes each daily file a few hours after the day ends, so a run just after midnight UTC skips the newest day and counts it missing.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); #236 first (stacked).
+- **Next recommended task:** C1, TD-28.
+
 ## 2026-12-11 S5-09 Part A (#82): causal research regime classifier (Claude Code)
 - **Objective:** batch 10 Track B2. A research-only regime label per day (trend, range, sideways, unknown) that cannot see the future and shares S3-12's sideways definition.
 - **Implementation completed:** `backtest.regime.classify` and `classify_at` (daily closes; window `SIDEWAYS_DAYS`; sideways by `g1.within_sideways_band`; trend when the net move exceeds `SIDEWAYS_BAND`; otherwise range; unknown for a short or broken window). `g1.within_sideways_band` extracted from `sideways_runs` so there is one definition. Stacked on #236 (step 0), as the batch says. Docs: TESTING_STRATEGY.
