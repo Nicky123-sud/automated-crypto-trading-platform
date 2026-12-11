@@ -1549,3 +1549,21 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no form (S3-09b, after S2-05b); platform-owner approval not built; the loader is not yet wired into the Freqtrade strategies (S4-09 and S3-06 read it).
 - **Outstanding dependencies:** the owner's "merge N" (critical: configuration that feeds orders, step-up, a migration with RLS and grants, a CI workflow change). Migration order with #193.
 - **Next recommended task:** S3-06 depends on S3-04 (#195); the research track is at its two-PR limit.
+
+## 2026-12-11 S7-01 Part A (#93): paper-versus-backtest comparison tool
+- **Objective:** a tested comparison of a paper result set with a backtest over the same window, against tolerances the caller supplies, before any paper run exists.
+- **Implementation completed:** `backtest/src/backtest/paper_compare.py` (new; `calibrate.py` untouched). Compares net return, trade count, total fees, expectancy and win rate (relative deviation) and slippage (observed over modelled ratio); each is met, not met or unavailable (a zero or missing backtest value is never met). `Tolerances` has no default (O11). The paper side comes from `tradecore.metrics` (`Summary.from_metrics`), the backtest side from an S3-04 report at 1x costs or a documented summary file. Decimal only; floats refused, also in JSON. CLI writes JSON and Markdown under `backtest/.private/` only, labelled simulated, no clock (same inputs, same bytes).
+- **Tests executed (local, VERIFIED):** `backtest/tests/test_paper_compare.py` 59 passed, module coverage 99.28% (branch); full `backtest/tests` 408 passed, `backtest/src` 98.77% (gate 95%); ruff, ruff format, mypy, no-float check, bandit clean.
+- **Security findings:** none. No dependency; no result committed (A32).
+- **Known limitations:** no real paper data (Part B); the re-fit, re-running G1/G2 and the calibration report are Part B; per-trade P&L distribution is compared through expectancy and win rate, not a full distribution test.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: research tooling); O11 tolerances (owner).
+- **Next recommended task:** S6-09 Part A (stacked on this PR).
+
+## 2026-12-11 S6-09 Part A (#91): weekly paper-report builder
+- **Objective:** the weekly report the paper run must produce, built and tested before the run exists.
+- **Implementation completed:** `backtest/src/backtest/paper_report.py` with a CLI; format `paper-trades/v1` documented in the module and `docs/research/PAPER_TRADE_EXPORT.md` (indexed in docs/README.md). Refusals name the line and reason (other label, float, missing or unknown field, non-UTC time, time outside the window, pair, side, range). Metrics from `tradecore.metrics` over a daily realised-equity curve; the S7-01 Part A comparison (stacked on #250) with all tolerances required; unhandled errors against zero. Every value SIMULATED; unavailable where it cannot be computed (an empty window shows no zeros). Output under `backtest/.private/` only; same inputs, same bytes.
+- **Tests executed (local, VERIFIED):** `backtest/tests/test_paper_report.py` 47 passed, module 99% (branch); full `backtest/tests` 455 passed, `backtest/src` 98.82%; ruff, ruff format, mypy (281 files), no-float check, bandit, governance check clean.
+- **Security findings:** none. No engine, Freqtrade, database or API change; no dependency; no result committed (A32).
+- **Known limitations:** no real paper run (Part B, after S6-02 to S6-08); the engine-side shared fill model and its parity test are Part B; the export holds closed long round trips only (spot, v1).
+- **Outstanding dependencies:** #250 first (stacked); the owner's "merge N" (non-critical).
+- **Next recommended task:** S6-09 Part B after S6-02 to S6-08.
