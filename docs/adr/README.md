@@ -19,7 +19,7 @@ All records are **Provisional**. They are my recommendations, and none becomes A
 | [ADR-013](ADR-013-bnb-usdt-third-pair.md) | BNB/USDT as a third trading pair | Direction **Approved (A30)**; details Provisional until merged | A30, A13, O23 | Now | Each pair passes G1/G2 on its own |
 | [ADR-010](ADR-010-testnet-stop-orders.md) | Exchange-side stop orders on Binance spot (M19) | Provisional, partly evidenced | P3 | Sprint 4 | Evidence item 2 via CO-4; item 3 needs O18 |
 | [ADR-011](ADR-011-source-of-truth.md) | Exchange as source of truth; reconciliation model (rules R1 to R7) | Provisional | A41 | Sprint 4 start (S4-02 onward cite it) | Reconciler S4-12 tests every rule |
-| [ADR-014](ADR-014-single-order-submission-authority.md) | One order-submission authority per account (Freqtrade places; the platform client reads, reconciles and cancels entries) | Provisional | P17 | Before PR #219 (S4-10) merges | Refines ADR-001; proposed in the AfrikaFX assessment |
+| [ADR-014](ADR-014-single-order-submission-authority.md) | One order-submission authority per account (Freqtrade places; the platform client reads, reconciles and cancels entries) | Approved (A60, 11 Dec 2026) | P17 | Resolved; A0 boundary goes into PR #219 | Refines ADR-001; proposed in the AfrikaFX assessment |
 
 Planned:
 - the ML stack ADR (S5-01);

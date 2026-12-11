@@ -15,7 +15,7 @@
 | Contract | API schemas, the risk approval contract | pytest, OpenAPI snapshot | `api/`, `risk/` | CI (Phase 2+) |
 | End-to-end | Owner flows in the browser | Playwright | `web/` | CI `e2e` (Phase 2+) |
 | Testnet integration | Partial fills, duplicates, restart mid-order, stops | pytest plus harness | Owner's machine (HTTP 451 to CI) | Per issue, evidence recorded |
-| Adversarial | Attacker goals fail | pytest | `tests/adversarial` | CI (Phase 4+) |
+| Adversarial | Attacker goals fail | pytest | Part A (S4-14): `risk/tests/test_adversarial_*.py`; Part B: `tests/adversarial` | CI (Phase 4+; Part A in the risk-service step) |
 | Chaos | Failure injection, recovery | scripts | `tests/chaos` | Phase 7 |
 | Drills | Kill switch, watchdog, restore | harness | reports in `docs/reports/` | Phases 4, 6, 7, then monthly |
 | Strategy validation | G1/G2 gates with realism costs | `backtest/` | private store plus a redacted summary | Phase 3+ |
@@ -77,3 +77,5 @@ A value that cannot be read fails its criterion; it never passes by default. The
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.
 - Tests use synthetic or public data only; never real balances or keys.
 - Each security control gets a test that fails when the control is removed.
+
+**Research regime classifier (S5-09 Part A, #82).** `backtest.regime.classify` labels each day `trend`, `range`, `sideways` or `unknown` from daily closes up to that day only. Its sideways test is `g1.within_sideways_band`, the same function the G1 evaluator uses, so the two can never disagree. Tests: a prefix test (the label at t is the same on the data up to t as on the full series, 300 generated series), exact boundaries at the 20% band and at the net-move threshold, and `unknown` for a short, gapped, repeated or out-of-order window. It feeds no strategy, gate or order.

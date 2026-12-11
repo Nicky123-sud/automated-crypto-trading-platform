@@ -69,6 +69,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (non-critical); #236 first (stacked).
 - **Next recommended task:** C1, TD-28.
 
+## 2026-12-11 S5-09 Part A (#82): causal research regime classifier (Claude Code)
+- **Objective:** batch 10 Track B2. A research-only regime label per day (trend, range, sideways, unknown) that cannot see the future and shares S3-12's sideways definition.
+- **Implementation completed:** `backtest.regime.classify` and `classify_at` (daily closes; window `SIDEWAYS_DAYS`; sideways by `g1.within_sideways_band`; trend when the net move exceeds `SIDEWAYS_BAND`; otherwise range; unknown for a short or broken window). `g1.within_sideways_band` extracted from `sideways_runs` so there is one definition. Stacked on #236 (step 0), as the batch says. Docs: TESTING_STRATEGY.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (275 files), no-float over `backtest/src`: clean. `backtest/tests`: **333 passed**, 2 skipped (database tests, CI); coverage **96.86%** (gate 95%); `regime.py` and `g1.py` 100%. New tests: shared constants and test; boundaries at exactly 20% and at the net-move threshold; unknown windows; the prefix (no look-ahead) property on 300 generated series.
+- **Security findings:** none.
+- **Known limitations:** the trend/range split (net move above the band) is a stated research definition, not an owner-approved one; the sideways constants remain OWNER DECISION REQUIRED (#223). Part B (storage, API, gate) waits for S4-06.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); #236 first (stacked).
+- **Next recommended task:** B3, TD-29.
+
 ## 2026-12-11 Docs: backlog sync before batch 10 (#231) (Claude Code)
 - **Objective:** batch 10 step 0 (prompt refreshed by Claude Web on 10 Dec 2026). Bring BACKLOG.md up to date with the batch 9 merges, close what is finished, record Claude Web's refinements, publish the new specs, and set the batch 10 Now table.
 - **Implementation completed:**
@@ -80,6 +89,26 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** S3-11 Part A (batch 10 B1) has no Part A section in its spec; the batch prompt defines it, and the backlog row records it.
 - **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
 - **Next recommended task:** A1, S4-04 Part A (#225 has merged; Track A has one critical PR open, #219).
+
+## 2026-12-11 PD-2 approved: ADR-014 single order-submission authority recorded as A60 (Claude Web)
+- **Objective:** record the owner's "approve PD-2" (11 Dec 2026, 09:45 UTC) so that ADR-014 and P17 stop being Provisional.
+- **Implementation completed:** decision register row A60; P17 marked Approved; the owner-decision-queue row resolved; ADR-014 status Approved and its decision no longer marked "proposed"; ADR index updated. Docs only, no code.
+- **Files changed:** `docs/decision-register.md`, `docs/adr/ADR-014-single-order-submission-authority.md`, `docs/adr/README.md`, this file.
+- **Tests executed:** `python .github/scripts/governance_check.py` locally (0 problems, 613 files); CI on the PR.
+- **Security findings:** none.
+- **Known limitations:** the A0 boundary (import-boundary test fencing `place` and `amend`; `cancel` refuses protective stops) is not in this PR; it goes into PR #219 (S4-10). A59 is still in unmerged PR #205, so this row is A60.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document). PR #219 still needs A0, a fresh review and the owner's "merge 219".
+- **Next recommended task:** A0 in PR #219 (batch 11 prompt, step C0).
+
+## 2026-12-11 S4-14 Part A (#72): adversarial tests for the merged risk service (Claude Code)
+- **Objective:** batch 11 step B2. Show, from an attacker's point of view, that abuse of the merged risk service fails: forged or replayed signatures, oversized and malformed bodies, cross-account request-id reuse, sizing smuggled into the request, halt races, and floor and daily-loss boundaries at full precision. Tests only.
+- **Implementation completed:** `risk/tests/test_adversarial_auth.py` (31 tests, no database; the decision step is a spy whose call count must stay 0) and `risk/tests/test_adversarial_db.py` (42 tests against PostgreSQL as `risk_login`, reusing the S4-02..S4-05 fixtures). Spec Part A recorded in `S4-14-adversarial-suite.md`; TESTING_STRATEGY row updated. No production code, workflow or migration changed.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB 2.32.2-pg16 as in CI):** `pytest risk/tests --cov=risk/src --cov-branch --cov-fail-under=80`: **256 passed** (183 before + 73 new), coverage **99.31%** (unchanged). The database module ran 3 more times: 42 passed each time. `ruff check`, `ruff format --check` and `mypy` (276 files) are clean.
+- **Mutation evidence (VERIFIED, each control broken in turn, then restored):** signature check off: 11 failed; `compare_digest` replaced by `==`: 1; skew check off: 4; `Content-Length` bound off: 6; request-id reuse check off: 1; extra fields ignored: 8; floor `<` for `<=`: 2; daily loss `>` for `>=`: 1; halt check skipped: 3; refusal carries `approval_id`: 38; last step approves: 8. Every control is caught.
+- **Security findings:** one input-validation gap in the approval contract (class only, public repository). It fails closed today: such a request is refused and never approved, and a test pins that. The stricter check is a separate critical fix (risk-engine logic) for the owner's "merge N".
+- **Known limitations:** Part A only. Goals 1, 2, 3 (order side), 6, 7, 8 and 9 need S4-09 to S4-13 (Part B). The separate required CI job is Part B (a workflow change, critical). THREAT_MODEL links to these tests come with S2-12 Part A (C3).
+- **Outstanding dependencies:** the owner's "merge N" (A47). Non-critical: tests and docs only.
+- **Next recommended task:** the contract fix above (critical, its own PR); then C3 S2-12 Part A and B0 S3-11 Part A.
 
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
