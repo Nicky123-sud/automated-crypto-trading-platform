@@ -1549,3 +1549,12 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no real paper data (Part B); the re-fit, re-running G1/G2 and the calibration report are Part B; per-trade P&L distribution is compared through expectancy and win rate, not a full distribution test.
 - **Outstanding dependencies:** the owner's "merge N" (non-critical: research tooling); O11 tolerances (owner).
 - **Next recommended task:** S6-09 Part A (stacked on this PR).
+
+## 2026-12-11 S6-09 Part A (#91): weekly paper-report builder
+- **Objective:** the weekly report the paper run must produce, built and tested before the run exists.
+- **Implementation completed:** `backtest/src/backtest/paper_report.py` with a CLI; format `paper-trades/v1` documented in the module and `docs/research/PAPER_TRADE_EXPORT.md` (indexed in docs/README.md). Refusals name the line and reason (other label, float, missing or unknown field, non-UTC time, time outside the window, pair, side, range). Metrics from `tradecore.metrics` over a daily realised-equity curve; the S7-01 Part A comparison (stacked on #250) with all tolerances required; unhandled errors against zero. Every value SIMULATED; unavailable where it cannot be computed (an empty window shows no zeros). Output under `backtest/.private/` only; same inputs, same bytes.
+- **Tests executed (local, VERIFIED):** `backtest/tests/test_paper_report.py` 47 passed, module 99% (branch); full `backtest/tests` 455 passed, `backtest/src` 98.82%; ruff, ruff format, mypy (281 files), no-float check, bandit, governance check clean.
+- **Security findings:** none. No engine, Freqtrade, database or API change; no dependency; no result committed (A32).
+- **Known limitations:** no real paper run (Part B, after S6-02 to S6-08); the engine-side shared fill model and its parity test are Part B; the export holds closed long round trips only (spot, v1).
+- **Outstanding dependencies:** #250 first (stacked); the owner's "merge N" (non-critical).
+- **Next recommended task:** S6-09 Part B after S6-02 to S6-08.

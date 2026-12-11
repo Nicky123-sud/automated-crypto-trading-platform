@@ -73,6 +73,7 @@ The owner chose to keep existing paths and add the missing documents (decision o
 - [Engineering blueprint](blueprint/README.md): the approved planning basis (A1), exported
 - [Phase 0 readiness report](phase-0-readiness-report.md) and [review package](review-package.md): historical
 - [Tooling inventory](tooling-inventory.md): every approved tool, with pinned versions
+- [Paper trade export](research/PAPER_TRADE_EXPORT.md): the `paper-trades/v1` format and the weekly paper report (S6-09 Part A)
 - [Governance ruleset](governance/main-ruleset.json): the `main` protection as applied (active and enforced; A12, A24)
 - [Draft merge policy](governance/MERGE_POLICY.md) and [merge log](governance/MERGE_LOG.md): A22, not adopted; the owner merges every PR (A23)
 
