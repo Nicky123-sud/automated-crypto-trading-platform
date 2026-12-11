@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 S5-09 Part A (#82): causal research regime classifier (Claude Code)
+- **Objective:** batch 10 Track B2. A research-only regime label per day (trend, range, sideways, unknown) that cannot see the future and shares S3-12's sideways definition.
+- **Implementation completed:** `backtest.regime.classify` and `classify_at` (daily closes; window `SIDEWAYS_DAYS`; sideways by `g1.within_sideways_band`; trend when the net move exceeds `SIDEWAYS_BAND`; otherwise range; unknown for a short or broken window). `g1.within_sideways_band` extracted from `sideways_runs` so there is one definition. Stacked on #236 (step 0), as the batch says. Docs: TESTING_STRATEGY.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (275 files), no-float over `backtest/src`: clean. `backtest/tests`: **333 passed**, 2 skipped (database tests, CI); coverage **96.86%** (gate 95%); `regime.py` and `g1.py` 100%. New tests: shared constants and test; boundaries at exactly 20% and at the net-move threshold; unknown windows; the prefix (no look-ahead) property on 300 generated series.
+- **Security findings:** none.
+- **Known limitations:** the trend/range split (net move above the band) is a stated research definition, not an owner-approved one; the sideways constants remain OWNER DECISION REQUIRED (#223). Part B (storage, API, gate) waits for S4-06.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); #236 first (stacked).
+- **Next recommended task:** B3, TD-29.
+
 ## 2026-12-11 Docs: backlog sync before batch 10 (#231) (Claude Code)
 - **Objective:** batch 10 step 0 (prompt refreshed by Claude Web on 10 Dec 2026). Bring BACKLOG.md up to date with the batch 9 merges, close what is finished, record Claude Web's refinements, publish the new specs, and set the batch 10 Now table.
 - **Implementation completed:**

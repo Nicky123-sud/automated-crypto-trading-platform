@@ -77,3 +77,5 @@ A value that cannot be read fails its criterion; it never passes by default. The
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.
 - Tests use synthetic or public data only; never real balances or keys.
 - Each security control gets a test that fails when the control is removed.
+
+**Research regime classifier (S5-09 Part A, #82).** `backtest.regime.classify` labels each day `trend`, `range`, `sideways` or `unknown` from daily closes up to that day only. Its sideways test is `g1.within_sideways_band`, the same function the G1 evaluator uses, so the two can never disagree. Tests: a prefix test (the label at t is the same on the data up to t as on the full series, 300 generated series), exact boundaries at the 20% band and at the net-move threshold, and `unknown` for a short, gapped, repeated or out-of-order window. It feeds no strategy, gate or order.
