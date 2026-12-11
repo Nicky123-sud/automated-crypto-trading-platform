@@ -334,13 +334,38 @@ def test_submissions_are_limited_to_five_per_account_per_hour(
     assert (
         len(audit_rows(services, "account.exchange_key.limited", account)) == 1
     )  # once per window
-    # Attempts without a step-up count too: an hour later the window is open again.
+    # An hour later the window is open again.
     owner_execute(
         services,
         "UPDATE exchange_key_submissions SET at = at - interval '61 minutes' WHERE account_id = :a",
         a=account,
     )
     assert put_key(alice, account, fake_key()).status_code == 200
+
+
+def test_td15_attempts_that_fail_the_step_up_are_not_counted(
+    make_keys: Any, services: Services
+) -> None:
+    """TD-15 item 1: a session without the hardware key cannot use up the owner's submissions."""
+    alice = owner_with_key_client(make_keys)
+    account = alice.user.accounts[0]
+    refused = [put_key(alice, account, fake_key(), step_up=False).status_code for _ in range(7)]
+    assert refused == [403] * 7  # step-up required; none counted
+    assert audit_rows(services, "account.exchange_key.limited", account) == []
+    # The owner, with the key, still has all five submissions.
+    assert [put_key(alice, account, fake_key()).status_code for _ in range(6)] == [200] * 5 + [429]
+
+
+def test_td15_a_key_the_exchange_refuses_still_counts_after_the_step_up(
+    make_keys: Any, services: Services
+) -> None:
+    """Counted after the step-up and before the exchange call: refused keys use the limit too."""
+    alice = owner_with_key_client(make_keys, checker_for(spot_account(canWithdraw=True)))
+    account = alice.user.accounts[0]
+    codes = [put_key(alice, account, fake_key()).status_code for _ in range(6)]
+    assert codes[:5] == [codes[0]] * 5 and codes[0] != 200  # refused by the check, counted
+    assert codes[5] == 429
+    assert stored(services, account) == []
 
 
 # Status, other accounts, deletion -----------------------------------------------------------------

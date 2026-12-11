@@ -2,9 +2,12 @@
 **testnet** key (S2-14a, #111; A46 testnet only, A48 sealing under the owner's data key).
 
 - ``PUT /api/v1/accounts/{account_id}/exchange-key`` (account owner, CSRF, hardware-key step-up
-  ``account.exchange_key.put``). Every attempt first counts against **5 per account per hour**
-  (database counter; the sixth attempt in an hour is audited once, later ones are refused
-  silently with the same 429). The step-up payload is ``{"account_id", "api_key_hint"}``: the
+  ``account.exchange_key.put``). TD-15 item 1 (#184): an attempt counts against **5 per account
+  per hour** only once its hardware-key step-up has succeeded, and before the exchange call
+  (database counter; the sixth counted attempt in an hour is audited once, later ones are
+  refused silently with the same 429). A failed step-up is not counted (the step-up rules
+  throttle it), so a session without the hardware key cannot use up the owner's submissions.
+  The step-up payload is ``{"account_id", "api_key_hint"}``: the
   account and the last 4 characters of the API key, which the owner sees and confirms. It never
   carries the secret (or any digest of the key), because step-up payload hashes are stored and
   audited. The key is checked on the Binance Spot Testnet only (``keys.check``); a refused key
@@ -192,8 +195,8 @@ async def put_key(account_id: UUID, body: PutKeyIn, request: Request) -> JSONRes
     hint = key_hint(body.api_key)
     if payload.account_id != account_id or not hmac.compare_digest(payload.api_key_hint, hint):
         raise INVALID_PAYLOAD
-    await _count_submission(request, account_id)  # every attempt counts, before the step-up
     await verify_step_up(request, "account.exchange_key.put", body.payload, body.step_up)
+    await _count_submission(request, account_id)  # TD-15: after the step-up, before the exchange
 
     key = ExchangeKey(body.api_key, body.secret)
     result: CheckResult = await checker_of(request)(key)
