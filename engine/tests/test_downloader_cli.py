@@ -11,7 +11,7 @@ import io
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +19,7 @@ import psycopg
 import pytest
 
 from engine.downloader import __main__ as cli
-from engine.downloader.binance_vision import ChecksumError, archive_url
+from engine.downloader.binance_vision import ChecksumError, archive_url, daily_archive_url
 from engine.downloader.store import Gap
 
 ROW = "1704067200000,42283.58,42554.57,42261.02,42475.23,1271.68108,1704070799999,5,6,7,8,0"
@@ -251,4 +251,82 @@ def test_a_rerun_reports_zero_new_rows(
         )
         == 0
     )
+    assert "Total rows inserted: 0" in capsys.readouterr().out
+
+
+# TD-29 (#233): daily archives after the last month --------------------------------------------
+
+
+def publish_day(state: dict[str, Any], pair: str, tf: str, day: date) -> str:
+    url = daily_archive_url(pair, tf, day)
+    data = archive(ROW)
+    state["archives"][url] = data
+    state["checksums"][url] = checksum_for(data, url)
+    return url
+
+
+def test_the_daily_url_follows_binance_visions_layout() -> None:
+    assert daily_archive_url("BTC/USDT", "5m", date(2026, 12, 1)) == (
+        "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/5m/BTCUSDT-5m-2026-12-01.zip"
+    )
+
+
+def test_days_run_to_the_last_complete_utc_day() -> None:
+    assert cli._days(date(2026, 12, 1), date(2026, 12, 4)) == [
+        date(2026, 12, 1),
+        date(2026, 12, 2),
+        date(2026, 12, 3),
+    ]
+    assert cli._days(date(2026, 12, 1), date(2026, 12, 1)) == []  # today is not complete
+    assert cli._days(date(2027, 1, 1), date(2026, 12, 20)) == []
+
+
+def test_today_is_the_utc_date() -> None:
+    assert cli._today() == datetime.now(tz=UTC).date()
+
+
+def test_daily_archives_follow_the_months_and_extend_the_counted_range(
+    env: dict[str, Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "_today", lambda: date(2026, 12, 4))
+    publish(env, "BTC/USDT", "5m", 2026, 11)
+    for day in (1, 2):
+        publish_day(env, "BTC/USDT", "5m", date(2026, 12, day))  # the 3rd is not published yet
+    argv = ["--pairs", "BTC/USDT", "--timeframes", "5m", "--start", "2026-11", "--end", "2026-11"]
+    assert cli.main([*argv, "--daily"]) == 0
+    out = capsys.readouterr().out
+    assert "and daily archives to 2026-12-03" in out
+    assert "| BTC/USDT | 5m | 3 | 1 | 3 | 3 | 0 | 0 |" in out  # 1 month + 2 days; 1 day absent
+    ((_, params),) = env["conn"].cursor_obj.executed
+    assert params[3:] == (datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 4, tzinfo=UTC))
+
+
+def test_without_daily_no_daily_archive_is_read(env: dict[str, Any]) -> None:
+    publish(env, "BTC/USDT", "5m", 2026, 11)
+    publish_day(env, "BTC/USDT", "5m", date(2026, 12, 1))
+    argv = ["--pairs", "BTC/USDT", "--timeframes", "5m", "--start", "2026-11", "--end", "2026-11"]
+    assert cli.main(argv) == 0
+    assert env["inserted"] == [("BTC/USDT", "5m", 1)]
+
+
+def test_a_daily_checksum_mismatch_refuses_the_file_before_any_insert(
+    env: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "_today", lambda: date(2026, 12, 2))
+    url = publish_day(env, "ETH/USDT", "1h", date(2026, 12, 1))
+    env["checksums"][url] = checksum_for(b"tampered", url)
+    argv = ["--pairs", "ETH/USDT", "--timeframes", "1h", "--start", "2026-11", "--end", "2026-11"]
+    with pytest.raises(ChecksumError):
+        cli.main([*argv, "--daily"])
+    assert env["inserted"] == []
+
+
+def test_a_daily_rerun_inserts_nothing_twice(
+    env: dict[str, Any], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "_today", lambda: date(2026, 12, 2))
+    publish_day(env, "BNB/USDT", "1d", date(2026, 12, 1))
+    monkeypatch.setattr(cli, "insert_candles", lambda *a: 0)  # already stored
+    argv = ["--pairs", "BNB/USDT", "--timeframes", "1d", "--start", "2026-11", "--end", "2026-11"]
+    assert cli.main([*argv, "--daily"]) == 0
     assert "Total rows inserted: 0" in capsys.readouterr().out

@@ -1,8 +1,9 @@
 # ADR-014 One order-submission authority per account
 
-**Status:** Provisional, 10 Dec 2026. Decision register P17. Proposed by Claude Web in the AfrikaFX assessment
-([00-assessment.md](../product/afrikafx/00-assessment.md), finding C-1). Needs the owner's approval before PR #219
-(S4-10) merges. It refines ADR-001; it reverses nothing.
+**Status:** **Approved**, 11 Dec 2026 (decision A60, the owner's "approve PD-2"; decision register P17 resolved). Proposed
+10 Dec 2026 by Claude Web in the AfrikaFX assessment ([00-assessment.md](../product/afrikafx/00-assessment.md),
+finding C-1). PR #219 (S4-10) adds the boundary below (the A0 change) before it merges. It refines ADR-001; it
+reverses nothing. Approval of this ADR authorises no merge, no testnet order run and no live trading.
 
 **Context.** ADR-001 makes Freqtrade the execution engine; Freqtrade places orders through its built-in CCXT layer.
 PR #219 (S4-10, unmerged) adds a second signed Binance testnet client in `engine/execution/` with `place`,
@@ -11,7 +12,7 @@ components able to place orders on one account would allow duplicate entries, an
 Freqtrade's `confirm_trade_entry` (and therefore the risk service), cancels the other side does not expect, and
 reconciliation that cannot attribute an order to its intent. The platform has no direct CCXT dependency today.
 
-**Decision (proposed).**
+**Decision.**
 1. **Freqtrade is the only component that places or amends orders** on a trading account: entries, exits and
    exchange-side stops (ADR-010, S4-11). Every entry passes `confirm_trade_entry` and the risk service (S4-09).
 2. The platform client in `engine/execution/` may **read** (orders, fills, balances, lookups by client id),
