@@ -61,7 +61,9 @@ __all__ = [
     "MetricComparison",
     "Summary",
     "Tolerances",
+    "backtest_side",
     "compare",
+    "load_json",
     "main",
     "to_json",
     "to_markdown",
@@ -367,7 +369,9 @@ def to_markdown(comparison: Comparison, *, backtest_name: str) -> str:
 # Command line ------------------------------------------------------------------------------------
 
 
-def _load(path: Path) -> Mapping[str, Any]:
+def load_json(path: Path) -> Mapping[str, Any]:
+    """A JSON object from ``path``; a float anywhere in it is refused (NEW-6)."""
+
     def no_floats(raw: str) -> Decimal:
         raise ComparisonError("a JSON number with a fraction or exponent is refused; use a string")
 
@@ -382,7 +386,8 @@ def _load(path: Path) -> Mapping[str, Any]:
     return data
 
 
-def _backtest_side(data: Mapping[str, Any], slippage: Decimal | None) -> Summary:
+def backtest_side(data: Mapping[str, Any], slippage: Decimal | None) -> Summary:
+    """An S3-04 report (with the model's slippage) or a summary file, as a :class:`Summary`."""
     if "report_version" in data:
         return Summary.from_report(data, slippage=slippage)
     summary = Summary.from_file_data(data)
@@ -413,9 +418,9 @@ def run(argv: Sequence[str] | None, out_dir: Path = PRIVATE_DIR) -> Path:
     tolerances = Tolerances(
         **{name: _tolerance(args, name) for name in (*RELATIVE, "slippage_ratio")}
     )
-    paper = Summary.from_file_data(_load(args.paper))
+    paper = Summary.from_file_data(load_json(args.paper))
     model = None if args.backtest_slippage is None else _decimal(args.backtest_slippage, "slippage")
-    backtest = _backtest_side(_load(args.backtest), model)
+    backtest = backtest_side(load_json(args.backtest), model)
     comparison = compare(paper, backtest, tolerances)
     backtest_name = args.backtest.stem
     out_dir.mkdir(parents=True, exist_ok=True)
