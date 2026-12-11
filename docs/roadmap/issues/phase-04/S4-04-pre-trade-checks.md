@@ -61,3 +61,54 @@ Branch `feat/<issue>-pre-trade-checks`; security-critical; **must not merge with
 
 ## Risks and rollback
 Caps that are too tight mean no trades, which is the safe failure. Rollback: revert.
+
+## Batch 10 refinement: Part A and Part B (Claude Web, 10 Dec 2026; filed in step 0)
+This refinement changes no risk limit, gate or scope decision. It keeps or tightens fail-closed behaviour: with no owner-approved cap values, every entry is refused.
+
+### Ticket control
+| Item | Value |
+|---|---|
+| State | Part A: READY in batch 10 (Track A1), once step 0 is opened, #225 has merged and Track A has fewer than 2 critical PRs open. Part B: BLOCKED (owner: the exposure-cap ADR and values) |
+| GitHub | #62 ("Refs #62" from Part A; #62 closes with Part B) |
+| Branch | Part A: `feat/62-pre-trade-checks-a` |
+| Requirements | FR-21 (0.5%, A3), FR-24, NEW-6 |
+| Prerequisites | S4-03 (DONE), S4-05 (DONE), TD-18 to TD-20 (#225, merged). Part B: the owner's exposure-cap ADR and values |
+
+**Business outcome.** The risk service runs the real pre-trade checks in their fixed order, so the only thing still missing before an entry can be approved is the owner's cap values, and until those exist nothing is approved.
+
+**Part A scope.**
+1. Checks 1, 3, 4, 6 and 7 of the pipeline above: halt; stop validation (present, below entry for a long, distance within the configured minimum and maximum); sizing at `risk_per_trade` (ceiling 0.005) through `tradecore.sizing`, fees included; exchange filters (tick, step, minimum notional); the deterministic client id (S4-10 scheme).
+2. The exposure-cap **check code** (check 5), taking caps as a typed, `Decimal`-only input. **With no owner-approved cap values configured, it refuses every entry with the exact reason `exposure_caps_not_configured`.**
+3. No keys in `config/risk.toml`, no ceilings in `tradecore.config`, no cap values anywhere in the repository.
+4. The permission-gate stub (check 2) stays behind a test flag the production config cannot enable (tested).
+5. The `not_implemented` refusal in `pipeline.py` is replaced only by these checks, so the service still refuses every entry.
+
+**Out of scope (Part A).** Cap values, the cap ADR, the permission gate (S4-06).
+
+**Part B scope (BLOCKED, owner).** The exposure-cap ADR and values, the `config/risk.toml` keys and `tradecore.config` ceilings; #62 closes with Part B.
+
+**Files likely affected (hypotheses).** `risk/src/riskengine/checks/*.py`, `risk/src/riskengine/pipeline.py`, `risk/tests/`, `docs/architecture/RISK_ENGINE_ARCHITECTURE.md`.
+
+**API and data contracts.** The decision response is unchanged in shape; refusal reasons are exact strings, documented in RISK_ENGINE_ARCHITECTURE. No migration expected (if one is needed: the next free number after checking main and every open PR; 0017 is #219's).
+
+**Security and financial impact.** Critical: risk-engine logic. Every step can only refuse. Sizing can never exceed 0.5% of equity including fees.
+
+**Failure modes.** Equity unknown, floor or daily-loss state refusing (S4-03, S4-05), caps not configured, stop missing or out of range, filters unknown: refuse with the exact reason. Exits are not checked by this pipeline and stay possible.
+
+**Implementation steps.** One check per module, each a pure function on `Decimal` inputs; the pipeline wiring; tests; docs.
+
+**Tests.** Every refusal path; property tests at 10,000 examples: approved risk ≤ 0.005 × equity including fees; no approval when equity is unknown, when the floor or daily-loss state refuses, or when caps are not configured. Boundaries: stop distance min and max ±1 tick; minimum notional ±1 step. The production config cannot enable the gate stub.
+
+**Test commands.** `uv run --locked pytest risk/tests --cov=risk/src --cov-branch` (with the database, as in CI); the no-float check over `risk/src`.
+
+**Acceptance criteria (Part A).** Every refusal path tested; property tests pass at 10,000 examples; the service still refuses every entry (`exposure_caps_not_configured`); approved limits unchanged; coverage ≥ 95% on checks and ≥ 80% on the risk service; CI green.
+
+**Evidence.** CI run link; the property-test example counts; the refusal-string table.
+
+**Documentation.** RISK_ENGINE_ARCHITECTURE (pipeline and refusal strings); the progress register.
+
+**Rollback.** Revert; the service returns to refusing every entry with `not_implemented`.
+
+**Owner approvals.** Part A: the owner's "merge N" (critical). Part B: the cap ADR and values before starting.
+
+**Definition of done.** The general DoD; for #62, Part B too.

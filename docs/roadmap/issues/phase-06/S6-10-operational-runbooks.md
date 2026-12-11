@@ -66,3 +66,45 @@ Branch `docs/<issue>-runbooks`.
 
 ## Risks and rollback
 None.
+
+## Batch 10 refinement: Part A, local demo runbook (Claude Web, 10 Dec 2026; filed in step 0)
+This refinement changes no risk limit, gate or scope decision.
+
+### Ticket control
+| Item | Value |
+|---|---|
+| State | Part A: READY in batch 10 (Track C2), once step 0 is opened. The other runbooks: SPEC (they need the deployed system) |
+| GitHub | #92 ("Refs #92"; #92 closes when every runbook exists with its drill) |
+| Branch | `docs/92-local-demo-runbook` |
+| Requirements | SDLC document section 9.3; A40 (every value labelled) |
+| Prerequisites | None beyond what is on main |
+
+**Business outcome.** The owner can start, show, halt and stop the platform on their own machine from one document, without saying or showing anything that is not true.
+
+**Part A scope.** `docs/operations/LOCAL_DEMO_RUNBOOK.md`: start-up; environment check; walkthrough; halt drill with the owner-only clear; shutdown; "what must never be shown or said" (no returns claimed; every value labelled live, testnet, simulated or unavailable per A40). Only what exists on main; anything unbuilt is "not available yet" with its ticket. Every command copied from existing scripts and verified on the owner's machine where it does not place, amend or cancel an order; each step labelled VERIFIED or NOT VERIFIED. The investor wording from the demo critical path (AfrikaFX assessment, section 6) is included unchanged.
+
+**Out of scope.** Any order-generating step; deployed-system runbooks (the rest of this ticket).
+
+**Files likely affected.** `docs/operations/LOCAL_DEMO_RUNBOOK.md` (new), `docs/operations/README.md` index, `docs/README.md`.
+
+**API and data contracts.** None.
+
+**Security and financial impact.** None on behaviour. No hosts, keys, account ids or IPs (public repository).
+
+**Failure modes.** A step that does not work as written: labelled NOT VERIFIED with the reason, never presented as working.
+
+**Tests.** Each command run once locally where allowed; the governance check.
+
+**Test commands.** The commands in the runbook itself; `python .github/scripts/governance_check.py`.
+
+**Acceptance criteria (Part A).** The runbook exists; each step is labelled VERIFIED or NOT VERIFIED; no secret, host, account id or IP; nothing claims returns; unbuilt features say "not available yet" with their ticket.
+
+**Evidence.** The verification notes per step, in the PR.
+
+**Documentation.** The operations index; the progress register.
+
+**Rollback.** Revert.
+
+**Owner approvals.** The owner's "merge N" (non-critical, docs; not a governance document).
+
+**Definition of done.** The general DoD.
