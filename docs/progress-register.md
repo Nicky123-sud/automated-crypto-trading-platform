@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 S6-10 Part A (#92): local demo runbook (Claude Code)
+- **Objective:** batch 10 Track C2. One document for the owner-led local demo: start-up, environment check, walkthrough, halt drill, shutdown, and what must never be shown or said.
+- **Implementation completed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md` (commands copied from LOCAL_STACK_RUNBOOK and RUNBOOK; each step labelled VERIFIED or NOT VERIFIED; a "not available yet" table with tickets; no host, key, account id or IP beyond 127.0.0.1); operations index updated.
+- **Verified on this machine (11 Dec 2026):** stack up with five services healthy (after `down` to clear a stale network); local database migrated 0011 to 0016; the API image had to be rebuilt before `/ready` answered 200 (a new runbook step); health `ok`; Freqtrade `pong`; risk healthy; halt rows readable (both halted); dashboard `/` to `/login` 307, `/login` 200; shutdown with `down`. Not run: sign-in (owner's credentials), role provisioning (roles existed), the halt clear (owner's action). No order was placed, amended or cancelled.
+- **Security findings:** none. Only `POSTGRES_PASSWORD` was read from the local `.env`, by a wrapper that never prints it; no other key touched.
+- **Known limitations:** **the investor wording from the demo plan's section 6 is not included**: that plan is not in the repository or on this machine; the runbook marks the gap and points to 10-investor-description.md meanwhile.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, docs); #236 first (built on it).
+- **Next recommended task:** C3, TD-15 item 1.
+
 ## 2026-12-11 Docs: backlog sync before batch 10 (#231) (Claude Code)
 - **Objective:** batch 10 step 0 (prompt refreshed by Claude Web on 10 Dec 2026). Bring BACKLOG.md up to date with the batch 9 merges, close what is finished, record Claude Web's refinements, publish the new specs, and set the batch 10 Now table.
 - **Implementation completed:**
