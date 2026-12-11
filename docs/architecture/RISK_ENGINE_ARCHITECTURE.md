@@ -90,6 +90,12 @@ Production builds `PreTrade()` with no inputs, so the service refuses every entr
 
 **Caller contract (TD-17; S4-09 implements it).** The caller signs every approval request with `RISK_SERVICE_KEY` (`riskengine.auth.signed_headers`) and sends the exact bytes it signed. Only HTTP 200 with `"decision": "approve"` and a valid `approval_id` counts as an approval. Everything else is a refusal: 401 (`unauthenticated`), 413 (`body_too_large`, TD-18: the body is refused before it is read past 16 KiB, ahead of the signature check), 503, any other status, a malformed body, `request_id_reuse`, or a timeout. **A refusal never carries an `approval_id`** (TD-19): only an `approve` answer does, so a caller can never act on an id from a refusal. During a key rotation the service also accepts the previous key (TD-20). A retry reuses the same `request_id` with the same body and gets the first decision; a new decision needs a new `request_id`.
 
+**Accepted notations (TD-30, #245).** The request is accepted only in its documented forms. Everything else is answered `invalid_request` with the field's `invalid:<name>` reason, before any check runs:
+- **Money** (`entry_price`, `stop_price`): a plain ASCII decimal (`0` or a non-zero digit first, at most 20 integer and 18 fractional digits) greater than zero, such as `0.5` or `3100.050`. No sign, exponent, whitespace, non-ASCII digit or superfluous leading zero.
+- **`signal_ts`**: an ISO-8601 string `YYYY-MM-DDTHH:MM:SS[.ffffff]` ending in `Z` or `±HH:MM`. A JSON number or a numeric string is refused.
+- **`request_id`, `account_id`**: canonical lower-case hyphenated UUID strings, never the nil UUID. An id in another notation names no row, so such a refusal is not recorded.
+- **Duplicate keys**: a body with a repeated key at any depth is `malformed_body`.
+
 ## 6. Independence
 - Separate process and database role (`risk_app`). It holds no trade key.
 - Strategies cannot override the callback (enforced at class creation) and cannot import network or exchange modules (test).
