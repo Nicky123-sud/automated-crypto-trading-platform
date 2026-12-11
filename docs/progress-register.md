@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-11 TD-30 (#245): the approval contract accepts only its documented notations (Claude Code)
+- **Objective:** close the input-validation gap that S4-14 Part A (#244) found in the approval contract. The owner started it on 11 Dec 2026 as the first Track A task. Critical: risk-engine logic.
+- **Implementation completed:** `riskengine.contracts`: money strings are plain ASCII decimals with no superfluous leading zero (`[0-9]`, never `\d`); `signal_ts` must be an ISO-8601 string with an explicit offset, so a Unix time as a number or a string is refused; `request_id` and `account_id` must be canonical lower-case hyphenated UUIDs, not nil (`canonical_uuid`, which the service also uses to name a row). `riskengine.app`: a duplicate JSON key at any depth is `malformed_body`. The pipeline, the limits, the halt, the floor and the daily-loss logic are unchanged. Docs: the contract docstring, RISK_ENGINE_ARCHITECTURE section 5, the TD-30 ticket file and the BACKLOG row.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB as in CI):** `pytest risk/tests --cov=risk/src --cov-branch --cov-fail-under=80`: **276 passed**, coverage **99.34%** (`contracts.py` 100%). New: `test_contract_notations.py` (86, no database: positive, negative, boundary, a Hypothesis property, and service cases where a spy proves that no refused notation reaches the decision) and `test_contract_notations_db.py` (7: recorded 200 `invalid_request`, no row for a non-canonical id, nothing recorded for a duplicate key, documented forms still reach the pipeline). Against `main`'s code the new tests give **36 failed, 57 passed**. With the fix they all pass. #244's 73 adversarial tests also pass on top of this change. `ruff`, `ruff format` and `mypy` (276 files) are clean.
+- **Mutation evidence (VERIFIED):** `\d` for `[0-9]`: 3 failed; leading zeros allowed: 5; timestamp check off: 11; UUID check off: 7; nil UUID allowed: 1; duplicate keys allowed: 3.
+- **Security findings:** the gap is closed. It always failed closed: before this change such a request could not be recorded, and no approval was ever possible.
+- **Known limitations:** a signal time far in the past or future is still in contract: freshness is a pipeline rule (S4-04), not a notation. A recursion guard was considered and left out, because within the 16 KiB bound (TD-18) no JSON document is deep enough to exhaust the parser (tested at the limit).
+- **Outstanding dependencies:** critical engineering review (Claude Web), then the owner's "merge N".
+- **Next recommended task:** S4-09 (#67) after #237 merges; S2-12 Part A and S3-11 Part A in their tracks.
+
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
 - **Implementation completed:**
