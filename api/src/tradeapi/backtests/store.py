@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import RowMapping, text
@@ -18,13 +18,27 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 __all__ = ["RunRow", "count_runs", "get_run", "list_runs"]
 
-_COLUMNS = (
-    "r.id, r.strategy, r.run_kind, r.period_start, r.period_end, r.pairs, r.config_hash,"
-    " r.inputs_hash, r.artifact_sha256, a.kind AS artifact_kind,"
+# Fully literal statements (no string building; semgrep avoid-sqlalchemy-text): bound values only.
+_LIST: Final = text(
+    "SELECT r.id, r.strategy, r.run_kind, r.period_start, r.period_end, r.pairs,"
+    " r.config_hash, r.inputs_hash, r.artifact_sha256, a.kind AS artifact_kind,"
     " a.size_bytes AS artifact_size_bytes, a.code_commit, r.created_at, r.verdict, r.metrics"
+    " FROM research_runs r JOIN research_artifacts a ON a.sha256 = r.artifact_sha256"
+    " WHERE (CAST(:strategy AS text) IS NULL OR r.strategy = CAST(:strategy AS text))"
+    " ORDER BY r.created_at DESC, r.id DESC LIMIT :limit OFFSET :offset"
 )
-_FROM = " FROM research_runs r JOIN research_artifacts a ON a.sha256 = r.artifact_sha256"
-_STRATEGY = " WHERE (CAST(:strategy AS text) IS NULL OR r.strategy = CAST(:strategy AS text))"
+_COUNT: Final = text(
+    "SELECT count(*)"
+    " FROM research_runs r JOIN research_artifacts a ON a.sha256 = r.artifact_sha256"
+    " WHERE (CAST(:strategy AS text) IS NULL OR r.strategy = CAST(:strategy AS text))"
+)
+_ONE: Final = text(
+    "SELECT r.id, r.strategy, r.run_kind, r.period_start, r.period_end, r.pairs,"
+    " r.config_hash, r.inputs_hash, r.artifact_sha256, a.kind AS artifact_kind,"
+    " a.size_bytes AS artifact_size_bytes, a.code_commit, r.created_at, r.verdict, r.metrics"
+    " FROM research_runs r JOIN research_artifacts a ON a.sha256 = r.artifact_sha256"
+    " WHERE r.id = :id"
+)
 
 
 @dataclass(frozen=True)
@@ -54,28 +68,16 @@ async def list_runs(
     conn: AsyncConnection, *, limit: int, offset: int, strategy: str | None
 ) -> list[RunRow]:
     """Newest first; ``id`` breaks ties so paging is stable."""
-    result = await conn.execute(
-        text(
-            f"SELECT {_COLUMNS}{_FROM}{_STRATEGY}"
-            " ORDER BY r.created_at DESC, r.id DESC LIMIT :limit OFFSET :offset"
-        ),
-        {"limit": limit, "offset": offset, "strategy": strategy},
-    )
+    result = await conn.execute(_LIST, {"limit": limit, "offset": offset, "strategy": strategy})
     return [_row(m) for m in result.mappings()]
 
 
 async def count_runs(conn: AsyncConnection, *, strategy: str | None) -> int:
-    result = await conn.execute(
-        text(f"SELECT count(*){_FROM}{_STRATEGY}"),
-        {"strategy": strategy},
-    )
+    result = await conn.execute(_COUNT, {"strategy": strategy})
     return int(result.scalar_one())
 
 
 async def get_run(conn: AsyncConnection, run_id: UUID) -> RunRow | None:
-    result = await conn.execute(
-        text(f"SELECT {_COLUMNS}{_FROM} WHERE r.id = :id"),
-        {"id": run_id},
-    )
+    result = await conn.execute(_ONE, {"id": run_id})
     mapping = result.mappings().one_or_none()
     return None if mapping is None else _row(mapping)
