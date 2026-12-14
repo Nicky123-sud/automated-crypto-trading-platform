@@ -96,6 +96,17 @@ Every response object carries `source` (exactly `live`, `testnet`, `simulated` o
 | `GET /api/v1/halt` | `account_viewer` | the session's account row and the platform row, each `live` |
 | `GET /api/v1/portfolio` | `account_viewer` | `simulated` from the local dry-run bot only for the account in `FREQTRADE_DRYRUN_ACCOUNT_ID`; every other account, or a bot that cannot answer, `unavailable` |
 | `GET /api/v1/metrics?scope=simulated` | `account_viewer` | `tradecore.metrics` over the bound bot's whole closed-trade history, read page by page (500 per call) until the bot's `total_trades`; equity sampled at each close. Freqtrade dates carry no time zone and are read as UTC. No closed trades, an incomplete history or more than 100,000 trades: `unavailable` |
+| `GET /api/v1/backtests?limit&offset&strategy`, `GET /api/v1/backtests/{run_id}` | `platform_admin` (platform admin and owner, admin context) | S3-11 Part A: research-run metadata from `research_runs` joined to `research_artifacts` (`api_app` SELECT, 0012), each value `simulated` or `unavailable`; newest first, `limit` 1 to 100, `offset` 0 to 10,000. Never `object_key`, `backend`, a bucket, host, path or parameter value. Report bodies and charts are always `unavailable`; a run without G1 flags is `not_evaluated` (limits below) |
+
+**Backtest read API limits (S3-11 Part A).**
+
+1. **Report bodies** (full reports, trade lists, logs) are not served: `report_body` is always `unavailable` with its reason, never a fabricated value.
+2. **Charts** (equity curves, drawdown) are not available, for the same reason: `charts` is `unavailable`.
+3. **Historical G1 verdicts:** `research_runs` is append-only, so a run recorded before the runner evaluated G1 (no `g1_*` criterion flags in its metrics) is shown as `not_evaluated`, whatever its verdict column holds (before this change the column held the runner's 2x-cost verdict, not G1's). Only a new run records a G1 verdict; nothing back-fills or rewrites old rows.
+4. **Metrics** are only those the runner wrote to the `metrics` JSONB (the 2x-cost `net_pnl`, `max_drawdown`, `sharpe`, `profit_factor`, `trade_count`, as Decimal strings).
+5. **Serving report bodies later** needs a separate read-only worker and the owner's approval of the S3 bucket's creation and spend (A42).
+
+The API image installs neither `backtest` nor `boto3` (`api/tests/backtests/test_backtests.py` checks the locked closure of `tradeapi`).
 
 **Current session (TD-10).** `GET /api/v1/auth/session` (`session`; a pending login is refused) returns `context`, `active_account_id`, `accounts` (the caller's own memberships in active accounts, through the user-scoped row-level security), `expires_at` and `as_of`, with `Cache-Control: no-store`. It never returns a token or its hash, an email or its hash, password or TOTP material, or an IP hash (a test pins the field set). An active account the caller is no longer a member of is reported as `null`. It is mounted without the auth router's per-IP login limiter, like the other signed-in reads. A database failure while authorising any signed-in route is 503 `service_unavailable` (fail closed), not 500.
 
