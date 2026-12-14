@@ -25,6 +25,9 @@ Hard limits (S3-11 Part A):
    evaluated G1 (it then has no ``g1_*`` criterion flags in its metrics) is shown as
    ``not_evaluated``, whatever its stored verdict column holds. Only a new run records a G1
    verdict; nothing back-fills or rewrites old rows.
+   B1 (#223): an evaluated verdict carries ``provisional: true`` and a fixed
+   ``provisional_reason`` unless its run recorded the sideways rule as ``"approved"``
+   (``g1rule_sideways``); that marker is a rule status, never shown as a metric.
 4. Metrics are only those the runner wrote to the ``metrics`` JSONB.
 5. Serving report bodies later needs a separate read-only worker and the owner's approval of the
    S3 bucket's creation and spend (A42).
@@ -58,6 +61,9 @@ DEFAULT_LIMIT: Final = 20
 MAX_OFFSET: Final = 10_000
 STRATEGY: Final = r"^[a-z][a-z0-9_]{0,63}$"
 G1_PREFIX: Final = "g1_"  # the runner's per-criterion flags: "1" met, "0" not met (no values)
+RULE_PREFIX: Final = "g1rule_"  # B1: the status of a G1 rule, not a metric
+SIDEWAYS_RULE: Final = "g1rule_sideways"
+PROVISIONAL_REASON: Final = "The sideways-period rule awaits the owner's decision (#223)"
 SIMULATED: Final = "simulated"
 UNAVAILABLE: Final = "unavailable"
 BODY_REASON: Final = (
@@ -116,6 +122,9 @@ class VerdictOut(_Out):
     status: Literal["pass", "fail", "inconclusive", "not_evaluated"]
     label: Label
     criteria: dict[str, bool] | None
+    # B1: true for an evaluated run unless its sideways rule was recorded as "approved" (#223).
+    provisional: bool = False
+    provisional_reason: str | None = None
 
 
 class RunOut(_Out):
@@ -155,10 +164,13 @@ def _verdict(stored: str | None, metrics: Mapping[str, Any]) -> VerdictOut:
     flags = {k.removeprefix(G1_PREFIX): v for k, v in metrics.items() if k.startswith(G1_PREFIX)}
     if not flags or stored not in ("pass", "fail", "inconclusive"):
         return VerdictOut(status="not_evaluated", label=UNAVAILABLE, criteria=None)
+    provisional = metrics.get(SIDEWAYS_RULE) != "approved"  # "proposed", absent or anything else
     return VerdictOut(
         status=stored,  # type: ignore[arg-type]  # narrowed by the membership test above
         label=SIMULATED,
         criteria={name: flag == "1" for name, flag in sorted(flags.items())},
+        provisional=provisional,
+        provisional_reason=PROVISIONAL_REASON if provisional else None,
     )
 
 
@@ -166,7 +178,7 @@ def _metrics(metrics: Mapping[str, Any]) -> dict[str, LabelledText]:
     return {
         name: _text(value if isinstance(value, str) else None)
         for name, value in sorted(metrics.items())
-        if not name.startswith(G1_PREFIX)
+        if not name.startswith((G1_PREFIX, RULE_PREFIX))
     }
 
 

@@ -1546,6 +1546,13 @@ export interface components {
              */
             label: "simulated" | "unavailable";
             /**
+             * Provisional
+             * @default false
+             */
+            provisional: boolean;
+            /** Provisional Reason */
+            provisional_reason?: string | null;
+            /**
              * Status
              * @enum {string}
              */

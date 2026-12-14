@@ -67,6 +67,8 @@ DEFAULT_FEES: Final = REPO_ROOT / "backtest" / "fees" / "binance_spot_v1.toml"
 REFUSED, FREQTRADE_FAILED, STORE_FAILED = 2, 3, 4
 RUN_METRICS: Final = ("net_pnl", "max_drawdown", "sharpe", "profit_factor", "trade_count")
 G1_FLAG: Final = "g1_"  # one metric per G1 criterion: "1" met, "0" not met (S3-11 Part A)
+# S3-11 B1: whether the G1 sideways rule was still a proposal (#223) when this run was evaluated.
+G1_RULE_MARKER: Final = "g1rule_sideways"
 
 CandleLoader = Callable[[Sequence[str], str, datetime, datetime], dict[str, list[Candle]]]
 Backtester = Callable[[Path, str, datetime, datetime], str]
@@ -223,6 +225,7 @@ def _run_metrics(report: Mapping[str, Any], evaluated: Mapping[str, Any]) -> dic
     metrics = {name: str(stressed[name]) for name in RUN_METRICS if stressed.get(name) is not None}
     for criterion, met in evaluated["criteria"].items():
         metrics[f"{G1_FLAG}{criterion}"] = "1" if met else "0"
+    metrics[G1_RULE_MARKER] = gate.SIDEWAYS_RULE_STATUS
     return metrics
 
 
