@@ -156,6 +156,11 @@ function RunDetail({ run }: { run: RunDetailView }) {
         <h3>
           G1 verdict: <VerdictBadge verdict={run.verdict} />
         </h3>
+        {run.verdict.provisionalReason ? (
+          <p className="muted" role="note">
+            Provisional: {run.verdict.provisionalReason}
+          </p>
+        ) : null}
         {run.verdict.status === "not_evaluated" ? (
           <p className="muted">
             This run was recorded before the runner evaluated G1. Only a new run records a G1 verdict.
