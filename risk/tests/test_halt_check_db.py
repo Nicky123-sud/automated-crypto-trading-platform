@@ -14,6 +14,7 @@ from riskengine import app as risk_app
 from riskengine.app import create_app
 from sqlalchemy import Engine
 from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 from test_risk_service_db import (  # noqa: F401 - fixtures and helpers of the service DB tests
     BACKEND,
     account,
@@ -27,7 +28,9 @@ from test_risk_service_db import (  # noqa: F401 - fixtures and helpers of the s
 
 @pytest.fixture
 def checker(risk_url: str, platform_clear: None) -> Iterator[TestClient]:  # noqa: F811
-    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    # NullPool: every connection closes when released, so these tests hold no idle connections
+    # (a pooled engine per test, never disposed, exhausted the server's slots locally).
+    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY)
     with signing_client(app, backend_options=BACKEND) as client:
         yield client
 

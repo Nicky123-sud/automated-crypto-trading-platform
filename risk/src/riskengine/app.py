@@ -315,7 +315,7 @@ def _halt_check_account(body: bytes) -> UUID | None:
     """The one field of a halt-check body: exactly ``{"account_id": <canonical uuid>}``."""
     try:
         raw = json.loads(body, object_pairs_hook=_unique_keys)
-    except ValueError:
+    except (ValueError, RecursionError):  # TD-34 (#262): nesting too deep is invalid, not 503
         return None
     if not isinstance(raw, dict) or set(raw) != {"account_id"}:
         return None

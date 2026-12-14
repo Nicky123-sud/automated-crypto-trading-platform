@@ -140,3 +140,22 @@ def test_an_oversized_body_is_413_before_the_signature(halt_reads: list[object])
     raw = b" " * (MAX_BODY_BYTES + 1)
     assert post(raw, headers={})[0] == 413
     assert halt_reads[1:] == []
+
+
+def test_a_recursion_error_in_the_parser_is_400_invalid_request(
+    halt_reads: list[object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TD-34 (#262): a body nested deeply enough to exhaust the JSON decoder (possible within the
+    limit on Windows CPython) is refused as invalid, never 503 and never a halt read. Forced here
+    on every platform."""
+    raw = b"[" * 64 + b"]" * 64
+    real = json.loads
+
+    def exhausted(data: Any, *args: Any, **kwargs: Any) -> Any:
+        if data == raw:
+            raise RecursionError("maximum recursion depth exceeded")
+        return real(data, *args, **kwargs)
+
+    monkeypatch.setattr(json, "loads", exhausted)
+    assert post(raw) == (400, {"halted": True, "reasons": ["invalid_request"]})
+    assert halt_reads[1:] == []
