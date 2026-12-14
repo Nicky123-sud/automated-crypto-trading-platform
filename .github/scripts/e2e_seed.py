@@ -9,9 +9,9 @@ Run from the repository root against the stack, with the stack's own secrets::
     docker compose -f infra/compose/compose.yaml exec -T api \\
         python - --prices-only < .github/scripts/e2e_seed.py
 
-- Two users, each the owner of one account of their own ("Account A", "Account B"), sealed exactly
-  as the API seals them (TD-07): random emails under ``example.invalid``, random passwords, random
-  TOTP secrets. They are written **only** to ``E2E_USERS_FILE`` (mode 0600, the runner's temp
+- Two users, each the owner of one account of their own ("E2E Ledger Alpha", "E2E Ledger Bravo"),
+  sealed exactly as the API seals them (TD-07): random emails under ``example.invalid``, random
+  passwords, random TOTP secrets. They are written **only** to ``E2E_USERS_FILE`` (mode 0600, the runner's temp
   directory) for the Playwright suite; nothing about them is printed.
 - One recorded price per pair is published on the relay's Redis keys and channels with
   ``source: "simulated"`` (A40): the e2e stack never reads a live feed.
@@ -52,6 +52,12 @@ def _env(name: str) -> str:
     return value
 
 
+def account_name(label: str) -> str:
+    """A name no screen text can contain: Playwright's getByText matches case-insensitive
+    substrings, and "Account B" matched the overview's "no simulated account bound"."""
+    return {"A": "E2E Ledger Alpha", "B": "E2E Ledger Bravo"}[label]
+
+
 def seed_user(engine: object, label: str, keys: dict[str, bytes]) -> dict[str, str]:
     email = f"e2e-{label.lower()}-{secrets.token_hex(6)}@example.invalid"
     password = secrets.token_urlsafe(18)
@@ -59,7 +65,7 @@ def seed_user(engine: object, label: str, keys: dict[str, bytes]) -> dict[str, s
     user_id, account_id = uuid.uuid4(), uuid.uuid4()
     dek, wrapped = pii.new_user_keys(keys["pii"], user_id)
     sealed_email = pii.seal_email(dek, user_id, email)
-    name = pii.seal_account_name(dek, account_id, user_id, f"Account {label}")
+    name = pii.seal_account_name(dek, account_id, user_id, account_name(label))
     totp = seal_totp_secret(keys["totp"], user_id, secret)
     with engine.begin() as conn:  # type: ignore[attr-defined]
         conn.execute(
@@ -111,7 +117,7 @@ def seed_user(engine: object, label: str, keys: dict[str, bytes]) -> dict[str, s
         "totp_secret": secret,
         "user_id": str(user_id),
         "account_id": str(account_id),
-        "account_name": f"Account {label}",
+        "account_name": account_name(label),
     }
 
 
