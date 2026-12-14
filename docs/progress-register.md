@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 S3-12 Part C (#223), batch 13 step 2: sideways-rule sensitivity study (Claude Code)
+- **Objective:** evidence for the owner's #223 decision. No rule changed: `SIDEWAYS_DAYS` 60, `SIDEWAYS_BAND` 0.20 and the "proposed" status stay; every G1 verdict stays provisional.
+- **Implementation completed:** keyword `days` and `band` (defaults = the proposed rule) on `g1.within_sideways_band`, `sideways_runs`, `g1()`, the new public `g1.data_coverage`, and `regime.classify_at` and `classify`. New `backtest.sideways_sensitivity` and CLI: the 5 x 5 grid; runs and label shares per pair; criterion 1 per period in reference mode and per pair; the comparative part for candidate runs; JSON and CSV only outside the repository. Doc `docs/research/SIDEWAYS_SENSITIVITY.md` (how to run, no results).
+- **Finding (#223 brief case 6):** `sideways_runs` slid by list position, so a run could span a missing or repeated day. Fixed: a window must be consecutive calendar days (`g1.consecutive_days`). Failing-first: the two new tests fail on `main`'s code and pass now. The existing boundary test's two-run fixture repeated the same 60 dates (it relied on the bug); it now uses 120 consecutive days, with the same expectation.
+- **Tests executed (VERIFIED, local):** `backtest/tests`: 481 passed, 2 skipped before the last additions; the study's file: 40 passed; `sideways_sensitivity.py` 100%, `g1.py` 100%, `regime.py` 100%, package 97%. Mutation: with the repository-path refusal removed, 4 tests fail. `ruff`, `ruff format`, `mypy` (322 files): clean. The owner brief's nine known-answer cases are not in the repository; nine cases covering the same situations are named in the test file for Claude Web to map.
+- **Security findings:** none. Reason texts name the rule and counts only (A32).
+- **Known limitations:** the local run used public Binance Vision daily candles and illustrative periods (the research catalog and private store need the database, which was unavailable locally), so the comparative part was skipped. Results are outside the repository; the matrix is in the batch report.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); the owner's #223 decision.
+- **Next recommended task:** batch 11e B2 after the owner's rule.
+
 ## 2026-12-14 S4-09 (#67): batch 11e fixes F1, F2, G1, S1 and compose wiring, branch work (Claude Code)
 - **Objective:** the required fixes from Claude Web's review of the S4-09 branch (batch 11e fixes, 14 Dec ~17:50 UTC). A1.3 option A was approved by the owner on 14 Dec 2026 13:11 UTC with seven requirements; options B and C are rejected. Still no PR until #246 merges (Track A cap).
 - **Implementation completed:**
