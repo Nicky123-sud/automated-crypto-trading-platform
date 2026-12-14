@@ -11,8 +11,8 @@ Run from the repository root against the stack, with the stack's own secrets::
 
 - Two users, each the owner of one account of their own ("E2E Ledger Alpha", "E2E Ledger Bravo"),
   sealed exactly as the API seals them (TD-07): random emails under ``example.invalid``, random
-  passwords, random TOTP secrets. They are written **only** to ``E2E_USERS_FILE`` (mode 0600, the runner's temp
-  directory) for the Playwright suite; nothing about them is printed.
+  passwords, random TOTP secrets. They are written **only** to ``E2E_USERS_FILE`` (mode 0600,
+  the runner's temp directory) for the Playwright suite; nothing about them is printed.
 - One recorded price per pair is published on the relay's Redis keys and channels with
   ``source: "simulated"`` (A40): the e2e stack never reads a live feed.
 
