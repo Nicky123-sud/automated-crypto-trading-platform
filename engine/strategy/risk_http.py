@@ -15,10 +15,14 @@ imports neither Freqtrade nor pandas, so it is tested on the host too.
   ``halt_unknown``.
 
 Every failure is a refusal with a fixed reason, never an exception: a timeout (1 s), a refused
-connection, any status but 200, a body that does not parse or is incomplete, ``refuse``, a missing
-or stale approval, an amount above the approved quantity, a halt or an unreadable halt. Exits
-never come here. Requests are signed exactly as ``riskengine.auth`` verifies (TD-17); the key is
-never logged or put in an error. Request bodies use only the contract's notations (TD-30):
+connection, an answer whose ``X-Risk-Response-Signature`` is missing or wrong (F1: unsigned, another
+key, a changed body, or an answer taken from another request; ``risk_answer_unverified`` for an
+approval, ``halt_unknown`` for the halt check), any status but 200, a body that does not parse or
+is incomplete, ``refuse``, a missing or stale approval, an amount above the approved quantity, a
+halt or an unreadable halt. Exits never come here. The transport ignores proxy settings from the
+environment and follows no redirect (F2): a request goes to the configured URL or nowhere.
+Requests are signed exactly as ``riskengine.auth`` verifies (TD-17); the key is never logged or
+put in an error. Request bodies use only the contract's notations (TD-30):
 prices as ``format(d, "f")`` of a Decimal quantized to 8 places (entry up, stop down),
 ``signal_ts`` as an aware UTC ISO-8601 time, ids as canonical ``str(uuid)``.
 """
@@ -37,18 +41,20 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
-from typing import Final
+from typing import Any, Final
 from urllib.parse import urlsplit
 
 from engine.strategy.risk_client import EntryRequest, RiskDecision, refusal
 
 __all__ = [
     "APPROVAL_TTL_SECONDS",
+    "RESPONSE_SIGNATURE_HEADER",
     "SIGNATURE_HEADER",
     "TIMESTAMP_HEADER",
     "Approval",
     "HttpRiskClient",
     "approval_body",
+    "response_signature",
     "sign",
     "signed_headers",
     "strategy_name",
@@ -58,6 +64,7 @@ APPROVALS_PATH: Final = "/v1/approvals"
 HALT_CHECK_PATH: Final = "/v1/halt-check"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
 SIGNATURE_HEADER: Final = "X-Risk-Signature"
+RESPONSE_SIGNATURE_HEADER: Final = "x-risk-response-signature"  # lower case: transport keys
 TIMEOUT_SECONDS: Final = 1.0
 # Provisional (A1.0): an approval is used within this many seconds or not at all. It may only be
 # lowered; the constructor refuses a larger value.
@@ -70,6 +77,7 @@ INVALID_PRICE: Final = "invalid_price"
 RISK_UNREACHABLE: Final = "risk_unreachable"
 RISK_STATUS: Final = "risk_status_not_200"
 RISK_MALFORMED: Final = "risk_answer_malformed"
+RISK_UNVERIFIED: Final = "risk_answer_unverified"
 RISK_REFUSED: Final = "risk_refused"
 APPROVAL_INCOMPLETE: Final = "approval_incomplete"
 APPROVAL_MISSING: Final = "approval_missing"
@@ -84,13 +92,22 @@ _DECIMAL: Final = re.compile(r"(0|[1-9][0-9]{0,19})(\.[0-9]{1,18})?")
 _CLIENT_ORDER_ID: Final = re.compile(r"[A-Za-z0-9_-]{1,36}")  # Binance's newClientOrderId rule
 _CAMEL: Final = re.compile(r"(?<!^)(?=[A-Z])")
 
-# (url, body, headers, timeout) -> (status, body); raises OSError when nothing answered.
-Transport = Callable[[str, bytes, Mapping[str, str], float], tuple[int, bytes]]
+# (url, body, headers, timeout) -> (status, answer headers with lower-case names, body); raises
+# OSError when nothing answered.
+Transport = Callable[[str, bytes, Mapping[str, str], float], tuple[int, Mapping[str, str], bytes]]
 
 
 def sign(key: bytes, method: str, path: str, timestamp: int, body: bytes) -> str:
     """``HMAC-SHA-256(key, METHOD \\n PATH \\n TIMESTAMP \\n + body)``, as ``riskengine.auth``."""
     message = f"{method.upper()}\n{path}\n{timestamp}\n".encode() + body
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def response_signature(key: bytes, path: str, request_signature: str, body: bytes) -> str:
+    """What ``riskengine.auth.response_signature`` puts on the answer to one request (F1)."""
+    message = b"\n".join(
+        (b"RESPONSE", path.encode("latin-1"), request_signature.encode("latin-1"), body)
+    )
     return hmac.new(key, message, hashlib.sha256).hexdigest()
 
 
@@ -148,18 +165,36 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None  # a redirect is an answer other than 200: refused
 
 
-_OPENER: Final = urllib.request.build_opener(_NoRedirect)
+MAX_ANSWER_BYTES: Final = 65_536
+
+
+def _opener() -> urllib.request.OpenerDirector:
+    """F2: no proxy (``ProxyHandler({})`` replaces the one that reads ``HTTP_PROXY`` and
+    ``HTTPS_PROXY``) and no redirect. Built per call, so no setting read earlier can apply."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+
+
+def _answer_headers(message: Any) -> dict[str, str]:
+    """Only the response signature, and only when the answer carries exactly one."""
+    if message is None:
+        return {}
+    found = message.get_all(RESPONSE_SIGNATURE_HEADER) or []
+    return {RESPONSE_SIGNATURE_HEADER: found[0]} if len(found) == 1 else {}
 
 
 def urllib_transport(
     url: str, body: bytes, headers: Mapping[str, str], timeout: float
-) -> tuple[int, bytes]:
+) -> tuple[int, Mapping[str, str], bytes]:
     request = urllib.request.Request(url, data=body, headers=dict(headers), method="POST")  # noqa: S310 - http(s) only, checked in HttpRiskClient
     try:
-        with _OPENER.open(request, timeout=timeout) as answer:
-            return int(answer.status), answer.read(65_536)
+        with _opener().open(request, timeout=timeout) as answer:
+            return (
+                int(answer.status),
+                _answer_headers(answer.headers),
+                answer.read(MAX_ANSWER_BYTES),
+            )
     except urllib.error.HTTPError as error:
-        return int(error.code), b""
+        return int(error.code), _answer_headers(error.headers), error.read(MAX_ANSWER_BYTES)
 
 
 @dataclass(frozen=True)
@@ -241,12 +276,23 @@ class HttpRiskClient:
     def __repr__(self) -> str:  # the key never appears
         return f"HttpRiskClient(base_url={self._base!r}, account_id={self._account_id!r})"
 
-    def _post(self, path: str, body: bytes) -> tuple[int, bytes] | None:
+    def _post(self, path: str, body: bytes) -> tuple[int, bytes] | str:
+        """``(status, body)`` of an answer whose signature verifies (F1), else a fixed word:
+        :data:`RISK_UNREACHABLE` (no answer) or :data:`RISK_UNVERIFIED`."""
         headers = signed_headers(self._key, path, body, self._wall())
         try:
-            return self._transport(self._base + path, body, headers, self._timeout)
+            status, answer_headers, raw = self._transport(
+                self._base + path, body, headers, self._timeout
+            )
         except Exception:  # timeout, refused connection, anything: no answer
-            return None
+            return RISK_UNREACHABLE
+        received = answer_headers.get(RESPONSE_SIGNATURE_HEADER)
+        expected = response_signature(self._key, path, headers[SIGNATURE_HEADER], raw)
+        if not isinstance(received, str) or not hmac.compare_digest(
+            received.encode("latin-1", "replace"), expected.encode("ascii")
+        ):
+            return RISK_UNVERIFIED
+        return status, raw
 
     def size(self, request: EntryRequest) -> RiskDecision:
         """Ask for an approval now; the stake is computed from its quantity only."""
@@ -262,8 +308,8 @@ class HttpRiskClient:
             if body is None:
                 return refusal(NO_SIGNAL_TIME if request.signal_ts is None else INVALID_PRICE)
             answer = self._post(APPROVALS_PATH, body)
-            if answer is None:
-                return refusal(RISK_UNREACHABLE)
+            if isinstance(answer, str):
+                return refusal(answer)
             found = _approval(request.pair, *answer, self._monotonic())
         except Exception:
             return refusal(RISK_MALFORMED)
@@ -299,10 +345,11 @@ class HttpRiskClient:
         )
 
     def halt_reason(self) -> str | None:
-        """None only for a signed 200 that says the account and platform are not halted."""
+        """None only for a verified 200 that says the account and platform are not halted; an
+        unreachable, unverified (F1) or unreadable answer is ``halt_unknown``."""
         body = json.dumps({"account_id": self._account_id}, separators=(",", ":")).encode()
         answer = self._post(HALT_CHECK_PATH, body)
-        if answer is None or answer[0] != 200:
+        if isinstance(answer, str) or answer[0] != 200:
             return HALT_UNKNOWN
         try:
             parsed = json.loads(answer[1])

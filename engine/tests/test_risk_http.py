@@ -1,22 +1,27 @@
 """S4-09 / TD-21: the HTTP risk client on the host (no Freqtrade): signing, notations, failures.
 
 Every refusal is a :class:`RiskDecision` with a fixed reason; nothing raises. The transport is a
-fake that records what was sent; no network is used.
+fake that records what was sent and signs its answers as the service does (F1); no network is
+used, except the F2 proxy test, which runs two local HTTP servers on 127.0.0.1.
 """
 
 from __future__ import annotations
 
 import json
+import threading
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from riskengine import auth
+from riskengine.app import create_app
 from riskengine.contracts import ApprovalRequest, ApprovalResponse
 
 from engine.strategy import risk_http
@@ -61,23 +66,43 @@ def approve_body(**overrides: Any) -> bytes:
 CLEAR = (200, b'{"halted": false, "reasons": []}')
 
 
-class Fake:
-    """Answers each path from a script; records (path, body, headers, timeout)."""
+RESPONSE = risk_http.RESPONSE_SIGNATURE_HEADER
+# (path, the request's X-Risk-Signature, the body served) -> the answer's headers.
+Signer = Callable[[str, str, bytes], Mapping[str, str]]
 
-    def __init__(self, approvals: Any = None, halt: Any = CLEAR) -> None:
+
+def signed_by(key: bytes) -> Signer:
+    """Answers signed as the service signs them (riskengine.auth, F1)."""
+    return lambda path, request_sig, raw: {
+        RESPONSE: auth.response_signature(key, path, request_sig, raw)
+    }
+
+
+class Fake:
+    """Answers each path from a script, signed by ``signer``; records (path, body, headers,
+    timeout) and the answers it gave."""
+
+    def __init__(
+        self, approvals: Any = None, halt: Any = CLEAR, signer: Signer | None = None
+    ) -> None:
         approvals = (200, approve_body()) if approvals is None else approvals
         self.answers = {"/v1/approvals": approvals, "/v1/halt-check": halt}
+        self.signer = signed_by(KEY) if signer is None else signer
         self.sent: list[tuple[str, bytes, Mapping[str, str], float]] = []
+        self.given: list[tuple[int, Mapping[str, str], bytes]] = []
 
     def __call__(
         self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
-    ) -> tuple[int, bytes]:
+    ) -> tuple[int, Mapping[str, str], bytes]:
         path = "/" + url.split("/", 3)[3]
         self.sent.append((path, body, headers, timeout))
         answer = self.answers[path]
         if isinstance(answer, BaseException):
             raise answer
-        return answer  # type: ignore[no-any-return]
+        status, raw = answer
+        given = (status, self.signer(path, headers[risk_http.SIGNATURE_HEADER], raw), raw)
+        self.given.append(given)
+        return given
 
     def paths(self) -> list[str]:
         return [p for p, *_ in self.sent]
@@ -338,6 +363,11 @@ def test_a_bad_url_or_account_is_refused_and_the_key_never_shows() -> None:
     assert KEY.decode() not in repr(client(Fake()))
 
 
+class Opener:
+    def __init__(self, open_: Callable[..., Any]) -> None:
+        self.open = open_
+
+
 def test_the_urllib_transport_refuses_redirects_and_reports_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -347,8 +377,14 @@ def test_the_urllib_transport_refuses_redirects_and_reports_status(
     def raising(*_: object, **__: object) -> Any:
         raise urllib.error.HTTPError("http://r", 307, "redirect", Message(), None)
 
-    monkeypatch.setattr(risk_http._OPENER, "open", raising)
-    assert risk_http.urllib_transport("http://r/v1/approvals", b"{}", {}, 1.0) == (307, b"")
+    monkeypatch.setattr(risk_http, "_opener", lambda: Opener(raising))
+    assert risk_http.urllib_transport("http://r/v1/approvals", b"{}", {}, 1.0) == (307, {}, b"")
+
+    def no_headers(*_: object, **__: object) -> Any:
+        raise urllib.error.HTTPError("http://r", 502, "bad gateway", None, None)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(risk_http, "_opener", lambda: Opener(no_headers))
+    assert risk_http.urllib_transport("http://r/v1/approvals", b"{}", {}, 1.0) == (502, {}, b"")
     assert risk_http._NoRedirect().redirect_request() is None  # type: ignore[func-returns-value]
 
 
@@ -376,8 +412,16 @@ def test_an_unexpected_error_while_reading_the_answer_is_a_refusal() -> None:
 
 
 def test_the_urllib_transport_returns_status_and_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    from email.message import Message  # noqa: PLC0415
+
+    headers = Message()
+    headers[RESPONSE] = "ab" * 32
+
     class Answer:
         status = 200
+
+        def __init__(self) -> None:
+            self.headers = headers
 
         def __enter__(self) -> Answer:
             return self
@@ -395,6 +439,196 @@ def test_the_urllib_transport_returns_status_and_body(monkeypatch: pytest.Monkey
         seen.append((request.full_url, request.get_method(), timeout))
         return Answer()
 
-    monkeypatch.setattr(risk_http._OPENER, "open", opening)
-    assert risk_http.urllib_transport("http://r/v1/approvals", b"{}", {}, 1.0) == (200, b"{}")
+    monkeypatch.setattr(risk_http, "_opener", lambda: Opener(opening))
+    assert risk_http.urllib_transport("http://r/v1/approvals", b"{}", {}, 1.0) == (
+        200,
+        {RESPONSE: "ab" * 32},
+        b"{}",
+    )
     assert seen == [("http://r/v1/approvals", "POST", 1.0)]
+    headers[RESPONSE] = "cd" * 32  # a second signature header: neither is used
+    assert risk_http.urllib_transport("http://r/v1/approvals", b"{}", {}, 1.0)[1] == {}
+
+
+# F1: every answer is authenticated and bound to its request -------------------------------------
+
+OTHER_KEY = b"o" * 40
+UNSIGNED: Signer = lambda *_: {}  # noqa: E731
+
+
+def changed_body(path: str, request_sig: str, raw: bytes) -> Mapping[str, str]:
+    """Signed for another body than the one served (a body changed on the way)."""
+    return signed_by(KEY)(path, request_sig, raw + b" ")
+
+
+def another_request(path: str, _request_sig: str, raw: bytes) -> Mapping[str, str]:
+    """Signed for another request's signature (an answer replayed from elsewhere)."""
+    return signed_by(KEY)(path, "0" * 64, raw)
+
+
+def another_path(path: str, request_sig: str, raw: bytes) -> Mapping[str, str]:
+    other = "/v1/halt-check" if path == "/v1/approvals" else "/v1/approvals"
+    return signed_by(KEY)(other, request_sig, raw)
+
+
+BAD_SIGNERS = {
+    "missing": UNSIGNED,
+    "wrong_key": signed_by(OTHER_KEY),
+    "body_changed": changed_body,
+    "another_request": another_request,
+    "another_path": another_path,
+    "not_hex": lambda *_: {RESPONSE: "zz" * 32},
+    "upper_case": lambda p, s, r: {RESPONSE: signed_by(KEY)(p, s, r)[RESPONSE].upper()},
+    "not_ascii": lambda *_: {RESPONSE: "\xe9" * 64},
+}
+
+
+@pytest.mark.parametrize("signer", BAD_SIGNERS.values(), ids=BAD_SIGNERS.keys())
+def test_an_unverified_approval_is_refused(signer: Signer) -> None:
+    fake = Fake(signer=signer)
+    risk = client(fake)
+    sized = risk.size(entry())
+    assert not is_approved(sized) and sized.quantity == 0
+    assert sized.reason == "risk_answer_unverified"
+    assert risk.approve(entry("0.1")).reason == "approval_missing"
+    assert fake.paths() == ["/v1/approvals"]
+
+
+@pytest.mark.parametrize("signer", BAD_SIGNERS.values(), ids=BAD_SIGNERS.keys())
+def test_an_unverified_halt_answer_is_halt_unknown(signer: Signer) -> None:
+    fake = Fake()
+    risk = client(fake)
+    assert is_approved(risk.size(entry()))
+    fake.signer = signer  # the approval verified; the clear halt answer does not
+    decided = risk.approve(entry("0.1"))
+    assert not is_approved(decided) and decided.reason == "halt_unknown"
+
+
+@pytest.mark.parametrize("status", [401, 413, 503])
+def test_an_unverified_error_answer_is_unverified_too(status: int) -> None:
+    fake = Fake(approvals=(status, b'{"decision":"refuse"}'), signer=UNSIGNED)
+    assert client(fake).size(entry()).reason == "risk_answer_unverified"
+
+
+def test_an_answer_replayed_from_an_earlier_request_is_refused() -> None:
+    """A genuine answer, served again to the next request: approvals and the halt check."""
+    fake, wall = Fake(), iter(range(1_800_000_000, 1_800_000_100))
+    risk = HttpRiskClient(
+        "http://risk:8100",
+        KEY,
+        account_id=ACCOUNT,
+        strategy="signal_with_stop",
+        config_version="v1.0.0",
+        transport=fake,
+        monotonic=Clock(),
+        wall_seconds=lambda: next(wall),
+    )
+    assert is_approved(risk.size(entry()))
+    assert is_approved(risk.approve(entry("0.1")))
+    first_approval, first_halt = fake.given
+
+    def replay(path: str, _sig: str, _raw: bytes) -> Mapping[str, str]:
+        return (first_approval if path == "/v1/approvals" else first_halt)[1]
+
+    fake.signer = replay
+    assert risk.size(entry()).reason == "risk_answer_unverified"
+    fake.signer = signed_by(KEY)
+    assert is_approved(risk.size(entry()))
+    fake.signer = replay
+    assert risk.approve(entry("0.1")).reason == "halt_unknown"
+
+
+def test_the_response_signature_known_answer() -> None:
+    raw = b'{"halted":true,"reasons":["halt_unknown"]}'
+    expected = "5efa4ac00f4617bfa9026684a4b338e3d211c08a5e94f991a3c4d308f4c2f89e"
+    for function in (risk_http.response_signature, auth.response_signature):
+        assert function(b"k" * 32, "/v1/halt-check", "0" * 64, raw) == expected
+
+
+def service_transport(app_key: bytes) -> Callable[..., tuple[int, Mapping[str, str], bytes]]:
+    """The real risk service (no database) behind the client's transport interface."""
+    app = create_app(None, app_key, clock=lambda: 1_800_000_000)
+    test_client = TestClient(app)
+
+    def send(
+        url: str, body: bytes, headers: Mapping[str, str], _timeout: float
+    ) -> tuple[int, Mapping[str, str], bytes]:
+        answer = test_client.post("/" + url.split("/", 3)[3], content=body, headers=dict(headers))
+        found = answer.headers.get_list(RESPONSE)
+        return answer.status_code, ({RESPONSE: found[0]} if len(found) == 1 else {}), answer.content
+
+    return send
+
+
+def test_the_services_signature_verifies_in_the_client() -> None:
+    """Known answer end to end: the service (no database) answers 503 to both calls, and the
+    client verifies those answers (so its reason is the status, not ``risk_answer_unverified``)."""
+    risk = client(Fake())
+    risk._transport = service_transport(KEY)
+    assert risk.size(entry()).reason == "risk_status_not_200"
+    assert risk.halt_reason() == "halt_unknown"
+    other = client(Fake())
+    other._transport = service_transport(OTHER_KEY)  # the caller is refused, unsigned (401) ...
+    assert other.size(entry()).reason == "risk_answer_unverified"  # ... and cannot verify it
+
+
+# F2: no proxy, whatever the environment says ------------------------------------------------------
+
+
+class _Recorder(BaseHTTPRequestHandler):
+    hits: list[str]
+
+    def do_POST(self) -> None:
+        self.hits.append(self.path)
+        self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        self.send_response(200)
+        self.send_header("Content-Length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
+
+    def do_GET(self) -> None:
+        self.do_POST()
+
+    def log_message(self, *_: object) -> None:
+        return None
+
+
+@pytest.fixture
+def local_server() -> Iterator[Callable[[], tuple[str, list[str]]]]:
+    servers: list[ThreadingHTTPServer] = []
+
+    def start() -> tuple[str, list[str]]:
+        hits: list[str] = []
+        handler = type("Handler", (_Recorder,), {"hits": hits})
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        return f"http://127.0.0.1:{server.server_address[1]}", hits
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+def test_the_transport_ignores_proxy_settings(
+    monkeypatch: pytest.MonkeyPatch, local_server: Callable[[], tuple[str, list[str]]]
+) -> None:
+    import urllib.request  # noqa: PLC0415
+
+    target, target_hits = local_server()
+    proxy, proxy_hits = local_server()
+    for name in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY"):
+        monkeypatch.setenv(name, proxy)
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+
+    # Control: an ordinary urllib opener does go through the proxy in this environment.
+    with urllib.request.build_opener().open(target + "/control", timeout=5) as answer:
+        assert answer.status == 200
+    assert proxy_hits == [target + "/control"] and target_hits == []
+
+    status, _, raw = risk_http.urllib_transport(target + "/v1/approvals", b"{}", {}, 1.0)
+    assert (status, raw) == (200, b"{}")
+    assert target_hits == ["/v1/approvals"]  # the configured URL, directly
+    assert proxy_hits == [target + "/control"]  # and never the proxy

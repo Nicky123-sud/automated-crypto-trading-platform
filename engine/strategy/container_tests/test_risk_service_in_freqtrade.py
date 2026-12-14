@@ -2,8 +2,9 @@
 dry-run, takes the stake from the approval, and re-checks the halt before every entry.
 
 The risk service is a small HTTP server on 127.0.0.1 in this test process; it checks each
-request's TD-17 signature with the same formula and answers from a script. No exchange and no
-real service is involved. Run with the other container tests (TESTING_STRATEGY).
+request's TD-17 signature with the same formula and answers from a script, each answer signed as
+the service signs it (F1, ``X-Risk-Response-Signature``). No exchange and no real service is
+involved. Run with the other container tests (TESTING_STRATEGY).
 """
 
 from __future__ import annotations
@@ -42,6 +43,7 @@ class Service(BaseHTTPRequestHandler):
 
     answers: ClassVar[dict[str, tuple[int, dict[str, Any]]]] = {}
     seen: ClassVar[list[tuple[str, bool, dict[str, Any]]]] = []
+    sign_answers: ClassVar[bool] = True
 
     def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -56,6 +58,11 @@ class Service(BaseHTTPRequestHandler):
         raw = json.dumps(answer).encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(raw)))
+        if Service.sign_answers:  # F1: "RESPONSE", path, request signature, body; "\n" between
+            request_sig = self.headers.get("X-Risk-Signature", "")
+            message = b"\n".join((b"RESPONSE", self.path.encode(), request_sig.encode(), raw))
+            signature = hmac.new(KEY.encode(), message, hashlib.sha256).hexdigest()
+            self.send_header("X-Risk-Response-Signature", signature)
         self.end_headers()
         self.wfile.write(raw)
 
@@ -97,6 +104,7 @@ class RiskServiceTests(unittest.TestCase):
     def setUp(self) -> None:
         Service.answers = {"/v1/approvals": APPROVE, "/v1/halt-check": CLEAR}
         Service.seen = []
+        Service.sign_answers = True
         port = self.server.server_address[1]
         self.env = mock.patch.dict(
             os.environ,
@@ -179,6 +187,26 @@ class RiskServiceTests(unittest.TestCase):
         self.assertIs(self.confirm(instance, 0.001), False)
         self.assertEqual([p for p, _, _ in Service.seen], ["/v1/approvals"])
 
+    def test_f1_an_unsigned_answer_gives_no_stake_and_no_confirmation(self) -> None:
+        Service.sign_answers = False
+        instance = self.strategy()
+        self.assertEqual(self.stake(instance), 0.0)
+        Service.sign_answers = True
+        stake = self.stake(instance)
+        self.assertGreater(stake, 0)
+        Service.sign_answers = False  # the approval verified; the clear halt answer does not
+        self.assertIs(self.confirm(instance, stake / 100.0), False)
+
+    def test_f2_proxy_settings_are_ignored(self) -> None:
+        proxy = "http://127.0.0.1:9"  # nothing listens: a request sent there would fail
+        names = ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY")
+        with mock.patch.dict(os.environ, dict.fromkeys(names, proxy)):
+            os.environ.pop("NO_PROXY", None)
+            os.environ.pop("no_proxy", None)
+            instance = self.strategy()
+            self.assertGreater(self.stake(instance), 0)
+        self.assertEqual([p for p, _, _ in Service.seen], ["/v1/approvals"])
+
     def test_an_unreachable_service_gives_no_stake(self) -> None:
         with mock.patch.dict(os.environ, {base_module.RISK_URL_ENV: "http://127.0.0.1:9"}):
             instance = self.strategy()
@@ -215,6 +243,14 @@ class RiskServiceTests(unittest.TestCase):
             self.assertIsInstance(self.strategy()._risk_client(), RefuseAllRiskClient)
         with mock.patch.dict(os.environ, {base_module.ACCOUNT_ENV: "not-a-uuid"}):
             self.assertIsInstance(self.strategy()._risk_client(), RefuseAllRiskClient)
+        for name in (
+            base_module.RISK_URL_ENV,
+            base_module.ACCOUNT_ENV,
+            base_module.CONFIG_VERSION_ENV,
+        ):
+            # compose passes an unset value as an empty string
+            with self.subTest(empty=name), mock.patch.dict(os.environ, {name: ""}):
+                self.assertIsInstance(self.strategy()._risk_client(), RefuseAllRiskClient)
 
     def test_other_modes_never_ask_the_service(self) -> None:
         for mode in (RunMode.LIVE, RunMode.PLOT, RunMode.OTHER):
