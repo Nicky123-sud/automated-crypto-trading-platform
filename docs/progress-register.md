@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-14 S2-12 Part A (#46): API and tenant-isolation threat model and internal review (Claude Code)
+- **Objective:** batch 11d D1. Threat model rows and an OWASP ASVS L2 internal review for the merged backend surface (Part B, the screens and the external-review package, comes later).
+- **Implementation completed:** `docs/security/THREAT_MODEL.md` section 5: 30 STRIDE rows (A-1 to A-30) over login, TOTP, the WebAuthn step-up, sessions, invitations, exchange keys, the audit chain, crypto-shredding, RLS, RBAC, the throttle and no-lockout rule, the price endpoints and WebSocket relay, the read endpoints, and the risk service's caller authentication and approval contract; each with its control, the test that proves it and the residual risk. Two stale rows (I5, I6) now point to section 5. `docs/reports/SECURITY_REPORTS/phase-02-review.md` (new folder): ASVS 4.0.3 L2 V2, V3, V4 (with the multi-tenant items MT-1 to MT-5) and V7, each pass, fail or N/A with evidence; O7 stated (not named). `docs/security/SECURITY_CONTROLS.md` 5.6: links only.
+- **Files changed:** `docs/security/THREAT_MODEL.md`, `docs/reports/SECURITY_REPORTS/phase-02-review.md`, `docs/security/SECURITY_CONTROLS.md`, this file.
+- **Tests executed (VERIFIED):** a script checked every `file::test` citation in both documents against `main` at `1eddd46`: 188 citations, 0 missing. Rows whose evidence is not on `main` link the PR or issue that adds it (#242, #246, #249, #217, #232). `governance_check.py`: 0 problems.
+- **Security findings:** two, filed as `type:security` and described by class only: #254 (ASVS V2: no password change, no breached-password screening, no notification of authentication changes or OTP reuse) and #255 (ASVS V3: account-view sessions last up to 7 days without an idle timeout; no session listing). Summary: V2 20 pass, 5 fail, 8 N/A; V3 12/2/3; V4 14/0/0; V7 12/0/2. Nothing is fixed in this PR.
+- **Known limitations:** an internal review by the same AI that wrote most of the code; it is not the independent review A7 requires, and not a penetration test. O7 (external reviewer) is not named. Physical keys are not exercised (S6-02).
+- **Outstanding dependencies:** the owner's "merge N" (docs, not a governance document); decisions on #254 and #255; naming O7.
+- **Next recommended task:** A1 (S4-09) on its branch.
 ## 2026-12-14 S6-10 Part A (#92), batch 11d C0.1: investor wording added to the demo runbook (Claude Code)
 - **Objective:** close the one gap in #241: the investor wording that was marked NOT INCLUDED.
 - **Implementation completed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md` section 1 now holds the owner's wording verbatim (quoted from batch 11d), and directly under it the rule for leaving out its second sentence until the owner authorises testnet order runs (M19 cases, S4-10 and S4-07b runs). Main merged in (register conflict: both sides kept).
