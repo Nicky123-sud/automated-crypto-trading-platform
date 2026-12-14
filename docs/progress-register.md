@@ -74,6 +74,24 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (docs, not a governance document).
 - **Next recommended task:** B1 (G1 provisional marker), then C2 stacked on it.
 
+## 2026-12-14 TD-15 item 1 (#184), batch 11d C0.2: forged and replayed step-up assertions (Claude Code)
+- **Objective:** prove that a forged or replayed WebAuthn assertion on the key submission changes nothing: no key, no exchange call, no counted submission, no sign-count move, and a `auth.stepup.failed` audit row.
+- **Implementation completed:** tests only, in `api/tests/keys/test_exchange_keys.py` (no production code changed). Forged: signed by an unregistered key, signature tampered, `authenticatorData` tampered after signing (higher counter), `clientDataJSON` tampered after signing. Replayed: the consumed challenge with its succeeded assertion; an assertion bound to another payload (another key hint), to another account of the same owner, and to another session. Each checks (a) 403 `step_up_failed` and no key stored; (b) exactly one new `auth.stepup.failed` row with its reason and no `auth.stepup.ok` row; (c) the injected key checker, a spy, is not called; (d) the submission counter is unchanged and the owner then gets every remaining submission and then 429 (5, or 4 after the replay case's own genuine one); (e) the stored sign count is unchanged. Main merged in (register: both sides kept).
+- **Files changed:** `api/tests/keys/test_exchange_keys.py`, this file.
+- **Tests executed (VERIFIED, local, fresh TimescaleDB 2.32.2-pg16 and Redis 8.12 containers):** `uv run pytest api/tests/keys api/tests/owner/test_stepup.py`: **75 passed** in 196 s. New tests, each PASSED: `test_a_forged_assertion_is_refused_and_changes_nothing[signed_by_another_key]`, `[signature_tampered]`, `[authenticator_data_tampered]`, `[client_data_tampered]`, `test_a_replayed_assertion_with_its_consumed_challenge_is_refused`, `test_an_assertion_bound_to_another_payload_is_refused`, `test_an_assertion_bound_to_another_account_is_refused`, `test_an_assertion_bound_to_another_session_is_refused` (8 passed). `ruff check`, `ruff format`, `mypy`: clean. CI on the new head: see #242.
+- **Security findings:** none. Every forged case is refused with reason `assertion`, every replayed or rebound case with reason `challenge`.
+- **Known limitations:** unchanged (TD-15 items 2 to 4 wait for #181 and the first testnet key).
+- **Outstanding dependencies:** Claude Web's review and the owner's "merge 242" (critical: auth).
+- **Next recommended task:** C0.3 (#219 A0 boundary).
+
+## 2026-12-11 TD-15 item 1 (#184): count key submissions after the step-up (Claude Code)
+- **Objective:** batch 10 Track C3. A session without the hardware key must not be able to use up the owner's five key submissions per hour.
+- **Implementation completed:** `PUT /api/v1/accounts/{id}/exchange-key` now runs `verify_step_up` first and counts the attempt after it succeeds and before the exchange call; a failed step-up is not counted (the step-up rules throttle it). Limit, audit-once rule and 429 unchanged.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy`: clean. `api/tests/keys` with a throwaway TimescaleDB and Redis: 33 passed. New: seven attempts without a step-up are refused (403) and not counted, after which the owner still has five submissions (the sixth is 429): **fails on the old order, passes on the new**; a key the exchange refuses still counts after the step-up (both orders).
+- **Security findings:** none; the change closes the limit-exhaustion path from TD-15.
+- **Known limitations:** items 2 to 4 of TD-15 stay open (#181 and the owner's first testnet key).
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth).
+- **Next recommended task:** none left in batch 10 without the owner; the final report follows.
 ## 2026-12-14 S3-11 Part B (#57): backtest pages (Claude Code)
 - **Objective:** batch 11d C1, stacked on S3-11 Part A (#252). A runs list and a run detail page that read only Part A's endpoints, with every value labelled and nothing invented.
 - **Implementation completed:** `web/src/app/backtests/page.tsx` and `web/src/app/backtests/[id]/page.tsx`; `web/src/features/backtests/` (`view.ts`, pure: labels SIMULATED/UNAVAILABLE, verdict pass/fail/inconclusive/not evaluated, win rate held back when it would stand alone, gates for sign-in, forbidden, not found and unavailable; `Backtests.tsx`, presentational; `BacktestsClient.tsx`, reads the session first, so only the admin context calls the API, and a 401 goes to the login page). Report bodies and charts are an explicit UNAVAILABLE state with the API's reason; no chart is drawn and no sample curve exists. `web/src/api/client.ts`: `backtests()` and `backtest(id)` (path parameters encoded). CSS classes in `globals.css` (no inline style; CSP unchanged, no new style hash). No new package.
