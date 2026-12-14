@@ -16,7 +16,7 @@ import psycopg
 import pytest
 from alembic import command
 from alembic.config import Config
-from backtest import run
+from backtest import g1, run
 from backtest.fills import Candle
 from backtest.store import LocalStore, StoreError
 from backtest_synthetic import STEP, calibration_toml, candles, export, trade
@@ -102,7 +102,8 @@ def test_a_run_reads_candles_and_records_its_report(seeded: list[Candle], tmp_pa
         ).one()
     engine.dispose()
     assert row[0] == "signal_with_stop" and row[1] == "backtest" and row[2] == ["BTC/USDT"]
-    assert row[3] == "inconclusive" and row[5] == "report" and row[6] == "e" * 40
+    assert row[3] == "fail" and row[5] == "report" and row[6] == "e" * 40  # the G1 verdict
+    assert {k for k in row[4] if k.startswith("g1_")} == {f"g1_{c}" for c in g1.CRITERIA}
     assert all(isinstance(v, str) for v in row[4].values())  # Decimal strings only
 
 
