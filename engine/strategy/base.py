@@ -9,7 +9,13 @@ Everything that turns a signal into an order belongs to this class:
 - ``confirm_trade_entry`` asks the risk client to approve the exact amount and rate; any error
   or anything but an approved ``RiskDecision`` means False. Freqtrade's own wrapper fails open
   (ADR-009), so this method never lets an exception reach it.
-- ``order_filled`` stores the approved stop on the trade, and ``custom_stoploss`` enforces it.
+- S4-09: in dry-run, with the risk service configured (``TRADEPLAT_RISK_URL``,
+  ``RISK_SERVICE_KEY``, ``TRADEPLAT_ACCOUNT_ID``, ``TRADEPLAT_CONFIG_VERSION``), the client is
+  :class:`engine.strategy.risk_http.HttpRiskClient`: the stake comes from a fresh signed approval,
+  and ``confirm_trade_entry`` uses it once and re-checks the halt as its last step (TD-21).
+  Anything missing or invalid keeps :class:`RefuseAllRiskClient`. Exits never call the service.
+- ``order_filled`` stores the approved stop on the trade (and, S4-09, the approval id and the
+  client order id, NFR-06), and ``custom_stoploss`` enforces it.
   The class ``stoploss`` (-10%) is only a backstop, wider than any approved stop.
 - ``custom_exit`` closes a trade whose approved stop is missing or unreadable (#122): the entry
   was sized for its approved stop, so the -10% backstop alone could lose several times the
@@ -56,6 +62,12 @@ __all__ = ["DEFAULT_FEE_RATE", "EXIT_STOP_MISSING", "RISK_CONFIG_ENV", "TradeSig
 log = logging.getLogger(__name__)
 
 RISK_CONFIG_ENV: Final = "TRADEPLAT_RISK_CONFIG"
+# S4-09: the risk service for dry-run entries. Any of them missing means no entry at all.
+RISK_URL_ENV: Final = "TRADEPLAT_RISK_URL"
+RISK_KEY_ENV: Final = "RISK_SERVICE_KEY"
+ACCOUNT_ENV: Final = "TRADEPLAT_ACCOUNT_ID"
+CONFIG_VERSION_ENV: Final = "TRADEPLAT_CONFIG_VERSION"
+MIN_KEY_LENGTH: Final = 32  # as riskengine.auth
 DEFAULT_RISK_CONFIG: Final = "/opt/config/risk.toml"
 # Binance spot taker fee without discounts. A higher configured fee is used if set; a lower one
 # never is, so the fee assumption can only make sizing more conservative.
@@ -65,6 +77,8 @@ DEFAULT_FEE_RATE: Final = Decimal("0.001")
 STAKE_MARGIN: Final = Decimal("0.9999")
 BACKTEST_MODES: Final = frozenset({RunMode.BACKTEST, RunMode.HYPEROPT})
 STOP_KEY: Final = "stop_price"
+APPROVAL_ID_KEY: Final = "approval_id"
+CLIENT_ORDER_ID_KEY: Final = "client_order_id"
 # Exit reason for a trade whose approved stop is missing or unreadable (#122).
 EXIT_STOP_MISSING: Final = "stop_missing"
 
@@ -111,8 +125,11 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def _select_risk_client(self) -> RiskClient:
-        """Backtest and hyperopt size at the approved ceiling; every other mode refuses all."""
+        """Backtest and hyperopt size at the approved ceiling; dry-run asks the risk service when
+        it is configured (S4-09); every other case refuses all."""
         runmode = getattr(getattr(self, "dp", None), "runmode", None)
+        if runmode == RunMode.DRY_RUN:
+            return self._http_risk_client()
         if runmode not in BACKTEST_MODES:
             return RefuseAllRiskClient()
         path = Path(os.environ.get(RISK_CONFIG_ENV, DEFAULT_RISK_CONFIG))
@@ -120,6 +137,36 @@ class TradeSignalStrategy(IStrategy):
             return BacktestRiskClient.from_file(path)
         except Exception:  # fail closed: no readable ceiling, no entries
             log.warning("risk_config_unreadable; every entry is refused")
+            return RefuseAllRiskClient()
+
+    @final
+    def _http_risk_client(self) -> RiskClient:
+        """The risk service client from the environment; anything missing refuses all.
+
+        G1: ``risk_http`` is imported here only, never at module level, so it is not an attribute
+        of this module and no strategy can reach it through ``engine.strategy.base``."""
+        try:
+            from engine.strategy.risk_http import HttpRiskClient, strategy_name  # noqa: PLC0415
+
+            key = os.environ.get(RISK_KEY_ENV, "")
+            if len(key) < MIN_KEY_LENGTH:
+                raise ValueError("no usable risk service key")
+            url, account, version = (
+                os.environ.get(name, "") for name in (RISK_URL_ENV, ACCOUNT_ENV, CONFIG_VERSION_ENV)
+            )
+            if not (url and account and version):  # compose passes unset values as empty
+                raise ValueError("risk service settings missing")
+            return HttpRiskClient(
+                url,
+                key.encode("utf-8"),
+                account_id=account,
+                strategy=strategy_name(type(self).__name__),
+                config_version=version,
+            )
+        except Exception as exc:  # fail closed: never shows the key
+            log.warning(
+                "risk_service_unconfigured error=%s; every entry is refused", type(exc).__name__
+            )
             return RefuseAllRiskClient()
 
     @final
@@ -158,7 +205,12 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def _entry_request(
-        self, pair: str, rate: object, stop: Decimal, quantity: Decimal
+        self,
+        pair: str,
+        rate: object,
+        stop: Decimal,
+        quantity: Decimal,
+        signal_ts: datetime | None = None,
     ) -> EntryRequest:
         equity = _dec(self.wallets.get_total_stake_amount(), "equity")
         return EntryRequest(
@@ -168,6 +220,7 @@ class TradeSignalStrategy(IStrategy):
             quantity=quantity,
             fee_rate=self._fee_rate(),
             equity=equity,
+            signal_ts=signal_ts,
         )
 
     # Callbacks owned by the base (forbidden to subclasses) ----------------------------------------
@@ -190,7 +243,7 @@ class TradeSignalStrategy(IStrategy):
             if side != "long":
                 return 0.0
             stop = self._signal_stop(pair)
-            request = self._entry_request(pair, current_rate, stop, Decimal(0))
+            request = self._entry_request(pair, current_rate, stop, Decimal(0), current_time)
             decision = self._risk_client().size(request)
             if not is_approved(decision):
                 log.info("entry_refused stage=size reason=%s", getattr(decision, "reason", "?"))
@@ -225,6 +278,9 @@ class TradeSignalStrategy(IStrategy):
             request = self._entry_request(pair, rate, stop, _dec(amount, "amount"))
             decision = self._risk_client().approve(request)
             if is_approved(decision):
+                ids = (decision.approval_id, decision.client_order_id)
+                if ids != (None, None):
+                    self._pending_approvals()[pair] = ids
                 return True
             log.info("entry_refused stage=approve reason=%s", getattr(decision, "reason", "?"))
         except Exception as exc:  # fail closed: Freqtrade's wrapper would return True
@@ -242,6 +298,10 @@ class TradeSignalStrategy(IStrategy):
             stop = self._pending_stops().pop(pair, None)
             if stop is not None and trade.get_custom_data(STOP_KEY) is None:
                 trade.set_custom_data(STOP_KEY, str(stop))
+            ids = self._pending_approvals().pop(pair, None)
+            if ids is not None:  # NFR-06: the order traces back to its approval
+                trade.set_custom_data(APPROVAL_ID_KEY, ids[0])
+                trade.set_custom_data(CLIENT_ORDER_ID_KEY, ids[1])
         except Exception as exc:  # the backstop stop still applies
             log.warning("stop_not_stored error=%s", type(exc).__name__)
 
@@ -291,3 +351,13 @@ class TradeSignalStrategy(IStrategy):
             stops = {}
             self._approved_stops = stops
         return stops
+
+    @final
+    def _pending_approvals(self) -> dict[str, tuple[str | None, str | None]]:
+        approvals: dict[str, tuple[str | None, str | None]] | None = getattr(
+            self, "_approval_ids", None
+        )
+        if approvals is None:
+            approvals = {}
+            self._approval_ids = approvals
+        return approvals

@@ -8,6 +8,24 @@
   An invalid body is a refusal with its reasons (recorded when the request names a valid account
   and request id; otherwise it cannot belong to an account and is only logged). A pipeline error
   is a refusal. If the decision cannot be recorded, the answer is 503 with a refusal body.
+- ``POST /v1/halt-check`` (S4-09, TD-21; A1.3 option A, approved by the owner, 14 Dec 2026
+  13:11 UTC; options B and C rejected): a read-only
+  check the engine makes immediately before sending an entry. Body ``{"account_id": "<canonical
+  uuid>"}``, signed exactly like an approval (TD-17 headers and window, the TD-18 body limit before
+  the signature). Answers 200 ``{"halted": false, "reasons": []}``; 200 ``{"halted": true,
+  "reasons": ["platform_halt:L2", "account_halt:L1"]}`` (fixed words and the level only); 503
+  ``{"halted": true, "reasons": ["halt_unknown"]}`` when the halt cannot be read; 401
+  ``unauthenticated``, 400 ``invalid_request``, 413 ``body_too_large``, each with ``halted: true``.
+  It records nothing and never approves; a replay inside the window only reads the halt again.
+  The owner's seven requirements: it reuses ``read_halt``; it never modifies halt state; answers
+  are authenticated and bound to their request (F1 below); an unavailable, invalid or
+  unverifiable answer rejects the entry (client side); the late check runs in
+  ``confirm_trade_entry``; it records no approval row; the risk service stays the only halt
+  authority.
+
+S4-09 F1: every answer of both endpoints, refusals and errors included, carries
+``X-Risk-Response-Signature`` (:func:`riskengine.auth.response_signature`, current key, bound to
+the request's own ``X-Risk-Signature``). Contract v1, additive header.
 - ``GET /health``: the process is up (the compose health check). ``GET /ready``: the database
   answers.
 
@@ -47,6 +65,7 @@ import time
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
@@ -64,7 +83,7 @@ from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canon
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, read_halt
-from riskengine.pipeline import Capital, Decision, decide_safely
+from riskengine.pipeline import HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.snapshots import latest_equity
 from riskengine.store import record
 
@@ -203,6 +222,9 @@ def create_app(
 
     @app.post("/v1/approvals")
     async def approvals(request: Request) -> JSONResponse:
+        return _signed(await _approvals(request), request, key)
+
+    async def _approvals(request: Request) -> JSONResponse:
         started = time.perf_counter_ns()
         try:
             body = await _bounded_body(request, MAX_BODY_BYTES)
@@ -230,7 +252,77 @@ def create_app(
             log.error("approval_internal_error", error_type=type(exc).__name__)
             return _refusal([INTERNAL_ERROR], status=503)
 
+    @app.post("/v1/halt-check")
+    async def halt_check(request: Request) -> JSONResponse:
+        answer = await _halt_check(request, app.state, _Keys(key, previous_key, clock), engine)
+        return _signed(answer, request, key)
+
     return app
+
+
+def _signed(answer: JSONResponse, request: Request, key: bytes) -> JSONResponse:
+    """F1: sign the exact answer bytes, bound to the request it answers, with the current key."""
+    request_signature = request.headers.get(auth.SIGNATURE_HEADER, "")
+    answer.headers[auth.RESPONSE_SIGNATURE_HEADER] = auth.response_signature(
+        key, request.url.path, request_signature, bytes(answer.body)
+    )
+    return answer
+
+
+@dataclass(frozen=True)
+class _Keys:
+    """What authenticates a caller (TD-17, TD-20)."""
+
+    key: bytes
+    previous: bytes | None
+    clock: Callable[[], int]
+
+
+async def _halt_check(
+    request: Request, state: Any, keys: _Keys, engine: AsyncEngine | None
+) -> JSONResponse:
+    """``POST /v1/halt-check``: the body limit, then the signature, then a read of the halt."""
+    try:
+        body = await _bounded_body(request, MAX_BODY_BYTES)
+        if body is None:
+            state.too_large += 1
+            return _halt_answer([BODY_TOO_LARGE], status=413)
+        incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
+        failure, used_previous = auth.authenticate(
+            keys.key, incoming, previous=keys.previous, now=keys.clock
+        )
+        if used_previous:
+            state.previous_key_uses += 1
+        if failure is not None:
+            state.auth_failures[failure] += 1
+            log.warning("halt_check_unauthenticated", reason=failure)
+            return _halt_answer([UNAUTHENTICATED], status=401)
+        account_id = _halt_check_account(body)
+        if account_id is None:
+            return _halt_answer([INVALID_REQUEST], status=400)
+        halt = await _halt_of(engine, account_id)
+        if halt is None:
+            return _halt_answer([HALT_UNKNOWN], status=503)
+        return JSONResponse({"halted": halt.halted, "reasons": list(halt.reasons())})
+    except Exception as exc:
+        log.error("halt_check_internal_error", error_type=type(exc).__name__)
+        return _halt_answer([HALT_UNKNOWN], status=503)
+
+
+def _halt_answer(reasons: list[str], *, status: int) -> JSONResponse:
+    """Every answer but a readable, clear halt says ``halted: true`` (fail closed)."""
+    return JSONResponse({"halted": True, "reasons": reasons}, status_code=status)
+
+
+def _halt_check_account(body: bytes) -> UUID | None:
+    """The one field of a halt-check body: exactly ``{"account_id": <canonical uuid>}``."""
+    try:
+        raw = json.loads(body, object_pairs_hook=_unique_keys)
+    except (ValueError, RecursionError):  # TD-34 (#262): nesting too deep is invalid, not 503
+        return None
+    if not isinstance(raw, dict) or set(raw) != {"account_id"}:
+        return None
+    return _uuid(raw["account_id"])
 
 
 async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
