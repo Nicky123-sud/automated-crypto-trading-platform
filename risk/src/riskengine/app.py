@@ -23,6 +23,10 @@ a false one, the stream is read in chunks and abandoned once the limit is passed
 answer is 413 ``body_too_large`` and nothing is recorded. The service holds at most the limit
 plus one transport chunk.
 
+TD-30: the contract accepts only its documented notations (:mod:`riskengine.contracts`). A body
+with a duplicate key, at any depth, is ``malformed_body``. (Within ``MAX_BODY_BYTES`` no JSON
+document is deep enough to exhaust the parser, so no recursion error can be raised.)
+
 TD-19: a refusal never carries an ``approval_id``, so a caller can never act on one; only an
 ``approve`` answer does. The log line keeps the recorded row's id for an investigation.
 
@@ -53,7 +57,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from riskengine import auth
 from riskengine.capital import read_capital
-from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse
+from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canonical_uuid
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, read_halt
@@ -92,10 +96,18 @@ def _refusal(reasons: list[str], status: int = 200) -> JSONResponse:
 
 
 def _uuid(value: object) -> UUID | None:
-    try:
-        return UUID(str(value)) if isinstance(value, str) else None
-    except ValueError:
-        return None
+    """The contract's own rule (TD-30): only a canonical id names a row, never another notation."""
+    return canonical_uuid(value)
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object, refused if a key repeats (TD-30): no reader may see another value."""
+    found: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in found:
+            raise ValueError("duplicate key")
+        found[key] = value
+    return found
 
 
 def _safe_fields(raw: Mapping[str, Any]) -> dict[str, object]:
@@ -290,8 +302,8 @@ async def _approve(
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
         try:
-            raw = json.loads(body)
-        except ValueError:
+            raw = json.loads(body, object_pairs_hook=_unique_keys)
+        except ValueError:  # TD-30: a duplicate key is a ValueError too
             raw = None
     if not isinstance(raw, dict):
         log.info("approval_unrecorded", reason="malformed_body")
