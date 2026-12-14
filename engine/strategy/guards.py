@@ -23,6 +23,7 @@ __all__ = [
     "FORBIDDEN_ATTRIBUTES",
     "FORBIDDEN_FLAGS",
     "FORBIDDEN_OVERRIDES",
+    "SANCTIONED_IMPORTS",
     "StrategyContractError",
     "banned_imports",
     "check_strategy_class",
@@ -90,7 +91,19 @@ BANNED_MODULES: Final = frozenset(
         "subprocess",
     }
 )
-BANNED_PREFIXES: Final = ("freqtrade.exchange", "freqtrade.rpc", "freqtrade.persistence")
+BANNED_PREFIXES: Final = (
+    "freqtrade.exchange",
+    "freqtrade.rpc",
+    "freqtrade.persistence",
+    # S4-09: the risk client's transport is the base's alone; no strategy may import it.
+    "engine.strategy.risk_http",
+)
+# S4-09 (ADR-003): the one sanctioned network path out of the strategy process is the signed call
+# to the risk service. Only these files may import these banned modules, and nothing else may.
+SANCTIONED_IMPORTS: Final[dict[str, frozenset[str]]] = {
+    "engine/strategy/risk_http.py": frozenset({"urllib"}),
+    "engine/strategy/base.py": frozenset({"engine.strategy.risk_http"}),
+}
 # Allowed only for type hints in the base: ``from freqtrade.persistence import Trade`` inside
 # ``if TYPE_CHECKING:``, which never runs.
 TYPE_ONLY_IMPORT: Final = ("freqtrade.persistence", frozenset({"Trade"}))
@@ -123,6 +136,10 @@ def check_strategy_class(cls: type, base: type) -> None:
             raise StrategyContractError(f"{cls.__name__}.{flag} must be {allowed}")
 
 
+def _within(module: str, roots: frozenset[str]) -> bool:
+    return any(module == root or module.startswith(root + ".") for root in roots)
+
+
 def _banned(module: str) -> bool:
     root = module.split(".", maxsplit=1)[0]
     return root in BANNED_MODULES or any(
@@ -143,8 +160,11 @@ def _type_checking_nodes(tree: ast.AST) -> set[int]:
     return inside
 
 
-def banned_imports(source: str, filename: str = "<string>") -> list[str]:
-    """Every banned import in ``source``, as ``file:line: module``."""
+def banned_imports(
+    source: str, filename: str = "<string>", *, sanctioned: frozenset[str] = frozenset()
+) -> list[str]:
+    """Every banned import in ``source``, as ``file:line: module``. ``sanctioned`` names the
+    banned modules this one file may import (:data:`SANCTIONED_IMPORTS`)."""
     tree = ast.parse(source, filename=filename)
     type_only = _type_checking_nodes(tree)
     found: list[str] = []
@@ -162,7 +182,7 @@ def banned_imports(source: str, filename: str = "<string>") -> list[str]:
             found.append(f"{filename}:{node.lineno}: dynamic import")
             continue
         for module in modules:
-            if _banned(module):
+            if _banned(module) and not _within(module, sanctioned):
                 found.append(f"{filename}:{getattr(node, 'lineno', 0)}: {module}")
                 break
     return found

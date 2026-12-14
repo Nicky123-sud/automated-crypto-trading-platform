@@ -10,7 +10,12 @@ from pathlib import Path
 
 import pytest
 
-from engine.strategy.guards import BANNED_MODULES, BANNED_PREFIXES, banned_imports
+from engine.strategy.guards import (
+    BANNED_MODULES,
+    BANNED_PREFIXES,
+    SANCTIONED_IMPORTS,
+    banned_imports,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCANNED = [REPO_ROOT / "engine" / "user_data" / "strategies", REPO_ROOT / "engine" / "strategy"]
@@ -29,7 +34,8 @@ def test_the_scan_covers_the_base_and_the_strategies() -> None:
 
 @pytest.mark.parametrize("path", strategy_modules(), ids=lambda p: p.name)
 def test_strategy_modules_import_nothing_banned(path: Path) -> None:
-    assert banned_imports(path.read_text(encoding="utf-8"), str(path)) == []
+    allowed = SANCTIONED_IMPORTS.get(path.relative_to(REPO_ROOT).as_posix(), frozenset())
+    assert banned_imports(path.read_text(encoding="utf-8"), str(path), sanctioned=allowed) == []
 
 
 @pytest.mark.parametrize("module", sorted(BANNED_MODULES))
@@ -77,3 +83,35 @@ def test_indirect_and_runtime_forms_are_caught(source: str) -> None:
 )
 def test_allowed_imports_pass(source: str) -> None:
     assert banned_imports(source) == []
+
+
+# S4-09: the one sanctioned network path -----------------------------------------------------------
+
+
+def test_the_sanctioned_imports_are_exactly_the_risk_client_and_its_caller() -> None:
+    assert {
+        "engine/strategy/risk_http.py": frozenset({"urllib"}),
+        "engine/strategy/base.py": frozenset({"engine.strategy.risk_http"}),
+    } == SANCTIONED_IMPORTS
+    for name in SANCTIONED_IMPORTS:
+        assert (REPO_ROOT / name).is_file(), name
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from engine.strategy.risk_http import urllib_transport",
+        "from engine.strategy import risk_http",
+        "import engine.strategy.risk_http",
+    ],
+)
+def test_a_strategy_cannot_import_the_risk_client(source: str) -> None:
+    assert banned_imports(source) != []
+
+
+def test_a_sanction_covers_only_its_own_modules() -> None:
+    risk = SANCTIONED_IMPORTS["engine/strategy/risk_http.py"]
+    assert banned_imports("import urllib.request", sanctioned=risk) == []
+    for source in ("import socket", "import http.client", "import requests"):
+        assert banned_imports(source, sanctioned=risk) != [], source
+    assert banned_imports("import urllib.request") != []  # every other file

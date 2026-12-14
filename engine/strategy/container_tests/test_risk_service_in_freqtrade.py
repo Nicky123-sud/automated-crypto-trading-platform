@@ -43,7 +43,7 @@ class Service(BaseHTTPRequestHandler):
     answers: ClassVar[dict[str, tuple[int, dict[str, Any]]]] = {}
     seen: ClassVar[list[tuple[str, bool, dict[str, Any]]]] = []
 
-    def do_POST(self) -> None:  # noqa: N802 - the http.server name
+    def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
         stamp = self.headers.get("X-Risk-Timestamp", "")
         message = f"POST\n{self.path}\n{stamp}\n".encode() + body
@@ -141,7 +141,9 @@ class RiskServiceTests(unittest.TestCase):
         )
         self.assertTrue(all(good for _, good, _ in Service.seen))
 
-    def test_an_approved_entry_is_confirmed_after_a_clear_halt_and_traced_on_the_trade(self) -> None:
+    def test_an_approved_entry_is_confirmed_after_a_clear_halt_and_traced_on_the_trade(
+        self,
+    ) -> None:
         instance = self.strategy()
         stake = self.stake(instance)
         self.assertIs(self.confirm(instance, stake / 100.0), True)
