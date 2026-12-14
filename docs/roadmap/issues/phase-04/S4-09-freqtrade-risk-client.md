@@ -17,7 +17,7 @@ Refined by Claude Web for batch 11e (14 Dec 2026). **Every PR for this ticket wa
 | Item | Value |
 |---|---|
 | Branch | `feat/67-freqtrade-risk-client`, from `main`, built against #246's contract (final) |
-| Owner approvals | Before start: none beyond the A1.3 confirmation (below). Before merge: the owner's "merge N" (critical) |
+| Owner approvals | Before start: none; A1.3 option A Approved by the owner, 14 Dec 2026 13:11 UTC (below). Before merge: the owner's "merge N" (critical) |
 | New dependencies | None (standard library only in the Freqtrade image) |
 | Migration | None; no grant change (the risk service already reads `halt_state`) |
 | PR opens | When #246 or #219 has merged (Track A cap, A59) |
@@ -32,8 +32,12 @@ No Freqtrade entry can reach the exchange without a fresh, recorded risk-service
 - `POST /v1/approvals` v1: unchanged.
 - New (A1.3): `POST /v1/halt-check`, body `{"account_id": "<canonical uuid>"}`, signed exactly like approvals (TD-17 headers, replay window, the body-size limit before the read). Answers: 200 `{"halted": false, "reasons": []}`; 200 `{"halted": true, "reasons": ["platform_halt:L2", ...]}` (fixed words and the level only); 503 `{"halted": true, "reasons": ["halt_unknown"]}` when unreadable; 401 when unsigned.
 
-### A1.3 Halt re-check: recommended option, awaiting the owner's confirmation
-Option A (recommended): the signed, read-only `POST /v1/halt-check` on the risk service, called from `confirm_trade_entry` after the cached approval passes and immediately before returning True. It reuses the service's fail-closed `read_halt`, needs no migration, no new database role and no grant for the Freqtrade container, and records no second approval. Alternatives: (B) a read-only database role for the Freqtrade container (migration and grant change, critical, more surface); (C) a second `POST /v1/approvals` in `confirm_trade_entry` (no new endpoint, but two approval rows per entry and an unused one to reconcile). If the owner replies "A1 option B" or "A1 option C", A1.3 is replaced by that; the rest of S4-09 is unchanged. Until confirmed, the endpoint stays in its own commit so it can be dropped cleanly, and the PR says A1.3 awaits confirmation.
+### A1.3 Halt re-check: option A, Approved by the owner, 14 Dec 2026 13:11 UTC
+Option A: the signed, read-only `POST /v1/halt-check` on the risk service, called from `confirm_trade_entry` after the cached approval passes and immediately before returning True. It reuses the service's fail-closed `read_halt`, needs no migration, no new database role and no grant for the Freqtrade container, and records no second approval.
+
+The owner's seven requirements: (1) reuse `read_halt`; (2) never modify halt state; (3) verify authenticity and freshness; (4) an unavailable, invalid or unverifiable response rejects the entry; (5) the late check runs in `confirm_trade_entry`; (6) no duplicate approval rows; (7) the risk service stays the only halt authority. Each answer of the endpoint (and of `/v1/approvals`) carries `X-Risk-Response-Signature` so the client can refuse an unverifiable answer (requirement 3 and 4; batch 11e fixes F1).
+
+Rejected by the owner: (B) a read-only database role for the Freqtrade container; (C) a second `POST /v1/approvals` in `confirm_trade_entry`.
 
 ### Failure modes (all fail closed for entries; exits never call the service)
 Timeout (1 s); connection refused; any non-200; a body that does not parse or fails `ApprovalResponse`; `decision != "approve"`; a missing quantity or approval id; an approval older than `APPROVAL_TTL_SECONDS` (Provisional 10 s, may only be lowered) or already used; an amount above the approved quantity; a halt-check that is not 200 `halted: false`. Each gives no entry and a log line with a fixed reason (`halted_before_send`, `halt_unknown`, `approval_stale`, ...), never an exception into Freqtrade.
