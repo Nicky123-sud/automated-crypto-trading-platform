@@ -26,6 +26,7 @@ from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
 from tradeapi.auth.routes import session_router as auth_session_router
+from tradeapi.backtests.routes import router as backtests_router
 from tradeapi.capital.routes import router as capital_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.halt.routes import router as halt_router
@@ -190,6 +191,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(strategies_router)  # S3-09a: owner-approved strategy configurations
     app.include_router(halt_router)  # S4-07a: emergency stop and clear
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
+    app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:
