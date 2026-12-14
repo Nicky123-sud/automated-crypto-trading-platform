@@ -51,6 +51,7 @@ __all__ = [
     "g1",
     "sideways_runs",
     "summary",
+    "within_sideways_band",
 ]
 
 MIN_YEARS: Final = 3
@@ -89,6 +90,16 @@ def _years_later(start: date, years: int) -> date:
         return start.replace(year=start.year + years, day=28)
 
 
+def within_sideways_band(window: Sequence[Decimal]) -> bool:
+    """The one sideways test (S3-12; shared with ``backtest.regime``): at least
+    :data:`SIDEWAYS_DAYS` daily closes whose highest is at most :data:`SIDEWAYS_BAND` above the
+    lowest. Exact Decimal arithmetic."""
+    if len(window) < SIDEWAYS_DAYS:
+        return False
+    low, high = min(window), max(window)
+    return low > 0 and high / low - _ONE <= SIDEWAYS_BAND
+
+
 def sideways_runs(closes: Sequence[tuple[date, Decimal]]) -> int:
     """How many separate sideways runs the daily closes contain (proposal; see the module text).
 
@@ -97,9 +108,7 @@ def sideways_runs(closes: Sequence[tuple[date, Decimal]]) -> int:
     runs = 0
     start = 0
     while start + SIDEWAYS_DAYS <= len(closes):
-        window = [c for _, c in closes[start : start + SIDEWAYS_DAYS]]
-        low, high = min(window), max(window)
-        if low > 0 and high / low - _ONE <= SIDEWAYS_BAND:
+        if within_sideways_band([c for _, c in closes[start : start + SIDEWAYS_DAYS]]):
             runs += 1
             start += SIDEWAYS_DAYS
         else:

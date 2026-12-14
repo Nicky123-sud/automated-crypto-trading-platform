@@ -12,7 +12,11 @@ Each step is labelled **VERIFIED** (run on the owner's machine, with the date) o
 - **Never on screen:** `infra/compose/.env`, any key or password, a terminal that prints environment variables, the database role passwords, exchange account identifiers.
 - If asked about something not built, say it is "not available yet" and name its ticket (section 7).
 
-**Investor wording (demo critical path, section 6): NOT INCLUDED.** The batch 10 prompt asks for this wording unchanged, but the demo plan that holds it is not in the repository or on this machine. Add it here, verbatim, from the owner's copy; until then use only the sentences in [10-investor-description.md](../product/afrikafx/10-investor-description.md).
+**Investor wording (demo critical path, section 6), verbatim:**
+
+> "The platform is in development and runs on Binance's test network with test funds. The demo shows real orders on that test network, with the same risk controls that will apply to real money. Real-money trading starts only after a four-week paper-trading run, an independent code review, a penetration test, a legal opinion and the owner's sign-off, and then first on the owner's own account with a small capped amount. Past or simulated results do not predict future returns."
+
+Until the owner authorises testnet order runs (M19 cases, S4-10 and S4-07b runs), leave out the second sentence and say instead: 'Today the demo shows market data, the labels and the risk controls; no order is placed.'
 
 ## 2. Start-up
 

@@ -517,7 +517,7 @@ def test_with_c0_and_fresh_equity_the_service_still_refuses_until_s4_04(
     snapshot(risk_url, account, SOD)
     snapshot(risk_url, account, NOW)
     out = client.post("/v1/approvals", json=request(account)).json()
-    assert (out["decision"], out["reasons"]) == ("refuse", ["not_implemented"])
+    assert (out["decision"], out["reasons"]) == ("refuse", ["permission_gate_not_implemented"])
 
 
 def test_stale_equity_is_unknown_and_refuses(
@@ -738,7 +738,7 @@ def reasons(client: TestClient, account_id: uuid.UUID) -> list[str]:
 @pytest.mark.parametrize(
     ("equity", "expected"),
     [
-        ("9801", "not_implemented"),  # 1.99%: just under
+        ("9801", "permission_gate_not_implemented"),  # 1.99%: just under
         ("9800", "daily_loss_limit"),  # 2.00%: at the limit
         ("9799.99", "daily_loss_limit"),  # just over
     ],
@@ -798,7 +798,7 @@ def test_the_pause_ends_at_the_next_midnight_utc_and_the_end_is_recorded(
         assert reasons(before_midnight, account) == ["daily_loss_limit"]
     a_day(owner, risk_url, account, "9500", "9500")  # above the floor (9000)
     with service_at(risk_url, NOW) as after_midnight:
-        assert reasons(after_midnight, account) == ["not_implemented"]
+        assert reasons(after_midnight, account) == ["permission_gate_not_implemented"]
     assert pauses(owner, account) == [(yesterday.isoformat(), "daily_loss_limit", "0.1", True)]
     cleared = owner_rows(
         owner,
@@ -838,14 +838,14 @@ def test_the_service_down_over_midnight_refuses_until_the_next_valid_start(
     assert lateness == [("00:10:00",)]
     a_day(owner, risk_url, account, "10000", "10000")
     with service_at(risk_url, NOW) as next_day:
-        assert reasons(next_day, account) == ["not_implemented"]
+        assert reasons(next_day, account) == ["permission_gate_not_implemented"]
     assert pauses(owner, account) == []
 
 
 @pytest.mark.parametrize(
     ("start_at", "expected"),
     [
-        (time(0, 5, 0), "not_implemented"),  # exactly at the tolerance
+        (time(0, 5, 0), "permission_gate_not_implemented"),  # exactly at the tolerance
         (time(0, 5, 1), "start_of_day_unknown"),  # one second past it
     ],
 )
