@@ -292,6 +292,28 @@ def test_the_deepest_body_within_the_limit_is_a_malformed_body_not_an_error(
     assert spy.calls == 0
 
 
+def test_a_recursion_error_in_the_parser_is_a_malformed_body_not_an_error(
+    client: TestClient, spy: Spy, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TD-34: on a CPython with a lower C recursion limit (Windows), the deepest body above
+    exhausts the JSON decoder. Forced here on every platform: the parse raises RecursionError
+    for this body, and the answer is the same 200 malformed-body refusal, never 503."""
+    real = json.loads
+    raw = "[" * 64 + "]" * 64
+
+    def exhausted(data: Any, *args: Any, **kwargs: Any) -> Any:
+        if data == raw.encode():
+            raise RecursionError("maximum recursion depth exceeded while decoding a JSON array")
+        return real(data, *args, **kwargs)
+
+    monkeypatch.setattr(json, "loads", exhausted)  # the module riskengine.app parses with
+    answer = client.post(PATH, content=raw, headers={"content-type": "application/json"})
+    assert answer.status_code == 200
+    assert answer.json()["reasons"] == ["invalid_request", "malformed_body"]
+    assert_refusal(answer.json())
+    assert spy.calls == 0
+
+
 def test_a_valid_request_still_reaches_the_decision(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

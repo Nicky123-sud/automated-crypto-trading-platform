@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from typing import Final
 
 import pytest
 from sqlalchemy import Connection, create_engine, text
@@ -161,22 +162,60 @@ def test_only_trading_app_may_call_the_functions(conn: Connection) -> None:
         assert definer is True and config == ["search_path=pg_catalog, public"]
 
 
+# S4-16 Part A (0018): api_app reads orders and fills (never order_transitions), under RLS.
+READERS: Final = {
+    "orders": {"trading_app", "api_app"},
+    "order_transitions": {"trading_app"},
+    "fills": {"trading_app", "api_app"},
+}
+
+
 @pytest.mark.parametrize("table", ["orders", "order_transitions", "fills"])
-def test_trading_app_only_reads_and_no_role_writes_directly(conn: Connection, table: str) -> None:
-    for role in ("trading_app", "risk_app", "api_app"):
-        for privilege in ("INSERT", "UPDATE", "DELETE"):
+def test_only_the_named_roles_read_and_no_role_writes_directly(
+    conn: Connection, table: str
+) -> None:
+    for role in ("trading_app", "risk_app", "api_app", "research_app"):
+        for privilege in ("INSERT", "UPDATE", "DELETE", "TRUNCATE"):
             (allowed,) = one(
                 conn, "SELECT has_table_privilege(:r, :t, :p)", r=role, t=table, p=privilege
             )
             assert allowed is False, (role, table, privilege)
         (reads,) = one(conn, "SELECT has_table_privilege(:r, :t, 'SELECT')", r=role, t=table)
-        assert reads is (role == "trading_app"), (role, table)
+        assert reads is (role in READERS[table]), (role, table)
     forced, enabled = one(
         conn,
         "SELECT relforcerowsecurity, relrowsecurity FROM pg_class WHERE oid = CAST(:t AS regclass)",
         t=table,
     )
     assert forced is True and enabled is True
+
+
+def test_api_app_reads_only_its_accounts_orders_and_fills(conn: Connection) -> None:
+    """S4-16 Part A (0018): the API role sees the session account's rows, never another's, and
+    still cannot call the writing functions or read the transitions."""
+    alice, bob = an_account(conn), an_account(conn)
+    alices = create(conn, alice)
+    bobs = create(conn, bob)
+    fill(conn, alice, alices, "t-a", "0.001")
+    fill(conn, bob, bobs, "t-b", "0.001")
+    for account, own in ((alice, alices), (bob, bobs)):
+        act_as(conn, account, "api_app")
+        orders = [str(r[0]) for r in conn.execute(text("SELECT id FROM orders"))]
+        fills = [str(r[0]) for r in conn.execute(text("SELECT order_id FROM fills"))]
+        assert (orders, fills) == ([own], [own])
+    act_as(conn, alice, "api_app")
+    raises(conn, "permission denied", lambda: conn.execute(text("SELECT 1 FROM order_transitions")))
+    raises(
+        conn,
+        "permission denied",
+        lambda: conn.execute(
+            text(
+                "SELECT order_create(CAST(:a AS uuid), :v, 'OTHER', 'platform', 'x', 'BTC/USDT',"
+                " 'buy', 'market', 0.001, NULL)"
+            ),
+            {"a": alice, "v": VENUE},
+        ),
+    )
 
 
 # order_create ------------------------------------------------------------------------------------

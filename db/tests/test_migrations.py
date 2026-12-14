@@ -103,6 +103,9 @@ EQUITY_CAPITAL = BASELINE.with_name("0015_equity_capital.py")
 # S4-10: 0016 (S4-05, merged as c9a1e39) is frozen too now that 0017 builds on it.
 DAILY_LOSS_SHA256 = "d304b71b5106bbffbcf249fab5d80ba0e8b1fe6d641a672d8e13ee70f84d60c1"
 DAILY_LOSS = BASELINE.with_name("0016_daily_loss.py")
+# S4-16 Part A: 0017 (S4-10, merged as 1303026) is frozen too now that 0018 builds on it.
+ORDERS_FILLS_SHA256 = "082ffc5c6548e21983094cda51af0952b4fb91db22a5535974aad81d4d5ac94f"
+ORDERS_FILLS = BASELINE.with_name("0017_orders_fills.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -586,6 +589,25 @@ def test_duplicate_candle_is_rejected(conn: Connection) -> None:
 def test_daily_loss_migration_is_unchanged() -> None:
     content = DAILY_LOSS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == DAILY_LOSS_SHA256
+
+
+def test_orders_fills_migration_is_unchanged() -> None:
+    content = ORDERS_FILLS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ORDERS_FILLS_SHA256
+
+
+def test_downgrade_of_the_orders_read_grant_restores_the_previous_shape_exactly() -> None:
+    """S4-16 Part A: 0018's downgrade takes back api_app's SELECT on orders and fills."""
+    previous = "0017"  # S4-10
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_orders_and_fills_restores_the_previous_shape_exactly() -> None:

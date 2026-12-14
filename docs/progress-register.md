@@ -83,6 +83,26 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's A1.3 option (A, B or C); #246 or #219 merging (cap) before the PR opens; then "merge N".
 - **Next recommended task:** B1.
 
+## 2026-12-14 S4-16 Part A (#234), batch 11e C1: orders and fills read API (Claude Code)
+- **Objective:** an account's orders and fills, read only, newest first, labelled, with nothing identifying and nothing from another account. Started once #219 merged (`1303026`).
+- **Implementation completed:** migration `0018_orders_read_api` (`GRANT SELECT ON orders, fills TO api_app`; downgrade revokes); `tradeapi.orders` (store with literal keyset queries naming every column; routes `GET /api/v1/accounts/{account_id}/orders` and `/fills`, `account_viewer`, session account only, 404 otherwise, 422 `invalid_cursor`, 503 `unavailable`); `api/openapi.json` and `web/src/api/schema.ts` regenerated; the route pins in `test_startup_check`; `api/src/tradeapi/orders` added to CI's no-float check. Ticket refined (Part A section), SYSTEM_ARCHITECTURE route table, BACKLOG row.
+- **Files changed:** `db/migrations/versions/0018_orders_read_api.py`, `db/tests/test_migrations.py` (0017 frozen; 0018 downgrade test), `db/tests/test_orders.py`, `api/src/tradeapi/orders/*`, `api/src/tradeapi/app.py`, `api/tests/orders/*`, `api/tests/rbac/test_startup_check.py`, `api/openapi.json`, `web/src/api/schema.ts`, `.github/workflows/ci.yml`, the docs above, this file.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB and Redis as in CI):** `api/tests/orders api/tests/rbac db/tests/test_orders.py`: 772 passed. `db/tests/test_migrations.py db/tests/test_isolation.py`: 232 passed. `test_openapi_contract`: passed; `tsc --noEmit`: clean; `ruff`, `ruff format`, `mypy` (316 files): clean; no-float check: clean.
+- **Security findings:** none. A deliberate grant change (critical): `db/tests/test_orders.py` asserted that `api_app` reads none of the order tables; it now names the readers per table (`api_app` reads `orders` and `fills`, never `order_transitions`, never writes), and a new test proves the API role sees only the session account's rows.
+- **Known limitations:** no dry-run (simulated) orders are recorded in these tables yet, so every item is `testnet`. Part B (the screen) is not done. Exchange order ids are withheld until a review decides they are safe to show.
+- **Outstanding dependencies:** Claude Web's review and the owner's "merge N" (critical: grant migration).
+- **Next recommended task:** S4-16 Part B, stacked on this PR.
+
+## 2026-12-14 TD-34 (#262): a parser recursion error is a malformed body (Claude Code)
+- **Objective:** batch 11e fixes, after #246 merged. A JSON body nested deeply enough to exhaust the decoder (possible within 16 KiB on Windows CPython) reached the catch-all and answered 503 `internal_error`. It already failed closed; now it gets the documented `malformed_body` refusal.
+- **Implementation completed:** `riskengine.app._approve`: `except (ValueError, RecursionError)` around `json.loads`; the module docstring no longer says the case cannot happen. The halt-check endpoint is not on `main`; the same change goes onto the S4-09 branch with its own test. New ticket `TD-34-risk-json-recursion-error.md`, issue #262, BACKLOG row.
+- **Files changed:** `risk/src/riskengine/app.py`, `risk/tests/test_contract_notations.py`, `docs/roadmap/issues/phase-04/TD-34-risk-json-recursion-error.md`, `docs/roadmap/BACKLOG.md`, this file.
+- **Tests executed (VERIFIED, local Windows):** `risk/tests/test_contract_notations.py`: 87 passed, including #246's two deepest-body tests that failed on Windows before. New `test_a_recursion_error_in_the_parser_is_a_malformed_body_not_an_error` forces the error on every platform. With the old `except ValueError`, 3 failed (the new test and both deepest-body cases).
+- **Security findings:** none open (robustness of input parsing; it failed closed before).
+- **Known limitations:** none.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk service).
+- **Next recommended task:** S4-09's PR.
+
 ## 2026-12-14 S3-11 C2 (#57): backtest pages show a provisional G1 verdict (Claude Code)
 - **Objective:** batch 11e C2, stacked on B1 (#259): when the API marks a verdict provisional (#223), the pages say so.
 - **Implementation completed:** `web/src/features/backtests/view.ts`: a provisional verdict reads e.g. "fail (provisional)", with the API's fixed reason; a verdict without the flag is read as provisional (fail safe); "not evaluated" is never provisional. `Backtests.tsx`: the detail page shows "Provisional: <reason>" under the verdict.
