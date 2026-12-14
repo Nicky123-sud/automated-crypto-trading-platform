@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-14 S4-16 Part A (#234), batch 11e C1: orders and fills read API (Claude Code)
+- **Objective:** an account's orders and fills, read only, newest first, labelled, with nothing identifying and nothing from another account. Started once #219 merged (`1303026`).
+- **Implementation completed:** migration `0018_orders_read_api` (`GRANT SELECT ON orders, fills TO api_app`; downgrade revokes); `tradeapi.orders` (store with literal keyset queries naming every column; routes `GET /api/v1/accounts/{account_id}/orders` and `/fills`, `account_viewer`, session account only, 404 otherwise, 422 `invalid_cursor`, 503 `unavailable`); `api/openapi.json` and `web/src/api/schema.ts` regenerated; the route pins in `test_startup_check`; `api/src/tradeapi/orders` added to CI's no-float check. Ticket refined (Part A section), SYSTEM_ARCHITECTURE route table, BACKLOG row.
+- **Files changed:** `db/migrations/versions/0018_orders_read_api.py`, `db/tests/test_migrations.py` (0017 frozen; 0018 downgrade test), `db/tests/test_orders.py`, `api/src/tradeapi/orders/*`, `api/src/tradeapi/app.py`, `api/tests/orders/*`, `api/tests/rbac/test_startup_check.py`, `api/openapi.json`, `web/src/api/schema.ts`, `.github/workflows/ci.yml`, the docs above, this file.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB and Redis as in CI):** `api/tests/orders api/tests/rbac db/tests/test_orders.py`: 772 passed. `db/tests/test_migrations.py db/tests/test_isolation.py`: 232 passed. `test_openapi_contract`: passed; `tsc --noEmit`: clean; `ruff`, `ruff format`, `mypy` (316 files): clean; no-float check: clean.
+- **Security findings:** none. A deliberate grant change (critical): `db/tests/test_orders.py` asserted that `api_app` reads none of the order tables; it now names the readers per table (`api_app` reads `orders` and `fills`, never `order_transitions`, never writes), and a new test proves the API role sees only the session account's rows.
+- **Known limitations:** no dry-run (simulated) orders are recorded in these tables yet, so every item is `testnet`. Part B (the screen) is not done. Exchange order ids are withheld until a review decides they are safe to show.
+- **Outstanding dependencies:** Claude Web's review and the owner's "merge N" (critical: grant migration).
+- **Next recommended task:** S4-16 Part B, stacked on this PR.
+
 ## 2026-12-14 S3-11 C2 (#57): backtest pages show a provisional G1 verdict (Claude Code)
 - **Objective:** batch 11e C2, stacked on B1 (#259): when the API marks a verdict provisional (#223), the pages say so.
 - **Implementation completed:** `web/src/features/backtests/view.ts`: a provisional verdict reads e.g. "fail (provisional)", with the API's fixed reason; a verdict without the flag is read as provisional (fail safe); "not evaluated" is never provisional. `Backtests.tsx`: the detail page shows "Provisional: <reason>" under the verdict.

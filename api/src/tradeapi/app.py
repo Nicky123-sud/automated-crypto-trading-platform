@@ -36,6 +36,7 @@ from tradeapi.keys.routes import router as keys_router
 from tradeapi.logging import configure_logging, get_logger
 from tradeapi.market.routes import router as market_router
 from tradeapi.market.ws import router as market_ws_router
+from tradeapi.orders.routes import router as orders_router
 from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
 from tradeapi.settings import Settings, load_settings
@@ -192,6 +193,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(halt_router)  # S4-07a: emergency stop and clear
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
+    app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:
