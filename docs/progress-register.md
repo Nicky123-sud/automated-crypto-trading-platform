@@ -68,6 +68,24 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the five hard limits (report bodies and charts unavailable; pre-G1 runs `not_evaluated`, no back-fill; metrics only as written; serving bodies needs a read-only worker and the owner's S3 approval, A42). G1's sideways rule is still a proposal (#223, OWNER DECISION REQUIRED): a real run recorded before that decision carries a G1 verdict that depends on it; none was made here. `research_runs` is append-only, so the tests filter on their own strategy names (an "empty store" is an empty filtered list).
 - **Outstanding dependencies:** the owner's "merge N" (non-critical: no migration, grant or dependency).
 - **Next recommended task:** C1 (S3-11 Part B pages, stacked on this PR).
+## 2026-12-14 S6-10 Part A (#92), batch 11d C0.1: investor wording added to the demo runbook (Claude Code)
+- **Objective:** close the one gap in #241: the investor wording that was marked NOT INCLUDED.
+- **Implementation completed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md` section 1 now holds the owner's wording verbatim (quoted from batch 11d), and directly under it the rule for leaving out its second sentence until the owner authorises testnet order runs (M19 cases, S4-10 and S4-07b runs). Main merged in (register conflict: both sides kept).
+- **Files changed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md`, this file.
+- **Tests executed:** `python .github/scripts/governance_check.py` locally; CI on the new head (see the PR). VERIFIED in the PR body.
+- **Security findings:** none (docs only).
+- **Known limitations:** none new. Until testnet order runs are authorised, the presenter must use the replacement second sentence; the runbook says so next to the wording.
+- **Outstanding dependencies:** the owner's "merge 241" (docs, not a governance document).
+- **Next recommended task:** C0.2 (#242).
+
+## 2026-12-11 S6-10 Part A (#92): local demo runbook (Claude Code)
+- **Objective:** batch 10 Track C2. One document for the owner-led local demo: start-up, environment check, walkthrough, halt drill, shutdown, and what must never be shown or said.
+- **Implementation completed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md` (commands copied from LOCAL_STACK_RUNBOOK and RUNBOOK; each step labelled VERIFIED or NOT VERIFIED; a "not available yet" table with tickets; no host, key, account id or IP beyond 127.0.0.1); operations index updated.
+- **Verified on this machine (11 Dec 2026):** stack up with five services healthy (after `down` to clear a stale network); local database migrated 0011 to 0016; the API image had to be rebuilt before `/ready` answered 200 (a new runbook step); health `ok`; Freqtrade `pong`; risk healthy; halt rows readable (both halted); dashboard `/` to `/login` 307, `/login` 200; shutdown with `down`. Not run: sign-in (owner's credentials), role provisioning (roles existed), the halt clear (owner's action). No order was placed, amended or cancelled.
+- **Security findings:** none. Only `POSTGRES_PASSWORD` was read from the local `.env`, by a wrapper that never prints it; no other key touched.
+- **Known limitations:** **the investor wording from the demo plan's section 6 is not included**: that plan is not in the repository or on this machine; the runbook marks the gap and points to 10-investor-description.md meanwhile.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, docs); #236 first (built on it).
+- **Next recommended task:** C3, TD-15 item 1.
 
 ## 2026-12-11 S4-04 Part A (#62): pre-trade checks without cap values (Claude Code)
 - **Objective:** batch 10 Track A1. The real pre-trade checks in their fixed order, with no owner-approved cap values: every entry is still refused.
@@ -1559,3 +1577,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no form (S3-09b, after S2-05b); platform-owner approval not built; the loader is not yet wired into the Freqtrade strategies (S4-09 and S3-06 read it).
 - **Outstanding dependencies:** the owner's "merge N" (critical: configuration that feeds orders, step-up, a migration with RLS and grants, a CI workflow change). Migration order with #193.
 - **Next recommended task:** S3-06 depends on S3-04 (#195); the research track is at its two-PR limit.
+
+## 2026-12-11 S7-04 Part A (#96): audit-chain anchors and the tamper drill
+- **Objective:** close the S2-06 gap (a superuser who edits a row and recomputes every later hash and the head) with head anchors kept outside the database.
+- **Implementation completed:** `tradeapi.audit.anchor` (`--out <file>`; verifies first, also against the file's earlier anchors, in one REPEATABLE READ snapshot; refuses a path inside a git work tree; appends only; never reads `details`). `tradeapi.audit.verify --anchors <file>`: new reasons `anchor_mismatch` and `anchor_beyond_head`; malformed, empty or unreadable anchor file exits 2 naming the line number only. Without `--anchors`, output and exit codes unchanged. Docs: DATABASE_ARCHITECTURE, SECURITY_CONTROLS.
+- **Tests executed (local, VERIFIED):** `api/tests/test_audit_anchor.py` and the unchanged `api/tests/test_audit_verify.py`: 47 passed, `tradeapi.audit` 98.68% (branch). `db/tests/test_audit_anchor_drill.py` (4 tests, the drill) on a throwaway `timescale/timescaledb:2.32.2-pg16`; full `db/tests`: 637 passed. ruff, ruff format, mypy (280 files), bandit clean.
+- **Security findings:** none. No migration, no change to how audit rows are written, no grant, role or dependency change.
+- **Known limitations:** the local anchor file is not write-once; nothing takes anchors on a schedule yet (Part B: nightly job, Object Lock bucket after the owner's A42 approval, S6-04 alert).
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: read-only tooling and tests).
+- **Next recommended task:** S7-04 Part B after S6-03.
+## 2026-12-11 Docs: backlog sync before batch 11c (#247)
+- **Objective:** record the batch 11c Claude Web refinements before their tickets start.
+- **Implementation completed:** Part A refinements, to the full ticket standard, for S7-01 (#93, comparison tool in `paper_compare.py`; the "Files or components" line corrected, `calibrate.py` left alone), S6-09 (#91, weekly paper-report builder, stacked on S7-01 Part A) and S7-04 (#96, local anchors, `verify --anchors`, the tamper drill). BACKLOG: the three rows and the batch 11c Now table. S7-02 unchanged (no "approve D4").
+- **Tests executed:** governance check, 0 problems (VERIFIED). No code.
+- **Known limitations:** the batch 11 step 0 items (the batch 11 file, including step 0.3) were not available to Claude Code; only what batch 11c states is recorded (NOT VERIFIED against batch 11).
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** D3 S7-04 Part A, B1 S7-01 Part A.
