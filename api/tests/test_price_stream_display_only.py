@@ -26,6 +26,10 @@ ALLOWED = {
     # TD-13: the label table. It names the endpoints in its docstring only; it holds no Redis key,
     # channel or client (the import test below would also fail if trading code imported it).
     "api/src/tradeapi/market/sources.py",
+    # S2-11: the CI end-to-end seed stands in for the relay (writes simulated prices, runs only in
+    # the e2e job's throwaway stack). It is not trading code: the import test below still covers
+    # every trading folder.
+    ".github/scripts/e2e_seed.py",
 }
 TRADING_CODE = ["engine/strategy", "engine/guard", "libs/tradecore/src", "backtest/src", "risk"]
 FORBIDDEN_IMPORTS = ("tradeapi.market", "redis", "engine.marketfeed", "websockets")
