@@ -31,7 +31,8 @@ test("user A sees their own account, labelled values only, and cannot reach acco
   // Every price carries its source: the e2e feed is a recorded fixture, labelled SIMULATED.
   const btc = page.getByRole("article", { name: "BTC/USDT price" });
   await expect(btc.getByText("SIMULATED")).toBeVisible();
-  await expect(btc.getByText("64000.15")).toBeVisible();
+  // The dashboard groups thousands (web/src/lib/money.ts, not the browser locale): 64,000.15.
+  await expect(btc.getByText("64,000.15", { exact: true })).toBeVisible();
 
   // No simulated account is bound in CI: the portfolio is unavailable and shows no number.
   const portfolio = page.getByRole("article", { name: "Portfolio value" });
