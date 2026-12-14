@@ -1,62 +1,61 @@
 # Progress register
 
-## Status (7 Dec 2026; update with every entry)
+## Status (10 Dec 2026; update with every entry)
 
 ### 1. Overall
 
 | Item | State |
 |---|---|
-| Current phase | Phase 2, Sprint 2: backend and dashboard (A26), multi-user (A27, ADR-012). Development of Phases 3 to 9 authorised (A37, 7 Dec); Phase 1 closeout continues alongside |
-| Working mode | A38. Second batch marked READY by the owner on 7 Dec 2026: TD-09, TD-08, S2-08, S2-09, TD-01, TD-05, S3-03, S4-01. S2-08, S2-09 and S3-03 are stopped at the ticket stage (S2-07 and S3-02 not implemented). S2-05 in review (PR #145). Critical PRs wait for the owner's "merge N"; work continues meanwhile |
-| Issues done per phase (GitHub milestones, 7 Dec) | P1 13/17 (76%); P2 5/19 (26%); P3 1/12 (8%); P4 0/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
-| Gates | G1: Awaiting (no backtest evidence yet; S3-04/S3-05 not started). G2: Awaiting. G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Completed | S1-02 #3, S1-03 #4, S1-04 #5, S1-05 #6, S1-06 #7, S1-07 #8, S1-08 #9, S1-12 #13, S1-13 #27/#32, #30. PR #34 (CO-7) merged 3 Dec. PR #109 (issues published, Phase 2 approval, ADR-012) merged 3 Dec, 22:32 UTC. S2-01 #35 (PR #112, 4 Dec). S1-09 #10 (PR #26, merged 4 Dec, 02:00 UTC). S3-01 #47 (PR #121, `d41dd48`, 6 Dec). S2-03 #37 (PR #120, `f6b8ec2`, 7 Dec, owner's "merge pr 120"). #122 S3-01-F1 stop-missing exit (PR #133, `00b1028`, 7 Dec, owner's "merge #133") |
-| Not authorised | CO-8 (M19 order probe, O18) and every testnet order create/modify/cancel run; live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend; risk-limit or scope changes. Phases 3 to 9 development authorised by A37 (PR #130 merged 7 Dec); `status:not-authorised` removed from those issues |
+| Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
+| Working mode | A47: every PR waits for the owner's "merge N". Batch 8 (10 Dec): two tracks, up to three tickets each, never more than two unmerged PRs deep in one stack (owner's instruction for this batch; A59 is a proposal, not recorded) |
+| Issues closed per phase (GitHub milestones, 10 Dec) | P1 13/17; P2 12/20; P3 7/14; P4 2/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
+| Gates | G1: Awaiting (the runner exists, S3-04; no candidate assessed). G2: Awaiting (S3-05 not merged). G3: Awaiting. None assessed; development approval never passes a gate (A37) |
+| Migrations on `main` | 0001 to 0013 (0013 persistent halt, S4-07a). #197 holds 0014 |
+| Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
 
 | Component | Status | PR | Tests |
 |---|---|---|---|
-| API service skeleton (S2-01) | Completed | #112 | 168 API tests without services; 210 with TimescaleDB and Redis (CI), `tradeapi` coverage 98.94% |
-| Auth: password, TOTP, sessions, lockout, rate limit (S2-03) | Completed | #120 | Included in the 210 API tests; owner's local login verified 7 Dec |
-| RBAC, deny by default (S2-04) | Completed (merged 7 Dec 2026) | #137 | 508 API tests with TimescaleDB and Redis (168 HTTP matrix cases), `tradeapi` coverage 98.22%; 174 database tests |
-| Owner step-up, WebAuthn (S2-05) | Completed (merged 7 Dec 2026); physical-key check before S6-02 (A39) | #145 | 97 owner tests (simulated authenticators, genuine signatures), `tradeapi.owner` 95.79% (branch); 31 new database tests |
-| Hash-chained audit log (S2-06) | Completed (merged 7 Dec 2026) | #138 | 216 database tests (42 new chain tests); 527 API tests; verifier exit 0 on a database with 136 auth rows |
-| Database and migrations (0001-0003, RLS) | Completed to 0003 | #116, #120 | 154 database tests (CI) |
-| Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | 1,126 tests, coverage 99.09% (>= 95%) |
-| Risk engine (S4-01 to S4-07) | Not started | None | None |
-| Execution: strategy base and Freqtrade dry-run (S3-01, #122) | Completed: S3-01 and #122 (stop-loss fail-closed) | #121, #133 | 185 engine tests, 40 container tests in the pinned Freqtrade image (CI `stack` job) |
-| Watchdog (S6-06 to S6-08) | Not started | None | None |
-| Data and backtest | Candle downloader (S1-08) and L2 recorder (S1-09) completed; realism layer and runner (S3-02 to S3-05) not started | #23, #26 | Included in the 1,126 library tests |
+| API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
+| Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
+| Database and migrations | Completed to 0013, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
+| Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry (`not_implemented`) | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
+| Risk checks (S4-03 equity and floor, S4-05 daily loss), order lifecycle (S4-10) | READY (batch 8) | | |
+| Execution: strategy base and Freqtrade dry-run (S3-01, #122, TD-04) | Completed | #121, #133, #156 | Engine tests and container tests in the pinned Freqtrade image |
+| Research store and catalog (S3-10) | Completed; the S3 bucket is not created (needs the owner's spend approval) | #189 | Local and Stubber tests, catalog database tests |
+| Backtest runner, baselines, doubled costs (S3-04) | Completed | #195 | `backtest` 98.76% in CI (gate 95%) |
+| Strategy configuration approval (S3-09a) | ON HOLD (corrections, then Claude Web's second review) | #197 | |
+| Watchdog (S6-06 to S6-08) | Not started | | |
 
 ### 3. Frontend
 
 | Component | Status | PR | Tests |
 |---|---|---|---|
-| Dashboard foundation (S2-09) | Not started | None | None |
-| Login UI | Not started (the API exists, S2-03) | None | None |
-| Trading views (S2-10 overview screens, S3-11 backtest pages) | Not started | None | None |
-| Admin (S2-13 invitations and user administration) | Not started | None | None |
+| Dashboard foundation and login (S2-09) | Completed; the issue waits for the owner's local login check | #160 | Vitest in CI |
+| Live prices through the web server (TD-11) | Completed; pushed prices in the browser need S2-10 | #178 | |
+| Overview screens (S2-10) | HELD for the owner's screenshot review | #170 | |
+| CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | Not started | | |
 
 ### 4. Security and infrastructure
 
 | Item | State |
 |---|---|
-| CI checks | 9 checks (quality, security with gitleaks/bandit/Semgrep/pip-audit, database, stack, terraform validate/Checkov, CodeQL x3, governance-checks). Green on `main` at `64f48d5` (run 47815211084) |
-| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (this token gets HTTP 403 on the alerts API): owner to confirm |
-| Secrets scanning | gitleaks passes in CI. GitHub secret-scanning settings are not readable by this token: owner to confirm (CO-1) |
-| Open findings | TD-02 #113 (high, log redaction; before S2-14); TD-03 #127 (medium, trusted-proxy IP and per-email rate limit; before S6-02); LOW notes on #38 (`api_app` reads all of `users`) and #40 (`record_auth_event` actor) |
-| Repository protection | Public; ruleset 28615675 active, 0 bypass actors; `main` protected (API, 05:33 UTC; A24) |
-| Infrastructure | Local compose stack only; no cloud resources (S6-01 needs the owner's approval) |
+| CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks. Green on `main` at `defdfbc` (run 48485631680) |
+| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
+| Open findings | TD-14 #183 partly done (Debian findings wait for TD-16 #188); TD-15 #184; TD-18 to TD-20 (specs, unpublished); TD-21 (spec, #198) |
+| Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
+| Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
 ### 5. Blockers and owner decisions pending
 
 | Item | State |
 |---|---|
-| Blocked on the owner | CO-1 (#2 settings evidence, rejected push, security-feature confirmation); CO-3 (owner's machine and testnet key); O22 (legal and data protection before other users trade real money); confirm the #29 alerts closed |
-| Awaiting the owner's merge | None (#132 merged as `15a9818`, #133 as `00b1028`) |
-| Awaiting the owner | Physical FIDO2 key verification (primary and backup) before production deployment, S6-02 (owner decision, 7 Dec 2026); merge of the A39 decision-register entry |
-| Owner decisions outstanding | See the owner decision queue in [decision-register.md](decision-register.md); new on 5 Dec: A30 adds BNB/USDT; A29 approves Phase 3 research in parallel. 7 Dec: A36 (real name allowed, supersedes A31; O15 revisited), A37 (Phases 3 to 9 development) |
+| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); exposure-cap values (S4-04, S4-06, S4-09); O22 |
+| Awaiting the owner's merge | See the open PRs and the batch 8 report: sync PR, #198, then the batch 8 PRs; #197 after Claude Web's second review; held #170 and #181 |
+| Owner decisions outstanding | A59 (two-track pace); see the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
@@ -70,6 +69,562 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** stacked on S2-10 (#170), which is held for the owner's screenshot review. The canary PR (vulnerable dependency plus an XSS sink) is opened after this PR's own run is green, then closed unmerged.
 - **Outstanding dependencies:** #170 merge; the owner's "merge N".
 - **Next recommended task:** S2-05b (step-up screens), after S2-11.
+## 2026-12-14 S4-16 Part A (#234), batch 11e C1: orders and fills read API (Claude Code)
+- **Objective:** an account's orders and fills, read only, newest first, labelled, with nothing identifying and nothing from another account. Started once #219 merged (`1303026`).
+- **Implementation completed:** migration `0018_orders_read_api` (`GRANT SELECT ON orders, fills TO api_app`; downgrade revokes); `tradeapi.orders` (store with literal keyset queries naming every column; routes `GET /api/v1/accounts/{account_id}/orders` and `/fills`, `account_viewer`, session account only, 404 otherwise, 422 `invalid_cursor`, 503 `unavailable`); `api/openapi.json` and `web/src/api/schema.ts` regenerated; the route pins in `test_startup_check`; `api/src/tradeapi/orders` added to CI's no-float check. Ticket refined (Part A section), SYSTEM_ARCHITECTURE route table, BACKLOG row.
+- **Files changed:** `db/migrations/versions/0018_orders_read_api.py`, `db/tests/test_migrations.py` (0017 frozen; 0018 downgrade test), `db/tests/test_orders.py`, `api/src/tradeapi/orders/*`, `api/src/tradeapi/app.py`, `api/tests/orders/*`, `api/tests/rbac/test_startup_check.py`, `api/openapi.json`, `web/src/api/schema.ts`, `.github/workflows/ci.yml`, the docs above, this file.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB and Redis as in CI):** `api/tests/orders api/tests/rbac db/tests/test_orders.py`: 772 passed. `db/tests/test_migrations.py db/tests/test_isolation.py`: 232 passed. `test_openapi_contract`: passed; `tsc --noEmit`: clean; `ruff`, `ruff format`, `mypy` (316 files): clean; no-float check: clean.
+- **Security findings:** none. A deliberate grant change (critical): `db/tests/test_orders.py` asserted that `api_app` reads none of the order tables; it now names the readers per table (`api_app` reads `orders` and `fills`, never `order_transitions`, never writes), and a new test proves the API role sees only the session account's rows.
+- **Known limitations:** no dry-run (simulated) orders are recorded in these tables yet, so every item is `testnet`. Part B (the screen) is not done. Exchange order ids are withheld until a review decides they are safe to show.
+- **Outstanding dependencies:** Claude Web's review and the owner's "merge N" (critical: grant migration).
+- **Next recommended task:** S4-16 Part B, stacked on this PR.
+
+## 2026-12-14 TD-34 (#262): a parser recursion error is a malformed body (Claude Code)
+- **Objective:** batch 11e fixes, after #246 merged. A JSON body nested deeply enough to exhaust the decoder (possible within 16 KiB on Windows CPython) reached the catch-all and answered 503 `internal_error`. It already failed closed; now it gets the documented `malformed_body` refusal.
+- **Implementation completed:** `riskengine.app._approve`: `except (ValueError, RecursionError)` around `json.loads`; the module docstring no longer says the case cannot happen. The halt-check endpoint is not on `main`; the same change goes onto the S4-09 branch with its own test. New ticket `TD-34-risk-json-recursion-error.md`, issue #262, BACKLOG row.
+- **Files changed:** `risk/src/riskengine/app.py`, `risk/tests/test_contract_notations.py`, `docs/roadmap/issues/phase-04/TD-34-risk-json-recursion-error.md`, `docs/roadmap/BACKLOG.md`, this file.
+- **Tests executed (VERIFIED, local Windows):** `risk/tests/test_contract_notations.py`: 87 passed, including #246's two deepest-body tests that failed on Windows before. New `test_a_recursion_error_in_the_parser_is_a_malformed_body_not_an_error` forces the error on every platform. With the old `except ValueError`, 3 failed (the new test and both deepest-body cases).
+- **Security findings:** none open (robustness of input parsing; it failed closed before).
+- **Known limitations:** none.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk service).
+- **Next recommended task:** S4-09's PR.
+
+## 2026-12-14 S3-11 C2 (#57): backtest pages show a provisional G1 verdict (Claude Code)
+- **Objective:** batch 11e C2, stacked on B1 (#259): when the API marks a verdict provisional (#223), the pages say so.
+- **Implementation completed:** `web/src/features/backtests/view.ts`: a provisional verdict reads e.g. "fail (provisional)", with the API's fixed reason; a verdict without the flag is read as provisional (fail safe); "not evaluated" is never provisional. `Backtests.tsx`: the detail page shows "Provisional: <reason>" under the verdict.
+- **Files changed:** `web/src/features/backtests/{view.ts,Backtests.tsx,Backtests.test.tsx}`, this file.
+- **Tests executed (VERIFIED, local):** `pnpm exec vitest run src/features/backtests`: 22 passed (4 new: provisional badge and reason, approved shows the plain verdict, not evaluated never provisional, a missing flag reads as provisional; existing fixtures gain the new field). `pnpm test`: 15 files, 202 passed. `pnpm typecheck`, `pnpm lint`: clean.
+- **Security findings:** none.
+- **Known limitations:** no new screenshots (a text change inside the existing badge and one line on the detail page). Stacked on #259; its diff includes B1 until #259 merges.
+- **Outstanding dependencies:** #259 first; the owner's "merge N" (non-critical, UI only).
+- **Next recommended task:** A2, C1 and A3 once #219 merges.
+
+## 2026-12-14 S3-11 B1 (#57, #223): G1 verdict marked provisional while the sideways rule is open (Claude Code)
+- **Objective:** batch 11e B1, finding R1 of Claude Web's review of #252: `g1.py` said no real verdict is recorded before the owner decides the sideways rule, but the runner records one on every new run. No criterion changes.
+- **Implementation completed:** `backtest/g1.py`: `SIDEWAYS_RULE_STATUS = "proposed"` and a corrected docstring (verdicts are recorded and marked provisional until #223). `backtest/run.py`: every run writes `g1rule_sideways` with that status (the key never starts with `g1_`, so it is never read as a criterion). `backtest/store/catalog.py`: metrics stay Decimal strings, with one narrow exception: a `g1rule_*` key may hold only `"proposed"` or `"approved"`. API `VerdictOut`: `provisional` (true for an evaluated run unless its marker is `"approved"`; absent counts as provisional) and the fixed `provisional_reason` "The sideways-period rule awaits the owner's decision (#223)"; the marker is never shown as a metric; `not_evaluated` runs get `provisional: false`. `api/openapi.json` and `web/src/api/schema.ts` regenerated.
+- **Files changed:** `backtest/src/backtest/{g1,run}.py`, `backtest/src/backtest/store/catalog.py`, `api/src/tradeapi/backtests/routes.py`, `api/openapi.json`, `web/src/api/schema.ts`, `backtest/tests/{test_runner,test_runner_db}.py`, `api/tests/backtests/test_backtests.py`, `web/src/features/backtests/Backtests.test.tsx` (the fixtures name the new required `provisional` field; CI's first run on this PR failed type-checking without it, fixed in `4be9250`), this file.
+- **Tests executed (VERIFIED, local, fresh TimescaleDB and Redis):** `api/tests/backtests`, the OpenAPI contract, `backtest/tests/test_runner_db.py`, `test_store_catalog.py`: 31 passed. `backtest/tests` (no database): 442 passed, 2 skipped. New: the runner records the marker; the catalog accepts only a rule status besides Decimal strings; the API shows `provisional: true` with the marker and without it, `false` for `"approved"`, unchanged `not_evaluated`; the forbidden-field hook still checks every response. `ruff`, `ruff format`, `mypy` (293 files): clean.
+- **Security findings:** none.
+- **Known limitations:** the catalog exception is a design choice: the batch text names the string `"proposed"`, and the catalog accepted only Decimal strings, so a narrow allow-list keeps every other metric Decimal-only. Runs recorded before this change have no marker and are shown as provisional.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); B2 waits for the #223 rule.
+- **Next recommended task:** C2 (the marker on the pages, stacked on this PR).
+
+## 2026-12-14 Docs: backlog sync before batch 11e (#257) (Claude Code)
+- **Objective:** batch 11e step 0. Bring BACKLOG.md and the ticket files up to date after the 14 Dec merges, record the refined S4-09 ticket, and give #254 and #255 their proposed-scope files.
+- **Implementation completed:**
+  - BACKLOG.md: DONE with commits for TD-28 isolation (#240 `badee17`, cause still NOT VERIFIED), TD-29 (#239 `3d9b4ef`), S4-04 Part A (#237 `1eddd46`), S4-14 Part A (#244 `7633d66`), S5-09 Part A (#238 `4886837`), S6-10 Part A (#241 `26a6b55`), S6-09 Part A (#251 `bbdfeac`), S7-01 Part A (#250 `b76ecce`), S7-04 Part A (#249 `86bb42f`), S3-11 Part A (#252 `2cacb50`) and Part B (#253 `07ad29a`, Playwright case after #181), S2-12 Part A (#256 `9f4c60e`). The docs PRs #243 (A60, `8f53397`), #236 (`adffa24`) and #248 (`e69c452`) are in the "Last updated" line. #242, #246 and #219 are still open. "Now" is batch 11e with its "Start when" column; stale BLOCKED entries fixed (S4-09 builds now; S3-11 Part B done except Playwright); PD-2 removed from Owner actions (A60).
+  - `S4-09-freqtrade-risk-client.md`: refined to the full standard from batch 11e A1.0 (16-field headings kept; the rest under "Ticket control"), including the A1.3 options. TD-21 marked "folded into S4-09". Issue #67's title and body synced with the file.
+  - `S3-11-backtest-ui-gate-report.md`: Part A and Part B as merged (limits 1 to 5), and B1. `S2-12-auth-threat-model-review.md`: Part A as merged, Part B (screens after #181, headers and CSP, the O7 package).
+  - New `TD-31-credential-lifecycle.md` (#254) and `TD-32-session-lifetime-and-list.md` (#255) with "Proposed scope, OWNER DECISION REQUIRED"; BACKLOG rows added. #254 and #255 retitled `[TD-31] ...` and `[TD-32] ...` so the publisher counts them as published and never creates a duplicate.
+- **Files changed:** `docs/roadmap/BACKLOG.md`, `docs/roadmap/issues/phase-04/S4-09-freqtrade-risk-client.md`, `docs/roadmap/issues/phase-04/TD-21-s4-09-halt-recheck-before-send.md`, `docs/roadmap/issues/phase-03/S3-11-backtest-ui-gate-report.md`, `docs/roadmap/issues/phase-02/S2-12-auth-threat-model-review.md`, `docs/roadmap/issues/phase-02/TD-31-credential-lifecycle.md`, `docs/roadmap/issues/phase-02/TD-32-session-lifetime-and-list.md`, `docs/roadmap/issues/phase-04/TD-33-per-account-risk-service-keys.md`, this file.
+- **Tests executed (VERIFIED):** `python .github/scripts/governance_check.py`: 0 problems. Publisher dry runs for Phases 2, 3 and 4: "0 to create" each (TD-31 and TD-32 skip as #254 and #255; S4-09's changed title reported only).
+- **Issue-to-PR map (open work, batch 11e):** #184 item 1 -> PR #242 (merged 14 Dec, `b5aab39`; BACKLOG updated); #245 -> PR #246 (critical, open); #68 -> PR #219 (critical, open); #57 and #223 B1 -> PR #259; C2 -> PR #260 (stacked on #259); #67 and #217 -> `feat/67-freqtrade-risk-client` (branch only; PR when #246 or #219 merges); #257 -> this PR.
+- **Batch 11e fixes (14 Dec, Claude Web review):** A1.3 wording changed from "awaits the owner's confirmation" to "Approved by the owner, 14 Dec 2026 13:11 UTC" (BACKLOG Now row and S4-09 row; S4-09 ticket A1.3 heading and Owner approvals row), with the owner's seven requirements and options B and C marked rejected. New `TD-33-per-account-risk-service-keys.md` (critical, spec only; tenant isolation between service callers, described by class) and its BACKLOG row; published as #261 with the Phase 4 publisher (dry run first: 1 to create).
+- **Security findings:** none.
+- **Known limitations:** none.
+- **Outstanding dependencies:** the owner's "merge N" (docs, not a governance document).
+- **Next recommended task:** B1 (G1 provisional marker), then C2 stacked on it.
+
+## 2026-12-14 S4-10 (#68, PR #219), batch 11d C0.3: the A0 boundary (Claude Code)
+- **Objective:** the A0 boundary that ADR-014 (Approved, A60) needs before #219 merges: no service can reach the placing calls, and `cancel` never deletes a protective stop.
+- **Implementation completed:** (a) `engine/tests/test_order_boundary.py`: an AST import-graph scan of every first-party module (`engine`, `riskengine`, `tradeapi`, `tradecore`, `backtest`; nothing executed). It fails if any module under `risk/`, `api/`, `engine/strategy`, `engine/marketfeed`, `engine/recorder` (also `engine/user_data`, `engine/guard`), or any service entry point (every `__main__` module, and `tradeapi.app` / `riskengine.app` from the Dockerfiles), can reach a module that calls `.place(` or `.amend_quantity(` or names the exchange order endpoint itself. The placing modules outside tests are pinned to `engine.execution.lifecycle` (S4-10's place-at-most-once), and no non-test module imports it; a self-test proves the scan catches a placer. The M19 probe (`spikes/m19/stop_orders.py`) is a standalone script outside every package. (b) `TestnetClient.cancel` looks the order up first and sends no DELETE unless the lookup answers with a plain entry order (`LIMIT`, `LIMIT_MAKER`, `MARKET`, not in an order list): `STOP_LOSS`, `STOP_LOSS_LIMIT`, any order-list (OCO) leg, an unknown or missing type or list id, an absent order or an unanswered lookup are refused (`ProtectiveStopError`, `ExchangeError`, `OutcomeUnknownError`) with no DELETE. `ExchangeOrder` now carries `order_type` and `order_list_id`. (c) No Freqtrade change. Main merged in (register: both sides kept).
+- **Files changed:** `engine/execution/client.py`, `engine/tests/test_execution.py` (fake exchange answers now carry `type` and `orderListId` as Binance does; the two scripted cancel cases start with the lookup answer), `engine/tests/test_order_boundary.py` (new), this file.
+- **Tests executed (VERIFIED, local, fresh TimescaleDB 2.32.2-pg16 container):** `uv run pytest db/tests engine/tests`: **1211 passed, 4 skipped** in 935 s (the 4 skips are the `testnet_orders` cases, skipped without `TESTNET_ORDERS=1` and a key; none was run). Boundary: 96 passed (94 roots plus the pin and the detector self-test). A0 cancel: 11 passed. R1 to R6 re-run and passing: `test_r1_reconcile_never_places_a_recorded_order_that_never_reached_the_exchange`, the R2, R3, R4 cases in `engine/tests/test_execution.py` and `db/tests/test_order_lifecycle.py`, the four R5 lock tests, `test_r6_the_pattern_check_is_an_explicit_refusal_not_an_assert`. `ruff`, `ruff format`, `mypy` (294 files), Bandit over `engine/execution`: clean. No testnet call of any kind.
+- **Security findings:** none.
+- **Known limitations:** `engine.execution.lifecycle` still holds S4-10's placing path (used only by tests and, once authorised, the S4-10 testnet runs); the boundary test pins it and proves no service reaches it. Whether it should stay after A2 is for Claude Web's A0 re-review. R7 (bounded reconcile wait) is A2's, not here.
+- **Outstanding dependencies:** Claude Web's re-review of A0, then the owner's "merge 219" (critical).
+- **Next recommended task:** B0 (S3-11 Part A).
+
+## 2026-12-11 S4-10 (#68, PR #219): review changes R5 and R6 (Claude Code)
+- **Objective:** Claude Web's required changes R5 and R6 to #219 (batch 10, step R-219).
+- **Implementation completed:**
+  - **R5:** `submit` and `reconcile` hold one session-level advisory lock per account (`lifecycle.account_lock`, keys `(5410, 32 bits of SHA-256 of the account id)`): `submit` from before the insert until after its last commit, `reconcile` for its whole pass. A reconcile during an in-flight send waits, then applies what the send placed; it never expires a `new` row still being sent. If the session's transaction has failed, the connection is invalidated, which releases the lock. R1 is kept: reconcile still never places.
+  - **R6:** `order_ids.py` checks the Binance pattern with `if not BINANCE_PATTERN.fullmatch(value): raise ValueError(...)` instead of an `assert`.
+  - Docs: EXCHANGE_INTEGRATION. No migration change (0017 still revises 0016).
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (284 files), the no-float check and Bandit on `engine/execution` are clean. New tests: a reconcile started while a send is held open waits on the account's advisory lock (seen in `pg_locks`), the row stays `new`, then the send's result is applied (`submitted`), reconcile counts it as applied and nothing is re-sent; the lock is free after an unknown outcome; a failed transaction invalidates the session and frees the lock; the lock keys; R6's explicit refusal. Full `db/tests` on a fresh TimescaleDB: **691 passed**. `engine/execution` coverage from the unit and database tests: 98% (gate 95%), `lifecycle.py` 100%.
+- **Security findings:** none.
+- **Known limitations:** **A0 (ADR-014 import boundary) is not done:** the owner's written PD-2 approval of ADR-014 has not been given, so per batch 10 nothing else was done for it. Two submits for one account now run one after the other, and a reconcile waits for at most one send's worst case. The exchange-side in-flight gap (INFERRED) is unchanged. The testnet runs are still not authorised; #68 stays open.
+- **Outstanding dependencies:** Claude Web's re-review, then the owner's "merge 219" (critical).
+- **Next recommended task:** R-228, the tile label CSS fix.
+
+## 2026-12-10 S4-10 (#68, PR #219): review changes R1 to R4 (Claude Code)
+- **Objective:** Claude Web's required changes to #219 (batch 9, step A1); everything else unchanged.
+- **Implementation completed:**
+  - **R1:** `reconcile()` never places an order. A row still `new` and confirmed absent moves to `expired` ("not placed before restart; not re-sent"), counted as `expired_unplaced`; the caller decides again through the risk service.
+  - **R2:** after a send with no definitive answer, a later definitive refusal (other than -2013 on the lookup) raises `OutcomeUnknownError`, so `submit()` leaves the row `new`.
+  - **R3:** no redirects. `hosts.no_redirect_opener()` is used by `engine/execution/client.py` and `engine/keycheck`, and a 3xx is a definitive refusal.
+  - **R4:** `CircuitOpenError` maps to `OutcomeUnknownError` in place, lookup, amend and fills; reconcile rolls back and goes on. `cancel()` bypasses the breaker's cool-down.
+  - Migration 0017 is unchanged (R1 uses the existing `new -> expired` move). Docs: EXCHANGE_INTEGRATION.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (281 files) and the no-float check are clean. `engine/tests`: 403 passed, 4 skipped (`testnet_orders`). New tests:
+  - R1: reconcile expires an unsent order and sends nothing, twice.
+  - R2: unit tests for a lookup refusal and a POST refusal after an unanswered send, and a refusal with no earlier send staying a refusal; plus a database test, where the row stays `new` and the next reconcile finds and applies the order.
+  - R3: a 302 answer is refused; local servers show a 302 to another host is not followed and that host never receives `X-MBX-APIKEY`; keycheck's default opener refuses redirects.
+  - R4: an open breaker is an unknown outcome for place, lookup, fills and amend; a cancel goes through during the cool-down; reconcile with an open breaker rolls back twice and finishes.
+  - Two rejected-path tests (lifecycle 100%).
+  - Coverage of `engine/execution` from the unit and database tests together: 98% (gate 95%).
+  - Full `db/tests` on a fresh TimescaleDB: 687 passed.
+- **Security findings:** none. R3 closes a header leak to a redirect target.
+- **Known limitations:** **the in-flight gap (INFERRED):** a lookup right after a timed-out send can answer -2013 while the order is still in flight; backoff and Binance's duplicate check for open ids mitigate it. The testnet runs are still not authorised; #68 stays open.
+- **Outstanding dependencies:** Claude Web's re-review, then the owner's "merge 219" (critical).
+- **Next recommended task:** A2, TD-18 to TD-20.
+
+## 2026-12-10 S4-10 (#68): order lifecycle, deterministic ids, retries, partial fills (Claude Code)
+- **Objective:** model every order our code places, with deterministic client order ids, lookup before any resend, partial fills, rate-limit backoff and a complete state history; Binance Spot Testnet only (FR-19, NEW-6, NFR-05, A46).
+- **Implementation completed:**
+  - `engine/execution/`: `hosts.py` (allowlist `testnet.binance.vision` only, checked on every request and in config validation), `order_ids.py`, `states.py`, `ratelimit.py` (`Retry-After`, used-weight pause, backoff with full jitter, a circuit breaker that emits one L1 `exchange_errors` event), `client.py` (signed `urllib` client; place, look up, cancel, amend by `keepPriority`, fills; key via keycheck first), `store.py` and `lifecycle.py` (record and commit before the send; reconcile at start).
+  - **Migration 0017** (revises 0016; one head): `orders`, `order_transitions` (append-only) and `fills`, with forced RLS. Writes only through `order_create`, `order_transition` and `fill_record`, for `trading_app` and the session account; the state machine is in the database too. 0016 is now frozen by hash.
+  - CI's no-float check covers `engine/execution`; the pytest marker `testnet_orders` is registered.
+- **Design decisions for review:** (1) The standard library, not CCXT and not httpx: no new dependency (`engine/keycheck` uses `urllib`; the ticket's "httpx-based" was inaccurate). (2) A lookup comes before **every** send, the first included. Binance accepts a re-used client id once the earlier order is filled, so only a lookup makes a duplicate request safe. (3) An unknown outcome is never retried blindly. When the attempts run out, `OutcomeUnknownError` leaves the order `new`, and `reconcile` places it only if the exchange confirms it absent. (4) An order that was once submitted and is now absent is reported, never re-sent. (5) A late fill of a cancelled order is recorded, but the state stays cancelled. (6) Every delay is whole milliseconds, so `engine/execution` joins the no-float check.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (281 files) and the no-float check are clean. `engine/tests -m "not testnet_orders"`: all passed; the unit tests give `client.py` 97%, `hosts`, `order_ids` and `states` 100%, `ratelimit` 99%. `db/tests/test_orders.py` and `test_order_lifecycle.py`: 33 passed, covering duplicate requests (one exchange order, one row), a restart mid-order (reconciles to one), partial fills counted once, illegal moves refused, another account refused, and the production venue refused. `test_isolation.py`, with the three tables in the cross-account probes, passed. Full `db/tests` on a fresh container: 683 passed (migration round trip, the 0017 downgrade shape and the frozen 0016 hash included).
+- **Testnet evidence: NOT RUN (not authorised).** The four `testnet_orders` tests (duplicate request, restart mid-order, amend and cancel, a fill read back in full) are written and skipped. They need the owner's written approval of these runs (from the M19 package) and the testnet key on the owner's machine. CI never runs them.
+- **Security findings:** none. Keys only from the environment, keycheck first, never logged. Errors never carry the signed URL (tested). The production host is refused in code, in config validation and in the database (`venue` check).
+- **Known limitations:** the acceptance criterion "duplicate-request and restart tests show exactly one exchange order **on testnet**" is met against the mocked exchange only, until the owner authorises the runs. Freqtrade's own orders are not yet observed into `orders` (S4-12 reconciler). The breaker's L1 event goes to a callback; wiring it to `risk_events` comes with its caller (S4-08).
+- **Outstanding dependencies:** the owner's "merge N" (critical: order paths, exchange integration, a migration with RLS and grants, a CI workflow change). Then the owner's authorisation of the testnet runs.
+- **Next recommended task:** the owner's decision on the S4-10 testnet runs; S4-07b (#65) is blocked until S4-10 merges.
+## 2026-12-11 TD-30 (#245): the approval contract accepts only its documented notations (Claude Code)
+- **Objective:** close the input-validation gap that S4-14 Part A (#244) found in the approval contract. The owner started it on 11 Dec 2026 as the first Track A task. Critical: risk-engine logic.
+- **Implementation completed:** `riskengine.contracts`: money strings are plain ASCII decimals with no superfluous leading zero (`[0-9]`, never `\d`); `signal_ts` must be an ISO-8601 string with an explicit offset, so a Unix time as a number or a string is refused; `request_id` and `account_id` must be canonical lower-case hyphenated UUIDs, not nil (`canonical_uuid`, which the service also uses to name a row). `riskengine.app`: a duplicate JSON key at any depth is `malformed_body`. The pipeline, the limits, the halt, the floor and the daily-loss logic are unchanged. Docs: the contract docstring, RISK_ENGINE_ARCHITECTURE section 5, the TD-30 ticket file and the BACKLOG row.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB as in CI):** `pytest risk/tests --cov=risk/src --cov-branch --cov-fail-under=80`: **276 passed**, coverage **99.34%** (after merging main with #237: **405 passed**, 99.46%) (`contracts.py` 100%). New: `test_contract_notations.py` (86, no database: positive, negative, boundary, a Hypothesis property, and service cases where a spy proves that no refused notation reaches the decision) and `test_contract_notations_db.py` (7: recorded 200 `invalid_request`, no row for a non-canonical id, nothing recorded for a duplicate key, documented forms still reach the pipeline). Against `main`'s code the new tests give **36 failed, 57 passed**. With the fix they all pass. #244's 73 adversarial tests also pass on top of this change. `ruff`, `ruff format` and `mypy` (276 files) are clean.
+- **Mutation evidence (VERIFIED):** `\d` for `[0-9]`: 3 failed; leading zeros allowed: 5; timestamp check off: 11; UUID check off: 7; nil UUID allowed: 1; duplicate keys allowed: 3.
+- **Security findings:** the gap is closed. It always failed closed: before this change such a request could not be recorded, and no approval was ever possible.
+- **Known limitations:** a signal time far in the past or future is still in contract: freshness is a pipeline rule (S4-04), not a notation. A recursion guard was considered and left out, because within the 16 KiB bound (TD-18) no JSON document is deep enough to exhaust the parser (tested at the limit).
+- **Outstanding dependencies:** critical engineering review (Claude Web), then the owner's "merge N".
+- **Next recommended task:** S4-09 (#67) after #237 merges; S2-12 Part A and S3-11 Part A in their tracks.
+## 2026-12-14 TD-15 item 1 (#184), batch 11d C0.2: forged and replayed step-up assertions (Claude Code)
+- **Objective:** prove that a forged or replayed WebAuthn assertion on the key submission changes nothing: no key, no exchange call, no counted submission, no sign-count move, and a `auth.stepup.failed` audit row.
+- **Implementation completed:** tests only, in `api/tests/keys/test_exchange_keys.py` (no production code changed). Forged: signed by an unregistered key, signature tampered, `authenticatorData` tampered after signing (higher counter), `clientDataJSON` tampered after signing. Replayed: the consumed challenge with its succeeded assertion; an assertion bound to another payload (another key hint), to another account of the same owner, and to another session. Each checks (a) 403 `step_up_failed` and no key stored; (b) exactly one new `auth.stepup.failed` row with its reason and no `auth.stepup.ok` row; (c) the injected key checker, a spy, is not called; (d) the submission counter is unchanged and the owner then gets every remaining submission and then 429 (5, or 4 after the replay case's own genuine one); (e) the stored sign count is unchanged. Main merged in (register: both sides kept).
+- **Files changed:** `api/tests/keys/test_exchange_keys.py`, this file.
+- **Tests executed (VERIFIED, local, fresh TimescaleDB 2.32.2-pg16 and Redis 8.12 containers):** `uv run pytest api/tests/keys api/tests/owner/test_stepup.py`: **75 passed** in 196 s. New tests, each PASSED: `test_a_forged_assertion_is_refused_and_changes_nothing[signed_by_another_key]`, `[signature_tampered]`, `[authenticator_data_tampered]`, `[client_data_tampered]`, `test_a_replayed_assertion_with_its_consumed_challenge_is_refused`, `test_an_assertion_bound_to_another_payload_is_refused`, `test_an_assertion_bound_to_another_account_is_refused`, `test_an_assertion_bound_to_another_session_is_refused` (8 passed). `ruff check`, `ruff format`, `mypy`: clean. CI on the new head: see #242.
+- **Security findings:** none. Every forged case is refused with reason `assertion`, every replayed or rebound case with reason `challenge`.
+- **Known limitations:** unchanged (TD-15 items 2 to 4 wait for #181 and the first testnet key).
+- **Outstanding dependencies:** Claude Web's review and the owner's "merge 242" (critical: auth).
+- **Next recommended task:** C0.3 (#219 A0 boundary).
+
+## 2026-12-11 TD-15 item 1 (#184): count key submissions after the step-up (Claude Code)
+- **Objective:** batch 10 Track C3. A session without the hardware key must not be able to use up the owner's five key submissions per hour.
+- **Implementation completed:** `PUT /api/v1/accounts/{id}/exchange-key` now runs `verify_step_up` first and counts the attempt after it succeeds and before the exchange call; a failed step-up is not counted (the step-up rules throttle it). Limit, audit-once rule and 429 unchanged.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy`: clean. `api/tests/keys` with a throwaway TimescaleDB and Redis: 33 passed. New: seven attempts without a step-up are refused (403) and not counted, after which the owner still has five submissions (the sixth is 429): **fails on the old order, passes on the new**; a key the exchange refuses still counts after the step-up (both orders).
+- **Security findings:** none; the change closes the limit-exhaustion path from TD-15.
+- **Known limitations:** items 2 to 4 of TD-15 stay open (#181 and the owner's first testnet key).
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth).
+- **Next recommended task:** none left in batch 10 without the owner; the final report follows.
+## 2026-12-14 S3-11 Part B (#57): backtest pages (Claude Code)
+- **Objective:** batch 11d C1, stacked on S3-11 Part A (#252). A runs list and a run detail page that read only Part A's endpoints, with every value labelled and nothing invented.
+- **Implementation completed:** `web/src/app/backtests/page.tsx` and `web/src/app/backtests/[id]/page.tsx`; `web/src/features/backtests/` (`view.ts`, pure: labels SIMULATED/UNAVAILABLE, verdict pass/fail/inconclusive/not evaluated, win rate held back when it would stand alone, gates for sign-in, forbidden, not found and unavailable; `Backtests.tsx`, presentational; `BacktestsClient.tsx`, reads the session first, so only the admin context calls the API, and a 401 goes to the login page). Report bodies and charts are an explicit UNAVAILABLE state with the API's reason; no chart is drawn and no sample curve exists. `web/src/api/client.ts`: `backtests()` and `backtest(id)` (path parameters encoded). CSS classes in `globals.css` (no inline style; CSP unchanged, no new style hash). No new package.
+- **Files changed:** `web/src/api/client.ts`, `web/src/app/globals.css`, `web/src/app/backtests/page.tsx`, `web/src/app/backtests/[id]/page.tsx`, `web/src/features/backtests/{view.ts,Backtests.tsx,BacktestsClient.tsx,Backtests.test.tsx}`, this file.
+- **Tests executed (VERIFIED, local):** `pnpm exec vitest run src/features/backtests`: 18 passed (no number on screen when the backend answers nothing, errors or is unreachable; an empty list says so in words; UNAVAILABLE never a placeholder; six labels per list row and never LIVE or TESTNET; report and charts UNAVAILABLE with reasons and no SVG; each verdict badge and "not evaluated"; criteria as met or not met without values; win rate never alone; role gating: only the admin context, the viewer context and a 403 get the forbidden state, a 401 signs in). Full `pnpm test`: 15 files, 198 passed. `pnpm typecheck` and `pnpm lint` (no warnings): clean. `pnpm build`: the routes `/backtests` and `/backtests/[id]` are built. Screenshots at 390 px (in a 390 px iframe: headless Edge will not lay out narrower than about 500 px) and 1440 px, from simulated fixtures with a visible SAMPLE FIXTURE banner, on the unmerged branch `screenshots/57-backtest-pages`.
+- **Security findings:** none.
+- **Known limitations:** the Playwright end-to-end case waits for #181 (S2-11); it is not stubbed or faked. The Phase 3 gate report needs real G1/G2 runs and is not in this Part. No link to `/backtests` is added to the shell yet (the admin view has no navigation); the page is reached by its address.
+- **Outstanding dependencies:** #252 (Part A) first; then the owner's screenshot review and "merge N" (non-critical, UI only).
+- **Next recommended task:** D1 (S2-12 Part A threat model).
+
+## 2026-12-14 S3-11 Part A (#57): backtest report read API, PostgreSQL metadata only (Claude Code)
+- **Objective:** batch 11d B0 (owner-approved 11 Dec 2026). A read API over the research catalog for the backtest pages (Part B), with no report bodies, and the G1 verdict recorded by every new run.
+- **Implementation completed:** `api/src/tradeapi/backtests/` (`store.py`: named columns only, never `object_key` or `backend`; `routes.py`: `GET /api/v1/backtests` paged and filtered by strategy, `GET /api/v1/backtests/{run_id}`, `platform_admin` declaration, every value labelled `simulated` or `unavailable`, `report_body` and `charts` always `unavailable` with a reason, `verdict.status` `pass`/`fail`/`inconclusive`/`not_evaluated`). `backtest/src/backtest/run.py`: G1 (criteria unchanged) runs on every new run; the `research_runs` verdict is G1's and the metrics carry `g1_<criterion>` flags (`"1"`/`"0"`, no values); the report body keeps the runner's 2x-cost verdict and adds the G1 verdict and reasons; the summary line adds `g1=`. `report.py`: the Markdown shows the G1 verdict and reasons. `api/openapi.json` and `web/src/api/schema.ts` regenerated. Docs: SYSTEM_ARCHITECTURE API table and the five hard limits; S3-11 spec Part A and Part B sections.
+- **Files changed:** `api/src/tradeapi/backtests/{__init__,store,routes}.py`, `api/src/tradeapi/app.py`, `api/tests/backtests/{__init__,conftest,test_backtests}.py`, `api/openapi.json`, `web/src/api/schema.ts`, `backtest/src/backtest/{run,report}.py`, `backtest/tests/{test_runner,test_runner_db}.py`, `docs/architecture/SYSTEM_ARCHITECTURE.md`, `docs/roadmap/issues/phase-03/S3-11-backtest-ui-gate-report.md`, this file.
+- **Tests executed (VERIFIED, local, fresh TimescaleDB and Redis containers):** `api/tests/backtests` and the OpenAPI contract: 11 passed (known answers, failed criterion without its value, not-evaluated history, unavailable never invented, empty list, 404/422, labels, paging bounds and order, owner/admin allowed and trader/viewer/viewer-context owner 403 and anonymous 401, no `backtest`/`boto3` in the locked `tradeapi` closure). Every response of the module passes a forbidden-field hook (no object key, bucket, backend, host, path or parameter; no `live`). One run of `api/tests/rbac`, `backtest/tests/test_runner_db.py` and `backtest/tests/test_store_catalog.py` against the database: 721 passed, 2 failed; the 2 failures were `test_startup_check`'s pinned route list, which did not yet name the two new routes; after pinning them as `platform_admin`, `test_startup_check`: 11 passed. The matrix adds 24 cases for the two routes (2 routes x 6 principals x own/other account), all passed in that run. `backtest/tests` (no database): 334 passed, 2 skipped (the database cases, run above). `ruff`, `ruff format`, `mypy` (283 files), Bandit: clean. CI's first run found 3 blocking Semgrep findings (`avoid-sqlalchemy-text`: SQL built with f-strings in `store.py`); fixed by three fully literal statements, not suppressed. Pinned Semgrep 1.188.0 locally on the changed files: 0 findings. The full `api/tests` with the 90% gate runs in CI.
+- **Security findings:** none.
+- **Known limitations:** the five hard limits (report bodies and charts unavailable; pre-G1 runs `not_evaluated`, no back-fill; metrics only as written; serving bodies needs a read-only worker and the owner's S3 approval, A42). G1's sideways rule is still a proposal (#223, OWNER DECISION REQUIRED): a real run recorded before that decision carries a G1 verdict that depends on it; none was made here. `research_runs` is append-only, so the tests filter on their own strategy names (an "empty store" is an empty filtered list).
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: no migration, grant or dependency).
+- **Next recommended task:** C1 (S3-11 Part B pages, stacked on this PR).
+## 2026-12-14 S2-12 Part A (#46): API and tenant-isolation threat model and internal review (Claude Code)
+- **Objective:** batch 11d D1. Threat model rows and an OWASP ASVS L2 internal review for the merged backend surface (Part B, the screens and the external-review package, comes later).
+- **Implementation completed:** `docs/security/THREAT_MODEL.md` section 5: 30 STRIDE rows (A-1 to A-30) over login, TOTP, the WebAuthn step-up, sessions, invitations, exchange keys, the audit chain, crypto-shredding, RLS, RBAC, the throttle and no-lockout rule, the price endpoints and WebSocket relay, the read endpoints, and the risk service's caller authentication and approval contract; each with its control, the test that proves it and the residual risk. Two stale rows (I5, I6) now point to section 5. `docs/reports/SECURITY_REPORTS/phase-02-review.md` (new folder): ASVS 4.0.3 L2 V2, V3, V4 (with the multi-tenant items MT-1 to MT-5) and V7, each pass, fail or N/A with evidence; O7 stated (not named). `docs/security/SECURITY_CONTROLS.md` 5.6: links only.
+- **Files changed:** `docs/security/THREAT_MODEL.md`, `docs/reports/SECURITY_REPORTS/phase-02-review.md`, `docs/security/SECURITY_CONTROLS.md`, this file.
+- **Tests executed (VERIFIED):** a script checked every `file::test` citation in both documents against `main` at `1eddd46`: 188 citations, 0 missing. Rows whose evidence is not on `main` link the PR or issue that adds it (#242, #246, #249, #217, #232). `governance_check.py`: 0 problems.
+- **Security findings:** two, filed as `type:security` and described by class only: #254 (ASVS V2: no password change, no breached-password screening, no notification of authentication changes or OTP reuse) and #255 (ASVS V3: account-view sessions last up to 7 days without an idle timeout; no session listing). Summary: V2 20 pass, 5 fail, 8 N/A; V3 12/2/3; V4 14/0/0; V7 12/0/2. Nothing is fixed in this PR.
+- **Known limitations:** an internal review by the same AI that wrote most of the code; it is not the independent review A7 requires, and not a penetration test. O7 (external reviewer) is not named. Physical keys are not exercised (S6-02).
+- **Outstanding dependencies:** the owner's "merge N" (docs, not a governance document); decisions on #254 and #255; naming O7.
+- **Next recommended task:** A1 (S4-09) on its branch.
+## 2026-12-14 S6-10 Part A (#92), batch 11d C0.1: investor wording added to the demo runbook (Claude Code)
+- **Objective:** close the one gap in #241: the investor wording that was marked NOT INCLUDED.
+- **Implementation completed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md` section 1 now holds the owner's wording verbatim (quoted from batch 11d), and directly under it the rule for leaving out its second sentence until the owner authorises testnet order runs (M19 cases, S4-10 and S4-07b runs). Main merged in (register conflict: both sides kept).
+- **Files changed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md`, this file.
+- **Tests executed:** `python .github/scripts/governance_check.py` locally; CI on the new head (see the PR). VERIFIED in the PR body.
+- **Security findings:** none (docs only).
+- **Known limitations:** none new. Until testnet order runs are authorised, the presenter must use the replacement second sentence; the runbook says so next to the wording.
+- **Outstanding dependencies:** the owner's "merge 241" (docs, not a governance document).
+- **Next recommended task:** C0.2 (#242).
+
+## 2026-12-11 S6-10 Part A (#92): local demo runbook (Claude Code)
+- **Objective:** batch 10 Track C2. One document for the owner-led local demo: start-up, environment check, walkthrough, halt drill, shutdown, and what must never be shown or said.
+- **Implementation completed:** `docs/operations/LOCAL_DEMO_RUNBOOK.md` (commands copied from LOCAL_STACK_RUNBOOK and RUNBOOK; each step labelled VERIFIED or NOT VERIFIED; a "not available yet" table with tickets; no host, key, account id or IP beyond 127.0.0.1); operations index updated.
+- **Verified on this machine (11 Dec 2026):** stack up with five services healthy (after `down` to clear a stale network); local database migrated 0011 to 0016; the API image had to be rebuilt before `/ready` answered 200 (a new runbook step); health `ok`; Freqtrade `pong`; risk healthy; halt rows readable (both halted); dashboard `/` to `/login` 307, `/login` 200; shutdown with `down`. Not run: sign-in (owner's credentials), role provisioning (roles existed), the halt clear (owner's action). No order was placed, amended or cancelled.
+- **Security findings:** none. Only `POSTGRES_PASSWORD` was read from the local `.env`, by a wrapper that never prints it; no other key touched.
+- **Known limitations:** **the investor wording from the demo plan's section 6 is not included**: that plan is not in the repository or on this machine; the runbook marks the gap and points to 10-investor-description.md meanwhile.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, docs); #236 first (built on it).
+- **Next recommended task:** C3, TD-15 item 1.
+
+## 2026-12-11 S4-04 Part A (#62): pre-trade checks without cap values (Claude Code)
+- **Objective:** batch 10 Track A1. The real pre-trade checks in their fixed order, with no owner-approved cap values: every entry is still refused.
+- **Implementation completed:** `riskengine/checks/` (typed `PreTrade` inputs; steps 2 to 7: gate stub, stop validation, sizing through `tradecore.sizing` with fees, exposure caps, exchange filters, deterministic client id). With no caps the cap check refuses with `exposure_caps_not_configured`; the gate refuses with `permission_gate_not_implemented` until S4-06, its stub only behind a flag nothing in production can set. `not_implemented` replaced. RISK_ENGINE_ARCHITECTURE section 3 lists every refusal string. No migration.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (277 files), no-float over `risk/src`, Bandit over `risk/src`: clean. `risk/tests` on a fresh TimescaleDB: **239 passed**, riskengine coverage **99.45%** (gate 80%), `checks` 100%, `pipeline.py` 100%. New `test_pre_trade.py`: every refusal path; boundaries (stop distance ±1 tick, minimum notional ±1 step, pair and total cap ±1 unit); property tests at 10,000 examples each (approved risk ≤ 0.005 × equity including fees; no approval with unknown equity, a breached floor, a paused day or no caps).
+- **Security findings:** none.
+- **Known limitations:** the service passes no `PreTrade` yet (no filters cache, stop bounds, exposure source or caps), deliberately; stop-distance bounds also need values before any approval. The client-id scheme exists here and in #219 until they share one function.
+- **Outstanding dependencies:** Claude Web's review and the owner's "merge N" (critical: risk engine). Part B: the owner's cap ADR and values.
+- **Next recommended task:** B1, S3-11 Part A.
+
+## 2026-12-11 TD-28 (#232): deterministic lockout tests (Claude Code)
+- **Objective:** batch 10 Track C1. Make `api/tests/auth/test_no_lockout.py` pass or fail for a reason; tests only.
+- **Implementation completed:** every test draws its own victim and attacker addresses (`fresh_address()` in 100.64.0.0/10; one `addr` fixture); the pair-delay test deletes its rows by email **or** address before each step. Bounds unchanged (the 60 s bound, the one-hour cap and every step). The throttle code is unchanged. Docs: TESTING_STRATEGY.
+- **Finding (VERIFIED from the code):** the batch's inferred cause does not hold: the throttle reads the database clock (`SELECT now()`), and the test rows are already written with the database's `now()`; the fake clock only drives the Redis request window. A wait of 240 s at five failures means a scope counted more failures than the test wrote, or a last failure ahead of the throttle's clock. **Root cause: NOT VERIFIED.** The flake reproduced in CI a second time on #239 (old test, 00:22 UTC, `assert 240 <= 60`); locally neither the old file (5 of 5, and the pair test alone 10 of 10) nor the new one fails.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy`: clean. With a throwaway TimescaleDB and Redis: the file passed **50 consecutive runs, 50 of 50** (about 00:00 to 00:38 UTC, the window in which CI failed twice).
+- **Security findings:** none.
+- **Known limitations:** because the cause is not confirmed, the PR says "Refs #232", not "Closes": the isolation removes the cross-test sources the code allows, but whether it removes the CI flake is INFERRED until CI runs near 00:00 UTC stay green.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, tests only); #236 first (built on it).
+- **Next recommended task:** C2, the local demo runbook.
+
+## 2026-12-11 TD-29 (#233): daily-archive candles (Claude Code)
+- **Objective:** batch 10 Track B3. The public candle downloader also reads Binance Vision daily archives after the last month, so the store reaches the last complete UTC day.
+- **Implementation completed:** `daily_archive_url`; `--daily` in `python -m engine.downloader` reads every day after `--end` up to yesterday (UTC), each checksum-verified like the monthly files (a mismatch stops the run before that file is inserted); an unpublished day is skipped and counted; the stored-row and gap counts cover the extended range. Same three pairs, public data, no key. Stacked on #236.
+- **Tests executed (VERIFIED):** `ruff`, `ruff format`, `mypy` (274 files): clean. `engine/tests/test_downloader_cli.py` and `test_binance_vision.py`: 30 passed; `binance_vision.py` 100%, `__main__.py` 98% (the `__main__` guard). No network in the tests.
+- **Local load (VERIFIED from the database):** daily archives 1 to 9 Dec 2026 (the last complete UTC day at run time), 5m: 2,592 rows inserted per pair, 0 gaps; a rerun inserted 0. Each of BTC/USDT, ETH/USDT and BNB/USDT now holds 519,536 5m candles, 2022-01-01 00:00 to 2026-12-09 23:55 UTC. No data committed.
+- **Security findings:** none (https-only fetch unchanged; checksum before parsing).
+- **Known limitations:** the 2023-03-24 gap (16 candles per pair, Binance halt, INFERRED) is unchanged; Binance publishes each daily file a few hours after the day ends, so a run just after midnight UTC skips the newest day and counts it missing.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); #236 first (stacked).
+- **Next recommended task:** C1, TD-28.
+
+## 2026-12-11 S5-09 Part A (#82): causal research regime classifier (Claude Code)
+- **Objective:** batch 10 Track B2. A research-only regime label per day (trend, range, sideways, unknown) that cannot see the future and shares S3-12's sideways definition.
+- **Implementation completed:** `backtest.regime.classify` and `classify_at` (daily closes; window `SIDEWAYS_DAYS`; sideways by `g1.within_sideways_band`; trend when the net move exceeds `SIDEWAYS_BAND`; otherwise range; unknown for a short or broken window). `g1.within_sideways_band` extracted from `sideways_runs` so there is one definition. Stacked on #236 (step 0), as the batch says. Docs: TESTING_STRATEGY.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (275 files), no-float over `backtest/src`: clean. `backtest/tests`: **333 passed**, 2 skipped (database tests, CI); coverage **96.86%** (gate 95%); `regime.py` and `g1.py` 100%. New tests: shared constants and test; boundaries at exactly 20% and at the net-move threshold; unknown windows; the prefix (no look-ahead) property on 300 generated series.
+- **Security findings:** none.
+- **Known limitations:** the trend/range split (net move above the band) is a stated research definition, not an owner-approved one; the sideways constants remain OWNER DECISION REQUIRED (#223). Part B (storage, API, gate) waits for S4-06.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); #236 first (stacked).
+- **Next recommended task:** B3, TD-29.
+
+## 2026-12-11 Docs: backlog sync before batch 10 (#231) (Claude Code)
+- **Objective:** batch 10 step 0 (prompt refreshed by Claude Web on 10 Dec 2026). Bring BACKLOG.md up to date with the batch 9 merges, close what is finished, record Claude Web's refinements, publish the new specs, and set the batch 10 Now table.
+- **Implementation completed:**
+  - DONE with commits: #224 (`92f49d5`), S3-12 (#226 `bb18a53`), TD-18 to TD-20 (#225 `8a66874`; #214 stays open for the owner's wording decision), S3-08 (#227 `61ca09e`), TD-27 (#229 `5a302cc`), S3-06 (#213 `41c58aa`, row corrected). #219 and #228 stay IN REVIEW.
+  - Refinements, each with every standard field (EXECUTION_PROTOCOL section 6): S4-04 Part A/B (with no owner-approved cap values every entry is refused with `exposure_caps_not_configured`), S4-12 Part A/B (room for batch 12's Part C), S5-09 Part A, S6-10 Part A. New specs: S4-16 (orders and fills view), TD-28 (deterministic lockout tests), TD-29 (daily-archive candles). None changes a risk limit, a gate or a scope decision.
+  - Published: TD-28 #232, TD-29 #233, S4-16 #234. S4-07b created by hand as #235 (the script makes one issue per file; #65 closed with S4-07a).
+  - Closes #220. Every other open issue that a merged PR references was checked: none else has every acceptance criterion met on main. #223's criteria are met, but it stays open as the place for the owner's sideways-period decision.
+- **Tests executed (VERIFIED):** dry runs for Phases 2 to 6 listed exactly TD-28, TD-29 and S4-16 (S2-16 is not on main: #206 is unmerged). After `--apply`, every dry run printed "0 to create; nothing created". Governance check: 0 problem(s).
+- **Known limitations:** S3-11 Part A (batch 10 B1) has no Part A section in its spec; the batch prompt defines it, and the backlog row records it.
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
+- **Next recommended task:** A1, S4-04 Part A (#225 has merged; Track A has one critical PR open, #219).
+
+## 2026-12-11 PD-2 approved: ADR-014 single order-submission authority recorded as A60 (Claude Web)
+- **Objective:** record the owner's "approve PD-2" (11 Dec 2026, 09:45 UTC) so that ADR-014 and P17 stop being Provisional.
+- **Implementation completed:** decision register row A60; P17 marked Approved; the owner-decision-queue row resolved; ADR-014 status Approved and its decision no longer marked "proposed"; ADR index updated. Docs only, no code.
+- **Files changed:** `docs/decision-register.md`, `docs/adr/ADR-014-single-order-submission-authority.md`, `docs/adr/README.md`, this file.
+- **Tests executed:** `python .github/scripts/governance_check.py` locally (0 problems, 613 files); CI on the PR.
+- **Security findings:** none.
+- **Known limitations:** the A0 boundary (import-boundary test fencing `place` and `amend`; `cancel` refuses protective stops) is not in this PR; it goes into PR #219 (S4-10). A59 is still in unmerged PR #205, so this row is A60.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document). PR #219 still needs A0, a fresh review and the owner's "merge 219".
+- **Next recommended task:** A0 in PR #219 (batch 11 prompt, step C0).
+
+## 2026-12-11 S4-14 Part A (#72): adversarial tests for the merged risk service (Claude Code)
+- **Objective:** batch 11 step B2. Show, from an attacker's point of view, that abuse of the merged risk service fails: forged or replayed signatures, oversized and malformed bodies, cross-account request-id reuse, sizing smuggled into the request, halt races, and floor and daily-loss boundaries at full precision. Tests only.
+- **Implementation completed:** `risk/tests/test_adversarial_auth.py` (31 tests, no database; the decision step is a spy whose call count must stay 0) and `risk/tests/test_adversarial_db.py` (42 tests against PostgreSQL as `risk_login`, reusing the S4-02..S4-05 fixtures). Spec Part A recorded in `S4-14-adversarial-suite.md`; TESTING_STRATEGY row updated. No production code, workflow or migration changed.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB 2.32.2-pg16 as in CI):** `pytest risk/tests --cov=risk/src --cov-branch --cov-fail-under=80`: **256 passed** (183 before + 73 new), coverage **99.31%** (unchanged). The database module ran 3 more times: 42 passed each time. `ruff check`, `ruff format --check` and `mypy` (276 files) are clean.
+- **Mutation evidence (VERIFIED, each control broken in turn, then restored):** signature check off: 11 failed; `compare_digest` replaced by `==`: 1; skew check off: 4; `Content-Length` bound off: 6; request-id reuse check off: 1; extra fields ignored: 8; floor `<` for `<=`: 2; daily loss `>` for `>=`: 1; halt check skipped: 3; refusal carries `approval_id`: 38; last step approves: 8. Every control is caught.
+- **Security findings:** one input-validation gap in the approval contract (class only, public repository). It fails closed today: such a request is refused and never approved, and a test pins that. The stricter check is a separate critical fix (risk-engine logic) for the owner's "merge N".
+- **Known limitations:** Part A only. Goals 1, 2, 3 (order side), 6, 7, 8 and 9 need S4-09 to S4-13 (Part B). The separate required CI job is Part B (a workflow change, critical). THREAT_MODEL links to these tests come with S2-12 Part A (C3).
+- **Outstanding dependencies:** the owner's "merge N" (A47). Non-critical: tests and docs only.
+- **Next recommended task:** the contract fix above (critical, its own PR); then C3 S2-12 Part A and B0 S3-11 Part A.
+
+## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
+- **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
+- **Implementation completed:**
+  - CI: `bandit -r libs api .github/scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'`.
+  - 13 findings. **Fixed in code (4, B101):** the asserts in `report._trade`, `report.account` and `report._mark`, and in `walkforward._window`, became explicit checks that raise `ValueError`, so they hold under `python -O`.
+  - **`# nosec` with a reason (9):** B404 ×2 (subprocess for Docker and git, fixed argument lists); B603 ×3 (the same calls, no shell, absolute git path); B105 ×2 (an empty Freqtrade key placeholder; an environment-variable name); B310 ×2 (the downloader and recorder `urlopen`, which refuse anything but https just before the call).
+  - Docs: CI_CD_STRATEGY.
+- **Tests executed (local, VERIFIED):** the widened Bandit run printed "No issues identified" (exit 0, 14,103 lines; 20 nosec skips, 9 of them new). `ruff`, `mypy` (268 files) and no-float are clean. `backtest/tests` and `engine/tests`: 593 passed, 2 skipped; backtest coverage 96%.
+- **Security findings:** the 13 above, each fixed or justified; none suppressed to get green.
+- **Known limitations:** `db/` is not in the Bandit paths (migrations and test helpers); it can be added in a later ticket if wanted.
+- **Outstanding dependencies:** the owner's own "merge N" (critical: security workflow).
+- **Next recommended task:** none in batch 9; the final report follows.
+
+## 2026-12-10 S3-08 (#54): range mean-reversion candidate (Claude Code)
+- **Objective:** a range mean-reversion strategy on `TradeSignalStrategy`, one entry and one exit at a time, active only in a detected range (FR-10; the grid replacement, ADR-006). Batch 9, Track B2.
+- **Implementation completed:** `engine/user_data/strategies/range_mean_reversion.py` (`RangeMeanReversion`, 5m):
+  - a Donchian channel over `range_period` candles, counted as a range when its width is at most `width_atr` × ATR;
+  - a breakout (a close beyond the previous window's channel) locks entries out for one window;
+  - entry in the lowest fifth of a valid range; exit at the midline;
+  - stop at the range low minus `atr_mult` × ATR on every signal;
+  - long only, no position adjustment, causal rolling and recursive indicators; three tuned parameters, defaults only.
+- **Tests executed (VERIFIED):** in the pinned Freqtrade image, `test_range_mean_reversion` ran 11 tests, OK: entries inside the range; none in the warm-up; **no entry after a breakout**; entries in the lowest fifth; stops positive, below the range and equal to `low - 1 × ATR`; no stop on quiet rows; a too-narrow width allows no entry; **look-ahead (4 prefixes, including just before and after the breakout)**; exactly 3 parameters with their defaults; long only; a parameter file sets the values. Local: the strategy import and guard tests (133 passed), `ruff` and `mypy` (268 files) are clean.
+- **Security findings:** none. The strategy imports nothing banned and overrides no forbidden callback (the guard ran at import in the image).
+- **Known limitations:** no G1/G2 verdict: real data is being backfilled (B3), and the owner's calibration file and the S3-12 sideways definition are pending. The walk-forward command (`backtest.walkforward_run`) is in #213, not yet on main. #54 stays open.
+- **Outstanding dependencies:** the owner's individual "merge N" (critical: strategy code that feeds orders).
+- **Next recommended task:** C1, TD-23 to TD-26.
+
+## 2026-12-10 TD-18 (#214), TD-19 (#215), TD-20 (#216): risk-service hardening (Claude Code)
+- **Objective:** batch 9 step A2, one grouped PR. Refuse an oversized body before reading it; no refusal carries an approval id; a tested rotation for `RISK_SERVICE_KEY`.
+- **Implementation completed:**
+  - **TD-18:** `_bounded_body` refuses a `Content-Length` over `MAX_BODY_BYTES` (or one that is unreadable) without reading. Otherwise it reads the stream in chunks and abandons it once past the limit. The answer is 413 (`invalid_request`, `body_too_large`), before the signature check; it is counted and logged without the body or the signature.
+  - **TD-19:** the response carries `approval_id` only for `approve`; every refusal answers null (`request_id_reuse` included). The log line keeps the row id.
+  - **TD-20:** `RISK_SERVICE_KEY_PREVIOUS` is accepted only as a bounded overlap (`auth.authenticate`, counted as `approval_previous_key`). A previous key that is too short or equals the current one stops the service. The window, replay and reuse rules apply to both keys. The procedure is in SECRETS_MANAGEMENT section 6.1 and RUNBOOK 6.0, with the compose variable and `.env.example`.
+  - The caller contract (RISK_ENGINE_ARCHITECTURE section 5) states that a refusal never carries an `approval_id`. No migration.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (269 files) and the no-float check are clean.
+  - `risk/tests` with a throwaway TimescaleDB: 183 passed; `riskengine` coverage **99.31%** (gate 80%), `app.py` 99%, `auth.py` 100%.
+  - New `test_risk_hardening.py`, 16 tests: exactly the limit is decided; one byte over is 413; a correct `Content-Length` over the limit is refused with 0 bytes consumed; a false `Content-Length` and a chunked 1 MiB body stop at the limit plus one 4 KiB chunk; the limit applies before the signature; every refusal path without a database has a null `approval_id`; current, previous and unknown keys; freshness for the previous key; start-up refusals with no key in the message.
+  - The database refusal tests were updated for TD-19.
+  - **End to end in the local stack** (`risk/e2e/key_rotation.py`, two throwaway keys, never printed): step 1 A `[200 x5]`; step 2 (B current, A previous) A callers `[200 x5]`, B callers `[200 x5]`, 5 `previous_key` lines; step 3 (B only) B `[200 x5]`, A `[401 x5]`. **Refused signed requests during the rotation: 0. PASS.**
+- **Security findings:** none open.
+- **Known limitations:** TD-18: the service never keeps more than `MAX_BODY_BYTES`, but it receives at most one more transport chunk (h11 reads up to 64 KiB at a time) before dropping it. The criterion's "read" is met at the application level; the uvicorn or proxy-level cap (TD-18 requirement 4, optional) is not added. Hence "Refs #214" until the owner or Claude Web decides.
+- **Outstanding dependencies:** the owner's individual "merge N" (critical: risk service and authentication).
+- **Next recommended task:** B1, S3-12.
+
+## 2026-12-10 S3-12 (#223): G1 evaluator (Claude Code)
+- **Objective:** a recorded G1 verdict from an S3-04 backtest report, the criteria of ACCEPTANCE_CRITERIA section 3 unchanged (batch 9, Track B1).
+- **Implementation completed:** `backtest/src/backtest/g1.py`, with one reason per criterion:
+  - data coverage from the period and the reference pair's daily closes (3 years, the whole of 2022, a sideways period, no missing day);
+  - at `x1`: a profit factor above 1.2, a drawdown below 10%, and at least 100 trades;
+  - at `x2`: a net PnL above 0;
+  - the full metric set at both levels;
+  - plus `summary()` (redacted) and a `daily_closes()` helper.
+- **Design decisions for review:** (1) Each criterion is checked at the cost level G1 names (profit factor, drawdown and trades at ADR-005 costs; profitability at doubled costs). The spec's sentence "every criterion at both cost levels" would tighten G1, so the criteria are kept unchanged. (2) **Sideways period: OWNER DECISION REQUIRED.** The proposal: at least 60 consecutive days in which the daily closes stay within a 20% band (max over min, minus one). (3) "The whole of 2022" means the period starts on or before 1 Jan 2022 and ends on or after 1 Jan 2023. (4) A profit factor that cannot be computed (no losing trade) fails, never passes by default.
+- **Tests executed (local, VERIFIED):** `ruff`, `ruff format`, `mypy` (270 files) and the no-float check are clean. `test_g1.py`: 26 passed, `g1.py` 100%. `backtest/tests` with the gate: 299 passed, 2 skipped (database tests, which run in CI), 96.89% (gate 95%).
+- **Security findings:** none. The reasons carry no value (tested).
+- **Known limitations:** no real verdict yet; it needs the backfilled candles, the owner's calibration file and the sideways decision. The runner does not call `g1` yet; wiring it into `backtest.run` is a small follow-up, once the definition is decided.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical, research tooling).
+- **Next recommended task:** B2, S3-08.
+
+## 2026-12-10 Docs: backlog sync before batch 9 (#220) (Claude Code)
+- **Objective:** batch 9 step 0. Bring BACKLOG.md up to date with the merges since batch 8, file the S3-12 and TD-27 specs, publish the unpublished specs, and set the batch 9 Now table (A59: three tracks).
+- **Implementation completed:**
+  - DONE with commits: S4-03 (#200 `14058f8`), S4-05 (#203 `c9a1e39`), S3-05 (#207 `dd3e5dc`), S3-09a (#197 `ac77dd7`; S3-09b open, so #55 stays open), S2-10 (#170 `6a69693`), TD-22 (#202 `8b16a88`).
+  - TD-23 to TD-26 rows (specs merged with #212 `bc0f145`), READY in batch 9. TD-18 to TD-21 have issues #214 to #217.
+  - S3-11 BLOCKED by S2-11 (#181); S4-07b BLOCKED until #219 merges.
+  - New specs, with every standard field: `phase-03/S3-12-g1-evaluator.md` and `phase-02/TD-27-bandit-full-coverage.md`.
+  - Published: S2-05b #221, TD-27 #222, S3-12 #223.
+  - Issue #43: `status:ready` removed; it keeps `status:blocked` and stays open for the owner's local login check.
+- **Tests executed (VERIFIED):** the dry runs for Phases 2 and 3 listed exactly S2-05b, TD-27 and S3-12 (S2-16 is not on main: #206 is unmerged). After `--apply`, both dry runs printed "0 to create; nothing created". Governance check: 0 problem(s).
+- **Known limitations:** the Phase 2 dry run reports six older issues whose titles differ from their specs (TD-03 #127, TD-06 #139, TD-07 #140, TD-14 #183, TD-15 #184, TD-16 #188); none was changed. This PR closes no issue (#41, #43 and #127 wait for the owner's checks; #52 and #68 for evidence).
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document).
+- **Next recommended task:** A1, the #219 changes R1 to R4.
+
+## 2026-12-10 AfrikaFX assessment and master specification (Claude Web, docs only)
+- **Objective:** the owner's AfrikaFX master directive (10 Dec 2026): an evidence-based assessment of the repository and deliverables 1 to 10.
+- **Implementation completed:** `docs/product/afrikafx/` (assessment, PRD, functional architecture, technical assessment, capability matrix, accounting and profit-allocation spec, risk and failure register, testing strategy, roadmap, Claude Code batch 12 prompt, investor description); ADR-014 (Provisional, one order-submission authority) with its P17 rows in the decision register and the ADR index; a docs index line.
+- **Files changed:** the files above, `docs/adr/README.md`, `docs/decision-register.md` (P17 row and one queue row only), `docs/README.md`, this register.
+- **Tests executed:** governance check (link and leak check). No code changed.
+- **Results:** see the PR. VERIFIED facts are cited by file, migration, PR or CI run; INFERRED items are labelled.
+- **Security findings:** none new. Finding C-1 (two order-submission paths once PR #219 merges) is an architecture risk, addressed by ADR-014 (OWNER DECISION REQUIRED, PD-2).
+- **Known limitations:** proposal only. No decision recorded, no ticket marked READY, no issue created or closed. The 50 / 30 / 20 allocation is unapproved (PD-1); no percentage exists in code or config.
+- **Outstanding dependencies:** PD-1 to PD-9 (assessment section 12) and the existing owner queue.
+- **Next recommended task:** owner decides PD-2 before PR #219 merges; then batch 12 step 0 after batch 11 step 0.
+
+## 2026-12-10 S3-06 (#52): EMA/RSI trend candidate and the Freqtrade walk-forward (Claude Code)
+- **Objective:** an EMA-crossover trend strategy with an RSI filter on the `TradeSignalStrategy` base, taken through G1 and G2 (FR-10).
+- **Implementation completed:**
+  - `engine/user_data/strategies/trend_ema_rsi.py` (`TrendEmaRsi`, 5m): enters when the fast EMA is above the slow EMA and the RSI is in 50 to 70, on closed candles, never in the 400-candle warm-up. The stop is `close - atr_mult * ATR` on every signal row, and a row without a valid stop never signals. It exits on the cross back, or at the `minimal_roi` target of 4%. Long only, no position adjustment. Three tuned parameters (`ema_fast`, `ema_slow`, `atr_mult`); the file holds defaults only. Recursive indicators (`ewm(adjust=False)`), so no look-ahead.
+  - `backtest.freqtrade_source` (one Freqtrade backtest per window and variant, the variant as Freqtrade's parameter file, written from its Decimal or int text) and `backtest.walkforward_run` (the command: candles, costs at 1x and 2x, the walk-forward, the G2 verdict, a private report and catalog row, a redacted standard output).
+- **Design decisions for review:** (1) The strategy tests are container tests (`engine/strategy/container_tests/test_trend_ema_rsi.py`, which CI's stack step already discovers), not `engine/tests`: pandas and Freqtrade exist only in the pinned image. (2) The command is `python -m backtest.walkforward_run` rather than the ticket's `backtest.walkforward`, which stays the S3-05 library. (3) The target is a fixed `minimal_roi` (4%), not tuned: `custom_exit` belongs to the base (TD-04), and the ticket allows at most 3 tuned parameters. (4) The RSI band (50 to 70) and the periods (RSI 14, ATR 14) are fixed defaults, not tuned.
+- **Tests executed (VERIFIED):** in the pinned Freqtrade image: `test_trend_ema_rsi` 11 tests OK. Local: `engine/tests` 301 passed. `backtest/tests` with the gate: 293 passed, 2 skipped (database tests; CI runs them), 96.83% (gate 95%); `freqtrade_source` 100%, `walkforward_run` 98% before the gap test was added, its last missing branch. `ruff`, `ruff format`, `mypy` (265 files) and the no-float check are clean. Local evidence against the pinned image: `FreqtradeSource` with the real `run_in_docker` on synthetic candles gave 19 intents per variant, all inside the period and every stop below its entry. The parameter file took effect: `atr_mult` 2.0 against 3.0 changed the stops.
+- **Results:** CI: see the PR. **No G1 or G2 verdict yet** (BLOCKED, below).
+- **Security findings:** none. No dependency added. Parameter files and exports live only in temporary directories; standard output carries only the verdict and its reasons.
+- **Known limitations:** the G1/G2 evaluation on real data is **BLOCKED**. The local `candles` table holds 0 rows: it needs at least 3 years of BTC/USDT, ETH/USDT and BNB/USDT 5m public candles, including 2022. And there is no private slippage and spread calibration file on this machine (`backtest/.private/`, git-ignored, A32). No G1 evaluator exists yet beyond the S3-04 runner's non-gate verdict (G1 criteria: 3 years, PF > 1.2, profitable at 2x costs, drawdown below 10%, 100+ trades). The `docs/reports/` summary waits for the verdict. The issue stays open until then.
+- **Outstanding dependencies:** the owner's "merge N" (critical: strategy code that will feed orders, #125). S3-05 merged as #207 (`dd3e5dc`). For the evaluation: public candles loaded locally and the private calibration file, which are owner inputs.
+- **Next recommended task:** S4-10 (#68), code and tests only; its testnet smoke run is not authorised.
+
+## 2026-12-10 Docs: TD-18 to TD-21 published (#214 to #217) (Claude Code)
+- **Objective:** after TD-22 (#202) merged, publish the four filed specs and record their issue numbers (owner, batch 8b step 2).
+- **Implementation completed:** a Phase 4 dry run listed exactly 4 to create (S4-01 to S4-15 and TD-17 skipped as existing; no S4-08 duplicate). `--apply` created TD-18 #214, TD-19 #215, TD-20 #216, TD-21 #217. Each spec's GitHub row now names its issue.
+- **Tests executed (VERIFIED):** a second dry run printed "0 to create; nothing created". TD-21's title is the #198 wording ("any entry order"). Governance check: see the PR.
+- **Known limitations:** #66's title still differs from its spec ("[S4-08] L3 kill switch exit ladder (ADR-007, O4)" against "[S4-08] L3 kill switch: hold behind exchange stops and alert (ADR-007 amended, O4 = B)"); left unchanged until the owner says to rename it. On this machine the wrapper's default `python3` is the Store alias, so it ran with `PYTHON=python`.
+- **Outstanding dependencies:** the owner's "merge N" (docs only, not a governance document; A47).
+- **Next recommended task:** S4-10 (#68), code and tests only.
+
+## 2026-12-10 Docs: frontend follow-ups TD-23 to TD-26 from the #170 screenshot review (Claude Web)
+- **Objective:** record the owner's four frontend follow-ups (10 Dec 2026, 15:04 UTC) as separate tickets, outside PR #170.
+- **Implementation completed:** specs TD-23 (mobile key metrics, #208), TD-24 (desktop width, #209), TD-25 ("LIVE" chart label to "LIVE MARKET DATA", #210), TD-26 (unavailable-data and HALTED visibility guard, #211) in `docs/roadmap/issues/phase-02/`; issue bodies equal the spec files.
+- **Tests executed:** `governance_check.py` 0 problems; `publish_issues.py 2` dry run skips all four (VERIFIED).
+- **Security findings:** none. No halt, permission or CSP change is in scope of any of the four.
+- **Known limitations:** none are READY; Claude Web marks READY.
+- **Outstanding dependencies:** #170 is merged (6a69693, 10 Dec 2026); this docs PR waits for the owner's "merge N".
+- **Next recommended task:** TD-26 first (guard), then TD-25, TD-23, TD-24.
+
+## 2026-12-10 S4-05 (#63): daily loss limit, L1 pause and the start-of-day rule (Claude Code)
+- **Objective:** pause new entries for the rest of the UTC day when the loss since the start-of-day snapshot reaches 2% (FR-22, A5, A44, ADR-007 L1), and refuse every entry while the day's start of day is missing or late (owner's acceptance criterion, batch 8b). Stacked on #200 (S4-03).
+- **Implementation completed:** migration 0016 (revises 0015; one head): `daily_loss_pauses` (one row per account and UTC day, forced RLS, no direct writes, `limit_fraction` at most 0.02 by check), `daily_loss_pause_set` (session account only; critical risk event and audit row) and `daily_loss_pause_expire` (earlier days only, by the database clock; info event and audit row), and `equity_snapshots.lateness` (start-of-day rows). `riskengine.daily_loss` (Decimal; `DAILY_LOSS_LIMIT` 0.02 tested equal to the approved ceiling; `START_OF_DAY_TOLERANCE` 5 minutes, Provisional). The pipeline checks, right after the halt: unreadable day (`daily_loss_unknown`); a recorded pause (`daily_loss_limit`); a missing, late or non-positive start of day (`start_of_day_unknown`, no loss computed, no pause); known-missing equity (pauses, ticket decision 2); loss >= 2% (pauses). The service records the pause, records the end of earlier days' pauses before each decision, and has an injectable clock for tests. The acceptance criterion was added to the ticket file and to issue #63's body.
+- **Design decisions for review:** (1) L1 is a per-day table, not `halt_state`: a persistent halt is cleared only by the owner's incident procedure, and L1 must end by itself at 00:00 UTC. (2) Enforcement reads the pause for the service's UTC day; expiry is only a record, by the database clock, so `risk_app` can never end today's pause. (3) Unreadable capital refuses (`capital_unknown`) without a pause; only equity known to be missing pauses.
+- **Tests executed (local, VERIFIED, fresh throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (258 files) clean; `alembic upgrade head` / `downgrade 0015` / `upgrade head` and one head `0016`; `db/tests/test_daily_loss.py` 20 passed; full risk suite with the DB tests 166 passed, coverage 98.76% (gate 95%; `daily_loss.py` 100%), plus 2 tests added after it for the two uncovered paths (32 passed); full `db/tests`: see the PR.
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** OWNER DECISION REQUIRED: unknown equity pauses for the rest of the day, as ticket decision 2 says; a short snapshot gap would stop entries until 00:00 UTC (alternative: refuse without pausing). The 5-minute tolerance is Provisional; a reader down over midnight stops entries for the day. No balance reader yet, so every request is still refused. Intraday gaps can exceed 2% before the check. Alerts are S6-04.
+- **Outstanding dependencies:** #200 merges first (this PR is stacked on it), then the owner's "merge N" (critical).
+- **Next recommended task:** S4-10 (#68). Track B is blocked: S3-05 needs a decision on NumPy/pandas (not locked).
+
+## 2026-12-10 S3-05 (#51): walk-forward, deflated Sharpe ratio and Monte Carlo (Claude Code)
+- **Objective:** evaluate a strategy over at least 5 rolling in-sample and out-of-sample windows, with parameter stability, the deflated Sharpe ratio, a Monte Carlo drawdown and the G2 verdict (FR-17, G2).
+- **Implementation completed:** `backtest.walkforward` (windows, grid of at most 3 parameters, every variant counted, in-sample selection at 1x, out-of-sample at 1x and 2x through `fills.simulate`, look-ahead check, stability, a private report and a redacted summary); `backtest.dsr` (Bailey and López de Prado, Decimal normal CDF and inverse); `backtest.montecarlo` (10,000 bootstrap resamples, seeded, 95th percentile by nearest rank); `backtest.verdict` (G2 criteria unchanged, at both cost levels). Docs: TESTING_STRATEGY section 4.
+- **Design decisions for review:** (1) No NumPy or pandas: the standard library and Decimal (owner, 10 Dec 2026). (2) A strategy is an intent source `(candles, params, start, end) -> intents`; a Freqtrade source (one backtest per window and variant) comes with S3-06. (3) Leakage is prevented by construction: a source is never handed a candle at or after its period's end. A look-ahead check re-runs each out-of-sample period cut short; a window whose entries change is void (unprofitable, left out of the statistics), so the future-peeking dummy scores badly. The last candle before a cut is left out of the comparison, because an honest entry there fills on the next candle. (4) "Profitable" means the equity change over the window, open positions marked at the last close (stricter than closed-trade PnL). (5) The deflated Sharpe ratio uses per-period returns. The trials are every in-sample variant of every window; a variant with no variation counts as Sharpe 0. G2 sets no threshold, so "reported" means it could be computed. (6) The Monte Carlo limit is "below 10%": exactly 10% fails. (7) "Most windows" means more than half: 3 of 6 fails.
+- **Tests executed (local, VERIFIED):** `ruff check`, `ruff format --check`, `mypy` (262 files), no-float check on `backtest/src` clean. New tests: 98 passed (`test_dsr`, `test_montecarlo`, `test_walkforward`, `test_verdict`). Coverage: `dsr` 100%, `walkforward` 100%, `verdict` 100%, `montecarlo` 98%. The full `backtest/tests` run with the gate: 273 passed, 2 skipped (the database catalog tests, which run in CI), 96.65% (gate 95%). Known answers: SR0 0.113172 a day and DSR 0.900397, the paper's 0.1132 and 0.9004.
+- **Results:** CI: see the PR.
+- **Security findings:** none. No dependency added. Results and tuned parameters go to the private store only (A32). The redacted summary carries no parameter, balance or metric, and a test checks that.
+- **Known limitations:** no command-line runner and no Freqtrade source yet; S3-06 brings the first real strategy through it. A deflated Sharpe threshold is not part of G2: OWNER DECISION REQUIRED if one is wanted. A real run has not been made, so no gate is assessed.
+- **Outstanding dependencies:** the owner's "merge N" (A47; not critical under A34: research code that places no order).
+- **Owner decision (10 Dec 2026, merge approval for #207):** the deflated Sharpe ratio stays a reported metric with no pass/fail threshold until validated on real data; the G2 row in docs/project/ACCEPTANCE_CRITERIA.md now says "95th-percentile Monte Carlo drawdown", matching the code.
+- **Next recommended task:** S3-06 (#52), stacked on this PR while it is unmerged.
+
+## 2026-12-10 TD-22 (#201): idempotent issue publishing (Claude Code)
+- **Objective:** publish S and TD specs without duplicates (owner's option A, batch 8b step 2). In batch 8 the old script read only `S*.md` and matched exact titles, so it offered a duplicate of #66 (S4-08) and could not publish TD-18 to TD-21.
+- **Implementation completed:** spec `docs/roadmap/issues/phase-02/TD-22-idempotent-issue-publishing.md` and issue #201 (created by hand, after checking that no such issue existed; #108 was the closed one-off publication task). New `.github/scripts/publish_issues.py` (standard library only): reads `S*.md` and `TD-*.md`, with the first `# [ID]` heading as the title (TD-03, TD-04 and TD-05 have a status note above it); treats a spec as published when any issue, open or closed, has a title starting with the same `[ID]` (whole-ID match, so `[S4-07a]` does not publish S4-07); pages through `gh api repos/{owner}/{repo}/issues?state=all&per_page=100&page=N` until an empty page, skipping pull requests; dry run by default, `--apply` to create, `--not-authorised` to add that label (no longer automatic, A37); reports title mismatches without editing anything; stops before any creation on a malformed spec, a duplicate ID or a bad GitHub answer. `publish_phase_issues.sh` is now a thin wrapper with the same command line.
+- **Tests executed (local, VERIFIED):** `engine/tests/test_publish_issues.py` 20 passed (fake `gh`: existing skipped, missing created, changed title with the same ID skipped and reported, closed issue counts, two runs create nothing the second time, dry run by default, the label only with the flag, paging until an empty page and pull requests ignored, whole-ID match, malformed specs and bad answers create nothing, every committed spec folder parses); `ruff`, `ruff format`, `mypy` (230 files) clean; Bandit on CI's paths clean. Real read-only dry run for Phase 4: skips S4-01 to S4-15 and TD-17 (#191), reports `title differs: S4-08 ... issue #66 '[S4-08] L3 kill switch exit ladder (ADR-007, O4)'`, and would create exactly TD-18, TD-19, TD-20 and TD-21.
+- **Security findings:** Bandit B404, B603 and B607 (Low) on the `gh` call, handled as in `governance_check.py`: a `nosec` naming the three checks, with the reason in a comment (a fixed program, an argument list, no shell, only repository spec data).
+- **Known limitations:** #66's title differs from its refined spec; left unchanged (the owner decides whether to rename it).
+- **Outstanding dependencies:** the owner's "merge N" (A47). After the merge: Phase 4 dry run, then `--apply` for TD-18 to TD-21, with the numbers recorded in a docs PR.
+- **Next recommended task:** S4-05 (#63), stacked on #200.
+
+## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
+- **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
+- **Implementation completed:**
+  - **Migration 0015** (revises 0014 since #197 merged as `ac77dd7`; first written against 0013): `equity_snapshots` (start of day, one per UTC day, and periodic; testnet or simulated label) and `capital_floor_state` (C0 set once; the floor starts at C0 x 0.90 and never decreases, by trigger; no DELETE), forced RLS on both; `capital_set_starting` and `capital_set_ratchet` (`api_app`, platform owner, audited), `capital_observe` (`risk_app`, session account only; raises high water and the ratcheted floor, `floor_raised` risk event).
+  - **Risk service:** `riskengine.equity` (best-bid marks, 30 s staleness, naive times refused), `riskengine.capital` (base, ratchet and effective floor), `riskengine.snapshots` (`take_snapshot`, `latest_equity`, `start_of_day_equity` for S4-05). After the halt, the pipeline refuses `capital_unknown`, `no_starting_capital`, `equity_unknown` or `capital_floor_breached`; everything else is still `not_implemented` (S4-04).
+  - **API:** `POST /api/v1/capital/starting` and `POST /api/v1/capital/ratchet` (platform owner, step-up `capital.starting.set` / `capital.ratchet.set`; refusals audited as `admin.capital.refused`).
+  - CI's no-float check covers `api/src/tradeapi/capital`. Docs: RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Design decisions for review:** (1) The spec's `config/capital.toml` is replaced by `capital_floor_state` (ticket decision 2). (2) The drawdown ceiling is a constant in `riskengine.capital`, tested equal to `tradecore.config.APPROVED_CEILINGS`, so the service gains no library dependency. (3) Equity for the pipeline is the newest periodic snapshot no older than 90 s (Provisional). (4) The start-of-day snapshot is the first observation at or after 00:00 UTC. (5) An asset outside the approved pairs is valued at zero (conservative). (6) The decision register is not changed: O10 and O12 are already decided (A44, A45).
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (240 files) clean; risk unit tests (equity known answers, stale marks, UTC boundary, floor arithmetic, ratchet property test over random paths, pipeline refusals) and the contract and inventory tests 119 passed; `db/tests/test_equity_capital.py` and `test_isolation.py` (new probes) 172 passed; `api/tests/capital` 6 passed; full risk suite with the DB tests (`REQUIRE_DB=1`) 125 passed, coverage 99.24% (branch).
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** the testnet balance reader (read-only key, keycheck first, owner's machine only) is not built: nothing writes periodic snapshots outside tests, so equity is unknown and every entry is refused (fail closed). No GET endpoint for capital yet (dashboard). Acting on a breach is S4-05 and S4-08.
+- **Outstanding dependencies:** Claude Web's verification and merge on the owner's conditional approval (critical: capital, risk engine, migration with RLS and grants, CI workflow). Repointed after #197 merged (batch 8b, step 3): 0015's `down_revision` is "0014"; main merged in; 0014 frozen in the migration tests; the round trip includes 0014; the 0015 downgrade test compares with the 0014 shape; the CI no-float list keeps `api/src/tradeapi/capital` beside main's `strategies` and `config_loader.py`.
+- **Next recommended task:** S4-05 (#63), stacked on this branch.
+
+## 2026-12-10 S3-09a (#55, PR #197): an older pending increase can never become active after a newer change (Claude Code)
+- **Objective:** Claude Web's second review of #197 (batch 8b, step 1): a risk increase approved earlier still took effect when its 24 hours ended ("latest effective_at wins") and replaced a cut approved in the meantime.
+- **Implementation completed (migration 0014 changed in place; revision "0014", down_revision "0013"; one head):**
+  1. **Supersede at write time.** `strategy_config_approve`, under the same advisory lock, supersedes every other approval of the account and strategy that is still pending (not cancelled, `effective_at` > now): `superseded_at`, `superseded_by`, a `risk_events` row (`strategy_config_superseded`, warning) each, and the API writes an `account.strategy_config.superseded` audit row each, before the approval's own row. Superseding on any newer approval (not only a reduction), as the ticket allows: at most one approval is ever pending. A superseded configuration cannot be approved again (`superseded`, 409 `config_superseded`) or cancelled (`already_superseded`); a new proposal is needed.
+  2. **Revalidate when the delay expires.** One definition of the configuration in force, `strategy_config_in_force(account, strategy, at)` (security invoker, so row-level security applies to the caller): approvals in the order they take effect; each takes over only if it is not cancelled or superseded, its `baseline_config_id` (stored at approval) is still the configuration in force, and, for a delayed approval, it still passes `strategy_config_valid` (today's rules, kept equal to `classify.content` by a parity test). Otherwise it is void and the previous configuration stays. Used by `store.effective` (and so the `GET /strategies` listing and the proposal comparison), the approval baseline and `engine/config_loader.py`. The API and the loader also run today's Python validation on the result and fail closed (cash; state `invalid`; the loader skips and reports it) without falling back to an older configuration.
+  3. **No automatic restore of higher risk:** nothing brings back an older proposal or approval; returning to 0.5 needs a fresh proposal, approval and the full 24 hours (tested).
+  4. `GET /strategies` states: `proposed`, `pending`, `effective`, `superseded`, `cancelled`, `inactive` (replaced, or void at expiry), `invalid`; `superseded_at` and `superseded_by` are returned. `api/openapi.json` and `web/src/api/schema.ts` regenerated.
+- **Tests (the review's sequence, database and API):** v1 0.05 in force; v2 0.5 approved (pending); v3 0.04 approved (at once) -> v2 superseded by v3 with one risk event; the configuration in force is v3 at 0, 23.99, 24, 24.01, 48 hours and 30 days, with the stored times moved a day back too; v2 is never in force; approving v2 again is refused and audited; the loader returns v3 before, at and after v2's effective_at. Also: a baseline changed by another path (the table owner inserts an approval) voids the pending approval at expiry; a delayed approval that no longer validates is void and the previous one stays; a cancelled approval stays out; a newer increase supersedes a pending one; another account's session sees nothing; GET shows `superseded`, `inactive` and `invalid`; the readers' grants and invoker mode. Two loader tests relied on "latest wins" with a still-pending first approval; they now put the first in force first (their point is unchanged).
+- **Tests executed (local, VERIFIED, fresh throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (242 files) clean; Bandit on the changed packages no issues; `db/tests` 571 passed (fresh database, includes the migration round trip); `api/tests/strategies` 13 passed; `engine/tests/test_config_loader.py` 7 passed; OpenAPI contract 1 passed; `governance_check.py` 0 problems. Semgrep runs in CI only (OneDrive uv cache).
+- **Results:** CI: see the PR.
+- **Security findings:** none open. This resolves the design question recorded in the previous entry (a decrease approved while an increase was pending).
+- **Known limitations:** `strategy_config_valid` mirrors today's Python rules; if those rules change, the SQL mirror changes only with a migration (the parity test fails until it does). A configuration already in force that later fails validation is treated as cash (fail closed), never replaced by an older one.
+- **Outstanding dependencies:** Claude Web's verification, then the merge on the owner's conditional approval (critical). #200 repoints 0015 to 0014 after this merges.
+- **Next recommended task:** TD-22 (idempotent issue publishing), then the #200 repoint, S4-05 and S3-05.
+
+## 2026-12-10 S3-09a (#55, PR #197): corrections from the review (Claude Code)
+- **Objective:** the batch 8 corrections to #197 before Claude Web's second review.
+- **Implementation completed:**
+  1. The three `assert account is not None` in `strategies/routes.py` (Bandit B101; removed under `python -O`) became `_account_of`, which refuses with 403 `no_active_account`.
+  2. Approval is revalidated: the stored configuration passes today's `content()` rules again (else 409 `config_invalid`, audited), and `strategy_config_approve` decides `risk_increasing` again under the propose lock against the configuration in force at approval (`strategy_config_increases`, the same rule as `classify.risk_increasing`), keeping the stricter of that and the proposal's flag. A risk increase is refused (409 `halted`, audited) while the account or the platform is halted or the halt row is missing; a decrease stays possible.
+  3. A stale proposal cannot skip the 24-hour delay (the review's case: 0.5 proposed while 0.5 was in force, active cut to 0.05, then approved: an increase with the full 24 hours). Other stale cases tested: nothing in force (always an increase), a cancelled approval is never the baseline, a pending larger configuration is not the baseline, an increase flagged at proposal keeps its delay after the value in force rose, and the halt changing after proposal.
+  4. 0014 revises 0013; one head. 0013 is frozen in the migration tests; the round trip includes 0013.
+  5. Latest `main` merged in (S4-07a and S3-04).
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (242 files) clean; Bandit `No issues identified`; `db/tests/test_strategy_config.py` and `test_config_loader_db.py` 54 passed; `db/tests/test_migrations.py` 45 passed; `api/tests/strategies` and `api/tests/halt` 22 passed; new unit tests and the inventories 86 passed; OpenAPI contract 1 passed.
+- **Results:** CI: see the PR.
+- **Security findings:** none open. Design question for review: a decrease approved while an earlier increase is still pending is overridden when that increase takes effect (unchanged behaviour; owner may want a decrease to cancel pending increases).
+- **Known limitations:** every account and the platform start halted (0001, 0002), so the first configuration of a new account (always an increase) can be approved only after the platform owner clears both halts.
+- **Outstanding dependencies:** Claude Web's second review, then the owner's "merge 197" (critical).
+- **Next recommended task:** S3-05 (#51).
+
+## 2026-12-10 Docs: backlog sync before batch 8 (Claude Code)
+- **Objective:** bring BACKLOG.md and this register in line with the merges since batch 7 (owner's prompt, step 0).
+- **Implementation completed:** BACKLOG rows set to DONE with PR and commit, each checked against `git log origin/main` (VERIFIED, all twelve matched the owner's list): S3-10 #189 `5e38cdb`, S4-02 #190 `86096c5`, TD-17 #194 `e20f186`, S4-07a #193 `732f5f0` (S4-07b open), S3-04 #195 `defdfbc`, TD-03 #169 `226ad02`, TD-10 #168 `8c83918`, TD-07 #173 `41c510d`, S2-13a #171 `b9026cb`, S2-14a #180 `8e40faf`, TD-02 #157 `8852eaf`, TD-12 #179 `2ba0107`. The "Now" section is one table (READY batch 8, IN REVIEW / ON HOLD, HELD, WAITING, BLOCKED, owner actions). S4-05's "Dependencies" section now matches its header (S4-04 is not a prerequisite). Status table above refreshed.
+- **Not done (BLOCKED, owner's stop rule):** the TD-18, TD-19, TD-20 issues are not published. The dry run of `publish_phase_issues.sh 4` lists no TD spec (the script globs `S*.md` only) and would create `[S4-08] L3 kill switch: hold behind exchange stops and alert (ADR-007 amended, O4 = B)`, a duplicate of #66 under its refined title. TD-21 also waits for "merge 198". The specs' "GitHub" rows are unchanged.
+- **Tests executed:** governance check (see the PR). No code.
+- **Known limitations:** issue #65 is already CLOSED on GitHub, although S4-07b is open (owner to decide: reopen, or file S4-07b as its own issue). #50 and #191 were already closed by their merges.
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** batch 8, Track A S4-03 and Track B the #197 corrections.
+
+## 2026-12-09 #190 merged (S4-02); owner conditions A57 and A58 recorded (Claude Web)
+
+- On the owner's conditional approval (A57) I verified in the code before merging: the `risk` compose service has no `ports` (reachable only on the internal compose network, to the containers on it), the service exposes only /health, /ready and POST /v1/approvals and contains no halt code, and `risk_app` can set but never clear a halt (database test). #190 merged as `86096c5`. TD-17 (#191) is a prerequisite of S4-03.
+- #189 waits for its renumbering to 0012 and a green rerun (A58).
+
+## 2026-12-09 Review of #189 (S3-10) and #190 (S4-02); TD-17 filed (Claude Web)
+
+- #189 and #190: RECOMMEND, CI 11/11, both current with main 8df51d2, both add migration 0011. Merge #190 first; #189 is then renumbered to 0012 by Claude Code.
+- Finding: the risk service takes `account_id` from the request body and has no caller authentication; harmless while it refuses everything, required before S4-03 can approve: TD-17 (#191), a prerequisite of S4-03. Note for later: the same `request_id` with a different body returns the first decision (TD-17 requirement 5).
+- S3-10: the four Checkov skips are accepted for a never-applied module; revisit access logging and KMS before any `terraform apply`. `api_app` can SELECT the research catalog, so S3-11 pages must stay owner-only.
+- Compose now requires `RISK_DB_PASSWORD` in `infra/compose/.env` (any compose command fails without it once #190 is merged).
+
+## 2026-12-09 Merges of #179, #186, #180, #178, #187; TD-14 decision; TD-16 filed (Claude Web)
+
+- Merged on the owner's "merge N": #179 `2ba0107` (TD-12), #186 `0dd5f6d` (TD-13), #180 `8e40faf` (S2-14a, migration 0010), #178 `3d842c4` (TD-11), #187 `f66c7f9` (TD-14, npm removal only). Each had main merged in and CI 11/11 on the head before merge. After TD-13 merged, #178's display-only guard (which fails on any new file naming the price stream) flagged `market/sources.py`, which names the endpoints in a docstring only; the guard's allow-list got that one entry and CI went green.
+- Owner decisions: websockets 17.4 in the API package (A54); TD-13 and TD-14 as separate PRs from main (A55); the 12 Debian image findings wait for rebuilt official images (A56): no `.trivyignore`, no apt pins, findings stay visible, a follow-up PR (TD-16, #188) bumps the digests and re-runs Trivy; S2-11 stays incomplete until they are resolved.
+- Verified: pinned `python:3.12.16-slim-trixie` (`5b5fe805`) and `node:22.23.5-trixie-slim` (`f0960f8d`) are still the registry's newest official builds on 9 Dec.
+- Held: #170 (owner's screenshots), #181 (after #170, TD-16).
+
+## 2026-12-08 Review of PRs #178 to #181; TD-13, TD-14, TD-15 filed (Claude Web)
+
+- PRs: #178 TD-11 (recommend, after the dependency decision), #179 TD-12 (recommend), #180 S2-14a (recommend, one small fix: no HTTP redirects on the key check), #181 S2-11 (CI design sound; blocked: needs TD-13, TD-14 and S2-10 #170 merged first). Record: /mnt/project-files/reviews/2026-12-08-pr178-pr181-review.md.
+- Finding: the price relay writes `source: "public"`, which the API's label set and the dashboard do not know, and `GET /api/v1/prices` labels everything `live` (TD-13, #182). Trivy findings become TD-14 (#183). LOW follow-ups: TD-15 (#184).
+- Tests executed: governance_check (see PR). Nothing merged by this entry.
+## 2026-12-08 TD-11 (#175): live-price WebSocket through the web server (Claude Code)
+- **Objective:** let `WS /api/v1/ws/prices` work from the browser through the dashboard's web server (option A, no new package).
+- **Implementation completed:** `web/ws-proxy.mjs`: the TD-03 preload hands every upgrade to it instead of Next.js. Exactly one path is proxied to `API_ORIGIN`; other upgrades get 404. Allow-listed headers, a 10 s upgrade timeout, no half-open sockets, nothing logged. `web/Dockerfile` ships the module and sets the runtime `API_ORIGIN`. The CI check of the built server now opens a WebSocket through it.
+- **Files changed:** `web/ws-proxy.mjs`, `web/ws-proxy.d.mts`, `web/forwarded-for.mjs`, `web/forwarded-for.d.mts`, `web/src/server/ws-proxy.test.ts`, `web/scripts/check-forwarded-headers.mjs`, `web/Dockerfile`, `docs/security/THREAT_MODEL.md`, this register.
+- **Tests executed:** `pnpm --dir web lint`, `typecheck`, `test`; `pnpm --filter web build`; `node web/scripts/check-forwarded-headers.mjs`.
+- **Results:** VERIFIED: lint clean; typecheck clean; 107 web tests passed (23 new for the proxy); the built-server check passed (101 and an echoed frame through the preload, the real peer as `X-Forwarded-For`, the cookie and Origin unchanged; another path 404, never reaching the upstream).
+- **Security findings:** VERIFIED on the built server: Next.js 16.5.1 as shipped **does** forward WebSocket upgrades, for every `/api/*` path. The proxy narrows this to the one path.
+- **Known limitations:** BLOCKED, OWNER DECISION REQUIRED. The 404 seen with S2-10 does not come from Next.js. The API image has no WebSocket library (VERIFIED: `websockets` and `wsproto` are missing in `tradeplat-api:local`; `uv export --package tradeapi` lists only `uvicorn`), so uvicorn treats the upgrade as plain HTTP and Starlette answers 404. `websockets` 17.4 is in `uv.lock` and the tooling inventory for S1-09 only. Pushed prices in compose need it added to `api/pyproject.toml`, a dependency change for `tradeapi` that the ticket does not cover ("New dependencies: None"). The Overview check also needs S2-10 (#170).
+- **Outstanding dependencies:** the owner's decision on adding `websockets` to `tradeapi`; S2-10 for the end-to-end Overview check.
+- **Next recommended task:** TD-12 (#176).
+- **Review fixes, 9 Dec 2026 (owner, 8 Dec 20:47 and 20:48 UTC):** `websockets>=17.4` added to `tradeapi` (owner-approved; lock metadata only, 17.4 unchanged; `pip-audit` on the API requirements: "No known vulnerabilities found"). CI `stack` step: the built API image answers an upgrade of `/api/v1/ws/prices` without a session with 403, not 404. Proxy tests: API restart (502 while down, piped again once back) and 40 reconnects without leaked sockets (30 proxy tests). `api/tests/test_price_stream_display_only.py`: only the relay and the two market endpoints touch the price stream; strategy, guard, `tradecore` and backtest code cannot import it. Comments that said Next.js answers upgrades with 404 corrected. The Overview's stale and unavailable labels are S2-10's (#170, `view.test.ts`, `data.test.ts`); the browser check is S2-11's e2e.
+## 2026-12-08 S2-14a (#111): per-account exchange keys, testnet only (Claude Code)
+- **Objective:** let each account owner store their own Binance Spot Testnet key, checked for permissions, sealed for that account only and never shown again (A46, A48).
+- **Implementation completed:** migration 0010 (`exchange_keys`, `exchange_key_submissions`, owner-only functions, erasure extension); `api/src/tradeapi/keys/` (`seal`, `check`, `store`, `routes`, `execution`); `GET`, `PUT` and `DELETE /api/v1/accounts/{account_id}/exchange-key`; step-up actions `account.exchange_key.put` and `.delete`; four `account.exchange_key.*` audit actions; OpenAPI and web types regenerated.
+- **Files changed:** the above, `api/src/tradeapi/app.py`, `owner/stepup.py`, `admin/store.py`, `api/openapi.json`, `web/src/api/schema.ts`; tests `api/tests/keys/`, `db/tests/test_exchange_keys.py`, `db/tests/test_isolation.py`, `db/tests/test_migrations.py`, `api/tests/rbac/test_startup_check.py`; `docs/security/SECRETS_MANAGEMENT.md`, `THREAT_MODEL.md`, this register.
+- **Tests executed:** ruff, mypy; `pytest api/tests`, `pytest db/tests` with TimescaleDB and Redis (throwaway local containers).
+- **Results:** see the PR (local and CI).
+- **Security findings:** step-up payload hashes are stored and audited, so the PUT's step-up binds the account and the API key's last 4 characters, never the secret or a digest of the key (a first version bound the key's SHA-256; CodeQL flagged it as weak hashing of sensitive data, and the design was changed rather than the alert dismissed). The testnet's account endpoint cannot report transfer, futures or options; the checker refuses any permission-list entry other than `SPOT`.
+- **Known limitations:** NOT VERIFIED against the real testnet (no key; CO-3 is blocked): whether a real testnet key reports `canWithdraw: false`. If it reports true, every testnet key is refused (fail closed) and the rule needs the owner's decision. The screen is S2-14b.
+- **Outstanding dependencies:** the owner's merge; a real testnet key on the owner's machine for the live check (CO-3).
+- **Next recommended task:** S2-11 (#45), stacked on S2-10 (#170).
+- **Review fix, 9 Dec 2026 (owner, 8 Dec 20:48 UTC):** the key check no longer follows HTTP redirects (`NO_REDIRECTS` opener; `urlopen` followed them and, VERIFIED with a one-off script, sent the `X-MBX-APIKEY` header to the redirect target). `api/tests/test_keys_redirects.py`: 301, 302, 303, 307 and 308 to an external host, the production Binance host and a plain-http testnet URL each make no second request, report the key unreachable, and leave the key, secret, signature and redirect URL out of the result and the logs (16 passed). The step-up payload and the submission-count order are unchanged (the latter is TD-15).
+
+## 2026-12-08 TD-12 (#176): login hardening follow-ups (Claude Code)
+- **Objective:** close the three LOW findings from the TD-03 and S2-13a review without weakening A49 or A50.
+- **Implementation completed:** (1) IPv6 clients count as their /64 for the per-address limit and the pair (`client_ip.bucket`); IPv4 exact. (2) The fifth wrong TOTP code from the session's own pair ends a `pending_totp` session; the next request answers as an expired session. Counted from `login_attempts`, no migration. (3) `auth.login.throttled` and `auth.invitation.refused` rows capped at one per (scope, subject) per 15 minutes, with a `suppressed` count in the next row (`auth/audit_cap.py`, Redis, per-process subject tags).
+- **Files changed:** `api/src/tradeapi/client_ip.py`, `auth/routes.py`, `auth/throttle.py`, `auth/audit_cap.py` (new), `admin/routes.py`, `owner/routes.py`; tests `auth/test_login_hardening.py` (new), `auth/test_audit_cap.py` (new), `test_client_ip.py`, and two existing tests (`auth/test_flow.py`, `admin/test_invitations.py`); `docs/security/SECURITY_CONTROLS.md`, this register.
+- **Tests executed:** `uv run ruff check .`, `ruff format --check .`, `mypy`; `pytest api/tests --cov=tradeapi` and `pytest db/tests` with TimescaleDB 2.32.2-pg16 and Redis 8.12.0 (throwaway local containers).
+- **Results:** see the PR (local and CI).
+- **Security findings:** a cap keyed by refusal reason would let the timing of the audit write reveal the reason (A50), so invitation refusals share one scope per address.
+- **Known limitations:** OWNER DECISION REQUIRED. The ticket asks for the existing suites to pass unchanged, but item 3 by definition writes one throttled row where `test_flow.py` expected two. That assertion and two invitation tests (several refusal rows from one address in one window) are changed, each with a comment saying why; their intent is kept.
+- **Outstanding dependencies:** none.
+- **Next recommended task:** TD-02 (#113).
+
+## 2026-12-09 TD-14 (#183): image vulnerabilities found by Trivy (Claude Code)
+- **Objective:** remove the fixable CRITICAL and HIGH findings S2-11's `images` job reported (api 7, web 40) without suppression (A43).
+- **Implementation completed:** the web image's runtime stage removes npm, npx and corepack and their bundled dependencies (the build stage keeps them for pnpm). The CI `stack` job builds the dashboard image, fails if npm, npx or corepack is present, and checks `/login` answers 200.
+- **Files changed:** `web/Dockerfile`, `.github/workflows/ci.yml`, `docs/tooling-inventory.md`, `docs/security/SECURITY_CONTROLS.md`, this register.
+- **Tests executed:** the removal on the pinned base image (`node v22.23.5 runs without npm`); digests of the official images on the registry (`docker buildx imagetools inspect`).
+- **Results:** VERIFIED: the pinned base digests are already the newest builds (`python:3.12-slim-trixie` and `node:22-trixie-slim` resolve to them). So the digest move cannot clear the Debian findings.
+- **Security findings:** BLOCKED, OWNER DECISION REQUIRED. 12 Debian findings remain (`openssl`, `libssl3t64` and `openssl-provider-legacy` 3.5.9-1~deb13u1, fixed in 3.5.10-1~deb13u1; `libzstd1` 1.5.7+dfsg-1, fixed in +deb13u1): 7 in the api image, 5 in the web image. Choices: wait for the official images to be rebuilt; install those exact fixed versions by pin in both Dockerfiles (not `apt-get upgrade`); or a dated `.trivyignore` exception.
+- **Known limitations:** the before/after Trivy count needs S2-11's `images` job (#181) or a local scan; the web image is not built on this machine (memory).
+- **Outstanding dependencies:** the owner's decision on the Debian findings; "merge N".
+- **Next recommended task:** the owner's decisions, then #181.
+## 2026-12-09 TD-13 (#182): price endpoints keep the stored source label (Claude Code)
+- **Objective:** A40: a price shown on the dashboard carries the label of the message it came from, on `GET /api/v1/prices` and `WS /api/v1/ws/prices` alike.
+- **Implementation completed:** `api/src/tradeapi/market/sources.py`: one table, `public` (the relay) to `live`; `live`, `testnet`, `simulated` pass through; anything else or missing to `unavailable` with the fixed reason "price source not recognised". `annotate` (the socket) applies it and sends an unknown source as that pair's `unavailable` status; the endpoint uses the message's label instead of the hard-coded `live`. The relay is unchanged.
+- **Files changed:** `api/src/tradeapi/market/{sources,ws,routes}.py`, `api/tests/test_price_source_labels.py` (new), `api/tests/test_market_ws_unit.py` (one assertion that expected `public` to pass through), this register.
+- **Tests executed:** ruff, mypy; `pytest` (default suite, no services).
+- **Results:** VERIFIED: the new tests could not even be collected on `main` (no mapping module), and #181's e2e run showed the endpoint answering LIVE for a simulated price; with the change, 2,012 passed, 22 skipped. `api/openapi.json` unchanged.
+- **Security findings:** none. No limit or risk code touched.
+- **Known limitations:** the Overview's browser check is S2-11's e2e job (#181), after #170, TD-13 and TD-14 merge.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** TD-14 (#183).
+
+## 2026-12-09 S3-10 (#56): research store, local and S3 backends, PostgreSQL catalog (Claude Code)
+- **Objective:** a private, integrity-checked home for research output outside the public repository (A42, A32).
+- **Implementation completed:** `backtest.store`: `put(kind, data)` returns a manifest (SHA-256 address, kind, size, UTC time, inputs hash, code commit) and `get(sha)` verifies the hash on every read. Local backend (atomic writes) and S3 backend (`ChecksumSHA256`, SSE-S3; no fallback). `RESEARCH_STORE` has no default, and a path inside the repository is refused. Catalog: migration **0012** (renumbered from 0011 after S4-02 merged) (`research_artifacts`, `research_runs`, append-only trigger, NOLOGIN `research_app` with INSERT and SELECT, `api_app` SELECT; platform-level data, so no RLS); `store_and_record` reports an orphan object if the catalog insert fails. Terraform module `infra/terraform/modules/research-store` (Block Public Access, ownership enforced, versioning, SSE-S3, TLS-only policy, abort-incomplete-uploads lifecycle), validated and scanned in CI, never applied. Governance rule: no tracked `results/`, `models/` or `*.params.json`.
+- **Files changed:** `backtest/src/backtest/store/`, `backtest/tests/test_store*.py`, `backtest/pyproject.toml`, `uv.lock`, `pyproject.toml` (mypy override for boto3 and botocore), `db/migrations/versions/0012_research_store.py`, `db/tests/test_migrations.py`, `infra/terraform/modules/research-store/`, `.github/workflows/ci.yml`, `.github/scripts/governance_check.py`, `engine/tests/test_governance_check.py`, `.gitignore`, `docs/security/SECRETS_MANAGEMENT.md`, `docs/development/DEVELOPMENT_SETUP.md`, `docs/tooling-inventory.md`, this register.
+- **Tests executed:** ruff, mypy, nofloat, bandit, `pip-audit --strict` (backtest requirements), the default test suite; database, Terraform and Checkov in CI only.
+- **Results:** see the PR. Local Docker did not respond (`docker info` hung), so no local database, Terraform or Checkov run; those are NOT VERIFIED locally and rely on CI.
+- **Security findings:** none. Four Checkov checks are skipped inline with written reasons (access logging, cross-region replication, KMS instead of SSE-S3, event notifications): owner review items.
+- **Known limitations:** the bucket does not exist (spend approval needed); the local store is a single copy the owner backs up.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S4-02 (#60).
+
+## 2026-12-09 S4-02 (#60): risk service skeleton, refuse-all, risk_app and risk_approvals (Claude Code)
+- **Objective:** a separate risk service (ADR-003) with a versioned approval contract, persisted decisions and a fail-closed path everywhere, before any real check exists.
+- **Implementation completed:** workspace member `risk` (package `riskengine`, the approved API stack only). Contract v1 (`account_id`, Decimal strings; floats, unknown symbols, sell side and naive times refused). `POST /v1/approvals` refuses everything (`not_implemented`); invalid bodies and pipeline errors are refusals; an unrecordable decision answers 503 with a refusal body. Decisions are recorded in `risk_approvals`, and a repeated request returns its first decision. `/health`, `/ready`, a latency histogram. Migration **0011** (`risk_app`, `risk_approvals` with FORCE RLS). `db.roles provision-risk-login` (`risk_login`). Dockerfile and compose service (internal network, no port). CI: a `riskengine` coverage gate of 80% with the database, nofloat over `risk/src`, and a stack step that provisions the role, starts the service and checks one recorded refusal.
+- **Files changed:** `risk/`, `pyproject.toml`, `uv.lock`, `db/migrations/versions/0011_risk_service.py`, `db/roles.py`, `db/tests/{test_risk_service,test_roles,test_isolation,test_migrations}.py`, `api/Dockerfile` (copies the new workspace member), `infra/compose/{compose.yaml,.env.example}`, `.github/workflows/ci.yml`, `docs/architecture/{RISK_ENGINE_ARCHITECTURE,DATABASE_ARCHITECTURE}.md`, `docs/operations/RUNBOOK.md`, `docs/development/DEVELOPMENT_SETUP.md`, this register.
+- **Tests executed:** ruff, mypy, `pytest risk/tests` and `db/tests/test_roles.py` without a database; database tests, images and the stack in CI only (local Docker did not respond).
+- **Results:** see the PR.
+- **Security findings:** none. `risk_app` has no grant on money, people or keys and cannot clear a halt (tested).
+- **Known limitations:** migration 0011 is also used by S3-10 (#189); whichever merges second is renumbered to 0012. A local `infra/compose/.env` now needs `RISK_DB_PASSWORD`.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S3-04 (#50), stacked on S3-10.
 
 ## 2026-12-08 O4 resolved (A53); S4-08 and S4-15 refined (Claude Web)
 
@@ -904,7 +1459,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** owner "merge 158" after #153.
 - **Next recommended task:** S3-02 (#154) review fixes.
 
-
 ## 2026-12-07 TD-04 (#134): guard the exit path
 - **Objective:** Make sure no strategy can block, delay or re-price an exit, including the fail-closed `stop_missing` exit and the stop-loss (review of PR #133).
 - **Implementation completed:** `confirm_trade_exit` and `custom_exit_price` join `FORBIDDEN_OVERRIDES` (the base keeps Freqtrade's defaults: accept every exit, use the proposed rate). New `FORBIDDEN_ATTRIBUTES` (`order_types`, `order_time_in_force`, `unfilledtimeout`): any definition in a subclass or a mixin before the base is refused at class creation, whatever the value. The pre-start config guard refuses a config that sets any of the three keys (Freqtrade lets the config override them). ADR-009 bypass-table row added.
@@ -1126,3 +1680,101 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no erasure screen (after S2-05b and S2-13b); the rotation command is a follow-up; O22 retention periods are pending legal review.
 - **Outstanding dependencies:** #169 (TD-03) and #171 (S2-13a) merge first (this branch is stacked on #171, which is stacked on #169). The owner's "merge N" (critical: crypto, key handling, a migration that alters data, a CI workflow change). **Before deploying:** add `PII_KEK` to the local `.env` and back it up offline (RUNBOOK 8.4).
 - **Next recommended task:** S2-11 (#45).
+
+## 2026-12-09 TD-17 (#191): caller authentication for the risk service (A57: before S4-03)
+- **Objective:** no approval can be recorded without a valid caller signature; network position is no longer the only control.
+- **Implementation completed:**
+  - `riskengine.auth`: HMAC-SHA-256 over method, path, timestamp and the exact body, keyed by `RISK_SERVICE_KEY` (at least 32 characters). 30 s window either way; constant-time comparison; `sign` and `signed_headers` for callers.
+  - `POST /v1/approvals`: a missing, malformed, wrong or stale signature answers 401 with a `refuse` body (`unauthenticated`), is counted and logged by reason only, and records nothing. `/health` and `/ready` stay open. The service does not start without the key.
+  - `store.record`: the same `request_id` with a different body is refused with `request_id_reuse` and recorded once; the same values in another notation are not a reuse.
+  - Compose passes `RISK_SERVICE_KEY` to the service (`:?` required); `.env.example`; the CI stack job generates a key per run, includes it in the no-secret-in-logs check, signs its probe and checks that an unsigned probe gets 401 and records nothing.
+  - Docs: RISK_ENGINE_ARCHITECTURE (row and caller contract for S4-09), SECRETS_MANAGEMENT.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` clean; `risk/tests` 60 passed (the slow dead-database test deselected locally; CI runs it), `riskengine` coverage **98.48%** (floor 80%).
+- **Results:** CI: see the PR.
+- **Security findings:** none open. The key is a shared secret: anything holding it can sign. A per-caller key or mTLS is a later option if more callers appear.
+- **Known limitations:** no caller exists yet (S4-09 uses `signed_headers`); `ci_random_env.sh`, named in the ticket, does not exist; CI generates the key in its stack job instead. When #193 (S4-07a) merges, its restart-drill probe must sign too (one of the two PRs is updated at merge).
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk path, service authentication, CI workflow). S4-03 starts only after this merges (A57).
+- **Next recommended task:** S3-09a (#55) while Docker is unavailable for S3-04, or S3-04 if it is.
+
+## 2026-12-09 S4-07a (#65): persistent halt without order cancel
+- **Objective:** L2 persistent halt: set by the risk service and the API emergency stop, cleared only by the platform owner with a hardware-key step-up and an incident report; the risk pipeline checks the halt first. No order is placed, changed or cancelled (cancel is S4-07b, after S4-10).
+- **Implementation completed:**
+  - **Migration 0013** (revises 0012; functions and grants only, no table or column; revokes `risk_app`'s direct UPDATE on `halt_state`, R1): internal `halt_apply` (never granted; only raises, L1 < L2 < L3; idempotent; writes `halt_state`, `risk_events` and `audit_log` in one transaction, audit row last); `risk_halt_set` (`risk_app`: L1 or L2, session account only); `account_emergency_stop`, `platform_emergency_stop`, `platform_clear_halt` (`api_app`, each re-checking the session user and account; the clear needs a 20 to 4000 character report and runs as the table owner, so the 0002 guard allows it).
+  - **Risk service:** `riskengine.halt` (`read_halt`, `set_halt`); the pipeline refuses with `account_halt:Lx` / `platform_halt:Lx`, and with `halt_unknown` when the halt cannot be read (fail closed). Still approves nothing.
+  - **API:** `POST /api/v1/halt/stop` (account owner, step-up `halt.stop.account`), `POST /api/v1/halt/platform/stop` (platform owner, `halt.stop.platform`), `POST /api/v1/halt/clear` (platform owner, `halt.clear`); a clear with an invalid report is refused 422 and audited (`admin.halt.clear_refused`). OpenAPI and web types regenerated.
+  - **CI (`stack` job):** a halt set through `risk_halt_set` survives risk, API, database and full-stack restarts, and the risk service still refuses for it after each.
+  - **Docs:** RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE (grants), INCIDENT_RESPONSE (stop and clear procedure).
+- **Design decisions for review:** (1) the platform stop has its own path (`/halt/platform/stop`) so each route keeps one RBAC declaration; the ticket named one path. (2) The ticket expected a migration only for a new column; 0013 adds functions because `api_app` must not clear directly. (3) The reconciliation run is recorded as "not available" until S4-12. (4) R1 (review of 9 Dec 2026): 0013 revokes `risk_app`'s 0011 column UPDATE on `halt_state` (restored by the downgrade); the risk service changes a halt only through `risk_halt_set`, which never lowers one. (5) Merged after S3-10 and TD-17: 0013 now revises 0012, and the restart drill signs its approval calls.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (152 files) clean; governance check 0 problems; `db/tests/test_halt.py` 35 passed; `risk/tests` 49 passed; `api/tests/halt` 12 passed. Full `db/tests` and `api/tests` with coverage: CI (local full run limited by this machine).
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** no order cancel on L2 (S4-07b); no UI (S6-05); heartbeat, reconciler and watchdog triggers come with S6-04, S4-12, S6-07; none on migration order (S3-10 is merged; 0013 revises 0012).
+- **Outstanding dependencies:** the owner's "merge N" (critical: kill switch and halt, auth step-up, grants migration, CI workflow change).
+- **Next recommended task:** TD-17 (#191), then S4-03 only after TD-17 is merged (A57).
+
+## 2026-12-09 Docs: TD-18 to TD-21 filed (review of PRs #193 and #194)
+- **Objective:** file the review's follow-ups as tickets, specs only (owner's instruction, 9 Dec 2026).
+- **Implementation completed:** TD-18 (F1, oversized body refused before reading), TD-19 (F2, `request_id_reuse` answers `approval_id` null), TD-20 (F3, `RISK_SERVICE_KEY` rotation with a bounded previous key, before S4-09), TD-21 (N2, S4-09 re-checks the halt immediately before sending an entry); BACKLOG rows added.
+- **Tests executed:** governance check (VERIFIED, see the PR). No code.
+- **Known limitations:** the GitHub issues are not published yet; publish them with `.github/scripts/publish_phase_issues.sh` after this PR merges, so the specs and issues stay in step. State is FILED: refinement and READY belong to Claude Web and the owner.
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** none from this PR.
+
+## 2026-12-09 S3-04 (#50): backtest runner, baselines and doubled-cost reports
+- **Objective:** one command runs a strategy through Freqtrade, re-fills it at 1x and 2x costs, computes the metrics, compares against hold-cash and buy-and-hold BTC, splits by pair and regime, and writes a reproducible report to private storage (FR-16).
+- **Implementation completed:** `backtest.candles` (load from `candles`; gap check, no interpolation), `backtest.freqtrade_job` (pinned image from compose, `--network none`, guard first, read-only mounts; markets from the committed public `exchangeInfo` snapshot, which also gives the exchange rules), `backtest.regime` (simple trend and ATR label until S5-09), `backtest.report` (accounting, mark-to-market equity on a labelled simulated balance, metrics as Decimal strings, baselines, splits, inputs hash, JSON and Markdown; `NoCost` refused), `backtest.run` (CLI; exit 2 refused, 3 Freqtrade, 4 store). `fills.atr_at` exposes the fill rules' ATR for the baseline.
+- **Design decisions for review:** (1) Market metadata from a committed snapshot of Binance's public `exchangeInfo` (three pairs; public data, no key) so Freqtrade makes no exchange call; re-check it before G1. (2) The catalog strategy id is the snake_case form of the Freqtrade class (`SignalWithStop` -> `signal_with_stop`), the pattern `research_runs` requires. (3) The runner's verdict is at 2x costs: `inconclusive` below 30 trades, `pass` only if net PnL is positive and beats both baselines; it is not a gate assessment. (4) An `open_at_end` position is marked to market in the equity curve and is not counted as a closed trade.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB):** `ruff`, `ruff format`, `mypy` (219 files), no-float check clean; `backtest/tests` 191 passed, `backtest/src` coverage **98.50%** (gate 95%). Local evidence with the pinned Freqtrade image: a 3-day synthetic BTC/USDT run of `SignalWithStop` exited 0 twice with the same inputs hash and the same report address (byte-identical report); redacted summary: `strategy=SignalWithStop verdict=inconclusive inputs_hash=085f5f41...`.
+- **Results:** CI: see the PR.
+- **Security findings:** none. Reports stay in the research store (outside the repository); nothing from a run is committed.
+- **Known limitations:** the Docker step runs only locally (CI's quality job has no Docker; adding it to the stack job would be a CI workflow change); the regime label is a placeholder for S5-09; 1m validation runs are possible (`--timeframe 1m`) but not yet exercised on real data.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: research code, places no order).
+- **Next recommended task:** S3-09a (#55); S3-05 depends on this PR.
+
+## 2026-12-10 S3-09a (#55): owner-approved strategy configuration, database, API and engine loader
+- **Objective:** versioned per-account strategy configurations; the account owner approves with a hardware key; risk increases take effect 24 hours after approval and can be cancelled; the engine runs only configurations in force (FR-11, FR-32, A15).
+- **Implementation completed:**
+  - **Migration 0014** (revises 0013): `strategy_configs`, `config_approvals` (composite FK into the configuration's account), forced RLS, and `strategy_config_propose`, `_approve` (bound to the stored `config_hash`; the database clock sets `effective_at`, +24 h for an increase) and `_cancel` (only before `effective_at`). No role writes either table directly; `api_app` and `trading_app` get SELECT.
+  - **API** (`tradeapi.strategies`): `GET /api/v1/strategies`, `POST /api/v1/strategies/{strategy}/configs`, `POST /api/v1/configs/{id}/approve` (step-up `strategy_config.approve`, payload `{config_id, config_hash}`), `POST /api/v1/configs/{id}/cancel`. The server validates (A30 pairs, Decimal strings, no risk-limit fields), classifies against the configuration in force (cash to trading, a new pair, a larger allocation, a wider stop or any other changed or unknown field is an increase) and audits every action and refusal.
+  - **Engine loader** (`engine/config_loader.py`): the latest approved, non-cancelled configuration in force at a given `now` per strategy; none means cash; an invalid newest row is skipped and reported without falling back to an older one (fail closed).
+  - Docs: DATABASE_ARCHITECTURE, SECURITY_CONTROLS; CI's no-float check covers the new modules.
+- **Design decisions for review:** (1) The account owner proposes and approves (ADR-012 account scope); the ticket's "Admin proposes" has no account scope under RLS. (2) Platform-owner approval of another account's configuration (decision 1's "or the platform owner") is not built. (3) An approved configuration cannot be cancelled once in force: a new decreasing configuration replaces it at once. (4) A later increase approved before a decrease still takes over at its own `effective_at` (the latest in force wins); the owner can cancel it.
+- **Tests executed (local, VERIFIED, throwaway TimescaleDB and Redis):** `ruff`, `ruff format`, `mypy` (223 files), no-float check clean; `db/tests/test_strategy_config.py` and `test_isolation.py` (with both new tables in the cross-account probes) 177 passed; loader 14 passed (frozen clock: not in force one second before `effective_at`, in force at it); API routes, RBAC inventory and step-up actions 53 passed; classification table 31 passed.
+- **Results:** CI: see the PR.
+- **Security findings:** none open.
+- **Known limitations:** no form (S3-09b, after S2-05b); platform-owner approval not built; the loader is not yet wired into the Freqtrade strategies (S4-09 and S3-06 read it).
+- **Outstanding dependencies:** the owner's "merge N" (critical: configuration that feeds orders, step-up, a migration with RLS and grants, a CI workflow change). Migration order with #193.
+- **Next recommended task:** S3-06 depends on S3-04 (#195); the research track is at its two-PR limit.
+
+## 2026-12-11 S7-01 Part A (#93): paper-versus-backtest comparison tool
+- **Objective:** a tested comparison of a paper result set with a backtest over the same window, against tolerances the caller supplies, before any paper run exists.
+- **Implementation completed:** `backtest/src/backtest/paper_compare.py` (new; `calibrate.py` untouched). Compares net return, trade count, total fees, expectancy and win rate (relative deviation) and slippage (observed over modelled ratio); each is met, not met or unavailable (a zero or missing backtest value is never met). `Tolerances` has no default (O11). The paper side comes from `tradecore.metrics` (`Summary.from_metrics`), the backtest side from an S3-04 report at 1x costs or a documented summary file. Decimal only; floats refused, also in JSON. CLI writes JSON and Markdown under `backtest/.private/` only, labelled simulated, no clock (same inputs, same bytes).
+- **Tests executed (local, VERIFIED):** `backtest/tests/test_paper_compare.py` 59 passed, module coverage 99.28% (branch); full `backtest/tests` 408 passed, `backtest/src` 98.77% (gate 95%); ruff, ruff format, mypy, no-float check, bandit clean.
+- **Security findings:** none. No dependency; no result committed (A32).
+- **Known limitations:** no real paper data (Part B); the re-fit, re-running G1/G2 and the calibration report are Part B; per-trade P&L distribution is compared through expectancy and win rate, not a full distribution test.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: research tooling); O11 tolerances (owner).
+- **Next recommended task:** S6-09 Part A (stacked on this PR).
+
+## 2026-12-11 S6-09 Part A (#91): weekly paper-report builder
+- **Objective:** the weekly report the paper run must produce, built and tested before the run exists.
+- **Implementation completed:** `backtest/src/backtest/paper_report.py` with a CLI; format `paper-trades/v1` documented in the module and `docs/research/PAPER_TRADE_EXPORT.md` (indexed in docs/README.md). Refusals name the line and reason (other label, float, missing or unknown field, non-UTC time, time outside the window, pair, side, range). Metrics from `tradecore.metrics` over a daily realised-equity curve; the S7-01 Part A comparison (stacked on #250) with all tolerances required; unhandled errors against zero. Every value SIMULATED; unavailable where it cannot be computed (an empty window shows no zeros). Output under `backtest/.private/` only; same inputs, same bytes.
+- **Tests executed (local, VERIFIED):** `backtest/tests/test_paper_report.py` 47 passed, module 99% (branch); full `backtest/tests` 455 passed, `backtest/src` 98.82%; ruff, ruff format, mypy (281 files), no-float check, bandit, governance check clean.
+- **Security findings:** none. No engine, Freqtrade, database or API change; no dependency; no result committed (A32).
+- **Known limitations:** no real paper run (Part B, after S6-02 to S6-08); the engine-side shared fill model and its parity test are Part B; the export holds closed long round trips only (spot, v1).
+- **Outstanding dependencies:** #250 first (stacked); the owner's "merge N" (non-critical).
+- **Next recommended task:** S6-09 Part B after S6-02 to S6-08.
+## 2026-12-11 S7-04 Part A (#96): audit-chain anchors and the tamper drill
+- **Objective:** close the S2-06 gap (a superuser who edits a row and recomputes every later hash and the head) with head anchors kept outside the database.
+- **Implementation completed:** `tradeapi.audit.anchor` (`--out <file>`; verifies first, also against the file's earlier anchors, in one REPEATABLE READ snapshot; refuses a path inside a git work tree; appends only; never reads `details`). `tradeapi.audit.verify --anchors <file>`: new reasons `anchor_mismatch` and `anchor_beyond_head`; malformed, empty or unreadable anchor file exits 2 naming the line number only. Without `--anchors`, output and exit codes unchanged. Docs: DATABASE_ARCHITECTURE, SECURITY_CONTROLS.
+- **Tests executed (local, VERIFIED):** `api/tests/test_audit_anchor.py` and the unchanged `api/tests/test_audit_verify.py`: 47 passed, `tradeapi.audit` 98.68% (branch). `db/tests/test_audit_anchor_drill.py` (4 tests, the drill) on a throwaway `timescale/timescaledb:2.32.2-pg16`; full `db/tests`: 637 passed. ruff, ruff format, mypy (280 files), bandit clean.
+- **Security findings:** none. No migration, no change to how audit rows are written, no grant, role or dependency change.
+- **Known limitations:** the local anchor file is not write-once; nothing takes anchors on a schedule yet (Part B: nightly job, Object Lock bucket after the owner's A42 approval, S6-04 alert).
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: read-only tooling and tests).
+- **Next recommended task:** S7-04 Part B after S6-03.
+## 2026-12-11 Docs: backlog sync before batch 11c (#247)
+- **Objective:** record the batch 11c Claude Web refinements before their tickets start.
+- **Implementation completed:** Part A refinements, to the full ticket standard, for S7-01 (#93, comparison tool in `paper_compare.py`; the "Files or components" line corrected, `calibrate.py` left alone), S6-09 (#91, weekly paper-report builder, stacked on S7-01 Part A) and S7-04 (#96, local anchors, `verify --anchors`, the tamper drill). BACKLOG: the three rows and the batch 11c Now table. S7-02 unchanged (no "approve D4").
+- **Tests executed:** governance check, 0 problems (VERIFIED). No code.
+- **Known limitations:** the batch 11 step 0 items (the batch 11 file, including step 0.3) were not available to Claude Code; only what batch 11c states is recorded (NOT VERIFIED against batch 11).
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** D3 S7-04 Part A, B1 S7-01 Part A.

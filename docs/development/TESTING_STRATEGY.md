@@ -15,7 +15,7 @@
 | Contract | API schemas, the risk approval contract | pytest, OpenAPI snapshot | `api/`, `risk/` | CI (Phase 2+) |
 | End-to-end | Owner flows in the browser | Playwright | `web/` | CI `e2e` (Phase 2+) |
 | Testnet integration | Partial fills, duplicates, restart mid-order, stops | pytest plus harness | Owner's machine (HTTP 451 to CI) | Per issue, evidence recorded |
-| Adversarial | Attacker goals fail | pytest | `tests/adversarial` | CI (Phase 4+) |
+| Adversarial | Attacker goals fail | pytest | Part A (S4-14): `risk/tests/test_adversarial_*.py`; Part B: `tests/adversarial` | CI (Phase 4+; Part A in the risk-service step) |
 | Chaos | Failure injection, recovery | scripts | `tests/chaos` | Phase 7 |
 | Drills | Kill switch, watchdog, restore | harness | reports in `docs/reports/` | Phases 4, 6, 7, then monthly |
 | Strategy validation | G1/G2 gates with realism costs | `backtest/` | private store plus a redacted summary | Phase 3+ |
@@ -41,8 +41,43 @@
 - Baselines: hold cash and buy-and-hold BTC. The full metric set; win rate is never shown alone.
 - Gates G1 and G2 in [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md).
 
+**The runner (S3-04).** One command, `python -m backtest.run`, does a full backtest:
+- It reads gapless candles from the local `candles` table; any gap refuses the run.
+- It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from.
+- It re-fills every intent with the pessimistic rules at 1× and 2× costs. `NoCost` is refused.
+- It computes the full metric set at each cost level, with both baselines and splits by pair and by regime label.
+- It writes the JSON and Markdown report to the research store, and the JSON gets a `research_runs` row.
+- Its standard output is a redacted summary only: strategy, verdict, inputs hash and report address.
+
+The inputs hash covers the candles, the strategy source, the config, the cost files, the market snapshot, the period and the code commit. The same inputs give the same hash and a byte-identical report. The runner's verdict is taken at 2× costs and is not a gate assessment.
+
+Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_db.py` (catalog, CI database). The run against the pinned image is local evidence for each PR.
+
+**Walk-forward and G2 (S3-05).** `backtest.walkforward.run` evaluates a strategy, seen as an intent source, over at least 5 rolling windows. In each window it tries every variant of a grid of at most 3 tuned parameters in sample. It picks the variant with the highest in-sample equity change at 1× costs, then tests that variant on the next period at 1× and 2× costs through the same realism layer. The standard library and `Decimal` only, with no NumPy or pandas (owner, 10 Dec 2026).
+- **No leakage.** In-sample and out-of-sample periods never overlap. A source is handed only its period's candles, plus a warm-up before it, and never a candle at or after the period's end. An intent at or after the end is refused.
+- **Look-ahead check.** Each out-of-sample run is repeated on the period cut short. If the entries before a cut change, the source looked ahead. Its window is void: it counts as unprofitable and is left out of the statistics. The comparison leaves out the last candle before the cut, because an honest entry there fills on the next candle, which the shortened run does not have.
+- **Statistics.** Parameter stability flags any jump of more than one grid step. The deflated Sharpe ratio (`backtest.dsr`) is taken on the combined out-of-sample returns against every variant tried, counted automatically. The Monte Carlo (`backtest.montecarlo`) gives the 95th-percentile drawdown over 10,000 bootstrap resamples of trade order, with a recorded seed.
+- **Verdict.** `backtest.verdict.g2` applies the G2 criteria unchanged, at both cost levels: at least 5 windows, profitable in more than half, stable parameters, the deflated Sharpe ratio reported, the Monte Carlo drawdown below the approved 10%, and no look-ahead. A fail is a valid result.
+- **Privacy.** The full report holds the best parameters per window and goes to the private research store only (A32). `walkforward.summary` keeps the verdict and reasons; those name criteria and window counts, never a value.
+
+Tests: `test_dsr.py` checks the paper's example (SR₀ 0.1132 a day, DSR 0.9004) and the normal CDF and its inverse. `test_montecarlo.py` covers fixed-seed determinism and the nearest-rank percentile. `test_walkforward.py` covers windows, sources never handed later candles, the future-peeking dummy (it looks perfect until it is caught and voided) and an end-to-end pass. `test_verdict.py` covers each criterion at its boundaries: 3 of 5 and 3 of 6 windows, a drawdown of 9.99% and of exactly 10%.
+
+**The G1 verdict (S3-12).** `backtest.g1.g1(report, daily_closes)` applies the G1 criteria unchanged, at the cost level each one names:
+- **data:** at least 3 years, the whole of 2022, at least one sideways period, and no missing day;
+- **at ADR-005 costs (`x1`):** a profit factor above 1.2, a maximum drawdown below 10%, and 100 or more trades;
+- **at doubled costs (`x2`):** a net PnL above 0;
+- **both levels:** the full metric set.
+
+A value that cannot be read fails its criterion; it never passes by default. The reasons name criteria and counts only. The sideways rule (at least 60 days within a 20% band of daily closes) is a proposal and OWNER DECISION REQUIRED. Tests (`test_g1.py`) sit at, just under and just over every threshold: 1.2, 10%, 100 trades, three years less one day, the whole of 2022, one missing day, the band and length boundaries, and 29 February.
+
+**A Freqtrade strategy through the walk-forward (S3-06).** `python -m backtest.walkforward_run` runs one Freqtrade backtest per window and variant in the pinned image, with `--network none` and the guard first (`backtest.freqtrade_source`). Each variant reaches Freqtrade as its parameter file, written next to the strategy in a temporary work directory that is deleted after the call. The command writes the full report to the research store with a `walk_forward` catalog row, and prints only the redacted summary. A strategy's own tests run inside the pinned image (`engine/strategy/container_tests/`), because pandas and Freqtrade exist only there. For `TrendEmaRsi` they cover: entries only on closed candles after the cross; a stop on every signal and nowhere else; adding later candles never changes an earlier signal; at most 3 tuned parameters; and a parameter file that sets them.
+
 ## 5. Rules
 - Never skip, delete or weaken a failing test to get green. Fix the code, or record the failure and keep the issue open.
 - A skipped test must say why (as the database tests do locally) and be forced on in CI.
 - Tests use synthetic or public data only; never real balances or keys.
 - Each security control gets a test that fails when the control is removed.
+
+**Time and shared state in auth tests (TD-28, #232).** A test that writes `login_attempts` rows uses the database's `now()`, the clock the throttle reads, and its own client addresses (`fresh_address()`). Fixed addresses shared between tests let one test's failures count against another under the per-address rule, and let tests share Redis request windows, because every client's fake clock starts at the same instant. Never widen a bound to make such a test pass.
+
+**Research regime classifier (S5-09 Part A, #82).** `backtest.regime.classify` labels each day `trend`, `range`, `sideways` or `unknown` from daily closes up to that day only. Its sideways test is `g1.within_sideways_band`, the same function the G1 evaluator uses, so the two can never disagree. Tests: a prefix test (the label at t is the same on the data up to t as on the full series, 300 generated series), exact boundaries at the 20% band and at the net-move threshold, and `unknown` for a short, gapped, repeated or out-of-order window. It feeds no strategy, gate or order.

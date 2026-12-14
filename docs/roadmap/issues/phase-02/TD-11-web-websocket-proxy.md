@@ -44,7 +44,10 @@ Then the existing CI forwarded-header check, run as CI runs it.
 ## Objective
 Make `WS /api/v1/ws/prices` work from the browser through the dashboard's web server, so the Overview gets pushed prices instead of falling back to polling every 5 seconds.
 
-## Finding
+## Correction (8 Dec 2026, from PR #178)
+Claude Code verified that Next.js 16.5.1 **does** forward WebSocket upgrades through its `/api/*` rewrite, for every path. The 404 comes from the **API image**, which has no WebSocket library, so uvicorn treats the upgrade as a plain GET. The proxy in this ticket is kept because it narrows what the web server forwards to one path with a header allow-list; making pushed prices work also needs `websockets` in the API image (owner decision, see PR #178).
+
+## Finding (original, partly wrong)
 With the compose stack, the browser's WebSocket upgrade to `/api/v1/ws/prices` on the web server gets a 404: Next.js rewrites forward ordinary requests to the API but not WebSocket upgrades. The Overview (S2-10) falls back to polling `GET /api/v1/prices` every 5 seconds. Nothing is wrong or unsafe: it is slower, and S2-07's relay has no browser client in practice.
 
 ## Options and recommendation

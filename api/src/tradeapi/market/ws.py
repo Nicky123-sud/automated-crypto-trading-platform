@@ -31,6 +31,7 @@ from redis.exceptions import RedisError
 
 from tradeapi.auth.cookies import SESSION_COOKIE
 from tradeapi.auth.crypto import token_hash
+from tradeapi.market.sources import UNKNOWN_SOURCE_REASON, source_label
 from tradeapi.rbac import Declaration, requires
 from tradeapi.rbac.deps import WS_FORBIDDEN
 
@@ -47,7 +48,7 @@ PAIRS: Final = ("BTC/USDT", "ETH/USDT", "BNB/USDT")  # A13, A30 (ADR-013); same 
 STALE_AFTER_MS: Final = 30_000
 HEARTBEAT_MS: Final = 5_000
 MAX_SOCKETS_PER_SESSION: Final = 5
-FIELDS: Final = ("symbol", "bid", "ask", "last", "exchange_ts", "received_ts", "source")
+FIELDS: Final = ("symbol", "bid", "ask", "last", "exchange_ts", "received_ts")
 UNAVAILABLE: Final = {"type": "status", "status": "unavailable"}
 EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 ONE_MS: Final = timedelta(milliseconds=1)
@@ -60,7 +61,12 @@ def _key(pair: str) -> str:
 
 
 def annotate(raw: str | bytes, now_ms: int, *, heartbeat: bool = False) -> dict[str, Any] | None:
-    """The message for the browser with its ``stale`` flag, or None if it is not a valid price."""
+    """The message for the browser with its ``stale`` flag, or None if it is not a valid price.
+
+    TD-13 (A40): ``source`` is the label from ``market.sources`` (the relay's ``public`` is
+    ``live``). A price whose source is unknown or missing is sent as that pair's ``unavailable``
+    status, never as a price.
+    """
     try:
         data = json.loads(raw)
         if not isinstance(data, dict) or any(not isinstance(data.get(f), str) for f in FIELDS):
@@ -72,8 +78,16 @@ def annotate(raw: str | bytes, now_ms: int, *, heartbeat: bool = False) -> dict[
             return None
     except (ValueError, UnicodeDecodeError):
         return None
+    label = source_label(data.get("source"))
+    if label == "unavailable":
+        return {
+            "type": "status",
+            "symbol": data["symbol"],
+            "status": "unavailable",
+            "reason": UNKNOWN_SOURCE_REASON,
+        }
     exchange_ms = (exchange_ts - EPOCH) // ONE_MS
-    message: dict[str, Any] = {"type": "price", **{f: data[f] for f in FIELDS}}
+    message: dict[str, Any] = {"type": "price", **{f: data[f] for f in FIELDS}, "source": label}
     message["stale"] = now_ms - exchange_ms > STALE_AFTER_MS
     if heartbeat:
         message["heartbeat"] = True

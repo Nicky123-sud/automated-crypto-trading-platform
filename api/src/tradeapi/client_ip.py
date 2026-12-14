@@ -14,6 +14,10 @@ One rule, in one function:
 IPv4-mapped IPv6 addresses (``::ffff:203.0.113.9``, as Node.js reports IPv4 peers) are compared and
 returned as IPv4, so one client is one bucket whichever form a hop wrote.
 
+TD-12: an IPv6 client usually holds a whole /64 (SLAAC, privacy addresses), so stepping through
+it must not give it a fresh bucket each time. ``bucket`` reduces an IPv6 address to its /64 before
+the address is hashed for the per-address limit and the (email, address) pair; IPv4 stays exact.
+
 The dashboard's Next.js server is the only proxy in the stack, and it does not forward the
 client address by itself; ``web/forwarded-for.mjs`` overwrites ``X-Forwarded-For`` with its TCP
 peer (TD-03, recorded in the PR).
@@ -30,6 +34,7 @@ __all__ = [
     "MAX_HOPS",
     "ClientAddress",
     "Network",
+    "bucket",
     "client_address",
     "parse_networks",
 ]
@@ -103,3 +108,21 @@ def client_address(
         if not _trusted(address, trusted):
             return ClientAddress(str(address))
     return ClientAddress(fallback, "only_proxies")
+
+
+IPV6_PREFIX: Final = 64
+
+
+def bucket(address: str) -> str:
+    """The rate-limit bucket of a resolved client address (TD-12).
+
+    IPv6 is reduced to its /64 (``2001:db8:1:2::/64``); IPv4, including IPv4-mapped IPv6, stays
+    exact. Anything that is not an address (the ``unknown`` fallback) is returned unchanged.
+    """
+    parsed = _address(address)
+    if parsed is None:
+        return address
+    if isinstance(parsed, IPv6Address):
+        prefix = IPv6Network((parsed.packed, IPV6_PREFIX), strict=False)
+        return str(prefix)
+    return str(parsed)

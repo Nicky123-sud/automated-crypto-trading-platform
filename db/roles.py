@@ -9,6 +9,9 @@ Run once by the operator, with the owner connection, after ``alembic upgrade hea
 It creates or updates ``api_login`` (LOGIN, NOBYPASSRLS, INHERIT, member of ``api_app``). Running
 it again only updates the role, so it is safe to repeat and is how the password is rotated.
 
+S4-02: ``provision-risk-login`` does the same for the risk service: ``risk_login``, a member of
+``risk_app``, with its password in ``RISK_DB_PASSWORD``.
+
 The password is read from the environment only. It is never printed or logged, never placed in a
 migration, and never sent to the server in plaintext: the server receives a SCRAM-SHA-256
 verifier computed here, so even a statement log holds no usable password.
@@ -25,7 +28,8 @@ import re
 import secrets
 import sys
 from collections.abc import Mapping, Sequence
-from typing import Literal, Protocol
+from dataclasses import dataclass
+from typing import Final, Literal, Protocol
 
 import psycopg
 from psycopg import sql
@@ -42,6 +46,22 @@ EXIT_BAD_SETTINGS = 2
 EXIT_NOT_MIGRATED = 3
 
 Outcome = Literal["created", "updated"]
+
+
+@dataclass(frozen=True)
+class LoginSpec:
+    """A login role, the group role it inherits, and the variable holding its password."""
+
+    login: str
+    group: str
+    secret_env_name: str
+
+
+LOGINS: Final = {
+    "provision-api-login": LoginSpec(LOGIN_ROLE, GROUP_ROLE, LOGIN_SECRET_ENV_NAME),
+    # S4-02: the risk service's login role. The name of a variable, not a password.
+    "provision-risk-login": LoginSpec("risk_login", "risk_app", "RISK_DB_PASSWORD"),  # nosec B106
+}
 
 
 class Cursor(Protocol):
@@ -78,10 +98,10 @@ def scram_sha256_verifier(password: str, salt: bytes | None = None) -> str:
     return f"SCRAM-SHA-256${SCRAM_ITERATIONS}:{b64(salt)}${b64(stored_key)}:{b64(server_key)}"
 
 
-def read_password(env: Mapping[str, str]) -> str:
-    password = env.get(LOGIN_SECRET_ENV_NAME, "")
+def read_password(env: Mapping[str, str], name: str = LOGIN_SECRET_ENV_NAME) -> str:
+    password = env.get(name, "")
     if not VALID_PASSWORD.fullmatch(password):
-        raise SettingError(LOGIN_SECRET_ENV_NAME)
+        raise SettingError(name)
     return password
 
 
@@ -93,11 +113,16 @@ def read_url(env: Mapping[str, str]) -> str:
 
 
 def provision_api_login(cur: Cursor, password: str) -> Outcome:
-    """Create or update the login role on an owner connection. Does not commit."""
-    cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (GROUP_ROLE,))
+    """Create or update ``api_login`` on an owner connection. Does not commit."""
+    return provision_login(cur, password, LOGINS["provision-api-login"])
+
+
+def provision_login(cur: Cursor, password: str, spec: LoginSpec) -> Outcome:
+    """Create or update ``spec.login`` on an owner connection. Does not commit."""
+    cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (spec.group,))
     if cur.fetchone() is None:
-        raise NotMigratedError(GROUP_ROLE)
-    cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (LOGIN_ROLE,))
+        raise NotMigratedError(spec.group)
+    cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (spec.login,))
     outcome: Outcome = "created" if cur.fetchone() is None else "updated"
     verb = sql.SQL("CREATE ROLE" if outcome == "created" else "ALTER ROLE")
     cur.execute(
@@ -106,13 +131,13 @@ def provision_api_login(cur: Cursor, password: str) -> Outcome:
             " NOREPLICATION PASSWORD {verifier}"
         ).format(
             verb=verb,
-            role=sql.Identifier(LOGIN_ROLE),
+            role=sql.Identifier(spec.login),
             verifier=sql.Literal(scram_sha256_verifier(password)),
         )
     )
     cur.execute(
         sql.SQL("GRANT {group} TO {role}").format(
-            group=sql.Identifier(GROUP_ROLE), role=sql.Identifier(LOGIN_ROLE)
+            group=sql.Identifier(spec.group), role=sql.Identifier(spec.login)
         )
     )
     return outcome
@@ -120,25 +145,25 @@ def provision_api_login(cur: Cursor, password: str) -> Outcome:
 
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m db.roles", description=__doc__.split("\n")[0])
-    parser.add_argument("command", choices=["provision-api-login"])
-    parser.parse_args(argv)
+    parser.add_argument("command", choices=sorted(LOGINS))
+    spec = LOGINS[parser.parse_args(argv).command]
     environ = os.environ if env is None else env
     try:
         url = read_url(environ)
-        password = read_password(environ)
+        password = read_password(environ, spec.secret_env_name)
     except SettingError as error:
         print(f"db.roles: missing or invalid setting: {error.name}", file=sys.stderr)  # noqa: T201
         return EXIT_BAD_SETTINGS
     try:
         with psycopg.connect(url) as conn, conn.cursor() as cur:
-            outcome = provision_api_login(cur, password)
+            outcome = provision_login(cur, password, spec)
     except NotMigratedError:
         print(  # noqa: T201
-            f"db.roles: role {GROUP_ROLE} not found; run `alembic upgrade head` first",
+            f"db.roles: role {spec.group} not found; run `alembic upgrade head` first",
             file=sys.stderr,
         )
         return EXIT_NOT_MIGRATED
-    print(f"db.roles: {LOGIN_ROLE} {outcome}")  # noqa: T201
+    print(f"db.roles: {spec.login} {outcome}")  # noqa: T201
     return 0
 
 

@@ -16,11 +16,15 @@ Nothing here locks an account. Every rule is computed from the append-only ``log
   other people's failures: its pair is (email, device) instead of (email, address), and the address
   and email rules do not apply to it.
 
-A failed TOTP code is a pair failure. Attempts refused by a delay are not recorded, so a delay
-bounds the attempt rate. Unknown and registered emails are treated identically: nothing here reads
-whether the email exists (a valid device cookie can only exist for a registered user, and only the
-user's own browser holds one). The per-address request limit (20 per minute, ``ratelimit.py``)
-stays.
+A failed TOTP code is a pair failure. TD-12: after ``PENDING_TOTP_FAILURES`` failures from the
+session's own pair since a ``pending_totp`` session began, that session is revoked and the password
+is needed again (``pair_failures_since``). Only the pair counts, never the email alone, so nobody
+elsewhere can end another person's pending session (A49). Attempts refused by a delay are not
+recorded, so a delay bounds the attempt rate.
+
+Unknown and registered emails are treated identically: nothing here reads whether the email
+exists (a valid device cookie can only exist for a registered user, and only the user's own
+browser holds one). The per-address request limit (20 per minute, ``ratelimit.py``) stays.
 """
 
 from __future__ import annotations
@@ -39,11 +43,13 @@ __all__ = [
     "EMAIL",
     "HISTORY",
     "PAIR",
+    "PENDING_TOTP_FAILURES",
     "Attempt",
     "Decision",
     "Rule",
     "decide",
     "load_attempts",
+    "pair_failures_since",
     "record_attempt",
     "retry_after",
 ]
@@ -63,6 +69,7 @@ PAIR: Final = Rule(5, timedelta(minutes=15), timedelta(seconds=60), timedelta(ho
 ADDRESS: Final = Rule(20, timedelta(minutes=15), timedelta(seconds=60), timedelta(hours=1))
 EMAIL: Final = Rule(10, timedelta(minutes=15), timedelta(seconds=2), timedelta(seconds=60))
 HISTORY: Final = timedelta(hours=24)  # how far back the progression counts
+PENDING_TOTP_FAILURES: Final = 5  # wrong codes that end one pending_totp session (TD-12)
 
 
 @dataclass(frozen=True)
@@ -177,3 +184,33 @@ async def record_attempt(
         ),
         {"e": email_hash, "i": ip_hash, "s": success, "d": device_hash},
     )
+
+
+async def pair_failures_since(
+    conn: AsyncConnection,
+    email_hash: str,
+    ip_hash: str,
+    device_hash: str | None,
+    since: datetime,
+) -> int:
+    """Failures of this client's pair (email with device, else email with address) since ``since``.
+
+    The same pair ``decide`` uses: a device-cookie holder counts its device's failures only; any
+    other client counts the (email, address) failures made without a device cookie.
+    """
+    query = _DEVICE_FAILURES if device_hash is not None else _ADDRESS_FAILURES
+    result = await conn.execute(
+        query, {"e": email_hash, "i": ip_hash, "d": device_hash, "s": since}
+    )
+    return int(result.scalar_one())
+
+
+_DEVICE_FAILURES: Final = text(
+    "SELECT count(*) FROM login_attempts"
+    " WHERE email_hash = :e AND NOT success AND at >= :s AND device_hash = :d"
+)
+_ADDRESS_FAILURES: Final = text(
+    "SELECT count(*) FROM login_attempts"
+    " WHERE email_hash = :e AND NOT success AND at >= :s"
+    " AND device_hash IS NULL AND ip_hash = :i"
+)

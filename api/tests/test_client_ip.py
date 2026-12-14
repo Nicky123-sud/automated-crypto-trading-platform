@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from tradeapi.client_ip import MAX_HOPS, ClientAddress, client_address, parse_networks
+from tradeapi.client_ip import MAX_HOPS, ClientAddress, bucket, client_address, parse_networks
 from tradeapi.settings import invalid_setting_names
 
 from .conftest import make_settings
@@ -133,3 +133,38 @@ def test_parse_networks_refuses_host_bits_instead_of_widening() -> None:
     with pytest.raises(ValueError, match="zero host bits") as raised:
         parse_networks(["10.231.27.10/24"])
     assert "10.231" not in str(raised.value)
+
+
+# TD-12: IPv6 clients count as their /64 -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2::1", "2001:db8:1:2::/64"),
+        ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+        ("::ffff:203.0.113.9", "203.0.113.9"),
+        ("203.0.113.9", "203.0.113.9"),
+        ("unknown", "unknown"),
+    ],
+)
+def test_bucket_groups_ipv6_by_64_and_keeps_ipv4_exact(address: str, expected: str) -> None:
+    assert bucket(address) == expected
+
+
+@given(
+    st.integers(min_value=0, max_value=2**128 - 1), st.integers(min_value=0, max_value=2**64 - 1)
+)
+def test_every_address_of_a_64_shares_one_bucket(base: int, host: int) -> None:
+    network = base & ~(2**64 - 1)
+    first, other = IPv6Address(network), IPv6Address(network | host)
+    if first.ipv4_mapped is not None or other.ipv4_mapped is not None:
+        return  # IPv4-mapped space is IPv4 (exact), covered above
+    assert bucket(str(first)) == bucket(str(other))
+
+
+@given(st.integers(min_value=0, max_value=2**32 - 1), st.integers(min_value=1, max_value=2**32 - 1))
+def test_distinct_ipv4_addresses_never_share_a_bucket(a: int, delta: int) -> None:
+    b = (a + delta) % 2**32
+    assert bucket(str(IPv4Address(a))) != bucket(str(IPv4Address(b)))

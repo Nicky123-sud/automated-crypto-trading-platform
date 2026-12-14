@@ -58,9 +58,79 @@ PER_ACCOUNT = {
         "INSERT INTO halt_state (account_id, halted, set_by) VALUES (:a, TRUE, 'probe')",
         "reason = reason",
     ),
+    # S2-14a (0010): no application role has a grant on these; the probe role proves the policy.
+    "exchange_keys": (
+        "INSERT INTO exchange_keys (account_id, owner_user_id, venue, key_hint, sealed, nonce,"
+        " permissions, checked_at) VALUES (:a, :u, 'binance-spot-testnet', 'abcd',"
+        " decode(repeat('00', 32), 'hex'), decode(repeat('00', 12), 'hex'), '{}', now())",
+        "key_hint = key_hint",
+    ),
+    "exchange_key_submissions": (
+        "INSERT INTO exchange_key_submissions (account_id) VALUES (:a)",
+        "at = at",
+    ),
+    # S4-02 (0011): risk_app's per-account approvals.
+    "risk_approvals": (
+        "INSERT INTO risk_approvals (account_id, request_id, contract_version, decision, reasons)"
+        " VALUES (:a, gen_random_uuid(), 'v1', 'refuse', ARRAY['probe'])",
+        "decision = decision",
+    ),
+    # S4-03 (0015): equity snapshots and the capital floor.
+    "equity_snapshots": (
+        "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day, source)"
+        " VALUES (:a, 'periodic', 1, now(), (now() AT TIME ZONE 'UTC')::date, 'testnet')",
+        "source = source",
+    ),
+    "capital_floor_state": (
+        "INSERT INTO capital_floor_state (account_id, starting_capital, label, floor,"
+        " high_water_equity, set_by) VALUES (:a, 1000, 'testnet', 900, 1000, :u)",
+        "label = label",
+    ),
+    # S4-05 (0016): the daily-loss pause.
+    "daily_loss_pauses": (
+        "INSERT INTO daily_loss_pauses (account_id, trading_day, reason, limit_fraction)"
+        " VALUES (:a, (now() AT TIME ZONE 'UTC')::date, 'equity_unknown', 0.02)",
+        "reason = reason",
+    ),
+    # S4-10 (0017): orders, their transitions and fills (functions write them in use). A
+    # transition or fill refers to its account's order; for another account the lookup sees
+    # nothing (RLS), so a random id is used and the policy refuses before the foreign key.
+    "orders": (
+        "INSERT INTO orders (account_id, venue, client_order_id, source, source_id, pair, side,"
+        " order_type, quantity) VALUES (:a, 'binance-spot-testnet', 'PROBE', 'platform', 'probe',"
+        " 'BTC/USDT', 'buy', 'market', 0.001)",
+        "source_id = source_id",
+    ),
+    "order_transitions": (
+        "INSERT INTO order_transitions (account_id, order_id, to_state) VALUES (:a,"
+        " coalesce((SELECT id FROM orders WHERE account_id = :a LIMIT 1), gen_random_uuid()),"
+        " 'new')",
+        "to_state = to_state",
+    ),
+    "fills": (
+        "INSERT INTO fills (account_id, order_id, trade_id, quantity, price, fee, fee_asset,"
+        " filled_at) VALUES (:a, coalesce((SELECT id FROM orders WHERE account_id = :a LIMIT 1),"
+        " gen_random_uuid()), 'probe', 0.001, 1, 0, 'BTC', now())",
+        "fee_asset = fee_asset",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
+    ),
+    # S3-09a (0014): strategy configurations and their approvals (functions write them in use).
+    "strategy_configs": (
+        "INSERT INTO strategy_configs (account_id, strategy, version, pairs, allocation,"
+        " risk_increasing, config_hash, created_by)"
+        " VALUES (:a, 'probe', 1, ARRAY['BTC/USDT'], 0.1, TRUE, repeat('0', 64), :u)",
+        "strategy = strategy",
+    ),
+    # The approval refers to its account's configuration; for another account the lookup sees
+    # nothing (RLS), so a random id is used and the policy refuses before the foreign key.
+    "config_approvals": (
+        "INSERT INTO config_approvals (account_id, config_id, approved_by, approved_at,"
+        " effective_at, assertion_hash) VALUES (:a, coalesce((SELECT id FROM strategy_configs"
+        " WHERE account_id = :a LIMIT 1), gen_random_uuid()), :u, now(), now(), repeat('0', 64))",
+        "assertion_hash = assertion_hash",
     ),
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
@@ -211,7 +281,9 @@ def test_cannot_update_or_delete_another_account(
 def test_cannot_move_a_row_to_another_account(conn: Connection, world: World, table: str) -> None:
     act_as(conn, world.probe, account_id=world.a)
     move = on(table, "UPDATE {table} SET account_id = :b WHERE account_id = :a")
-    raises(conn, RLS_ERROR, move, a=world.a, b=world.b)
+    # S4-10: order_transitions is append-only; its trigger refuses the update before RLS does.
+    expected = "append-only" if table == "order_transitions" else RLS_ERROR
+    raises(conn, expected, move, a=world.a, b=world.b)
 
 
 @pytest.mark.parametrize("table", sorted(PER_ACCOUNT))

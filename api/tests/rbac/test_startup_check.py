@@ -39,6 +39,27 @@ EXPECTED_ROUTES = {
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
     "POST /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/admin/users/{user_id}/erase": Declaration.PLATFORM_OWNER,  # TD-07
+    # S2-14a: testnet exchange keys
+    "GET /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
+    "PUT /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
+    "DELETE /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
+    "GET /api/v1/accounts/{account_id}/orders": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
+    # S3-09a: strategy configurations
+    "GET /api/v1/strategies": Declaration.ACCOUNT_VIEWER,
+    "POST /api/v1/strategies/{strategy}/configs": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/configs/{config_id}/approve": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/configs/{config_id}/cancel": Declaration.ACCOUNT_OWNER,
+    # S4-07a: the persistent halt
+    "POST /api/v1/halt/stop": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/halt/platform/stop": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/halt/clear": Declaration.PLATFORM_OWNER,
+    # S4-03: starting capital and the floor ratchet
+    "POST /api/v1/capital/starting": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/capital/ratchet": Declaration.PLATFORM_OWNER,
+    # S3-11 Part A: research-run metadata, read only
+    "GET /api/v1/backtests": Declaration.PLATFORM_ADMIN,
+    "GET /api/v1/backtests/{run_id}": Declaration.PLATFORM_ADMIN,
     "WS /api/v1/ws/prices": Declaration.SESSION,  # S2-07
     # S2-08: read endpoints
     "GET /api/v1/candles": Declaration.SESSION,

@@ -153,8 +153,8 @@ def test_main_reports_outcome_without_the_password(
 def test_main_refuses_before_migrations(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    def not_migrated(_: object, __: str) -> roles.Outcome:
-        raise roles.NotMigratedError(roles.GROUP_ROLE)
+    def not_migrated(_: object, __: str, spec: roles.LoginSpec) -> roles.Outcome:
+        raise roles.NotMigratedError(spec.group)
 
     class Conn:
         def __enter__(self) -> Conn:
@@ -167,7 +167,29 @@ def test_main_refuses_before_migrations(
             return self
 
     monkeypatch.setattr("db.roles.psycopg.connect", lambda url: Conn())
-    monkeypatch.setattr(roles, "provision_api_login", not_migrated)
+    monkeypatch.setattr(roles, "provision_login", not_migrated)
     env = {"DATABASE_URL": URL, "API_DB_PASSWORD": PASSWORD}
     assert roles.main(["provision-api-login"], env) == roles.EXIT_NOT_MIGRATED
     assert "alembic upgrade head" in capsys.readouterr().err
+
+
+def test_the_risk_login_is_provisioned_like_the_api_login() -> None:
+    """S4-02: risk_login, a member of risk_app, with its own password variable."""
+    spec = roles.LOGINS["provision-risk-login"]
+    assert (spec.login, spec.group, spec.secret_env_name) == (
+        "risk_login",
+        "risk_app",
+        "RISK_DB_PASSWORD",
+    )
+    cur = FakeCursor({"risk_app"})
+    assert roles.provision_login(cur, PASSWORD, spec) == "created"
+    joined = " ".join(str(s) for s in cur.statements)
+    assert "risk_login" in joined and "risk_app" in joined and PASSWORD not in joined
+
+
+def test_the_risk_login_reads_its_own_password_variable(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    env = {"DATABASE_URL": URL, "API_DB_PASSWORD": PASSWORD}  # the risk password is missing
+    assert roles.main(["provision-risk-login"], env) == roles.EXIT_BAD_SETTINGS
+    assert "RISK_DB_PASSWORD" in capsys.readouterr().err

@@ -41,7 +41,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from tradeapi.auth import audit, devices, throttle
+from tradeapi.auth import audit, audit_cap, devices, throttle
 from tradeapi.auth import sessions as store
 from tradeapi.auth.cookies import PENDING_COOKIE, SESSION_COOKIE
 from tradeapi.auth.crypto import (
@@ -56,7 +56,7 @@ from tradeapi.auth.csrf import CSRF_COOKIE, csrf_ok
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, Passwords
 from tradeapi.auth.ratelimit import RateLimiter
 from tradeapi.auth.totp import matching_step
-from tradeapi.client_ip import Network, client_address
+from tradeapi.client_ip import Network, bucket, client_address
 from tradeapi.errors import ApiError
 from tradeapi.logging import get_logger
 from tradeapi.rbac import Declaration, requires
@@ -100,7 +100,8 @@ class AuthService:
         )
         if resolved.problem is not None:  # never the raw header or address
             log.warning("forwarded_header_unusable", problem=resolved.problem)
-        hashed = ip_hash(self.secrets.auth_hmac_key_bytes, resolved.address)
+        # TD-12: an IPv6 client counts as its /64; IPv4 stays exact.
+        hashed = ip_hash(self.secrets.auth_hmac_key_bytes, bucket(resolved.address))
         request.state.client_ip_hash = hashed
         return hashed
 
@@ -320,9 +321,14 @@ async def client_of(
 
 
 async def check_throttle(
-    conn: AsyncConnection, client: Client, user_id: UUID | None, stage: str
+    conn: AsyncConnection, redis: Redis, client: Client, user_id: UUID | None, stage: str
 ) -> ApiError | None:
-    """The 429 to answer if a delay applies, after auditing it (the audit row is last, TD-06)."""
+    """The 429 to answer if a delay applies, after auditing it (the audit row is last, TD-06).
+
+    TD-12: the ``auth.login.throttled`` row is written at most once per (scope, subject) per
+    15 minutes (``audit_cap``); the next row carries how many were suppressed. The delay and the
+    429 are unchanged.
+    """
     attempts, now = await throttle.load_attempts(conn, client.email_h, client.ip_h, client.device_h)
     decision = throttle.decide(
         attempts,
@@ -341,15 +347,29 @@ async def check_throttle(
         email_tag=log_tag(client.email_h),
         ip_tag=log_tag(client.ip_h),
     )
-    await audit.record(
-        conn,
-        "auth.login.throttled",
-        user_id,
-        stage=stage,
-        scope=decision.scope,
-        retry_after=decision.retry_after,
+    suppressed = await audit_cap.admit(
+        redis, "auth.login.throttled", decision.scope, _throttle_subject(client, decision.scope)
     )
+    if suppressed is not None:
+        await audit.record(
+            conn,
+            "auth.login.throttled",
+            user_id,
+            stage=stage,
+            scope=decision.scope,
+            retry_after=decision.retry_after,
+            **({"suppressed": suppressed} if suppressed else {}),
+        )
     return throttled(decision.retry_after)
+
+
+def _throttle_subject(client: Client, scope: str) -> str:
+    """Whom a throttle decision is about: the pair, the address or the email (HMACs only)."""
+    if scope == "address":
+        return client.ip_h
+    if scope == "email":
+        return client.email_h
+    return f"{client.email_h}:{client.device_h or client.ip_h}"
 
 
 async def record_attempt(conn: AsyncConnection, client: Client, *, success: bool) -> None:
@@ -399,7 +419,7 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
         user = await store.user_by_email_hash(conn, email_h)
         user_id = user.id if user else None
         client = await client_of(conn, service, request, email_h, user_id)
-        refused = await check_throttle(conn, client, user_id, "login")
+        refused = await check_throttle(conn, service.redis, client, user_id, "login")
     if refused is not None:
         raise refused  # before Argon2, for registered and unknown emails alike
 
@@ -442,13 +462,30 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
         if pending is None or user is None or user.disabled:
             raise NOT_SIGNED_IN  # nothing was written; the rollback is harmless
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
-        failure = await check_throttle(conn, client, user.id, "totp")
+        failure = await check_throttle(conn, service.redis, client, user.id, "totp")
         if failure is None:
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
             elif result == "bad":
-                await _totp_failed(conn, user, client, "totp")
+                await record_attempt(conn, client, success=False)
+                # TD-12: the fifth wrong code from this pair ends the pending session; the next
+                # request sees it exactly as an expired one (401 unauthorized) and the password
+                # is needed again. The audit row stays last (TD-06).
+                started = pending.expires_at - store.LIFETIMES["pending_totp"]
+                failures = await throttle.pair_failures_since(
+                    conn, client.email_h, client.ip_h, client.device_h, started
+                )
+                revoked = failures >= throttle.PENDING_TOTP_FAILURES
+                if revoked:
+                    await store.revoke_session(conn, pending_token)
+                await audit.record(
+                    conn,
+                    "auth.totp.failure",
+                    user.id,
+                    stage="totp",
+                    **({"pending_revoked": True} if revoked else {}),
+                )
                 failure = INVALID_CODE
             else:
                 await record_attempt(conn, client, success=True)
@@ -519,7 +556,7 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
         if body.context == "admin" and user.platform_role not in ADMIN_ROLES:
             raise FORBIDDEN  # before the code is checked, so no time step is used up
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
-        failure = await check_throttle(conn, client, user.id, "context")
+        failure = await check_throttle(conn, service.redis, client, user.id, "context")
         if failure is None:
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":

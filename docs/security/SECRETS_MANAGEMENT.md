@@ -13,6 +13,7 @@
 | TOTP seeds | Bootstrap CLI, Phase 2 | Database, encrypted with an environment-held key | API | Logs |
 | `PII_KEK` (TD-07) | Owner (base64 of 32 random bytes) | `infra/compose/.env` (gitignored); Secrets Manager or a KMS later (S6, separately approved); an offline backup kept by the owner like `TOTP_KEK` | API and the owner CLI (`bootstrap_owner`), and migration 0009 when it runs | Git, GitHub Actions secrets (CI generates a throwaway key per run), logs, audit rows |
 | Per-user data keys (DEKs, TD-07) | API or bootstrap, one per user | Database (`user_data_keys`), only wrapped by `PII_KEK` | Nothing reads them directly; `SECURITY DEFINER` functions return the wrapped form to the API | Logs, exports |
+| `RISK_SERVICE_KEY` (TD-17) | Operator, random (at least 32 characters, `secrets.token_urlsafe(32)`); a throwaway per CI run | `infra/compose/.env` (gitignored); Secrets Manager later (S6, separately approved) | The risk service and its callers (the engine's risk client, S4-09) | Git, logs, error bodies, GitHub Actions secrets (CI generates its own) |
 | WebAuthn keys | Each user (primary and backup hardware keys; S2-05) | Physical; the server keeps public keys only | The user; recovery by the owner (RUNBOOK 6.3) | n/a |
 | AWS access | GitHub OIDC to a role; no long-lived keys | n/a | CI deploy role | Git, Actions secrets |
 
@@ -29,7 +30,11 @@
 |---|---|
 | Code, migrations, tests with synthetic fixtures, ADRs, docs, Terraform with variables | Tuned strategy parameters, trained models, backtest results with balances, real capital figures (C0), account IDs, IP addresses, hostnames, personal data beyond what is already public (O15) |
 
-Private research data goes to the store in S3-10.
+Private research data goes to the research store (S3-10, A42), never to Git:
+- **Where:** `RESEARCH_STORE` names it, with no default (unset means the store refuses to start): `file:///abs/path` (a local directory, which must be **outside** the repository; the owner backs it up) or `s3://bucket/prefix` (a private bucket: Block Public Access, SSE-S3, versioning, TLS only; `infra/terraform/modules/research-store`, validated and scanned, **never applied** without the owner's spend approval).
+- **What:** objects are addressed by SHA-256 and verified on every read; a manifest records the UTC time, the inputs hash and the code commit. PostgreSQL (`research_artifacts`, `research_runs`, migration 0012) holds metadata only: hashes, verdicts and Decimal-string metrics, never a report body or a tuned value.
+- **Credentials:** the standard AWS chain on the owner's machine (a named profile). Never in the repository, never in GitHub Actions; CI never reaches AWS (tests use botocore's `Stubber`).
+- **Guard:** `governance_check.py` fails on any tracked file under a `results/` or `models/` directory or named `*.params.json`.
 
 ## 4. Hardware-key loss and recovery (every user with keys; S2-05, A39)
 - Register two hardware keys, a primary and a backup (`POST /api/v1/webauthn/register/...`; the backup needs a step-up with the primary). Keep the backup offline. The response says `backup_registered: false` until there are two.
@@ -49,9 +54,32 @@ Private research data goes to the store in S3-10.
 | Backup of `PII_KEK` | The owner keeps an offline copy (as for `TOTP_KEK`), never in Git, CI or a cloud drive synced to this machine |
 | Recovery limits | A destroyed DEK cannot be recovered by anyone, the owner included: there is no escrow. A lost `PII_KEK` makes every user's email and every owned account's name unreadable; logins still work (they use the email HMAC), but nothing personal can be shown and new accounts cannot be named under existing users' keys until users are re-enrolled. Database backups contain wrapped DEKs until they expire: restoring one brings erased users' keys back, which is why the restore procedure re-applies every erasure from `erasure_ledger` before the service starts ([RUNBOOK](../operations/RUNBOOK.md) 4.1) |
 
+## 5a. Users' exchange keys (S2-14a, testnet only, A46 and A48)
+
+- **What is stored:** one key per account in `exchange_keys` (migration 0010): the API key and secret sealed together with AES-256-GCM under the **account owner's TD-07 data key** (no second master key). The additional authenticated data is the account id, the owner's user id and the purpose `exchange-key`, so a ciphertext copied to another account, owner or purpose does not open. Beside it: the venue (`binance-spot-testnet` only), the last 4 characters of the API key, the permissions as the testnet reported them (no balances) and when they were checked.
+- **Who can reach it:** nobody by table grant. Forced RLS on the session account, and only `SECURITY DEFINER` functions for the account's own owner. `GET` shows status only; the secret is never returned. The only clear-text read is `tradeapi.keys.execution.decrypt_for_execution`, for Phase 4's execution client. No route imports it (an import-graph test), and it works only inside the account's own context.
+- **Testnet only:** the permission check calls `https://testnet.binance.vision` and nothing else. Every other host, the production host included, is refused in code before a request. A production key is rejected by the testnet and refused as "not a testnet key". **Redirects are never followed** (review of #180): the check's opener refuses every 3xx, so the API-key header, the signed query and anything derived from the secret can only ever reach `testnet.binance.vision`; a redirect reports the key as unreachable and its target is never contacted. The owner supplies no key for this work; tests use generated fake keys and a fake exchange.
+- **Refused keys:** withdrawal, margin, missing spot trading, or any entry other than `SPOT` in the account's permission list (futures, options, transfer, leveraged, unknown). The testnet's `/api/v3/account` does not report transfer, futures or options at all, so those are refused only if the list names them. Refusals store nothing and are audited with their reasons, never key material.
+- **Step-up without the secret:** the hardware-key step-up binds `{account_id, api_key_hint}`: the account and the API key's last 4 characters, which the owner confirms. Step-up payload hashes are stored and audited, so neither the secret nor any digest of the key is part of one.
+- **Limits:** 5 submissions per account per hour (database counter; the sixth is audited once per hour).
+- **Lifecycle:** replacing overwrites the sealed row; deleting removes it and halts the account (L2, persistent); a key that fails to open halts the account and is audited (`account.exchange_key.integrity_failed`). Erasing the owner (TD-07) deletes the keys of every account they own and halts those accounts; destroying their data key already makes every copy unreadable, backups included, and `reapply_erasures()` removes restored rows after a restore. Rotating `PII_KEK` re-wraps data keys only; sealed exchange keys need no change.
+
 ## 6. Rotation
 - Testnet keys: rotate whenever exposed, and at least every 90 days.
 - Production keys (Phase 8+): every 90 days and after any incident, following the key ceremony (S8-02).
+
+### 6.1 `RISK_SERVICE_KEY` (TD-20)
+The risk service accepts a **current** key (`RISK_SERVICE_KEY`) and, only during a rotation, a **previous** one (`RISK_SERVICE_KEY_PREVIOUS`). Callers always sign with the current key. A request signed with the previous key is accepted and logged as `approval_previous_key`, with no key material. The previous key must differ from the current one and be at least 32 characters, or the service does not start. The timestamp window, the replay rule and `request_id_reuse` apply to both keys.
+
+Planned rotation (no refused request):
+1. **Generate** a new key: `python -c "import secrets; print(secrets.token_urlsafe(32))"`, on the operator's machine, into the secret store (locally: `infra/compose/.env`). Never in Git, chat or a log.
+2. **Service first:** deploy the risk service with the new key as `RISK_SERVICE_KEY` and the old one as `RISK_SERVICE_KEY_PREVIOUS`. Check: `/health` is ok, and callers still on the old key are accepted (`approval_previous_key` lines appear; no `approval_unauthenticated` with `bad_signature`).
+3. **Callers next:** deploy every caller (the engine's risk client, S4-09) with the new key. Check: `approval_previous_key` lines stop.
+4. **Close the overlap:** remove `RISK_SERVICE_KEY_PREVIOUS` and redeploy the service. Check: no `bad_signature` count. The overlap should last minutes, never days.
+
+If a key **leaks**: rotate at once **with no overlap** (skip `RISK_SERVICE_KEY_PREVIOUS`), deploy the service and the callers with the new key, and accept that requests in between are refused. Refusals fail safe: no entry is approved.
+
+Evidence: `uv run python risk/e2e/key_rotation.py` runs steps 1 to 4 against the local stack with two throwaway keys. It passes only if no signed request is refused while the caller's key is valid, and the old key is refused once removed.
 
 ## 7. Environment separation (issue #32)
 
@@ -72,6 +100,7 @@ Five environments exist, or are planned. Nothing moves from one to the next with
 | `DATABASE_URL` | Migrations, database tests, downloader, recorder | Local, CI |
 | `REQUIRE_DB` | Makes database tests fail instead of skip | Local, CI |
 | `POSTGRES_PASSWORD`, `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD`, `FREQTRADE_JWT_SECRET` | Local compose stack (`infra/compose/.env`) | Local |
+| `RISK_SERVICE_KEY` | Risk service (verifies) and its callers (sign), TD-17; the service will not start without it | Local, CI (random per run) |
 | `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | `engine.keycheck`, `spikes/m19 probe` | Testnet, owner's shell only |
 
 ### Separation rules

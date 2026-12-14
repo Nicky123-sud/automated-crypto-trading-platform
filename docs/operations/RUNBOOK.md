@@ -65,6 +65,9 @@ It erases again every user in `erasure_ledger` (which survives in the backup or 
 ## 6. Key rotation
 **Current:** testnet keys are rotated by the owner whenever exposed, and at least every 90 days ([SECRETS_MANAGEMENT.md](../security/SECRETS_MANAGEMENT.md), section 5).
 
+### 6.0 Risk service key, `RISK_SERVICE_KEY` (Current, TD-20)
+Follow [SECRETS_MANAGEMENT.md](../security/SECRETS_MANAGEMENT.md) section 6.1: new key, service with new current and old previous, callers, then remove the previous key. On a leak, rotate at once with no overlap. Verify locally with `uv run python risk/e2e/key_rotation.py` (throwaway keys; it prints only statuses and PASS or FAIL).
+
 ### 6.1 Database login role for the API (Current, S2-02)
 
 The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. No migration creates it, so no password is ever in the repository. The operator creates it once, and the same command rotates its password.
@@ -76,6 +79,7 @@ The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. 
    set -a; . infra/compose/.env; set +a
    export DATABASE_URL=postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading
    uv run python -m db.roles provision-api-login      # prints "api_login created" or "api_login updated"
+   uv run python -m db.roles provision-risk-login     # S4-02: risk_login, password in RISK_DB_PASSWORD
    ```
    - The command never prints the password, and it sends the server only a SCRAM-SHA-256 verifier.
    - It exits 2 if `API_DB_PASSWORD` or `DATABASE_URL` is missing or invalid, naming only the variable.

@@ -3,7 +3,11 @@ name = "backtest"
 version = "0.0.0"
 description = "Execution-realism layer for backtests: pessimistic fills and costs (S3-02, ADR-005)"
 requires-python = "==3.12.*"
-dependencies = ["tradecore"]
+dependencies = [
+    "boto3==1.44.21",  # S3-10 research store, S3 backend (A42); tests use botocore.stub.Stubber
+    "sqlalchemy>=2.1.9",  # S3-10 research catalog (already locked for the workspace)
+    "tradecore",
+]
 
 [tool.uv.sources]
 tradecore = { workspace = true }

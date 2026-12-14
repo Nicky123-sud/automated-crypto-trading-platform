@@ -16,6 +16,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 
 from tradeapi.errors import ApiError
+from tradeapi.market.sources import Source
 from tradeapi.market.ws import PAIRS, annotate
 from tradeapi.rbac import Declaration, requires
 from tradeapi.rbac.deps import engine_of
@@ -24,7 +25,6 @@ __all__ = ["MAX_ROWS", "router"]
 
 MAX_ROWS: Final = 5_000
 EXCHANGE: Final = "binance"
-Source = Literal["live", "testnet", "simulated", "unavailable"]
 Pair = Literal["BTC/USDT", "ETH/USDT", "BNB/USDT"]
 Timeframe = Literal["1m", "5m", "1h", "1d"]
 BAD_RANGE: Final = ApiError(422, "invalid_range", "from must be before to, both with a time zone")
@@ -125,13 +125,16 @@ async def prices(request: Request) -> PricesOut:
         else:
             reason = "no price received yet" if redis is not None else "price feed unavailable"
         message = annotate(raw, now_ms) if raw is not None else None
+        if message is not None and message["type"] == "status":
+            reason = message["reason"]  # TD-13: a source the table does not know
+            message = None
         if message is None:
             out.append(PriceOut(symbol=pair, source="unavailable", reason=reason))
             continue
         out.append(
             PriceOut(
                 symbol=pair,
-                source="live",
+                source=message["source"],  # TD-13: the stored message's label, never invented
                 bid=message["bid"],
                 ask=message["ask"],
                 last=message["last"],

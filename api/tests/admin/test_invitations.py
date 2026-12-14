@@ -12,6 +12,7 @@ import uuid
 from typing import Any
 
 import pytest
+import redis as sync_redis
 
 from tradeapi.admin import routes as admin_routes
 from tradeapi.auth.crypto import seal_totp_secret
@@ -32,6 +33,16 @@ from .conftest import (
 )
 
 require_services()
+
+
+def open_refusal_window(services: Services) -> None:
+    """Expire the TD-12 refusal-audit window now, as 15 minutes passing would. Tests that read one
+    audit row per refusal from the same address call it before each refusal."""
+    r = sync_redis.Redis.from_url(services.redis_url)
+    for key in r.scan_iter("auditcap:auth.invitation.refused:*"):
+        if not key.endswith(b":suppressed"):
+            r.delete(key)
+
 
 AUTH = "/api/v1/auth"
 
@@ -181,10 +192,10 @@ def test_a_tampered_token_or_another_email_is_refused_with_the_same_answer(
     invited = invite(owner)
     browser = browser_for(owner)
     tampered = invited.__class__(invited.token[:-2] + "xx", invited.email, invited.invitation_id)
-    answers = [
-        accept(browser, tampered, password()),
-        accept(browser, invited, password(), email=f"{uuid.uuid4().hex}@example.invalid"),
-    ]
+    answers = []
+    for token, email in ((tampered, None), (invited, f"{uuid.uuid4().hex}@example.invalid")):
+        open_refusal_window(services)  # TD-12: one refusal row per address per 15 minutes
+        answers.append(accept(browser, token, password(), email=email))
     assert [a.status_code for a in answers] == [400, 400]
     assert {a.json()["code"] for a in answers} == {"invalid_invitation"}
     reasons = [r[3]["reason"] for r in audit(services, "auth.invitation.refused")[-2:]]
@@ -234,6 +245,7 @@ def test_every_acceptance_refusal_is_byte_identical_and_does_the_same_work(
     }
     answers = {}
     for label, (invited, email) in cases.items():
+        open_refusal_window(services)  # TD-12: one refusal row per address per 15 minutes
         before = dict(work)
         browser.clock.now += 61
         response = browser.post(

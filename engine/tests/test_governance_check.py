@@ -48,3 +48,34 @@ def test_clean_repository_passes(
     monkeypatch.setattr(module, "REQUIRED", [])
     assert module.main() == 0
     assert "checked 1 tracked files; 0 problem(s)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["results/run.json", "backtest/results/summary.csv", "models/xgb.bin", "strategy.params.json"],
+)
+def test_planted_research_output_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], path: str
+) -> None:
+    """S3-10 (A32): results, models and tuned parameters never enter the public repository."""
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    _repo_with(tmp_path, path, "planted\n")
+    monkeypatch.chdir(tmp_path)
+    module = _load()
+    monkeypatch.setattr(module, "REQUIRED", [])
+    assert module.main() == 1
+    assert f"research output tracked (keep it in the research store, A32): {path}" in (
+        capsys.readouterr().out
+    )
+
+
+@pytest.mark.parametrize("path", ["docs/results-of-review.md", "backtest/src/params.py"])
+def test_similar_names_are_not_research_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    _repo_with(tmp_path, path, "fine\n")
+    monkeypatch.chdir(tmp_path)
+    module = _load()
+    monkeypatch.setattr(module, "REQUIRED", [])
+    assert module.main() == 0

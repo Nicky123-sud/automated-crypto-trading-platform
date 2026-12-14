@@ -27,6 +27,14 @@ Applies now to the repository and the local and test environments. It extends to
 ### 2.3 Kill switch fired (Phase 4+)
 Follow ADR-007 escalation. Do not clear until the incident report shows the cause, the realised loss and a clean reconciliation run. Clearing requires Owner WebAuthn (S4-07).
 
+**Stopping and clearing a halt (S4-07a, from 9 Dec 2026).** Testnet and paper only.
+
+1. Stop: the account owner calls `POST /api/v1/halt/stop` for their own account (step-up `halt.stop.account`, phrase `STOP ACCOUNT`); the platform owner calls `POST /api/v1/halt/platform/stop` for every account (step-up `halt.stop.platform`, phrase `STOP PLATFORM`). Both set L2, are idempotent and never lower a halt. Open entry orders are not yet cancelled by the stop (S4-07b): check the testnet account by hand.
+2. Investigate while halted: the risk service refuses every entry for the halted account (or for all accounts under the platform halt), including after any restart.
+3. Write the incident report (section 3): cause, realised loss, and what was checked. Until the reconciler exists (S4-12) there is no reconciliation run ID; the clear records "not available", so state in the report how the exchange and the database were compared by hand.
+4. Clear: only the platform owner, in the admin context, calls `POST /api/v1/halt/clear` with `{"account_id": <account or null for the platform>, "incident_report": <20 to 4000 characters>}` and the step-up `halt.clear` (phrase `CLEAR HALT`) bound to that payload. A missing or short report is refused (422) and audited; a missing or mismatched step-up is refused (403) and audited; the halt is unchanged in both cases. The clear and the report are in `audit_log` (`halt.clear`).
+5. Clearing only lifts the refusal. It never enables live trading, and every later entry still needs a risk approval.
+
 ### 2.4 Unexplained balance or order (Phase 4+)
 L2 is automatic (S4-12). Reconcile manually against the exchange, classify the difference, and record a `reconciliation_adjustment` only with an explanation.
 

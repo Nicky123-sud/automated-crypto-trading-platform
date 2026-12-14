@@ -181,7 +181,9 @@ async def register_options(body: RegisterOptionsIn, request: Request) -> JSONRes
             failure = LABEL_TAKEN
         elif active and body.step_up is None:
             failure = None  # verify_step_up below audits and refuses the missing proof
-        elif (refused := await check_throttle(conn, client, user_id, "webauthn")) is not None:
+        elif (
+            refused := await check_throttle(conn, service.redis, client, user_id, "webauthn")
+        ) is not None:
             failure = refused
         else:
             result = await _check_totp(conn, service, user, body.code)

@@ -1,0 +1,377 @@
+"""The risk service (S4-02, ADR-003): one endpoint, fail closed everywhere.
+
+- ``POST /v1/approvals``: validates the request against contract v1, reads the persistent halt
+  (S4-07a; unreadable means refuse), the UTC day (S4-05: it first records that earlier days'
+  pauses ended, then reads the start-of-day snapshot and today's pause) and the capital state
+  (S4-03), runs the pipeline (which refuses everything until S4-04), records a daily-loss pause
+  when the decision asks for one, records the decision in ``risk_approvals`` and answers it.
+  An invalid body is a refusal with its reasons (recorded when the request names a valid account
+  and request id; otherwise it cannot belong to an account and is only logged). A pipeline error
+  is a refusal. If the decision cannot be recorded, the answer is 503 with a refusal body.
+- ``GET /health``: the process is up (the compose health check). ``GET /ready``: the database
+  answers.
+
+TD-17: every approval request must be signed with ``RISK_SERVICE_KEY`` (:mod:`riskengine.auth`);
+an unsigned, wrongly signed or stale request is answered 401 with a refusal body and records
+nothing. The service does not start without the key. ``/health`` and ``/ready`` stay open.
+TD-20: during a rotation the previous key (``RISK_SERVICE_KEY_PREVIOUS``) is accepted too, and
+counted as ``previous_key``.
+
+TD-18: the body is never read past :data:`MAX_BODY_BYTES`, **before** the signature is checked.
+A ``Content-Length`` over the limit is refused without reading; without one (chunked), or with
+a false one, the stream is read in chunks and abandoned once the limit is passed. Either way the
+answer is 413 ``body_too_large`` and nothing is recorded. The service holds at most the limit
+plus one transport chunk.
+
+TD-30: the contract accepts only its documented notations (:mod:`riskengine.contracts`). A body
+with a duplicate key, at any depth, is ``malformed_body``. TD-34: a body nested deeply enough to
+exhaust the JSON parser's recursion limit is ``malformed_body`` too. Within ``MAX_BODY_BYTES`` this
+happens on CPython builds with a lower C recursion limit (Windows): the ``RecursionError`` is
+caught with the ``ValueError``, so such a body is refused like any other malformed one instead of
+reaching the catch-all (503 ``internal_error``).
+
+TD-19: a refusal never carries an ``approval_id``, so a caller can never act on one; only an
+``approve`` answer does. The log line keeps the recorded row's id for an investigation.
+
+Internal network only: compose publishes no port. Nothing here logs a request body; log lines
+carry ids, the decision, reasons and the latency.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sys
+import time
+from bisect import bisect_left
+from collections import Counter
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
+from typing import Any, Final
+from uuid import UUID
+
+import structlog
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from riskengine import auth
+from riskengine.capital import read_capital
+from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canonical_uuid
+from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
+from riskengine.equity import utc
+from riskengine.halt import Halt, read_halt
+from riskengine.pipeline import Capital, Decision, decide_safely
+from riskengine.snapshots import latest_equity
+from riskengine.store import record
+
+__all__ = ["LATENCY_BUCKETS_MS", "create_app", "create_app_from_env"]
+
+INVALID_REQUEST: Final = "invalid_request"
+UNRECORDED: Final = "decision_not_recorded"
+INTERNAL_ERROR: Final = "internal_error"
+UNAUTHENTICATED: Final = "unauthenticated"
+BODY_TOO_LARGE: Final = "body_too_large"
+MAX_BODY_BYTES: Final = 16_384
+LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
+
+log = structlog.get_logger("riskengine")
+
+
+def configure_logging(level: str = "INFO") -> None:
+    logging.basicConfig(stream=sys.stdout, level=level, format="%(message)s")
+    structlog.configure(
+        processors=[
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso", utc=True),
+            structlog.processors.JSONRenderer(),
+        ],
+        logger_factory=structlog.stdlib.LoggerFactory(),
+    )
+
+
+def _refusal(reasons: list[str], status: int = 200) -> JSONResponse:
+    body = ApprovalResponse(decision="refuse", reasons=reasons)
+    return JSONResponse(body.model_dump(mode="json"), status_code=status)
+
+
+def _uuid(value: object) -> UUID | None:
+    """The contract's own rule (TD-30): only a canonical id names a row, never another notation."""
+    return canonical_uuid(value)
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object, refused if a key repeats (TD-30): no reader may see another value."""
+    found: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in found:
+            raise ValueError("duplicate key")
+        found[key] = value
+    return found
+
+
+def _safe_fields(raw: Mapping[str, Any]) -> dict[str, object]:
+    """What an invalid request may record: only values that pass their own allow-list."""
+    fields: dict[str, object] = {}
+    if raw.get("symbol") in PAIRS:
+        fields["symbol"] = raw["symbol"]
+    if raw.get("side") in ("buy", "sell"):
+        fields["side"] = raw["side"]
+    return fields
+
+
+def _reasons(error: ValidationError) -> list[str]:
+    fields = sorted({str(e["loc"][0]) for e in error.errors() if e["loc"]})
+    return [INVALID_REQUEST] + [f"invalid:{name}" for name in fields]
+
+
+class Latency:
+    """A latency histogram (ms buckets), logged with every decision."""
+
+    def __init__(self) -> None:
+        self.counts: Counter[str] = Counter()
+
+    def observe(self, started_ns: int) -> tuple[int, str]:
+        elapsed_ms = (time.perf_counter_ns() - started_ns) // 1_000_000
+        index = bisect_left(LATENCY_BUCKETS_MS, elapsed_ms)
+        bucket = (
+            f"le_{LATENCY_BUCKETS_MS[index]}ms" if index < len(LATENCY_BUCKETS_MS) else "gt_1000ms"
+        )
+        self.counts[bucket] += 1
+        return elapsed_ms, bucket
+
+
+async def _bounded_body(request: Request, limit: int) -> bytes | None:
+    """The body, or None as soon as it is known to exceed ``limit`` (TD-18).
+
+    ``Content-Length`` over the limit is refused without reading a byte; the stream is then read
+    in chunks and abandoned once the total passes the limit, whatever the header said."""
+    declared = request.headers.get("content-length")
+    if declared is not None and (not declared.isdigit() or int(declared) > limit):
+        return None
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > limit:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def create_app(
+    engine: AsyncEngine | None,
+    key: bytes,
+    *,
+    previous_key: bytes | None = None,
+    clock: Callable[[], int] = auth.unix_seconds,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> FastAPI:
+    """The service. ``key`` is the caller-authentication key (TD-17); ``clock`` (authentication)
+    and ``now`` (the UTC day, equity freshness) are for tests."""
+    if len(key) < auth.MIN_KEY_LENGTH:
+        raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
+    if previous_key is not None and (
+        len(previous_key) < auth.MIN_KEY_LENGTH or previous_key == key
+    ):
+        raise auth.ServiceKeyError("the previous key must be long enough and differ from the key")
+    app = FastAPI(title="riskengine", openapi_url=None, docs_url=None, redoc_url=None)
+    latency = Latency()
+    app.state.latency = latency
+    app.state.auth_failures = Counter()
+    app.state.previous_key_uses = 0
+    app.state.too_large = 0
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/ready")
+    async def ready() -> JSONResponse:
+        try:
+            if engine is None:
+                raise RuntimeError("no database configured")
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+        except Exception as exc:
+            log.warning("not_ready", error_type=type(exc).__name__)
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ok"})
+
+    @app.post("/v1/approvals")
+    async def approvals(request: Request) -> JSONResponse:
+        started = time.perf_counter_ns()
+        try:
+            body = await _bounded_body(request, MAX_BODY_BYTES)
+            if body is None:  # TD-18: before the signature, so no caller can make us buffer more
+                app.state.too_large += 1
+                log.warning("approval_body_too_large", refusals=app.state.too_large)
+                return _refusal([INVALID_REQUEST, BODY_TOO_LARGE], status=413)
+            incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
+            failure, used_previous = auth.authenticate(
+                key, incoming, previous=previous_key, now=clock
+            )
+            if used_previous:  # TD-20: counted so a rotation can be seen to finish
+                app.state.previous_key_uses += 1
+                log.info("approval_previous_key", previous_key=app.state.previous_key_uses)
+            if failure is not None:
+                app.state.auth_failures[failure] += 1
+                log.warning(
+                    "approval_unauthenticated",
+                    reason=failure,
+                    failures=dict(app.state.auth_failures),
+                )
+                return _refusal([UNAUTHENTICATED], status=401)
+            return await _approve(body, engine, latency, started, utc(now()))
+        except Exception as exc:
+            log.error("approval_internal_error", error_type=type(exc).__name__)
+            return _refusal([INTERNAL_ERROR], status=503)
+
+    return app
+
+
+async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
+    """The halt state for a decision; ``None`` (refuse, ``halt_unknown``) if it cannot be read."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            return await read_halt(conn, account_id)
+    except Exception as exc:
+        log.error("halt_unreadable", error_type=type(exc).__name__)
+        return None
+
+
+async def _daily_of(engine: AsyncEngine | None, account_id: UUID, now: datetime) -> Daily | None:
+    """The account's UTC day (S4-05); ``None`` (refuse, ``daily_loss_unknown``) if unreadable.
+
+    First records that the pauses of earlier days ended (database clock; logged and audited)."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            ended = await expire_pauses(conn, account_id)
+            daily = await read_daily(conn, account_id, now)
+    except Exception as exc:
+        log.error("daily_unreadable", error_type=type(exc).__name__)
+        return None
+    if ended:
+        log.info("daily_loss_pause_cleared", account_id=str(account_id), pauses=ended)
+    return daily
+
+
+async def _record_pause(engine: AsyncEngine | None, account_id: UUID, decision: Decision) -> None:
+    """Record the pause the decision asks for. The decision is a refusal either way; a failure is
+    logged, and the next decision computes the loss again."""
+    if decision.pause is None or engine is None:
+        return
+    try:
+        async with engine.begin() as conn:
+            result = await pause(conn, account_id, decision.pause)
+    except Exception as exc:
+        log.error("daily_loss_pause_unrecorded", error_type=type(exc).__name__)
+        return
+    log.warning(
+        "daily_loss_pause",
+        account_id=str(account_id),
+        result=result,
+        reason=decision.pause.reason,
+        day=decision.pause.day.isoformat(),
+    )
+
+
+async def _capital_of(
+    engine: AsyncEngine | None, account_id: UUID, now: datetime
+) -> Capital | None:
+    """C0, the floor and the current equity (S4-03); ``None`` (refuse) if they cannot be read."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            state = await read_capital(conn, account_id)
+            equity = await latest_equity(conn, account_id, now)
+    except Exception as exc:
+        log.error("capital_unreadable", error_type=type(exc).__name__)
+        return None
+    return Capital(state, equity)
+
+
+async def _approve(
+    body: bytes, engine: AsyncEngine | None, latency: Latency, started: int, now: datetime
+) -> JSONResponse:
+    raw: object = None
+    if len(body) <= MAX_BODY_BYTES:
+        try:
+            raw = json.loads(body, object_pairs_hook=_unique_keys)
+        except (ValueError, RecursionError):  # TD-30 duplicate key; TD-34 nesting too deep
+            raw = None
+    if not isinstance(raw, dict):
+        log.info("approval_unrecorded", reason="malformed_body")
+        return _refusal([INVALID_REQUEST, "malformed_body"])
+
+    account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
+    try:
+        valid = ApprovalRequest.model_validate(raw)
+    except ValidationError as error:
+        decision = Decision("refuse", tuple(_reasons(error)))
+        fields = _safe_fields(raw)
+    else:
+        halt = await _halt_of(engine, valid.account_id)
+        daily = await _daily_of(engine, valid.account_id, now)
+        capital = await _capital_of(engine, valid.account_id, now)
+        decision = decide_safely(valid, halt, daily, capital)
+        await _record_pause(engine, valid.account_id, decision)
+        fields = valid.model_dump(exclude={"account_id", "request_id"})
+
+    if account_id is None or request_id is None:
+        log.info("approval_unrecorded", reason="unidentified", reasons=list(decision.reasons))
+        return _refusal(list(decision.reasons))
+    if engine is None:
+        return _refusal([*decision.reasons, UNRECORDED], status=503)
+    try:
+        async with engine.begin() as conn:
+            recorded = await record(conn, account_id, request_id, fields, decision)
+    except Exception as exc:
+        log.error("approval_unrecorded", reason="database", error_type=type(exc).__name__)
+        return _refusal([*decision.reasons, UNRECORDED], status=503)
+
+    elapsed_ms, bucket = latency.observe(started)
+    log.info(
+        "approval_decided",
+        approval_id=str(recorded.approval_id),
+        account_id=str(account_id),
+        decision=recorded.decision,
+        reasons=list(recorded.reasons),
+        repeated=recorded.repeated,
+        latency_ms=elapsed_ms,
+        latency_bucket=bucket,
+        latency_histogram=dict(latency.counts),
+    )
+    out = ApprovalResponse(
+        decision="approve" if recorded.decision == "approve" else "refuse",
+        reasons=list(recorded.reasons),
+        quantity=None if recorded.quantity is None else str(recorded.quantity),
+        client_order_id=recorded.client_order_id,
+        risk_amount=None if recorded.risk_amount is None else str(recorded.risk_amount),
+        # TD-19: only an approval carries its id; no refusal (request_id_reuse included) does.
+        approval_id=recorded.approval_id if recorded.decision == "approve" else None,
+    )
+    return JSONResponse(out.model_dump(mode="json"))
+
+
+def create_app_from_env() -> FastAPI:
+    """The uvicorn factory: ``DATABASE_URL`` is the ``risk_login`` connection.
+
+    Raises :class:`riskengine.auth.ServiceKeyError` without ``RISK_SERVICE_KEY``: the service
+    does not start (TD-17, fail closed)."""
+    configure_logging(os.environ.get("RISK_LOG_LEVEL", "INFO"))
+    key = auth.key_from_env(os.environ)
+    previous = auth.previous_key_from_env(os.environ, key)  # TD-20: None outside a rotation
+    url = os.environ.get("DATABASE_URL", "")
+    engine = create_async_engine(url, pool_pre_ping=True) if url else None
+    if engine is None:
+        log.warning("no_database_configured")  # every approval then answers 503 refuse
+    return create_app(engine, key, previous_key=previous)

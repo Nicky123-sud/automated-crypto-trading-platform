@@ -7,6 +7,7 @@
 | Runbook | Covers |
 |---|---|
 | [LOCAL_STACK_RUNBOOK.md](LOCAL_STACK_RUNBOOK.md) | Starting, checking, halting and resetting the local dry-run stack |
+| [LOCAL_DEMO_RUNBOOK.md](LOCAL_DEMO_RUNBOOK.md) | The owner-led local demo: start-up, environment check, walkthrough, halt drill, shutdown, and what must never be shown or said (S6-10 Part A, #92) |
 | [INCIDENT_RESPONSE.md](../security/INCIDENT_RESPONSE.md) | Secret pushed, key compromise, vulnerability reports (applies now) |
 
 ## Planned (written and drilled in the named issue)

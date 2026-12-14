@@ -307,7 +307,9 @@ def test_the_sixth_wrong_password_from_one_address_is_throttled(
     assert auth.login(bystander).status_code == 200
     actions = audit_actions(services, user.id)
     assert actions.count("auth.login.failure") == 5
-    assert actions.count("auth.login.throttled") == 2
+    # TD-12: at most one throttled row per (scope, subject) per 15 minutes; the second refusal is
+    # still a 429 (asserted above) but is counted, not written (test_login_hardening.py).
+    assert actions.count("auth.login.throttled") == 1
     assert "auth.login.locked" not in actions
 
 
@@ -325,11 +327,14 @@ def test_totp_failures_count_as_pair_failures(auth: AuthClient, services: Servic
     good = auth.code(user)
     wrong = f"{(int(good) + 1) % 1_000_000:06d}"
     assert [auth.post("/totp", {"code": wrong}).status_code for _ in range(5)] == [401] * 5
-    # The pending login is not revoked; the pair waits, at the code and at the password.
-    throttled = auth.post("/totp", {"code": good})
+    # TD-12: the fifth wrong code ends the pending login (it answers as an expired one), and the
+    # pair waits at the password (the five codes were pair failures).
+    revoked = auth.post("/totp", {"code": good})
+    assert revoked.status_code == 401
+    assert revoked.json()["code"] == "unauthorized"
+    throttled = auth.login(user)
     assert throttled.status_code == 429
     assert throttled.json()["code"] == "throttled"
-    assert auth.login(user).status_code == 429
 
 
 def test_the_throttle_is_computed_from_the_attempt_history(
