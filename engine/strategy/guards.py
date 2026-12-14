@@ -53,9 +53,12 @@ FORBIDDEN_OVERRIDES: Final = (
     "_fee_rate",
     "_pending_stops",
     "_stored_stop",
+    "_http_risk_client",
+    "_pending_approvals",
     # Instance state the base caches; a class attribute of the same name would pre-empt it.
     "_selected_client",
     "_approved_stops",
+    "_approval_ids",
 )
 
 # TD-04: order settings only the base may define (a subclass or mixin defining any of them

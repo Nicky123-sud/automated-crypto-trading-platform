@@ -45,6 +45,15 @@ sequenceDiagram
 
 Which record wins is decided in [ADR-011](../adr/ADR-011-source-of-truth.md) (Provisional, A41): the exchange is authoritative per account (R1); `orders`, `fills` and `capital_ledger` record intent and reconcile to it (R2); Freqtrade's database is never read for risk, ledger or kill-switch decisions (R3); an unexplained difference is L2 for that account only, and an unreachable exchange is stale data (L1), never "no difference" (R5).
 
+### 2.1 The engine side (S4-09, #67; TD-21, #217)
+
+- `custom_stake_amount` (dry-run, with `TRADEPLAT_RISK_URL`, `RISK_SERVICE_KEY`, `TRADEPLAT_ACCOUNT_ID` and `TRADEPLAT_CONFIG_VERSION` set) sends one signed `POST /v1/approvals` through `engine/strategy/risk_http.HttpRiskClient` (standard library only, 1 s timeout). Only a 200 `approve` with a positive Decimal-string quantity, a canonical `approval_id` and a Binance-safe `client_order_id` is an approval; the stake is `quantity x entry price x 0.9999`. Prices are sent at 8 places, the entry rounded up and the stop down, so rounding can only shrink the size. Anything missing keeps `RefuseAllRiskClient`.
+- `confirm_trade_entry` uses that approval **once**, within `APPROVAL_TTL_SECONDS` (Provisional 10 s; may only be lowered), for an amount no larger than its quantity, and then, as its last step, reads the halt through the signed `POST /v1/halt-check` (A1.3, awaiting the owner's confirmation of option A). Only a 200 `{"halted": false, "reasons": []}` lets the entry go.
+- Refusal words the engine logs (`entry_refused stage=... reason=...`): `no_signal_time`, `invalid_price`, `risk_unreachable`, `risk_status_not_200`, `risk_answer_malformed`, `risk_refused`, `approval_incomplete`, `approval_missing`, `approval_stale`, `above_approved_quantity`, `halted_before_send`, `halt_unknown`.
+- `order_filled` stores `approval_id` and `client_order_id` on the trade (NFR-06). Exits and stops never call the service.
+- `POST /v1/halt-check`: body `{"account_id": "<canonical uuid>"}`, signed like an approval (TD-17 headers and window; the TD-18 body limit before the signature). 200 `{"halted": false, "reasons": []}`; 200 `{"halted": true, "reasons": ["platform_halt:L2", "account_halt:L1"]}` (fixed words and the level only); 503 `{"halted": true, "reasons": ["halt_unknown"]}` when unreadable; 401 `unauthenticated`, 400 `invalid_request`, 413 `body_too_large`, each `halted: true`. Read-only: it records nothing and never approves.
+- Until S4-06 and S4-04 Part B, the real service still refuses every entry (`permission_gate_not_implemented`, `exposure_caps_not_configured`), so no dry-run entry is made.
+
 ## 3. Pipeline order inside the risk service
 
 Each step can only refuse. The first refusal ends the request, and the reason is recorded.
