@@ -92,6 +92,27 @@ PER_ACCOUNT = {
         " VALUES (:a, (now() AT TIME ZONE 'UTC')::date, 'equity_unknown', 0.02)",
         "reason = reason",
     ),
+    # S4-10 (0017): orders, their transitions and fills (functions write them in use). A
+    # transition or fill refers to its account's order; for another account the lookup sees
+    # nothing (RLS), so a random id is used and the policy refuses before the foreign key.
+    "orders": (
+        "INSERT INTO orders (account_id, venue, client_order_id, source, source_id, pair, side,"
+        " order_type, quantity) VALUES (:a, 'binance-spot-testnet', 'PROBE', 'platform', 'probe',"
+        " 'BTC/USDT', 'buy', 'market', 0.001)",
+        "source_id = source_id",
+    ),
+    "order_transitions": (
+        "INSERT INTO order_transitions (account_id, order_id, to_state) VALUES (:a,"
+        " coalesce((SELECT id FROM orders WHERE account_id = :a LIMIT 1), gen_random_uuid()),"
+        " 'new')",
+        "to_state = to_state",
+    ),
+    "fills": (
+        "INSERT INTO fills (account_id, order_id, trade_id, quantity, price, fee, fee_asset,"
+        " filled_at) VALUES (:a, coalesce((SELECT id FROM orders WHERE account_id = :a LIMIT 1),"
+        " gen_random_uuid()), 'probe', 0.001, 1, 0, 'BTC', now())",
+        "fee_asset = fee_asset",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
@@ -260,7 +281,9 @@ def test_cannot_update_or_delete_another_account(
 def test_cannot_move_a_row_to_another_account(conn: Connection, world: World, table: str) -> None:
     act_as(conn, world.probe, account_id=world.a)
     move = on(table, "UPDATE {table} SET account_id = :b WHERE account_id = :a")
-    raises(conn, RLS_ERROR, move, a=world.a, b=world.b)
+    # S4-10: order_transitions is append-only; its trigger refuses the update before RLS does.
+    expected = "append-only" if table == "order_transitions" else RLS_ERROR
+    raises(conn, expected, move, a=world.a, b=world.b)
 
 
 @pytest.mark.parametrize("table", sorted(PER_ACCOUNT))
