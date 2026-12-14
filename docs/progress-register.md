@@ -1,16 +1,17 @@
 # Progress register
 
-## Status (10 Dec 2026; update with every entry)
+## Status (14 Dec 2026, evening, before batch 13; update with every entry)
 
 ### 1. Overall
 
 | Item | State |
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
-| Working mode | A47: every PR waits for the owner's "merge N". Batch 8 (10 Dec): two tracks, up to three tickets each, never more than two unmerged PRs deep in one stack (owner's instruction for this batch; A59 is a proposal, not recorded) |
-| Issues closed per phase (GitHub milestones, 10 Dec) | P1 13/17; P2 12/20; P3 7/14; P4 2/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
-| Gates | G1: Awaiting (the runner exists, S3-04; no candidate assessed). G2: Awaiting (S3-05 not merged). G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0013 (0013 persistent halt, S4-07a). #197 holds 0014 |
+| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; recording pending, see the A61 proposal. A61 (batch 13's caps) is a proposal, not in force. Batch 13: ten scopes in four workstreams |
+| Issues closed per phase (GitHub milestones, 14 Dec, read from the API) | P1 13/17; P2 15/28; P3 10/16; P4 8/26; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
+| Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
+| Migrations on `main` | 0001 to 0018 (0017 orders and fills, S4-10, #219; 0018 the API's read grant on orders and fills, S4-16 Part A, #265). No open PR adds a migration |
+| CI on `main` | Head `d51f879` (#265); the run on `08bf31a` was cancelled by the next push; `aad5027`: success |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
@@ -22,11 +23,13 @@
 | Database and migrations | Completed to 0013, RLS forced on every per-account table | | Database suite in CI (`database` job) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
 | Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry (`not_implemented`) | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
-| Risk checks (S4-03 equity and floor, S4-05 daily loss), order lifecycle (S4-10) | READY (batch 8) | | |
+| Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until S4-04 Part B and S4-06 | #200, #203, #246, #219, #263 | Risk and database suites in CI |
+| Freqtrade risk client (S4-09, with TD-21) | IN REVIEW (critical) | #264 | Engine, risk and container tests |
+| Orders and fills read API (S4-16 Part A) | Completed | #265 | API and database suites in CI |
 | Execution: strategy base and Freqtrade dry-run (S3-01, #122, TD-04) | Completed | #121, #133, #156 | Engine tests and container tests in the pinned Freqtrade image |
 | Research store and catalog (S3-10) | Completed; the S3 bucket is not created (needs the owner's spend approval) | #189 | Local and Stubber tests, catalog database tests |
 | Backtest runner, baselines, doubled costs (S3-04) | Completed | #195 | `backtest` 98.76% in CI (gate 95%) |
-| Strategy configuration approval (S3-09a) | ON HOLD (corrections, then Claude Web's second review) | #197 | |
+| Strategy configuration approval (S3-09a) | Completed | #197 | |
 | Watchdog (S6-06 to S6-08) | Not started | | |
 
 ### 3. Frontend
@@ -58,6 +61,17 @@
 | Owner decisions outstanding | A59 (two-track pace); see the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-14 Docs: sync before batch 13 (#231) (Claude Code)
+- **Objective:** batch 13 step 0. Bring BACKLOG, the register status and the decision-register owner queue up to date after the 14 Dec merges, and refine the batch's tickets.
+- **Implementation completed:** BACKLOG: DONE with commits for #246 `cfd4221`, #219 `1303026`, #258 `1e377dc`, #259 `848d9a4`, #260 `aad5027`, #263 `08bf31a`, #265 `d51f879`; #264 IN REVIEW; the stale duplicate TD-21 row removed; batch 13 Now table; done owner actions removed (A1.3, "merge 246", "merge 219"); line 3 wording only. Register status block refreshed from GitHub (milestones, migrations 0001 to 0018, CI head, A59 wording). Decision-register owner queue only: Phase 2 start, O14 and A48 detail marked "probably resolved, owner to confirm" with evidence; an A1.3 line added as resolved (14 Dec 13:11 UTC, #258); no historical decision row changed. Ticket control sections (READY) for S3-12 Part C, S4-14 Part B, S4-06 Part A, S4-16 Part B and TD-33 (+N1).
+- **Not done, on purpose:** the batch asked to file "TD-35" for #264's N3 and N2. Claude Web's #269 (open) already filed TD-35 (#266, #265's L1 and L2), TD-36 (#267, N1) and TD-37 (#268, N3), so a new TD-35 would duplicate a number. #268's N3 rule (rate above the approved entry price) differs from batch 13's (quantity x |rate - stop| above the approved risk amount), and N2 (rotation pauses entries) has no ticket. Flagged for Claude Web; step 9 waits for A61 anyway.
+- **Files changed:** `docs/roadmap/BACKLOG.md`, `docs/decision-register.md` (owner queue only), five ticket files, this file.
+- **Tests executed (VERIFIED):** `python .github/scripts/governance_check.py`: 0 problems.
+- **Security findings:** none.
+- **Known limitations:** the three "probably resolved" items need the owner's confirmation. The A61 recording PR (after the owner's approval) will close #204 and supersede #205.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
+- **Next recommended task:** batch 13 steps 1 to 4.
 
 ## 2026-12-14 S4-16 Part A (#234), batch 11e C1: orders and fills read API (Claude Code)
 - **Objective:** an account's orders and fills, read only, newest first, labelled, with nothing identifying and nothing from another account. Started once #219 merged (`1303026`).
