@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-14 TD-34 (#262): a parser recursion error is a malformed body (Claude Code)
+- **Objective:** batch 11e fixes, after #246 merged. A JSON body nested deeply enough to exhaust the decoder (possible within 16 KiB on Windows CPython) reached the catch-all and answered 503 `internal_error`. It already failed closed; now it gets the documented `malformed_body` refusal.
+- **Implementation completed:** `riskengine.app._approve`: `except (ValueError, RecursionError)` around `json.loads`; the module docstring no longer says the case cannot happen. The halt-check endpoint is not on `main`; the same change goes onto the S4-09 branch with its own test. New ticket `TD-34-risk-json-recursion-error.md`, issue #262, BACKLOG row.
+- **Files changed:** `risk/src/riskengine/app.py`, `risk/tests/test_contract_notations.py`, `docs/roadmap/issues/phase-04/TD-34-risk-json-recursion-error.md`, `docs/roadmap/BACKLOG.md`, this file.
+- **Tests executed (VERIFIED, local Windows):** `risk/tests/test_contract_notations.py`: 87 passed, including #246's two deepest-body tests that failed on Windows before. New `test_a_recursion_error_in_the_parser_is_a_malformed_body_not_an_error` forces the error on every platform. With the old `except ValueError`, 3 failed (the new test and both deepest-body cases).
+- **Security findings:** none open (robustness of input parsing; it failed closed before).
+- **Known limitations:** none.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk service).
+- **Next recommended task:** S4-09's PR.
+
 ## 2026-12-14 S3-11 C2 (#57): backtest pages show a provisional G1 verdict (Claude Code)
 - **Objective:** batch 11e C2, stacked on B1 (#259): when the API marks a verdict provisional (#223), the pages say so.
 - **Implementation completed:** `web/src/features/backtests/view.ts`: a provisional verdict reads e.g. "fail (provisional)", with the API's fixed reason; a verdict without the flag is read as provisional (fail safe); "not evaluated" is never provisional. `Backtests.tsx`: the detail page shows "Provisional: <reason>" under the verdict.
