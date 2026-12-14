@@ -59,6 +59,21 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-14 Docs: backlog sync before batch 11e (#257) (Claude Code)
+- **Objective:** batch 11e step 0. Bring BACKLOG.md and the ticket files up to date after the 14 Dec merges, record the refined S4-09 ticket, and give #254 and #255 their proposed-scope files.
+- **Implementation completed:**
+  - BACKLOG.md: DONE with commits for TD-28 isolation (#240 `badee17`, cause still NOT VERIFIED), TD-29 (#239 `3d9b4ef`), S4-04 Part A (#237 `1eddd46`), S4-14 Part A (#244 `7633d66`), S5-09 Part A (#238 `4886837`), S6-10 Part A (#241 `26a6b55`), S6-09 Part A (#251 `bbdfeac`), S7-01 Part A (#250 `b76ecce`), S7-04 Part A (#249 `86bb42f`), S3-11 Part A (#252 `2cacb50`) and Part B (#253 `07ad29a`, Playwright case after #181), S2-12 Part A (#256 `9f4c60e`). The docs PRs #243 (A60, `8f53397`), #236 (`adffa24`) and #248 (`e69c452`) are in the "Last updated" line. #242, #246 and #219 are still open. "Now" is batch 11e with its "Start when" column; stale BLOCKED entries fixed (S4-09 builds now; S3-11 Part B done except Playwright); PD-2 removed from Owner actions (A60).
+  - `S4-09-freqtrade-risk-client.md`: refined to the full standard from batch 11e A1.0 (16-field headings kept; the rest under "Ticket control"), including the A1.3 options. TD-21 marked "folded into S4-09". Issue #67's title and body synced with the file.
+  - `S3-11-backtest-ui-gate-report.md`: Part A and Part B as merged (limits 1 to 5), and B1. `S2-12-auth-threat-model-review.md`: Part A as merged, Part B (screens after #181, headers and CSP, the O7 package).
+  - New `TD-31-credential-lifecycle.md` (#254) and `TD-32-session-lifetime-and-list.md` (#255) with "Proposed scope, OWNER DECISION REQUIRED"; BACKLOG rows added. #254 and #255 retitled `[TD-31] ...` and `[TD-32] ...` so the publisher counts them as published and never creates a duplicate.
+- **Files changed:** `docs/roadmap/BACKLOG.md`, `docs/roadmap/issues/phase-04/S4-09-freqtrade-risk-client.md`, `docs/roadmap/issues/phase-04/TD-21-s4-09-halt-recheck-before-send.md`, `docs/roadmap/issues/phase-03/S3-11-backtest-ui-gate-report.md`, `docs/roadmap/issues/phase-02/S2-12-auth-threat-model-review.md`, `docs/roadmap/issues/phase-02/TD-31-credential-lifecycle.md`, `docs/roadmap/issues/phase-02/TD-32-session-lifetime-and-list.md`, this file.
+- **Tests executed (VERIFIED):** `python .github/scripts/governance_check.py`: 0 problems. Publisher dry runs for Phases 2, 3 and 4: "0 to create" each (TD-31 and TD-32 skip as #254 and #255; S4-09's changed title reported only).
+- **Issue-to-PR map (open work, batch 11e):** #184 item 1 -> PR #242 (critical, open); #245 -> PR #246 (critical, open); #68 -> PR #219 (critical, open); #57 and #223 B1 -> `fix/57-g1-provisional` (PR to follow); #67 and #217 -> `feat/67-freqtrade-risk-client` (branch only; PR when #246 or #219 merges); #257 -> this PR.
+- **Security findings:** none.
+- **Known limitations:** none.
+- **Outstanding dependencies:** the owner's "merge N" (docs, not a governance document).
+- **Next recommended task:** B1 (G1 provisional marker), then C2 stacked on it.
+
 ## 2026-12-14 S3-11 Part B (#57): backtest pages (Claude Code)
 - **Objective:** batch 11d C1, stacked on S3-11 Part A (#252). A runs list and a run detail page that read only Part A's endpoints, with every value labelled and nothing invented.
 - **Implementation completed:** `web/src/app/backtests/page.tsx` and `web/src/app/backtests/[id]/page.tsx`; `web/src/features/backtests/` (`view.ts`, pure: labels SIMULATED/UNAVAILABLE, verdict pass/fail/inconclusive/not evaluated, win rate held back when it would stand alone, gates for sign-in, forbidden, not found and unavailable; `Backtests.tsx`, presentational; `BacktestsClient.tsx`, reads the session first, so only the admin context calls the API, and a 401 goes to the login page). Report bodies and charts are an explicit UNAVAILABLE state with the API's reason; no chart is drawn and no sample curve exists. `web/src/api/client.ts`: `backtests()` and `backtest(id)` (path parameters encoded). CSS classes in `globals.css` (no inline style; CSP unchanged, no new style hash). No new package.
