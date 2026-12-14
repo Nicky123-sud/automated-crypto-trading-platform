@@ -52,7 +52,6 @@ from engine.strategy.risk_client import (
     RiskClient,
     is_approved,
 )
-from engine.strategy.risk_http import HttpRiskClient, strategy_name
 from tradecore.money import MoneyError, to_decimal
 
 if TYPE_CHECKING:
@@ -142,17 +141,27 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def _http_risk_client(self) -> RiskClient:
-        """The risk service client from the environment; anything missing refuses all."""
+        """The risk service client from the environment; anything missing refuses all.
+
+        G1: ``risk_http`` is imported here only, never at module level, so it is not an attribute
+        of this module and no strategy can reach it through ``engine.strategy.base``."""
         try:
+            from engine.strategy.risk_http import HttpRiskClient, strategy_name  # noqa: PLC0415
+
             key = os.environ.get(RISK_KEY_ENV, "")
             if len(key) < MIN_KEY_LENGTH:
                 raise ValueError("no usable risk service key")
+            url, account, version = (
+                os.environ.get(name, "") for name in (RISK_URL_ENV, ACCOUNT_ENV, CONFIG_VERSION_ENV)
+            )
+            if not (url and account and version):  # compose passes unset values as empty
+                raise ValueError("risk service settings missing")
             return HttpRiskClient(
-                os.environ[RISK_URL_ENV],
+                url,
                 key.encode("utf-8"),
-                account_id=os.environ[ACCOUNT_ENV],
+                account_id=account,
                 strategy=strategy_name(type(self).__name__),
-                config_version=os.environ[CONFIG_VERSION_ENV],
+                config_version=version,
             )
         except Exception as exc:  # fail closed: never shows the key
             log.warning(

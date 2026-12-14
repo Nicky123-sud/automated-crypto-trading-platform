@@ -13,6 +13,7 @@ import pytest
 from engine.strategy.guards import (
     BANNED_MODULES,
     BANNED_PREFIXES,
+    BASE_PUBLIC_NAMES,
     SANCTIONED_IMPORTS,
     banned_imports,
 )
@@ -115,3 +116,57 @@ def test_a_sanction_covers_only_its_own_modules() -> None:
     for source in ("import socket", "import http.client", "import requests"):
         assert banned_imports(source, sanctioned=risk) != [], source
     assert banned_imports("import urllib.request") != []  # every other file
+
+
+# S4-09 G1: from the base, only its public names --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from engine.strategy.base import HttpRiskClient",
+        "from engine.strategy.base import urllib_transport",
+        "from engine.strategy.base import risk_http",
+        "from engine.strategy.base import TradeSignalStrategy, HttpRiskClient",
+        "from engine.strategy.base import os",
+        "from engine.strategy.base import *",
+        "import engine.strategy.base",
+        "import engine.strategy.base as base",
+        "from engine.strategy import base",
+        "import engine.strategy.base.x",
+    ],
+)
+def test_a_strategy_cannot_reach_the_risk_client_through_the_base(source: str) -> None:
+    assert banned_imports(source) != [], source
+
+
+@pytest.mark.parametrize("name", sorted(BASE_PUBLIC_NAMES))
+def test_the_base_public_names_pass(name: str) -> None:
+    assert banned_imports(f"from engine.strategy.base import {name}") == []
+    assert banned_imports(f"from engine.strategy.base import {name} as alias") == []
+
+
+def test_the_public_names_are_exactly_the_bases_exports() -> None:
+    """The allowlist is the base's ``__all__`` (read from source; the base imports Freqtrade)."""
+    import ast  # noqa: PLC0415
+
+    tree = ast.parse((REPO_ROOT / "engine" / "strategy" / "base.py").read_text(encoding="utf-8"))
+    exported = next(
+        ast.literal_eval(node.value)
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets)
+    )
+    assert frozenset(exported) == BASE_PUBLIC_NAMES
+
+
+def test_the_base_imports_the_risk_client_inside_a_function_only() -> None:
+    """``risk_http`` is never a module attribute of the base (G1)."""
+    import ast  # noqa: PLC0415
+
+    tree = ast.parse((REPO_ROOT / "engine" / "strategy" / "base.py").read_text(encoding="utf-8"))
+    for node in tree.body:  # module level only
+        if isinstance(node, ast.ImportFrom):
+            assert node.module != "engine.strategy.risk_http"
+        if isinstance(node, ast.Import):
+            assert all(a.name != "engine.strategy.risk_http" for a in node.names)

@@ -6,7 +6,10 @@ checks make the base class's guarantees hard to undo by accident:
 - :func:`check_strategy_class` refuses, at import, a strategy that overrides a callback the base
   owns or sets a flag that bypasses the risk callback (ADR-009).
 - :func:`banned_imports` parses a module (never imports it) and lists imports of network, process
-  or exchange-side modules. A test runs it over every strategy module.
+  or exchange-side modules. A test runs it over every strategy module. From the strategy base,
+  ``engine.strategy.base``, a strategy may import only :data:`BASE_PUBLIC_NAMES` (S4-09 G1): the
+  module itself, ``*`` or any other name is reported, so the base's own imports (the risk
+  client's transport among them) are never a way around this list.
 
 The independent control is the watchdog's approval-record check (S6-06). This module imports
 neither Freqtrade nor pandas.
@@ -20,6 +23,8 @@ from typing import Final
 __all__ = [
     "BANNED_MODULES",
     "BANNED_PREFIXES",
+    "BASE_MODULE",
+    "BASE_PUBLIC_NAMES",
     "FORBIDDEN_ATTRIBUTES",
     "FORBIDDEN_FLAGS",
     "FORBIDDEN_OVERRIDES",
@@ -104,6 +109,11 @@ SANCTIONED_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "engine/strategy/risk_http.py": frozenset({"urllib"}),
     "engine/strategy/base.py": frozenset({"engine.strategy.risk_http"}),
 }
+# S4-09 G1: what a strategy may import from the base: the class and the public constants.
+BASE_MODULE: Final = "engine.strategy.base"
+BASE_PUBLIC_NAMES: Final = frozenset(
+    {"TradeSignalStrategy", "DEFAULT_FEE_RATE", "EXIT_STOP_MISSING", "RISK_CONFIG_ENV"}
+)
 # Allowed only for type hints in the base: ``from freqtrade.persistence import Trade`` inside
 # ``if TYPE_CHECKING:``, which never runs.
 TYPE_ONLY_IMPORT: Final = ("freqtrade.persistence", frozenset({"Trade"}))
@@ -142,6 +152,8 @@ def _within(module: str, roots: frozenset[str]) -> bool:
 
 def _banned(module: str) -> bool:
     root = module.split(".", maxsplit=1)[0]
+    if module == BASE_MODULE or module.startswith(BASE_MODULE + "."):
+        return True  # only ``from engine.strategy.base import <public name>`` (handled above)
     return root in BANNED_MODULES or any(
         module == prefix or module.startswith(prefix + ".") for prefix in BANNED_PREFIXES
     )
@@ -175,6 +187,12 @@ def banned_imports(
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             module, allowed_names = TYPE_ONLY_IMPORT
             names = {alias.name for alias in node.names}
+            if node.module == BASE_MODULE:
+                found.extend(
+                    f"{filename}:{node.lineno}: {BASE_MODULE}.{name}"
+                    for name in sorted(names - BASE_PUBLIC_NAMES)
+                )
+                continue
             if node.module == module and id(node) in type_only and names <= allowed_names:
                 continue
             modules = [node.module, *(f"{node.module}.{name}" for name in sorted(names))]
