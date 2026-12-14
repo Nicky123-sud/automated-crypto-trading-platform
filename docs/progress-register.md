@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-14 S3-11 C2 (#57): backtest pages show a provisional G1 verdict (Claude Code)
+- **Objective:** batch 11e C2, stacked on B1 (#259): when the API marks a verdict provisional (#223), the pages say so.
+- **Implementation completed:** `web/src/features/backtests/view.ts`: a provisional verdict reads e.g. "fail (provisional)", with the API's fixed reason; a verdict without the flag is read as provisional (fail safe); "not evaluated" is never provisional. `Backtests.tsx`: the detail page shows "Provisional: <reason>" under the verdict.
+- **Files changed:** `web/src/features/backtests/{view.ts,Backtests.tsx,Backtests.test.tsx}`, this file.
+- **Tests executed (VERIFIED, local):** `pnpm exec vitest run src/features/backtests`: 22 passed (4 new: provisional badge and reason, approved shows the plain verdict, not evaluated never provisional, a missing flag reads as provisional; existing fixtures gain the new field). `pnpm test`: 15 files, 202 passed. `pnpm typecheck`, `pnpm lint`: clean.
+- **Security findings:** none.
+- **Known limitations:** no new screenshots (a text change inside the existing badge and one line on the detail page). Stacked on #259; its diff includes B1 until #259 merges.
+- **Outstanding dependencies:** #259 first; the owner's "merge N" (non-critical, UI only).
+- **Next recommended task:** A2, C1 and A3 once #219 merges.
+
 ## 2026-12-14 S3-11 B1 (#57, #223): G1 verdict marked provisional while the sideways rule is open (Claude Code)
 - **Objective:** batch 11e B1, finding R1 of Claude Web's review of #252: `g1.py` said no real verdict is recorded before the owner decides the sideways rule, but the runner records one on every new run. No criterion changes.
 - **Implementation completed:** `backtest/g1.py`: `SIDEWAYS_RULE_STATUS = "proposed"` and a corrected docstring (verdicts are recorded and marked provisional until #223). `backtest/run.py`: every run writes `g1rule_sideways` with that status (the key never starts with `g1_`, so it is never read as a criterion). `backtest/store/catalog.py`: metrics stay Decimal strings, with one narrow exception: a `g1rule_*` key may hold only `"proposed"` or `"approved"`. API `VerdictOut`: `provisional` (true for an evaluated run unless its marker is `"approved"`; absent counts as provisional) and the fixed `provisional_reason` "The sideways-period rule awaits the owner's decision (#223)"; the marker is never shown as a metric; `not_evaluated` runs get `provisional: false`. `api/openapi.json` and `web/src/api/schema.ts` regenerated.

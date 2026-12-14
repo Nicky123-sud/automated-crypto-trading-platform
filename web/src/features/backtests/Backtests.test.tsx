@@ -33,6 +33,8 @@ function run(overrides: Partial<BacktestRun> = {}): BacktestRun {
       status: "fail",
       label: "simulated",
       criteria: { data_coverage: true, trade_count: false },
+      provisional: false,
+      provisional_reason: null,
     },
     metrics: { net_pnl: sim("-12.5"), trade_count: sim("142") },
     report_body: NOT_SERVED,
@@ -109,14 +111,20 @@ describe("the G1 verdict badge", () => {
   ] as const)("shows %s", (status, shownText) => {
     const shown = text(
       renderToStaticMarkup(
-        <BacktestList view={listView(page([run({ verdict: { status, label: "simulated", criteria: {} } })]))} />,
+        <BacktestList
+          view={listView(
+            page([run({ verdict: { status, label: "simulated", criteria: {}, provisional: false } })]),
+          )}
+        />,
       ),
     );
     expect(shown).toContain(`${shownText} SIMULATED`);
   });
 
   it("shows 'not evaluated' for a run recorded before G1 was wired, with no criteria", () => {
-    const old = run({ verdict: { status: "not_evaluated", label: "unavailable", criteria: null } });
+    const old = run({
+      verdict: { status: "not_evaluated", label: "unavailable", criteria: null, provisional: false },
+    });
     expect(text(renderToStaticMarkup(<BacktestList view={listView(page([old]))} />))).toContain(
       "not evaluated UNAVAILABLE",
     );
@@ -166,5 +174,56 @@ describe("role gating: platform owner and admin only", () => {
   it("an expired session goes to sign-in", () => {
     expect(listView({ ok: false, status: 401, code: "unauthorized" })).toEqual({ kind: "signin" });
     expect(detailView({ ok: false, status: 401, code: "unauthorized" })).toEqual({ kind: "signin" });
+  });
+});
+
+describe("C2: a provisional G1 verdict (#223) says so", () => {
+  const REASON = "The sideways-period rule awaits the owner's decision (#223)";
+  const provisional = run({
+    verdict: {
+      status: "fail",
+      label: "simulated",
+      criteria: { trade_count: false },
+      provisional: true,
+      provisional_reason: REASON,
+    },
+  });
+
+  it("the badge reads 'fail (provisional)' in the list and on the detail page", () => {
+    expect(text(renderToStaticMarkup(<BacktestList view={listView(page([provisional]))} />))).toContain(
+      "fail (provisional) SIMULATED",
+    );
+    const detail = text(renderToStaticMarkup(<BacktestDetail view={detailView({ ok: true, data: provisional })} />));
+    expect(detail).toContain("G1 verdict: fail (provisional) SIMULATED");
+    // The apostrophe is HTML-escaped in static markup.
+    expect(detail).toContain(`Provisional: ${REASON.replace("'", "&#x27;")}`);
+  });
+
+  it("an approved rule shows the plain verdict and no reason", () => {
+    const approved = run({
+      verdict: { status: "pass", label: "simulated", criteria: {}, provisional: false, provisional_reason: null },
+    });
+    const detail = text(renderToStaticMarkup(<BacktestDetail view={detailView({ ok: true, data: approved })} />));
+    expect(detail).toContain("G1 verdict: pass SIMULATED");
+    expect(detail).not.toContain("provisional");
+    expect(detail).not.toContain("Provisional");
+  });
+
+  it("a not-evaluated run is never shown as provisional", () => {
+    const old = run({
+      verdict: { status: "not_evaluated", label: "unavailable", criteria: null, provisional: false },
+    });
+    const detail = text(renderToStaticMarkup(<BacktestDetail view={detailView({ ok: true, data: old })} />));
+    expect(detail).toContain("not evaluated UNAVAILABLE");
+    expect(detail).not.toContain("rovisional");
+  });
+
+  it("a verdict without the flag is read as provisional (fail safe)", () => {
+    const missing = run({
+      verdict: { status: "pass", label: "simulated", criteria: {} } as BacktestRun["verdict"],
+    });
+    expect(text(renderToStaticMarkup(<BacktestList view={listView(page([missing]))} />))).toContain(
+      "pass (provisional)",
+    );
   });
 });

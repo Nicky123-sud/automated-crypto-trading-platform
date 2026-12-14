@@ -26,6 +26,8 @@ export interface VerdictView {
   label: Label;
   /** Criterion name and whether it was met; empty when not evaluated. */
   criteria: { name: string; met: boolean }[];
+  /** B1/C2: the API's fixed reason while the verdict is provisional (#223); null otherwise. */
+  provisionalReason: string | null;
 }
 
 export interface RunRowView {
@@ -83,11 +85,22 @@ function day(iso: string): string {
 function verdict(run: BacktestRun): VerdictView {
   const v = run.verdict;
   if (v.status === "not_evaluated" || label(v.label) === "UNAVAILABLE") {
-    return { status: "not_evaluated", text: "not evaluated", label: "UNAVAILABLE", criteria: [] };
+    return {
+      status: "not_evaluated",
+      text: "not evaluated",
+      label: "UNAVAILABLE",
+      criteria: [],
+      provisionalReason: null,
+    };
   }
+  // Provisional unless the API says otherwise: a missing flag is read as provisional (fail safe).
+  const provisional = v.provisional !== false;
   return {
     status: v.status,
-    text: v.status,
+    text: provisional ? `${v.status} (provisional)` : v.status,
+    provisionalReason: provisional
+      ? v.provisional_reason || "The sideways-period rule awaits the owner's decision (#223)"
+      : null,
     label: "SIMULATED",
     criteria: Object.entries(v.criteria ?? {})
       .sort(([a], [b]) => a.localeCompare(b))
