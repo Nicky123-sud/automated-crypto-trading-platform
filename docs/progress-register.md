@@ -1549,3 +1549,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no form (S3-09b, after S2-05b); platform-owner approval not built; the loader is not yet wired into the Freqtrade strategies (S4-09 and S3-06 read it).
 - **Outstanding dependencies:** the owner's "merge N" (critical: configuration that feeds orders, step-up, a migration with RLS and grants, a CI workflow change). Migration order with #193.
 - **Next recommended task:** S3-06 depends on S3-04 (#195); the research track is at its two-PR limit.
+
+## 2026-12-11 Docs: backlog sync before batch 11c (#247)
+- **Objective:** record the batch 11c Claude Web refinements before their tickets start.
+- **Implementation completed:** Part A refinements, to the full ticket standard, for S7-01 (#93, comparison tool in `paper_compare.py`; the "Files or components" line corrected, `calibrate.py` left alone), S6-09 (#91, weekly paper-report builder, stacked on S7-01 Part A) and S7-04 (#96, local anchors, `verify --anchors`, the tamper drill). BACKLOG: the three rows and the batch 11c Now table. S7-02 unchanged (no "approve D4").
+- **Tests executed:** governance check, 0 problems (VERIFIED). No code.
+- **Known limitations:** the batch 11 step 0 items (the batch 11 file, including step 0.3) were not available to Claude Code; only what batch 11c states is recorded (NOT VERIFIED against batch 11).
+- **Outstanding dependencies:** the owner's "merge N" (docs-only, not a governance document).
+- **Next recommended task:** D3 S7-04 Part A, B1 S7-01 Part A.
