@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-16 |
 | Phase | 4: Risk and execution (gap D-1 from the AfrikaFX assessment) |
-| State | NOT AUTHORISED for work until Claude Web marks a Part READY; filed in batch 10 step 0 |
+| State | Part A **IN REVIEW** (batch 11e C1, READY once #219 merged; #219 merged 14 Dec 2026 as `1303026`). Part B: next, stacked on Part A |
 | GitHub | #234 (published 11 Dec 2026 with `publish_phase_issues.sh`, batch 10 step 0) |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S4-10 (#68, PR #219: the `orders`, `order_transitions` and `fills` tables, migration 0017) |
@@ -71,6 +71,14 @@ CI run link; the cross-account and forbidden-field test names.
 
 ## Rollback
 Revert the PR; no data change.
+
+## Part A refinement (batch 11e C1, 14 Dec 2026; facts checked in the code)
+- **A grant is needed, so Part A is critical.** Migration 0017 grants SELECT on `orders`, `order_transitions` and `fills` to `trading_app` only; the API connects as `api_login` (member of `api_app`). Part A adds migration `0018_orders_read_api`: `GRANT SELECT ON orders, fills TO api_app` (not `order_transitions`; no write privilege; forced RLS unchanged). Per the ticket's own rule ("if one changes RLS, grants or roles, the PR becomes critical") the PR waits for the owner's "merge N". `db/tests/test_orders.py`'s privilege test is updated on purpose (the readers are now named per table) and a new test proves `api_app` sees only the session account's rows.
+- **Who reads:** `account_viewer` (a viewer or the account owner, viewer context), the existing account RBAC. The account comes from the session; any other id is 404.
+- **Paging:** keyset, newest first (`created_at`, `id` for orders; `filled_at`, `id` for fills), `limit` 1 to 100 (default 50), an opaque `cursor` (invalid: 422 `invalid_cursor`).
+- **Source label:** the table only accepts the `binance-spot-testnet` venue (A46), so items are `testnet`; any other value is `unavailable`, never `live`. No dry-run (simulated) orders are recorded in these tables yet.
+- **Never served (decided):** `client_order_id` (it carries the namespace), `source_id`, `exchange_order_id` and a fill's `trade_id` (exchange identifiers; not needed by the screen), transitions. The queries do not read them.
+- **Database unavailable:** 503 `unavailable`.
 
 ## Owner approvals
 Before starting: Claude Web marks the Part READY in a batch. Before merging: the owner's "merge N" (non-critical unless a migration changes RLS, grants or roles).

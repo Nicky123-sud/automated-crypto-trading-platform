@@ -21,6 +21,14 @@ previous key must differ from the current one and meet the same length rule, or 
 not start. The timestamp window, replay handling and ``request_id_reuse`` apply to both keys
 alike: :func:`authenticate` only chooses which key's signature matched. The procedure is in
 ``docs/security/SECRETS_MANAGEMENT.md`` section 6 and ``docs/operations/RUNBOOK.md``.
+
+**Answers (S4-09 F1, contract v1, additive).** Every answer of ``/v1/approvals`` and
+``/v1/halt-check`` (refusals and errors included) carries ``X-Risk-Response-Signature``: lower-case
+hex ``HMAC-SHA-256(RISK_SERVICE_KEY, "RESPONSE\\n" PATH "\\n" REQUEST_SIGNATURE "\\n" + body)``,
+always with the **current** key. ``REQUEST_SIGNATURE`` is the request's own ``X-Risk-Signature``
+as received (empty when absent), so an answer is bound to the one request it answers: a caller
+refuses an answer that is unsigned, signed with another key, changed, or taken from another
+request. The ``RESPONSE`` prefix keeps an answer's signature from ever being a request's.
 """
 
 from __future__ import annotations
@@ -37,6 +45,7 @@ __all__ = [
     "MAX_SKEW_SECONDS",
     "MIN_KEY_LENGTH",
     "PREVIOUS_KEY_ENV",
+    "RESPONSE_SIGNATURE_HEADER",
     "SIGNATURE_HEADER",
     "TIMESTAMP_HEADER",
     "AuthFailure",
@@ -45,6 +54,7 @@ __all__ = [
     "authenticate",
     "key_from_env",
     "previous_key_from_env",
+    "response_signature",
     "sign",
     "signed_headers",
     "unix_seconds",
@@ -57,6 +67,7 @@ MIN_KEY_LENGTH: Final = 32
 MAX_SKEW_SECONDS: Final = 30
 TIMESTAMP_HEADER: Final = "x-risk-timestamp"
 SIGNATURE_HEADER: Final = "x-risk-signature"
+RESPONSE_SIGNATURE_HEADER: Final = "x-risk-response-signature"
 _SIGNATURE_LENGTH: Final = 64  # hex of SHA-256
 _MAX_TIMESTAMP_DIGITS: Final = 12
 
@@ -114,6 +125,17 @@ def signed_headers(
         TIMESTAMP_HEADER: str(timestamp),
         SIGNATURE_HEADER: sign(key, method, path, timestamp, body),
     }
+
+
+def response_signature(key: bytes, path: str, request_signature: str, body: bytes) -> str:
+    """The ``X-Risk-Response-Signature`` of one answer (S4-09 F1).
+
+    ``request_signature`` is the header as received; Starlette decodes headers as Latin-1, so
+    encoding it back as Latin-1 signs the exact bytes the caller sent."""
+    message = b"\n".join(
+        (b"RESPONSE", path.encode("latin-1"), request_signature.encode("latin-1"), body)
+    )
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)
