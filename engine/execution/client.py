@@ -56,6 +56,7 @@ __all__ = [
     "KeyRefusedError",
     "OrderRequest",
     "OutcomeUnknownError",
+    "ProtectiveStopError",
     "Response",
     "TestnetClient",
     "TransportError",
@@ -68,6 +69,12 @@ SECRET_VAR: Final = "BINANCE_TESTNET_API_SECRET"  # noqa: S105 - the name of a v
 ORDER_DOES_NOT_EXIST: Final = -2013
 UNKNOWN_ORDER_ON_CANCEL: Final = -2011
 DUPLICATE_ORDER_MESSAGE: Final = "Duplicate order sent."
+# A0 (#219, A60): cancel is for entry orders. A protective stop (or any order in an order list,
+# whose legs Binance cancels together) is never cancelled here; nor is a type this client does
+# not know (fail closed).
+PROTECTIVE_STOP_TYPES: Final = frozenset({"STOP_LOSS", "STOP_LOSS_LIMIT"})
+CANCELLABLE_TYPES: Final = frozenset({"LIMIT", "LIMIT_MAKER", "MARKET"})
+NOT_IN_A_LIST: Final = -1
 TIMEOUT_SECONDS: Final = 10
 RECV_WINDOW_MS: Final = 5000
 
@@ -118,6 +125,11 @@ class OutcomeUnknownError(RuntimeError):
     """Every attempt ended without a definitive answer; reconcile by client order id later."""
 
 
+class ProtectiveStopError(PermissionError):
+    """A cancel refused before any DELETE: the order is a protective stop, part of an order list,
+    or of a type this client does not know (A0, #219)."""
+
+
 class KeyRefusedError(PermissionError):
     """The testnet key is missing, unreadable, or has a permission it must not have."""
 
@@ -163,6 +175,8 @@ class ExchangeOrder:
     quantity: Decimal
     filled: Decimal
     price: Decimal | None
+    order_type: str = ""  # the exchange's own type text; "" when the answer had none
+    order_list_id: int | None = None  # -1 when not in an order list; None when not given
 
 
 @dataclass(frozen=True)
@@ -197,6 +211,7 @@ def _pair_of(symbol: str) -> str:
 
 def _order(body: Mapping[str, Any]) -> ExchangeOrder:
     price = _decimal(body.get("price", "0"), "price")
+    list_id = body.get("orderListId")
     return ExchangeOrder(
         client_order_id=str(body["clientOrderId"]),
         exchange_order_id=str(body["orderId"]),
@@ -206,7 +221,21 @@ def _order(body: Mapping[str, Any]) -> ExchangeOrder:
         quantity=_decimal(body["origQty"], "origQty"),
         filled=_decimal(body["executedQty"], "executedQty"),
         price=price if price > 0 else None,
+        order_type=str(body.get("type", "")),
+        order_list_id=list_id
+        if isinstance(list_id, int) and not isinstance(list_id, bool)
+        else None,
     )
+
+
+def require_cancellable(order: ExchangeOrder) -> None:
+    """Refuse to cancel anything but a plain entry order (A0): checked on a fresh lookup."""
+    if order.order_type in PROTECTIVE_STOP_TYPES:
+        raise ProtectiveStopError("a protective stop is never cancelled here")
+    if order.order_list_id != NOT_IN_A_LIST:
+        raise ProtectiveStopError("an order in an order list (or of unknown list) is not cancelled")
+    if order.order_type not in CANCELLABLE_TYPES:
+        raise ProtectiveStopError("an order of unknown type is not cancelled (fail closed)")
 
 
 def _json(response: Response) -> Any:
@@ -425,7 +454,17 @@ class TestnetClient:
         raise OutcomeUnknownError("no definitive answer after every attempt; reconcile later")
 
     def cancel(self, pair: str, client_order_id: str) -> ExchangeOrder:
-        """Cancel by client id; the order's state afterwards (it may have filled first)."""
+        """Cancel an entry order by client id; the order's state afterwards (it may have filled).
+
+        A0 (#219): the order is looked up first, and nothing is deleted unless that lookup
+        answers and shows a plain entry order (:func:`require_cancellable`). A protective stop,
+        an order in an order list, an unknown type, an absent order or an unanswered lookup is
+        refused with no DELETE sent.
+        """
+        found = self.lookup(pair, client_order_id, bypass_breaker=True)
+        if found is None:
+            raise ExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
+        require_cancellable(found)
         for attempt in range(self.max_attempts):
             if attempt:
                 self._wait(attempt, None)

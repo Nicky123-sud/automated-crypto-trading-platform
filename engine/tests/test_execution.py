@@ -24,6 +24,7 @@ from engine.execution.client import (
     KeyRefusedError,
     OrderRequest,
     OutcomeUnknownError,
+    ProtectiveStopError,
     Response,
     TestnetClient,
     TransportError,
@@ -329,6 +330,8 @@ class FakeExchange:
                 "origQty": params["quantity"],
                 "executedQty": self.executed,
                 "status": self.fill_on_create,
+                "type": params["type"],
+                "orderListId": -1,
             }
             return Response(200, {"X-MBX-USED-WEIGHT-1M": "10"}, self._order_json(self.orders[cid]))
         if path == "/api/v3/order" and method == "DELETE":
@@ -656,6 +659,8 @@ ORDER = json.dumps(
         "origQty": "0.001",
         "executedQty": "0",
         "status": "NEW",
+        "type": "LIMIT",
+        "orderListId": -1,
     }
 ).encode()
 
@@ -684,9 +689,15 @@ def test_a_lookup_that_never_answers_raises_outcome_unknown() -> None:
 
 def test_cancel_retries_unanswered_calls_and_raises_other_refusals() -> None:
     cancelled = ORDER.replace(b'"NEW"', b'"CANCELED"')
-    assert scripted("timeout", (200, cancelled)).cancel("BTC/USDT", CID).state == State.CANCELLED
+    # A0: every cancel starts with the lookup (200, ORDER), then the DELETE.
+    assert (
+        scripted((200, ORDER), "timeout", (200, cancelled)).cancel("BTC/USDT", CID).state
+        == State.CANCELLED
+    )
     with pytest.raises(ExchangeError) as refused:
-        scripted((400, b'{"code":-1100,"msg":"Illegal characters"}')).cancel("BTC/USDT", CID)
+        scripted((200, ORDER), (400, b'{"code":-1100,"msg":"Illegal characters"}')).cancel(
+            "BTC/USDT", CID
+        )
     assert refused.value.code == -1100
 
 
@@ -840,3 +851,78 @@ def test_r4_a_cancel_goes_through_while_the_breaker_cools_down() -> None:
     client(exchange).place(LIMIT)
     c = client(exchange, breaker=_open_breaker())
     assert c.cancel("BTC/USDT", CID).state == State.CANCELLED
+
+
+# A0 (#219, A60): cancel never deletes a protective stop ------------------------------------------
+
+
+def _resting(exchange: FakeExchange, **fields: Any) -> None:
+    exchange.orders[CID] = {
+        "symbol": "BTCUSDT",
+        "orderId": 77,
+        "clientOrderId": CID,
+        "price": "1.00",
+        "origQty": "0.001",
+        "executedQty": "0",
+        "status": "NEW",
+        "type": "LIMIT",
+        "orderListId": -1,
+        **fields,
+    }
+
+
+def _deletes(exchange: FakeExchange) -> int:
+    return sum(1 for method, _ in exchange.requests if method == "DELETE")
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"type": "STOP_LOSS", "stopPrice": "0.90"},
+        {"type": "STOP_LOSS_LIMIT", "stopPrice": "0.90"},
+        {"type": "LIMIT_MAKER", "orderListId": 5},  # an OCO leg: Binance cancels every leg
+        {"type": "STOP_LOSS_LIMIT", "orderListId": 5},
+        {"type": "TAKE_PROFIT_LIMIT"},  # a type this client does not cancel
+        {"type": "SOMETHING_NEW"},  # unknown: fail closed
+        {"type": None},  # no type in the answer
+        {"orderListId": None},  # no list id in the answer
+    ],
+)
+def test_a0_cancel_refuses_a_protective_stop_found_by_lookup_and_never_deletes(
+    fields: dict[str, Any],
+) -> None:
+    exchange = FakeExchange()
+    _resting(exchange, **fields)
+    for name in [k for k, v in exchange.orders[CID].items() if v is None]:
+        del exchange.orders[CID][name]  # the field is absent from the answer
+    with pytest.raises(ProtectiveStopError):
+        client(exchange).cancel("BTC/USDT", CID)
+    assert exchange.requests == [("GET", "/api/v3/order")]  # the lookup, and nothing else
+    assert _deletes(exchange) == 0
+    assert exchange.orders[CID]["status"] == "NEW"  # still resting
+
+
+def test_a0_a_plain_entry_order_is_looked_up_then_cancelled() -> None:
+    exchange = FakeExchange()
+    _resting(exchange)
+    assert client(exchange).cancel("BTC/USDT", CID).state == State.CANCELLED
+    assert exchange.requests == [("GET", "/api/v3/order"), ("DELETE", "/api/v3/order")]
+
+
+def test_a0_an_unanswered_lookup_or_an_absent_order_sends_no_delete() -> None:
+    exchange = FakeExchange(script=["timeout"] * 4)
+    _resting(exchange, type="STOP_LOSS_LIMIT")
+    with pytest.raises(OutcomeUnknownError):
+        client(exchange).cancel("BTC/USDT", CID)
+    assert _deletes(exchange) == 0
+    absent = FakeExchange()
+    with pytest.raises(ExchangeError):
+        client(absent).cancel("BTC/USDT", CID)
+    assert _deletes(absent) == 0
+
+
+def test_a0_the_exchange_order_carries_its_type_and_list_id() -> None:
+    exchange = FakeExchange()
+    c = client(exchange)
+    placed = c.place(LIMIT)
+    assert (placed.order_type, placed.order_list_id) == ("LIMIT", -1)
