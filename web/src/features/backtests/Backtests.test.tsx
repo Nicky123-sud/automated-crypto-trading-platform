@@ -196,7 +196,7 @@ describe("C2: a provisional G1 verdict (#223) says so", () => {
     const detail = text(renderToStaticMarkup(<BacktestDetail view={detailView({ ok: true, data: provisional })} />));
     expect(detail).toContain("G1 verdict: fail (provisional) SIMULATED");
     // The apostrophe is HTML-escaped in static markup.
-    expect(detail).toContain(`Provisional: ${REASON.replace("'", "&#x27;")}`);
+    expect(detail).toContain(`Provisional: ${REASON.replaceAll("'", "&#x27;")}`);
   });
 
   it("an approved rule shows the plain verdict and no reason", () => {
