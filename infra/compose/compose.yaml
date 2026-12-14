@@ -44,6 +44,13 @@ services:
       # S3-01: strategies import engine.strategy (the base) and tradecore (Decimal sizing).
       PYTHONPATH: /opt:/opt/tradecore
       TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
+      # S4-09 (dry-run only): the risk client. The key is the risk service's own TD-17 key; only
+      # the risk service and this bot receive it (a CI stack step checks that). Any value missing
+      # or empty means every entry is refused (RefuseAllRiskClient), never an unchecked entry.
+      RISK_SERVICE_KEY: ${RISK_SERVICE_KEY:-}
+      TRADEPLAT_RISK_URL: http://risk:8100
+      TRADEPLAT_ACCOUNT_ID: ${TRADEPLAT_ACCOUNT_ID:-}
+      TRADEPLAT_CONFIG_VERSION: ${TRADEPLAT_CONFIG_VERSION:-}
     volumes:
       - ../../engine/config:/freqtrade/config:ro
       - ../../engine/guard:/guard:ro
@@ -126,7 +133,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://risk_login:${RISK_DB_PASSWORD:?set RISK_DB_PASSWORD in infra/compose/.env}@db:5432/trading
       # TD-17: callers sign every approval request with this key; the service will not start
-      # without it. The engine's risk client (S4-09) gets the same variable.
+      # without it. The engine's risk client (S4-09) gets the same variable, in the freqtrade
+      # service only (never api, web, marketfeed or a recorder). TD-33 (#261) replaces this shared
+      # key with per-account keys before a second account trades or any deployment.
       RISK_SERVICE_KEY: ${RISK_SERVICE_KEY:?set RISK_SERVICE_KEY in infra/compose/.env}
       # TD-20: only during a rotation, the old key for a bounded overlap; empty otherwise.
       RISK_SERVICE_KEY_PREVIOUS: ${RISK_SERVICE_KEY_PREVIOUS:-}

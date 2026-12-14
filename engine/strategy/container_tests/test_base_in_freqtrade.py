@@ -212,7 +212,7 @@ class ContractTests(unittest.TestCase):
     def test_the_forbidden_names_exist_on_the_base(self) -> None:
         # A typo in the guard's list would silently protect nothing.
         for name in FORBIDDEN_OVERRIDES:
-            if name in ("_selected_client", "_approved_stops"):
+            if name in ("_selected_client", "_approved_stops", "_approval_ids"):
                 continue  # instance state, created on first use
             with self.subTest(name=name):
                 self.assertTrue(hasattr(TradeSignalStrategy, name), name)

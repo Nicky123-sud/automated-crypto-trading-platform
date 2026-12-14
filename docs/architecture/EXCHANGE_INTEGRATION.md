@@ -61,6 +61,8 @@ Entry orders are created only in `FreqtradeBot.execute_entry`. Of its four calle
 
 Freqtrade **fails open** when the callback raises, so our callback catches every exception (S4-09). The CI `stack` job re-runs the trace on every PR.
 
+**Entry path with the risk service (S4-09).** Signal, then `custom_stake_amount` (a signed approval; the stake comes only from its quantity), then `confirm_trade_entry` (the approval used once, within its TTL, then the halt re-check) and only then Freqtrade's own order call. Freqtrade stays the only order placer (ADR-014); the engine never sends an entry itself. Exits never wait on the risk service.
+
 ## 6. Precision and fees
 - Tick size, step size and minimum notional come from `exchangeInfo` and are applied by `tradecore.money` (quantities round down).
 - Backtest fills (S3-02) use the same `SymbolRules`: quantities down to the step; buy prices up and sell prices down to the tick (against the trader); intents below the minimum quantity or notional are rejected and reported.

@@ -16,6 +16,7 @@ The strategy base accepts a decision only if it is exactly a :class:`RiskDecisio
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Final, Protocol
@@ -61,6 +62,7 @@ class EntryRequest:
     quantity: Decimal
     fee_rate: Decimal
     equity: Decimal
+    signal_ts: datetime | None = None  # the signal's time (S4-09 sends it; backtests ignore it)
 
     def __post_init__(self) -> None:
         if self.pair not in APPROVED_PAIRS:
@@ -87,6 +89,8 @@ class RiskDecision:
     approved: bool
     quantity: Decimal
     reason: str
+    approval_id: str | None = None  # S4-09: set by the risk service's approval (NFR-06)
+    client_order_id: str | None = None
 
 
 def refusal(reason: str) -> RiskDecision:

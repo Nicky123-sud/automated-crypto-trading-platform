@@ -26,5 +26,15 @@ An approval followed by an account halt sends nothing. The same holds after a pl
 ## Acceptance criteria
 Part of S4-09's acceptance: no entry order is sent while halted, even with a valid approval.
 
+## Evidence (S4-09 branch `feat/67-freqtrade-risk-client`, batch 11e)
+
+| Requirement | Evidence |
+|---|---|
+| 1. Re-read the account and platform halt immediately before sending an entry; do not send if set or unreadable; reason `halted_before_send` or `halt_unknown` | `HttpRiskClient.approve` calls `POST /v1/halt-check` as its last step; `engine/tests/test_risk_http.py::test_an_approval_then_a_halt_or_an_unreadable_halt_sends_no_entry` (11 cases); in the image `test_risk_service_in_freqtrade.py::test_td21_an_approval_then_a_halt_sends_no_entry` |
+| 2. Exits and stops never blocked | `test_risk_service_in_freqtrade.py::test_exits_never_call_the_service_even_while_halted` |
+| 3. Unreadable halt is a halt | `risk/tests/test_halt_check.py::test_an_unreadable_halt_is_503_halt_unknown`, `test_halt_check_db.py::test_an_unreadable_halt_is_halt_unknown` |
+| 4. As late as possible, not cached | the call happens inside `confirm_trade_entry`, after the approval checks (`test_risk_http.py::test_an_approval_gives_its_quantity_and_ids_then_the_halt_is_checked_last`) |
+| 5. Testnet integration (owner-run) | **Not run** (no testnet order run is authorised); stays listed |
+
 ## Rollback
 Revert with S4-09.
