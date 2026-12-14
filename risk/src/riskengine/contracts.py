@@ -18,22 +18,45 @@ approval. Every other answer is a refusal: a 200 with ``refuse``, any other stat
 body that does not parse. The service itself answers 200 with ``refuse`` for every invalid
 request and every pipeline error, and 503 with a ``refuse`` body when it cannot record the
 decision (database unavailable): an unrecorded decision is never an approval.
+
+**Accepted notations (TD-30).** Only the documented forms are accepted; anything else is refused
+as ``invalid_request`` before any check runs, so a value the caller and the service could read
+differently never reaches a decision:
+
+- money (``entry_price``, ``stop_price``): plain ASCII decimal, ``0`` or a non-zero digit first,
+  at most 20 integer and 18 fractional digits, greater than zero. No sign, exponent, whitespace,
+  non-ASCII digit or superfluous leading zero (``0.5`` and ``3100.050`` are accepted);
+- ``signal_ts``: an ISO-8601 string ``YYYY-MM-DDTHH:MM:SS[.ffffff]`` with ``Z`` or ``+HH:MM`` /
+  ``-HH:MM``. A JSON number or a numeric string (a Unix time) is refused;
+- ``request_id``, ``account_id``: canonical lower-case hyphenated UUID strings, never the nil UUID.
 """
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+)
 
 __all__ = [
     "CONTRACT_VERSION",
     "PAIRS",
     "ApprovalRequest",
     "ApprovalResponse",
+    "CanonicalUUID",
     "DecimalString",
+    "IsoTimestamp",
+    "canonical_uuid",
 ]
 
 CONTRACT_VERSION: Final = "v1"
@@ -46,25 +69,58 @@ def _positive(value: str) -> str:
     return value
 
 
-# Plain decimal notation only: no exponent, no sign, no float. Pydantic does not turn a JSON
-# number into a str, so a float in the body fails validation.
+# TD-30: every pattern spells its digits as [0-9]. ``\d`` would also match non-ASCII digits.
+_UUID: Final = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_NIL_UUID: Final = "00000000-0000-0000-0000-000000000000"
+_TIMESTAMP: Final = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})"
+)
+
+
+def canonical_uuid(value: object) -> UUID | None:
+    """``value`` as a UUID if it is a canonical lower-case hyphenated string other than the nil
+    UUID; else None. The service records an invalid request's ids by the same rule."""
+    if not isinstance(value, str) or value == _NIL_UUID or _UUID.fullmatch(value) is None:
+        return None
+    return UUID(value)
+
+
+def _uuid_string(value: object) -> object:
+    if canonical_uuid(value) is None:
+        raise ValueError("must be a canonical lower-case hyphenated UUID string, not nil")
+    return value
+
+
+def _iso_string(value: object) -> object:
+    if not isinstance(value, str) or _TIMESTAMP.fullmatch(value) is None:
+        raise ValueError("must be an ISO-8601 string with an explicit offset")
+    return value
+
+
+CanonicalUUID = Annotated[UUID, BeforeValidator(_uuid_string)]
+IsoTimestamp = Annotated[AwareDatetime, BeforeValidator(_iso_string)]
+
+# Plain ASCII decimal notation only: no exponent, no sign, no float, no superfluous leading zero.
+# Pydantic does not turn a JSON number into a str, so a float in the body fails validation.
 DecimalString = Annotated[
-    str, StringConstraints(pattern=r"^\d{1,20}(\.\d{1,18})?$"), AfterValidator(_positive)
+    str,
+    StringConstraints(pattern=r"^(0|[1-9][0-9]{0,19})(\.[0-9]{1,18})?$"),
+    AfterValidator(_positive),
 ]
 
 
 class ApprovalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    request_id: UUID
-    account_id: UUID
+    request_id: CanonicalUUID
+    account_id: CanonicalUUID
     strategy: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
     config_version: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
     symbol: Literal["BTC/USDT", "ETH/USDT", "BNB/USDT"]
     side: Literal["buy"]  # long only (spot, no shorting); exits do not ask for an approval
     entry_price: DecimalString
     stop_price: DecimalString
-    signal_ts: AwareDatetime  # a time zone is required
+    signal_ts: IsoTimestamp  # a time zone is required
 
 
 class ApprovalResponse(BaseModel):
