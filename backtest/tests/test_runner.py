@@ -186,6 +186,8 @@ def test_every_run_records_its_g1_verdict_and_criterion_flags(files: dict[str, P
     assert set(flags) == {f"{run.G1_FLAG}{c}" for c in g1.CRITERIA}
     assert set(flags.values()) <= {"0", "1"}
     assert flags["g1_trade_count"] == "0" and flags["g1_data_coverage"] == "0"
+    # B1: the sideways rule is still a proposal (#223), so the verdict is recorded as provisional.
+    assert (row.metrics or {})[run.G1_RULE_MARKER] == g1.SIDEWAYS_RULE_STATUS == "proposed"
     reasons = report["g1"]["reasons"]
     assert reasons and all(isinstance(r, str) for r in reasons)
     values = {str(v) for level in report["costs"].values() for v in level["metrics"].values()}
@@ -497,3 +499,20 @@ def test_an_open_position_is_marked_at_each_close() -> None:
     assert acc.equity[5] == Decimal(1000)
     closes = data["BTC/USDT"]
     assert acc.equity[20] == Decimal(1000) + (closes[20].close - closes[10].open) * Decimal("0.01")
+
+
+@pytest.mark.parametrize("status", ["proposed", "approved"])
+def test_the_catalog_accepts_only_a_rule_status_besides_decimal_strings(status: str) -> None:
+    fields: dict[str, Any] = {
+        "strategy": "signal_with_stop",
+        "run_kind": "backtest",
+        "period_start": datetime(2026, 1, 1, tzinfo=UTC),
+        "period_end": datetime(2026, 2, 1, tzinfo=UTC),
+        "pairs": ["BTC/USDT"],
+        "config_hash": "a" * 64,
+        "inputs_hash": "b" * 64,
+    }
+    Run(**fields, metrics={"net_pnl": "1.5", "g1rule_sideways": status})
+    for bad in ({"g1rule_sideways": "maybe"}, {"g1rule_sideways": "1"}, {"net_pnl": "proposed"}):
+        with pytest.raises(ValueError, match="metric"):
+            Run(**fields, metrics=bad)

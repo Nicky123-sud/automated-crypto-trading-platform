@@ -2289,6 +2289,22 @@
             "title": "Label",
             "type": "string"
           },
+          "provisional": {
+            "default": false,
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "provisional_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisional Reason"
+          },
           "status": {
             "enum": [
               "pass",

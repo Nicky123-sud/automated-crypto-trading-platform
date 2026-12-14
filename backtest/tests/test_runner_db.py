@@ -105,6 +105,7 @@ def test_a_run_reads_candles_and_records_its_report(seeded: list[Candle], tmp_pa
     assert row[3] == "fail" and row[5] == "report" and row[6] == "e" * 40  # the G1 verdict
     assert {k for k in row[4] if k.startswith("g1_")} == {f"g1_{c}" for c in g1.CRITERIA}
     assert all(isinstance(v, str) for v in row[4].values())  # Decimal strings only
+    assert row[4]["g1rule_sideways"] == "proposed"  # B1: provisional until #223 is decided
 
 
 def test_a_gap_in_the_database_refuses(seeded: list[Candle], tmp_path: Path) -> None:

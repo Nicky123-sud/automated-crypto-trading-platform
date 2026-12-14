@@ -45,6 +45,7 @@ CRITERIA = (
     "full_metric_set",
 )
 LABELS = {"simulated", "unavailable"}
+PROVISIONAL = "The sideways-period rule awaits the owner's decision (#223)"
 
 
 def keys_of(value: Any) -> Iterator[str]:
@@ -179,6 +180,8 @@ def test_the_list_and_the_detail_serve_the_known_run(owner: KeyClient, services:
         "status": "pass",
         "label": "simulated",
         "criteria": dict.fromkeys(sorted(CRITERIA), True),
+        "provisional": True,  # B1: no rule marker on this run, so provisional
+        "provisional_reason": PROVISIONAL,
     }
     assert item["metrics"] == {name: {"value": v, **simulated} for name, v in METRICS.items()}
     assert item["report_body"]["value"] is None and item["report_body"]["label"] == "unavailable"
@@ -211,7 +214,13 @@ def test_a_run_recorded_before_g1_was_wired_is_not_evaluated(
     flags_without_verdict = insert_run(services, strategy, verdict=None, metrics=g1_flags())
     for row in (old_pass, old_empty, flags_without_verdict):
         verdict = owner.get(f"/backtests/{row['id']}").json()["verdict"]
-        assert verdict == {"status": "not_evaluated", "label": "unavailable", "criteria": None}
+        assert verdict == {
+            "status": "not_evaluated",
+            "label": "unavailable",
+            "criteria": None,
+            "provisional": False,
+            "provisional_reason": None,
+        }
 
 
 def test_a_missing_value_is_unavailable_never_invented(
@@ -356,3 +365,36 @@ def test_the_api_installs_no_backtest_package_and_no_boto3() -> None:
                 assert name.split(".")[0] not in {"backtest", "boto3", "botocore"}, path
     dockerfile = (REPO / "api" / "Dockerfile").read_text(encoding="utf-8")
     assert "--package tradeapi" in dockerfile and "boto3" not in dockerfile
+
+
+# B1: a G1 verdict is provisional while the sideways rule (#223) is a proposal ---------------------
+
+
+@pytest.mark.parametrize(
+    ("marker", "provisional"),
+    [({"g1rule_sideways": "proposed"}, True), ({}, True), ({"g1rule_sideways": "approved"}, False)],
+)
+def test_an_evaluated_verdict_says_whether_it_is_provisional(
+    owner: KeyClient, services: Services, marker: dict[str, str], provisional: bool
+) -> None:
+    row = insert_run(
+        services, strategy_name(), verdict="fail", metrics=METRICS | g1_flags() | marker
+    )
+    item = owner.get(f"/backtests/{row['id']}").json()
+    assert item["verdict"]["status"] == "fail"
+    assert item["verdict"]["provisional"] is provisional
+    assert item["verdict"]["provisional_reason"] == (PROVISIONAL if provisional else None)
+    assert "g1rule_sideways" not in item["metrics"]  # a rule status, never shown as a metric
+    assert item["metrics"] == {n: {"value": v, "label": "simulated"} for n, v in METRICS.items()}
+
+
+def test_a_not_evaluated_run_is_never_provisional(owner: KeyClient, services: Services) -> None:
+    row = insert_run(
+        services, strategy_name(), verdict="pass", metrics={"g1rule_sideways": "proposed"}
+    )
+    verdict = owner.get(f"/backtests/{row['id']}").json()["verdict"]
+    assert (verdict["status"], verdict["provisional"], verdict["provisional_reason"]) == (
+        "not_evaluated",
+        False,
+        None,
+    )

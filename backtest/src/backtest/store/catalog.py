@@ -39,6 +39,9 @@ PAIRS: Final = ("BTC/USDT", "ETH/USDT", "BNB/USDT")
 RunKind = Literal["backtest", "walk_forward", "monte_carlo", "calibration"]
 Verdict = Literal["pass", "fail", "inconclusive"]
 _DECIMAL: Final = re.compile(r"^-?\d+(\.\d+)?$")
+# S3-11 B1: the one kind of non-number a run may record: the status of a G1 rule (#223).
+_RULE_PREFIX: Final = "g1rule_"
+_RULE_STATUSES: Final = frozenset({"proposed", "approved"})
 
 
 class OrphanObjectError(StoreError):
@@ -67,6 +70,10 @@ class Run:
         if not set(self.pairs) <= set(PAIRS) or not self.pairs:
             raise ValueError(f"pairs must be a non-empty subset of {PAIRS}")
         for name, value in (self.metrics or {}).items():
+            if name.startswith(_RULE_PREFIX):
+                if value not in _RULE_STATUSES:
+                    raise ValueError(f"metric {name!r} must be 'proposed' or 'approved'")
+                continue
             if not isinstance(value, str) or not _DECIMAL.match(value):
                 raise ValueError(f"metric {name!r} must be a Decimal string, never a float")
             try:
