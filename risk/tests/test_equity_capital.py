@@ -315,7 +315,10 @@ def decide(capital_view: Capital | None, halt: Halt | None = NOT_HALTED) -> tupl
         (Capital(state(), None), ("daily_loss_limit",)),
         (Capital(state(), D("900")), ("capital_floor_breached",)),  # at the floor
         (Capital(state(), D("899.99")), ("capital_floor_breached",)),
-        (Capital(state(), D("900.01")), ("not_implemented",)),  # still refuses until S4-04
+        (
+            Capital(state(), D("900.01")),
+            ("permission_gate_not_implemented",),
+        ),  # the gate refuses until S4-06 (S4-04 Part A)
     ],
 )
 def test_capital_refusals(view: Capital | None, reasons: tuple[str, ...]) -> None:
@@ -330,4 +333,4 @@ def test_the_halt_still_comes_first() -> None:
 def test_the_ratcheted_floor_is_the_one_checked() -> None:
     raised = state(ratchet_enabled=True, ratchet_fraction=D("0.10"), high_water_equity=D("2000"))
     assert decide(Capital(raised, D("1799.99"))) == ("capital_floor_breached",)
-    assert decide(Capital(raised, D("1800.01"))) == ("not_implemented",)
+    assert decide(Capital(raised, D("1800.01"))) == ("permission_gate_not_implemented",)

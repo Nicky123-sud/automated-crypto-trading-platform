@@ -94,12 +94,12 @@ def test_the_boundary(equity: D, paused: bool) -> None:
         assert decision.pause.loss == (D("10000") - equity) / D("10000")
         assert decision.pause.day == DAY
     else:
-        assert decision.reasons == ("not_implemented",) and decision.pause is None
+        assert decision.reasons == ("permission_gate_not_implemented",) and decision.pause is None
 
 
 def test_a_gain_is_not_a_loss() -> None:
     assert daily_loss.daily_loss(D("10000"), D("12000")) == D("-0.2")
-    assert decide(day(), D("12000")).reasons == ("not_implemented",)
+    assert decide(day(), D("12000")).reasons == ("permission_gate_not_implemented",)
 
 
 def test_the_loss_needs_a_positive_start() -> None:
@@ -185,7 +185,7 @@ def test_the_start_of_day_tolerance(taken: datetime, refused: bool) -> None:
             int((taken - midnight(DAY)).total_seconds())
         )
     else:
-        assert decision.reasons == ("not_implemented",)
+        assert decision.reasons == ("permission_gate_not_implemented",)
 
 
 def test_the_tolerance_is_five_minutes_at_most() -> None:
@@ -212,7 +212,7 @@ def test_the_next_days_valid_start_restores_entries() -> None:
     day1 = day(taken=datetime(2026, 12, 10, 0, 40, tzinfo=UTC))
     day2 = day(taken=datetime(2026, 12, 11, 0, 0, 20, tzinfo=UTC))
     assert decide(day1, D("10000")).reasons == ("start_of_day_unknown",)
-    assert decide(day2, D("10000")).reasons == ("not_implemented",)
+    assert decide(day2, D("10000")).reasons == ("permission_gate_not_implemented",)
 
 
 # The UTC day (A44) -------------------------------------------------------------------------------
@@ -242,4 +242,4 @@ def test_exits_never_ask_for_an_approval() -> None:
 def test_the_capital_check_alone_still_refuses_unknown_equity() -> None:
     """Defence in depth: S4-05 meets missing equity first; S4-03's own check still refuses it."""
     alone = pipeline._capital_check(capital(None))
-    assert alone is not None and alone.reasons == ("equity_unknown",)
+    assert isinstance(alone, pipeline.Decision) and alone.reasons == ("equity_unknown",)

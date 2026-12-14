@@ -1,6 +1,7 @@
 """Public Binance spot kline archives from data.binance.vision (S1-08). No API key.
 
-Monthly zip files are verified against their published SHA-256 checksum before parsing.
+Monthly zip files, and daily zip files for the days after the last complete month (TD-29, #233),
+are verified against their published SHA-256 checksum before parsing.
 Timestamps are milliseconds until 2024 and microseconds from 2025; both are handled.
 """
 
@@ -14,20 +15,23 @@ import urllib.error
 import urllib.request
 import zipfile
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 __all__ = [
     "BASE_URL",
+    "DAILY_BASE_URL",
     "Candle",
     "ChecksumError",
     "archive_url",
+    "daily_archive_url",
     "fetch",
     "parse_klines_zip",
     "verify_checksum",
 ]
 
 BASE_URL = "https://data.binance.vision/data/spot/monthly/klines"
+DAILY_BASE_URL = "https://data.binance.vision/data/spot/daily/klines"
 _MICROSECOND_THRESHOLD = 10**14  # ms timestamps are ~1.7e12, us timestamps ~1.7e15
 
 
@@ -52,6 +56,12 @@ def exchange_symbol(pair: str) -> str:
 def archive_url(pair: str, timeframe: str, year: int, month: int) -> str:
     symbol = exchange_symbol(pair)
     return f"{BASE_URL}/{symbol}/{timeframe}/{symbol}-{timeframe}-{year:04d}-{month:02d}.zip"
+
+
+def daily_archive_url(pair: str, timeframe: str, day: date) -> str:
+    """TD-29: one UTC day's archive, for the days after the last complete month."""
+    symbol = exchange_symbol(pair)
+    return f"{DAILY_BASE_URL}/{symbol}/{timeframe}/{symbol}-{timeframe}-{day.isoformat()}.zip"
 
 
 def fetch(url: str, *, attempts: int = 5, timeout: float = 60, backoff: float = 2) -> bytes | None:
