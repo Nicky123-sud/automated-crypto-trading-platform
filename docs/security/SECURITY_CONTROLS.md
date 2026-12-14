@@ -147,6 +147,12 @@ Limits: the viewer answer no longer discloses whether an email is registered. **
 
 Residual risks (accepted): (a) backups keep wrapped keys until they expire (NFR-07 plans 90 days; the period is to be confirmed after the O22 legal review); a restore must re-apply the ledger before the service starts; (b) PostgreSQL keeps old row versions until VACUUM reclaims them, and WAL archives keep them until they expire, so the wrapped key is gone for the database but may persist on disk for that time; (c) a later failed login that uses an erased person's email records its HMAC like any unknown email (new attempt data, needed for throttling); `login_attempts` retention is listed as pending legal review; (d) a lost `PII_KEK` makes all personal data unreadable (an offline backup is the owner's control); (e) the `PII_KEK` re-wrap command for rotation is documented but not built yet.
 
+### 5.6 Threat model and internal review of the API (S2-12 Part A)
+
+- STRIDE rows A-1 to A-30, one per threat to the merged API and tenant isolation, each with its control, test and residual risk: [THREAT_MODEL.md, section 5](THREAT_MODEL.md#5-api-and-tenant-isolation-s2-12-part-a-14-dec-2026).
+- OWASP ASVS L2 internal review (V2, V3, V4 with the multi-tenant items, V7), and the status of O7: [phase-02-review.md](../reports/SECURITY_REPORTS/phase-02-review.md).
+- Findings: #254 (ASVS V2 credential-lifecycle gaps), #255 (ASVS V3 session lifetime and session listing).
+
 ### Residual risks (accepted, with limiting controls)
 
 **R-1: a compromised API process can fetch the password hash for an email it already knows (TD-09, #142).** Migration 0004 grants `api_app` EXECUTE on `auth_user_by_email(text)`, which returns the user's Argon2id hash so that the API can verify a password at login; `api_app` also sets `app.user_id` itself. An attacker with full control of the API process can therefore call the function for any email they already know and take the hash offline.
