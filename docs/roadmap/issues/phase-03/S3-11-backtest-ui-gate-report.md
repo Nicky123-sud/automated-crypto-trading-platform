@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-11 |
 | Phase | 3: Trading research and backtesting |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | Part A **DONE** (PR #252, `2cacb50`); Part B **DONE** (PR #253, `07ad29a`) except its Playwright case (after #181); B1 **READY** (batch 11e); the Phase 3 gate report needs real G1/G2 runs. #57 stays open |
 | GitHub | #57 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend`, `area:backend` |
 | Depends on | S3-04, S3-05, S3-10; S2-11 (Playwright in CI); reuses S2-10's chart library |
@@ -31,6 +31,48 @@ As below; Playwright passes on a fixture report labelled as sample.
 
 ### Rollback
 Revert the PR.
+
+## Part A: report read API, PostgreSQL metadata only (DONE, PR #252, `2cacb50`)
+
+| Item | Value |
+|---|---|
+| Branch / PR | `feat/57-report-api-a`, PR #252 (merged 14 Dec 2026 on the owner's instruction, A59) |
+| Critical? | No: no migration, no grant, no new dependency |
+| Owner approvals | Scope approved 11 Dec 2026; merged on the owner's "merge the unmerged" (14 Dec 2026) |
+| Scope | `GET /api/v1/backtests` (paged: `limit` 1 to 100, default 20; `offset` 0 to 10,000; optional `strategy`) and `GET /api/v1/backtests/{run_id}`, reading `research_runs` joined to `research_artifacts` through `api_app` (SELECT since 0012). Served: run id, strategy, run kind, period, pairs, `config_hash`, `inputs_hash`, the artifact's SHA-256, kind and size, `code_commit`, created time, the verdict and the metrics JSONB as written; each value labelled `simulated` or `unavailable`, never `live`. Never served: `object_key`, `backend`, a bucket, host, path or parameter value. RBAC: `platform_admin` (platform admin and owner, admin context). The runner evaluates G1 on every new run (criteria unchanged): the row's verdict is G1's and its metrics carry one `g1_<criterion>` flag per criterion |
+| Acceptance (met) | Known answers for list and detail; empty result is an empty list; RBAC matrix (24 cases) and explicit owner, admin, trader, viewer, viewer-context owner and anonymous cases; a forbidden-field check on every response; labels; paging bounds; the runner records a G1 verdict; no `backtest` or `boto3` in the API's locked closure |
+| Evidence | `api/tests/backtests/test_backtests.py`, `api/tests/rbac/test_startup_check.py`, `backtest/tests/test_runner.py`, `backtest/tests/test_runner_db.py`; CI 11/11 on the merged head |
+| Rollback | Revert PR #252 |
+
+**Hard limits (also in the API docs and the PR):**
+
+1. **Report bodies** (full reports, trade lists, logs) are not served: `report_body` is always `unavailable` with its reason, never a fabricated value.
+2. **Charts** (equity curves, drawdown) are not available, for the same reason: `charts` is `unavailable`.
+3. **Historical G1 verdicts:** `research_runs` is append-only, so a run recorded before the runner evaluated G1 (no `g1_*` criterion flags in its metrics) is shown as `not_evaluated`, whatever its verdict column holds. Only a new run records a G1 verdict; nothing back-fills or rewrites old rows.
+4. **Metrics** are only those the runner wrote to the `metrics` JSONB.
+5. **Serving report bodies later** needs a separate read-only worker and the owner's approval of the S3 bucket's creation and spend (A42).
+
+## Part B: backtest pages (DONE, PR #253, `07ad29a`, except the Playwright case)
+
+| Item | Value |
+|---|---|
+| Branch / PR | `feat/57-backtest-pages`, PR #253 (stacked on #252; merged 14 Dec 2026) |
+| Critical? | No: UI only, no package, CSP unchanged |
+| Scope | `web/src/app/backtests/` (runs list, run detail) reading only Part A's endpoints; every value SIMULATED or UNAVAILABLE; report bodies and charts an explicit UNAVAILABLE state with the API's reason; verdict badge pass, fail, inconclusive or "not evaluated"; win rate never alone; admin context only (others get the forbidden state) |
+| Acceptance (met) | Vitest (18): no number on screen when the backend answers nothing; labels; the badge; role gating; win rate never alone. Screenshots at 390 px and 1440 px on the never-merged branch `screenshots/57-backtest-pages` |
+| Deferred | The Playwright end-to-end case waits for #181 (S2-11); not stubbed or faked |
+| Rollback | Revert PR #253 |
+
+## B1: G1 verdict marked provisional while #223 is open (READY, batch 11e)
+
+| Item | Value |
+|---|---|
+| Branch | `fix/57-g1-provisional`, from `main`. Non-critical. "Refs #57, #223" |
+| Finding | R1 from Claude Web's review of #252: `backtest/g1.py` said no real verdict is recorded before the owner decides the sideways rule, but the runner records a G1 verdict on every new run |
+| Scope | No criterion changes. `g1.py` gains `SIDEWAYS_RULE_STATUS = "proposed"` (the owner's decision sets `"approved"`); the runner writes `g1rule_sideways` with that value (the key never starts with `g1_`, so it is never read as a criterion); the API's `VerdictOut` gains `provisional: bool` (true when the marker is `"proposed"` or absent on an evaluated run) and the fixed `provisional_reason` "The sideways-period rule awaits the owner's decision (#223)"; `api/openapi.json` and `web/src/api/schema.ts` regenerated; `g1.py`'s docstring corrected |
+| Tests | The runner records the marker; the API shows `provisional: true` for an evaluated run with the marker and for one without it, `false` for `"approved"`; `not_evaluated` runs unchanged; the forbidden-field check still passes |
+| Follow-up | C2 (stacked on B1): the pages show "fail (provisional)" and the reason |
+| Rollback | Revert |
 
 ## Objective
 Show backtest and walk-forward reports in the dashboard (equity curve, drawdown, full metrics, cost levels, baselines, G1/G2 verdict), and produce the Phase 3 gate report.

@@ -283,3 +283,90 @@ button {
     height: 420px;
   }
 }
+
+/* S3-11 Part B: backtest pages (research results, simulated). */
+.page {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.crumbs {
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.panel h2,
+.panel h3 {
+  margin: 0 0 0.5rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table.runs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+table.runs th,
+table.runs td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.facts dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.verdict {
+  font-weight: 700;
+}
+
+.verdict-pass {
+  color: #2e7d32;
+}
+
+.verdict-fail {
+  color: #c62828;
+}
+
+.verdict-inconclusive,
+.verdict-not-evaluated {
+  color: var(--muted);
+}
+
+.criteria {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+@media (min-width: 900px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

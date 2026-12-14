@@ -4,11 +4,35 @@
 |---|---|
 | ID | S2-12 |
 | Phase | 2: Backend and owner dashboard |
-| State | SPEC: Phase 2 is approved (A26). Claude Web refines this ticket to the full standard (docs/EXECUTION_PROTOCOL.md, section 6) before it can be READY |
+| State | Part A **DONE** (PR #256, `9f4c60e`); Part B after #181. #46 stays open |
 | GitHub | #46 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:security`, `type:documentation` |
 | Depends on | S2-01..S2-11 |
 | Requirements | NEW-5, A18 (preparation), NEW-8 |
+
+## Ticket control (full standard, EXECUTION_PROTOCOL.md section 6)
+
+### Part A: API and tenant-isolation threat model and internal review (DONE, PR #256, `9f4c60e`)
+
+| Item | Value |
+|---|---|
+| Branch / PR | `docs/46-threat-model-api`, PR #256 (merged 14 Dec 2026 on the owner's instruction) |
+| Critical? | No: documentation, not a governance document |
+| Scope | The backend surface merged on `main` at `1eddd46`: login, TOTP, the WebAuthn step-up, sessions, invitations, exchange keys, the audit chain, crypto-shredding, RLS, RBAC, the throttle and no-lockout rule, the price endpoints and WebSocket relay, the risk service's caller authentication and approval contract |
+| Deliverables | `docs/security/THREAT_MODEL.md` section 5 (STRIDE rows A-1 to A-30, each with control, test and residual risk); `docs/reports/SECURITY_REPORTS/phase-02-review.md` (OWASP ASVS 4.0.3 L2 V2, V3, V4 with the multi-tenant items, V7; pass, fail or N/A with evidence; O7's status: not named); `docs/security/SECURITY_CONTROLS.md` 5.6 (links) |
+| Findings | #254 (ASVS V2 credential lifecycle, TD-31) and #255 (ASVS V3 session lifetime and listing, TD-32), by class only; nothing fixed in Part A |
+| Evidence | 188 `file::test` citations checked against `main`, 0 missing; CI 11/11 |
+| Rollback | Revert PR #256 |
+
+### Part B: the screens, headers and CSP, and the package for O7 (after #181)
+
+| Item | Value |
+|---|---|
+| Start when | #181 (S2-11) merged and the screens S2-05b, S2-13b and S2-14b exist; not in batch 11e |
+| Scope | STRIDE rows and ASVS items for the dashboard screens; a review of the response headers and the CSP as deployed by the web server; the package handed to the external reviewer (O7): scope, threat model, review, open findings, how to run the tests |
+| Owner approvals | Naming O7 (the external reviewer) before the package is sent |
+| Acceptance | Every Phase 2 screen in the threat model; headers and CSP checked against the ASVS V14 items that apply; the package complete; O7's status stated |
+| Rollback | Revert |
 
 ## Objective
 Update the threat model for the new API and dashboard surface, run an internal review against it, and prepare the package for the external reviewer (O7).

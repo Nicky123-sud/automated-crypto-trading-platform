@@ -435,8 +435,11 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f" {report['start_balance']['label']}",
         f"- Inputs hash: `{report['inputs_hash']}`",
         f"- Verdict: **{report['verdict']}** ({report['verdict_basis']})",
-        "",
     ]
+    if "g1" in report:  # S3-11 Part A: the runner adds the G1 verdict and its reasons
+        lines.append(f"- G1 verdict: **{report['g1']['verdict']}**")
+        lines += [f"  - {reason}" for reason in report["g1"]["reasons"]]
+    lines.append("")
     names = list(report["costs"]["x1"]["metrics"])
     for level, data in report["costs"].items():
         lines += [f"## Costs {level}: {data['cost_model']}", ""]

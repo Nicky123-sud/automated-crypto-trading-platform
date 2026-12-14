@@ -200,6 +200,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backtests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Backtests */
+        get: operations["list_backtests_api_v1_backtests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backtests/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Backtest */
+        get: operations["get_backtest_api_v1_backtests__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/candles": {
         parameters: {
             query?: never;
@@ -718,6 +752,12 @@ export interface components {
             /** Risk Increasing */
             risk_increasing: boolean;
         };
+        /** ArtifactOut */
+        ArtifactOut: {
+            kind: components["schemas"]["LabelledText"];
+            sha256: components["schemas"]["LabelledText"];
+            size_bytes: components["schemas"]["LabelledInt"];
+        };
         /** Balance */
         Balance: {
             /** Asset */
@@ -1071,6 +1111,46 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** LabelledInt */
+        LabelledInt: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: number | null;
+        };
+        /** LabelledList */
+        LabelledList: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: string[] | null;
+        };
+        /** LabelledText */
+        LabelledText: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: string | null;
+        };
+        /** LabelledTime */
+        LabelledTime: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: string | null;
+        };
         /** ListOut */
         ListOut: {
             /** Configs */
@@ -1135,6 +1215,19 @@ export interface components {
              * @constant
              */
             next: "totp";
+        };
+        /** NotServed */
+        NotServed: {
+            /**
+             * Label
+             * @default unavailable
+             * @constant
+             */
+            label: "unavailable";
+            /** Reason */
+            reason: string;
+            /** Value */
+            value?: null;
         };
         /** PortfolioOut */
         PortfolioOut: {
@@ -1265,6 +1358,42 @@ export interface components {
             /** Backup Registered */
             backup_registered: boolean;
             key: components["schemas"]["KeyOut"];
+        };
+        /** RunOut */
+        RunOut: {
+            artifact: components["schemas"]["ArtifactOut"];
+            charts: components["schemas"]["NotServed"];
+            code_commit: components["schemas"]["LabelledText"];
+            config_hash: components["schemas"]["LabelledText"];
+            created_at: components["schemas"]["LabelledTime"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            inputs_hash: components["schemas"]["LabelledText"];
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["LabelledText"];
+            };
+            pairs: components["schemas"]["LabelledList"];
+            period_end: components["schemas"]["LabelledTime"];
+            period_start: components["schemas"]["LabelledTime"];
+            report_body: components["schemas"]["NotServed"];
+            run_kind: components["schemas"]["LabelledText"];
+            strategy: components["schemas"]["LabelledText"];
+            verdict: components["schemas"]["VerdictOut"];
+        };
+        /** RunPage */
+        RunPage: {
+            /** Items */
+            items: components["schemas"]["RunOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
         };
         /** SessionOut */
         SessionOut: {
@@ -1401,6 +1530,33 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VerdictOut
+         * @description The G1 verdict: ``not_evaluated`` for a run recorded before the runner evaluated G1.
+         */
+        VerdictOut: {
+            /** Criteria */
+            criteria: {
+                [key: string]: boolean;
+            } | null;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /**
+             * Provisional
+             * @default false
+             */
+            provisional: boolean;
+            /** Provisional Reason */
+            provisional_reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "inconclusive" | "not_evaluated";
         };
         /**
          * ViewerOut
@@ -1818,6 +1974,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_backtests_api_v1_backtests_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                strategy?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_backtest_api_v1_backtests__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
                 };
             };
             /** @description Validation Error */

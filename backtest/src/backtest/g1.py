@@ -20,8 +20,10 @@ criteria and counts only, never a parameter, a balance or a metric value (A32), 
 
 **The sideways-period rule is a proposal (OWNER DECISION REQUIRED):** a run of at least
 :data:`SIDEWAYS_DAYS` consecutive days in which the reference pair's daily closes stay within a
-band of :data:`SIDEWAYS_BAND` (max over min, minus one). No real verdict is recorded before the
-owner decides it.
+band of :data:`SIDEWAYS_BAND` (max over min, minus one). Until the owner decides it (#223),
+every verdict is still recorded, but marked **provisional**: :data:`SIDEWAYS_RULE_STATUS` is
+``"proposed"``, the runner writes it to the run's metrics as ``g1rule_sideways``, and the read API
+shows the verdict as provisional with the reason. The owner's decision sets it to ``"approved"``.
 
 A verdict is the developer's recorded assessment. It is never a gate pass by itself, and never
 permission to trade. Decimal only (NEW-6).
@@ -47,6 +49,7 @@ __all__ = [
     "MIN_YEARS",
     "SIDEWAYS_BAND",
     "SIDEWAYS_DAYS",
+    "SIDEWAYS_RULE_STATUS",
     "daily_closes",
     "g1",
     "sideways_runs",
@@ -60,6 +63,8 @@ MIN_PROFIT_FACTOR: Final = Decimal("1.2")
 MAX_DRAWDOWN: Final = Decimal("0.10")  # the approved maximum drawdown (A4); never looser
 MIN_TRADES: Final = 100
 SIDEWAYS_DAYS: Final = 60  # Provisional: OWNER DECISION REQUIRED
+# "proposed" until the owner decides the sideways rule (#223); then "approved" (S3-11 B1).
+SIDEWAYS_RULE_STATUS: Final = "proposed"
 SIDEWAYS_BAND: Final = Decimal("0.20")  # Provisional: OWNER DECISION REQUIRED
 METRICS: Final = tuple(f.name for f in fields(Metrics))
 CRITERIA: Final = (

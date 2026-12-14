@@ -112,6 +112,12 @@ Production builds `PreTrade()` with no inputs, so the service refuses every entr
 - **`request_id`, `account_id`**: canonical lower-case hyphenated UUID strings, never the nil UUID. An id in another notation names no row, so such a refusal is not recorded.
 - **Duplicate keys**: a body with a repeated key at any depth is `malformed_body`.
 
+**Accepted notations (TD-30, #245).** The request is accepted only in its documented forms. Everything else is answered `invalid_request` with the field's `invalid:<name>` reason, before any check runs:
+- **Money** (`entry_price`, `stop_price`): a plain ASCII decimal (`0` or a non-zero digit first, at most 20 integer and 18 fractional digits) greater than zero, such as `0.5` or `3100.050`. No sign, exponent, whitespace, non-ASCII digit or superfluous leading zero.
+- **`signal_ts`**: an ISO-8601 string `YYYY-MM-DDTHH:MM:SS[.ffffff]` ending in `Z` or `±HH:MM`. A JSON number or a numeric string is refused.
+- **`request_id`, `account_id`**: canonical lower-case hyphenated UUID strings, never the nil UUID. An id in another notation names no row, so such a refusal is not recorded.
+- **Duplicate keys**: a body with a repeated key at any depth is `malformed_body`.
+
 ## 6. Independence
 - Separate process and database role (`risk_app`). It holds no trade key.
 - Strategies cannot override the callback (enforced at class creation) and cannot import network or exchange modules (test).

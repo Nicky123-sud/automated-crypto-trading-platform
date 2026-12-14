@@ -12,7 +12,13 @@ code commit. ``--export`` reuses a Freqtrade export instead of running Docker (r
 
 Output: the JSON and Markdown report go to the research store (``RESEARCH_STORE``) and the JSON
 gets a ``research_runs`` row. Standard output carries **only** a redacted summary (strategy,
-verdict, inputs hash, report address): no parameters, no balances, no metrics (A32).
+verdict, G1 verdict, inputs hash, report address): no parameters, no balances, no metrics (A32).
+
+G1 (S3-11 Part A): every run is evaluated by ``backtest.g1`` (criteria unchanged) over the
+reference pair's daily closes. The ``research_runs`` row records the **G1** verdict, and its
+metrics carry one flag per G1 criterion (``g1_<criterion>``: ``"1"`` met, ``"0"`` not met; no
+values). The report body keeps the runner's own 2x-cost verdict and adds the G1 verdict with its
+reasons (criteria and counts only, A32). A verdict is never a gate pass or permission to trade.
 
 Exit codes: 0 done; 2 refused (bad arguments, a gap, a missing cost model); 3 Freqtrade failed
 or timed out; 4 the store or the catalog failed (no ``research_runs`` row).
@@ -35,6 +41,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final, TextIO
 
+from backtest import g1 as gate
 from backtest import report as rpt
 from backtest.calibrate import load_calibration
 from backtest.candles import TIMEFRAMES, GapError, check_period
@@ -59,6 +66,9 @@ __all__ = ["DEFAULT_FEES", "Seams", "catalog_name", "main"]
 DEFAULT_FEES: Final = REPO_ROOT / "backtest" / "fees" / "binance_spot_v1.toml"
 REFUSED, FREQTRADE_FAILED, STORE_FAILED = 2, 3, 4
 RUN_METRICS: Final = ("net_pnl", "max_drawdown", "sharpe", "profit_factor", "trade_count")
+G1_FLAG: Final = "g1_"  # one metric per G1 criterion: "1" met, "0" not met (S3-11 Part A)
+# S3-11 B1: whether the G1 sideways rule was still a proposal (#223) when this run was evaluated.
+G1_RULE_MARKER: Final = "g1rule_sideways"
 
 CandleLoader = Callable[[Sequence[str], str, datetime, datetime], dict[str, list[Candle]]]
 Backtester = Callable[[Path, str, datetime, datetime], str]
@@ -210,9 +220,38 @@ def _cost_models(
     return rpt.PerPairCosts(models)
 
 
-def _run_metrics(report: Mapping[str, Any]) -> dict[str, str]:
+def _run_metrics(report: Mapping[str, Any], evaluated: Mapping[str, Any]) -> dict[str, str]:
     stressed = report["costs"]["x2"]["metrics"]
-    return {name: str(stressed[name]) for name in RUN_METRICS if stressed.get(name) is not None}
+    metrics = {name: str(stressed[name]) for name in RUN_METRICS if stressed.get(name) is not None}
+    for criterion, met in evaluated["criteria"].items():
+        metrics[f"{G1_FLAG}{criterion}"] = "1" if met else "0"
+    metrics[G1_RULE_MARKER] = gate.SIDEWAYS_RULE_STATUS
+    return metrics
+
+
+def _evaluated(
+    args: argparse.Namespace,
+    built: Mapping[str, Any],
+    loaded: Mapping[str, Sequence[Candle]],
+    ids: tuple[str, str, str],
+) -> tuple[dict[str, Any], Run]:
+    """G1 over the reference pair's daily closes; the report with it, and the ``research_runs``
+    row (the G1 verdict and the 2x-cost metrics with the G1 flags). ``ids``: the catalog name,
+    the configuration hash and the inputs hash."""
+    evaluated = gate.g1(built, gate.daily_closes(loaded[rpt.BASELINE_SYMBOL]))
+    name, config_hash, inputs_hash = ids
+    run = Run(
+        strategy=name,
+        run_kind="backtest",
+        period_start=args.start,
+        period_end=args.end,
+        pairs=args.pairs,
+        config_hash=config_hash,
+        inputs_hash=inputs_hash,
+        verdict=evaluated["verdict"],
+        metrics=_run_metrics(built, evaluated),
+    )
+    return {**built, "g1": gate.summary(evaluated)}, run
 
 
 def main(
@@ -321,16 +360,8 @@ def main(
         inputs=hashed,
         entry_index=ATR_PERIOD + 1,
     )
-    run = Run(
-        strategy=name,
-        run_kind="backtest",
-        period_start=args.start,
-        period_end=args.end,
-        pairs=args.pairs,
-        config_hash=hashlib.sha256(rpt.canonical(config)).hexdigest(),
-        inputs_hash=hashed,
-        verdict=built["verdict"],
-        metrics=_run_metrics(built),
+    built, run = _evaluated(
+        args, built, loaded, (name, hashlib.sha256(rpt.canonical(config)).hexdigest(), hashed)
     )
     try:
         report_sha, run_id = (seams.record or _record_in_database(env))(
@@ -340,7 +371,8 @@ def main(
         err.write(f"FAILED: the report was not recorded: {type(exc).__name__}: {exc}\n")
         return STORE_FAILED
     seams.out.write(
-        f"strategy={args.strategy} verdict={built['verdict']} inputs_hash={hashed}"
+        f"strategy={args.strategy} verdict={built['verdict']} g1={run.verdict}"
+        f" inputs_hash={hashed}"
         f" report={report_sha} run={run_id}\n"
     )
     return 0
