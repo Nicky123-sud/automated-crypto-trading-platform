@@ -33,6 +33,8 @@ function run(overrides: Partial<BacktestRun> = {}): BacktestRun {
       status: "fail",
       label: "simulated",
       criteria: { data_coverage: true, trade_count: false },
+      provisional: false,
+      provisional_reason: null,
     },
     metrics: { net_pnl: sim("-12.5"), trade_count: sim("142") },
     report_body: NOT_SERVED,
@@ -109,14 +111,20 @@ describe("the G1 verdict badge", () => {
   ] as const)("shows %s", (status, shownText) => {
     const shown = text(
       renderToStaticMarkup(
-        <BacktestList view={listView(page([run({ verdict: { status, label: "simulated", criteria: {} } })]))} />,
+        <BacktestList
+          view={listView(
+            page([run({ verdict: { status, label: "simulated", criteria: {}, provisional: false } })]),
+          )}
+        />,
       ),
     );
     expect(shown).toContain(`${shownText} SIMULATED`);
   });
 
   it("shows 'not evaluated' for a run recorded before G1 was wired, with no criteria", () => {
-    const old = run({ verdict: { status: "not_evaluated", label: "unavailable", criteria: null } });
+    const old = run({
+      verdict: { status: "not_evaluated", label: "unavailable", criteria: null, provisional: false },
+    });
     expect(text(renderToStaticMarkup(<BacktestList view={listView(page([old]))} />))).toContain(
       "not evaluated UNAVAILABLE",
     );
