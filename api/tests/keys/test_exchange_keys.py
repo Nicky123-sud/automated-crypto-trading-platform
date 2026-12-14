@@ -36,6 +36,7 @@ from tradeapi.keys.seal import ExchangeKey
 from ..auth.conftest import PII_KEK_BYTES, Services, owner_execute, owner_rows, require_services
 from ..conftest import LogCapture
 from ..owner.conftest import KeyClient
+from ..owner.soft_authenticator import b64url, other_key, unb64url
 
 require_services()
 
@@ -334,13 +335,38 @@ def test_submissions_are_limited_to_five_per_account_per_hour(
     assert (
         len(audit_rows(services, "account.exchange_key.limited", account)) == 1
     )  # once per window
-    # Attempts without a step-up count too: an hour later the window is open again.
+    # An hour later the window is open again.
     owner_execute(
         services,
         "UPDATE exchange_key_submissions SET at = at - interval '61 minutes' WHERE account_id = :a",
         a=account,
     )
     assert put_key(alice, account, fake_key()).status_code == 200
+
+
+def test_td15_attempts_that_fail_the_step_up_are_not_counted(
+    make_keys: Any, services: Services
+) -> None:
+    """TD-15 item 1: a session without the hardware key cannot use up the owner's submissions."""
+    alice = owner_with_key_client(make_keys)
+    account = alice.user.accounts[0]
+    refused = [put_key(alice, account, fake_key(), step_up=False).status_code for _ in range(7)]
+    assert refused == [403] * 7  # step-up required; none counted
+    assert audit_rows(services, "account.exchange_key.limited", account) == []
+    # The owner, with the key, still has all five submissions.
+    assert [put_key(alice, account, fake_key()).status_code for _ in range(6)] == [200] * 5 + [429]
+
+
+def test_td15_a_key_the_exchange_refuses_still_counts_after_the_step_up(
+    make_keys: Any, services: Services
+) -> None:
+    """Counted after the step-up and before the exchange call: refused keys use the limit too."""
+    alice = owner_with_key_client(make_keys, checker_for(spot_account(canWithdraw=True)))
+    account = alice.user.accounts[0]
+    codes = [put_key(alice, account, fake_key()).status_code for _ in range(6)]
+    assert codes[:5] == [codes[0]] * 5 and codes[0] != 200  # refused by the check, counted
+    assert codes[5] == 429
+    assert stored(services, account) == []
 
 
 # Status, other accounts, deletion -----------------------------------------------------------------
@@ -592,3 +618,241 @@ def test_a_moved_ciphertext_does_not_open_in_another_account(
     )
     with pytest.raises(KeyIntegrityError):
         run(decrypt_as(services, bob.user.id, bobs))
+
+
+# Forged and replayed step-up assertions (TD-15 item 1, batch 11d C0.2) ----------------------------
+#
+# Each refusal is checked five ways: (a) 403 ``step_up_failed`` and no key stored; (b) one new
+# ``auth.stepup.failed`` row with its reason and no ``auth.stepup.ok`` row from the attempt; (c) the
+# key checker (a spy) is never called; (d) the submission counter does not move, and the owner
+# then still has every remaining submission before the 429; (e) the credential's sign count does
+# not move.
+
+
+SUBMISSION_LIMIT = 5  # per account per hour (S2-14a)
+
+
+class SpyChecker:
+    """The injected key checker: answers as the testnet would for a Spot key, and counts calls."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+        self._inner = checker_for(spot_account())
+
+    async def __call__(self, key: ExchangeKey) -> CheckResult:
+        self.calls += 1
+        result: CheckResult = await self._inner(key)
+        return result
+
+
+def owner_with_spy(make_keys: Any, *, accounts: int = 1) -> tuple[KeyClient, SpyChecker]:
+    client: KeyClient = make_keys(accounts=accounts)
+    if accounts > 1:
+        first = client.user.accounts[0]
+        assert client.post("/auth/account", {"account_id": str(first)}).status_code == 200
+    assert client.register("k1").status_code == 201
+    spy = SpyChecker()
+    client.http.app.state.key_checker = spy  # type: ignore[attr-defined]
+    return client, spy
+
+
+def put_body(client: KeyClient, account: object, body: dict[str, Any]) -> httpx.Response:
+    client.tick()
+    token = client.auth.csrf_token or client.auth.get_csrf()
+    response: httpx.Response = client.http.put(
+        f"/api/v1/accounts/{account}/exchange-key", json=body, headers={"X-CSRF-Token": token}
+    )
+    return response
+
+
+def key_body(payload: dict[str, Any], key: ExchangeKey, proof: dict[str, Any]) -> dict[str, Any]:
+    return {"payload": payload, "api_key": key.api_key, "secret": key.secret, "step_up": proof}
+
+
+def stepup_rows(services: Services, client: KeyClient) -> list[tuple[str, str | None]]:
+    rows = owner_rows(
+        services,
+        "SELECT action, details FROM audit_log WHERE actor_user_id = :u"
+        " AND action LIKE 'auth.stepup.%' ORDER BY chain_seq",
+        u=client.user.id,
+    )
+    return [(str(action), dict(details).get("reason")) for action, details in rows]
+
+
+def submissions(services: Services, account: object) -> int:
+    ((count,),) = owner_rows(
+        services, "SELECT count(*) FROM exchange_key_submissions WHERE account_id = :a", a=account
+    )
+    return int(count)
+
+
+def sign_count(services: Services, client: KeyClient) -> int:
+    ((count,),) = owner_rows(
+        services,
+        "SELECT sign_count FROM webauthn_credentials WHERE user_id = :u AND revoked_at IS NULL",
+        u=client.user.id,
+    )
+    return int(count)
+
+
+def assert_refused_unchanged(
+    services: Services,
+    client: KeyClient,
+    account: object,
+    send: Callable[[], httpx.Response],
+    reason: str,
+) -> None:
+    """Send one forged or replayed attempt and check (a), (b), (c), (e) and the counter of (d)."""
+    spy: SpyChecker = client.http.app.state.key_checker  # type: ignore[attr-defined]
+    keys_before = stored(services, account)
+    audit_before = stepup_rows(services, client)
+    calls_before = spy.calls
+    count_before = submissions(services, account)
+    signs_before = sign_count(services, client)
+
+    response = send()
+
+    assert response.status_code == 403, response.text  # (a)
+    assert response.json()["code"] == "step_up_failed"
+    assert stored(services, account) == keys_before
+    assert stepup_rows(services, client)[len(audit_before) :] == [  # (b)
+        ("auth.stepup.failed", reason)
+    ]
+    assert spy.calls == calls_before  # (c)
+    assert submissions(services, account) == count_before  # (d), the counter
+    assert sign_count(services, client) == signs_before  # (e)
+
+
+def assert_owner_keeps_submissions(
+    services: Services, client: KeyClient, account: object, remaining: int = SUBMISSION_LIMIT
+) -> None:
+    """(d), the owner's side: every remaining submission succeeds, then the limit answers 429."""
+    codes = [put_key(client, account, fake_key()).status_code for _ in range(remaining + 1)]
+    assert codes == [200] * remaining + [429]
+
+
+def retouch(credential: dict[str, Any], field: str, change: Callable[[bytes], bytes]) -> None:
+    """Change one signed field of an assertion after signing (the signature is kept)."""
+    response = credential["response"]
+    response[field] = b64url(change(unb64url(response[field])))
+
+
+@pytest.mark.parametrize(
+    "forgery",
+    [
+        "signed_by_another_key",
+        "signature_tampered",
+        "authenticator_data_tampered",
+        "client_data_tampered",
+    ],
+)
+def test_a_forged_assertion_is_refused_and_changes_nothing(
+    make_keys: Any, services: Services, forgery: str
+) -> None:
+    alice, spy = owner_with_spy(make_keys)
+    account = alice.user.accounts[0]
+    key = fake_key()
+    payload = put_payload(account, key)
+    if forgery == "signed_by_another_key":
+        proof = alice.proof("k1", PUT, payload, signing_key=other_key())
+    elif forgery == "signature_tampered":
+        proof = alice.proof("k1", PUT, payload, tamper_signature=True)
+    else:
+        proof = alice.proof("k1", PUT, payload)
+        if forgery == "authenticator_data_tampered":  # a higher counter than the one signed
+            retouch(
+                proof["credential"],
+                "authenticatorData",
+                lambda data: data[:33] + (int.from_bytes(data[33:37]) + 7).to_bytes(4) + data[37:],
+            )
+        else:  # the same challenge and origin, one more field: the signed hash no longer matches
+            retouch(
+                proof["credential"],
+                "clientDataJSON",
+                lambda data: data[:-1] + b', "tampered": true}',
+            )
+
+    assert_refused_unchanged(
+        services,
+        alice,
+        account,
+        lambda: put_body(alice, account, key_body(payload, key, proof)),
+        "assertion",
+    )
+    assert_owner_keeps_submissions(services, alice, account)
+    assert spy.calls == SUBMISSION_LIMIT  # the checker ran only for the genuine submissions
+
+
+def test_a_replayed_assertion_with_its_consumed_challenge_is_refused(
+    make_keys: Any, services: Services
+) -> None:
+    alice, spy = owner_with_spy(make_keys)
+    account = alice.user.accounts[0]
+    key = fake_key()
+    payload = put_payload(account, key)
+    body = key_body(payload, key, alice.proof("k1", PUT, payload))
+    first = put_body(alice, account, body)
+    assert first.status_code == 200, first.text
+    assert (spy.calls, submissions(services, account)) == (1, 1)
+
+    assert_refused_unchanged(
+        services, alice, account, lambda: put_body(alice, account, body), "challenge"
+    )
+    # The first (genuine) submission used one of the five; the replay used none.
+    assert_owner_keeps_submissions(services, alice, account, remaining=SUBMISSION_LIMIT - 1)
+    assert spy.calls == SUBMISSION_LIMIT  # the checker ran only for the genuine submissions
+
+
+def test_an_assertion_bound_to_another_payload_is_refused(
+    make_keys: Any, services: Services
+) -> None:
+    alice, spy = owner_with_spy(make_keys)
+    account = alice.user.accounts[0]
+    signed_for, sent = fake_key(), fake_key()
+    while sent.api_key[-4:] == signed_for.api_key[-4:]:
+        sent = fake_key()
+    proof = alice.proof("k1", PUT, put_payload(account, signed_for))
+    # The body is consistent with itself (its hint is the sent key's); the step-up is not.
+    body = key_body(put_payload(account, sent), sent, proof)
+    assert_refused_unchanged(
+        services, alice, account, lambda: put_body(alice, account, body), "challenge"
+    )
+    assert_owner_keeps_submissions(services, alice, account)
+    assert spy.calls == SUBMISSION_LIMIT  # the checker ran only for the genuine submissions
+
+
+def test_an_assertion_bound_to_another_account_is_refused(
+    make_keys: Any, services: Services
+) -> None:
+    alice, spy = owner_with_spy(make_keys, accounts=2)
+    first, second = alice.user.accounts
+    key = fake_key()
+    proof = alice.proof("k1", PUT, put_payload(first, key))  # bound to the first account
+    assert alice.post("/auth/account", {"account_id": str(second)}).status_code == 200
+    body = key_body(put_payload(second, key), key, proof)
+    assert_refused_unchanged(
+        services, alice, second, lambda: put_body(alice, second, body), "challenge"
+    )
+    assert submissions(services, first) == 0 and stored(services, first) == []
+    assert_owner_keeps_submissions(services, alice, second)
+    assert spy.calls == SUBMISSION_LIMIT  # the checker ran only for the genuine submissions
+
+
+def test_an_assertion_bound_to_another_session_is_refused(
+    make_keys: Any, services: Services
+) -> None:
+    alice, spy = owner_with_spy(make_keys)
+    account = alice.user.accounts[0]
+    key = fake_key()
+    payload = put_payload(account, key)
+    proof = alice.proof("k1", PUT, payload)
+    alice.auth.sign_in(alice.user)  # a new session for the same user (new cookie)
+    assert_refused_unchanged(
+        services,
+        alice,
+        account,
+        lambda: put_body(alice, account, key_body(payload, key, proof)),
+        "challenge",
+    )
+    assert_owner_keeps_submissions(services, alice, account)
+    assert spy.calls == SUBMISSION_LIMIT  # the checker ran only for the genuine submissions

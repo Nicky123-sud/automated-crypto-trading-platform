@@ -24,6 +24,13 @@ export type Portfolio = Schemas["PortfolioOut"];
 export type Halt = Schemas["HaltOut"];
 export type HaltRow = Schemas["HaltRow"];
 export type Metrics = Schemas["MetricsOut"];
+// S3-11 Part B: research-run metadata (S3-11 Part A); every value is simulated or unavailable.
+export type BacktestPage = Schemas["RunPage"];
+export type BacktestRun = Schemas["RunOut"];
+export interface BacktestQuery {
+  limit?: number;
+  offset?: number;
+}
 export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
 export type Timeframe = "1m" | "5m" | "1h" | "1d";
 export interface CandleQuery {
@@ -57,8 +64,13 @@ async function call<T>(
   path: keyof paths,
   init: RequestInit,
   query?: Record<string, string>,
+  params?: Record<string, string>,
 ): Promise<ApiResult<T>> {
-  const url = query ? `${path}?${new URLSearchParams(query).toString()}` : path;
+  let route: string = path;
+  for (const [name, value] of Object.entries(params ?? {})) {
+    route = route.replace(`{${name}}`, encodeURIComponent(value));
+  }
+  const url = query ? `${route}?${new URLSearchParams(query).toString()}` : route;
   let response: Response;
   try {
     response = await fetcher(url, {
@@ -129,6 +141,20 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     halt: () => call<Halt>(fetcher, "/api/v1/halt", { method: "GET" }),
     metrics: () =>
       call<Metrics>(fetcher, "/api/v1/metrics", { method: "GET" }, { scope: "simulated" }),
+    /** S3-11: research runs, platform admin and owner only (admin context). */
+    backtests: (q: BacktestQuery = {}) =>
+      call<BacktestPage>(
+        fetcher,
+        "/api/v1/backtests",
+        { method: "GET" },
+        Object.keys(q).length
+          ? Object.fromEntries(Object.entries(q).map(([k, v]) => [k, String(v)]))
+          : undefined,
+      ),
+    backtest: (runId: string) =>
+      call<BacktestRun>(fetcher, "/api/v1/backtests/{run_id}", { method: "GET" }, undefined, {
+        run_id: runId,
+      }),
   };
 }
 
