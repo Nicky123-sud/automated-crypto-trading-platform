@@ -10,23 +10,45 @@ For each candle, from the candles **up to and including it** (no look-ahead):
 
 The label is ``"<trend>_<volatility>"`` (for example ``up_high``), or ``warmup`` until both windows
 are full. Decimal only.
+
+**S5-09 Part A (#82): a causal research classifier on daily closes** (:func:`classify`), one of
+``trend``, ``range``, ``sideways`` or ``unknown`` per day, from the closes up to and including
+that day only. It feeds no strategy, gate or order. With ``n`` = S3-12's ``SIDEWAYS_DAYS`` and
+``band`` = its ``SIDEWAYS_BAND`` (imported, one shared definition, still an owner decision, #223):
+
+- ``unknown``: fewer than ``n`` days so far, or a missing day inside the last ``n``;
+- ``sideways``: the last ``n`` closes pass ``g1.within_sideways_band`` (the G1 test itself);
+- ``trend``: otherwise, when the net move over the window, ``|last / first - 1|``, exceeds ``band``;
+- ``range``: otherwise (a wide band without that net move: an oscillation).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from statistics import median
 from typing import Final
 
 from backtest.fills import Candle
+from backtest.g1 import SIDEWAYS_BAND, SIDEWAYS_DAYS, within_sideways_band
 
-__all__ = ["ATR_PERIOD", "LABELS", "TREND_PERIOD", "WARMUP", "label_at", "labels"]
+__all__ = [
+    "ATR_PERIOD",
+    "LABELS",
+    "REGIMES",
+    "TREND_PERIOD",
+    "WARMUP",
+    "classify",
+    "classify_at",
+    "label_at",
+    "labels",
+]
 
 TREND_PERIOD: Final = 50
 ATR_PERIOD: Final = 14
 WARMUP: Final = "warmup"
+REGIMES: Final = ("trend", "range", "sideways", "unknown")
 LABELS: Final = (
     *(f"{trend}_{vol}" for trend in ("up", "down", "flat") for vol in ("high", "low")),
     WARMUP,
@@ -77,3 +99,26 @@ def label_at(table: dict[datetime, str], at: datetime | None) -> str:
     if at is None:
         return WARMUP
     return table.get(at, WARMUP)
+
+
+def classify_at(closes: Sequence[tuple[date, Decimal]], index: int) -> str:
+    """The S5-09 research regime of day ``index``, from ``closes[: index + 1]`` only."""
+    if index + 1 < SIDEWAYS_DAYS:
+        return "unknown"
+    window = closes[index + 1 - SIDEWAYS_DAYS : index + 1]
+    days = [day for day, _ in window]
+    span = timedelta(days=SIDEWAYS_DAYS - 1)
+    if days != sorted(set(days)) or days[-1] - days[0] != span:
+        return "unknown"  # a missing, repeated or out-of-order day inside the window
+    values = [close for _, close in window]
+    if within_sideways_band(values):
+        return "sideways"
+    first, last = values[0], values[-1]
+    if first > 0 and abs(last / first - Decimal(1)) > SIDEWAYS_BAND:
+        return "trend"
+    return "range"
+
+
+def classify(closes: Sequence[tuple[date, Decimal]]) -> list[str]:
+    """The research regime of every day, in order (daily closes sorted by day, no look-ahead)."""
+    return [classify_at(closes, index) for index in range(len(closes))]

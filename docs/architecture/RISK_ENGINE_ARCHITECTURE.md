@@ -57,6 +57,19 @@ Each step can only refuse. The first refusal ends the request, and the reason is
 6. **Exchange filters.**
 7. **Deterministic client order ID**, persisted with the approval.
 
+**As built (S4-04 Part A, #62).** Inside the service the order is halt (S4-07a), the day (S4-05), capital (S4-03), then steps 2 to 7 (`riskengine/checks/`). The gate runs after S4-05 and S4-03 so their refusals stay visible; because each step only refuses, the order decides which reason is reported, never whether a request passes. Every step reads typed `Decimal` inputs (`riskengine.checks.PreTrade`); a missing input refuses at the first step that needs it. Refusal strings, exactly:
+
+| Step | Refusal | When |
+|---|---|---|
+| 2 Gate | `permission_gate_not_implemented` | Always, until S4-06. The stub passes only with `gate_stub_pass`, which no service module, configuration or environment can set (tested) |
+| 3 Stop | `stop_not_below_entry`, `stop_bounds_not_configured`, `stop_too_close`, `stop_too_far` | Stop at or above entry; no bounds; distance `(entry − stop) / entry` below the minimum or above the maximum (inclusive bounds) |
+| 4 Sizing | `risk_config_unknown`, `exchange_filters_unknown`, `size_zero_after_rounding`, `below_exchange_minimum` | `tradecore.sizing` at `risk_per_trade` (≤ 0.005, refused above at construction) with fees (never below the 0.001 floor); risk at the stop includes fees |
+| 5 Exposure | `exposure_caps_not_configured`, `exposure_unknown`, `exposure_cap_pair`, `exposure_cap_total` | **No owner-approved cap values exist (S4-04 Part B), so every entry is refused here.** Open notional (positions plus pending entries) plus the new notional against `cap × equity` |
+| 6 Filters | `price_off_tick`, `quantity_off_step`, `below_exchange_minimum` | Entry or stop off the tick; quantity off the step; below the minimum quantity or notional (never rounded up) |
+| 7 Client id | none | `base32(sha256("approval\|<account>\|<request>"))[:32]`, the S4-10 scheme |
+
+Production builds `PreTrade()` with no inputs, so the service refuses every entry with `permission_gate_not_implemented`; with the gate stubbed open in tests it still refuses with `exposure_caps_not_configured`. Property tests (10,000 examples each) show approved risk ≤ 0.005 × equity including fees, and no approval when equity is unknown, the floor or the day refuses, or caps are not configured.
+
 ## 4. Limits and responses (ADR-007)
 
 | Level | Trigger | Response | Clear |
