@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 S4-14 Part B (#72), batch 13 step 5: adversarial tests for S4-09 and S4-10 (Claude Code)
+- **Objective:** attack the merged risk client (S4-09) and order client and lifecycle (S4-10) with fakes, and show every attack fails closed. Tests only; no production code changed.
+- **Implementation completed:** `engine/tests/test_adversarial_part_b.py`: random well-formed forged signatures (property); genuine answers swapped between two requests in flight (reordering); every prefix of an approve body and of a clear halt answer (truncation, both signed for the full body and for the prefix); a halt landing between approval and send, which also spends the approval; any amount from 0 to 2 in steps of 1e-8 is confirmed only when above 0 and within the approved quantity (property); the same client order id placed 2, 3 and 5 times gives one order; any schedule of timeouts, lost answers, 5xx and 429 looks the order up before every send and never creates two orders (property); a DELETE is sent only for a plain entry order, over random order types and list ids (property). `db/tests/test_adversarial_fills.py`: 12 seeded sequences of shuffled, partly repeated partial fills through the 0017 functions (total equals the distinct trades; `partially_filled` until full, then `filled`), and one trade too many refused with nothing changed.
+- **Tests executed (VERIFIED, local):** the new engine file: 13 passed; `engine/tests`: 649 passed, 4 skipped. Mutation: with `require_cancellable` removed from `cancel`, the DELETE property fails. `ruff`, `ruff format`, `mypy` (322 files): clean. The database file is **NOT VERIFIED locally** (Docker Desktop failing on this machine after the disk filled); CI's `database` job runs it.
+- **Security findings:** none: no attack succeeded, so no TD was filed.
+- **Known limitations:** the separate required CI job for the adversarial layer stays out of scope (a critical workflow change).
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: tests only).
+- **Next recommended task:** batch 13 steps 1, 6 and 8 (critical, Track A).
+
 ## 2026-12-14 S4-09 (#67): batch 11e fixes F1, F2, G1, S1 and compose wiring, branch work (Claude Code)
 - **Objective:** the required fixes from Claude Web's review of the S4-09 branch (batch 11e fixes, 14 Dec ~17:50 UTC). A1.3 option A was approved by the owner on 14 Dec 2026 13:11 UTC with seven requirements; options B and C are rejected. Still no PR until #246 merges (Track A cap).
 - **Implementation completed:**
