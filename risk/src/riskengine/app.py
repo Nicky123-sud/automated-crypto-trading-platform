@@ -24,8 +24,11 @@ answer is 413 ``body_too_large`` and nothing is recorded. The service holds at m
 plus one transport chunk.
 
 TD-30: the contract accepts only its documented notations (:mod:`riskengine.contracts`). A body
-with a duplicate key, at any depth, is ``malformed_body``. (Within ``MAX_BODY_BYTES`` no JSON
-document is deep enough to exhaust the parser, so no recursion error can be raised.)
+with a duplicate key, at any depth, is ``malformed_body``. TD-34: a body nested deeply enough to
+exhaust the JSON parser's recursion limit is ``malformed_body`` too. Within ``MAX_BODY_BYTES`` this
+happens on CPython builds with a lower C recursion limit (Windows): the ``RecursionError`` is
+caught with the ``ValueError``, so such a body is refused like any other malformed one instead of
+reaching the catch-all (503 ``internal_error``).
 
 TD-19: a refusal never carries an ``approval_id``, so a caller can never act on one; only an
 ``approve`` answer does. The log line keeps the recorded row's id for an investigation.
@@ -303,7 +306,7 @@ async def _approve(
     if len(body) <= MAX_BODY_BYTES:
         try:
             raw = json.loads(body, object_pairs_hook=_unique_keys)
-        except ValueError:  # TD-30: a duplicate key is a ValueError too
+        except (ValueError, RecursionError):  # TD-30 duplicate key; TD-34 nesting too deep
             raw = None
     if not isinstance(raw, dict):
         log.info("approval_unrecorded", reason="malformed_body")
