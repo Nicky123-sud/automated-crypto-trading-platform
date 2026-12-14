@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import random
-import subprocess
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -278,13 +277,8 @@ def test_cell_and_period_keys() -> None:
     assert study.Period(START, START + timedelta(days=1)).key() == "2022-01-01..2022-01-02"
 
 
-def test_the_repository_root_is_none_outside_git_or_without_git(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_the_repository_root_is_found_upwards_and_is_none_outside(tmp_path: Path) -> None:
     assert study._repository_root(tmp_path) is None
-
-    def no_git(*_: object, **__: object) -> None:
-        raise OSError("git not installed")
-
-    monkeypatch.setattr(subprocess, "run", no_git)
-    assert study._repository_root(tmp_path) is None
+    assert study._repository_root(REPO / "backtest" / "src") == REPO
+    (tmp_path / "clone" / ".git").mkdir(parents=True)
+    assert study._repository_root(tmp_path / "clone" / "deep" / "er") == tmp_path / "clone"

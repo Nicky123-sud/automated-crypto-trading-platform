@@ -28,7 +28,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import subprocess
 import sys
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -219,16 +218,12 @@ def analyse(
 
 
 def _repository_root(start: Path) -> Path | None:
-    try:
-        found = subprocess.run(  # noqa: S603 - fixed argument list, no shell
-            ["git", "-C", str(start), "rev-parse", "--show-toplevel"],  # noqa: S607 - git on PATH
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError:
-        return None
-    return Path(found.stdout.strip()).resolve() if found.returncode == 0 else None
+    """The nearest folder at or above ``start`` holding ``.git`` (a folder, or a worktree's
+    file); None outside any working tree. No process is started."""
+    for folder in (start.resolve(), *start.resolve().parents):
+        if (folder / ".git").exists():
+            return folder
+    return None
 
 
 def require_outside(out: Path, repository: Path | None = None) -> Path:
