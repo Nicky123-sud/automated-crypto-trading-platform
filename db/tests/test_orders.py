@@ -163,10 +163,22 @@ def test_only_trading_app_may_call_the_functions(conn: Connection) -> None:
 
 
 # S4-16 Part A (0018): api_app reads orders and fills (never order_transitions), under RLS.
+# TD-35 (0020): api_app no longer reads them as whole tables, only the columns below.
 READERS: Final = {
-    "orders": {"trading_app", "api_app"},
+    "orders": {"trading_app"},
     "order_transitions": {"trading_app"},
-    "fills": {"trading_app", "api_app"},
+    "fills": {"trading_app"},
+}
+API_COLUMNS: Final = {
+    "orders": (
+        "id account_id venue pair side order_type quantity price state filled_quantity"
+        " created_at updated_at"
+    ).split(),
+    "fills": "id account_id order_id quantity price fee fee_asset filled_at".split(),
+}
+WITHHELD: Final = {
+    "orders": ["client_order_id", "source_id", "exchange_order_id", "source"],
+    "fills": ["trade_id", "recorded_at"],
 }
 
 
@@ -379,3 +391,39 @@ def test_transitions_are_append_only_even_for_the_owner(conn: Connection) -> Non
     raises(
         conn, "append-only", lambda: conn.execute(text("UPDATE order_transitions SET reason = 'x'"))
     )
+
+
+@pytest.mark.parametrize("table", ["orders", "fills"])
+def test_td35_api_app_reads_exactly_the_served_columns(conn: Connection, table: str) -> None:
+    columns = [
+        r[0]
+        for r in conn.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_schema = 'public' AND table_name = :t"
+            ),
+            {"t": table},
+        )
+    ]
+    assert set(API_COLUMNS[table]) | set(WITHHELD[table]) == set(columns)  # every column named
+    for column in columns:
+        (granted,) = one(
+            conn, "SELECT has_column_privilege('api_app', :t, :c, 'SELECT')", t=table, c=column
+        )
+        assert granted is (column in API_COLUMNS[table]), (table, column)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "SELECT client_order_id FROM orders",
+        "SELECT source_id FROM orders",
+        "SELECT exchange_order_id FROM orders",
+        "SELECT trade_id FROM fills",
+        "SELECT * FROM orders",
+    ],
+)
+def test_td35_a_withheld_column_is_permission_denied(conn: Connection, query: str) -> None:
+    account = an_account(conn)
+    act_as(conn, account, "api_app")
+    raises(conn, "permission denied", lambda: conn.execute(text(query)))
