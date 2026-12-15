@@ -39,6 +39,7 @@ __all__ = [
     "ASSETS",
     "FEE_TOLERANCE",
     "IN_FLIGHT",
+    "IN_FLIGHT_KINDS",
     "Baseline",
     "Difference",
     "ExchangeView",
@@ -49,6 +50,7 @@ __all__ = [
     "SeenTrade",
     "classify",
     "expected_balances",
+    "outcome_of",
 ]
 
 IN_FLIGHT: Final = timedelta(seconds=10)  # ADR-011 R5a
@@ -67,6 +69,7 @@ class LiveOrder:
     client_order_id: str
     pair: str
     created_at: datetime
+    exchange_order_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,10 +87,13 @@ class Fill:
 
 @dataclass(frozen=True)
 class Baseline:
-    """The balances the exchange confirmed in the previous successful run, and when."""
+    """The balances the exchange confirmed in the latest run with no in-flight difference, when
+    they were read, and the highest fill id that run counted (R-1: fills after it are counted by
+    id, never by time)."""
 
     balances: Mapping[str, Decimal]
     read_at: datetime
+    fills_through: int = 0
 
 
 @dataclass(frozen=True)
@@ -98,6 +104,7 @@ class OurView:
     recorded_trades: frozenset[tuple[str, str]]  # (exchange order id, trade id)
     fills_since_baseline: Sequence[Fill]
     baseline: Baseline | None
+    fills_through: int = 0  # the highest fill id counted in this view
 
 
 @dataclass(frozen=True)
@@ -149,10 +156,13 @@ def _orders(ours: OurView, seen: ExchangeView, now: datetime) -> list[Difference
     for client_id, pair in sorted(seen.open_client_ids.items()):
         if client_id not in ours.issued_client_ids:
             out.append(Difference("unknown_order", False, pair))
+    traded = {t.exchange_order_id for t in seen.trades}
     for order in ours.live_orders:
         if order.client_order_id in seen.open_client_ids:
             continue
-        if _young(order.created_at, now):
+        # R-1 race 3: an order that just filled (after our rows were synced) is not open any
+        # more, and its trade is in this run's list: in flight, not missing.
+        if _young(order.created_at, now) or order.exchange_order_id in traded:
             out.append(Difference("in_flight_order", True, order.pair))
         else:
             out.append(Difference("missing_order", False, order.pair))
@@ -225,6 +235,15 @@ def _balances(ours: OurView, seen: ExchangeView, now: datetime) -> list[Differen
     return out
 
 
+IN_FLIGHT_KINDS: Final = frozenset({"in_flight_order", "in_flight_fill", "balance_in_flight"})
+
+
+def outcome_of(differences: Sequence[Difference]) -> Outcome:
+    if not differences:
+        return "clean"
+    return "explained" if all(d.explained for d in differences) else "unexplained"
+
+
 def classify(ours: OurView, seen: ExchangeView, now: datetime) -> Result:
     """Every difference between one account's rows and its exchange view, and the outcome."""
     differences = (
@@ -232,11 +251,6 @@ def classify(ours: OurView, seen: ExchangeView, now: datetime) -> Result:
         *_trades(ours, seen, now),
         *_balances(ours, seen, now),
     )
-    if not differences:
-        outcome: Outcome = "clean"
-    elif all(d.explained for d in differences):
-        outcome = "explained"
-    else:
-        outcome = "unexplained"
+    outcome = outcome_of(differences)
     confirmed = {asset: seen.balances.get(asset, Decimal(0)) for asset in ASSETS}
     return Result(outcome, differences, confirmed)

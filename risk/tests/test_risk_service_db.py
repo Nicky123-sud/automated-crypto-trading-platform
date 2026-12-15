@@ -98,7 +98,7 @@ def new_account(owner: Engine, *, reconciled: bool = True) -> uuid.UUID:
             conn.execute(
                 text(
                     "SELECT reconciliation_record(:a, 'start', 'testnet', 'clean', '[]',"
-                    " CAST(:b AS jsonb), now())"
+                    " CAST(:b AS jsonb), 0, now())"
                 ),
                 {"a": account_id, "b": '{"BTC": "0", "ETH": "0", "BNB": "0", "USDT": "0"}'},
             )

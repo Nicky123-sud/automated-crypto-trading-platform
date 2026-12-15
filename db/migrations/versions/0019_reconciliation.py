@@ -4,8 +4,10 @@
   what triggered it (``start``, ``timer``, ``fill``; R4), the source label (``testnet`` or
   ``simulated``; R7, A40), the outcome (``clean``, ``explained``, ``unexplained``, ``stale``;
   R5), every difference found (kinds, assets and Decimal strings only; never a key or an
-  identifier of the key), and the balances the exchange confirmed (``NULL`` when stale: a run
-  that could not read the exchange confirms nothing, R5c).
+  identifier of the key), the balances the exchange confirmed and ``fills_through``, the highest
+  ``fills.id`` the run counted (both ``NULL`` when stale: a run that could not read the exchange
+  confirms nothing, R5c). The next run counts fills by id after ``fills_through``, never by time
+  (#309 review R-1: a fill landing during a run's reads was counted twice).
 - ``reconciliation_record(...)``: the only write path. For the session's account only (SQLSTATE
   42501 otherwise). An ``unexplained`` run raises **L2 for that account only** through
   ``halt_apply`` in the same transaction (R5b, ADR-007), which writes the critical
@@ -52,9 +54,11 @@ CREATE TABLE reconciliation_runs (
     differences  JSONB       NOT NULL DEFAULT '[]'::jsonb
                              CHECK (jsonb_typeof(differences) = 'array'),
     balances     JSONB       CHECK (balances IS NULL OR jsonb_typeof(balances) = 'object'),
+    fills_through BIGINT     CHECK (fills_through >= 0),
     started_at   TIMESTAMPTZ NOT NULL,
     finished_at  TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
     CHECK ((outcome = 'stale') = (balances IS NULL)),
+    CHECK ((outcome = 'stale') = (fills_through IS NULL)),
     CHECK ((outcome = 'clean') = (jsonb_array_length(differences) = 0)),
     CHECK (started_at <= finished_at)
 );
@@ -79,7 +83,7 @@ CREATE TRIGGER reconciliation_runs_append_only BEFORE UPDATE OR DELETE ON reconc
 
 CREATE FUNCTION reconciliation_record(
     account uuid, run_trigger text, source text, outcome text, differences jsonb,
-    balances jsonb, started_at timestamptz
+    balances jsonb, fills_through bigint, started_at timestamptz
 ) RETURNS bigint
     LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -91,11 +95,13 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'the session account only';
     END IF;
     INSERT INTO public.reconciliation_runs
-        (account_id, run_trigger, source, outcome, differences, balances, started_at)
+        (account_id, run_trigger, source, outcome, differences, balances, fills_through,
+         started_at)
     VALUES (reconciliation_record.account, reconciliation_record.run_trigger,
             reconciliation_record.source, reconciliation_record.outcome,
             coalesce(reconciliation_record.differences, '[]'::jsonb),
-            reconciliation_record.balances, reconciliation_record.started_at)
+            reconciliation_record.balances, reconciliation_record.fills_through,
+            reconciliation_record.started_at)
     RETURNING id INTO run_id;
     IF reconciliation_record.outcome = 'unexplained' THEN
         INSERT INTO public.risk_events (account_id, event_type, severity, details)
@@ -149,16 +155,16 @@ COMMENT ON VIEW v_order_trace IS
     'S4-12: order -> approval -> signal -> strategy config version -> model version (NULL)';
 
 REVOKE ALL ON FUNCTION reconciliation_runs_append_only() FROM PUBLIC;
-REVOKE ALL ON FUNCTION reconciliation_record(uuid, text, text, text, jsonb, jsonb, timestamptz)
-    FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION reconciliation_record(uuid, text, text, text, jsonb, jsonb,
+REVOKE ALL ON FUNCTION reconciliation_record(uuid, text, text, text, jsonb, jsonb, bigint,
+    timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION reconciliation_record(uuid, text, text, text, jsonb, jsonb, bigint,
     timestamptz) TO trading_app;
 GRANT SELECT ON reconciliation_runs TO trading_app, risk_app;
 """
 
 DOWNGRADE = r"""
 DROP VIEW v_order_trace;
-DROP FUNCTION reconciliation_record(uuid, text, text, text, jsonb, jsonb, timestamptz);
+DROP FUNCTION reconciliation_record(uuid, text, text, text, jsonb, jsonb, bigint, timestamptz);
 DROP TABLE reconciliation_runs;
 DROP FUNCTION reconciliation_runs_append_only();
 """

@@ -412,3 +412,19 @@ def test_a_failing_run_does_not_stop_the_schedule() -> None:
     schedule._fill.wait = never  # type: ignore[method-assign, assignment]
     schedule.serve(threading.Event(), ticks=2)
     assert calls == ["start", "timer", "timer"]
+
+
+def test_r3_a_failed_run_logs_its_error_type(caplog: pytest.LogCaptureFixture) -> None:
+    def failing(_trigger: str) -> None:
+        raise OutcomeUnknownError("exchange down")
+
+    schedule = Schedule(failing)
+
+    def never(_timeout: float | None = None) -> bool:
+        return False
+
+    schedule._fill.wait = never  # type: ignore[method-assign, assignment]
+    with caplog.at_level("WARNING", logger="engine.reconcile"):
+        schedule.serve(threading.Event(), ticks=0)
+    assert "error_type=OutcomeUnknownError" in caplog.text
+    assert "trigger=start" in caplog.text
