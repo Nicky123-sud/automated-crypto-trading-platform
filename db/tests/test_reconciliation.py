@@ -7,6 +7,7 @@ for ``reconciliation_runs`` are also in ``test_isolation.py`` (PER_ACCOUNT).
 
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import uuid
@@ -33,7 +34,7 @@ if not URL:
 
 RECORD = (
     "SELECT reconciliation_record(CAST(:a AS uuid), :t, 'testnet', :o, CAST(:d AS jsonb),"
-    " CAST(:b AS jsonb), now())"
+    " CAST(:b AS jsonb), CASE WHEN CAST(:o AS text) = 'stale' THEN NULL ELSE 0 END, now())"
 )
 DIFF = json.dumps([{"kind": "unknown_order", "explained": False, "subject": "BTC/USDT"}])
 BAL = json.dumps({"BTC": "1", "ETH": "0", "BNB": "0", "USDT": "100"})
@@ -330,11 +331,22 @@ def an_open(cid: str, pair: str = "BTC/USDT") -> ExchangeOrder:
     return ExchangeOrder(cid, "1", pair, State.SUBMITTED, "NEW", Decimal("1"), Decimal(0), None)
 
 
+T0 = datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+
+
 def go(
-    conn: Connection, account: str, exchange: FakeExchange, trigger: str = "timer"
+    conn: Connection,
+    account: str,
+    exchange: FakeExchange,
+    trigger: str = "timer",
+    *,
+    at: datetime = T0,
 ) -> runner.Run:
     act_as(conn, account)
-    clock = iter(datetime(2026, 12, 15, 12, 0, tzinfo=UTC) + timedelta(seconds=i) for i in range(9))
+    clock = iter(at + timedelta(seconds=i) for i in range(200))
+    extra: dict[str, object] = {}
+    if "wait" in inspect.signature(runner.run).parameters:  # R-1: the re-read after 10 s
+        extra["wait"] = lambda: None
     return runner.run(
         conn,
         account,
@@ -343,6 +355,7 @@ def go(
         source="testnet",
         clock=lambda: next(clock),
         commit=lambda: None,
+        **extra,  # type: ignore[arg-type]
     )
 
 
@@ -450,12 +463,116 @@ def test_runner_r1_sees_only_its_account_even_without_row_level_security(
     assert (result.outcome, result.differences) == ("clean", 0)
 
 
+# R-1 (Claude Web's review of #309): a fill during a run must not cause a false L2. Each test
+# failed on the head before the fix (ffe0506); see the PR for the failing-first run.
+
+BTC_FILL = Decimal("0.001")
+FEE = Decimal("0.0000001")  # the test_orders.fill helper's fee, in BTC
+B0 = {"BTC": Decimal("1"), "USDT": Decimal("1000")}
+AFTER_FILL = {"BTC": Decimal("1") + BTC_FILL - FEE, "USDT": Decimal("1000") - BTC_FILL * 50000}
+
+
+def live_order(conn: Connection, account: str, *, age: timedelta = timedelta(minutes=5)) -> str:
+    order = create(conn, account, cid=CID, quantity="0.002", price="50000.01")
+    move(conn, account, order, "submitted", "77")
+    conn.execute(text("RESET ROLE"))
+    conn.execute(
+        text("UPDATE orders SET created_at = :at WHERE id = :o"), {"at": T0 - age, "o": order}
+    )
+    return order
+
+
+def test_r1_race_1_a_fill_during_the_reads_is_not_counted_twice(conn: Connection) -> None:
+    """The fill is recorded before run 1 reads our rows and is already in the balances run 1
+    confirms; its time is after run 1's read time. Run 2 must not count it again."""
+    account = an_account(conn)
+    not_halted(conn, account)
+    order = live_order(conn, account)
+    fill(conn, account, order, "5", str(BTC_FILL))
+    conn.execute(text("RESET ROLE"))
+    conn.execute(
+        text("UPDATE fills SET filled_at = :at WHERE order_id = :o"),
+        {"at": T0 + timedelta(seconds=5), "o": order},
+    )
+    trade = ExchangeTrade("BTC/USDT", "5", "77", T0 + timedelta(seconds=5))
+    exchange = FakeExchange(
+        balances_now=dict(AFTER_FILL),
+        open_now={"BTC/USDT": [an_open(CID)]},
+        trades_now={"BTC/USDT": [trade]},
+    )
+    assert go(conn, account, exchange, "start").outcome in {"clean", "explained"}
+    second = go(conn, account, exchange, at=T0 + timedelta(minutes=5))
+    assert second.outcome == "clean", second
+    assert halt_of(conn, account)[0] is False
+
+
+@dataclass
+class FillsBetweenReads(FakeExchange):
+    """A fill lands on the exchange right after its BTC trade list was read."""
+
+    filled: bool = False
+
+    def trades(self, pair: str, since: datetime) -> list[ExchangeTrade]:
+        out = super().trades(pair, since)
+        if pair == "BTC/USDT" and not self.filled:
+            self.filled = True
+            self.balances_now = dict(AFTER_FILL)
+        return out
+
+
+def test_r1_race_2_a_fill_between_the_trade_lists_and_the_balances(conn: Connection) -> None:
+    account = an_account(conn)
+    not_halted(conn, account)
+    go(conn, account, FakeExchange(balances_now=dict(B0)), "start")
+    racing = FillsBetweenReads(balances_now=dict(B0))
+    result = go(conn, account, racing, at=T0 + timedelta(minutes=5))
+    assert result.outcome != "unexplained", result
+    assert halt_of(conn, account)[0] is False
+
+
+def test_r1_race_3_an_order_filled_after_the_sync_is_in_flight(conn: Connection) -> None:
+    """Our live order is no longer open (it just filled); its trade is in this run's list."""
+    account = an_account(conn)
+    not_halted(conn, account)
+    go(conn, account, FakeExchange(balances_now=dict(B0)), "start")
+    live_order(conn, account)
+    now = T0 + timedelta(minutes=5)
+    trade = ExchangeTrade("BTC/USDT", "9", "77", now - timedelta(seconds=2))
+    exchange = FakeExchange(balances_now=dict(AFTER_FILL), trades_now={"BTC/USDT": [trade]})
+    result = go(conn, account, exchange, at=now)
+    assert result.outcome == "explained", result
+    assert halt_of(conn, account)[0] is False
+
+
+@dataclass
+class Transient(FakeExchange):
+    """An unknown open order on the first read only (a moment's inconsistency)."""
+
+    reads: int = 0
+
+    def open_orders(self, pair: str) -> list[ExchangeOrder]:
+        if pair == "BTC/USDT":
+            self.reads += 1
+            if self.reads == 1:
+                return [an_open("NOT-OURS")]
+        return super().open_orders(pair)
+
+
+def test_r1_a_difference_gone_after_the_in_flight_window_raises_no_halt(conn: Connection) -> None:
+    account = an_account(conn)
+    not_halted(conn, account)
+    go(conn, account, FakeExchange(balances_now=dict(B0)), "start")
+    result = go(conn, account, Transient(balances_now=dict(B0)), at=T0 + timedelta(minutes=5))
+    assert result.outcome != "unexplained", result
+    assert halt_of(conn, account)[0] is False
+
+
 # The risk service's read (ADR-011 R4a, R4, R5c) -----------------------------------------------
 
 
 def risk_state(conn: Connection, account: str) -> risk_side.Reconciliation:
     act_as(conn, account, "risk_app")
-    row = conn.execute(risk_side._READ).one()
+    row = conn.execute(risk_side._READ, {"a": account}).one()
     return risk_side.Reconciliation(row.last_success_at, row.latest_outcome, row.now)
 
 
@@ -494,7 +611,7 @@ def test_risk_a_success_older_than_120_seconds_is_stale(conn: Connection) -> Non
     one(
         conn,
         "SELECT reconciliation_record(CAST(:a AS uuid), 'timer', 'testnet', 'clean', '[]',"
-        " CAST(:b AS jsonb), now() - interval '10 minutes')",
+        " CAST(:b AS jsonb), 0, now() - interval '10 minutes')",
         a=account,
         b=BAL,
     )
@@ -505,3 +622,15 @@ def test_risk_a_success_older_than_120_seconds_is_stale(conn: Connection) -> Non
     )
     assert risk_side.refusal(state) is None
     assert risk_side.refusal(aged) == risk_side.STALE
+
+
+def test_r2_the_risk_read_names_the_account_even_without_row_level_security(
+    conn: Connection,
+) -> None:
+    """#309 review R-2: as the superuser (RLS bypassed), another account's runs never count."""
+    a, b = an_account(conn), an_account(conn)
+    record(conn, b, "clean")  # B is reconciled; A has no run at all
+    conn.execute(text("RESET ROLE"))
+    row = conn.execute(risk_side._READ, {"a": a}).one()
+    state = risk_side.Reconciliation(row.last_success_at, row.latest_outcome, row.now)
+    assert risk_side.refusal(state) == risk_side.PENDING

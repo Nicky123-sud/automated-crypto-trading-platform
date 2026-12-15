@@ -65,13 +65,17 @@ def refusal(state: Reconciliation | None) -> str | None:
     return None
 
 
+# #309 review R-2: every subquery names the account, as well as row-level security.
 _READ = text(
     "WITH latest_start AS ("
-    "  SELECT coalesce(max(id), 0) AS id FROM reconciliation_runs WHERE run_trigger = 'start')"
+    "  SELECT coalesce(max(id), 0) AS id FROM reconciliation_runs"
+    "   WHERE account_id = CAST(:a AS uuid) AND run_trigger = 'start')"
     " SELECT"
     "  (SELECT max(r.finished_at) FROM reconciliation_runs r, latest_start s"
-    "    WHERE r.outcome IN ('clean', 'explained') AND r.id >= s.id) AS last_success_at,"
-    "  (SELECT r.outcome FROM reconciliation_runs r ORDER BY r.id DESC LIMIT 1) AS latest_outcome,"
+    "    WHERE r.account_id = CAST(:a AS uuid) AND r.outcome IN ('clean', 'explained')"
+    "      AND r.id >= s.id) AS last_success_at,"
+    "  (SELECT r.outcome FROM reconciliation_runs r WHERE r.account_id = CAST(:a AS uuid)"
+    "    ORDER BY r.id DESC LIMIT 1) AS latest_outcome,"
     "  clock_timestamp() AS now"
 )
 
@@ -81,5 +85,5 @@ async def read_reconciliation(conn: AsyncConnection, account_id: UUID) -> Reconc
     await conn.execute(
         text("SELECT set_config('app.account_id', :a, true)"), {"a": str(account_id)}
     )
-    row = (await conn.execute(_READ)).one()
+    row = (await conn.execute(_READ, {"a": str(account_id)})).one()
     return Reconciliation(row.last_success_at, row.latest_outcome, row.now)
