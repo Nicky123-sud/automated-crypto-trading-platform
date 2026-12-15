@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-33 |
 | Phase | 4: Risk and execution (batch 11e fixes, Claude Web review of S4-09, 14 Dec 2026) |
-| State | **READY** (batch 13 step 8, Claude Web, 14 Dec 2026; starts when #264 merges and the cap allows), with #264 finding N1 (TD-36 #267). Must be DONE before a second account trades or any deployment |
+| State | **READY** (batch 14 scope 7, Claude Web, 14 Dec 2026, carried 15 Dec 2026; starts when the cap allows). N1 is TD-36 (#267), its own PR, using #267's design. Must be DONE before a second account trades or any deployment |
 | GitHub | #261 (published 14 Dec 2026 with `.github/scripts/publish_phase_issues.sh 4 --apply`) |
 | Labels | `priority:high`, `type:security`, `area:risk`, `area:infra` |
 | Depends on | TD-17, TD-20, S4-09 |
@@ -34,18 +34,18 @@ Revert; the shared-key mode returns, which is only safe while one account trades
 
 | Item | Content |
 |---|---|
-| Requirements | NFR-03, ADR-012, ADR-003; TD-20; #264 finding N1 |
+| Requirements | NFR-03, ADR-012, ADR-003; TD-20; #264 finding N2 |
 | Outcome | A bot can act only for its own account, and a halt-check answer cannot be replayed |
-| Scope | The six requirements above, plus N1: a single-use nonce in the `/v1/halt-check` request body, covered by the signature, refused on reuse within the freshness window (a test of the same-second replay that is accepted today) |
+| Scope | The six requirements above, plus N2: one documentation line that key rotation pauses entries until both sides (the service and the bot) hold the new key. N1 is TD-36 (#267), its own PR, using #267's design; it is not in this ticket |
 | Out of scope | Any approval or limit change; deployment |
 | Prerequisites | #264 merged; the Track A cap |
 | Files (hypotheses) | `risk/src/riskengine/auth.py`, `app.py`, `engine/strategy/risk_http.py`, `base.py`, compose, CI stack step, tests, docs |
-| Contracts | Request header `X-Risk-Key-Id` (signed); halt-check body `{"account_id", "nonce"}`. Contract v1 change reviewed by Claude Web |
+| Contracts | Request header `X-Risk-Key-Id` (signed). The halt-check body is TD-36's (#267), not changed here. Contract v1 change reviewed by Claude Web |
 | Security and financial | Critical: keys and the risk service. No key, key id or mapping committed; CI uses throwaway keys |
-| Failure modes | Unknown, missing or disabled key id: refused. Mismatching account: refused. Reused nonce: refused. Every refusal of an entry fails closed |
-| Steps | (a) key map and header; (b) account binding; (c) per-key rotation; (d) nonce; (e) client and compose; (f) docs |
+| Failure modes | Unknown, missing or disabled key id: refused. Mismatching account: refused. Every refusal of an entry fails closed |
+| Steps | (a) key map and header; (b) account binding; (c) per-key rotation; (d) client and compose; (e) docs, including the N2 rotation line |
 | Migration | None expected (the mapping is configuration, a secret) |
-| Tests | As in the acceptance criteria above, plus the nonce reuse and same-second replay tests; mutation-check each new guard |
+| Tests | As in the acceptance criteria above; mutation-check each new guard |
 | Commands | `uv run pytest risk/tests engine/tests -q` with the database; container tests |
 | Acceptance | As above; CI green |
 | Evidence | CI run; the mutation results |

@@ -126,7 +126,8 @@ def test_sideways_runs_at_the_band_and_length_boundaries() -> None:
     over = [(d, D(100) if c == D(100) else D("120.01")) for d, c in at_band]
     assert g1.sideways_runs(over) == 0
     assert g1.sideways_runs(at_band[:59]) == 0  # one day short
-    assert g1.sideways_runs(at_band + at_band) == 2
+    two = [(day + timedelta(days=i), D(100) if i % 2 else D(120)) for i in range(120)]
+    assert g1.sideways_runs(two) == 2  # 120 consecutive days: two runs (was the same 60 twice)
 
 
 @pytest.mark.parametrize(
@@ -184,3 +185,17 @@ def test_a_period_starting_on_29_february_counts_three_years_to_28_february() ->
     start, end = date(2020, 2, 29), date(2023, 2, 28)
     verdict = g1.g1(report(start=start, end=end), closes(start, end))
     assert "data: less than 3 years of candles" not in verdict["reasons"]
+
+
+def test_case_6_a_run_never_spans_a_missing_day() -> None:
+    """#223 brief case 6 (batch 13 finding): 60 closes inside the band but with one calendar day
+    missing are not 60 consecutive days, so they are not a sideways run."""
+    gap = [(START + timedelta(days=i), D(100)) for i in range(61) if i != 30]
+    assert len(gap) == 60
+    assert g1.sideways_runs(gap) == 0
+
+
+def test_repeated_dates_are_not_consecutive_days() -> None:
+    block = [(START + timedelta(days=i), D(100)) for i in range(60)]
+    doubled = sorted(block + block)  # every day twice, in order: no window is 60 distinct days
+    assert g1.sideways_runs(doubled) == 0
