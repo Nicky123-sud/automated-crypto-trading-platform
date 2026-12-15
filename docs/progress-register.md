@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 Governance: record A63, continuous loop and automatic merge of non-critical PRs (#307) (Claude Web)
+- **Objective:** record the owner's 15 Dec 2026, 15:32 UTC instruction ("loop reviews merges and continue development automatically to completion") as a decision with explicit gates, so automation runs inside the rules rather than around them.
+- **Implementation completed:** A63 row and a numbering note in `docs/decision-register.md`; the A47 lines in `CLAUDE.md`, `docs/EXECUTION_PROTOCOL.md` (new section 4 item 7) and `docs/governance/MERGE_POLICY.md` now point to A63. O14 notes that a machine user would make the separation enforced by GitHub.
+- **Files changed:** the four above and this file. No workflow, ruleset, branch protection, required check or code changed.
+- **Tests executed:** `governance-checks` in CI (NOT VERIFIED until it runs on this PR).
+- **Security findings:** none. Known limitation recorded in A63: one GitHub account for owner, Claude Code and Claude Web until O14.
+- **Known limitations:** A63 is **not in force** until the owner merges this PR with "merge N". The scheduled review run does not exist yet; it is created only on the owner's go-ahead. The kill label `automation-stop` must exist in the repository (owner creates it, or approves its creation).
+- **Outstanding dependencies:** owner's "merge N" (critical: governance documents). Conflicts expected with #205/#306 in the register; the later merge resolves them.
+- **Next recommended task:** owner sets up the loop (guide in the project files), approves the review schedule, then the loop resumes batch 14 part 2.
+
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
 - **Implementation completed:** `singleFlight(flag, run, onBusy)` in `web/src/features/orders/view.ts`: one request at a time per list, the flag set synchronously before any re-render and cleared when the call settles (success or failure). `OrdersClient` keeps one flag per list (`useRef`) and a loading state; the button is `disabled` and `aria-busy` while a page loads and reads "Loading older…". No new dependency.
