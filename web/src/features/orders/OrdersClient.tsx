@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createClient } from "@/api/client";
 
@@ -15,6 +15,7 @@ import {
   fillsView,
   gateForSession,
   ordersView,
+  singleFlight,
 } from "./view";
 
 type Client = ReturnType<typeof createClient>;
@@ -30,6 +31,8 @@ export function OrdersClient() {
   const [account, setAccount] = useState<string | null>(null);
   const [orders, setOrders] = useState<ListView<OrderRowView>>({ kind: "checking" });
   const [fills, setFills] = useState<ListView<FillRowView>>({ kind: "checking" });
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [loadingFills, setLoadingFills] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -77,13 +80,25 @@ export function OrdersClient() {
     setFills((shown) => appended(shown, next));
   }, [account, client, fills]);
 
+  // One page request at a time per list (the flags survive the re-render a tap causes).
+  const ordersInFlight = useRef(false);
+  const fillsInFlight = useRef(false);
+  const pageOrders = useCallback(
+    () => singleFlight(ordersInFlight, moreOrders, setLoadingOrders),
+    [moreOrders],
+  );
+  const pageFills = useCallback(
+    () => singleFlight(fillsInFlight, moreFills, setLoadingFills),
+    [moreFills],
+  );
+
   return (
     <main className="page">
       <nav className="crumbs">
         <Link href="/">Home</Link>
       </nav>
-      <OrderList view={orders} onMore={() => void moreOrders()} />
-      <FillList view={fills} onMore={() => void moreFills()} />
+      <OrderList view={orders} onMore={() => void pageOrders()} loading={loadingOrders} />
+      <FillList view={fills} onMore={() => void pageFills()} loading={loadingFills} />
     </main>
   );
 }

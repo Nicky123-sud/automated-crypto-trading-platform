@@ -115,6 +115,28 @@ function page<Item, Row>(
 export const ordersView = (result: ApiResult<OrderPage>): ListView<OrderRowView> => page(result, order);
 export const fillsView = (result: ApiResult<FillPage>): ListView<FillRowView> => page(result, fill);
 
+/**
+ * One request at a time per list: while `flag` says a call is in flight, a further call does
+ * nothing, so a double tap on "Show older" cannot fetch and append the same page twice. The flag
+ * is set synchronously (before any re-render). `onBusy` drives the button's disabled state; both
+ * are cleared when the call settles, whether it succeeded or failed.
+ */
+export async function singleFlight(
+  flag: { current: boolean },
+  run: () => Promise<void>,
+  onBusy: (busy: boolean) => void,
+): Promise<void> {
+  if (flag.current) return;
+  flag.current = true;
+  onBusy(true);
+  try {
+    await run();
+  } finally {
+    flag.current = false;
+    onBusy(false);
+  }
+}
+
 /** A further page appended to what is shown; an error keeps the rows and offers no more. */
 export function appended<Row>(shown: ListView<Row>, next: ListView<Row>): ListView<Row> {
   if (shown.kind !== "ready") return next;
