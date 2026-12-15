@@ -410,6 +410,7 @@ def test_runner_a_balance_moved_by_a_recorded_fill_stays_clean(conn: Connection)
             ExchangeTrade("BTC/USDT", "5", "77", datetime(2026, 12, 15, 12, 0, 30, tzinfo=UTC))
         ]
     }
+    act_as(conn, account)  # as trading_app: never the superuser, which bypasses RLS
     result = runner.run(
         conn,
         account,
@@ -424,6 +425,29 @@ def test_runner_a_balance_moved_by_a_recorded_fill_stays_clean(conn: Connection)
         text("SELECT differences FROM reconciliation_runs ORDER BY id DESC LIMIT 1")
     ).scalar_one()
     assert (result.outcome, result.differences) == ("clean", 0), stored
+
+
+def test_runner_r1_sees_only_its_account_even_without_row_level_security(
+    conn: Connection,
+) -> None:
+    """R1 does not rest on RLS alone: run as the superuser (which bypasses RLS), another
+    account's live order is still not this account's difference."""
+    a, b = an_account(conn), an_account(conn)
+    not_halted(conn, a)
+    create(conn, b, cid="OTHERACCOUNTORDER")  # B's live order, young and not on A's exchange
+    conn.execute(text("RESET ROLE"))  # the superuser: RLS does not filter anything now
+    conn.execute(text("SELECT set_config('app.account_id', :a, false)"), {"a": a})
+    clock = iter(datetime(2026, 12, 15, 12, 0, tzinfo=UTC) + timedelta(seconds=i) for i in range(9))
+    result = runner.run(
+        conn,
+        a,
+        FakeExchange(),
+        trigger="start",
+        source="testnet",
+        clock=lambda: next(clock),
+        commit=lambda: None,
+    )
+    assert (result.outcome, result.differences) == ("clean", 0)
 
 
 # The risk service's read (ADR-011 R4a, R4, R5c) -----------------------------------------------

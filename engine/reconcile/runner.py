@@ -82,12 +82,13 @@ def _session_account(conn: Connection, account: str) -> None:
     conn.execute(text("SELECT set_config('app.account_id', :a, false)"), {"a": account})
 
 
-def _baseline(conn: Connection) -> Baseline | None:
+def _baseline(conn: Connection, account: str) -> Baseline | None:
     row = conn.execute(
         text(
             "SELECT balances, started_at FROM reconciliation_runs"
-            " WHERE outcome <> 'stale' ORDER BY id DESC LIMIT 1"
-        )
+            " WHERE account_id = CAST(:a AS uuid) AND outcome <> 'stale' ORDER BY id DESC LIMIT 1"
+        ),
+        {"a": account},
     ).first()
     if row is None:
         return None
@@ -95,24 +96,29 @@ def _baseline(conn: Connection) -> Baseline | None:
     return Baseline(balances, row.started_at)
 
 
-def _ours(conn: Connection, baseline: Baseline | None, read_at: datetime) -> OurView:
+def _ours(conn: Connection, account: str, baseline: Baseline | None, read_at: datetime) -> OurView:
+    """This account's rows only: filtered explicitly as well as by row-level security (R1)."""
     live = conn.execute(
         text(
             "SELECT client_order_id, pair, created_at FROM orders"
-            " WHERE venue = :venue AND state = ANY(:states)"
+            " WHERE account_id = CAST(:a AS uuid) AND venue = :venue AND state = ANY(:states)"
         ),
-        {"venue": VENUE, "states": [str(s) for s in LIVE_STATES]},
+        {"a": account, "venue": VENUE, "states": [str(s) for s in LIVE_STATES]},
     ).all()
     issued = conn.execute(
-        text("SELECT client_order_id, exchange_order_id FROM orders WHERE venue = :venue"),
-        {"venue": VENUE},
+        text(
+            "SELECT client_order_id, exchange_order_id FROM orders"
+            " WHERE account_id = CAST(:a AS uuid) AND venue = :venue"
+        ),
+        {"a": account, "venue": VENUE},
     ).all()
     recorded = conn.execute(
         text(
             "SELECT o.exchange_order_id, f.trade_id FROM fills f JOIN orders o"
             " ON o.id = f.order_id AND o.account_id = f.account_id"
-            " WHERE o.exchange_order_id IS NOT NULL"
-        )
+            " WHERE f.account_id = CAST(:a AS uuid) AND o.exchange_order_id IS NOT NULL"
+        ),
+        {"a": account},
     ).all()
     fills: Sequence[Row[Any]] = []
     if baseline is not None:
@@ -120,9 +126,10 @@ def _ours(conn: Connection, baseline: Baseline | None, read_at: datetime) -> Our
             text(
                 "SELECT o.pair, o.side, f.quantity, f.price, f.fee, f.fee_asset, f.filled_at"
                 " FROM fills f JOIN orders o ON o.id = f.order_id AND o.account_id = f.account_id"
-                " WHERE f.filled_at > :since AND f.filled_at <= :until ORDER BY f.filled_at, f.id"
+                " WHERE f.account_id = CAST(:a AS uuid) AND f.filled_at > :since"
+                " AND f.filled_at <= :until ORDER BY f.filled_at, f.id"
             ),
-            {"since": baseline.read_at, "until": read_at},
+            {"a": account, "since": baseline.read_at, "until": read_at},
         ).all()
     return OurView(
         live_orders=[LiveOrder(r.client_order_id, r.pair, r.created_at) for r in live],
@@ -212,7 +219,7 @@ def run(  # noqa: PLR0913 - the session, the account, the exchange and the run's
             if applied.unknown:
                 stale_reason = "order_lookup_unanswered"
         seen: ExchangeView | None = None
-        baseline = _baseline(conn)
+        baseline = _baseline(conn, account)
         read_at = clock()
         if stale_reason is None:
             since = (baseline.read_at if baseline else read_at - FIRST_RUN_LOOKBACK) - IN_FLIGHT
@@ -227,7 +234,7 @@ def run(  # noqa: PLR0913 - the session, the account, the exchange and the run's
             run_id = _record(conn, account, trigger, source, "stale", differences, None, started)
             commit()
             return Run(run_id, "stale", len(differences))
-        result = classify(_ours(conn, baseline, read_at), seen, clock())
+        result = classify(_ours(conn, account, baseline, read_at), seen, clock())
         balances = {asset: format(value, "f") for asset, value in result.balances.items()}
         records = [d.as_record() for d in result.differences]
         run_id = _record(conn, account, trigger, source, result.outcome, records, balances, read_at)
