@@ -170,11 +170,21 @@ READERS: Final = {
     "fills": {"trading_app"},
 }
 API_COLUMNS: Final = {
-    "orders": (
-        "id account_id venue pair side order_type quantity price state filled_quantity"
-        " created_at updated_at"
-    ).split(),
-    "fills": "id account_id order_id quantity price fee fee_asset filled_at".split(),
+    "orders": [
+        "id",
+        "account_id",
+        "venue",
+        "pair",
+        "side",
+        "order_type",
+        "quantity",
+        "price",
+        "state",
+        "filled_quantity",
+        "created_at",
+        "updated_at",
+    ],
+    "fills": ["id", "account_id", "order_id", "quantity", "price", "fee", "fee_asset", "filled_at"],
 }
 WITHHELD: Final = {
     "orders": ["client_order_id", "source_id", "exchange_order_id", "source"],

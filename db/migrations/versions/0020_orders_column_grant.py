@@ -21,21 +21,19 @@ down_revision = "0019"
 branch_labels = None
 depends_on = None
 
-ORDER_COLUMNS = (
-    "id, account_id, venue, pair, side, order_type, quantity, price, state, filled_quantity,"
-    " created_at, updated_at"
-)
-FILL_COLUMNS = "id, account_id, order_id, quantity, price, fee, fee_asset, filled_at"
-
-UPGRADE = f"""
+UPGRADE = """
 REVOKE SELECT ON orders, fills FROM api_app;
-GRANT SELECT ({ORDER_COLUMNS}) ON orders TO api_app;
-GRANT SELECT ({FILL_COLUMNS}) ON fills TO api_app;
+GRANT SELECT (id, account_id, venue, pair, side, order_type, quantity, price, state,
+              filled_quantity, created_at, updated_at) ON orders TO api_app;
+GRANT SELECT (id, account_id, order_id, quantity, price, fee, fee_asset, filled_at)
+    ON fills TO api_app;
 """
 
-DOWNGRADE = f"""
-REVOKE SELECT ({ORDER_COLUMNS}) ON orders FROM api_app;
-REVOKE SELECT ({FILL_COLUMNS}) ON fills FROM api_app;
+DOWNGRADE = """
+REVOKE SELECT (id, account_id, venue, pair, side, order_type, quantity, price, state,
+               filled_quantity, created_at, updated_at) ON orders FROM api_app;
+REVOKE SELECT (id, account_id, order_id, quantity, price, fee, fee_asset, filled_at)
+    ON fills FROM api_app;
 GRANT SELECT ON orders, fills TO api_app;
 """
 
