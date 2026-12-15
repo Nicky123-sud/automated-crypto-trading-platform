@@ -91,6 +91,7 @@ For every draft PR:
    - choose the next ticket and refine it to the full standard if needed;
    - mark it `READY` only when its prerequisites and approvals hold.
 6. **A47 (8 Dec 2026): no automatic merges.** Until the owner says otherwise, every PR, docs-only included, waits for the owner's "merge N"; the self-merge allowed by A34 and A38 (items 4 and 5) is suspended. Tickets are worked one at a time, each with its own branch, tests, security checks, evidence and draft PR.
+7. **A63 (15 Dec 2026): continuous loop and automatic merge of non-critical PRs.** Claude Code runs a continuous loop on READY scopes within the A59/A61 caps, marks a draft PR ready for review only when its evidence is complete, and never merges. Claude Web's scheduled review run reviews every ready PR from code, tests and CI and posts its verdict with the head SHA. It squash-merges a PR only when it is non-critical (item 4's list; any doubt counts as critical) and every A63 gate holds on that exact head SHA in the same run: review PASS with no BLOCKER or HIGH open, every CI check green, branch current with `main`, dependencies merged, no open review thread or comment, no security alert, no new dependency, `main` green, no stop condition and no kill switch. Critical PRs wait for the owner's "merge N". The kill switch is an open issue labelled `automation-stop` or the owner's "STOP AUTOMATION"; only the owner's "resume automation" restarts.
 
 ## 5. Phase boundaries
 
