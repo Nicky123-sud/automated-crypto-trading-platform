@@ -59,6 +59,34 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 S3-12 Part C (#223), batch 13 step 2: sideways-rule sensitivity study (Claude Code)
+- **Objective:** evidence for the owner's #223 decision. No rule changed: `SIDEWAYS_DAYS` 60, `SIDEWAYS_BAND` 0.20 and the "proposed" status stay; every G1 verdict stays provisional.
+- **Implementation completed:** keyword `days` and `band` (defaults = the proposed rule) on `g1.within_sideways_band`, `sideways_runs`, `g1()`, the new public `g1.data_coverage`, and `regime.classify_at` and `classify`. New `backtest.sideways_sensitivity` and CLI: the 5 x 5 grid; runs and label shares per pair; criterion 1 per period in reference mode and per pair; the comparative part for candidate runs; JSON and CSV only outside the repository. Doc `docs/research/SIDEWAYS_SENSITIVITY.md` (how to run, no results).
+- **Finding (#223 brief case 6):** `sideways_runs` slid by list position, so a run could span a missing or repeated day. Fixed: a window must be consecutive calendar days (`g1.consecutive_days`). Failing-first: the two new tests fail on `main`'s code and pass now. The existing boundary test's two-run fixture (the same 60 dates repeated) is replaced with 120 consecutive days, with the same expectation; the old fixture also passes on the fixed code (Claude Web's review, 15 Dec 2026).
+- **Tests executed (VERIFIED, local):** `backtest/tests`: 481 passed, 2 skipped before the last additions; the study's file: 40 passed; `sideways_sensitivity.py` 100%, `g1.py` 100%, `regime.py` 100%, package 97%. Mutation: with the repository-path refusal removed, 4 tests fail. `ruff`, `ruff format`, `mypy` (322 files): clean. The owner brief's nine known-answer cases are not in the repository; nine cases covering the same situations are named in the test file for Claude Web to map.
+- **Security findings:** none. Reason texts name the rule and counts only (A32).
+- **Known limitations:** the local run used public Binance Vision daily candles and illustrative periods (the research catalog and private store need the database, which was unavailable locally), so the comparative part was skipped. Results are outside the repository; the matrix is in the batch report.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical); the owner's #223 decision.
+- **Next recommended task:** batch 11e B2 after the owner's rule.
+
+## 2026-12-15 S4-14 Part B (#72), batch 13 step 5: adversarial tests for S4-09 and S4-10 (Claude Code)
+- **Objective:** attack the merged risk client (S4-09) and order client and lifecycle (S4-10) with fakes, and show every attack fails closed. Tests only; no production code changed.
+- **Implementation completed:** `engine/tests/test_adversarial_part_b.py`: random well-formed forged signatures (property); genuine answers swapped between two requests in flight (reordering); every prefix of an approve body and of a clear halt answer (truncation, both signed for the full body and for the prefix); a halt landing between approval and send, which also spends the approval; any amount from 0 to 2 in steps of 1e-8 is confirmed only when above 0 and within the approved quantity (property); the same client order id placed 2, 3 and 5 times gives one order; any schedule of timeouts, lost answers, 5xx and 429 looks the order up before every send and never creates two orders (property); a DELETE is sent only for a plain entry order, over random order types and list ids (property). `db/tests/test_adversarial_fills.py`: 12 seeded sequences of shuffled, partly repeated partial fills through the 0017 functions (total equals the distinct trades; `partially_filled` until full, then `filled`), and one trade too many refused with nothing changed.
+- **Tests executed (VERIFIED, local):** the new engine file: 13 passed; `engine/tests`: 649 passed, 4 skipped. Mutation: with `require_cancellable` removed from `cancel`, the DELETE property fails. `ruff`, `ruff format`, `mypy` (322 files): clean. The database file is **NOT VERIFIED locally** (Docker Desktop failing on this machine after the disk filled); CI's `database` job runs it.
+- **Security findings:** none: no attack succeeded, so no TD was filed.
+- **Known limitations:** the separate required CI job for the adversarial layer stays out of scope (a critical workflow change).
+- **Outstanding dependencies:** the owner's "merge N" (non-critical: tests only).
+- **Next recommended task:** batch 13 steps 1, 6 and 8 (critical, Track A).
+
+## 2026-12-15 S4-16 Part B (#234), batch 13 step 4: orders and fills screen, and #265 finding L2 (Claude Code)
+- **Objective:** a phone-first, read-only screen of the signed-in user's own orders and fills, every value labelled; and L2: a fill cursor whose id overflows bigint is 422, not 503.
+- **Implementation completed:** `/orders` page (`web/src/features/orders/`: pure `view.ts`, presentational `Orders.tsx`, `OrdersClient.tsx`); the API client's `orders` and `fills`; an "Orders and fills" link in the shell, account view only. One card per row; labels TESTNET, SIMULATED or UNAVAILABLE (never LIVE); no id of any kind shown; "Show older" while the API gives a cursor; a failed further page keeps the rows and says so; 401 to login, admin context and no active account get their own states; 403, 404 and 503 never invent a value. L2: `fill_cursor` refuses an id above 2**63 - 1 (`invalid_cursor`, 422).
+- **Tests executed:** L2 unit tests (`api/tests/test_orders_cursor_unit.py`): 6 passed; with the guard removed, 3 failed (VERIFIED, local). A database route test for L2 was added to `api/tests/orders/`. Vitest component tests (`web/src/features/orders/Orders.test.tsx`): **NOT VERIFIED locally**: the C: drive was full (0 bytes, then about 1.5 GB) and the web install could not complete; CI's `web` job is the evidence. The Playwright case waits for #181.
+- **Security findings:** none.
+- **Known limitations:** L1 (column-level grant) is TD-35 #266, not here. No screenshot yet (local build not possible).
+- **Outstanding dependencies:** CI green; the owner's "merge N" (non-critical).
+- **Next recommended task:** batch 13 steps 5, 6 and 8 (#264 merged).
+
 ## 2026-12-14 S4-09 (#67): batch 11e fixes F1, F2, G1, S1 and compose wiring, branch work (Claude Code)
 - **Objective:** the required fixes from Claude Web's review of the S4-09 branch (batch 11e fixes, 14 Dec ~17:50 UTC). A1.3 option A was approved by the owner on 14 Dec 2026 13:11 UTC with seven requirements; options B and C are rejected. Still no PR until #246 merges (Track A cap).
 - **Implementation completed:**
