@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 TD-36 (#267), Phase 4 scope 5: the halt check carries a request id the answer must echo (Claude Code)
+- **Objective:** close #264 finding N1: a signed "not halted" answer could be replayed within the freshness window, because two checks for the same account in the same second had the same request signature.
+- **Implementation completed:** `POST /v1/halt-check` body is exactly `{"account_id", "request_id"}`, both canonical non-nil uuids (TD-30); anything else, the old shape included, is 400 `invalid_request`, `malformed_body`. Every 200 answer echoes `request_id` inside the signed body (the F1 response signature covers it); the service stores nothing (option A). `HttpRiskClient.halt_reason()` sends a fresh uuid4 per check and returns `halt_unknown` (no entry) for an answer whose signed body does not echo its own id. No change to halt semantics, `read_halt`, limits or the approvals endpoint. S4-09 ticket and RISK_ENGINE_ARCHITECTURE updated; the Freqtrade container test's fake service echoes the id.
+- **Files changed:** `risk/src/riskengine/app.py`, `engine/strategy/risk_http.py`, `risk/tests/test_halt_check.py`, `risk/tests/test_halt_check_db.py`, `risk/tests/test_response_signature.py`, `engine/tests/test_risk_http.py`, `engine/strategy/container_tests/test_risk_service_in_freqtrade.py`, the two docs, the TD-36 ticket, this file.
+- **Tests executed (VERIFIED, local):** `risk/tests` and `engine/tests` 1010 passed, 8 skipped; `risk/tests/test_halt_check_db.py` 6 passed (throwaway TimescaleDB). New: two same-second checks carry different signatures; each answer echoes its own id; the old body and every bad request id are malformed; each check sends a fresh id; an answer captured for one check is refused for another; an answer without this check's id is `halt_unknown`. Mutations: the bot without its echo check (4 fail), the service without its echo (2 fail). `ruff`, `mypy` (325 files), Bandit: clean.
+- **Security findings:** this closes N1.
+- **Known limitations:** the PR is held by the A59 workstream A cap (#309 and #311 await the owner). TD-33 (#261) will touch the same files and is stacked on this branch.
+- **Outstanding dependencies:** a free workstream A critical slot; CI; Claude Web's review; the owner's "merge N".
+- **Next recommended task:** TD-33 on a branch stacked on this one.
+
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
 - **Implementation completed:** `singleFlight(flag, run, onBusy)` in `web/src/features/orders/view.ts`: one request at a time per list, the flag set synchronously before any re-render and cleared when the call settles (success or failure). `OrdersClient` keeps one flag per list (`useRef`) and a loading state; the button is `disabled` and `aria-busy` while a page loads and reads "Loading older…". No new dependency.

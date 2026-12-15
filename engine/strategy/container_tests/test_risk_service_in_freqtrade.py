@@ -55,6 +55,9 @@ class Service(BaseHTTPRequestHandler):
         )
         Service.seen.append((self.path, good, json.loads(body)))
         status, answer = Service.answers[self.path] if good else (401, {"halted": True})
+        sent = json.loads(body)
+        if self.path == "/v1/halt-check" and "request_id" in sent:
+            answer = {**answer, "request_id": sent["request_id"]}  # TD-36: the service echoes it
         raw = json.dumps(answer).encode()
         self.send_response(status)
         self.send_header("Content-Length", str(len(raw)))

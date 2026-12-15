@@ -252,6 +252,7 @@ class HttpRiskClient:
         transport: Transport = urllib_transport,
         monotonic: Callable[[], float] = time.monotonic,
         wall_seconds: Callable[[], int] = lambda: int(time.time()),
+        new_request_id: Callable[[], str] = lambda: str(uuid.uuid4()),
     ) -> None:
         if urlsplit(base_url).scheme not in ("http", "https"):
             raise ValueError("the risk service URL must be http or https")
@@ -271,6 +272,7 @@ class HttpRiskClient:
         self._transport = transport
         self._monotonic = monotonic
         self._wall = wall_seconds
+        self._new_request_id = new_request_id  # TD-36: a fresh id per halt check (tests replace it)
         self._approvals: dict[str, Approval] = {}
 
     def __repr__(self) -> str:  # the key never appears
@@ -346,8 +348,15 @@ class HttpRiskClient:
 
     def halt_reason(self) -> str | None:
         """None only for a verified 200 that says the account and platform are not halted; an
-        unreachable, unverified (F1) or unreadable answer is ``halt_unknown``."""
-        body = json.dumps({"account_id": self._account_id}, separators=(",", ":")).encode()
+        unreachable, unverified (F1) or unreadable answer is ``halt_unknown``.
+
+        TD-36 (#267): each check sends a fresh ``request_id`` (uuid4) inside the signed body and
+        accepts only an answer whose signed body echoes it, so an answer captured for one check
+        (a "not halted" from just before a halt was raised) is refused for any other."""
+        request_id = self._new_request_id()
+        body = json.dumps(
+            {"account_id": self._account_id, "request_id": request_id}, separators=(",", ":")
+        ).encode()
         answer = self._post(HALT_CHECK_PATH, body)
         if isinstance(answer, str) or answer[0] != 200:
             return HALT_UNKNOWN
@@ -357,6 +366,8 @@ class HttpRiskClient:
             return HALT_UNKNOWN
         if not isinstance(parsed, dict) or not isinstance(parsed.get("reasons"), list):
             return HALT_UNKNOWN
+        if parsed.get("request_id") != request_id:
+            return HALT_UNKNOWN  # an answer to another check (replayed or reordered): no entry
         if parsed.get("halted") is False and parsed["reasons"] == []:
             return None
         return HALTED_BEFORE_SEND if parsed.get("halted") is True else HALT_UNKNOWN

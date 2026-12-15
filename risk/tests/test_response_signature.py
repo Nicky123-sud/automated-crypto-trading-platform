@@ -32,7 +32,7 @@ VALID_APPROVAL = json.dumps(
         "signal_ts": "2026-12-14T12:00:00+00:00",
     }
 ).encode()
-HALT_BODY = json.dumps({"account_id": ACCOUNT}).encode()
+HALT_BODY = json.dumps({"account_id": ACCOUNT, "request_id": str(uuid.uuid4())}).encode()  # TD-36
 
 
 def send(path: str, raw: bytes, headers: dict[str, str]) -> Any:
@@ -96,7 +96,8 @@ def test_every_answer_is_signed_and_bound_to_its_request(
 def test_a_clear_halt_answer_is_signed(clear_halt: None) -> None:
     headers = signed("/v1/halt-check", HALT_BODY)
     answer = send("/v1/halt-check", HALT_BODY, headers)
-    assert (answer.status_code, answer.json()) == (200, {"halted": False, "reasons": []})
+    expected = {"halted": False, "reasons": [], "request_id": json.loads(HALT_BODY)["request_id"]}
+    assert (answer.status_code, answer.json()) == (200, expected)  # TD-36: the id is echoed
     assert_signed_for(answer, "/v1/halt-check", headers[auth.SIGNATURE_HEADER])
 
 

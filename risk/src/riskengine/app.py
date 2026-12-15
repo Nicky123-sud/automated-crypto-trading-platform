@@ -297,13 +297,18 @@ async def _halt_check(
             state.auth_failures[failure] += 1
             log.warning("halt_check_unauthenticated", reason=failure)
             return _halt_answer([UNAUTHENTICATED], status=401)
-        account_id = _halt_check_account(body)
-        if account_id is None:
-            return _halt_answer([INVALID_REQUEST], status=400)
+        ids = _halt_check_ids(body)
+        if ids is None:
+            return _halt_answer([INVALID_REQUEST, "malformed_body"], status=400)
+        account_id, request_id = ids
         halt = await _halt_of(engine, account_id)
         if halt is None:
             return _halt_answer([HALT_UNKNOWN], status=503)
-        return JSONResponse({"halted": halt.halted, "reasons": list(halt.reasons())})
+        # TD-36 (#267): the answer echoes the request's id inside the signed body, so an answer
+        # captured for one check is refused by the bot for any other. Nothing is stored.
+        return JSONResponse(
+            {"halted": halt.halted, "reasons": list(halt.reasons()), "request_id": str(request_id)}
+        )
     except Exception as exc:
         log.error("halt_check_internal_error", error_type=type(exc).__name__)
         return _halt_answer([HALT_UNKNOWN], status=503)
@@ -314,15 +319,20 @@ def _halt_answer(reasons: list[str], *, status: int) -> JSONResponse:
     return JSONResponse({"halted": True, "reasons": reasons}, status_code=status)
 
 
-def _halt_check_account(body: bytes) -> UUID | None:
-    """The one field of a halt-check body: exactly ``{"account_id": <canonical uuid>}``."""
+def _halt_check_ids(body: bytes) -> tuple[UUID, UUID] | None:
+    """A halt-check body is exactly ``{"account_id": <uuid>, "request_id": <uuid>}`` (TD-36,
+    #267), both canonical, lower-case and non-nil (TD-30). Anything else, the old body without
+    ``request_id`` included, is ``malformed_body``."""
     try:
         raw = json.loads(body, object_pairs_hook=_unique_keys)
     except (ValueError, RecursionError):  # TD-34 (#262): nesting too deep is invalid, not 503
         return None
-    if not isinstance(raw, dict) or set(raw) != {"account_id"}:
+    if not isinstance(raw, dict) or set(raw) != {"account_id", "request_id"}:
         return None
-    return _uuid(raw["account_id"])
+    account_id, request_id = _uuid(raw["account_id"]), _uuid(raw["request_id"])
+    if account_id is None or request_id is None:
+        return None
+    return account_id, request_id
 
 
 async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
