@@ -16,9 +16,15 @@ from riskengine.daily_loss import Daily, StartOfDay
 from riskengine.equity import MARK_MAX_AGE, Balance, EquityError, Mark, compute_equity, utc
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
+from riskengine.reconciliation import Reconciliation
 from riskengine.snapshots import trading_day
 
 from tradecore.config import APPROVED_CEILINGS, load_risk_config
+
+# S4-12: a fresh, clean reconciliation, so these tests reach the checks after it.
+RECONCILED = Reconciliation(
+    datetime(2026, 12, 15, tzinfo=UTC), "clean", datetime(2026, 12, 15, tzinfo=UTC)
+)
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 D = Decimal
@@ -301,7 +307,9 @@ def a_good_day(capital_view: Capital | None) -> Daily:
 
 
 def decide(capital_view: Capital | None, halt: Halt | None = NOT_HALTED) -> tuple[str, ...]:
-    decision = pipeline.decide_safely(REQUEST, halt, a_good_day(capital_view), capital_view)
+    decision = pipeline.decide_safely(
+        REQUEST, halt, a_good_day(capital_view), capital_view, reconciliation=RECONCILED
+    )
     assert decision.decision == "refuse" and decision.quantity is None
     return decision.reasons
 
