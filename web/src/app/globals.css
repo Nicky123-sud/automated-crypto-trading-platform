@@ -370,3 +370,10 @@ table.runs td {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* S4-16 Part B: orders and fills, one card per row (phone first). */
+ul.cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}

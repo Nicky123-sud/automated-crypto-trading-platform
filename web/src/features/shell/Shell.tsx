@@ -80,6 +80,9 @@ export function Shell({ view, onSwitch, children }: Props) {
             {view.context === "admin" ? "Platform admin view" : "Account view"}
           </span>
         ) : null}
+        {view.kind === "ready" && view.context === "viewer" ? (
+          <Link href="/orders">Orders and fills</Link>
+        ) : null}
         <Link href="/logout">Sign out</Link>
       </header>
       <main>
