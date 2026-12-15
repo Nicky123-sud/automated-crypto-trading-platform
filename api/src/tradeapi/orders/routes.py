@@ -45,6 +45,7 @@ __all__ = ["DEFAULT_LIMIT", "MAX_LIMIT", "TESTNET_VENUE", "router"]
 MAX_LIMIT: Final = 100
 DEFAULT_LIMIT: Final = 50
 MAX_CURSOR: Final = 200
+MAX_BIGINT: Final = 2**63 - 1  # fills.id is a bigint (#265 finding L2)
 TESTNET_VENUE: Final = "binance-spot-testnet"
 READ = [requires(Declaration.ACCOUNT_VIEWER)]
 
@@ -139,8 +140,8 @@ def fill_cursor(cursor: str | None) -> tuple[datetime, int] | None:
     if cursor is None:
         return None
     at, key = _decode(cursor)
-    if not key.isascii() or not key.isdigit() or len(key) > 19:
-        raise INVALID_CURSOR
+    if not key.isascii() or not key.isdigit() or len(key) > 19 or int(key) > MAX_BIGINT:
+        raise INVALID_CURSOR  # L2: an id above bigint was a database error (503), now 422
     return at, int(key)
 
 
