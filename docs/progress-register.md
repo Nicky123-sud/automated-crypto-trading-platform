@@ -8,7 +8,7 @@
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
 | Working mode | A47: every PR waits for the owner's "merge N". Batch 8 (10 Dec): two tracks, up to three tickets each, never more than two unmerged PRs deep in one stack (owner's instruction for this batch; A59 is a proposal, not recorded) |
-| Issues closed per phase (GitHub milestones, 10 Dec) | P1 13/17; P2 12/20; P3 7/14; P4 2/15; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
+| Issues closed per phase (GitHub milestones, 15 Dec, after the #275 sync) | P0 0/0 (done through PR #1); P1 14/18; P2 28/69; P3 10/17; P4 10/31; P5 0/10; P6 0/13; P7 0/8; P8 0/6; P9 0/3 |
 | Gates | G1: Awaiting (the runner exists, S3-04; no candidate assessed). G2: Awaiting (S3-05 not merged). G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Migrations on `main` | 0001 to 0013 (0013 persistent halt, S4-07a). #197 holds 0014 |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
@@ -58,6 +58,17 @@
 | Owner decisions outstanding | A59 (two-track pace); see the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-15 Phase and issue sync to GitHub, A62 (#275) (Claude Code, project thread)
+
+- **Objective:** on the owner's validation and approval of all phases needed for deployment (15 Dec 2026, 15:17 and 15:18 UTC), confirm every phase, milestone and issue is on GitHub in sync with the Markdown specs; file what is missing; record A62.
+- **Implementation completed:** compared every spec file in `docs/sprint-1/issues/` and `docs/roadmap/issues/` with all 143 GitHub issues (REST, open and closed): every existing spec had an issue, no duplicate spec IDs (VERIFIED). Gaps were work implied but never ticketed. Filed 30 issues, none READY: S2-15 epic #276 and S2-16 #277 (specs in open PR #206, bodies copied with a sync note), S2-15a to S2-15k #278 to #289 (15 Dec AfrikaFX pack), S2-17 to S2-21 #290 to #294 (system health and bot state, Markets, Performance, Strategies, activity log), S2-22 #295, S3-13 #296, S4-17 #297 (risk status and stop verification reads), S4-18 #298, S4-19 #299, S5-10 #300, S6-11 #301 (logs, metrics, dashboard), S6-12 #302 (notifications), S6-13 #303, S8-05 #304 (O22 data protection), S8-06 #305 (go-live cutover runbook); tracking issue #275. Each is in its phase milestone. Milestones set on 23 issues that had none; stale `status:ready`/`status:blocked` labels removed from 7 closed issues (#42, #49, #58, #59, #135, #141, #142).
+- **Files changed:** 28 new spec files; BACKLOG, issue index and phase tables (2, 3, 4, 5, 6, 8); decision register (A62); this register.
+- **Tests executed:** none needed for docs; governance check run before the PR (result in the PR).
+- **Security findings:** none. No secrets, hosts or personal data in any spec.
+- **Known limitations:** S2-15 and S2-16 spec files stay in PR #206 until it merges. Phase 7 and 9 had no gaps (S7-06/S7-07 cover finding fixes; S9-03 covers maintenance). Issues #41 (S2-07) and #43 (S2-09) look done but are open: owner check (INFERRED).
+- **Outstanding dependencies:** OWNER DECISION REQUIRED for "merge N" of this PR (it edits the decision register); C12 (S2-15g); O22 (S8-05).
+- **Next recommended task:** Claude Web refines S2-15h and S2-16a for the frontend track.
 
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.

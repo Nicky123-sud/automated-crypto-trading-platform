@@ -120,6 +120,9 @@ All S4 issues closed; drill passed on testnet; coverage met; the owner has decid
 | [S4-13](../issues/phase-04/S4-13-capital-ledger-split.md) | Capital ledger and profit-split instruction |
 | [S4-14](../issues/phase-04/S4-14-adversarial-suite.md) | Adversarial test suite |
 | [S4-15](../issues/phase-04/S4-15-kill-switch-drill.md) | Kill-switch drill on testnet |
+| [S4-17](../issues/phase-04/S4-17-risk-status-read.md) | Risk status and stop-verification reads, and the Risk Management page |
+| [S4-18](../issues/phase-04/S4-18-positions-page.md) | Positions page from the reconciled positions read |
+| [S4-19](../issues/phase-04/S4-19-phase-4-completion-report.md) | Phase 4 completion report with the kill-switch drill assessment |
 
 ## 18. Risks and unresolved decisions
 - Fast markets can make losses exceed the floor (ADR-007); the expectation statement must say so.

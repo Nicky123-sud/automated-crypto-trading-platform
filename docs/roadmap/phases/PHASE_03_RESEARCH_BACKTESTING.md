@@ -95,6 +95,7 @@ All S3 issues closed. Each candidate has a G1/G2 verdict with evidence. The owne
 | [S3-09](../issues/phase-03/S3-09-config-approval.md) | Owner-approved strategy configuration with 24-hour delay |
 | [S3-10](../issues/phase-03/S3-10-private-results-storage.md) | Private storage for results and parameters |
 | [S3-11](../issues/phase-03/S3-11-backtest-ui-gate-report.md) | Backtest pages and G1/G2 gate report |
+| [S3-13](../issues/phase-03/S3-13-phase-3-completion-g1-g2.md) | Phase 3 completion report with the G1 and G2 assessment |
 
 ## 18. Risks and unresolved decisions
 - Overfitting: mitigated by few parameters, walk-forward, deflated Sharpe and doubled costs.
