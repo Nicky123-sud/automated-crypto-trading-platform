@@ -59,6 +59,20 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 Test follow-ups for #272 and #273 (#72, #223), Phase 4 side scope S2 (Claude Code)
+- **Objective:** Claude Web's review items on #272 (L-1, L-2) and #273 (the owner brief's nine cases, the candidates input, the regime statistics).
+- **Implementation completed:**
+  - #272 L-1: `test_a_delete_is_sent_only_for_a_plain_entry_order` accepts only the exceptions the client documents for `cancel` (`ProtectiveStopError`, `ExchangeError`, `OutcomeUnknownError`); any other exception fails it.
+  - #272 L-2: `db/tests/test_adversarial_fills.py`: the same trade id redelivered with another quantity (smaller, larger, equal) is a duplicate or refused; the recorded total never changes.
+  - #273: the known answers are mapped to the brief's cases by number; gaps added: case 3 at 0.0001% beyond the band (100 and 120.00012), case 5 (a window crossing the period start is not counted by `data_coverage`), case 7 (a zero or negative close never qualifies in `sideways_runs` or `data_coverage`), case 8 (the first qualifying day is sideways, the day before is not), case 9 (the reason names the rule and counts only); case 2 asserts the sideways reason.
+  - #273: `load_candidates` refuses any JSON number in the `--candidates` file (numbers must be strings; `r` may be null); `regime_stats` takes trades in entry-day order, names its metric "sequential per-regime trade drawdown" in the output, and reports "R unavailable" when R was not recorded (never derived).
+- **Files changed:** `engine/tests/test_adversarial_part_b.py`, `db/tests/test_adversarial_fills.py`, `backtest/src/backtest/sideways_sensitivity.py`, `backtest/tests/test_sideways_sensitivity.py`, this file.
+- **Tests executed (VERIFIED, local):** `engine/tests/test_adversarial_part_b.py` 13 passed; `db/tests/test_adversarial_fills.py` 16 passed (throwaway TimescaleDB); `backtest/tests/test_sideways_sensitivity.py` and `test_g1.py` 77 passed, the study file 49 after the last change. Mutations: an undocumented exception from `cancel` fails the L-1 test; JSON numbers accepted fails the candidates test; no entry-day sort fails the order test (each mutant first survived a weaker version of the test, which was then strengthened). `ruff`, `mypy` (325 files): clean.
+- **Security findings:** none.
+- **Known limitations:** no rule changed: `SIDEWAYS_DAYS`, `SIDEWAYS_BAND` and the "proposed" status are untouched (owner deferred, 15 Dec 2026).
+- **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
+- **Next recommended task:** side scope S1 (#223 comparative study) when the research catalog's recorded runs are available locally.
+
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
 - **Implementation completed:** `singleFlight(flag, run, onBusy)` in `web/src/features/orders/view.ts`: one request at a time per list, the flag set synchronously before any re-render and cleared when the call settles (success or failure). `OrdersClient` keeps one flag per list (`useRef`) and a loading state; the button is `disabled` and `aria-busy` while a page loads and reads "Loading older…". No new dependency.
