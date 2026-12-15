@@ -243,3 +243,13 @@ def test_the_source_label_is_never_live() -> None:
     assert routes.source_of("binance-spot-testnet") == "testnet"
     for venue in ("binance-spot", "live", "", "BINANCE-SPOT-TESTNET"):
         assert routes.source_of(venue) == "unavailable"
+
+
+def test_a_fill_cursor_beyond_bigint_is_422_not_503(make_keys: Any) -> None:
+    """#265 finding L2: 19 digits above 2**63 - 1 reached the database and answered 503."""
+    alice = make_keys()
+    account = alice.user.accounts[0]
+    at = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
+    for key, status in ((2**63, 422), (10**19 - 1, 422), (2**63 - 1, 200)):
+        cursor = routes.encode_cursor(at, key)
+        assert fills(alice, account, f"?cursor={cursor}").status_code == status, key

@@ -59,6 +59,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 S4-16 Part B (#234), batch 13 step 4: orders and fills screen, and #265 finding L2 (Claude Code)
+- **Objective:** a phone-first, read-only screen of the signed-in user's own orders and fills, every value labelled; and L2: a fill cursor whose id overflows bigint is 422, not 503.
+- **Implementation completed:** `/orders` page (`web/src/features/orders/`: pure `view.ts`, presentational `Orders.tsx`, `OrdersClient.tsx`); the API client's `orders` and `fills`; an "Orders and fills" link in the shell, account view only. One card per row; labels TESTNET, SIMULATED or UNAVAILABLE (never LIVE); no id of any kind shown; "Show older" while the API gives a cursor; a failed further page keeps the rows and says so; 401 to login, admin context and no active account get their own states; 403, 404 and 503 never invent a value. L2: `fill_cursor` refuses an id above 2**63 - 1 (`invalid_cursor`, 422).
+- **Tests executed:** L2 unit tests (`api/tests/test_orders_cursor_unit.py`): 6 passed; with the guard removed, 3 failed (VERIFIED, local). A database route test for L2 was added to `api/tests/orders/`. Vitest component tests (`web/src/features/orders/Orders.test.tsx`): **NOT VERIFIED locally**: the C: drive was full (0 bytes, then about 1.5 GB) and the web install could not complete; CI's `web` job is the evidence. The Playwright case waits for #181.
+- **Security findings:** none.
+- **Known limitations:** L1 (column-level grant) is TD-35 #266, not here. No screenshot yet (local build not possible).
+- **Outstanding dependencies:** CI green; the owner's "merge N" (non-critical).
+- **Next recommended task:** batch 13 steps 5, 6 and 8 (#264 merged).
+
 ## 2026-12-14 S4-09 (#67): batch 11e fixes F1, F2, G1, S1 and compose wiring, branch work (Claude Code)
 - **Objective:** the required fixes from Claude Web's review of the S4-09 branch (batch 11e fixes, 14 Dec ~17:50 UTC). A1.3 option A was approved by the owner on 14 Dec 2026 13:11 UTC with seven requirements; options B and C are rejected. Still no PR until #246 merges (Track A cap).
 - **Implementation completed:**
