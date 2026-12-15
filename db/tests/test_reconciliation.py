@@ -391,7 +391,15 @@ def test_runner_a_balance_moved_by_a_recorded_fill_stays_clean(conn: Connection)
     move(conn, account, order, "submitted", "77")
     fill(conn, account, order, "5", "0.001")  # 0.001 BTC at 50000, fee 0.0000001 BTC
     conn.execute(text("RESET ROLE"))
-    conn.execute(text("UPDATE fills SET filled_at = '2026-12-15T12:00:30Z'"))  # after the start
+    # After the start run, and an order old enough not to count as in flight (the database
+    # clock, not the test's fixed clock, set created_at).
+    conn.execute(
+        text("UPDATE fills SET filled_at = '2026-12-15T12:00:30Z' WHERE order_id = :o"),
+        {"o": order},
+    )
+    conn.execute(
+        text("UPDATE orders SET created_at = '2026-12-15T11:00:00Z' WHERE id = :o"), {"o": order}
+    )
     exchange.balances_now = {
         "BTC": Decimal("1.0009999"),
         "USDT": Decimal("1000") - Decimal("50"),
@@ -411,7 +419,11 @@ def test_runner_a_balance_moved_by_a_recorded_fill_stays_clean(conn: Connection)
         clock=lambda: datetime(2026, 12, 15, 12, 1, tzinfo=UTC),
         commit=lambda: None,
     )
-    assert (result.outcome, result.differences) == ("clean", 0)
+    act_as(conn, account)
+    stored = conn.execute(
+        text("SELECT differences FROM reconciliation_runs ORDER BY id DESC LIMIT 1")
+    ).scalar_one()
+    assert (result.outcome, result.differences) == ("clean", 0), stored
 
 
 # The risk service's read (ADR-011 R4a, R4, R5c) -----------------------------------------------
