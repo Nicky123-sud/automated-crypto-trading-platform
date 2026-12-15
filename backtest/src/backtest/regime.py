@@ -101,24 +101,36 @@ def label_at(table: dict[datetime, str], at: datetime | None) -> str:
     return table.get(at, WARMUP)
 
 
-def classify_at(closes: Sequence[tuple[date, Decimal]], index: int) -> str:
-    """The S5-09 research regime of day ``index``, from ``closes[: index + 1]`` only."""
-    if index + 1 < SIDEWAYS_DAYS:
+def classify_at(
+    closes: Sequence[tuple[date, Decimal]],
+    index: int,
+    *,
+    days: int = SIDEWAYS_DAYS,
+    band: Decimal = SIDEWAYS_BAND,
+) -> str:
+    """The S5-09 research regime of day ``index``, from ``closes[: index + 1]`` only. ``days``
+    and ``band`` default to the proposed rule (other values: #223 Part C only)."""
+    if index + 1 < days:
         return "unknown"
-    window = closes[index + 1 - SIDEWAYS_DAYS : index + 1]
-    days = [day for day, _ in window]
-    span = timedelta(days=SIDEWAYS_DAYS - 1)
-    if days != sorted(set(days)) or days[-1] - days[0] != span:
+    window = closes[index + 1 - days : index + 1]
+    seen = [day for day, _ in window]
+    span = timedelta(days=days - 1)
+    if seen != sorted(set(seen)) or seen[-1] - seen[0] != span:
         return "unknown"  # a missing, repeated or out-of-order day inside the window
     values = [close for _, close in window]
-    if within_sideways_band(values):
+    if within_sideways_band(values, days=days, band=band):
         return "sideways"
     first, last = values[0], values[-1]
-    if first > 0 and abs(last / first - Decimal(1)) > SIDEWAYS_BAND:
+    if first > 0 and abs(last / first - Decimal(1)) > band:
         return "trend"
     return "range"
 
 
-def classify(closes: Sequence[tuple[date, Decimal]]) -> list[str]:
+def classify(
+    closes: Sequence[tuple[date, Decimal]],
+    *,
+    days: int = SIDEWAYS_DAYS,
+    band: Decimal = SIDEWAYS_BAND,
+) -> list[str]:
     """The research regime of every day, in order (daily closes sorted by day, no look-ahead)."""
-    return [classify_at(closes, index) for index in range(len(closes))]
+    return [classify_at(closes, i, days=days, band=band) for i in range(len(closes))]
