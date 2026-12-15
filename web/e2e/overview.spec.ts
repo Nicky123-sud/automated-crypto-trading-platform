@@ -25,7 +25,7 @@ async function csrf(page: Page): Promise<string> {
 
 test("user A sees their own account, labelled values only, and cannot reach account B", async ({ page }) => {
   await signIn(page, userA);
-  await expect(page.getByText(userA.account_name).first()).toBeVisible();
+  await expect(page.getByText(userA.account_name, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(userB.account_name)).toHaveCount(0);
 
   // Every price carries its source: the e2e feed is a recorded fixture, labelled SIMULATED.
@@ -53,6 +53,6 @@ test("user A sees their own account, labelled values only, and cannot reach acco
 
 test("user B sees only account B", async ({ page }) => {
   await signIn(page, userB);
-  await expect(page.getByText(userB.account_name).first()).toBeVisible();
+  await expect(page.getByText(userB.account_name, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(userA.account_name)).toHaveCount(0);
 });

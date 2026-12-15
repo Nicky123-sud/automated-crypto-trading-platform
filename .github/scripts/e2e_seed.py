@@ -6,7 +6,7 @@ Run from the repository root against the stack, with the stack's own secrets::
         E2E_USERS_FILE=$RUNNER_TEMP/e2e-users.json \\
         uv run --locked python .github/scripts/e2e_seed.py
     # Redis is not published to the host: the prices are written from inside the api container.
-    docker compose -f infra/compose/compose.yaml exec -T api \\
+    docker compose -f infra/compose/compose.yaml exec -T -e GITHUB_ACTIONS -e CI api \\
         python - --prices-only < .github/scripts/e2e_seed.py
 
 - Two users, each the owner of one account of their own ("E2E Ledger Alpha", "E2E Ledger Bravo"),
@@ -17,6 +17,10 @@ Run from the repository root against the stack, with the stack's own secrets::
   ``source: "simulated"`` (A40): the e2e stack never reads a live feed.
 
 It prints counts only. CI only: the stack and every secret are throwaway, generated per run.
+It refuses to run (exit 1, nothing written, no database or Redis connection opened) unless
+``GITHUB_ACTIONS`` and ``CI`` are both exactly ``"true"``, on both paths: it is on the TD-11
+price-writer allow-list only on that condition (owner, 15 Dec 2026). The prices path runs inside
+the api container, so the workflow passes both variables with ``exec -e``.
 """
 
 from __future__ import annotations
@@ -43,6 +47,15 @@ PRICES = {  # a recorded snapshot; labelled simulated wherever it is shown
     "ETH/USDT": ("3100.01", "3100.05", "3100.03"),
     "BNB/USDT": ("580.10", "580.20", "580.15"),
 }
+
+
+def require_ci() -> None:
+    """Refuse unless this is a GitHub Actions run: both variables exactly "true"."""
+    if os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("CI") != "true":
+        raise SystemExit(
+            "e2e_seed: refused: runs only in GitHub Actions CI"
+            ' (GITHUB_ACTIONS and CI must both be "true")'
+        )
 
 
 def _env(name: str) -> str:
@@ -142,6 +155,7 @@ def publish_prices(client: redis.Redis) -> int:
 
 
 def main() -> None:
+    require_ci()  # first: before any key is read or any connection is opened
     if "--prices-only" in sys.argv:
         published = publish_prices(redis.Redis.from_url(_env("REDIS_URL")))
         print(f"e2e_seed: {published} simulated prices")

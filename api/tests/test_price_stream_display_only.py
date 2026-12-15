@@ -53,18 +53,53 @@ def test_only_the_relay_and_the_display_endpoints_touch_the_price_stream() -> No
     assert touching == ALLOWED
 
 
+def _forbidden_imports(path: Path) -> list[str]:
+    found: list[str] = []
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        names: list[str] = []
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names = [node.module]
+        found += [name for name in names if name.startswith(FORBIDDEN_IMPORTS)]
+    return found
+
+
 @pytest.mark.parametrize("folder", TRADING_CODE)
 def test_trading_code_cannot_read_the_price_stream(folder: str) -> None:
     base = ROOT / folder
     if not base.exists():
         pytest.skip(f"{folder} does not exist yet")
     for path in base.rglob("*.py"):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        for node in ast.walk(tree):
-            names: list[str] = []
-            if isinstance(node, ast.Import):
-                names = [a.name for a in node.names]
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module]
-            for name in names:
-                assert not name.startswith(FORBIDDEN_IMPORTS), f"{path}: imports {name}"
+        assert not _forbidden_imports(path), f"{path}: imports {_forbidden_imports(path)}"
+
+
+def test_the_e2e_seed_is_allowed_by_its_exact_path_only() -> None:
+    """S2-11 (owner, 15 Dec 2026): one file, never a folder or a pattern; outside the code trees."""
+    outside_code = {p for p in ALLOWED if not p.startswith(("engine/", "api/"))}
+    assert outside_code == {".github/scripts/e2e_seed.py"}
+    for entry in ALLOWED:
+        assert not set("*?[]").intersection(entry), entry
+        assert entry.endswith(".py") and (ROOT / entry).is_file(), entry
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "import redis",
+        "from redis.asyncio import Redis",
+        "from tradeapi.market import routes",
+        "import engine.marketfeed",
+        "import websockets",
+    ],
+)
+def test_the_import_check_still_catches_each_forbidden_import(tmp_path: Path, line: str) -> None:
+    module = tmp_path / "strategy.py"
+    module.write_text(f"{line}\n", encoding="utf-8")
+    assert _forbidden_imports(module)
+
+
+def test_the_import_check_passes_a_clean_module(tmp_path: Path) -> None:
+    module = tmp_path / "strategy.py"
+    module.write_text("from decimal import Decimal\nimport json\n", encoding="utf-8")
+    assert _forbidden_imports(module) == []

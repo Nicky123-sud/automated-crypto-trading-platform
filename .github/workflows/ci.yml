@@ -547,7 +547,7 @@ jobs:
           "$RUNNER_TEMP/uv/bin/uv" run --locked python -m db.roles provision-api-login
           E2E_USERS_FILE="$RUNNER_TEMP/e2e-users.json" \
             "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/e2e_seed.py
-          docker compose -f infra/compose/compose.yaml exec -T api \
+          docker compose -f infra/compose/compose.yaml exec -T -e GITHUB_ACTIONS -e CI api \
             python - --prices-only < .github/scripts/e2e_seed.py
       - name: Build and start the dashboard
         run: docker compose -f infra/compose/compose.yaml --profile web up -d --build --wait --wait-timeout 300 web

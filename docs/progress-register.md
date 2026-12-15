@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 S2-11 (#45), batch 14 F2: the e2e seed runs only in GitHub Actions CI (Claude Code)
+- **Objective:** the owner accepted `.github/scripts/e2e_seed.py` on the TD-11 price-writer allow-list (15 Dec 2026) only with a CI-only guard proven by tests.
+- **Implementation completed:** `require_ci()` runs first in `main()`, on both paths (users and `--prices-only`): unless `GITHUB_ACTIONS` and `CI` are both exactly `"true"` it exits 1 with "refused", before any key is read, any connection is opened or any file is written. The workflow passes both variables into the api container for the prices path (`exec -T -e GITHUB_ACTIONS -e CI api`). Positive Playwright account-name assertions use `{ exact: true }`; the negative `toHaveCount(0)` checks stay substring matches (stricter). `main` merged in.
+- **Files changed:** `.github/scripts/e2e_seed.py`, `.github/workflows/ci.yml` (one line), `engine/tests/test_e2e_seed_ci_only.py` (new), `api/tests/test_price_stream_display_only.py`, `web/e2e/overview.spec.ts`, this file.
+- **Tests executed (VERIFIED, local):** the new file and the TD-11 and scan-gate tests: 59 passed. Refusal: 15 variable cases (each variable missing, empty, `false`, `True `, `TRUE`, `1`, `yes`, and both missing) on both paths, with `create_engine` and `redis.Redis.from_url` patched to fail the test if called, and the users file checked unwritten. Allowed only with both exactly `"true"` (both paths). The allow-list holds `.github/scripts/e2e_seed.py` as the only entry outside the code trees, no pattern; the import check still catches `redis`, `redis.asyncio`, `tradeapi.market`, `engine.marketfeed` and `websockets` in a synthetic module. No Dockerfile copies the build context root or `.github`, and compose mounts nothing from `.github`. Every price written is `simulated`. Mutation: with `require_ci()` removed, 30 refusal tests fail (30 failed, 4 passed); restored, 34 passed. `engine/tests`: 695 passed, 4 skipped. `ruff`, `ruff format`, `mypy` (330 files), `bandit` on the seed: clean. Governance check: 0 problems.
+- **Security findings:** the Debian base-image findings stay (A56; see the PR for the table). No `.trivyignore`, no apt pins.
+- **Known limitations:** the e2e job itself runs only in CI (the browsers are not run on the owner's machine).
+- **Outstanding dependencies:** CI on the new head; TD-16 (#188) for `images`; the owner's "merge N" (critical).
+- **Next recommended task:** batch 14 F3.
+
 ## 2026-12-08 S2-11 (#45): CI web checks, Playwright, Trivy and ZAP (Claude Code)
 - **Objective:** test and scan the dashboard, its end-to-end flows and the container images on every PR (A43), and make `governance-checks` require the new jobs.
 - **Implementation completed:** `web` job: `pnpm audit --audit-level high`. New jobs: `e2e` (compose db, redis, api and web; two seeded users with their own accounts; a recorded price fixture labelled `simulated`; Playwright in Chromium), `images` (api and web images; Trivy fails on CRITICAL/HIGH with a fix available), `dast` (ZAP baseline against the dashboard; fails on High). Reports kept as artifacts for 30 days. `governance-checks` needs all three. Trivy and ZAP run as images pinned by digest; actions pinned by SHA; `contents: read`; no secrets (every value generated per run).
