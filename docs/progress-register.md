@@ -67,6 +67,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** TD-33 (#261), S4-07b (#235), S4-13 (#71), S4-14 Part C and the side scopes S1 (#223 comparative study) and S3 (local stack run-through) were not started in this run.
 - **Outstanding dependencies:** the owner's "merge N" (non-critical docs).
 - **Next recommended task:** the owner's merges of #309, #310, #311; then TD-36's PR, TD-33, S4-07b.
+- **Update, 16 Dec 2026 (Phase 4 run 2):** the report records #309's review fixes (R-1 race under open risks), the restack of #310 and #311, and the CI results Claude Web noted; the S4-06 ticket gains a Part B notes paragraph with #311's low findings L-1 to L-3.
 
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
