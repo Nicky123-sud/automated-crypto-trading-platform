@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
+- **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
+- **Implementation completed:** `singleFlight(flag, run, onBusy)` in `web/src/features/orders/view.ts`: one request at a time per list, the flag set synchronously before any re-render and cleared when the call settles (success or failure). `OrdersClient` keeps one flag per list (`useRef`) and a loading state; the button is `disabled` and `aria-busy` while a page loads and reads "Loading older…". No new dependency.
+- **Files changed:** `web/src/features/orders/{view.ts,Orders.tsx,OrdersClient.tsx,Orders.test.tsx}`, this file.
+- **Tests executed (VERIFIED, local):** `vitest run src/features/orders`: 18 passed (4 new: a second tap in flight is not requested, a later tap is; a failure clears the state; both buttons disabled while loading). Mutation: without the in-flight check, the double-tap test fails (1 failed, 17 passed); without `disabled`, both button tests fail (2 failed, 16 passed); restored, 18 passed. Full web suite: 16 files, 220 passed. `pnpm run lint` and `pnpm run typecheck`: clean.
+- **Security findings:** none.
+- **Known limitations:** no browser-level tap test (the web package has no DOM test environment; adding one is a new dependency). BACKLOG's S4-16 row is updated by the sync PR #270, not here, to avoid a conflict.
+- **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
+- **Next recommended task:** batch 14 step G after #270 merges; steps 1 and 6.
+
 ## 2026-12-15 S3-12 Part C (#223), batch 13 step 2: sideways-rule sensitivity study (Claude Code)
 - **Objective:** evidence for the owner's #223 decision. No rule changed: `SIDEWAYS_DAYS` 60, `SIDEWAYS_BAND` 0.20 and the "proposed" status stay; every G1 verdict stays provisional.
 - **Implementation completed:** keyword `days` and `band` (defaults = the proposed rule) on `g1.within_sideways_band`, `sideways_runs`, `g1()`, the new public `g1.data_coverage`, and `regime.classify_at` and `classify`. New `backtest.sideways_sensitivity` and CLI: the 5 x 5 grid; runs and label shares per pair; criterion 1 per period in reference mode and per pair; the comparative part for candidate runs; JSON and CSV only outside the repository. Doc `docs/research/SIDEWAYS_SENSITIVITY.md` (how to run, no results).
