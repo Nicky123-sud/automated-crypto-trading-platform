@@ -88,8 +88,10 @@ def risk_url(owner: Engine) -> str:
     )
 
 
-def new_account(owner: Engine) -> uuid.UUID:
-    """A new account starts halted (0002); the table owner clears it so the pipeline is reached."""
+def new_account(owner: Engine, *, reconciled: bool = True) -> uuid.UUID:
+    """A new account starts halted (0002); the table owner clears it so the pipeline is reached.
+    S4-12: it also gets a clean start run (``reconciled``), or the service refuses every entry
+    with ``reconciliation_pending`` before the check a test is about."""
     account_id = uuid.uuid4()
     with owner.begin() as conn:
         conn.execute(
@@ -101,6 +103,14 @@ def new_account(owner: Engine) -> uuid.UUID:
             text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = :a"),
             {"a": account_id},
         )
+        if reconciled:
+            conn.execute(
+                text(
+                    "SELECT reconciliation_record(:a, 'start', 'testnet', 'clean', '[]',"
+                    " CAST(:b AS jsonb), now())"
+                ),
+                {"a": account_id, "b": '{"BTC": "0", "ETH": "0", "BNB": "0", "USDT": "0"}'},
+            )
     return account_id
 
 
@@ -294,6 +304,28 @@ def halt_of(owner: Engine, account_id: uuid.UUID) -> tuple[Any, ...]:
                 {"a": account_id},
             ).one()
         )
+
+
+def test_s4_12_an_unreconciled_account_is_refused_and_another_is_not(
+    client: TestClient, owner: Engine
+) -> None:
+    unreconciled, reconciled = new_account(owner, reconciled=False), new_account(owner)
+    refused = client.post("/v1/approvals", json=request(unreconciled)).json()
+    assert refused["reasons"] == ["reconciliation_pending"]
+    other = client.post("/v1/approvals", json=request(reconciled)).json()
+    assert "reconciliation_pending" not in other["reasons"]  # per account only
+    assert other["reasons"] == ["start_of_day_unknown"]  # the next check (S4-05) answers
+
+
+def test_s4_12_a_reconciliation_that_cannot_be_read_refuses(
+    client: TestClient, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_: object) -> object:
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(risk_app, "read_reconciliation", broken)
+    answer = client.post("/v1/approvals", json=request(account)).json()
+    assert answer["reasons"] == ["reconciliation_unknown"]
 
 
 def test_a_halted_account_is_refused_and_the_refusal_recorded(

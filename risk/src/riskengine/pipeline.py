@@ -8,6 +8,11 @@ into a refusal.
 S4-07a: the **halt is checked first**. An account or platform halt refuses every entry with the
 halt's level; a halt that could not be read (``None``) refuses with ``halt_unknown``.
 
+S4-12 Part A: right after the halt, :func:`decide_safely` refuses unless the account is
+reconciled (``riskengine.reconciliation``): a successful run since its latest start and within 120
+seconds, and a latest run that is not unexplained (ADR-011 R4, R5c). Unreadable state refuses with
+``reconciliation_unknown``. This only adds refusals.
+
 S4-05: then the day (right after the halt). A pause already recorded for the UTC day refuses
 with ``daily_loss_limit``; a start-of-day snapshot that is missing, later than its tolerance or
 not positive refuses with ``start_of_day_unknown`` (never a loss from an unreliable start); a
@@ -41,6 +46,8 @@ from riskengine.checks import PreTrade, steps
 from riskengine.contracts import ApprovalRequest
 from riskengine.daily_loss import DAILY_LOSS_LIMIT, Daily, Pause, daily_loss
 from riskengine.halt import Halt
+from riskengine.reconciliation import Reconciliation
+from riskengine.reconciliation import refusal as reconciliation_refusal
 
 __all__ = [
     "CAPITAL_UNKNOWN",
@@ -201,15 +208,24 @@ def decide(
     return _pre_trade(request, equity, PreTrade() if pre is None else pre)
 
 
-def decide_safely(
+def decide_safely(  # noqa: PLR0913 - the request, its four states and the test inputs
     request: ApprovalRequest,
     halt: Halt | None,
     daily: Daily | None,
     capital: Capital | None,
     pre: PreTrade | None = None,
+    *,
+    reconciliation: Reconciliation | None,
 ) -> Decision:
-    """:func:`decide`, but any exception is a refusal (fail closed)."""
+    """The halt, then the reconciliation (S4-12), then :func:`decide`; any exception is a
+    refusal (fail closed). ``reconciliation`` is required: ``None`` means unreadable (refuse)."""
     try:
+        halted = _halt_check(halt)
+        if halted is not None:
+            return halted
+        unreconciled = reconciliation_refusal(reconciliation)
+        if unreconciled is not None:
+            return Decision("refuse", (unreconciled,))
         return decide(request, halt, daily, capital, pre)
     except Exception:
         return Decision("refuse", (PIPELINE_ERROR,))
