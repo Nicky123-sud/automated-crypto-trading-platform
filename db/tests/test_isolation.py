@@ -113,6 +113,12 @@ PER_ACCOUNT = {
         " gen_random_uuid()), 'probe', 0.001, 1, 0, 'BTC', now())",
         "fee_asset = fee_asset",
     ),
+    # S4-12 Part A (0019): reconciliation runs (written through reconciliation_record in use).
+    "reconciliation_runs": (
+        "INSERT INTO reconciliation_runs (account_id, run_trigger, source, outcome, differences,"
+        " started_at) VALUES (:a, 'start', 'testnet', 'stale', '[{\"kind\": \"stale\"}]', now())",
+        "outcome = outcome",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
@@ -281,8 +287,8 @@ def test_cannot_update_or_delete_another_account(
 def test_cannot_move_a_row_to_another_account(conn: Connection, world: World, table: str) -> None:
     act_as(conn, world.probe, account_id=world.a)
     move = on(table, "UPDATE {table} SET account_id = :b WHERE account_id = :a")
-    # S4-10: order_transitions is append-only; its trigger refuses the update before RLS does.
-    expected = "append-only" if table == "order_transitions" else RLS_ERROR
+    # S4-10, S4-12: append-only tables; their trigger refuses the update before RLS does.
+    expected = "append-only" if table in {"order_transitions", "reconciliation_runs"} else RLS_ERROR
     raises(conn, expected, move, a=world.a, b=world.b)
 
 

@@ -83,7 +83,8 @@ from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canon
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, read_halt
-from riskengine.pipeline import HALT_UNKNOWN, Capital, Decision, decide_safely
+from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
+from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
 from riskengine.store import record
 
@@ -337,6 +338,18 @@ async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
         return None
 
 
+async def _reconciliation_of(engine: AsyncEngine | None, account_id: UUID) -> Reconciliation | None:
+    """The account's reconciliation (S4-12); ``None`` (refuse) if it cannot be read."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            return await read_reconciliation(conn, account_id)
+    except Exception as exc:
+        log.error("reconciliation_unreadable", error_type=type(exc).__name__)
+        return None
+
+
 async def _daily_of(engine: AsyncEngine | None, account_id: UUID, now: datetime) -> Daily | None:
     """The account's UTC day (S4-05); ``None`` (refuse, ``daily_loss_unknown``) if unreadable.
 
@@ -373,6 +386,30 @@ async def _record_pause(engine: AsyncEngine | None, account_id: UUID, decision: 
         reason=decision.pause.reason,
         day=decision.pause.day.isoformat(),
     )
+
+
+async def _record_gate_refusal(
+    engine: AsyncEngine | None, account_id: UUID, symbol: str, strategy: str, decision: Decision
+) -> None:
+    """S4-06: a refusal by the permission gate goes to ``risk_events`` (info) with every reason,
+    the strategy and the pair. The decision is a refusal either way; a failure is logged."""
+    if engine is None or decision.details.get("stage") != GATE_STAGE:
+        return
+    details = {"strategy": strategy, "pair": symbol, "reasons": list(decision.reasons)}
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("SELECT set_config('app.account_id', :a, true)"), {"a": str(account_id)}
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO risk_events (account_id, event_type, severity, details)"
+                    " VALUES (:a, 'permission_gate_refusal', 'info', CAST(:d AS jsonb))"
+                ),
+                {"a": account_id, "d": json.dumps(details)},
+            )
+    except Exception as exc:
+        log.error("gate_refusal_unrecorded", error_type=type(exc).__name__)
 
 
 async def _capital_of(
@@ -412,10 +449,12 @@ async def _approve(
         fields = _safe_fields(raw)
     else:
         halt = await _halt_of(engine, valid.account_id)
+        reconciled = await _reconciliation_of(engine, valid.account_id)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
-        decision = decide_safely(valid, halt, daily, capital)
+        decision = decide_safely(valid, halt, daily, capital, reconciliation=reconciled)
         await _record_pause(engine, valid.account_id, decision)
+        await _record_gate_refusal(engine, valid.account_id, valid.symbol, valid.strategy, decision)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
 
     if account_id is None or request_id is None:

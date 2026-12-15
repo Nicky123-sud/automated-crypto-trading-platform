@@ -36,6 +36,9 @@ export type OrderPage = Schemas["OrderPage"];
 export type OrderItem = Schemas["OrderOut"];
 export type FillPage = Schemas["FillPage"];
 export type FillItem = Schemas["FillOut"];
+// S4-06 Part A: the permission gate's latest reasons per strategy and pair (own account only).
+export type NotTrading = Schemas["NotTradingOut"];
+export type GateReasons = Schemas["GateReasons"];
 export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
 export type Timeframe = "1m" | "5m" | "1h" | "1d";
 export interface CandleQuery {
@@ -156,6 +159,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
           ? Object.fromEntries(Object.entries(q).map(([k, v]) => [k, String(v)]))
           : undefined,
       ),
+    /** S4-06: why the active account is not trading, per strategy and pair. */
+    notTrading: () => call<NotTrading>(fetcher, "/api/v1/not-trading-because", { method: "GET" }),
     /** S4-16: the signed-in user's own account only (any other id is 404). */
     orders: (accountId: string, cursor?: string) =>
       call<OrderPage>(
