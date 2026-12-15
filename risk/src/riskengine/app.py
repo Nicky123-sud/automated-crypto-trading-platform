@@ -83,7 +83,7 @@ from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canon
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, read_halt
-from riskengine.pipeline import HALT_UNKNOWN, Capital, Decision, decide_safely
+from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.snapshots import latest_equity
 from riskengine.store import record
 
@@ -375,6 +375,30 @@ async def _record_pause(engine: AsyncEngine | None, account_id: UUID, decision: 
     )
 
 
+async def _record_gate_refusal(
+    engine: AsyncEngine | None, account_id: UUID, symbol: str, strategy: str, decision: Decision
+) -> None:
+    """S4-06: a refusal by the permission gate goes to ``risk_events`` (info) with every reason,
+    the strategy and the pair. The decision is a refusal either way; a failure is logged."""
+    if engine is None or decision.details.get("stage") != GATE_STAGE:
+        return
+    details = {"strategy": strategy, "pair": symbol, "reasons": list(decision.reasons)}
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("SELECT set_config('app.account_id', :a, true)"), {"a": str(account_id)}
+            )
+            await conn.execute(
+                text(
+                    "INSERT INTO risk_events (account_id, event_type, severity, details)"
+                    " VALUES (:a, 'permission_gate_refusal', 'info', CAST(:d AS jsonb))"
+                ),
+                {"a": account_id, "d": json.dumps(details)},
+            )
+    except Exception as exc:
+        log.error("gate_refusal_unrecorded", error_type=type(exc).__name__)
+
+
 async def _capital_of(
     engine: AsyncEngine | None, account_id: UUID, now: datetime
 ) -> Capital | None:
@@ -416,6 +440,7 @@ async def _approve(
         capital = await _capital_of(engine, valid.account_id, now)
         decision = decide_safely(valid, halt, daily, capital)
         await _record_pause(engine, valid.account_id, decision)
+        await _record_gate_refusal(engine, valid.account_id, valid.symbol, valid.strategy, decision)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
 
     if account_id is None or request_id is None:

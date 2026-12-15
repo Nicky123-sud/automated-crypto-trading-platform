@@ -33,10 +33,19 @@ from riskengine.app import create_app
 from riskengine.auth import signed_headers
 from riskengine.capital import read_capital
 from riskengine.equity import Balance, Mark
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt, read_halt, set_halt
 from riskengine.snapshots import latest_equity, start_of_day_equity, take_snapshot
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
+
 
 OWNER_URL = os.environ.get("DATABASE_URL")
 if not OWNER_URL:
@@ -517,7 +526,7 @@ def test_with_c0_and_fresh_equity_the_service_still_refuses_until_s4_04(
     snapshot(risk_url, account, SOD)
     snapshot(risk_url, account, NOW)
     out = client.post("/v1/approvals", json=request(account)).json()
-    assert (out["decision"], out["reasons"]) == ("refuse", ["permission_gate_not_implemented"])
+    assert (out["decision"], out["reasons"]) == ("refuse", list(GATE_REFUSES))
 
 
 def test_stale_equity_is_unknown_and_refuses(
@@ -738,7 +747,7 @@ def reasons(client: TestClient, account_id: uuid.UUID) -> list[str]:
 @pytest.mark.parametrize(
     ("equity", "expected"),
     [
-        ("9801", "permission_gate_not_implemented"),  # 1.99%: just under
+        ("9801", GATE),  # 1.99%: just under
         ("9800", "daily_loss_limit"),  # 2.00%: at the limit
         ("9799.99", "daily_loss_limit"),  # just over
     ],
@@ -752,7 +761,7 @@ def test_the_daily_loss_boundary_through_the_service(  # noqa: PLR0913, PLR0917 
     expected: str,
 ) -> None:
     a_day(owner, risk_url, account, "10000", equity)
-    assert reasons(client, account) == [expected]
+    assert reasons(client, account) == (list(GATE_REFUSES) if expected == GATE else [expected])
     paused = pauses(owner, account)
     if expected == "daily_loss_limit":
         loss = str((Decimal("10000") - Decimal(equity)) / Decimal("10000"))
@@ -798,7 +807,7 @@ def test_the_pause_ends_at_the_next_midnight_utc_and_the_end_is_recorded(
         assert reasons(before_midnight, account) == ["daily_loss_limit"]
     a_day(owner, risk_url, account, "9500", "9500")  # above the floor (9000)
     with service_at(risk_url, NOW) as after_midnight:
-        assert reasons(after_midnight, account) == ["permission_gate_not_implemented"]
+        assert reasons(after_midnight, account) == list(GATE_REFUSES)
     assert pauses(owner, account) == [(yesterday.isoformat(), "daily_loss_limit", "0.1", True)]
     cleared = owner_rows(
         owner,
@@ -838,14 +847,14 @@ def test_the_service_down_over_midnight_refuses_until_the_next_valid_start(
     assert lateness == [("00:10:00",)]
     a_day(owner, risk_url, account, "10000", "10000")
     with service_at(risk_url, NOW) as next_day:
-        assert reasons(next_day, account) == ["permission_gate_not_implemented"]
+        assert reasons(next_day, account) == list(GATE_REFUSES)
     assert pauses(owner, account) == []
 
 
 @pytest.mark.parametrize(
     ("start_at", "expected"),
     [
-        (time(0, 5, 0), "permission_gate_not_implemented"),  # exactly at the tolerance
+        (time(0, 5, 0), GATE),  # exactly at the tolerance
         (time(0, 5, 1), "start_of_day_unknown"),  # one second past it
     ],
 )
@@ -859,7 +868,7 @@ def test_the_start_of_day_tolerance_through_the_service(  # noqa: PLR0913, PLR09
 ) -> None:
     moment = datetime.combine(TODAY, start_at, tzinfo=UTC)
     a_day(owner, risk_url, account, "10000", "10000", start_at=moment)
-    assert reasons(client, account) == [expected]
+    assert reasons(client, account) == (list(GATE_REFUSES) if expected == GATE else [expected])
 
 
 def test_a_daily_loss_pause_never_touches_the_persistent_halt(
@@ -894,3 +903,30 @@ def test_a_pause_that_cannot_be_recorded_still_refuses(
     a_day(owner, risk_url, account, "10000", "9000")
     assert reasons(client, account) == ["daily_loss_limit"]  # refused all the same
     assert pauses(owner, account) == []  # not recorded; the next decision computes it again
+
+
+def test_s4_06_a_gate_refusal_is_recorded_in_risk_events_with_every_reason(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    """S4-06 Part A: with the day and capital passing, the gate refuses with each check's reason,
+    and the service writes one info event with the strategy, the pair and every reason."""
+    set_capital(owner, account, "10000")
+    a_day(owner, risk_url, account, "10000", "10000")
+    assert reasons(client, account) == list(GATE_REFUSES)
+    with owner.begin() as conn:
+        set_scope(conn, account)
+        rows = conn.execute(
+            text(
+                "SELECT severity, details FROM risk_events WHERE account_id = :a"
+                " AND event_type = 'permission_gate_refusal'"
+            ),
+            {"a": account},
+        ).all()
+    assert len(rows) == 1
+    severity, details = rows[0]
+    assert severity == "info"
+    assert details == {
+        "strategy": request(account)["strategy"],
+        "pair": request(account)["symbol"],
+        "reasons": list(GATE_REFUSES),
+    }

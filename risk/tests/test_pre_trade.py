@@ -31,10 +31,19 @@ from riskengine.checks import (
 )
 from riskengine.contracts import ApprovalRequest
 from riskengine.daily_loss import Daily, StartOfDay
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
 
 from tradecore.money import MoneyError, SymbolRules
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
+
 
 D = Decimal
 NOT_HALTED = Halt(False, None, False, None)
@@ -97,7 +106,7 @@ def decide(pre: PreTrade | None, equity: Decimal | None = EQUITY, **overrides: A
 
 def test_production_inputs_refuse_every_entry_at_the_gate() -> None:
     decision = decide(None)
-    assert (decision.decision, decision.reasons) == ("refuse", ("permission_gate_not_implemented",))
+    assert (decision.decision, decision.reasons) == ("refuse", GATE_REFUSES)
     assert decision.quantity is None and decision.client_order_id is None
 
 
@@ -128,7 +137,7 @@ def test_the_service_never_enables_the_gate_stub_whatever_the_environment(
     client = signing_client(service.create_app(None, TEST_KEY))
     response = client.post("/v1/approvals", json=body())
     assert response.json()["decision"] == "refuse"
-    assert response.json()["reasons"][0] == "permission_gate_not_implemented"
+    assert response.json()["reasons"][: len(GATE_REFUSES)] == list(GATE_REFUSES)
 
 
 def test_no_service_module_can_set_the_gate_stub() -> None:
@@ -150,7 +159,7 @@ def test_no_service_module_can_set_the_gate_stub() -> None:
 @pytest.mark.parametrize(
     ("pre", "overrides", "reason"),
     [
-        (ready(gate_stub_pass=False), {}, "permission_gate_not_implemented"),
+        (ready(gate_stub_pass=False), {}, GATE),
         (ready(), {"stop_price": "64000.00"}, "stop_not_below_entry"),
         (ready(), {"stop_price": "64000.01"}, "stop_not_below_entry"),
         (ready(stop_bounds=None), {}, "stop_bounds_not_configured"),
@@ -174,7 +183,8 @@ def test_no_service_module_can_set_the_gate_stub() -> None:
 )
 def test_every_refusal_path(pre: PreTrade, overrides: dict[str, Any], reason: str) -> None:
     decision = decide(pre, **overrides)
-    assert (decision.decision, decision.reasons) == ("refuse", (reason,))
+    expected = GATE_REFUSES if reason == GATE else (reason,)
+    assert (decision.decision, decision.reasons) == ("refuse", expected)
     assert decision.quantity is None and decision.client_order_id is None
 
 
