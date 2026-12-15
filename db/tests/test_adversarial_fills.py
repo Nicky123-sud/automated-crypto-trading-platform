@@ -14,6 +14,7 @@ from decimal import Decimal
 
 import pytest
 from sqlalchemy import Connection
+from sqlalchemy.exc import DBAPIError
 
 from .test_orders import an_account, conn, create, fill, order, raises  # noqa: F401 - fixture
 
@@ -64,3 +65,25 @@ def test_one_trade_too_many_is_refused_and_changes_nothing(conn: Connection) -> 
     assert fill(conn, account, order_id, "c", "0.004") == "recorded"
     state, filled, _ = order(conn, account, order_id)
     assert (state, Decimal(str(filled))) == ("filled", QUANTITY)
+
+
+@pytest.mark.parametrize("again", ["0.001", "0.005", "0.002"])
+def test_the_same_trade_redelivered_with_another_quantity_changes_nothing(
+    conn: Connection,  # noqa: F811 - the fixture
+    again: str,
+) -> None:
+    """#272 L-2: a trade id seen before, now with a different (smaller, larger or equal)
+    quantity, is a duplicate or refused; the recorded total never changes."""
+    account = an_account(conn)
+    order_id = create(conn, account, quantity=str(QUANTITY))
+    assert fill(conn, account, order_id, "t1", "0.002") == "recorded"
+    before = order(conn, account, order_id)
+    attempt = conn.begin_nested()  # a refusal aborts only this savepoint
+    try:
+        result = fill(conn, account, order_id, "t1", again)
+        attempt.commit()
+    except DBAPIError:  # a refusal is as good as a duplicate here
+        attempt.rollback()
+        result = "refused"
+    assert result in {"duplicate", "refused"}, result
+    assert order(conn, account, order_id) == before
