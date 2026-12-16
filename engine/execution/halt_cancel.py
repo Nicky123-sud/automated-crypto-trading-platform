@@ -23,7 +23,9 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Final, Literal
+from uuid import UUID
 
 from sqlalchemy import Connection, text
 
@@ -34,6 +36,8 @@ from engine.execution.client import (
     ProtectiveStopError,
     TestnetClient,
 )
+from engine.execution.hosts import VENUE
+from engine.execution.states import State
 
 __all__ = ["CANCEL_LEVELS", "Cancelled", "cancel_entries_on_halt", "halted_at_l2"]
 
@@ -49,22 +53,66 @@ class Cancelled:
 
 
 def halted_at_l2(conn: Connection, account: str) -> bool:
-    """True when the account's own row, or the platform's, is halted at L2 or L3."""
-    conn.execute(
-        text(
-            "SELECT set_config('app.account_id', :a, false),"
-            " set_config('app.scope', 'platform', false)"
-        ),
-        {"a": account},
-    )
+    """True when the account's own row, or the platform's, is halted at L2 or L3.
+
+    B-1 (review of the S4-07b branch): the platform scope is needed only to read the platform
+    row. Both settings are made transaction-locally inside a savepoint that is rolled back after
+    the read, so the caller's ``app.scope`` and ``app.account_id`` are exactly as they were (the
+    platform scope never leaks to a later query, for example on ``audit_log``)."""
+    savepoint = conn.begin_nested()
+    try:
+        conn.execute(
+            text(
+                "SELECT set_config('app.account_id', :a, true),"
+                " set_config('app.scope', 'platform', true)"
+            ),
+            {"a": account},
+        )
+        rows = conn.execute(
+            text(
+                "SELECT halted, level FROM halt_state"
+                " WHERE account_id = CAST(:a AS uuid) OR account_id IS NULL"
+            ),
+            {"a": account},
+        ).all()
+    finally:
+        savepoint.rollback()  # restores both settings (and nothing was written)
+    return any(r.halted and r.level in CANCEL_LEVELS for r in rows)
+
+
+def _this_account(conn: Connection, account: str) -> None:
+    """The account for the current transaction only (``set_config(..., true)``); called again
+    after each commit, so no account setting outlives the pass."""
+    conn.execute(text("SELECT set_config('app.account_id', :a, true)"), {"a": account})
+
+
+def _live_entries(conn: Connection, account: str) -> list[store.StoredOrder]:
+    """B-2: this account's live buy orders, filtered explicitly as well as by row-level
+    security (a superuser session, which bypasses RLS, still sees only this account)."""
     rows = conn.execute(
         text(
-            "SELECT halted, level FROM halt_state"
-            " WHERE account_id = CAST(:a AS uuid) OR account_id IS NULL"
+            "SELECT id, client_order_id, pair, side, order_type, quantity, price, state,"
+            " exchange_order_id, filled_quantity FROM orders"
+            " WHERE account_id = CAST(:a AS uuid) AND venue = :venue AND side = 'buy'"
+            " AND state = ANY(:states) ORDER BY created_at, id"
         ),
-        {"a": account},
+        {"a": account, "venue": VENUE, "states": [str(x) for x in store.LIVE_STATES]},
     ).all()
-    return any(r.halted and r.level in CANCEL_LEVELS for r in rows)
+    return [
+        store.StoredOrder(
+            id=UUID(str(r.id)),
+            client_order_id=r.client_order_id,
+            pair=r.pair,
+            side=r.side,
+            order_type=r.order_type,
+            quantity=Decimal(r.quantity),
+            price=None if r.price is None else Decimal(r.price),
+            state=State(r.state),
+            exchange_order_id=r.exchange_order_id,
+            filled_quantity=Decimal(r.filled_quantity),
+        )
+        for r in rows
+    ]
 
 
 def _event(
@@ -93,9 +141,9 @@ def cancel_entries_on_halt(
     if not halted_at_l2(conn, account):
         return result
     with follow.account_lock(conn, account, commit):  # never while a submit is sending
-        for order in store.live_orders(conn):
-            if order.side != "buy":
-                continue  # exits stay possible; they are never cancelled here
+        _this_account(conn, account)
+        for order in _live_entries(conn, account):  # buys only: exits are never cancelled here
+            _this_account(conn, account)  # a commit below ended the previous transaction
             try:
                 seen = client.cancel(order.pair, order.client_order_id)
             except ProtectiveStopError:
@@ -116,6 +164,7 @@ def cancel_entries_on_halt(
             commit()
             result.cancelled += 1
         if result.cancelled or result.kept or result.failed:
+            _this_account(conn, account)
             conn.execute(
                 text(
                     "INSERT INTO audit_log (account_id, actor, action, details)"

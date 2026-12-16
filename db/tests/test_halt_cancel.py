@@ -206,3 +206,46 @@ def test_another_accounts_orders_are_untouched(conn: Connection) -> None:
     assert state(conn, theirs) == "submitted"
     assert exchange.orders["ENTRYOFB"]["status"] == "NEW"
     assert run(conn, b, exchange) == halt_cancel.Cancelled()  # B is not halted
+
+
+def test_b1_a_pass_leaves_the_callers_scope_and_no_platform_audit_row_visible(
+    conn: Connection,
+) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    order(conn, exchange, account, "ENTRYONE", 101)
+    halt(conn, None)  # a platform L2: the pass must read the platform row, then drop the scope
+    conn.execute(text("RESET ROLE"))
+    conn.execute(
+        text("INSERT INTO audit_log (account_id, actor, action) VALUES (NULL, 'probe', 'probe')")
+    )
+    act_as(conn, account)
+    # Postgres keeps a custom setting defined once it has been set, even if rolled back: unset
+    # (NULL) then reads as ''. Both mean "no platform scope"; compare them normalised.
+    (before,) = one(conn, "SELECT coalesce(current_setting('app.scope', true), '')")
+    assert (
+        halt_cancel.cancel_entries_on_halt(conn, account, client(exchange), commit=noop).cancelled
+        == 1
+    )
+    (after,) = one(conn, "SELECT coalesce(current_setting('app.scope', true), '')")
+    assert after == before
+    (platform_rows,) = one(conn, "SELECT count(*) FROM audit_log WHERE account_id IS NULL")
+    assert platform_rows == 0  # trading_app still cannot see a platform audit row
+
+
+def test_b2_even_a_superuser_session_cancels_only_this_accounts_entries(
+    conn: Connection,
+) -> None:
+    """Row-level security is bypassed by the superuser; the explicit account filter is not."""
+    a, b = an_account(conn), an_account(conn)
+    exchange = FakeExchange()
+    clear(conn, a)
+    clear(conn, b)
+    order(conn, exchange, a, "ENTRYOFA", 101)
+    theirs = order(conn, exchange, b, "ENTRYOFB", 202)
+    halt(conn, a)
+    conn.execute(text("RESET ROLE"))  # the superuser: RLS filters nothing now
+    result = halt_cancel.cancel_entries_on_halt(conn, a, client(exchange), commit=noop)
+    assert result.cancelled == 1
+    assert state(conn, theirs) == "submitted"
+    assert exchange.orders["ENTRYOFB"]["status"] == "NEW"

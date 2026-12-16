@@ -68,6 +68,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the `testnet_orders` integration test is not written here (it runs only when the owner names the run). The halt watcher is not wired.
 - **Outstanding dependencies:** #309 merged; a free backend slot for its PR; CI; Claude Web's review; the owner's "merge N" (critical: order cancel path).
 - **Next recommended task:** TD-33 (#261) on TD-36's branch.
+- **Update, 16 Dec 2026 (run 3, Claude Web's B-1 and B-2):** `halted_at_l2` sets the account and the platform scope transaction-locally inside a savepoint that is rolled back after the read, so the caller's settings are restored and no platform scope leaks; the pass sets the account transaction-locally again after each commit. The live entries are read by a local query filtered by `account_id` explicitly (buys only). Tests: after a pass the scope is unchanged and `trading_app` sees no platform `audit_log` row; a superuser session cancels only this account's entries. `db/tests/test_halt_cancel.py` 9 passed; mutations: the scope kept (B-1 test fails), no account filter (B-2 test fails).
 
 ## 2026-12-16 S4-12 Part A (#70), PR #309: Claude Web's review fixes R-1 to R-3 (Claude Code)
 - **Objective:** the owner chose "fix #309 first, then merge" (15 Dec 2026, 22:47 UTC). R-1: a fill during a run caused a false L2 (three races). R-2: the risk read relied on RLS alone. R-3: `Schedule` failures were silent, and nothing starts it yet.
