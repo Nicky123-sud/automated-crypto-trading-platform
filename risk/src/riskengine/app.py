@@ -93,6 +93,7 @@ INVALID_REQUEST: Final = "invalid_request"
 UNRECORDED: Final = "decision_not_recorded"
 INTERNAL_ERROR: Final = "internal_error"
 UNAUTHENTICATED: Final = "unauthenticated"
+ACCOUNT_MISMATCH: Final = "account_mismatch"  # TD-33: a key used for another account
 BODY_TOO_LARGE: Final = "body_too_large"
 MAX_BODY_BYTES: Final = 16_384
 LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
@@ -181,11 +182,12 @@ async def _bounded_body(request: Request, limit: int) -> bytes | None:
     return b"".join(chunks)
 
 
-def create_app(
+def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     engine: AsyncEngine | None,
     key: bytes,
     *,
     previous_key: bytes | None = None,
+    key_map: Mapping[str, auth.CallerKey] | None = None,
     clock: Callable[[], int] = auth.unix_seconds,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
@@ -220,6 +222,8 @@ def create_app(
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ok"})
 
+    keys = _Keys(key, previous_key, clock, key_map)
+
     @app.post("/v1/approvals")
     async def approvals(request: Request) -> JSONResponse:
         return _signed(await _approvals(request), request, key)
@@ -233,9 +237,7 @@ def create_app(
                 log.warning("approval_body_too_large", refusals=app.state.too_large)
                 return _refusal([INVALID_REQUEST, BODY_TOO_LARGE], status=413)
             incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
-            failure, used_previous = auth.authenticate(
-                key, incoming, previous=previous_key, now=clock
-            )
+            failure, used_previous = _authenticate(keys, incoming, request)
             if used_previous:  # TD-20: counted so a rotation can be seen to finish
                 app.state.previous_key_uses += 1
                 log.info("approval_previous_key", previous_key=app.state.previous_key_uses)
@@ -247,38 +249,65 @@ def create_app(
                     failures=dict(app.state.auth_failures),
                 )
                 return _refusal([UNAUTHENTICATED], status=401)
-            return await _approve(body, engine, latency, started, utc(now()))
+            return await _approve(
+                body, engine, latency, started, utc(now()), caller=_caller(request)
+            )
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
             return _refusal([INTERNAL_ERROR], status=503)
 
     @app.post("/v1/halt-check")
     async def halt_check(request: Request) -> JSONResponse:
-        answer = await _halt_check(request, app.state, _Keys(key, previous_key, clock), engine)
+        answer = await _halt_check(request, app.state, keys, engine)
         return _signed(answer, request, key)
 
     return app
 
 
 def _signed(answer: JSONResponse, request: Request, key: bytes) -> JSONResponse:
-    """F1: sign the exact answer bytes, bound to the request it answers, with the current key."""
+    """F1: sign the exact answer bytes, bound to the request it answers, with the current key.
+    TD-33: an authenticated caller's answer is signed with that caller's own key."""
+    caller = _caller(request)
     request_signature = request.headers.get(auth.SIGNATURE_HEADER, "")
     answer.headers[auth.RESPONSE_SIGNATURE_HEADER] = auth.response_signature(
-        key, request.url.path, request_signature, bytes(answer.body)
+        caller.current if caller is not None else key,
+        request.url.path,
+        request_signature,
+        bytes(answer.body),
     )
     return answer
 
 
 @dataclass(frozen=True)
 class _Keys:
-    """What authenticates a caller (TD-17, TD-20)."""
+    """What authenticates a caller (TD-17, TD-20; TD-33: per-account keys when ``key_map``)."""
 
     key: bytes
     previous: bytes | None
     clock: Callable[[], int]
+    key_map: Mapping[str, auth.CallerKey] | None = None
 
 
-async def _halt_check(
+def _authenticate(
+    keys: _Keys, incoming: auth.Incoming, request: Request
+) -> tuple[auth.AuthFailure | None, bool]:
+    """TD-33: with a key map every request names its key id and the shared key is never
+    accepted (no silent fallback); the authenticated caller is kept on the request."""
+    if keys.key_map is None:
+        return auth.authenticate(keys.key, incoming, previous=keys.previous, now=keys.clock)
+    failure, caller, used_previous = auth.authenticate_caller(
+        keys.key_map, incoming, now=keys.clock
+    )
+    request.state.caller = caller
+    return failure, used_previous
+
+
+def _caller(request: Request) -> auth.CallerKey | None:
+    caller = getattr(request.state, "caller", None)
+    return caller if isinstance(caller, auth.CallerKey) else None
+
+
+async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kind
     request: Request, state: Any, keys: _Keys, engine: AsyncEngine | None
 ) -> JSONResponse:
     """``POST /v1/halt-check``: the body limit, then the signature, then a read of the halt."""
@@ -288,9 +317,7 @@ async def _halt_check(
             state.too_large += 1
             return _halt_answer([BODY_TOO_LARGE], status=413)
         incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
-        failure, used_previous = auth.authenticate(
-            keys.key, incoming, previous=keys.previous, now=keys.clock
-        )
+        failure, used_previous = _authenticate(keys, incoming, request)
         if used_previous:
             state.previous_key_uses += 1
         if failure is not None:
@@ -301,6 +328,11 @@ async def _halt_check(
         if ids is None:
             return _halt_answer([INVALID_REQUEST, "malformed_body"], status=400)
         account_id, request_id = ids
+        caller = _caller(request)
+        if caller is not None and caller.account_id != account_id:  # TD-33: never another's
+            state.auth_failures[ACCOUNT_MISMATCH] += 1
+            log.warning("halt_check_account_mismatch")
+            return _halt_answer([ACCOUNT_MISMATCH], status=403)
         halt = await _halt_of(engine, account_id)
         if halt is None:
             return _halt_answer([HALT_UNKNOWN], status=503)
@@ -401,8 +433,14 @@ async def _capital_of(
     return Capital(state, equity)
 
 
-async def _approve(
-    body: bytes, engine: AsyncEngine | None, latency: Latency, started: int, now: datetime
+async def _approve(  # noqa: PLR0913 - the body, the database, timing and the caller
+    body: bytes,
+    engine: AsyncEngine | None,
+    latency: Latency,
+    started: int,
+    now: datetime,
+    *,
+    caller: auth.CallerKey | None = None,
 ) -> JSONResponse:
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
@@ -415,6 +453,10 @@ async def _approve(
         return _refusal([INVALID_REQUEST, "malformed_body"])
 
     account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
+    if caller is not None and caller.account_id != account_id:
+        # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
+        log.warning("approval_account_mismatch")
+        return _refusal([ACCOUNT_MISMATCH], status=403)
     try:
         valid = ApprovalRequest.model_validate(raw)
     except ValidationError as error:
@@ -472,8 +514,9 @@ def create_app_from_env() -> FastAPI:
     configure_logging(os.environ.get("RISK_LOG_LEVEL", "INFO"))
     key = auth.key_from_env(os.environ)
     previous = auth.previous_key_from_env(os.environ, key)  # TD-20: None outside a rotation
+    key_map = auth.key_map_from_env(os.environ)  # TD-33: per-account keys, when configured
     url = os.environ.get("DATABASE_URL", "")
     engine = create_async_engine(url, pool_pre_ping=True) if url else None
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
-    return create_app(engine, key, previous_key=previous)
+    return create_app(engine, key, previous_key=previous, key_map=key_map)

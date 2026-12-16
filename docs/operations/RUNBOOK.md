@@ -68,6 +68,8 @@ It erases again every user in `erasure_ledger` (which survives in the backup or 
 ### 6.0 Risk service key, `RISK_SERVICE_KEY` (Current, TD-20)
 Follow [SECRETS_MANAGEMENT.md](../security/SECRETS_MANAGEMENT.md) section 6.1: new key, service with new current and old previous, callers, then remove the previous key. On a leak, rotate at once with no overlap. Verify locally with `uv run python risk/e2e/key_rotation.py` (throwaway keys; it prints only statuses and PASS or FAIL).
 
+**Per-account keys (TD-33).** With `RISK_SERVICE_KEYS_FILE` set, rotate one account's key at a time as in SECRETS_MANAGEMENT 6.2 (new `key`, old as `previous_key`, service first, then that account's bot, then remove `previous_key`). That account's entries pause until both sides hold the new key (N2); other accounts are unaffected. To revoke a leaked key, set its `"enabled": false` and redeploy the service: only that account is refused.
+
 ### 6.1 Database login role for the API (Current, S2-02)
 
 The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. No migration creates it, so no password is ever in the repository. The operator creates it once, and the same command rotates its password.

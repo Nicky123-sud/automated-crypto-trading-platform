@@ -64,6 +64,7 @@ APPROVALS_PATH: Final = "/v1/approvals"
 HALT_CHECK_PATH: Final = "/v1/halt-check"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
 SIGNATURE_HEADER: Final = "X-Risk-Signature"
+KEY_ID_HEADER: Final = "X-Risk-Key-Id"  # TD-33: the caller's own key, covered by the signature
 RESPONSE_SIGNATURE_HEADER: Final = "x-risk-response-signature"  # lower case: transport keys
 TIMEOUT_SECONDS: Final = 1.0
 # Provisional (A1.0): an approval is used within this many seconds or not at all. It may only be
@@ -97,10 +98,15 @@ _CAMEL: Final = re.compile(r"(?<!^)(?=[A-Z])")
 Transport = Callable[[str, bytes, Mapping[str, str], float], tuple[int, Mapping[str, str], bytes]]
 
 
-def sign(key: bytes, method: str, path: str, timestamp: int, body: bytes) -> str:
-    """``HMAC-SHA-256(key, METHOD \\n PATH \\n TIMESTAMP \\n + body)``, as ``riskengine.auth``."""
-    message = f"{method.upper()}\n{path}\n{timestamp}\n".encode() + body
-    return hmac.new(key, message, hashlib.sha256).hexdigest()
+def sign(  # noqa: PLR0913 - each argument is one part of the signed message
+    key: bytes, method: str, path: str, timestamp: int, body: bytes, *, key_id: str | None = None
+) -> str:
+    """``HMAC-SHA-256(key, METHOD \\n PATH \\n TIMESTAMP \\n [KEY_ID \\n] + body)``, as
+    ``riskengine.auth`` (TD-33: the key id line only with a per-account key)."""
+    head = f"{method.upper()}\n{path}\n{timestamp}\n"
+    if key_id is not None:
+        head += f"{key_id}\n"
+    return hmac.new(key, head.encode() + body, hashlib.sha256).hexdigest()
 
 
 def response_signature(key: bytes, path: str, request_signature: str, body: bytes) -> str:
@@ -111,12 +117,17 @@ def response_signature(key: bytes, path: str, request_signature: str, body: byte
     return hmac.new(key, message, hashlib.sha256).hexdigest()
 
 
-def signed_headers(key: bytes, path: str, body: bytes, timestamp: int) -> dict[str, str]:
-    return {
+def signed_headers(
+    key: bytes, path: str, body: bytes, timestamp: int, *, key_id: str | None = None
+) -> dict[str, str]:
+    headers = {
         TIMESTAMP_HEADER: str(timestamp),
-        SIGNATURE_HEADER: sign(key, "POST", path, timestamp, body),
+        SIGNATURE_HEADER: sign(key, "POST", path, timestamp, body, key_id=key_id),
         "Content-Type": "application/json",
     }
+    if key_id is not None:
+        headers[KEY_ID_HEADER] = key_id
+    return headers
 
 
 def strategy_name(class_name: str) -> str:
@@ -253,6 +264,7 @@ class HttpRiskClient:
         monotonic: Callable[[], float] = time.monotonic,
         wall_seconds: Callable[[], int] = lambda: int(time.time()),
         new_request_id: Callable[[], str] = lambda: str(uuid.uuid4()),
+        key_id: str | None = None,
     ) -> None:
         if urlsplit(base_url).scheme not in ("http", "https"):
             raise ValueError("the risk service URL must be http or https")
@@ -264,6 +276,7 @@ class HttpRiskClient:
             raise ValueError("the timeout may only be lowered")
         self._base = base_url.rstrip("/")
         self._key = key
+        self._key_id = key_id  # TD-33: None in single-key mode
         self._account_id = account_id
         self._strategy = strategy
         self._config_version = config_version
@@ -281,7 +294,7 @@ class HttpRiskClient:
     def _post(self, path: str, body: bytes) -> tuple[int, bytes] | str:
         """``(status, body)`` of an answer whose signature verifies (F1), else a fixed word:
         :data:`RISK_UNREACHABLE` (no answer) or :data:`RISK_UNVERIFIED`."""
-        headers = signed_headers(self._key, path, body, self._wall())
+        headers = signed_headers(self._key, path, body, self._wall(), key_id=self._key_id)
         try:
             status, answer_headers, raw = self._transport(
                 self._base + path, body, headers, self._timeout

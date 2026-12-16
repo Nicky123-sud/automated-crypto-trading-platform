@@ -16,3 +16,7 @@
 
 **Notes.**
 - *S4-09 (#67), 14 Dec 2026: answer authentication.* The approval contract stays v1; one header is added. Every answer of `/v1/approvals` and `/v1/halt-check` carries `X-Risk-Response-Signature`, an HMAC-SHA-256 with the service's current key over `RESPONSE`, the path, the request's own `X-Risk-Signature` and the answer body. The engine refuses an answer it cannot verify, so a forged, changed or replayed answer gives no trade, which keeps this ADR's fail-closed rule for answers as well as for outages. The halt re-check before send (A1.3 option A, approved by the owner 14 Dec 2026 13:11 UTC) uses the same path. Per-account caller keys follow in TD-33 (#261).
+
+## Implementation note: per-account caller keys (TD-33, #261; 16 Dec 2026)
+The service authenticates each caller by its own key (`X-Risk-Key-Id`, signed) and maps the key to exactly one account from its own configuration, so a bot holding one account's key can never ask for another account's approvals or halt answers (ADR-012). Details: SECRETS_MANAGEMENT section 6.2.
+
