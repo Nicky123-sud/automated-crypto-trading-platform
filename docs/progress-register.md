@@ -77,6 +77,29 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** `v_order_trace` is granted to no application role: under `security_invoker` a reader needs `orders.client_order_id` (the join key) and `risk_approvals`, which the review forbids for the API (decision needed). A deposit, withdrawal or testnet balance reset outside the platform is unexplained and halts the account (the safe failure). Simulated accounts: the label is carried (R7); no simulated exchange source exists yet. Exits are not affected (contract v1 has no sell side). Part B (stop presence, induced-difference testnet run) stays BLOCKED; #70 stays open.
 - **Outstanding dependencies:** CI; Claude Web's review; the owner's "merge N" (critical).
 - **Next recommended task:** Phase 4 scope 2 (TD-35, stacked on this PR's migration), scope 3.
+## 2026-12-15 Phase 4 status report (scope 10) (Claude Code)
+- **Objective:** one status report for Phase 4 after this run: per issue, its state and PR; the tests; the owner inputs and what each unlocks; open risks. Not a completion report.
+- **Implementation completed:** `docs/reports/phase-04-status.md`.
+- **Tests executed:** governance check (see the PR).
+- **Security findings:** none new (the v_order_trace finding is recorded in #309).
+- **Known limitations:** TD-33 (#261), S4-07b (#235), S4-13 (#71), S4-14 Part C and the side scopes S1 (#223 comparative study) and S3 (local stack run-through) were not started in this run.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical docs).
+- **Next recommended task:** the owner's merges of #309, #310, #311; then TD-36's PR, TD-33, S4-07b.
+- **Update, 16 Dec 2026 (Phase 4 run 2):** the report records #309's review fixes (R-1 race under open risks), the restack of #310 and #311, and the CI results Claude Web noted; the S4-06 ticket gains a Part B notes paragraph with #311's low findings L-1 to L-3.
+
+## 2026-12-15 Test follow-ups for #272 and #273 (#72, #223), Phase 4 side scope S2 (Claude Code)
+- **Objective:** Claude Web's review items on #272 (L-1, L-2) and #273 (the owner brief's nine cases, the candidates input, the regime statistics).
+- **Implementation completed:**
+  - #272 L-1: `test_a_delete_is_sent_only_for_a_plain_entry_order` accepts only the exceptions the client documents for `cancel` (`ProtectiveStopError`, `ExchangeError`, `OutcomeUnknownError`); any other exception fails it.
+  - #272 L-2: `db/tests/test_adversarial_fills.py`: the same trade id redelivered with another quantity (smaller, larger, equal) is a duplicate or refused; the recorded total never changes.
+  - #273: the known answers are mapped to the brief's cases by number; gaps added: case 3 at 0.0001% beyond the band (100 and 120.00012), case 5 (a window crossing the period start is not counted by `data_coverage`), case 7 (a zero or negative close never qualifies in `sideways_runs` or `data_coverage`), case 8 (the first qualifying day is sideways, the day before is not), case 9 (the reason names the rule and counts only); case 2 asserts the sideways reason.
+  - #273: `load_candidates` refuses any JSON number in the `--candidates` file (numbers must be strings; `r` may be null); `regime_stats` takes trades in entry-day order, names its metric "sequential per-regime trade drawdown" in the output, and reports "R unavailable" when R was not recorded (never derived).
+- **Files changed:** `engine/tests/test_adversarial_part_b.py`, `db/tests/test_adversarial_fills.py`, `backtest/src/backtest/sideways_sensitivity.py`, `backtest/tests/test_sideways_sensitivity.py`, this file.
+- **Tests executed (VERIFIED, local):** `engine/tests/test_adversarial_part_b.py` 13 passed; `db/tests/test_adversarial_fills.py` 16 passed (throwaway TimescaleDB); `backtest/tests/test_sideways_sensitivity.py` and `test_g1.py` 77 passed, the study file 49 after the last change. Mutations: an undocumented exception from `cancel` fails the L-1 test; JSON numbers accepted fails the candidates test; no entry-day sort fails the order test (each mutant first survived a weaker version of the test, which was then strengthened). `ruff`, `mypy` (325 files): clean.
+- **Security findings:** none.
+- **Known limitations:** no rule changed: `SIDEWAYS_DAYS`, `SIDEWAYS_BAND` and the "proposed" status are untouched (owner deferred, 15 Dec 2026).
+- **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
+- **Next recommended task:** side scope S1 (#223 comparative study) when the research catalog's recorded runs are available locally.
 
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
