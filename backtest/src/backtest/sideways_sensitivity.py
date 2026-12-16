@@ -141,31 +141,74 @@ def _max_drawdown_pct(returns_pct: Iterable[Decimal]) -> Decimal:
     return worst
 
 
-def regime_stats(
-    trades: Sequence[Mapping[str, str]], labels_by_day: Mapping[date, str]
-) -> dict[str, dict[str, str]]:
-    """Per regime label of the entry day: count, win rate, expectancy in R, max drawdown %.
+DRAWDOWN_METRIC: Final = "sequential per-regime trade drawdown"
+R_UNAVAILABLE: Final = "R unavailable"
 
-    Each trade is ``{"entry_day": "YYYY-MM-DD", "r": "<Decimal>", "return_pct": "<Decimal>"}``."""
-    grouped: dict[str, list[tuple[Decimal, Decimal]]] = {name: [] for name in regime.REGIMES}
-    for trade in trades:
-        label = labels_by_day.get(date.fromisoformat(trade["entry_day"]), "unknown")
-        grouped.setdefault(label, []).append((Decimal(trade["r"]), Decimal(trade["return_pct"])))
+
+def regime_stats(
+    trades: Sequence[Mapping[str, str | None]], labels_by_day: Mapping[date, str]
+) -> dict[str, dict[str, str]]:
+    """Per regime label of the entry day: count, win rate, expectancy in R, and the
+    sequential per-regime trade drawdown %.
+
+    Each trade is ``{"entry_day": "YYYY-MM-DD", "r": "<Decimal>" | None, "return_pct":
+    "<Decimal>"}``. Trades are taken in entry-day order, so the drawdown is the compounded
+    equity of that regime's trades one after another (not a portfolio drawdown). A trade whose R
+    was not recorded (``"r": None``) is counted, and the regime's win rate and expectancy are
+    "R unavailable": R is never derived from an assumed stop."""
+    ordered = sorted(trades, key=lambda t: date.fromisoformat(str(t["entry_day"])))
+    grouped: dict[str, list[tuple[Decimal | None, Decimal]]] = {n: [] for n in regime.REGIMES}
+    for trade in ordered:
+        label = labels_by_day.get(date.fromisoformat(str(trade["entry_day"])), "unknown")
+        r = trade["r"]
+        grouped.setdefault(label, []).append(
+            (None if r is None else Decimal(r), Decimal(str(trade["return_pct"])))
+        )
     out: dict[str, dict[str, str]] = {}
     for label, rows in grouped.items():
         count = len(rows)
-        wins = sum(1 for r, _ in rows if r > 0)
+        known = [r for r, _ in rows if r is not None]
+        r_known = count > 0 and len(known) == count
         out[label] = {
             "count": str(count),
-            "win_rate": str((Decimal(wins) / count).quantize(SHARE_PLACES)) if count else "n/a",
-            "expectancy_r": str(
-                (sum((r for r, _ in rows), Decimal(0)) / count).quantize(SHARE_PLACES)
-            )
-            if count
-            else "n/a",
+            "win_rate": (
+                str((Decimal(sum(1 for r in known if r > 0)) / count).quantize(SHARE_PLACES))
+                if r_known
+                else ("n/a" if not count else R_UNAVAILABLE)
+            ),
+            "expectancy_r": (
+                str((sum(known, Decimal(0)) / count).quantize(SHARE_PLACES))
+                if r_known
+                else ("n/a" if not count else R_UNAVAILABLE)
+            ),
+            "drawdown_metric": DRAWDOWN_METRIC,
             "max_drawdown_pct": str(_max_drawdown_pct(p for _, p in rows).quantize(SHARE_PLACES)),
         }
     return out
+
+
+def load_candidates(text: str) -> list[dict[str, Any]]:
+    """The ``--candidates`` file: numbers must be strings (exact Decimal), or ``null`` for an
+    unrecorded R; a JSON number anywhere is refused, never read as a float."""
+
+    def refuse(raw: str) -> Decimal:
+        raise ValueError(f"--candidates: write numbers as strings, not {raw}")
+
+    data = json.loads(text, parse_float=refuse, parse_int=refuse)
+    if not isinstance(data, list):
+        raise ValueError("--candidates: a JSON list of {name, report, trades}")
+    for candidate in data:
+        trades = candidate.get("trades", []) if isinstance(candidate, dict) else None
+        if not isinstance(trades, list):
+            raise ValueError("--candidates: each candidate needs a list of trades")
+        for trade in trades:
+            if not isinstance(trade, dict) or not isinstance(trade.get("entry_day"), str):
+                raise ValueError("--candidates: each trade needs an entry_day string")
+            if not isinstance(trade.get("return_pct"), str):
+                raise ValueError("--candidates: return_pct must be a string")
+            if trade.get("r") is not None and not isinstance(trade["r"], str):
+                raise ValueError("--candidates: r must be a string or null")
+    return data
 
 
 def _comparative(
@@ -287,7 +330,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         Period(date.fromisoformat(a), date.fromisoformat(b))
         for a, b in (text.split(":") for text in args.period)
     ]
-    candidates = json.loads(args.candidates.read_text(encoding="utf-8")) if args.candidates else []
+    candidates = (
+        load_candidates(args.candidates.read_text(encoding="utf-8")) if args.candidates else []
+    )
     result = analyse(closes, periods, candidates)
     out.mkdir(parents=True, exist_ok=True)
     (out / "sideways_sensitivity.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
