@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-15 Phase 4 status report (scope 10) (Claude Code)
+- **Objective:** one status report for Phase 4 after this run: per issue, its state and PR; the tests; the owner inputs and what each unlocks; open risks. Not a completion report.
+- **Implementation completed:** `docs/reports/phase-04-status.md`.
+- **Tests executed:** governance check (see the PR).
+- **Security findings:** none new (the v_order_trace finding is recorded in #309).
+- **Known limitations:** TD-33 (#261), S4-07b (#235), S4-13 (#71), S4-14 Part C and the side scopes S1 (#223 comparative study) and S3 (local stack run-through) were not started in this run.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical docs).
+- **Next recommended task:** the owner's merges of #309, #310, #311; then TD-36's PR, TD-33, S4-07b.
+- **Update, 16 Dec 2026 (Phase 4 run 2):** the report records #309's review fixes (R-1 race under open risks), the restack of #310 and #311, and the CI results Claude Web noted; the S4-06 ticket gains a Part B notes paragraph with #311's low findings L-1 to L-3.
+
 ## 2026-12-15 Test follow-ups for #272 and #273 (#72, #223), Phase 4 side scope S2 (Claude Code)
 - **Objective:** Claude Web's review items on #272 (L-1, L-2) and #273 (the owner brief's nine cases, the candidates input, the regime statistics).
 - **Implementation completed:**
