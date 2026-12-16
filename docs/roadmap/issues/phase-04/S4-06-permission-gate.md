@@ -61,3 +61,9 @@ Branch `feat/<issue>-permission-gate`; security-critical.
 
 ## Risks and rollback
 A gate that is too strict means no trades, which is the intended safe failure. Rollback: revert, which returns the pipeline to refusing everything.
+
+## Part B notes from the review of PR #311 (Claude Web, 15 Dec 2026; low findings, not blocking Part A)
+- L-1: the service writes one `risk_events` row per refused request and `not_trading_because()` scans them all; in Part B, record only on a change of reasons per strategy and pair, or index `risk_events (account_id, event_type, occurred_at DESC)` (a migration, critical).
+- L-2: the panel keeps showing the latest refusal after a later approval; in Part B, an approval supersedes the strategy and pair's refusal (record the pass, or clear on approval).
+- L-3: `depth_band_fraction` is required configuration but not used by the liquidity check; Part B either uses it (depth measured within that band of mid) or drops the key.
+
