@@ -25,8 +25,14 @@ from riskengine.daily_loss import (
 )
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
+from riskengine.reconciliation import Reconciliation
 
 from tradecore.config import APPROVED_CEILINGS
+
+# S4-12: a fresh, clean reconciliation, so these tests reach the checks after it.
+RECONCILED = Reconciliation(
+    datetime(2026, 12, 15, tzinfo=UTC), "clean", datetime(2026, 12, 15, tzinfo=UTC)
+)
 
 D = Decimal
 
@@ -63,7 +69,9 @@ def day(start: D | None = START, *, taken: datetime = ON_TIME, paused: bool = Fa
 def decide(
     daily: Daily | None, equity: D | None, halt: Halt | None = NOT_HALTED
 ) -> pipeline.Decision:
-    decision = pipeline.decide_safely(REQUEST, halt, daily, capital(equity))
+    decision = pipeline.decide_safely(
+        REQUEST, halt, daily, capital(equity), reconciliation=RECONCILED
+    )
     assert decision.decision == "refuse" and decision.quantity is None
     return decision
 
@@ -136,7 +144,7 @@ def test_an_unreadable_day_refuses_without_a_pause() -> None:
 
 def test_unreadable_capital_refuses_without_a_pause() -> None:
     """A read failure is not a measured loss: the capital check refuses, and nothing is paused."""
-    decision = pipeline.decide_safely(REQUEST, NOT_HALTED, day(), None)
+    decision = pipeline.decide_safely(REQUEST, NOT_HALTED, day(), None, reconciliation=RECONCILED)
     assert decision.reasons == ("capital_unknown",) and decision.pause is None
 
 
@@ -159,7 +167,9 @@ def test_the_halt_still_comes_first() -> None:
 def test_the_daily_check_comes_before_the_capital_floor() -> None:
     """Right after the halt (the ticket): a breach of both is reported as the daily loss."""
     below_floor = Capital(CapitalState(D("10000"), D("9000"), D("10000")), D("8000"))
-    decision = pipeline.decide_safely(REQUEST, NOT_HALTED, day(), below_floor)
+    decision = pipeline.decide_safely(
+        REQUEST, NOT_HALTED, day(), below_floor, reconciliation=RECONCILED
+    )
     assert decision.reasons == ("daily_loss_limit",)
 
 

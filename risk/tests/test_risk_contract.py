@@ -20,6 +20,12 @@ from riskengine.contracts import ApprovalRequest, ApprovalResponse
 from riskengine.daily_loss import Daily, StartOfDay
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
+from riskengine.reconciliation import Reconciliation
+
+# S4-12: a fresh, clean reconciliation, so these tests reach the checks after it.
+RECONCILED = Reconciliation(
+    datetime(2026, 12, 15, tzinfo=UTC), "clean", datetime(2026, 12, 15, tzinfo=UTC)
+)
 
 
 def body(**overrides: Any) -> dict[str, Any]:
@@ -89,7 +95,7 @@ def decide(halt: Halt | None, **overrides: Any) -> pipeline.Decision:
     taken = datetime(2026, 12, 9, 0, 1, tzinfo=UTC)
     daily = Daily(taken.date(), StartOfDay(Decimal(5000), taken), paused=False)  # S4-05 passes
     request = ApprovalRequest.model_validate(body(**overrides))
-    return pipeline.decide_safely(request, halt, daily, capital)
+    return pipeline.decide_safely(request, halt, daily, capital, reconciliation=RECONCILED)
 
 
 def test_the_pipeline_refuses_everything() -> None:

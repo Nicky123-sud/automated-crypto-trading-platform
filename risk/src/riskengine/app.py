@@ -84,6 +84,7 @@ from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, read_halt
 from riskengine.pipeline import HALT_UNKNOWN, Capital, Decision, decide_safely
+from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
 from riskengine.store import record
 
@@ -337,6 +338,18 @@ async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
         return None
 
 
+async def _reconciliation_of(engine: AsyncEngine | None, account_id: UUID) -> Reconciliation | None:
+    """The account's reconciliation (S4-12); ``None`` (refuse) if it cannot be read."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            return await read_reconciliation(conn, account_id)
+    except Exception as exc:
+        log.error("reconciliation_unreadable", error_type=type(exc).__name__)
+        return None
+
+
 async def _daily_of(engine: AsyncEngine | None, account_id: UUID, now: datetime) -> Daily | None:
     """The account's UTC day (S4-05); ``None`` (refuse, ``daily_loss_unknown``) if unreadable.
 
@@ -412,9 +425,10 @@ async def _approve(
         fields = _safe_fields(raw)
     else:
         halt = await _halt_of(engine, valid.account_id)
+        reconciled = await _reconciliation_of(engine, valid.account_id)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
-        decision = decide_safely(valid, halt, daily, capital)
+        decision = decide_safely(valid, halt, daily, capital, reconciliation=reconciled)
         await _record_pause(engine, valid.account_id, decision)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
 
