@@ -604,6 +604,20 @@ def test_orders_read_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == ORDERS_READ_SHA256
 
 
+def test_downgrade_of_the_orders_column_grant_restores_the_previous_shape_exactly() -> None:
+    """TD-35: 0020's downgrade gives api_app back 0018's table-level SELECT, exactly."""
+    previous = "0019"  # S4-12 Part A
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
 def test_downgrade_of_reconciliation_restores_the_previous_shape_exactly() -> None:
     """S4-12 Part A: 0019's downgrade drops the runs table, its function, trigger and view."""
     previous = "0018"  # S4-16 Part A

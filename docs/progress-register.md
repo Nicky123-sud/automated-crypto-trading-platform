@@ -67,6 +67,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the re-read holds the account lock for 10 s when a pass finds an unexplained difference (a submit waits; intended). `myTrades` paging (default 500, no `fromId`) is noted for Part B.
 - **Outstanding dependencies:** CI; Claude Web's re-review; the owner's "merge 309".
 - **Next recommended task:** restack #310 and #311 (C2).
+## 2026-12-15 TD-35 (#266), Phase 4 scope 2: the API reads only the order and fill columns it serves (Claude Code)
+- **Objective:** #266 items 1 and 2 (item 3, the cursor range, is done in #271): enforce S4-16's "never served" list in the database, not only in the query code.
+- **Implementation completed:** migration 0020 (follows 0019; stacked on PR #309 until it merges): revokes 0018's table-level SELECT for `api_app` on `orders` and `fills` and grants column-level SELECT on exactly `orders (id, account_id, venue, pair, side, order_type, quantity, price, state, filled_quantity, created_at, updated_at)` and `fills (id, account_id, order_id, quantity, price, fee, fee_asset, filled_at)`. The RLS policies use `account_id` only, which is granted. Downgrade restores 0018's grant.
+- **Files changed:** `db/migrations/versions/0020_orders_column_grant.py`, `db/tests/test_orders.py`, `db/tests/test_migrations.py`, this file.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB and Redis containers):** `db/tests/test_orders.py` and the 0020 round trip: 35 passed (new: `has_column_privilege` for every column of both tables, granted exactly for the listed ones; `SELECT client_order_id`, `source_id`, `exchange_order_id`, `trade_id` and `SELECT *` as `api_app` are permission denied). S4-16 API tests (`api/tests/orders`, `test_orders_cursor_unit.py`) unchanged: 21 passed. Mutation: with the whole-table grant added back, the 7 TD-35 tests fail; restored, they pass. `ruff`, `mypy`: clean.
+- **Security findings:** none new; this closes #265's L1.
+- **Known limitations:** stacked on #309 (0019); it is rebased onto `main` when #309 merges.
+- **Outstanding dependencies:** #309 merged first; CI; the owner's "merge N" (critical: grant change).
+- **Next recommended task:** Phase 4 scope 3 (S4-06 Part A).
 
 ## 2026-12-15 S4-12 Part A (#70), Phase 4 scope 1: reconciler, run records, order trace (Claude Code)
 - **Objective:** reconcile each account with the exchange on start, every 60 s and on every fill (ADR-011 R1 to R7); record every run; trace an order to its approval; refuse entries until the account is reconciled.
