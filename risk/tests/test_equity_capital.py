@@ -14,12 +14,20 @@ from riskengine.capital import CapitalError, CapitalState, base_floor, effective
 from riskengine.contracts import ApprovalRequest
 from riskengine.daily_loss import Daily, StartOfDay
 from riskengine.equity import MARK_MAX_AGE, Balance, EquityError, Mark, compute_equity, utc
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
 from riskengine.reconciliation import Reconciliation
 from riskengine.snapshots import trading_day
 
 from tradecore.config import APPROVED_CEILINGS, load_risk_config
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
 
 # S4-12: a fresh, clean reconciliation, so these tests reach the checks after it.
 RECONCILED = Reconciliation(
@@ -325,7 +333,7 @@ def decide(capital_view: Capital | None, halt: Halt | None = NOT_HALTED) -> tupl
         (Capital(state(), D("899.99")), ("capital_floor_breached",)),
         (
             Capital(state(), D("900.01")),
-            ("permission_gate_not_implemented",),
+            GATE_REFUSES,
         ),  # the gate refuses until S4-06 (S4-04 Part A)
     ],
 )
@@ -341,4 +349,4 @@ def test_the_halt_still_comes_first() -> None:
 def test_the_ratcheted_floor_is_the_one_checked() -> None:
     raised = state(ratchet_enabled=True, ratchet_fraction=D("0.10"), high_water_equity=D("2000"))
     assert decide(Capital(raised, D("1799.99"))) == ("capital_floor_breached",)
-    assert decide(Capital(raised, D("1800.01"))) == ("permission_gate_not_implemented",)
+    assert decide(Capital(raised, D("1800.01"))) == GATE_REFUSES

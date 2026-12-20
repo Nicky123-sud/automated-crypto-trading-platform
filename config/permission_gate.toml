@@ -1,0 +1,43 @@
+# S4-06 trade-permission gate (ADR-008, Provisional): the thresholds of its eight checks.
+#
+# NO VALUE IS SET. Every threshold is the owner's decision; none has a default, and a missing or
+# unapproved value refuses every entry with "<check>_not_configured". Values are strings so they
+# parse exactly as Decimal; a number, a bool or an unknown key makes the file malformed, which
+# refuses every check. Loosening any value later is a risk-increasing change (S3-09 delay).
+#
+# To approve: fill in the values below, set approved = true, and merge through a critical PR
+# with the owner's "merge N".
+
+approved = false
+
+# 1. strategy_approved: no threshold (a G2-pass record and an approved, effective config).
+
+# 2. strategy_pause (P11)
+[strategy_pause]
+# max_loss_fraction_of_allocation = ""   # pause at this loss of the strategy's allocation
+# max_consecutive_losses = ""            # pause after this many losses in a row
+
+# 3. regime (labels from S5-09 Part A; the sideways rule is still "proposed", #223)
+[regime]
+# validated_regimes = []                 # any of "sideways", "range", "trend", "unknown"
+
+# 4. volatility (ATR %)
+[volatility]
+# atr_pct_min = ""
+# atr_pct_max = ""
+
+# 5. liquidity
+[liquidity]
+# spread_max_fraction = ""               # spread / mid at most this
+# depth_band_fraction = ""               # book depth measured within this fraction of mid
+# depth_min_multiple = ""                # depth at least this multiple of the order size
+
+# 6. data_health
+[data_health]
+# max_data_age_seconds = ""
+
+# 7. ml_drift: no threshold; passes while no model is shipped (S5-08 adds the input).
+
+# 8. edge (S3-03 cost model)
+[edge]
+# min_edge_to_cost = ""                  # expected edge at least this multiple of round-trip cost
