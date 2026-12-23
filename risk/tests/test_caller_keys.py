@@ -236,5 +236,47 @@ def test_the_key_map_comes_from_a_secret_file_or_single_key_mode_stays(tmp_path:
     assert "not json" not in str(refused.value)
 
 
+@pytest.mark.parametrize("mine", ["key", "previous_key"])
+@pytest.mark.parametrize("theirs", ["key", "previous_key"])
+@pytest.mark.parametrize("enabled", [True, False])
+def test_k1_two_entries_never_share_a_secret(mine: str, theirs: str, enabled: bool) -> None:
+    """Else A's holder, naming B's key id, would be believed for B's account."""
+    common = secrets.token_urlsafe(32)
+    document: dict[str, Any] = {
+        "bot-a": {"account_id": A, "key": KEY_A, mine: common},
+        "bot-b": {"account_id": B, "key": KEY_B, theirs: common, "enabled": enabled},
+    }
+    with pytest.raises(auth.ServiceKeyError, match="bot-b: a secret is used") as refused:
+        auth.parse_key_map(document)
+    assert common not in str(refused.value)
+
+
+@pytest.mark.parametrize("field", ["key", "previous_key"])
+@pytest.mark.parametrize("name", [auth.KEY_ENV, auth.PREVIOUS_KEY_ENV])
+def test_k1_no_entry_holds_the_services_own_key(tmp_path: Path, field: str, name: str) -> None:
+    shared = secrets.token_urlsafe(32)
+    path = tmp_path / "keys.json"
+    path.write_text(json.dumps({"bot-a": {"account_id": A, "key": KEY_A, field: shared}}))
+    environ = {auth.KEY_ENV: SHARED.decode(), auth.KEY_MAP_ENV: str(path)}
+    assert auth.key_map_from_env(environ) is not None
+    with pytest.raises(auth.ServiceKeyError) as refused:
+        auth.key_map_from_env({**environ, name: shared})
+    assert shared not in str(refused.value)
+
+
+def test_k2_a_key_written_twice_stops_the_service(tmp_path: Path) -> None:
+    """The last one would win: a revoked key id repeated without its flag would be enabled."""
+    entry = f'"account_id": "{A}", "key": "{KEY_A}"'
+    path = tmp_path / "keys.json"
+    for document in (
+        f'{{"bot-a": {{{entry}, "enabled": false}}, "bot-a": {{{entry}}}}}',
+        f'{{"bot-a": {{{entry}, "enabled": false, "enabled": true}}}}',
+    ):
+        path.write_text(document, encoding="utf-8")
+        with pytest.raises(auth.ServiceKeyError, match="repeats a key") as refused:
+            auth.key_map_from_env({auth.KEY_MAP_ENV: str(path)})
+        assert KEY_A not in str(refused.value)
+
+
 def test_a_caller_key_never_shows_its_secret() -> None:
     assert KEY_A not in repr(KEYS["bot-a"]) and OLD_A not in repr(KEYS["bot-a"])

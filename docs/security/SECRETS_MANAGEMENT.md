@@ -88,7 +88,7 @@ Before a second account trades, each caller (one Freqtrade bot per account) gets
 - The service maps the key id to its account from the file, never from the request, and refuses a body for any other account with 403 `account_mismatch` on `/v1/approvals` and `/v1/halt-check` (nothing decided or recorded). Answers are signed with the caller's own key (F1).
 - Once the key map is set, a request without a key id, with an unknown or malformed one, or with a disabled key (`"enabled": false`, how a leaked key is revoked for its account only) is 401 `unauthenticated`. The shared `RISK_SERVICE_KEY` is no longer accepted from callers (no silent fallback); the service still needs it to sign answers to requests it cannot attribute.
 - Rotation is per key, as in 6.1: add the new key as `key` and the old one as `previous_key` for that key id, deploy the service, then that account's bot, then remove `previous_key`. **N2: a rotation pauses that account's entries until both sides hold the new key**: a bot still on a key the service no longer accepts, or the other way round, gets 401 or an unverifiable answer, and every entry is refused (fail closed) until both match.
-- An invalid file (unreadable, unknown field, short or repeated key, an account named twice) stops the service at start; the error never shows a key.
+- An invalid file (unreadable, unknown field, a key id or field written twice, a short key, an account named twice, or a secret, current or previous, that appears in more than one entry or equals `RISK_SERVICE_KEY` or `RISK_SERVICE_KEY_PREVIOUS`) stops the service at start; the error never shows a key.
 
 ## 7. Environment separation (issue #32)
 

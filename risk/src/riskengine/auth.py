@@ -38,13 +38,13 @@ import hmac
 import json
 import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final, Literal
 from uuid import UUID
 
-from riskengine.contracts import canonical_uuid
+from riskengine.contracts import canonical_uuid, unique_keys
 
 __all__ = [
     "KEY_ENV",
@@ -253,13 +253,18 @@ class CallerKey:
     enabled: bool = True
 
 
-def parse_key_map(document: object) -> dict[str, CallerKey]:
+def parse_key_map(document: object, *, shared: Collection[bytes] = ()) -> dict[str, CallerKey]:
     """``{key_id: {"account_id", "key", "previous_key"?, "enabled"?}}``; raises
-    :class:`ServiceKeyError` naming the problem, never a key."""
+    :class:`ServiceKeyError` naming the problem, never a key.
+
+    K-1: every secret, current or previous, of an enabled or a disabled entry, belongs to one
+    entry only and is none of ``shared`` (the service's own keys). Otherwise the holder of one
+    account's key could name another account's key id and be believed."""
     if not isinstance(document, dict) or not document:
         raise ServiceKeyError("the key map must be a non-empty JSON object")
     out: dict[str, CallerKey] = {}
     accounts: set[UUID] = set()
+    taken = set(shared)
     for key_id, entry in document.items():
         if not isinstance(key_id, str) or not _KEY_ID.fullmatch(key_id):
             raise ServiceKeyError("a key id must be 3 to 63 lower-case letters, digits or '-'")
@@ -289,23 +294,33 @@ def parse_key_map(document: object) -> dict[str, CallerKey]:
             raise ServiceKeyError(f"key {key_id}: previous_key must be long enough and differ")
         if not isinstance(enabled, bool):
             raise ServiceKeyError(f"key {key_id}: enabled must be true or false")
-        out[key_id] = CallerKey(
+        caller = CallerKey(
             account, current.encode(), None if previous is None else previous.encode(), enabled
         )
+        secrets = {caller.current} if caller.previous is None else {caller.current, caller.previous}
+        if secrets & taken:
+            raise ServiceKeyError(f"key {key_id}: a secret is used by another entry or {KEY_ENV}")
+        taken |= secrets
+        out[key_id] = caller
     return out
 
 
 def key_map_from_env(environ: Mapping[str, str]) -> dict[str, CallerKey] | None:
     """The key map from the file ``RISK_SERVICE_KEYS_FILE`` names (a secret, never in Git), or
-    None when unset (single-key mode, TD-17). An unreadable or invalid file stops the service."""
+    None when unset (single-key mode, TD-17). An unreadable or invalid file stops the service;
+    so does a repeated key at any depth (K-2: the last one would win, so a revoked key id could
+    come back enabled) and a secret equal to ``RISK_SERVICE_KEY`` or its previous key (K-1)."""
     path = environ.get(KEY_MAP_ENV, "")
     if not path:
         return None
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raise ServiceKeyError(f"{KEY_MAP_ENV} names a file that cannot be read as JSON") from None
-    return parse_key_map(document)
+        document = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
+    except (OSError, ValueError, RecursionError):
+        raise ServiceKeyError(
+            f"{KEY_MAP_ENV} names a file that cannot be read as JSON or repeats a key"
+        ) from None
+    shared = {environ.get(name, "").encode() for name in (KEY_ENV, PREVIOUS_KEY_ENV)}
+    return parse_key_map(document, shared=shared)
 
 
 def authenticate_caller(
