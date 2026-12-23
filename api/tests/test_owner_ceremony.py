@@ -196,6 +196,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "account.exchange_key.delete",
         "strategy_config.approve",  # S3-09a: bound to the session's account
         "halt.stop.account",  # S4-07a: bound to the session's account
+        "capital.sweep.confirm",  # S4-13: bound to the session's account
     }
 
 
