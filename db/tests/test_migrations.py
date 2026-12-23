@@ -112,6 +112,9 @@ ORDERS_READ = BASELINE.with_name("0018_orders_read_api.py")
 # S4-06 Part A: 0020 (TD-35) is frozen too now that 0021 builds on it.
 ORDERS_COLUMN_GRANT_SHA256 = "54ef8e8f53665a8373dfd06a5e23a0f9dd4260e8f04a8fdd711dcdbc5bf47200"
 ORDERS_COLUMN_GRANT = BASELINE.with_name("0020_orders_column_grant.py")
+# TD-33: 0021 (S4-06 Part A, merged as 0945660) is frozen too now that 0022 builds on it.
+NOT_TRADING_SHA256 = "aa0dbe7c67eab86ed57acb33e9ce0ac019d972ba087a70ed5fa3eb15150f88c4"
+NOT_TRADING = BASELINE.with_name("0021_not_trading_because.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -610,6 +613,25 @@ def test_orders_read_migration_is_unchanged() -> None:
 def test_orders_column_grant_migration_is_unchanged() -> None:
     content = ORDERS_COLUMN_GRANT.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == ORDERS_COLUMN_GRANT_SHA256
+
+
+def test_not_trading_because_migration_is_unchanged() -> None:
+    content = NOT_TRADING.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == NOT_TRADING_SHA256
+
+
+def test_downgrade_of_risk_account_active_restores_the_previous_shape_exactly() -> None:
+    """TD-33: 0022's downgrade drops the function and its grant."""
+    previous = "0021"  # S4-06 Part A
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_not_trading_because_restores_the_previous_shape_exactly() -> None:

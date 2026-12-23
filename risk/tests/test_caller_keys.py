@@ -42,7 +42,11 @@ def clear_halt(monkeypatch: pytest.MonkeyPatch) -> None:
     async def not_halted(*_: object) -> Halt:
         return Halt(False, None, False, None)
 
+    async def active(*_: object) -> bool:
+        return True
+
     monkeypatch.setattr(risk_app, "_halt_of", not_halted)
+    monkeypatch.setattr(risk_app, "_account_active", active)
 
 
 def halt_body(account: str) -> bytes:
@@ -123,6 +127,51 @@ def test_unknown_missing_or_revoked_keys_are_refused(
     answer = post(path, body_for(path, A), key, key_id)
     assert answer.status_code == 401
     assert answer.json()["reasons"] == ["unauthenticated"]
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_a_key_whose_account_is_disabled_is_refused(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Requirement 5 (L-1), with the halt clear: the status alone refuses."""
+
+    async def disabled(*_: object) -> bool:
+        return False
+
+    monkeypatch.setattr(risk_app, "_account_active", disabled)
+    answer = post(path, body_for(path, A), KEY_A, "bot-a")
+    assert answer.status_code == 403
+    assert answer.json()["reasons"] == ["account_disabled"]
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_an_account_status_that_cannot_be_read_refuses(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unreadable(*_: object) -> bool:
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(risk_app, "_account_active", unreadable)
+    answer = post(path, body_for(path, A), KEY_A, "bot-a")
+    out = answer.json()
+    assert answer.status_code == 503
+    assert out.get("halted") is True or out.get("decision") == "refuse"
+
+
+def test_a_401_is_signed_with_the_shared_key_so_the_bot_cannot_verify_it() -> None:
+    """L-2: the service cannot attribute an unauthenticated request, so it signs the refusal with
+    the shared key; the bot, which holds only its own key, reads it as unverified (no entry)."""
+    path, body = "/v1/halt-check", halt_body(A)
+    headers = auth.signed_headers(
+        OLD_B.encode(), "POST", path, body, now=lambda: NOW, key_id="bot-a"
+    )
+    with TestClient(create_app(None, SHARED, key_map=KEYS, clock=lambda: NOW)) as client:
+        answer = client.post(path, content=body, headers=headers)
+    assert answer.status_code == 401
+    got = answer.headers[auth.RESPONSE_SIGNATURE_HEADER]
+    sent = headers[auth.SIGNATURE_HEADER]
+    assert got == auth.response_signature(SHARED, path, sent, answer.content)
+    assert got != auth.response_signature(KEY_A.encode(), path, sent, answer.content)
 
 
 def test_the_key_id_is_covered_by_the_signature() -> None:

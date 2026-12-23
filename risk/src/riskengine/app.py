@@ -84,7 +84,7 @@ from riskengine.capital import read_capital
 from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canonical_uuid
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
-from riskengine.halt import Halt, read_halt
+from riskengine.halt import Halt, account_active, read_halt
 from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
@@ -97,6 +97,7 @@ UNRECORDED: Final = "decision_not_recorded"
 INTERNAL_ERROR: Final = "internal_error"
 UNAUTHENTICATED: Final = "unauthenticated"
 ACCOUNT_MISMATCH: Final = "account_mismatch"  # TD-33: a key used for another account
+ACCOUNT_DISABLED: Final = "account_disabled"  # TD-33: a key whose account the owner disabled
 BODY_TOO_LARGE: Final = "body_too_large"
 MAX_BODY_BYTES: Final = 16_384
 LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
@@ -336,6 +337,10 @@ async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kin
             state.auth_failures[ACCOUNT_MISMATCH] += 1
             log.warning("halt_check_account_mismatch")
             return _halt_answer([ACCOUNT_MISMATCH], status=403)
+        if caller is not None and not await _account_active(engine, account_id):
+            state.auth_failures[ACCOUNT_DISABLED] += 1
+            log.warning("halt_check_account_disabled")
+            return _halt_answer([ACCOUNT_DISABLED], status=403)
         halt = await _halt_of(engine, account_id)
         if halt is None:
             return _halt_answer([HALT_UNKNOWN], status=503)
@@ -368,6 +373,18 @@ def _halt_check_ids(body: bytes) -> tuple[UUID, UUID] | None:
     if account_id is None or request_id is None:
         return None
     return account_id, request_id
+
+
+async def _account_active(engine: AsyncEngine | None, account_id: UUID) -> bool:
+    """TD-33 requirement 5: whether the caller's account is active (0022).
+
+    Raises when it cannot be read: each endpoint's catch-all then answers 503 with a refusal
+    (fail closed), never "active". Used only with per-account keys, where the key names the
+    account; it adds to the halt check and never replaces it."""
+    if engine is None:
+        raise RuntimeError("no database configured")
+    async with engine.begin() as conn:
+        return await account_active(conn, account_id)
 
 
 async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
@@ -472,7 +489,7 @@ async def _capital_of(
     return Capital(state, equity)
 
 
-async def _approve(  # noqa: PLR0913 - the body, the database, timing and the caller
+async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, database, timing, caller
     body: bytes,
     engine: AsyncEngine | None,
     latency: Latency,
@@ -496,6 +513,9 @@ async def _approve(  # noqa: PLR0913 - the body, the database, timing and the ca
         # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
         log.warning("approval_account_mismatch")
         return _refusal([ACCOUNT_MISMATCH], status=403)
+    if caller is not None and not await _account_active(engine, caller.account_id):
+        log.warning("approval_account_disabled")
+        return _refusal([ACCOUNT_DISABLED], status=403)
     try:
         valid = ApprovalRequest.model_validate(raw)
     except ValidationError as error:

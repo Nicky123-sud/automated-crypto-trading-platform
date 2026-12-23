@@ -65,8 +65,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, local):** `risk/tests/test_caller_keys.py` 29 passed (A's key for B and B's for A refused on both endpoints; A's previous key accepted, B's previous and B's current under A's id refused; no key id, the shared key, an unknown, malformed or disabled key id refused; the key id is covered by the signature; answers signed with the caller's key; the bot signs exactly as the service verifies; eight invalid key maps stop the service without showing a key; single-key mode unchanged when the file is unset). Mutations: the halt-check account comparison removed (1 fails), a silent fallback to the shared key (2 fail). `risk/tests` and `engine/tests`: 1039 passed, 8 skipped. `ruff`, `mypy`: clean.
 - **Security findings:** this closes #261 (pending review).
 - **Known limitations:** compose and CI still run single-key mode (no key map file), which is unchanged behaviour; a deployment with a second account must set the key map. Stacked on TD-36.
-- **Outstanding dependencies:** TD-36's PR first; a free backend slot; CI; Claude Web's review; the owner's "merge N".
-- **Next recommended task:** S4-13 Part A after "merge 309".
+- **Outstanding dependencies:** TD-36 (#314) merged first; CI; Claude Web's review; the owner's "merge N".
+- **Next recommended task:** S4-13 Part A.
+- **Update, 23 Dec 2026 (Phase 4 run 4, cloud session; Claude Web's L-1 to L-3):** TD-36's branch with `main` (`0945660`) merged in.
+  - L-1 fixed in code. Disabling an account raises its L2 halt (0008), but `platform_clear_halt` (0013) can clear that halt while the account stays disabled, so the halt alone did not meet requirement 5. Migration 0022 adds `risk_account_active` (one boolean, session account only, `risk_app` may execute it and still cannot read `accounts`); with per-account keys both endpoints refuse a disabled account with 403 `account_disabled`, record nothing, and answer 503 if the status cannot be read. No new account status.
+  - L-2 (a 401 is signed with the shared key, so the bot reads it as unverified) documented and tested. L-3 (the key map is read only at start) in the RUNBOOK.
+  - VERIFIED locally, throwaway TimescaleDB: `risk/tests` with the database 554 passed; `engine/tests` and `risk/tests` without it 1141 passed, 9 skipped; `test_migrations.py` 60 passed (0022 round trip, 0021 frozen by hash); risk service, isolation and gate database tests 200 passed. Mutations: the disabled-account check removed (4 fail), the account comparison removed (2 fail). `ruff`, `mypy` (344 files): clean.
+  - Known limitation: single-key mode (today's default, one account) does not check the status; there the L2 halt set on disabling is the only guard.
 
 ## 2026-12-15 TD-36 (#267), Phase 4 scope 5: the halt check carries a request id the answer must echo (Claude Code)
 - **Objective:** close #264 finding N1: a signed "not halted" answer could be replayed within the freshness window, because two checks for the same account in the same second had the same request signature.
