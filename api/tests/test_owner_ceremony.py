@@ -183,6 +183,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "halt.clear",
         "capital.starting.set",  # S4-03
         "capital.ratchet.set",
+        "capital.sweep.confirm",  # S4-13
     }
     # Every action has its own phrase, so a typed confirmation names exactly one action.
     assert len({spec.phrase for spec in ACTIONS.values()}) == len(ACTIONS)
