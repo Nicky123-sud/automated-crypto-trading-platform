@@ -23,11 +23,19 @@ from riskengine.daily_loss import (
     lateness,
     midnight,
 )
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
 from riskengine.reconciliation import Reconciliation
 
 from tradecore.config import APPROVED_CEILINGS
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
 
 # S4-12: a fresh, clean reconciliation, so these tests reach the checks after it.
 RECONCILED = Reconciliation(
@@ -102,12 +110,12 @@ def test_the_boundary(equity: D, paused: bool) -> None:
         assert decision.pause.loss == (D("10000") - equity) / D("10000")
         assert decision.pause.day == DAY
     else:
-        assert decision.reasons == ("permission_gate_not_implemented",) and decision.pause is None
+        assert decision.reasons == GATE_REFUSES and decision.pause is None
 
 
 def test_a_gain_is_not_a_loss() -> None:
     assert daily_loss.daily_loss(D("10000"), D("12000")) == D("-0.2")
-    assert decide(day(), D("12000")).reasons == ("permission_gate_not_implemented",)
+    assert decide(day(), D("12000")).reasons == GATE_REFUSES
 
 
 def test_the_loss_needs_a_positive_start() -> None:
@@ -195,7 +203,7 @@ def test_the_start_of_day_tolerance(taken: datetime, refused: bool) -> None:
             int((taken - midnight(DAY)).total_seconds())
         )
     else:
-        assert decision.reasons == ("permission_gate_not_implemented",)
+        assert decision.reasons == GATE_REFUSES
 
 
 def test_the_tolerance_is_five_minutes_at_most() -> None:
@@ -222,7 +230,7 @@ def test_the_next_days_valid_start_restores_entries() -> None:
     day1 = day(taken=datetime(2026, 12, 10, 0, 40, tzinfo=UTC))
     day2 = day(taken=datetime(2026, 12, 11, 0, 0, 20, tzinfo=UTC))
     assert decide(day1, D("10000")).reasons == ("start_of_day_unknown",)
-    assert decide(day2, D("10000")).reasons == ("permission_gate_not_implemented",)
+    assert decide(day2, D("10000")).reasons == GATE_REFUSES
 
 
 # The UTC day (A44) -------------------------------------------------------------------------------

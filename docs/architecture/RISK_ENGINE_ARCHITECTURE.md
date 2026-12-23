@@ -90,14 +90,14 @@ Each step can only refuse. The first refusal ends the request, and the reason is
 
 | Step | Refusal | When |
 |---|---|---|
-| 2 Gate | `permission_gate_not_implemented` | Always, until S4-06. The stub passes only with `gate_stub_pass`, which no service module, configuration or environment can set (tested) |
+| 2 Gate | Every failing reason of the eight checks, for example `strategy_pause_not_configured`, `regime_not_validated_rule_proposed`, `spread_too_wide`, `<check>_input_unavailable`, `<check>_error`, `permission_gate_config_unreadable` | S4-06 Part A (`riskengine.gate`): each check independent; an exception refuses with `<check>_error`. **No threshold is set**: `config/permission_gate.toml` lists the keys, unapproved and empty, so every check needing one refuses `<check>_not_configured`; no market input is wired yet (`<check>_input_unavailable`); ML drift passes while no model ships. Every gate refusal is recorded in `risk_events` (info: strategy, pair, every reason) and served by `GET /api/v1/not-trading-because`. The test flag `gate_stub_pass` (tests only; production never sets it) skips the gate so tests reach the later checks |
 | 3 Stop | `stop_not_below_entry`, `stop_bounds_not_configured`, `stop_too_close`, `stop_too_far` | Stop at or above entry; no bounds; distance `(entry − stop) / entry` below the minimum or above the maximum (inclusive bounds) |
 | 4 Sizing | `risk_config_unknown`, `exchange_filters_unknown`, `size_zero_after_rounding`, `below_exchange_minimum` | `tradecore.sizing` at `risk_per_trade` (≤ 0.005, refused above at construction) with fees (never below the 0.001 floor); risk at the stop includes fees |
 | 5 Exposure | `exposure_caps_not_configured`, `exposure_unknown`, `exposure_cap_pair`, `exposure_cap_total` | **No owner-approved cap values exist (S4-04 Part B), so every entry is refused here.** Open notional (positions plus pending entries) plus the new notional against `cap × equity` |
 | 6 Filters | `price_off_tick`, `quantity_off_step`, `below_exchange_minimum` | Entry or stop off the tick; quantity off the step; below the minimum quantity or notional (never rounded up) |
 | 7 Client id | none | `base32(sha256("approval\|<account>\|<request>"))[:32]`, the S4-10 scheme |
 
-Production builds `PreTrade()` with no inputs, so the service refuses every entry with `permission_gate_not_implemented`; with the gate stubbed open in tests it still refuses with `exposure_caps_not_configured`. Property tests (10,000 examples each) show approved risk ≤ 0.005 × equity including fees, and no approval when equity is unknown, the floor or the day refuses, or caps are not configured.
+Production builds `PreTrade()` with no inputs, so the service refuses every entry at the gate with each check's reason (S4-06 Part A); with the gate stubbed open in tests it still refuses with `exposure_caps_not_configured`. Property tests (10,000 examples each) show approved risk ≤ 0.005 × equity including fees, and no approval when equity is unknown, the floor or the day refuses, or caps are not configured.
 
 ## 4. Limits and responses (ADR-007)
 

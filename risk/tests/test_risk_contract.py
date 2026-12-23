@@ -18,6 +18,8 @@ from riskengine.app import LATENCY_BUCKETS_MS, Latency, create_app
 from riskengine.capital import CapitalState
 from riskengine.contracts import ApprovalRequest, ApprovalResponse
 from riskengine.daily_loss import Daily, StartOfDay
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
 from riskengine.reconciliation import Reconciliation
@@ -26,6 +28,12 @@ from riskengine.reconciliation import Reconciliation
 RECONCILED = Reconciliation(
     datetime(2026, 12, 15, tzinfo=UTC), "clean", datetime(2026, 12, 15, tzinfo=UTC)
 )
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
 
 
 def body(**overrides: Any) -> dict[str, Any]:
@@ -100,7 +108,7 @@ def decide(halt: Halt | None, **overrides: Any) -> pipeline.Decision:
 
 def test_the_pipeline_refuses_everything() -> None:
     decision = decide(NOT_HALTED)
-    assert (decision.decision, decision.reasons) == ("refuse", ("permission_gate_not_implemented",))
+    assert (decision.decision, decision.reasons) == ("refuse", GATE_REFUSES)
     assert decision.quantity is None and decision.client_order_id is None
 
 
@@ -129,7 +137,7 @@ def test_a_halt_that_could_not_be_read_refuses() -> None:
 
 def test_the_halt_is_checked_before_anything_else() -> None:
     """A halted account is refused for the halt, not for the pipeline being unfinished."""
-    assert "permission_gate_not_implemented" not in decide(Halt(True, "L2", False, None)).reasons
+    assert not set(GATE_REFUSES) & set(decide(Halt(True, "L2", False, None)).reasons)
 
 
 def test_nothing_the_halt_state_holds_can_make_the_pipeline_approve() -> None:
