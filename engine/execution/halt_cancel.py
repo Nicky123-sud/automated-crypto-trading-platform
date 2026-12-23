@@ -7,11 +7,14 @@ order up first and refuses a protective stop, an order in an order list or an un
 no DELETE sent (A0, A53). Each cancelled order's state is then recorded from the exchange's own
 answer (``follow.sync``), so a second pass finds nothing live and sends nothing (idempotent).
 
-A cancel that fails (the exchange refuses or does not answer after the client's retries) leaves
-the halt in force, writes a critical ``risk_events`` row (``halt_cancel_failed``) and is retried
-by the next pass; the halt never waits for a cancel. Every pass that acts writes one
-``audit_log`` row with the counts and the source label (A40: ``testnet`` here; ``simulated``
-for a dry-run account), never an order or key identifier.
+A cancel that fails (the exchange refuses, does not answer after the client's retries, or still
+shows the order open afterwards, H-1) leaves the halt in force, writes a critical ``risk_events``
+row (``halt_cancel_failed``) and is retried by the next pass; the halt never waits for a cancel.
+An order that is done on the exchange but whose fills or state could not be recorded now is
+``unrecorded``: a warning event (``halt_cancel_unrecorded``), our row left as it was for the next
+pass or the reconciler. One order's failure never stops the pass (H-2). Every pass that acts
+writes one ``audit_log`` row with the counts and the source label (A40: ``testnet`` here;
+``simulated`` for a dry-run account), never an order or key identifier.
 
 It never places or amends an order, and never imports the placing ``lifecycle`` (A0, ADR-014).
 Nothing calls it on a schedule yet: the engine's halt watcher (with S4-12 Part B's wiring of
@@ -28,28 +31,33 @@ from typing import Final, Literal
 from uuid import UUID
 
 from sqlalchemy import Connection, text
+from sqlalchemy.exc import DBAPIError
 
 from engine.execution import follow, store
 from engine.execution.client import (
     ExchangeError,
+    ExchangeOrder,
     OutcomeUnknownError,
     ProtectiveStopError,
     TestnetClient,
 )
 from engine.execution.hosts import VENUE
-from engine.execution.states import State
+from engine.execution.states import TERMINAL, State
 
 __all__ = ["CANCEL_LEVELS", "Cancelled", "cancel_entries_on_halt", "halted_at_l2"]
 
 CANCEL_LEVELS: Final = frozenset({"L2", "L3"})
 Source = Literal["testnet", "simulated"]
+# No answer, a refusal, or an answer that cannot be read: this order fails, the pass goes on.
+_UNREADABLE: Final = (OutcomeUnknownError, ExchangeError, KeyError, TypeError, ValueError, OSError)
 
 
 @dataclass
 class Cancelled:
-    cancelled: int = 0  # entry orders the exchange cancelled (or found already done)
+    cancelled: int = 0  # entries done on the exchange (cancelled or already done) and recorded
     kept: int = 0  # refused by the client: a protective stop or an order in a list
     failed: int = 0  # not cancelled now; retried by the next pass, halt stays in force
+    unrecorded: int = 0  # done on the exchange, but not recorded here yet; retried likewise
 
 
 def halted_at_l2(conn: Connection, account: str) -> bool:
@@ -127,6 +135,23 @@ def _event(
     )
 
 
+def _record(
+    conn: Connection,
+    account: str,
+    client: TestnetClient,
+    order: store.StoredOrder,
+    seen: ExchangeOrder,
+) -> str | None:
+    """Record the exchange's view all or nothing; None, or the error's type if it could not be
+    (H-2). A lost database connection still raises: the savepoint cannot be rolled back."""
+    try:
+        with conn.begin_nested():
+            follow.sync(conn, account, client, order.id, order.state, seen)
+    except (*_UNREADABLE, DBAPIError) as error:
+        return type(error).__name__
+    return None
+
+
 def cancel_entries_on_halt(
     conn: Connection,
     account: str,
@@ -149,21 +174,27 @@ def cancel_entries_on_halt(
             except ProtectiveStopError:
                 result.kept += 1
                 continue
-            except (ExchangeError, OutcomeUnknownError) as error:
+            except _UNREADABLE as error:
+                failure: str | None = type(error).__name__
+                unrecorded = None
+            else:
+                # H-1: no DELETE was answered and the lookup shows it still open: not cancelled.
+                failure = None if seen.state in TERMINAL else "OrderStillOpen"
+                unrecorded = _record(conn, account, client, order, seen)
+            details: dict[str, object] = {"pair": order.pair, "source": source}
+            if failure is not None:
                 result.failed += 1
-                _event(
-                    conn,
-                    account,
-                    "halt_cancel_failed",
-                    "critical",
-                    {"pair": order.pair, "error_type": type(error).__name__, "source": source},
-                )
-                commit()
-                continue
-            follow.sync(conn, account, client, order.id, order.state, seen)
+                failed = {**details, "error_type": failure}
+                _event(conn, account, "halt_cancel_failed", "critical", failed)
+            elif unrecorded is None:
+                result.cancelled += 1
+            else:
+                result.unrecorded += 1
+            if unrecorded is not None:
+                lagging = {**details, "error_type": unrecorded}
+                _event(conn, account, "halt_cancel_unrecorded", "warning", lagging)
             commit()
-            result.cancelled += 1
-        if result.cancelled or result.kept or result.failed:
+        if result != Cancelled():
             _this_account(conn, account)
             conn.execute(
                 text(
@@ -177,6 +208,7 @@ def cancel_entries_on_halt(
                             "cancelled": result.cancelled,
                             "kept": result.kept,
                             "failed": result.failed,
+                            "unrecorded": result.unrecorded,
                             "source": source,
                         }
                     ),

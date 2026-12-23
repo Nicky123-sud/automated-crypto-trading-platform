@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from engine.execution import halt_cancel
+from engine.execution.client import Response
 from engine.tests.test_execution import FakeExchange, client
 from sqlalchemy import Connection, create_engine, text
 
@@ -137,7 +138,7 @@ def test_l2_cancels_the_entries_and_keeps_the_stop_and_the_exit(conn: Connection
         "SELECT details FROM audit_log WHERE account_id = :a AND action = 'halt.cancel_entries'",
         a=account,
     )
-    assert details == {"cancelled": 2, "kept": 1, "failed": 0, "source": "testnet"}
+    assert details == {"cancelled": 2, "kept": 1, "failed": 0, "unrecorded": 0, "source": "testnet"}
 
 
 def test_a_second_pass_sends_no_duplicate_cancel(conn: Connection) -> None:
@@ -249,3 +250,81 @@ def test_b2_even_a_superuser_session_cancels_only_this_accounts_entries(
     assert result.cancelled == 1
     assert state(conn, theirs) == "submitted"
     assert exchange.orders["ENTRYOFB"]["status"] == "NEW"
+
+
+def events(conn: Connection, account: str) -> list[tuple[str, str, str]]:
+    conn.execute(text("RESET ROLE"))
+    rows = conn.execute(
+        text(
+            "SELECT event_type, severity, details->>'error_type' AS error FROM risk_events"
+            " WHERE account_id = :a AND event_type LIKE 'halt_cancel%' ORDER BY id"
+        ),
+        {"a": account},
+    ).all()
+    return [(r.event_type, r.severity, r.error) for r in rows]
+
+
+def test_h1_an_order_still_open_after_the_cancel_is_a_failure(conn: Connection) -> None:
+    """Every DELETE goes unanswered and the lookup shows the order as it was: still open."""
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    entry = order(conn, exchange, account, "ENTRYONE", 101)
+    halt(conn, account)
+    exchange.script = ["ok", *["timeout"] * client(exchange).max_attempts]
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(failed=1)
+    assert exchange.orders["ENTRYONE"]["status"] == "NEW"
+    assert state(conn, entry) == "submitted"
+    assert events(conn, account) == [("halt_cancel_failed", "critical", "OrderStillOpen")]
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)  # the next pass
+    assert state(conn, entry) == "cancelled"
+
+
+class Trades(FakeExchange):
+    """The trades read answers as told; everything else is the ordinary fake."""
+
+    answer: Response | None = None
+
+    def _handle(self, method: str, path: str, params: dict[str, str]) -> Response:
+        if path == "/api/v3/myTrades" and self.answer is not None:
+            return self.answer
+        return super()._handle(method, path, params)
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [
+        (Response(503, {}, b"{}"), "OutcomeUnknownError"),
+        (Response(400, {}, b'{"code":-1021,"msg":"no"}'), "ExchangeError"),
+        (Response(200, {}, b"[{}]"), "KeyError"),
+        (  # the database refuses this fill (a quantity of zero)
+            Response(
+                200,
+                {},
+                b'[{"id":1,"qty":"0","price":"1","commission":"0","commissionAsset":"USDT",'
+                b'"time":1700000000000}]',
+            ),
+            None,
+        ),
+    ],
+)
+def test_h2_an_unreadable_fill_does_not_stop_the_pass(
+    conn: Connection, answer: Response, error: str | None
+) -> None:
+    account, exchange = an_account(conn), Trades()
+    clear(conn, account)
+    first = order(conn, exchange, account, "ENTRYONE", 101)
+    second = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    exchange.orders["ENTRYONE"].update(status="PARTIALLY_FILLED", executedQty="0.0005")
+    exchange.answer = answer
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, unrecorded=1)
+    assert exchange.orders["ENTRYTWO"]["status"] == "CANCELED"
+    assert (state(conn, first), state(conn, second)) == ("submitted", "cancelled")
+    [(kind, severity, seen)] = events(conn, account)
+    assert (kind, severity) == ("halt_cancel_unrecorded", "warning")
+    assert error is None or seen == error
+    # The next pass records it, with no second DELETE that could do anything.
+    fill = b'[{"id":1,"qty":"0.0005","price":"1","commission":"0","commissionAsset":"USDT",'
+    exchange.answer = Response(200, {}, fill + b'"time":1700000000000}]')
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)
+    assert state(conn, first) == "cancelled"
