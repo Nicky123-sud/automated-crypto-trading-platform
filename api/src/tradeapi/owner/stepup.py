@@ -97,6 +97,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     # (A45), bound to the payload: the account, the amount and label, or the ratchet setting.
     "capital.starting.set": ActionSpec("SET STARTING CAPITAL", "user"),
     "capital.ratchet.set": ActionSpec("SET FLOOR RATCHET", "user"),
+    # S4-13: the account owner states the USDT they moved by hand for a sweep instruction.
+    "capital.sweep.confirm": ActionSpec("CONFIRM SWEEP", "account"),
 }
 
 UNAVAILABLE: Final = ApiError(
