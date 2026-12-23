@@ -8,6 +8,11 @@ into a refusal.
 S4-07a: the **halt is checked first**. An account or platform halt refuses every entry with the
 halt's level; a halt that could not be read (``None``) refuses with ``halt_unknown``.
 
+S4-12 Part A: right after the halt, :func:`decide_safely` refuses unless the account is
+reconciled (``riskengine.reconciliation``): a successful run since its latest start and within 120
+seconds, and a latest run that is not unexplained (ADR-011 R4, R5c). Unreadable state refuses with
+``reconciliation_unknown``. This only adds refusals.
+
 S4-05: then the day (right after the halt). A pause already recorded for the UTC day refuses
 with ``daily_loss_limit``; a start-of-day snapshot that is missing, later than its tolerance or
 not positive refuses with ``start_of_day_unknown`` (never a loss from an unreliable start); a
@@ -26,7 +31,7 @@ exposure caps, the exchange filters and the deterministic client order id (``ris
 The gate runs after the S4-05 and S4-03 checks so their refusals stay visible; since every step
 can only refuse, the order decides which reason is reported, never whether a request passes.
 **No owner-approved cap values exist (Part B):** the service builds ``PreTrade()`` without caps,
-so the gate (``permission_gate_not_implemented``) and the cap check
+so the gate (S4-06 Part A: every threshold unset, each check's reason) and the cap check
 (``exposure_caps_not_configured``) each refuse every entry.
 """
 
@@ -41,6 +46,8 @@ from riskengine.checks import PreTrade, steps
 from riskengine.contracts import ApprovalRequest
 from riskengine.daily_loss import DAILY_LOSS_LIMIT, Daily, Pause, daily_loss
 from riskengine.halt import Halt
+from riskengine.reconciliation import Reconciliation
+from riskengine.reconciliation import refusal as reconciliation_refusal
 
 __all__ = [
     "CAPITAL_UNKNOWN",
@@ -48,6 +55,7 @@ __all__ = [
     "DAILY_LOSS_UNKNOWN",
     "EQUITY_UNKNOWN",
     "FLOOR_BREACHED",
+    "GATE_STAGE",
     "HALT_UNKNOWN",
     "NO_STARTING_CAPITAL",
     "PIPELINE_ERROR",
@@ -60,6 +68,7 @@ __all__ = [
 ]
 
 PIPELINE_ERROR: Final = "pipeline_error"
+GATE_STAGE: Final = "permission_gate"  # S4-06: a refusal by the gate is recorded in risk_events
 HALT_UNKNOWN: Final = "halt_unknown"
 CAPITAL_UNKNOWN: Final = "capital_unknown"
 NO_STARTING_CAPITAL: Final = "no_starting_capital"
@@ -155,7 +164,10 @@ def _pre_trade(request: ApprovalRequest, equity: Decimal, pre: PreTrade) -> Deci
     """S4-04 Part A, checks 2 to 7, in order; each refuses or lets the request go on."""
     entry, stop_price = Decimal(request.entry_price), Decimal(request.stop_price)
     rules = pre.rules.get(request.symbol)
-    refused = steps.gate(pre) or steps.stop(entry, stop_price, pre.stop_bounds)
+    gated = steps.gate(pre)  # S4-06: every failing reason, not only the first
+    if gated:
+        return Decision("refuse", gated, details={"stage": GATE_STAGE})
+    refused = steps.stop(entry, stop_price, pre.stop_bounds)
     if refused is not None:
         return Decision("refuse", (refused,))
     sized = steps.size(pre, equity, entry, stop_price, rules)
@@ -196,15 +208,24 @@ def decide(
     return _pre_trade(request, equity, PreTrade() if pre is None else pre)
 
 
-def decide_safely(
+def decide_safely(  # noqa: PLR0913 - the request, its four states and the test inputs
     request: ApprovalRequest,
     halt: Halt | None,
     daily: Daily | None,
     capital: Capital | None,
     pre: PreTrade | None = None,
+    *,
+    reconciliation: Reconciliation | None,
 ) -> Decision:
-    """:func:`decide`, but any exception is a refusal (fail closed)."""
+    """The halt, then the reconciliation (S4-12), then :func:`decide`; any exception is a
+    refusal (fail closed). ``reconciliation`` is required: ``None`` means unreadable (refuse)."""
     try:
+        halted = _halt_check(halt)
+        if halted is not None:
+            return halted
+        unreconciled = reconciliation_refusal(reconciliation)
+        if unreconciled is not None:
+            return Decision("refuse", (unreconciled,))
         return decide(request, halt, daily, capital, pre)
     except Exception:
         return Decision("refuse", (PIPELINE_ERROR,))

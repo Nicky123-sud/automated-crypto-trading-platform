@@ -29,6 +29,7 @@ from tradeapi.auth.routes import session_router as auth_session_router
 from tradeapi.backtests.routes import router as backtests_router
 from tradeapi.capital.routes import router as capital_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
+from tradeapi.gate.routes import router as gate_router
 from tradeapi.halt.routes import router as halt_router
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
@@ -194,6 +195,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
+    app.include_router(gate_router)  # S4-06 Part A: why the bot is not trading, read only
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
     for extra in routers:
