@@ -30,7 +30,7 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final, Literal
 from urllib.parse import urlencode
@@ -53,6 +53,7 @@ __all__ = [
     "ExchangeError",
     "ExchangeFill",
     "ExchangeOrder",
+    "ExchangeTrade",
     "KeyRefusedError",
     "OrderRequest",
     "OutcomeUnknownError",
@@ -189,6 +190,26 @@ class ExchangeFill:
     at: datetime
 
 
+@dataclass(frozen=True)
+class ExchangeTrade:
+    """One trade of the account on a pair, as the reconciler sees it (S4-12)."""
+
+    pair: str
+    trade_id: str
+    exchange_order_id: str
+    at: datetime
+
+
+def _at_ms(raw: object) -> datetime:
+    """An exchange timestamp in milliseconds, exactly (integer arithmetic, no float)."""
+    if isinstance(raw, bool) or not isinstance(raw, int | str):
+        raise ValueError("time: unexpected type")
+    ms = int(raw)
+    if ms < 0:
+        raise ValueError("time: negative")
+    return datetime.fromtimestamp(ms // 1000, tz=UTC) + timedelta(milliseconds=ms % 1000)
+
+
 def _text(value: Decimal) -> str:
     return format(value, "f")
 
@@ -323,7 +344,13 @@ class TestnetClient:
         return require_allowed(f"{TESTNET_BASE}{path}?{query}&signature={signature}")
 
     def _call(
-        self, method: str, path: str, params: Mapping[str, str], *, bypass_breaker: bool = False
+        self,
+        method: str,
+        path: str,
+        params: Mapping[str, str],
+        *,
+        bypass_breaker: bool = False,
+        signed: bool = True,
     ) -> Response:
         """One request. Raises :class:`_UnansweredError` when the outcome is not definitive.
 
@@ -332,7 +359,11 @@ class TestnetClient:
         """
         if not bypass_breaker:
             self.breaker.before_call()
-        url = self._signed_url(path, params)
+        url = (
+            self._signed_url(path, params)
+            if signed
+            else require_allowed(f"{TESTNET_BASE}{path}?{urlencode(params)}")
+        )
         try:
             response = self.transport(method, url, {"X-MBX-APIKEY": self.key}, TIMEOUT_SECONDS)
         except TransportError as error:
@@ -533,7 +564,84 @@ class TestnetClient:
                 price=_decimal(item["price"], "price"),
                 fee=_decimal(item["commission"], "commission"),
                 fee_asset=str(item["commissionAsset"]),
-                at=datetime.fromtimestamp(int(item["time"]) // 1000, tz=UTC),
+                at=_at_ms(item["time"]),
+            )
+            for item in body
+        ]
+
+    # Read-only views for the reconciler (S4-12, ADR-011): it never places, amends or cancels.
+
+    def _read(self, path: str, params: Mapping[str, str], *, signed: bool = True) -> Any:
+        """A GET, retried; :class:`OutcomeUnknownError` if it never answers (the run is stale)."""
+        last: _UnansweredError | None = None
+        for attempt in range(self.max_attempts):
+            if attempt:
+                self._wait(attempt, last)
+            try:
+                response = self._call("GET", path, params, signed=signed)
+            except _UnansweredError as unanswered:
+                last = unanswered
+                continue
+            except CircuitOpenError:
+                raise OutcomeUnknownError("the circuit breaker is open; reconcile later") from None
+            if response.status != 200:
+                raise _refusal(response)
+            return _json(response)
+        raise OutcomeUnknownError(f"{path} could not be read; reconcile later")
+
+    def open_orders(self, pair: str) -> Sequence[ExchangeOrder]:
+        """The account's open orders on one pair (of A30)."""
+        body = self._read("/api/v3/openOrders", {"symbol": PAIRS[pair]})
+        if not isinstance(body, list):
+            raise ExchangeError(200, None, "unexpected open orders answer")
+        return [_order(item) for item in body]
+
+    def balances(self) -> dict[str, Decimal]:
+        """Each asset's total (free plus locked), exactly as the exchange reports it."""
+        body = self._read("/api/v3/account", {"omitZeroBalances": "false"})
+        if not isinstance(body, dict) or not isinstance(body.get("balances"), list):
+            raise ExchangeError(200, None, "unexpected account answer")
+        out: dict[str, Decimal] = {}
+        for item in body["balances"]:
+            asset = str(item["asset"])
+            if asset in out:
+                raise ExchangeError(200, None, "an asset was reported twice")
+            out[asset] = _decimal(item["free"], "free") + _decimal(item["locked"], "locked")
+        return out
+
+    def step_sizes(self) -> dict[str, Decimal]:
+        """Each pair's quantity step (``LOT_SIZE.stepSize``), the R5a tolerance for its base."""
+        symbols = json.dumps(sorted(PAIRS.values()), separators=(",", ":"))
+        body = self._read("/api/v3/exchangeInfo", {"symbols": symbols}, signed=False)
+        if not isinstance(body, dict) or not isinstance(body.get("symbols"), list):
+            raise ExchangeError(200, None, "unexpected exchange info answer")
+        out: dict[str, Decimal] = {}
+        for item in body["symbols"]:
+            steps = [f for f in item.get("filters", []) if f.get("filterType") == "LOT_SIZE"]
+            if len(steps) != 1:
+                raise ExchangeError(200, None, "no single LOT_SIZE filter")
+            step = _decimal(steps[0]["stepSize"], "stepSize")
+            if step <= 0:
+                raise ExchangeError(200, None, "a step size must be positive")
+            out[_pair_of(str(item["symbol"]))] = step
+        if set(out) != set(PAIRS):
+            raise ExchangeError(200, None, "step sizes missing for a pair")
+        return out
+
+    def trades(self, pair: str, since: datetime) -> Sequence[ExchangeTrade]:
+        """The account's trades on one pair from ``since`` (inclusive), with their order ids."""
+        start_ms = int((since - datetime(1970, 1, 1, tzinfo=UTC)) // timedelta(milliseconds=1))
+        body = self._read(
+            "/api/v3/myTrades", {"symbol": PAIRS[pair], "startTime": str(max(start_ms, 0))}
+        )
+        if not isinstance(body, list):
+            raise ExchangeError(200, None, "unexpected trades answer")
+        return [
+            ExchangeTrade(
+                pair=pair,
+                trade_id=str(item["id"]),
+                exchange_order_id=str(item["orderId"]),
+                at=_at_ms(item["time"]),
             )
             for item in body
         ]
