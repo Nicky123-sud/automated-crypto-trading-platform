@@ -81,7 +81,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from riskengine import auth
 from riskengine.capital import read_capital
-from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canonical_uuid
+from riskengine.contracts import (
+    PAIRS,
+    ApprovalRequest,
+    ApprovalResponse,
+    canonical_uuid,
+    unique_keys,
+)
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, account_active, read_halt
@@ -125,16 +131,6 @@ def _refusal(reasons: list[str], status: int = 200) -> JSONResponse:
 def _uuid(value: object) -> UUID | None:
     """The contract's own rule (TD-30): only a canonical id names a row, never another notation."""
     return canonical_uuid(value)
-
-
-def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    """A JSON object, refused if a key repeats (TD-30): no reader may see another value."""
-    found: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in found:
-            raise ValueError("duplicate key")
-        found[key] = value
-    return found
 
 
 def _safe_fields(raw: Mapping[str, Any]) -> dict[str, object]:
@@ -364,7 +360,7 @@ def _halt_check_ids(body: bytes) -> tuple[UUID, UUID] | None:
     #267), both canonical, lower-case and non-nil (TD-30). Anything else, the old body without
     ``request_id`` included, is ``malformed_body``."""
     try:
-        raw = json.loads(body, object_pairs_hook=_unique_keys)
+        raw = json.loads(body, object_pairs_hook=unique_keys)
     except (ValueError, RecursionError):  # TD-34 (#262): nesting too deep is invalid, not 503
         return None
     if not isinstance(raw, dict) or set(raw) != {"account_id", "request_id"}:
@@ -501,7 +497,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
         try:
-            raw = json.loads(body, object_pairs_hook=_unique_keys)
+            raw = json.loads(body, object_pairs_hook=unique_keys)
         except (ValueError, RecursionError):  # TD-30 duplicate key; TD-34 nesting too deep
             raw = None
     if not isinstance(raw, dict):
