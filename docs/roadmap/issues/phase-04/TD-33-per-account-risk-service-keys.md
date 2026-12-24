@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-33 |
 | Phase | 4: Risk and execution (batch 11e fixes, Claude Web review of S4-09, 14 Dec 2026) |
-| State | FILED (14 Dec 2026, spec only, critical). Do not implement until Claude Web marks it READY. Must be DONE before a second account trades or any deployment |
+| State | **IN REVIEW** (Phase 4 run 4, Claude Code, 23 Dec 2026): draft PR from `fix/261-per-account-risk-keys`, stacked on TD-36 (#314, same files). Must be DONE before a second account trades or any deployment |
 | GitHub | #261 (published 14 Dec 2026 with `.github/scripts/publish_phase_issues.sh 4 --apply`) |
 | Labels | `priority:high`, `type:security`, `area:risk`, `area:infra` |
 | Depends on | TD-17, TD-20, S4-09 |
