@@ -138,6 +138,52 @@ def test_model_fields_cover_documented_variables() -> None:
     }
 
 
+# TD-40: compose passes an unset optional value as an empty string.
+OPTIONAL_LOCAL = (
+    "WEB_ORIGINS",
+    "WEBAUTHN_RP_ID",
+    "WEBAUTHN_RP_NAME",
+    "WEBAUTHN_ORIGINS",
+    "FREQTRADE_DRYRUN_ACCOUNT_ID",
+    "FREQTRADE_API_URL",
+)
+
+
+def test_an_empty_optional_setting_is_the_same_as_an_unset_one(
+    monkeypatch: pytest.MonkeyPatch, settings_env: None
+) -> None:
+    for name in OPTIONAL_LOCAL:
+        monkeypatch.delenv(name, raising=False)
+    unset = load_settings()
+    for name in OPTIONAL_LOCAL:
+        monkeypatch.setenv(name, "")
+    assert load_settings() == unset
+    assert unset.webauthn is None
+    assert unset.web_origins == ()
+    assert unset.freqtrade_dryrun_account_id is None
+
+
+def test_an_empty_required_secret_is_still_refused(
+    monkeypatch: pytest.MonkeyPatch, settings_env: None, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("TOTP_KEK", "")
+    with pytest.raises(SystemExit):
+        load_settings()
+    assert "TOTP_KEK" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", ["WEB_ORIGINS", "WEBAUTHN_ORIGINS"])
+def test_localhost_origins_are_refused_in_production(
+    monkeypatch: pytest.MonkeyPatch, settings_env: None, name: str
+) -> None:
+    monkeypatch.setenv("API_ENV", "production")
+    monkeypatch.setenv("WEBAUTHN_RP_ID", "example.org")
+    monkeypatch.setenv("WEBAUTHN_ORIGINS", "https://example.org")
+    monkeypatch.setenv(name, "http://localhost:3000")
+    with pytest.raises(SystemExit):
+        load_settings()
+
+
 # Auth secrets (S2-03) ----------------------------------------------------------------------------
 
 
