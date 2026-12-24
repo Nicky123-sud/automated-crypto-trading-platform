@@ -41,12 +41,15 @@ test("markets: the three pairs are shown with their source", async ({ page }) =>
   }
 });
 
-test("markets: the live connection is open and delivers messages", async ({ page }) => {
-  const opened = page.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws/prices"));
+test("markets: the live connection opens and delivers messages", async ({ page }) => {
+  const frames: string[] = [];
+  page.on("websocket", (socket) => {
+    socket.on("framereceived", ({ payload }) => frames.push(String(payload)));
+  });
   await open(page);
-  // The backend repeats each pair's last price every 5 s; a refused connection delivers nothing.
-  const frame = await (await opened).waitForEvent("framereceived", { timeout: 15_000 });
-  expect(String(frame.payload)).toContain("USDT");
+  // The API frees a closed page's connection only at its next 5 s heartbeat, and allows 5 per
+  // session, so straight after other pages it may refuse the first try. The dashboard must recover.
+  await expect.poll(() => frames.some((frame) => frame.includes("BTC/USDT")), { timeout: 20_000 }).toBe(true);
 });
 
 test("markets: a price that stops updating is marked stale", async ({ page }) => {
