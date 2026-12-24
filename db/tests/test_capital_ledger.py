@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from engine.execution.client import OutcomeUnknownError
+from engine.execution.client import ExchangeTrade, OutcomeUnknownError
 from engine.ledger import store, weekly
 from engine.ledger.sweep import RatioError
 from sqlalchemy import Connection, create_engine, text
@@ -130,8 +130,7 @@ def job(
         clock=lambda: next(clock),
         ratio=ratio,
         commit=lambda: None,
-        wait=lambda: None,
-        **more,  # type: ignore[arg-type]
+        **{"wait": lambda: None, **more},  # type: ignore[arg-type]
     )
 
 
@@ -223,6 +222,39 @@ def test_a_ledger_to_balance_difference_raises_l2_for_that_account_only(conn: Co
     ]
     assert halt_of(conn, account) == (True, "L2", "reconciler")
     assert halt_of(conn, other)[0] is False
+
+
+@pytest.mark.parametrize("ledger_is_off", [True, False])
+def test_g1_an_unconfirmed_difference_instructs_nothing(
+    conn: Connection, ledger_is_off: bool
+) -> None:
+    """The first pass sees a trade we have not recorded, so the ledger is first compared on the
+    second, where a difference is only ``unconfirmed`` (an "explained" run)."""
+    account, exchange = won(conn)
+    assert job(conn, account, exchange, lambda: None).run.outcome == "clean"
+    act_as(conn, account)
+    if ledger_is_off:
+        store.insert(conn, account, "deposit", D(5), "USDT", "probe:1", {})
+    (order_id,) = one(
+        conn, "SELECT exchange_order_id FROM orders WHERE account_id = :a LIMIT 1", a=account
+    )
+    late = ExchangeTrade("BTC/USDT", "LATE", str(order_id), T0 - timedelta(minutes=5))
+
+    def reread() -> None:
+        exchange.trades_now = {}
+        if not ledger_is_off:  # the other way: the balance itself moves between the passes
+            exchange.balances_now["USDT"] += 7
+
+    exchange.trades_now = {"BTC/USDT": [late]}
+    week = T0 + timedelta(days=7)
+    out = job(conn, account, exchange, at=week, wait=reread)
+    assert (out.run.outcome, out.amount) == ("explained", None)
+    assert out.reason == "reconciliation_unconfirmed"
+    assert "sweep_instruction" not in {e[0] for e in ledger(conn, account)}
+    # The next run decides: the difference is real, so it halts and still instructs nothing.
+    again = job(conn, account, exchange, at=week + timedelta(minutes=5))
+    assert (again.run.outcome, again.amount) == ("unexplained", None)
+    assert halt_of(conn, account) == (True, "L2", "reconciler")
 
 
 def test_an_accepted_rounding_is_posted_as_an_adjustment(conn: Connection) -> None:

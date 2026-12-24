@@ -81,6 +81,13 @@ jobs:
         run: >-
           uv run --locked pytest risk/tests --cov=risk/src --cov-branch
           --cov-fail-under=80 --cov-report=term-missing
+      - name: Capital ledger tests with coverage gate (S4-13, engine/ledger >= 95%)
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
+        run: >-
+          uv run --locked pytest engine/tests/test_ledger.py db/tests/test_capital_ledger.py
+          --cov=engine/ledger --cov-branch --cov-fail-under=95 --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
         env:
           DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci

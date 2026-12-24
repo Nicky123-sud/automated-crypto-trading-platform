@@ -96,6 +96,7 @@ class Run:
     run_id: int
     outcome: str
     differences: int
+    unconfirmed: bool = False  # one appeared only on the second pass: the next run decides
 
 
 def _session_account(conn: Connection, account: str) -> None:
@@ -333,7 +334,8 @@ def run(  # noqa: PLR0913 - the session, the account, the exchange and the run's
             read_at,
         )
         commit()
-        return Run(run_id, result.outcome, len(records))
+        unconfirmed = any(d.kind.startswith("unconfirmed_") for d in result.differences)
+        return Run(run_id, result.outcome, len(records), unconfirmed)
 
 
 def _stale(  # noqa: PLR0913, PLR0917 - one stale run's context

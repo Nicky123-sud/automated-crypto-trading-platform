@@ -7,8 +7,9 @@
    accepted roundings imply, then compares the ledger-implied balances with the exchange's. A
    difference beyond the ADR-011 tolerance is ``ledger_difference``, unexplained, so the
    reconciler confirms it with a second read and raises **L2 for this account** as for any other;
-2. computes the sweep instruction, only if the balances were compared and agreed. With no ratio
-   (O1) it writes a ``risk_events`` warning, "O1 undecided", and instructs nothing.
+2. computes the sweep instruction, only if the balances were compared and agreed on the last pass
+   and the run holds no unconfirmed difference (G-1). With no ratio (O1) it writes a
+   ``risk_events`` warning, "O1 undecided", and instructs nothing.
 
 It moves no money, and nothing here could: the only exchange calls are reads, and no key with
 transfer permission exists (A8). Nothing runs it on a schedule yet: S4-12 Part B wires it with the
@@ -47,7 +48,7 @@ O1_UNDECIDED: Final = "O1 undecided"
 RATIO_REFUSED: Final = "profit_split_ratio outside (0, 1]"
 # Outcomes that need no warning: an instruction was made, already exists, or nothing was earned.
 QUIET: Final = frozenset({"instructed", "already_instructed", "nothing_to_sweep"})
-Status = Literal["not_run", "in_flight", "no_opening", "blocked", "compared"]
+Status = Literal["not_run", "in_flight", "no_opening", "blocked", "ledger_differs", "agreed"]
 
 
 class Exchange(runner.Exchange, Protocol):
@@ -122,13 +123,13 @@ class LedgerCheck:
             return ()
         then = replay(store.fills(conn, self._account, opening.fills_through), rate=self._rate)
         expected = expected_balances(opening, store.entries(conn, self._account), then, now)
-        self.status, self.blocked = "compared", None
         out: list[Difference] = []
         for asset in ASSETS:
             difference = seen.balances.get(asset, Decimal(0)) - expected[asset]
             if abs(difference) > tolerance(asset, seen.step_sizes):
                 detail = {"difference": format(difference, "f")}
                 out.append(Difference("ledger_difference", False, asset, detail))
+        self.status, self.blocked = ("ledger_differs" if out else "agreed"), None
         return tuple(out)
 
     def _post(self, conn: Connection, now: Replay, opening: store.Opening | None) -> None:
@@ -225,7 +226,9 @@ def run_weekly(  # noqa: PLR0913 - the session, the account, the exchange and th
 
     if run.outcome in ("stale", "unexplained"):  # recorded by the reconciler itself
         return Weekly(run, None, f"reconciliation_{run.outcome}")
-    if check.status != "compared":
+    if run.unconfirmed:  # G-1: recorded as explained, but nobody knows yet: the next run does
+        return Weekly(run, None, "reconciliation_unconfirmed")
+    if check.status != "agreed":
         if check.blocked is not None:
             store.event(conn, account, "ledger_blocked", {"reason": check.blocked})
             commit()
