@@ -59,6 +59,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 TD-44: a trade whose price has already passed its stop closes at once (#349) (Claude Web, cloud session)
+- **Objective:** no open trade is left with only the 10% backstop when an approved stop exists.
+- **Implementation completed:** if the price is at or below the approved stop when Freqtrade asks for it, the strategy base sets the stop at the price itself, so Freqtrade closes the trade at market. Before, it answered 0, which Freqtrade ignores.
+- **How it was found:** CI's `practice end-to-end` job failed at random on #340 and #346, at "its stop closes it at a loss". The independent review of #346 confirmed the cause in the pinned Freqtrade: entry 500, stop 491.01, first price 486.20, no exit until 449.
+- **Files changed:** `engine/strategy/base.py`, its container test, `risk/e2e/practice_run.py` (one price move now fills the entry and passes its stop, so the case is hit every time), the TD-44 spec.
+- **Tests executed (local, VERIFIED):** end to end 30 of 30 with the fix; the same step failed without it. In the pinned Freqtrade 89 tests ran: 72 pass and 17 backtest cases need Binance and run in CI. `engine/tests` 852 passed, 4 skipped. ruff, mypy and governance clean.
+- **Security findings:** none. No limit changed.
+- **Known limitations:** backtests do not have the gap, by reading the pinned source, not by a run. On a real exchange the stop order would be refused as triggering at once, and Freqtrade then exits at market (INFERRED; testnet runs are not authorised).
+- **Outstanding dependencies:** independent review, then the owner's "merge N" (critical: stop handling).
+- **Next recommended task:** #346.
+
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
 - **Implementation completed:** ADR-017; migration 0024 (append-only simulated fills, last prices, balance and check functions); `riskengine.practice` and `POST /v1/practice/fills`; `engine/practicefeed`; the strategy base reports fills and refuses entries until every fill has arrived; the feed asks Binance's public market-data host for bids, because the dashboard's price stream is display-only; a named volume for the bot's own trades.
