@@ -49,7 +49,7 @@ The owner chose to keep the approved phase structure and map the directive onto 
 | 02 Exchange integration and market data | Phase 1: S1-08 candles, S1-09 recorder, S1-10 key checker. Phase 2: S2-07 live price relay. Phase 4: S4-10 order client, rate limits and backoff. | Testnet and Kenya access: P1 and O2. GitHub runners get HTTP 451 from the Binance testnet, so testnet steps run on the owner's machine. |
 | 03 Independent risk and capital engine | Phase 1: S1-06 sizing math and ceilings. Phase 4: S4-02..S4-09, S4-13 | Service waits for the Phase 2 API (halt, approvals) |
 | 04 Order execution and financial ledger | Phase 4: S4-10..S4-13, S4-01 source-of-truth ADR | Testnet only |
-| 05 Strategy development and backtesting | Phase 3: S3-01..S3-11 | Grid excluded (A14); DCA constraint C6 |
+| 05 Strategy development and backtesting | Phase 3: S3-01..S3-11 | Grid excluded (A14); capped DCA dropped (A64) |
 | 06 Backend API and application services | Phase 2: S2-01..S2-08, S2-12; more endpoints added in Phases 3, 4 and 6 | |
 | 07 Frontend trading dashboard | Phase 2: S2-09..S2-11; more views in S3-11, S4-06 ("not trading because"), S6-05 | |
 | 08 Machine learning and signal filtering | Phase 5: S5-01..S5-09 | Filter only; never authorises orders |
@@ -66,7 +66,7 @@ The owner chose to keep the approved phase structure and map the directive onto 
 | Phase 2 start | Phase 2 approval; machine user (recommended) | A19 pattern, O14 |
 | Phase 2 exit | External reviewer named | O7 |
 | Phase 3 start | Licence and personal-data position before strategy code is public (decided: A32, A36) | O15, O16 |
-| Phase 3 | Final exchange (fee tiers for calibration); capped DCA under ADR-009 | O2, C6 |
+| Phase 3 | Final exchange (fee tiers for calibration) | O2 |
 | Phase 4 | Split ratio; kill-switch exit rule A or B; floor ratchet; daily reset time zone | O1, O4, O10, O12 |
 | Phase 6 start | Hosting budget and `terraform apply` (cloud cost) | P12 |
 | Phase 6 | Gate G3 tolerances | O11 |
@@ -89,7 +89,7 @@ The owner chose to keep the approved phase structure and map the directive onto 
 | 0 | DONE (PR #1, A19) | Done |
 | 1 | IN CLOSEOUT: 8 of 13 tasks done; CO-1 to CO-9 remain ([BACKLOG.md](BACKLOG.md)) | Approved (A19) |
 | 2 | APPROVED (A26, 3 Dec 2026); S2-01 READY. Runs alongside the Phase 1 closeout | Approved; O14 (machine user) still recommended |
-| 3 | DEVELOPMENT AUTHORISED (A29 research track; A37 for the whole phase, 7 Dec 2026); S3-01 DONE | O2 for calibration; C6 for S3-07; exit G1, G2 |
+| 3 | DEVELOPMENT AUTHORISED (A29 research track; A37 for the whole phase, 7 Dec 2026); S3-01 DONE | O2 for calibration; exit G1, G2 |
 | 4 | DEVELOPMENT AUTHORISED (A37) | Order-generating testnet runs need separate approval (O18); ADR-001, -003, -007, -009 approved; O1, O4, O10, O12 |
 | 5 | DEVELOPMENT AUTHORISED (A37) | G1, G2 evidence for the base strategy |
 | 6 | DEVELOPMENT AUTHORISED (A37); spend NOT authorised | P12 spend and `terraform apply` (S6-01); O11 |
