@@ -11,9 +11,11 @@
 - ``POST /v1/halt-check`` (S4-09, TD-21; A1.3 option A, approved by the owner, 14 Dec 2026
   13:11 UTC; options B and C rejected): a read-only
   check the engine makes immediately before sending an entry. Body ``{"account_id": "<canonical
-  uuid>"}``, signed exactly like an approval (TD-17 headers and window, the TD-18 body limit before
-  the signature). Answers 200 ``{"halted": false, "reasons": []}``; 200 ``{"halted": true,
-  "reasons": ["platform_halt:L2", "account_halt:L1"]}`` (fixed words and the level only); 503
+  uuid>", "request_id": "<canonical non-nil uuid>"}`` (TD-36: a fresh id per check), signed exactly
+  like an approval (TD-17 headers and window, the TD-18 body limit before the signature). Answers
+  200 ``{"halted": false, "reasons": [], "request_id": "<the same id>"}``; 200 ``{"halted": true,
+  "reasons": ["platform_halt:L2", "account_halt:L1"], "request_id": "<the same id>"}`` (fixed words
+  and the level only; the echo is inside the signed body); 503
   ``{"halted": true, "reasons": ["halt_unknown"]}`` when the halt cannot be read; 401
   ``unauthenticated``, 400 ``invalid_request``, 413 ``body_too_large``, each with ``halted: true``.
   It records nothing and never approves; a replay inside the window only reads the halt again.
@@ -298,13 +300,18 @@ async def _halt_check(
             state.auth_failures[failure] += 1
             log.warning("halt_check_unauthenticated", reason=failure)
             return _halt_answer([UNAUTHENTICATED], status=401)
-        account_id = _halt_check_account(body)
-        if account_id is None:
-            return _halt_answer([INVALID_REQUEST], status=400)
+        ids = _halt_check_ids(body)
+        if ids is None:
+            return _halt_answer([INVALID_REQUEST, "malformed_body"], status=400)
+        account_id, request_id = ids
         halt = await _halt_of(engine, account_id)
         if halt is None:
             return _halt_answer([HALT_UNKNOWN], status=503)
-        return JSONResponse({"halted": halt.halted, "reasons": list(halt.reasons())})
+        # TD-36 (#267): the answer echoes the request's id inside the signed body, so an answer
+        # captured for one check is refused by the bot for any other. Nothing is stored.
+        return JSONResponse(
+            {"halted": halt.halted, "reasons": list(halt.reasons()), "request_id": str(request_id)}
+        )
     except Exception as exc:
         log.error("halt_check_internal_error", error_type=type(exc).__name__)
         return _halt_answer([HALT_UNKNOWN], status=503)
@@ -315,15 +322,20 @@ def _halt_answer(reasons: list[str], *, status: int) -> JSONResponse:
     return JSONResponse({"halted": True, "reasons": reasons}, status_code=status)
 
 
-def _halt_check_account(body: bytes) -> UUID | None:
-    """The one field of a halt-check body: exactly ``{"account_id": <canonical uuid>}``."""
+def _halt_check_ids(body: bytes) -> tuple[UUID, UUID] | None:
+    """A halt-check body is exactly ``{"account_id": <uuid>, "request_id": <uuid>}`` (TD-36,
+    #267), both canonical, lower-case and non-nil (TD-30). Anything else, the old body without
+    ``request_id`` included, is ``malformed_body``."""
     try:
         raw = json.loads(body, object_pairs_hook=_unique_keys)
     except (ValueError, RecursionError):  # TD-34 (#262): nesting too deep is invalid, not 503
         return None
-    if not isinstance(raw, dict) or set(raw) != {"account_id"}:
+    if not isinstance(raw, dict) or set(raw) != {"account_id", "request_id"}:
         return None
-    return _uuid(raw["account_id"])
+    account_id, request_id = _uuid(raw["account_id"]), _uuid(raw["request_id"])
+    if account_id is None or request_id is None:
+        return None
+    return account_id, request_id
 
 
 async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:

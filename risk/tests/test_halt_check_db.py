@@ -36,8 +36,15 @@ def checker(risk_url: str, platform_clear: None) -> Iterator[TestClient]:  # noq
 
 
 def check(client: TestClient, account_id: uuid.UUID) -> tuple[int, dict[str, object]]:
-    answer = client.post("/v1/halt-check", json={"account_id": str(account_id)})
-    return answer.status_code, answer.json()
+    """A halt check with a fresh request id (TD-36); the echo is checked and taken off."""
+    request_id = str(uuid.uuid4())
+    answer = client.post(
+        "/v1/halt-check", json={"account_id": str(account_id), "request_id": request_id}
+    )
+    out = answer.json()
+    if answer.status_code == 200:
+        assert out.pop("request_id") == request_id
+    return answer.status_code, out
 
 
 def test_a_clear_account_is_not_halted(checker: TestClient, account: uuid.UUID) -> None:  # noqa: F811

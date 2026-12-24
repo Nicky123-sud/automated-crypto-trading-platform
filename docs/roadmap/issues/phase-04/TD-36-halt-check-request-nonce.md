@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-36 |
 | Phase | 4: Risk and execution (Claude Web critical review of PR #264, S4-09, finding N1, 14 Dec 2026) |
-| State | FILED (14 Dec 2026, spec only; critical: risk service and its caller). Do not implement until Claude Web marks it READY. Must be DONE before the first approved dry-run entry (S4-04 Part B) or with TD-33, whichever comes first |
+| State | **IN REVIEW** (Phase 4 run 4, Claude Code, 23 Dec 2026): draft PR from `fix/267-halt-check-request-id`, `main` (`0945660`) merged in. Must be DONE before the first approved dry-run entry (S4-04 Part B) or with TD-33, whichever comes first |
 | GitHub | #267 (published 14 Dec 2026; created through the REST API because `gh issue create` is unavailable in the reviewer's session, same title, body, labels and milestone as `publish_phase_issues.sh 4 --apply`) |
 | Labels | `priority:high`, `type:security`, `area:risk` |
 | Depends on | S4-09 (#67, PR #264), TD-17, TD-21 |
