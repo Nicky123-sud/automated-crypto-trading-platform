@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | ID | S2-15g |
-| Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **BLOCKED**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| Phase | 8: Small-live readiness (moved from Phase 2 by the owner, 24 Dec 2026; ID and file path kept so links stay valid) |
+| State | **BLOCKED, deferred to Phase 8** (owner, 24 Dec 2026: "Move the AfrikaFX authenticator naming change (#289) to Phase 8"). Decision C12 itself is not made. Filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
 | GitHub | #289 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:low`, `type:security`, `area:backend`, `needs:owner-decision`, `status:blocked` |
 | Depends on | Owner decision C12 (not made) |

@@ -18,7 +18,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-__all__ = ["Halt", "read_halt", "set_halt"]
+__all__ = ["Halt", "account_active", "read_halt", "set_halt"]
 
 LEVELS: Final = ("L1", "L2", "L3")
 
@@ -72,6 +72,16 @@ async def read_halt(conn: AsyncConnection, account_id: UUID) -> Halt | None:
     account_halted, account_level = by_scope[False]
     platform_halted, platform_level = by_scope[True]
     return Halt(account_halted, account_level, platform_halted, platform_level)
+
+
+async def account_active(conn: AsyncConnection, account_id: UUID) -> bool:
+    """Whether the account's status is ``active`` (TD-33, migration 0022). Disabling an account
+    halts it at L2, but that halt can be cleared while the account stays disabled."""
+    await conn.execute(
+        text("SELECT set_config('app.account_id', :a, true)"), {"a": str(account_id)}
+    )
+    result = await conn.execute(text("SELECT risk_account_active(:a)"), {"a": account_id})
+    return result.scalar_one() is True
 
 
 async def set_halt(conn: AsyncConnection, account_id: UUID, level: str, reason: str) -> str:

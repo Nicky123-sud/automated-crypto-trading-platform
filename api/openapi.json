@@ -800,6 +800,38 @@
         "title": "FillPage",
         "type": "object"
       },
+      "GateReasons": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "pair": {
+            "title": "Pair",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy",
+          "pair",
+          "reasons",
+          "as_of"
+        ],
+        "title": "GateReasons",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1535,6 +1567,22 @@
           "reason"
         ],
         "title": "NotServed",
+        "type": "object"
+      },
+      "NotTradingOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GateReasons"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "NotTradingOut",
         "type": "object"
       },
       "OrderOut": {
@@ -3829,6 +3877,27 @@
         "summary": "Metrics",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/not-trading-because": {
+      "get": {
+        "operationId": "not_trading_because_api_v1_not_trading_because_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotTradingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Not Trading Because",
+        "tags": [
+          "risk"
         ]
       }
     },

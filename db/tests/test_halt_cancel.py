@@ -1,0 +1,330 @@
+"""S4-07b (#235): on an L2 halt, an account's open entry orders are cancelled; nothing else.
+
+A mocked exchange (``engine.tests.test_execution.FakeExchange``); nothing is sent anywhere.
+Each test runs in a rolled-back transaction; the code under test runs as ``trading_app`` (the
+superuser would bypass row-level security).
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from engine.execution import halt_cancel
+from engine.execution.client import Response
+from engine.tests.test_execution import FakeExchange, client
+from sqlalchemy import Connection, create_engine, text
+
+from .test_orders import act_as, an_account, move, one
+
+URL = os.environ.get("DATABASE_URL")
+if not URL:
+    if os.environ.get("REQUIRE_DB") == "1":
+        raise RuntimeError("REQUIRE_DB=1 but DATABASE_URL is not set")
+    pytest.skip("DATABASE_URL not set; database tests run in CI", allow_module_level=True)
+
+VENUE = "binance-spot-testnet"
+
+
+@pytest.fixture
+def conn() -> Iterator[Connection]:
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.connect() as connection:
+        transaction = connection.begin()
+        yield connection
+        transaction.rollback()
+    engine.dispose()
+
+
+def noop() -> None:
+    return None
+
+
+def order(  # noqa: PLR0913 - one argument per column the tests vary
+    conn: Connection,
+    exchange: FakeExchange,
+    account: str,
+    cid: str,
+    exchange_id: int,
+    *,
+    side: str = "buy",
+    exchange_type: str = "LIMIT",
+) -> str:
+    act_as(conn, account)
+    (order_id,) = one(
+        conn,
+        "SELECT order_create(CAST(:a AS uuid), :v, :c, 'freqtrade', :c, 'BTC/USDT', :s, 'limit',"
+        " 0.001, 1.00)",
+        a=account,
+        v=VENUE,
+        c=cid,
+        s=side,
+    )
+    move(conn, account, str(order_id), "submitted", str(exchange_id))
+    exchange.orders[cid] = {
+        "symbol": "BTCUSDT",
+        "orderId": exchange_id,
+        "clientOrderId": cid,
+        "price": "1.00",
+        "origQty": "0.001",
+        "executedQty": "0",
+        "status": "NEW",
+        "type": exchange_type,
+        "side": side.upper(),
+        "orderListId": -1,
+    }
+    return str(order_id)
+
+
+def halt(conn: Connection, account: str | None, level: str = "L2") -> None:
+    conn.execute(text("RESET ROLE"))
+    conn.execute(
+        text(
+            "UPDATE halt_state SET halted = TRUE, level = :l WHERE account_id IS NOT DISTINCT FROM"
+            " CAST(:a AS uuid)"
+        ),
+        {"a": account, "l": level},
+    )
+
+
+def clear(conn: Connection, account: str) -> None:
+    """The account's row and the platform's (which starts halted) cleared, inside the test's
+    rolled-back transaction, so only the halts a test sets are in force."""
+    conn.execute(text("RESET ROLE"))
+    conn.execute(
+        text(
+            "UPDATE halt_state SET halted = FALSE, level = NULL"
+            " WHERE account_id = :a OR account_id IS NULL"
+        ),
+        {"a": account},
+    )
+
+
+def run(conn: Connection, account: str, exchange: FakeExchange) -> halt_cancel.Cancelled:
+    act_as(conn, account)
+    return halt_cancel.cancel_entries_on_halt(conn, account, client(exchange), commit=noop)
+
+
+def state(conn: Connection, order_id: str) -> Any:
+    conn.execute(text("RESET ROLE"))
+    return one(conn, "SELECT state FROM orders WHERE id = :o", o=order_id)[0]
+
+
+def deletes(exchange: FakeExchange) -> int:
+    return sum(1 for method, _ in exchange.requests if method == "DELETE")
+
+
+def test_l2_cancels_the_entries_and_keeps_the_stop_and_the_exit(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    e1 = order(conn, exchange, account, "ENTRYONE", 101)
+    e2 = order(conn, exchange, account, "ENTRYTWO", 102)
+    stop = order(conn, exchange, account, "STOPORDER", 103, exchange_type="STOP_LOSS_LIMIT")
+    exit_ = order(conn, exchange, account, "EXITORDER", 104, side="sell")
+    halt(conn, account)
+    result = run(conn, account, exchange)
+    assert (result.cancelled, result.kept, result.failed) == (2, 1, 0)
+    assert (state(conn, e1), state(conn, e2)) == ("cancelled", "cancelled")
+    assert (state(conn, stop), state(conn, exit_)) == ("submitted", "submitted")
+    assert exchange.orders["STOPORDER"]["status"] == "NEW"  # never cancelled (A53)
+    assert exchange.orders["EXITORDER"]["status"] == "NEW"  # exits stay possible
+    assert deletes(exchange) == 2
+    conn.execute(text("RESET ROLE"))
+    (details,) = one(
+        conn,
+        "SELECT details FROM audit_log WHERE account_id = :a AND action = 'halt.cancel_entries'",
+        a=account,
+    )
+    assert details == {"cancelled": 2, "kept": 1, "failed": 0, "unrecorded": 0, "source": "testnet"}
+
+
+def test_a_second_pass_sends_no_duplicate_cancel(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    order(conn, exchange, account, "ENTRYONE", 101)
+    halt(conn, account)
+    assert run(conn, account, exchange).cancelled == 1
+    before = deletes(exchange)
+    again = run(conn, account, exchange)
+    assert (again.cancelled, again.kept, again.failed) == (0, 0, 0)
+    assert deletes(exchange) == before
+
+
+@pytest.mark.parametrize("level", [None, "L1"])
+def test_without_an_l2_halt_nothing_is_sent(conn: Connection, level: str | None) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    entry = order(conn, exchange, account, "ENTRYONE", 101)
+    if level is not None:
+        halt(conn, account, level)
+    assert run(conn, account, exchange) == halt_cancel.Cancelled()
+    assert exchange.requests == [] or deletes(exchange) == 0
+    assert state(conn, entry) == "submitted"
+
+
+def test_a_platform_l2_halt_cancels_the_entries_too(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    order(conn, exchange, account, "ENTRYONE", 101)
+    halt(conn, None)  # the platform row; rolled back with the test
+    assert run(conn, account, exchange).cancelled == 1
+
+
+def test_a_failed_cancel_keeps_the_halt_and_raises_a_critical_event(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange(script=["5xx"] * 40)
+    clear(conn, account)
+    entry = order(conn, exchange, account, "ENTRYONE", 101)
+    halt(conn, account)
+    result = run(conn, account, exchange)
+    assert (result.cancelled, result.failed) == (0, 1)
+    assert state(conn, entry) == "submitted"
+    conn.execute(text("RESET ROLE"))
+    halted, level = one(
+        conn, "SELECT halted, level FROM halt_state WHERE account_id = :a", a=account
+    )
+    assert (halted, level) == (True, "L2")
+    (count,) = one(
+        conn,
+        "SELECT count(*) FROM risk_events WHERE account_id = :a AND event_type ="
+        " 'halt_cancel_failed' AND severity = 'critical'",
+        a=account,
+    )
+    assert count == 1
+
+
+def test_another_accounts_orders_are_untouched(conn: Connection) -> None:
+    a, b = an_account(conn), an_account(conn)
+    exchange = FakeExchange()
+    clear(conn, a)
+    clear(conn, b)
+    order(conn, exchange, a, "ENTRYOFA", 101)
+    theirs = order(conn, exchange, b, "ENTRYOFB", 202)
+    halt(conn, a)
+    assert run(conn, a, exchange).cancelled == 1
+    assert state(conn, theirs) == "submitted"
+    assert exchange.orders["ENTRYOFB"]["status"] == "NEW"
+    assert run(conn, b, exchange) == halt_cancel.Cancelled()  # B is not halted
+
+
+def test_b1_a_pass_leaves_the_callers_scope_and_no_platform_audit_row_visible(
+    conn: Connection,
+) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    order(conn, exchange, account, "ENTRYONE", 101)
+    halt(conn, None)  # a platform L2: the pass must read the platform row, then drop the scope
+    conn.execute(text("RESET ROLE"))
+    conn.execute(
+        text("INSERT INTO audit_log (account_id, actor, action) VALUES (NULL, 'probe', 'probe')")
+    )
+    act_as(conn, account)
+    # Postgres keeps a custom setting defined once it has been set, even if rolled back: unset
+    # (NULL) then reads as ''. Both mean "no platform scope"; compare them normalised.
+    (before,) = one(conn, "SELECT coalesce(current_setting('app.scope', true), '')")
+    assert (
+        halt_cancel.cancel_entries_on_halt(conn, account, client(exchange), commit=noop).cancelled
+        == 1
+    )
+    (after,) = one(conn, "SELECT coalesce(current_setting('app.scope', true), '')")
+    assert after == before
+    (platform_rows,) = one(conn, "SELECT count(*) FROM audit_log WHERE account_id IS NULL")
+    assert platform_rows == 0  # trading_app still cannot see a platform audit row
+
+
+def test_b2_even_a_superuser_session_cancels_only_this_accounts_entries(
+    conn: Connection,
+) -> None:
+    """Row-level security is bypassed by the superuser; the explicit account filter is not."""
+    a, b = an_account(conn), an_account(conn)
+    exchange = FakeExchange()
+    clear(conn, a)
+    clear(conn, b)
+    order(conn, exchange, a, "ENTRYOFA", 101)
+    theirs = order(conn, exchange, b, "ENTRYOFB", 202)
+    halt(conn, a)
+    conn.execute(text("RESET ROLE"))  # the superuser: RLS filters nothing now
+    result = halt_cancel.cancel_entries_on_halt(conn, a, client(exchange), commit=noop)
+    assert result.cancelled == 1
+    assert state(conn, theirs) == "submitted"
+    assert exchange.orders["ENTRYOFB"]["status"] == "NEW"
+
+
+def events(conn: Connection, account: str) -> list[tuple[str, str, str]]:
+    conn.execute(text("RESET ROLE"))
+    rows = conn.execute(
+        text(
+            "SELECT event_type, severity, details->>'error_type' AS error FROM risk_events"
+            " WHERE account_id = :a AND event_type LIKE 'halt_cancel%' ORDER BY id"
+        ),
+        {"a": account},
+    ).all()
+    return [(r.event_type, r.severity, r.error) for r in rows]
+
+
+def test_h1_an_order_still_open_after_the_cancel_is_a_failure(conn: Connection) -> None:
+    """Every DELETE goes unanswered and the lookup shows the order as it was: still open."""
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    entry = order(conn, exchange, account, "ENTRYONE", 101)
+    halt(conn, account)
+    exchange.script = ["ok", *["timeout"] * client(exchange).max_attempts]
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(failed=1)
+    assert exchange.orders["ENTRYONE"]["status"] == "NEW"
+    assert state(conn, entry) == "submitted"
+    assert events(conn, account) == [("halt_cancel_failed", "critical", "OrderStillOpen")]
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)  # the next pass
+    assert state(conn, entry) == "cancelled"
+
+
+class Trades(FakeExchange):
+    """The trades read answers as told; everything else is the ordinary fake."""
+
+    answer: Response | None = None
+
+    def _handle(self, method: str, path: str, params: dict[str, str]) -> Response:
+        if path == "/api/v3/myTrades" and self.answer is not None:
+            return self.answer
+        return super()._handle(method, path, params)
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"),
+    [
+        (Response(503, {}, b"{}"), "OutcomeUnknownError"),
+        (Response(400, {}, b'{"code":-1021,"msg":"no"}'), "ExchangeError"),
+        (Response(200, {}, b"[{}]"), "KeyError"),
+        (  # the database refuses this fill (a quantity of zero)
+            Response(
+                200,
+                {},
+                b'[{"id":1,"qty":"0","price":"1","commission":"0","commissionAsset":"USDT",'
+                b'"time":1700000000000}]',
+            ),
+            None,
+        ),
+    ],
+)
+def test_h2_an_unreadable_fill_does_not_stop_the_pass(
+    conn: Connection, answer: Response, error: str | None
+) -> None:
+    account, exchange = an_account(conn), Trades()
+    clear(conn, account)
+    first = order(conn, exchange, account, "ENTRYONE", 101)
+    second = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    exchange.orders["ENTRYONE"].update(status="PARTIALLY_FILLED", executedQty="0.0005")
+    exchange.answer = answer
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, unrecorded=1)
+    assert exchange.orders["ENTRYTWO"]["status"] == "CANCELED"
+    assert (state(conn, first), state(conn, second)) == ("submitted", "cancelled")
+    [(kind, severity, seen)] = events(conn, account)
+    assert (kind, severity) == ("halt_cancel_unrecorded", "warning")
+    assert error is None or seen == error
+    # The next pass records it, with no second DELETE that could do anything.
+    fill = b'[{"id":1,"qty":"0.0005","price":"1","commission":"0","commissionAsset":"USDT",'
+    exchange.answer = Response(200, {}, fill + b'"time":1700000000000}]')
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)
+    assert state(conn, first) == "cancelled"

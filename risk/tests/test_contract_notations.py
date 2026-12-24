@@ -322,9 +322,9 @@ def test_a_valid_request_still_reaches_the_decision(
     seen: list[object] = []
     real = pipeline.decide_safely
 
-    def counting(*args: Any) -> Any:
+    def counting(*args: Any, **kwargs: Any) -> Any:
         seen.append(args[0])
-        return real(*args)
+        return real(*args, **kwargs)
 
     monkeypatch.setattr(risk_app, "decide_safely", counting)
     answer = client.post(PATH, json=body(signal_ts="2026-12-09T00:00:00Z", entry_price="0.5"))

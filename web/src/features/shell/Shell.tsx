@@ -83,6 +83,9 @@ export function Shell({ view, onSwitch, children }: Props) {
         {view.kind === "ready" && view.context === "viewer" ? (
           <Link href="/orders">Orders and fills</Link>
         ) : null}
+        {view.kind === "ready" && view.context === "viewer" ? (
+          <Link href="/not-trading">Not trading because</Link>
+        ) : null}
         <Link href="/logout">Sign out</Link>
       </header>
       <main>

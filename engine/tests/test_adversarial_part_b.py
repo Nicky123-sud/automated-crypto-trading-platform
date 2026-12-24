@@ -27,6 +27,7 @@ from hypothesis import strategies as st
 from engine.execution.client import (
     CANCELLABLE_TYPES,
     NOT_IN_A_LIST,
+    ExchangeError,
     OutcomeUnknownError,
     ProtectiveStopError,
 )
@@ -220,7 +221,9 @@ def test_a_delete_is_sent_only_for_a_plain_entry_order(order_type: str, list_id:
         exchange_client(exchange).cancel("BTC/USDT", CID)
     except ProtectiveStopError:
         assert not plain
-    except Exception as error:
+    except (ExchangeError, OutcomeUnknownError) as error:
+        # #272 L-1: only the exceptions the client documents for cancel; anything else (a
+        # TypeError, a KeyError from a parsing bug) propagates and fails this test.
         assert _deletes(exchange) == 0, error
         return
     assert _deletes(exchange) == (1 if plain else 0), (order_type, list_id)

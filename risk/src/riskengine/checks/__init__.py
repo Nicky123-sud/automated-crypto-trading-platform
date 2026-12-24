@@ -6,9 +6,10 @@ the environment or the database. Their inputs arrive as :class:`PreTrade`, built
 
 **No owner-approved exposure-cap values exist (S4-04 Part B).** Production therefore builds
 ``PreTrade()`` with no caps, and the cap check refuses every entry with
-``exposure_caps_not_configured``. The permission-gate stub passes only when ``gate_stub_pass``
-is set, and nothing in the service, its configuration or its environment can set it (tested):
-until S4-06 the gate refuses every entry with ``permission_gate_not_implemented``.
+``exposure_caps_not_configured``. S4-06 Part A: the permission gate (``riskengine.gate``) runs
+first, with every threshold unset, so it refuses every entry with each check's reason. The test
+flag ``gate_stub_pass`` skips it so tests can reach the later checks; nothing in the service, its
+configuration or its environment can set it (tested).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final
 
+from riskengine.gate import GateConfig, GateInputs
 from tradecore.config import APPROVED_CEILINGS
 from tradecore.money import MoneyError, SymbolRules, to_decimal
 
@@ -107,7 +109,12 @@ class PreTrade:
     rules: Mapping[str, SymbolRules] = field(default_factory=dict)  # exchange filters per pair
     exposure: Exposure | None = None
     caps: ExposureCaps | None = None  # no owner-approved values exist (Part B)
-    gate_stub_pass: bool = False  # tests only; production can never set it (tested)
+    # S4-06 Part A: the permission gate's approved thresholds (an empty, unapproved config: every
+    # check refuses ``<check>_not_configured``) and its inputs (none wired yet: unavailable).
+    # ``gate=None`` means the configuration could not be read: refuse every check.
+    gate: GateConfig | None = field(default_factory=GateConfig)
+    gate_inputs: GateInputs = field(default_factory=GateInputs)
+    gate_stub_pass: bool = False  # tests only, to reach later checks; production never sets it
 
     def __post_init__(self) -> None:
         if self.risk_per_trade is not None:

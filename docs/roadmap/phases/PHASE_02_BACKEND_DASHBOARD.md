@@ -105,7 +105,6 @@ All S2 issues closed with evidence; ZAP and Trivy clean; owner has logged in on 
 | [S2-15k](../issues/phase-02/S2-15k-orders-research-screens.md) | Orders and Research screens on the design system |
 | [S2-15d](../issues/phase-02/S2-15d-environment-pill.md) | Environment indicator pill in the top bar |
 | [S2-15f](../issues/phase-02/S2-15f-accessibility-visual-regression.md) | Accessibility checks and visual-regression screenshots |
-| [S2-15g](../issues/phase-02/S2-15g-authenticator-labels.md) | Authenticator labels: TOTP issuer and passkey display name |
 | [S2-17](../issues/phase-02/S2-17-system-health-bot-state.md) | System health and bot-state reads, and the System Health page |
 | [S2-18](../issues/phase-02/S2-18-markets-page.md) | Markets page (BTC, ETH and BNB prices and charts) |
 | [S2-19](../issues/phase-02/S2-19-performance-page.md) | Performance page from served metrics |

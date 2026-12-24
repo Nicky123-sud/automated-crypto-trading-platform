@@ -30,7 +30,7 @@ No Freqtrade entry can reach the exchange without a fresh, recorded risk-service
 
 ### Contracts
 - `POST /v1/approvals` v1: unchanged.
-- New (A1.3): `POST /v1/halt-check`, body `{"account_id": "<canonical uuid>"}`, signed exactly like approvals (TD-17 headers, replay window, the body-size limit before the read). Answers: 200 `{"halted": false, "reasons": []}`; 200 `{"halted": true, "reasons": ["platform_halt:L2", ...]}` (fixed words and the level only); 503 `{"halted": true, "reasons": ["halt_unknown"]}` when unreadable; 401 when unsigned.
+- New (A1.3): `POST /v1/halt-check`, body `{"account_id": "<canonical uuid>", "request_id": "<canonical non-nil uuid>"}` (TD-36, #267: a fresh uuid4 per check; any other shape, the old `{"account_id"}` alone included, is `invalid_request` / `malformed_body`; every 200 answer echoes `request_id` inside the signed body, and the bot refuses an answer that does not echo its own id as `halt_unknown`; the service stores nothing), signed exactly like approvals (TD-17 headers, replay window, the body-size limit before the read). Answers: 200 `{"halted": false, "reasons": []}`; 200 `{"halted": true, "reasons": ["platform_halt:L2", ...]}` (fixed words and the level only); 503 `{"halted": true, "reasons": ["halt_unknown"]}` when unreadable; 401 when unsigned.
 
 ### A1.3 Halt re-check: option A, Approved by the owner, 14 Dec 2026 13:11 UTC
 Option A: the signed, read-only `POST /v1/halt-check` on the risk service, called from `confirm_trade_entry` after the cached approval passes and immediately before returning True. It reuses the service's fail-closed `read_halt`, needs no migration, no new database role and no grant for the Freqtrade container, and records no second approval.

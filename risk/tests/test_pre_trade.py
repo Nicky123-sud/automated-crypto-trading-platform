@@ -31,10 +31,24 @@ from riskengine.checks import (
 )
 from riskengine.contracts import ApprovalRequest
 from riskengine.daily_loss import Daily, StartOfDay
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
+from riskengine.reconciliation import Reconciliation
 
 from tradecore.money import MoneyError, SymbolRules
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
+
+# S4-12: a fresh, clean reconciliation, so these tests reach the checks after it.
+RECONCILED = Reconciliation(
+    datetime(2026, 12, 15, tzinfo=UTC), "clean", datetime(2026, 12, 15, tzinfo=UTC)
+)
 
 D = Decimal
 NOT_HALTED = Halt(False, None, False, None)
@@ -89,7 +103,9 @@ def ready(**changes: Any) -> PreTrade:
 def decide(pre: PreTrade | None, equity: Decimal | None = EQUITY, **overrides: Any) -> Any:
     request = ApprovalRequest.model_validate(body(**overrides))
     start = EQUITY if equity is None else equity
-    return pipeline.decide_safely(request, NOT_HALTED, good_day(start), capital(equity), pre)
+    return pipeline.decide_safely(
+        request, NOT_HALTED, good_day(start), capital(equity), pre, reconciliation=RECONCILED
+    )
 
 
 # Production: nothing is approved -------------------------------------------------------------
@@ -97,7 +113,7 @@ def decide(pre: PreTrade | None, equity: Decimal | None = EQUITY, **overrides: A
 
 def test_production_inputs_refuse_every_entry_at_the_gate() -> None:
     decision = decide(None)
-    assert (decision.decision, decision.reasons) == ("refuse", ("permission_gate_not_implemented",))
+    assert (decision.decision, decision.reasons) == ("refuse", GATE_REFUSES)
     assert decision.quantity is None and decision.client_order_id is None
 
 
@@ -122,13 +138,17 @@ def test_the_service_never_enables_the_gate_stub_whatever_the_environment(
     async def money(*_: object) -> Capital:
         return capital()
 
+    async def reconciled(*_: object) -> Reconciliation:
+        return RECONCILED
+
     monkeypatch.setattr(service, "_halt_of", halt)
+    monkeypatch.setattr(service, "_reconciliation_of", reconciled)
     monkeypatch.setattr(service, "_daily_of", day)
     monkeypatch.setattr(service, "_capital_of", money)
     client = signing_client(service.create_app(None, TEST_KEY))
     response = client.post("/v1/approvals", json=body())
     assert response.json()["decision"] == "refuse"
-    assert response.json()["reasons"][0] == "permission_gate_not_implemented"
+    assert response.json()["reasons"][: len(GATE_REFUSES)] == list(GATE_REFUSES)
 
 
 def test_no_service_module_can_set_the_gate_stub() -> None:
@@ -150,7 +170,7 @@ def test_no_service_module_can_set_the_gate_stub() -> None:
 @pytest.mark.parametrize(
     ("pre", "overrides", "reason"),
     [
-        (ready(gate_stub_pass=False), {}, "permission_gate_not_implemented"),
+        (ready(gate_stub_pass=False), {}, GATE),
         (ready(), {"stop_price": "64000.00"}, "stop_not_below_entry"),
         (ready(), {"stop_price": "64000.01"}, "stop_not_below_entry"),
         (ready(stop_bounds=None), {}, "stop_bounds_not_configured"),
@@ -174,7 +194,8 @@ def test_no_service_module_can_set_the_gate_stub() -> None:
 )
 def test_every_refusal_path(pre: PreTrade, overrides: dict[str, Any], reason: str) -> None:
     decision = decide(pre, **overrides)
-    assert (decision.decision, decision.reasons) == ("refuse", (reason,))
+    expected = GATE_REFUSES if reason == GATE else (reason,)
+    assert (decision.decision, decision.reasons) == ("refuse", expected)
     assert decision.quantity is None and decision.client_order_id is None
 
 
@@ -374,5 +395,7 @@ def test_no_approval_when_equity_floor_day_or_caps_refuse(
         day = good_day(equity, paused=True)
     else:
         pre = ready(caps=None, stop_bounds=StopBounds(D("0.009"), D("0.051")))
-    decision = pipeline.decide_safely(request, NOT_HALTED, day, money, pre)
+    decision = pipeline.decide_safely(
+        request, NOT_HALTED, day, money, pre, reconciliation=RECONCILED
+    )
     assert decision.decision == "refuse" and decision.quantity is None

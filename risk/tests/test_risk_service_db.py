@@ -33,10 +33,19 @@ from riskengine.app import create_app
 from riskengine.auth import signed_headers
 from riskengine.capital import read_capital
 from riskengine.equity import Balance, Mark
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt, read_halt, set_halt
 from riskengine.snapshots import latest_equity, start_of_day_equity, take_snapshot
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
+
 
 OWNER_URL = os.environ.get("DATABASE_URL")
 if not OWNER_URL:
@@ -79,8 +88,10 @@ def risk_url(owner: Engine) -> str:
     )
 
 
-def new_account(owner: Engine) -> uuid.UUID:
-    """A new account starts halted (0002); the table owner clears it so the pipeline is reached."""
+def new_account(owner: Engine, *, reconciled: bool = True) -> uuid.UUID:
+    """A new account starts halted (0002); the table owner clears it so the pipeline is reached.
+    S4-12: it also gets a clean start run (``reconciled``), or the service refuses every entry
+    with ``reconciliation_pending`` before the check a test is about."""
     account_id = uuid.uuid4()
     with owner.begin() as conn:
         conn.execute(
@@ -92,6 +103,14 @@ def new_account(owner: Engine) -> uuid.UUID:
             text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = :a"),
             {"a": account_id},
         )
+        if reconciled:
+            conn.execute(
+                text(
+                    "SELECT reconciliation_record(:a, 'start', 'testnet', 'clean', '[]',"
+                    " CAST(:b AS jsonb), 0, now())"
+                ),
+                {"a": account_id, "b": '{"BTC": "0", "ETH": "0", "BNB": "0", "USDT": "0"}'},
+            )
     return account_id
 
 
@@ -285,6 +304,28 @@ def halt_of(owner: Engine, account_id: uuid.UUID) -> tuple[Any, ...]:
                 {"a": account_id},
             ).one()
         )
+
+
+def test_s4_12_an_unreconciled_account_is_refused_and_another_is_not(
+    client: TestClient, owner: Engine
+) -> None:
+    unreconciled, reconciled = new_account(owner, reconciled=False), new_account(owner)
+    refused = client.post("/v1/approvals", json=request(unreconciled)).json()
+    assert refused["reasons"] == ["reconciliation_pending"]
+    other = client.post("/v1/approvals", json=request(reconciled)).json()
+    assert "reconciliation_pending" not in other["reasons"]  # per account only
+    assert other["reasons"] == ["start_of_day_unknown"]  # the next check (S4-05) answers
+
+
+def test_s4_12_a_reconciliation_that_cannot_be_read_refuses(
+    client: TestClient, account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*_: object) -> object:
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(risk_app, "read_reconciliation", broken)
+    answer = client.post("/v1/approvals", json=request(account)).json()
+    assert answer["reasons"] == ["reconciliation_unknown"]
 
 
 def test_a_halted_account_is_refused_and_the_refusal_recorded(
@@ -517,7 +558,7 @@ def test_with_c0_and_fresh_equity_the_service_still_refuses_until_s4_04(
     snapshot(risk_url, account, SOD)
     snapshot(risk_url, account, NOW)
     out = client.post("/v1/approvals", json=request(account)).json()
-    assert (out["decision"], out["reasons"]) == ("refuse", ["permission_gate_not_implemented"])
+    assert (out["decision"], out["reasons"]) == ("refuse", list(GATE_REFUSES))
 
 
 def test_stale_equity_is_unknown_and_refuses(
@@ -738,7 +779,7 @@ def reasons(client: TestClient, account_id: uuid.UUID) -> list[str]:
 @pytest.mark.parametrize(
     ("equity", "expected"),
     [
-        ("9801", "permission_gate_not_implemented"),  # 1.99%: just under
+        ("9801", GATE),  # 1.99%: just under
         ("9800", "daily_loss_limit"),  # 2.00%: at the limit
         ("9799.99", "daily_loss_limit"),  # just over
     ],
@@ -752,7 +793,7 @@ def test_the_daily_loss_boundary_through_the_service(  # noqa: PLR0913, PLR0917 
     expected: str,
 ) -> None:
     a_day(owner, risk_url, account, "10000", equity)
-    assert reasons(client, account) == [expected]
+    assert reasons(client, account) == (list(GATE_REFUSES) if expected == GATE else [expected])
     paused = pauses(owner, account)
     if expected == "daily_loss_limit":
         loss = str((Decimal("10000") - Decimal(equity)) / Decimal("10000"))
@@ -798,7 +839,7 @@ def test_the_pause_ends_at_the_next_midnight_utc_and_the_end_is_recorded(
         assert reasons(before_midnight, account) == ["daily_loss_limit"]
     a_day(owner, risk_url, account, "9500", "9500")  # above the floor (9000)
     with service_at(risk_url, NOW) as after_midnight:
-        assert reasons(after_midnight, account) == ["permission_gate_not_implemented"]
+        assert reasons(after_midnight, account) == list(GATE_REFUSES)
     assert pauses(owner, account) == [(yesterday.isoformat(), "daily_loss_limit", "0.1", True)]
     cleared = owner_rows(
         owner,
@@ -838,14 +879,14 @@ def test_the_service_down_over_midnight_refuses_until_the_next_valid_start(
     assert lateness == [("00:10:00",)]
     a_day(owner, risk_url, account, "10000", "10000")
     with service_at(risk_url, NOW) as next_day:
-        assert reasons(next_day, account) == ["permission_gate_not_implemented"]
+        assert reasons(next_day, account) == list(GATE_REFUSES)
     assert pauses(owner, account) == []
 
 
 @pytest.mark.parametrize(
     ("start_at", "expected"),
     [
-        (time(0, 5, 0), "permission_gate_not_implemented"),  # exactly at the tolerance
+        (time(0, 5, 0), GATE),  # exactly at the tolerance
         (time(0, 5, 1), "start_of_day_unknown"),  # one second past it
     ],
 )
@@ -859,7 +900,7 @@ def test_the_start_of_day_tolerance_through_the_service(  # noqa: PLR0913, PLR09
 ) -> None:
     moment = datetime.combine(TODAY, start_at, tzinfo=UTC)
     a_day(owner, risk_url, account, "10000", "10000", start_at=moment)
-    assert reasons(client, account) == [expected]
+    assert reasons(client, account) == (list(GATE_REFUSES) if expected == GATE else [expected])
 
 
 def test_a_daily_loss_pause_never_touches_the_persistent_halt(
@@ -894,3 +935,30 @@ def test_a_pause_that_cannot_be_recorded_still_refuses(
     a_day(owner, risk_url, account, "10000", "9000")
     assert reasons(client, account) == ["daily_loss_limit"]  # refused all the same
     assert pauses(owner, account) == []  # not recorded; the next decision computes it again
+
+
+def test_s4_06_a_gate_refusal_is_recorded_in_risk_events_with_every_reason(
+    client: TestClient, owner: Engine, risk_url: str, account: uuid.UUID
+) -> None:
+    """S4-06 Part A: with the day and capital passing, the gate refuses with each check's reason,
+    and the service writes one info event with the strategy, the pair and every reason."""
+    set_capital(owner, account, "10000")
+    a_day(owner, risk_url, account, "10000", "10000")
+    assert reasons(client, account) == list(GATE_REFUSES)
+    with owner.begin() as conn:
+        set_scope(conn, account)
+        rows = conn.execute(
+            text(
+                "SELECT severity, details FROM risk_events WHERE account_id = :a"
+                " AND event_type = 'permission_gate_refusal'"
+            ),
+            {"a": account},
+        ).all()
+    assert len(rows) == 1
+    severity, details = rows[0]
+    assert severity == "info"
+    assert details == {
+        "strategy": request(account)["strategy"],
+        "pair": request(account)["symbol"],
+        "reasons": list(GATE_REFUSES),
+    }
