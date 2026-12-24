@@ -59,13 +59,27 @@ from engine.reconcile.classify import (
     outcome_of,
 )
 
-__all__ = ["FIRST_RUN_LOOKBACK", "INTERVAL_SECONDS", "Exchange", "Run", "Schedule", "run"]
+__all__ = [
+    "FIRST_RUN_LOOKBACK",
+    "INTERVAL_SECONDS",
+    "UNREADABLE",
+    "Check",
+    "Exchange",
+    "Run",
+    "Schedule",
+    "Source",
+    "run",
+]
 
 INTERVAL_SECONDS: Final = 60  # ADR-011 R4b
 FIRST_RUN_LOOKBACK: Final = timedelta(hours=24)  # trades checked on a first run (no baseline)
 Trigger = Literal["start", "timer", "fill"]
 Source = Literal["testnet", "simulated"]
 UNREADABLE: Final = (OutcomeUnknownError, ExchangeError, KeyError, TypeError, ValueError, OSError)
+
+
+# S4-13: a further comparison on the same views, inside the same pass and under the same lock.
+Check = Callable[[Connection, OurView, ExchangeView, Result], tuple[Difference, ...]]
 
 
 class Exchange(Protocol):
@@ -82,6 +96,7 @@ class Run:
     run_id: int
     outcome: str
     differences: int
+    unconfirmed: bool = False  # one appeared only on the second pass: the next run decides
 
 
 def _session_account(conn: Connection, account: str) -> None:
@@ -254,12 +269,15 @@ def run(  # noqa: PLR0913 - the session, the account, the exchange and the run's
     follow_client: TestnetClient | None = None,
     commit: Callable[[], None] | None = None,
     wait: Callable[[], None] = _wait_in_flight,
+    check: Check | None = None,
 ) -> Run:
     """Reconcile one account and record the run. Never places, amends or cancels an order.
 
     R-1: a pass that finds an unexplained difference waits out the 10 s in-flight window
     (``wait``) and reads everything again; only a difference present in both passes is recorded
-    as unexplained (L2). The account lock is held throughout, so no submit races the re-read."""
+    as unexplained (L2). The account lock is held throughout, so no submit races the re-read.
+
+    ``check`` (S4-13, the weekly ledger check) adds its differences to each pass's own."""
     commit = commit or conn.commit
     _session_account(conn, account)
     with follow.account_lock(conn, account, commit):
@@ -289,6 +307,9 @@ def run(  # noqa: PLR0913 - the session, the account, the exchange and the run's
                 )
             ours = _ours(conn, account, baseline)
             result = classify(ours, seen, clock())
+            if check is not None:  # S4-13: the ledger's differences count like any other
+                found = (*result.differences, *check(conn, ours, seen, result))
+                result = Result(outcome_of(found), found, result.balances)
             if result.outcome != "unexplained":
                 break
             if attempt == 1:
@@ -313,7 +334,8 @@ def run(  # noqa: PLR0913 - the session, the account, the exchange and the run's
             read_at,
         )
         commit()
-        return Run(run_id, result.outcome, len(records))
+        unconfirmed = any(d.kind.startswith("unconfirmed_") for d in result.differences)
+        return Run(run_id, result.outcome, len(records), unconfirmed)
 
 
 def _stale(  # noqa: PLR0913, PLR0917 - one stale run's context
