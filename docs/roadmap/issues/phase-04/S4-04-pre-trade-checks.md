@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-04 |
 | Phase | 4: Risk and execution |
-| State | Part A **DONE** (PR #237, `1eddd46`). Part B: **cap values approved** by the owner, 24 Dec 2026 (A68): 30% per pair, 60% total, Binance Spot Testnet only. Not READY yet: Claude Web refines Part B to the full ticket standard first |
+| State | Part A **DONE** (PR #237, `1eddd46`). Part B **DONE** (PR #338, `96b2566`): 30% per pair, 60% total, simulated and testnet accounts only (A68, A72) |
 | GitHub | #62 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk` |
 | Depends on | S4-03 |
