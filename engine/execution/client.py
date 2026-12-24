@@ -609,6 +609,17 @@ class TestnetClient:
             out[asset] = _decimal(item["free"], "free") + _decimal(item["locked"], "locked")
         return out
 
+    def free_balance(self, asset: str) -> Decimal:
+        """One asset's **free** balance (S4-13: a sweep never counts what an open order holds).
+        Zero when the exchange does not list the asset."""
+        body = self._read("/api/v3/account", {"omitZeroBalances": "false"})
+        if not isinstance(body, dict) or not isinstance(body.get("balances"), list):
+            raise ExchangeError(200, None, "unexpected account answer")
+        free = [_decimal(i["free"], "free") for i in body["balances"] if i["asset"] == asset]
+        if len(free) > 1:
+            raise ExchangeError(200, None, "an asset was reported twice")
+        return free[0] if free else Decimal(0)
+
     def step_sizes(self) -> dict[str, Decimal]:
         """Each pair's quantity step (``LOT_SIZE.stepSize``), the R5a tolerance for its base."""
         symbols = json.dumps(sorted(PAIRS.values()), separators=(",", ":"))
