@@ -41,7 +41,6 @@ import time
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 from urllib.parse import quote
@@ -88,7 +87,6 @@ WAIT_SECONDS: Final = 300
 BOT_WAIT_SECONDS: Final = 120
 DASHBOARD_WAIT_SECONDS: Final = 60
 MIN_FREE_GB: Final = 10
-STALE_PRICE_SECONDS: Final = 60
 
 OWNER_ACCOUNT_SQL: Final = (
     "SELECT m.account_id FROM account_memberships m JOIN users u ON u.id = m.user_id"
@@ -480,31 +478,20 @@ def bot_mode(values: Mapping[str, str], get: Fetch) -> tuple[Line, str]:
     return line, f"Practice mode (simulated money). The bot is running: {doing}."
 
 
-def price_line(state: str, latest: str, now: datetime) -> Line:
+def price_line(state: str, log: str) -> Line:
+    """From the price service's own log. The prices themselves are read by the dashboard only
+    (TD-11: nothing else touches the price stream)."""
     name = "Live prices"
-    if state == "stopped" or not state:
+    if state in ("", "stopped"):
         return Line(name, False, "the price service is not running. See: logs marketfeed", False)
-    received = _json(latest).get("received_ts")
-    if not isinstance(received, str):
-        return Line(
-            name,
-            False,
-            "running, but no price has arrived yet. Binance may be blocked on this network",
-            False,
-        )
-    try:
-        age = int((now - datetime.fromisoformat(received)).total_seconds())
-    except (TypeError, ValueError):
-        return Line(name, False, "the last price has no readable time", False)
-    fresh = age <= STALE_PRICE_SECONDS
-    return Line(
-        name, fresh, f"last price {max(age, 0)} s ago" + ("" if fresh else ": out of date"), False
-    )
+    connected, lost = log.rfind("connected streams="), log.rfind("reconnect attempt=")
+    if connected > lost:
+        return Line(name, True, "connected to Binance's public prices", False)
+    detail = "running, but not connected yet. Binance may be blocked on this network"
+    return Line(name, False, detail, False)
 
 
-def collect(
-    stack: Stack, get: Fetch = fetch, now: datetime | None = None
-) -> tuple[list[Line], str]:
+def collect(stack: Stack, get: Fetch = fetch) -> tuple[list[Line], str]:
     states = stack.states()
     lines = api_lines(get)
     risk = states.get("risk", "stopped")
@@ -531,8 +518,8 @@ def collect(
             "cannot load the market list from Binance. Check the internet connection, then start"
             " again. Some networks and countries block Binance",
         )
-    latest = stack.compose("exec", "-T", "redis", "redis-cli", "GET", "prices:last:BTCUSDT").out
-    lines += [bot, price_line(states.get("marketfeed", ""), latest, now or datetime.now(UTC))]
+    feed = stack.compose("logs", "--no-log-prefix", "--tail", "40", "marketfeed").out
+    lines += [bot, price_line(states.get("marketfeed", ""), feed)]
     return lines, mode
 
 

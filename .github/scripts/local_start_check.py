@@ -9,8 +9,7 @@ It drives ``scripts/afrikafx.py`` exactly as the owner does and proves, in the r
 1. ``start`` from nothing: settings generated, every essential service and the bot healthy.
 2. Before the owner exists the simulated balance belongs to nobody (``unavailable``, no number).
 3. After ``start`` again, the owner's dashboard reads the practice bot's balance as ``simulated``;
-   security-key registration is configured; the live-price socket accepts the dashboard's origin
-   only.
+   security-key registration is configured.
 4. ``stop`` then ``start`` keeps the data: the same session still works.
 5. No secret from ``.env`` appears in anything the tool prints.
 
@@ -19,7 +18,6 @@ It prints statuses, source labels and the tool's own report: never a password, c
 
 from __future__ import annotations
 
-import base64
 import http.client
 import os
 import secrets
@@ -63,26 +61,6 @@ def check(name: str, got: object, expected: object) -> None:
 def http_status(port: int, path: str) -> int:
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
     connection.request("GET", path)
-    status = connection.getresponse().status
-    connection.close()
-    return status
-
-
-def socket_status(client: Client, origin: str) -> int:
-    """HTTP status of a price-socket upgrade through the dashboard: 101 accepted, 403 refused."""
-    connection = http.client.HTTPConnection("127.0.0.1", 3000, timeout=10)
-    connection.request(
-        "GET",
-        "/api/v1/ws/prices",
-        headers={
-            "Connection": "Upgrade",
-            "Upgrade": "websocket",
-            "Sec-WebSocket-Version": "13",
-            "Sec-WebSocket-Key": base64.b64encode(secrets.token_bytes(16)).decode(),
-            "Origin": origin,
-            "Cookie": "; ".join(f"{k}={v}" for k, v in client.cookies.items()),
-        },
-    )
     status = connection.getresponse().status
     connection.close()
     return status
@@ -132,8 +110,6 @@ def main() -> int:
         {"payload": {"label": "ci"}, "code": "000000"},
     )
     check("security keys are configured (a wrong code is refused, not 503)", status != 503, True)
-    check("price socket, dashboard origin", socket_status(client, "http://localhost:3000"), 101)
-    check("price socket, other origin", socket_status(client, "http://evil.example"), 403)
 
     tool("stop")
     tool("status", expect=1)

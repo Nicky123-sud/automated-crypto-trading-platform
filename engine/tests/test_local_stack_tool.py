@@ -11,7 +11,6 @@ import json
 import stat
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -210,21 +209,22 @@ def test_old_tables_are_named() -> None:
     assert lines["Redis"].ok
 
 
-NOW = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
+UP = "INFO connected streams=3\n"
+DOWN = "WARNING reconnect attempt=1 reason=gaierror\n"
 
 
 @pytest.mark.parametrize(
-    ("state", "age", "ok", "words"),
+    ("state", "log", "ok", "words"),
     [
-        ("running", 3, True, "3 s ago"),
-        ("running", 600, False, "out of date"),
-        ("running", None, False, "no price has arrived"),
-        ("stopped", 3, False, "not running"),
+        ("running", DOWN + UP, True, "connected"),
+        ("running", UP + DOWN, False, "not connected"),
+        ("running", "", False, "not connected"),
+        ("stopped", UP, False, "not running"),
+        ("", "", False, "not running"),
     ],
 )
-def test_prices(state: str, age: int | None, ok: bool, words: str) -> None:
-    received = None if age is None else (NOW - timedelta(seconds=age)).isoformat()
-    line = tool.price_line(state, json.dumps({"received_ts": received}), NOW)
+def test_prices(state: str, log: str, ok: bool, words: str) -> None:
+    line = tool.price_line(state, log)
     assert line.ok is ok
     assert words in line.detail
     assert not line.essential
