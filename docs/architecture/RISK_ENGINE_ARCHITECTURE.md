@@ -73,6 +73,11 @@ A run that cannot read the exchange is `stale` (R5c). The first run confirms bal
 - `POST /v1/halt-check`: body `{"account_id": "<canonical uuid>", "request_id": "<canonical non-nil uuid>"}` (TD-36, #267: a fresh uuid4 per check; any other shape, the old `{"account_id"}` alone included, is `invalid_request` / `malformed_body`; every 200 answer echoes `request_id` inside the signed body, and the bot refuses an answer that does not echo its own id as `halt_unknown`; the service stores nothing), signed like an approval (TD-17 headers and window; the TD-18 body limit before the signature). 200 `{"halted": false, "reasons": []}`; 200 `{"halted": true, "reasons": ["platform_halt:L2", "account_halt:L1"]}` (fixed words and the level only); 503 `{"halted": true, "reasons": ["halt_unknown"]}` when unreadable; 401 `unauthenticated`, 400 `invalid_request`, 413 `body_too_large`, each `halted: true`. Read-only: it records nothing and never approves.
 - Until the S4-06 thresholds are approved, the real service still refuses every entry (each gate check's own reason), so no dry-run entry is made.
 
+### 2.2 The practice account's books (S4-21, ADR-017)
+For an account labelled `simulated`, `riskengine.practice` supplies balances, exposure and prices. The bot reports each fill to `POST /v1/practice/fills`; `engine/practicefeed` writes prices, equity snapshots and a reconciliation run. Nothing here reads Freqtrade's database. Run the whole loop with `risk/e2e/practice_run.py`.
+
+The strategy base rounds a stop down to the pair's price tick before it asks. Without that, the exchange-filter check refused almost every computed stop as `price_off_tick`.
+
 ## 3. Pipeline order inside the risk service
 
 Each step can only refuse. The first refusal ends the request, and the reason is recorded.

@@ -59,14 +59,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
-## 2026-12-24 Governance: controlled auto-merge, A73 (#307) (Claude Web, cloud session)
-- **Objective:** the owner's instruction of 24 Dec 2026, 17:13 UTC: GitHub auto-merge for eligible PRs, never for changes that need the owner's decision.
-- **Implementation completed:** `.github/scripts/automerge_policy.py` (allowlist, no network) and `.sh` (reads the live PR); the `automerge-policy` workflow; a second look at the end of `governance-checks`; A73 in the decision register; MERGE_POLICY, CLAUDE.md, EXECUTION_PROTOCOL, GIT_WORKFLOW, CI_CD_STRATEGY and the PR template brought into line. A63 (PR #308) is replaced.
-- **Tests executed:** `engine/tests/test_automerge_policy.py` and `test_governance_check.py`: 72 passed. Ruff, mypy and actionlint clean. The script was run against six real PRs: #337 was held only for being a draft, #181, #228, #317, #320 and #338 for the files they change (VERIFIED). CI: see the PR.
-- **Security findings:** auto-merge waits only for required checks, and CodeQL is not one today. MERGE_POLICY "Settings" step 3 adds it.
-- **Known limitations:** NOT VERIFIED until this is on `main`: the check turning red on a real PR when auto-merge is switched on. One GitHub account for the owner and Claude (O14), so the review rule is not enforced by GitHub. Dashboard PRs stay owner-merged until the `e2e` job is required (#45, PR #181).
-- **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N" (critical: CI workflow and governance documents), then the ruleset change.
-- **Next recommended task:** the ruleset change, then one eligible documents-only PR as the first trial.
+## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
+- **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
+- **Implementation completed:** ADR-017; migration 0024 (append-only simulated fills, last prices, balance and check functions); `riskengine.practice` and `POST /v1/practice/fills`; `engine/practicefeed`; the strategy base reports fills and refuses entries until every fill has arrived; the feed asks Binance's public market-data host for bids, because the dashboard's price stream is display-only; a named volume for the bot's own trades.
+- **Defects found and fixed:** (1) the 0011 check on `risk_approvals` refused every approval without reasons, so the first real approval would have failed with 503; (2) computed stops were off the price tick, so the exchange-filter check refused them.
+- **Files changed:** `db/migrations/versions/0024_practice_account.py`, `risk/src/riskengine/{practice,app,limits,contracts}.py`, `engine/practicefeed/`, `engine/strategy/{base,guards,risk_http}.py`, `config/practice_filters.toml`, `infra/compose/compose.yaml`, `.github/workflows/ci.yml`, `risk/e2e/`, tests, documents.
+- **Tests executed (local, VERIFIED):** main suite 3,511 passed, 56 skipped (they need a database or a testnet key), after 2 failures of the display-only price rule were fixed and re-run; risk service and feed on a real TimescaleDB 649 passed, coverage 98.99%; `db/tests` 808 (one grants list updated and re-run); strategy base inside the pinned Freqtrade: every test that needs no market list passes, coverage 99%; the backtests there need Binance and run in CI. ruff, mypy (362 files), no-float, Bandit and governance clean.
+- **End to end (VERIFIED, `risk/e2e/practice_run.py`, 23 of 23 checks):** the pinned Freqtrade, risk service, feed and PostgreSQL with a fake market. Two entries approved, filled and booked; the 60% and 30% caps refuse; the bot restarts with open positions; an exit made while the risk service is down is booked when it returns; the 2% daily loss refuses the bot's next entry; a halt refuses first; our books equal the bot's orders after every step. The 10% floor and 0.5% boundaries are proved through the service on a real database, not in this run.
+- **Security findings:** none. The feed holds no exchange key and no service key.
+- **Known limitations:** production still refuses every entry: the gate thresholds (#64) and stop-distance limits have no approved values, and the end-to-end run stubs both in a test-only factory. Freqtrade fills a gapped stop at its limit price, so practice results are optimistic. A bot restart between an order and its fill halts the account. Testnet accounts still have no balance source.
+- **Outstanding dependencies:** #338 first; then the owner's "merge N" (critical: risk engine, migration with RLS, CI).
+- **Update after the independent review of `30c1c66` (24 Dec 2026):** three findings blocked the merge, all fixed. (1) The feed stamped its snapshot before asking for prices, so equity was unknown while a coin was held; the 2% and 10% stops did not see an open loss (they failed closed). Now tested through the real HTTP request. (2) The end-to-end run reached the 2% loss only on some runs and could not tell a loss from unknown equity; it is now deterministic, checks the recorded cause and equity with coins held, has 30 checks, and `governance-checks` needs it. The "23 of 23" above did not prove the 2% step. (3) ADR-017 wrongly said the owner can clear a refused fill. Also fixed: a fill outside the 15 minutes its approval was reserved now halts instead of passing the caps. Follow-ups in TD-42 (#344). Re-run (VERIFIED): `risk/tests` 636, `db/tests` 808, main suite 3,514 (one new test corrected and re-run alone), end to end 30 of 30 twice.
+- **Next recommended task:** S4-22 (#327), start the background workers.
 
 ## 2026-12-24 S4-04 Part B: exposure caps for practice and testnet accounts (#62) (Claude Web, cloud session)
 - **Objective:** apply the owner's caps (A72): 30% of equity per pair and 60% in total, in practice mode as on testnet, on top of the unchanged 0.5%, 2% and 10%.
@@ -77,6 +81,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the service still refuses every entry: the permission-gate thresholds (#64) and the stop-distance bounds have no approved values, and no exposure or exchange-filter source is wired yet.
 - **Outstanding dependencies:** the owner's "merge 338" (critical: risk limits).
 - **Next recommended task:** S4-20 and S4-21 for practice accounts (#325, #326): the balance, equity and exposure source.
+
+## 2026-12-24 Governance: controlled auto-merge, A73 (#307) (Claude Web, cloud session)
+- **Objective:** the owner's instruction of 24 Dec 2026, 17:13 UTC: GitHub auto-merge for eligible PRs, never for changes that need the owner's decision.
+- **Implementation completed:** `.github/scripts/automerge_policy.py` (allowlist, no network) and `.sh` (reads the live PR); the `automerge-policy` workflow; a second look at the end of `governance-checks`; A73 in the decision register; MERGE_POLICY, CLAUDE.md, EXECUTION_PROTOCOL, GIT_WORKFLOW, CI_CD_STRATEGY and the PR template brought into line. A63 (PR #308) is replaced.
+- **Tests executed:** `engine/tests/test_automerge_policy.py` and `test_governance_check.py`: 72 passed. Ruff, mypy and actionlint clean. The script was run against six real PRs: #337 was held only for being a draft, #181, #228, #317, #320 and #338 for the files they change (VERIFIED). CI: see the PR.
+- **Security findings:** auto-merge waits only for required checks, and CodeQL is not one today. MERGE_POLICY "Settings" step 3 adds it.
+- **Known limitations:** NOT VERIFIED until this is on `main`: the check turning red on a real PR when auto-merge is switched on. One GitHub account for the owner and Claude (O14), so the review rule is not enforced by GitHub. Dashboard PRs stay owner-merged until the `e2e` job is required (#45, PR #181).
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N" (critical: CI workflow and governance documents), then the ruleset change.
+- **Next recommended task:** the ruleset change, then one eligible documents-only PR as the first trial.
 
 ## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
 - **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
