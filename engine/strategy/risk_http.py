@@ -16,7 +16,8 @@ imports neither Freqtrade nor pandas, so it is tested on the host too.
 
 - :meth:`HttpRiskClient.report_fill` (ADR-017): one filled simulated order to the practice
   account's own books, ``POST /v1/practice/fills``. True only for a verified 200 that says
-  ``recorded``. It never approves anything.
+  ``recorded``. It never approves anything. :meth:`HttpRiskClient.report_open_orders` (S4-22)
+  does the same for the complete list of open orders, ``POST /v1/practice/orders``.
 
 Every failure is a refusal with a fixed reason, never an exception: a timeout (1 s), a refused
 connection, an answer whose ``X-Risk-Response-Signature`` is missing or wrong (F1: unsigned, another
@@ -41,7 +42,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
@@ -58,6 +59,7 @@ __all__ = [
     "Approval",
     "FilledOrder",
     "HttpRiskClient",
+    "PlacedOrder",
     "approval_body",
     "response_signature",
     "sign",
@@ -68,6 +70,7 @@ __all__ = [
 APPROVALS_PATH: Final = "/v1/approvals"
 HALT_CHECK_PATH: Final = "/v1/halt-check"
 PRACTICE_FILLS_PATH: Final = "/v1/practice/fills"
+PRACTICE_ORDERS_PATH: Final = "/v1/practice/orders"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
 SIGNATURE_HEADER: Final = "X-Risk-Signature"
 KEY_ID_HEADER: Final = "X-Risk-Key-Id"  # TD-33: the caller's own key, covered by the signature
@@ -224,16 +227,44 @@ class Approval:
 
 
 @dataclass(frozen=True)
-class FilledOrder:
-    """One filled simulated order, as Freqtrade knows it (ADR-017)."""
+class PlacedOrder:
+    """One simulated order, as Freqtrade placed it (ADR-017)."""
 
-    fill_ref: str
+    order_ref: str
     client_order_id: str | None  # the approval's, on an entry
     pair: str
     side: str
+    order_type: str  # limit, market or stop
+    quantity: Decimal
+    price: Decimal | None  # None for a market order
+    placed_at: datetime
+
+
+@dataclass(frozen=True)
+class FilledOrder:
+    """A closed simulated order and what it filled (ADR-017)."""
+
+    order: PlacedOrder
     quantity: Decimal
     price: Decimal
     filled_at: datetime
+
+
+def _plain(value: Decimal) -> str:
+    return format(value.quantize(PRICE_PLACES), "f")
+
+
+def _order_body(order: PlacedOrder) -> dict[str, str | None]:
+    return {
+        "order_ref": order.order_ref,
+        "client_order_id": order.client_order_id,
+        "symbol": order.pair,
+        "side": order.side,
+        "order_type": order.order_type,
+        "quantity": _plain(order.quantity),
+        "price": None if order.price is None else _plain(order.price),
+        "placed_at": order.placed_at.astimezone(UTC).isoformat(),
+    }
 
 
 def _approval(pair: str, status: int, raw: bytes, now: float) -> Approval | str:
@@ -380,23 +411,29 @@ class HttpRiskClient:
 
     def report_fill(self, fill: FilledOrder) -> bool:
         """Report one fill to the practice books; True once they hold it (a repeat is safe)."""
+        return self._report(
+            PRACTICE_FILLS_PATH,
+            lambda: {
+                "order": _order_body(fill.order),
+                "quantity": _plain(fill.quantity),
+                "price": _plain(fill.price),
+                "filled_at": fill.filled_at.astimezone(UTC).isoformat(),
+            },
+        )
+
+    def report_open_orders(self, orders: Sequence[PlacedOrder]) -> bool:
+        """Report **every** order that is open now; one left out has closed (S4-22)."""
+        return self._report(
+            PRACTICE_ORDERS_PATH, lambda: {"open_orders": [_order_body(o) for o in orders]}
+        )
+
+    def _report(self, path: str, content: Callable[[], dict[str, Any]]) -> bool:
+        """True only for a verified 200 that says ``recorded``; never raises."""
         try:
-            quantity = format(fill.quantity.quantize(PRICE_PLACES), "f")
-            price = format(fill.price.quantize(PRICE_PLACES), "f")
             body = json.dumps(
-                {
-                    "account_id": self._account_id,
-                    "fill_ref": fill.fill_ref,
-                    "client_order_id": fill.client_order_id,
-                    "symbol": fill.pair,
-                    "side": fill.side,
-                    "quantity": quantity,
-                    "price": price,
-                    "filled_at": fill.filled_at.astimezone(UTC).isoformat(),
-                },
-                separators=(",", ":"),
+                {"account_id": self._account_id, **content()}, separators=(",", ":")
             ).encode()
-            answer = self._post(PRACTICE_FILLS_PATH, body)
+            answer = self._post(path, body)
             if isinstance(answer, str) or answer[0] != 200:
                 return False
             parsed = json.loads(answer[1])

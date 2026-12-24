@@ -8,7 +8,8 @@
 - The account comes from the session: any other id, a non-member or an unknown account is 404
   (no existence oracle), as the other account routes answer.
 - Every item carries ``source``: ``testnet`` for the Binance Spot testnet venue (the only venue the
-  table accepts, A46), ``unavailable`` for anything else, never ``live`` (A40). Quantities, prices
+  table accepts, A46), ``simulated`` for a practice account's own books (S4-22, ADR-017),
+  ``unavailable`` for anything else, never ``live`` (A40). Quantities, prices
   and fees are Decimal strings, never floats.
 - **Never** served: the client order id or its prefix, the order's ``source_id``, the exchange
   order id, a fill's trade id, any key, host, signature or exchange account id (the queries do not
@@ -47,6 +48,7 @@ DEFAULT_LIMIT: Final = 50
 MAX_CURSOR: Final = 200
 MAX_BIGINT: Final = 2**63 - 1  # fills.id is a bigint (#265 finding L2)
 TESTNET_VENUE: Final = "binance-spot-testnet"
+PRACTICE_VENUE: Final = "practice"  # never stored: the query names the practice tables' rows
 READ = [requires(Declaration.ACCOUNT_VIEWER)]
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["orders"], dependencies=[Depends(rate_limit)])
@@ -66,7 +68,7 @@ class OrderOut(BaseModel):
     id: UUID
     pair: str
     side: Literal["buy", "sell"]
-    type: Literal["limit", "market"]
+    type: Literal["limit", "market", "stop"]
     quantity: str
     price: str | None
     state: str
@@ -99,8 +101,10 @@ class FillPage(BaseModel):
 
 
 def source_of(venue: str) -> Source:
-    """A40: the testnet venue is ``testnet``; anything else is ``unavailable``, never ``live``."""
-    return "testnet" if venue == TESTNET_VENUE else "unavailable"
+    """A40: the testnet venue is ``testnet``, the practice books ``simulated``; anything else is
+    ``unavailable``, never ``live``."""
+    known: dict[str, Source] = {TESTNET_VENUE: "testnet", PRACTICE_VENUE: "simulated"}
+    return known.get(venue, "unavailable")
 
 
 def _decimal(value: Decimal) -> str:

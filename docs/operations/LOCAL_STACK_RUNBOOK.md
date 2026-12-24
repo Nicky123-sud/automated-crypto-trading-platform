@@ -45,16 +45,18 @@ docker compose -f infra/compose/compose.yaml --profile practice up -d --build
 
 It needs `TRADEPLAT_ACCOUNT_ID` in `infra/compose/.env`, starting capital set with the label `simulated`, and the bot's `dry_run_wallet` equal to that capital. **Entries are still refused**: the permission gate has no approved thresholds (#64) and the stop-distance limits have no approved values.
 
-To watch the whole loop work on a throwaway database, with a fake market and no internet (about two minutes):
+To watch the whole loop work on a throwaway database, with a fake market and no internet (about three minutes):
 
 ```sh
 DATABASE_URL=<owner url of an empty throwaway database> \
   uv run --locked python risk/e2e/practice_run.py
 ```
 
+The bot's orders and fills appear on the dashboard's orders page, labelled SIMULATED. When the account is halted, the bot cancels an entry that has not filled; exits and stops stay.
+
 The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
 
-If the account halts with "a reported fill was refused", clearing the halt does not help: the bot repeats the report and it halts again. Create a new practice account, set its id in `infra/compose/.env`, and empty the `freqtrade-state` volume. If prices are missing for more than 90 seconds, entries stop until 00:00 UTC.
+If the account halts with "a reported fill was refused" or "a reported order was refused", clearing the halt does not help: the bot repeats the report and it halts again. Create a new practice account, set its id in `infra/compose/.env`, and empty the `freqtrade-state` volume. If prices are missing for more than 90 seconds, entries stop until 00:00 UTC.
 
 ## Stop and reset
 

@@ -137,8 +137,8 @@ class Practice:
     def report(
         self, client: TestClient | None = None, **changes: Any
     ) -> tuple[int, dict[str, Any]]:
-        body = {
-            "account_id": str(self.account),
+        """One fill; ``fill_ref`` and the order's own fields go into its order."""
+        fill = {
             "fill_ref": f"dry_run_{uuid.uuid4()}",
             "client_order_id": None,
             "symbol": "BTC/USDT",
@@ -146,8 +146,33 @@ class Practice:
             "quantity": "0.1",
             "price": "50000",
             "filled_at": datetime.now(UTC).isoformat(),
+        } | changes
+        fields = ("client_order_id", "symbol", "side", "quantity", "price")
+        order = self.order(fill["fill_ref"], **{name: fill[name] for name in fields})
+        order |= {"quantity": fill.pop("order_quantity", order["quantity"])}
+        body = {
+            "account_id": str(self.account),
+            "order": order,
+            **{name: fill[name] for name in ("quantity", "price", "filled_at")},
         }
-        answer = (client or self.client).post("/v1/practice/fills", json=body | changes)
+        answer = (client or self.client).post("/v1/practice/fills", json=body)
+        return answer.status_code, answer.json()
+
+    def order(self, ref: str, **changes: Any) -> dict[str, Any]:
+        return {
+            "order_ref": ref,
+            "client_order_id": None,
+            "symbol": "BTC/USDT",
+            "side": "buy",
+            "order_type": "limit",
+            "quantity": "0.1",
+            "price": "50000",
+            "placed_at": datetime.now(UTC).isoformat(),
+        } | changes
+
+    def report_open(self, *orders: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        body = {"account_id": str(self.account), "open_orders": list(orders)}
+        answer = self.client.post("/v1/practice/orders", json=body)
         return answer.status_code, answer.json()
 
     def buy(self, pair: str = "BTC/USDT", stop: str = "0.97") -> dict[str, Any]:

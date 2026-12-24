@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -46,6 +46,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    model_validator,
 )
 
 __all__ = [
@@ -57,12 +58,15 @@ __all__ = [
     "DecimalString",
     "IsoTimestamp",
     "PracticeFill",
+    "PracticeOrder",
+    "PracticeOrders",
     "canonical_uuid",
     "unique_keys",
 ]
 
 CONTRACT_VERSION: Final = "v1"
 PAIRS: Final = ("BTC/USDT", "ETH/USDT", "BNB/USDT")  # A13, A30 (ADR-013)
+MAX_OPEN_ORDERS: Final = 12  # one entry or one exit and one stop per pair, with room
 
 
 def _positive(value: str) -> str:
@@ -135,16 +139,50 @@ class ApprovalResponse(BaseModel):
     approval_id: UUID | None = None
 
 
-class PracticeFill(BaseModel):
-    """``POST /v1/practice/fills`` (ADR-017): one filled simulated order of a practice account."""
+class PracticeOrder(BaseModel):
+    """One simulated order of a practice account, as the bot placed it (ADR-017)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    order_ref: str = Field(pattern=r"^[A-Za-z0-9._:/-]{1,128}$")
+    client_order_id: str | None = Field(pattern=r"^[A-Za-z0-9_-]{1,36}$")  # the approval's (buys)
+    symbol: Literal["BTC/USDT", "ETH/USDT", "BNB/USDT"]
+    side: Literal["buy", "sell"]
+    order_type: Literal["limit", "market", "stop"]
+    quantity: DecimalString
+    price: DecimalString | None  # None exactly for a market order
+    placed_at: IsoTimestamp
+
+    @model_validator(mode="after")
+    def _priced(self) -> Self:
+        if (self.order_type == "market") != (self.price is None):
+            raise ValueError("a price is needed unless the order is a market order")
+        return self
+
+
+class PracticeOrders(BaseModel):
+    """``POST /v1/practice/orders``: **every** order of the account that is open now."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     account_id: CanonicalUUID
-    fill_ref: str = Field(pattern=r"^[A-Za-z0-9._:/-]{1,128}$")  # the simulated order's id
-    client_order_id: str | None = Field(pattern=r"^[A-Za-z0-9_-]{1,36}$")  # the approval's (buys)
-    symbol: Literal["BTC/USDT", "ETH/USDT", "BNB/USDT"]
-    side: Literal["buy", "sell"]
+    open_orders: list[PracticeOrder] = Field(max_length=MAX_OPEN_ORDERS)
+
+    @model_validator(mode="after")
+    def _unique(self) -> Self:
+        if len({order.order_ref for order in self.open_orders}) != len(self.open_orders):
+            raise ValueError("an order is listed twice")
+        return self
+
+
+class PracticeFill(BaseModel):
+    """``POST /v1/practice/fills`` (ADR-017): one filled simulated order of a practice account.
+    ``quantity`` and ``price`` are the fill's; ``order`` is the order as placed."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    account_id: CanonicalUUID
+    order: PracticeOrder
     quantity: DecimalString
     price: DecimalString
     filled_at: IsoTimestamp

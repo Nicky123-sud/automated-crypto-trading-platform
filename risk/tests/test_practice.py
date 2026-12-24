@@ -76,28 +76,38 @@ def test_unusable_filters_configure_nothing(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("change", "order"),
     [
-        {"quantity": 1},
-        {"price": "-1"},
-        {"side": "short"},
-        {"symbol": "DOGE/USDT"},
-        {"fill_ref": "a b"},
-        {"filled_at": "1766570000"},
-        {"extra": "x"},
+        ({"quantity": 1}, {}),
+        ({"price": "-1"}, {}),
+        ({"filled_at": "1766570000"}, {}),
+        ({"extra": "x"}, {}),
+        ({}, {"side": "short"}),
+        ({}, {"symbol": "DOGE/USDT"}),
+        ({}, {"order_ref": "a b"}),
+        ({}, {"order_type": "oco"}),
+        ({}, {"price": None}),
+        ({}, {"extra": "x"}),
     ],
 )
-def test_a_malformed_fill_is_refused(change: dict[str, Any]) -> None:
-    body: dict[str, Any] = {
-        "account_id": "8a0e1a52-4f6c-4b7c-9d33-1d2c3b4a5f60",
-        "fill_ref": "dry_run_buy_BTC/USDT_1",
+def test_a_malformed_fill_is_refused(change: dict[str, Any], order: dict[str, Any]) -> None:
+    placed = {
+        "order_ref": "dry_run_buy_BTC/USDT_1",
         "client_order_id": None,
         "symbol": "BTC/USDT",
         "side": "sell",
+        "order_type": "limit",
+        "quantity": "1",
+        "price": "1",
+        "placed_at": "2026-12-24T12:00:00+00:00",
+    }
+    body: dict[str, Any] = {
+        "account_id": "8a0e1a52-4f6c-4b7c-9d33-1d2c3b4a5f60",
+        "order": placed,
         "quantity": "1",
         "price": "1",
         "filled_at": "2026-12-24T12:00:00+00:00",
     }
     PracticeFill.model_validate(body)
     with pytest.raises(ValueError):
-        PracticeFill.model_validate(body | change)
+        PracticeFill.model_validate(body | change | {"order": placed | order})

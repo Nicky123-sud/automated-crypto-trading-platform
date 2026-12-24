@@ -7,12 +7,15 @@ has these books; the database refuses any other.
 
 - :func:`read_books`: balances and pending entries. A **pending entry** is an approval not older
   than :data:`RESERVATION` whose quantity is not all filled yet; it counts as exposure until it
-  fills or the time passes. Freqtrade cancels an unfilled entry after 10 minutes (its default; the
-  config guard refuses a change), so 15 minutes never releases one that can still fill.
+  fills, its order is known to have closed (S4-22) or the time passes. Freqtrade cancels an
+  unfilled entry after 10 minutes (its default; the config guard refuses a change), so 15 minutes
+  never releases one that can still fill.
 - :func:`exposure`: holdings at the best bid plus pending entries at their approved price, per
   pair. A held pair without a fresh mark makes exposure unknown (``None``), which refuses.
 - :func:`record_fill`: one reported fill, then a reconciliation of the books. The fee is ours (the
   0.1% floor), never the reporter's.
+- :func:`record_orders`: every order the bot has open now (S4-22, migration 0026). One that is no
+  longer in the list has closed: filled if the books hold its whole quantity, else cancelled.
 - :func:`filters_from_env`: the exchange filters practice orders must meet, from a committed file.
 """
 
@@ -32,7 +35,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from riskengine.checks import MIN_FEE_RATE, Exposure
-from riskengine.contracts import PAIRS, PracticeFill
+from riskengine.contracts import PAIRS, PracticeFill, PracticeOrder, PracticeOrders
 from riskengine.equity import BASES, MARK_MAX_AGE, Balance, Mark, utc
 from tradecore.money import MoneyError, SymbolRules
 
@@ -50,6 +53,7 @@ __all__ = [
     "read_marks",
     "reconcile",
     "record_fill",
+    "record_orders",
     "write_marks",
 ]
 
@@ -96,7 +100,10 @@ async def read_books(conn: AsyncConnection, account_id: UUID) -> Books:
             "  ON f.approval_id = a.id"
             " WHERE a.account_id = :a AND a.decision = 'approve'"
             "  AND a.decided_at > clock_timestamp() - CAST(:keep AS interval)"
-            "  AND a.quantity > coalesce(f.filled, 0) GROUP BY a.symbol"
+            "  AND a.quantity > coalesce(f.filled, 0)"
+            "  AND NOT EXISTS (SELECT 1 FROM practice_orders o WHERE o.account_id = :a"
+            "   AND o.approval_id = a.id AND o.state <> 'submitted')"
+            " GROUP BY a.symbol"
         ),
         {"a": account_id, "keep": RESERVATION},
     )
@@ -145,19 +152,59 @@ async def reconcile(conn: AsyncConnection, account_id: UUID, trigger: str) -> st
     return str(result.scalar_one())
 
 
+async def _record_order(
+    conn: AsyncConnection, account_id: UUID, order: PracticeOrder, *, is_open: bool
+) -> str:
+    result = await conn.execute(
+        text("SELECT practice_order_record(:a, :ref, :cid, :s, :side, :type, :q, :p, :at, :open)"),
+        {
+            "a": account_id,
+            "ref": order.order_ref,
+            "cid": order.client_order_id,
+            "s": order.symbol,
+            "side": order.side,
+            "type": order.order_type,
+            "q": Decimal(order.quantity),
+            "p": None if order.price is None else Decimal(order.price),
+            "at": order.placed_at,
+            "open": is_open,
+        },
+    )
+    return str(result.scalar_one())
+
+
+async def record_orders(conn: AsyncConnection, report: PracticeOrders) -> str:
+    """Bring the account's orders to the bot's list of open ones: ``recorded``, or why an order was
+    refused (the account is then halted at L2 by the database). The others are recorded either
+    way."""
+    await _account(conn, report.account_id)
+    refused = [
+        outcome
+        for order in report.open_orders
+        if (outcome := await _record_order(conn, report.account_id, order, is_open=True))
+        not in ACCEPTED
+    ]
+    await conn.execute(
+        text("SELECT practice_orders_close(:a, CAST(:refs AS text[]))"),
+        {"a": report.account_id, "refs": [order.order_ref for order in report.open_orders]},
+    )
+    return refused[0] if refused else "recorded"
+
+
 async def record_fill(conn: AsyncConnection, fill: PracticeFill) -> str:
-    """Record one reported fill: ``recorded``, ``duplicate``, or why the books refused it (the
-    account is then halted at L2 by the database)."""
+    """Record one reported fill and its order: ``recorded``, ``duplicate``, or why the books
+    refused either (the account is then halted at L2 by the database)."""
+    order = fill.order
     await _account(conn, fill.account_id)
     quantity, price = Decimal(fill.quantity), Decimal(fill.price)
     result = await conn.execute(
         text("SELECT practice_fill_record(:a, :ref, :cid, :s, :side, :q, :p, :fee, :at)"),
         {
             "a": fill.account_id,
-            "ref": fill.fill_ref,
-            "cid": fill.client_order_id,
-            "s": fill.symbol,
-            "side": fill.side,
+            "ref": order.order_ref,
+            "cid": order.client_order_id,
+            "s": order.symbol,
+            "side": order.side,
             "q": quantity,
             "p": price,
             "fee": quantity * price * MIN_FEE_RATE,
@@ -167,6 +214,10 @@ async def record_fill(conn: AsyncConnection, fill: PracticeFill) -> str:
     outcome = str(result.scalar_one())
     if outcome == "recorded":
         await reconcile(conn, fill.account_id, "fill")
+    if outcome in ACCEPTED:
+        placed = await _record_order(conn, fill.account_id, order, is_open=False)
+        if placed not in ACCEPTED:
+            return placed
     return outcome
 
 

@@ -101,7 +101,13 @@ def confirm(instance: TradeSignalStrategy, amount: float, rate: float = 100.0) -
 
 
 # Set on the instance on first use, so not on the class.
-INSTANCE_STATE = ("_selected_client", "_approved_stops", "_approval_ids", "_fills_reported")
+INSTANCE_STATE = (
+    "_selected_client",
+    "_approved_stops",
+    "_approval_ids",
+    "_fills_reported",
+    "_orders_reported",
+)
 
 
 class RaisingClient:

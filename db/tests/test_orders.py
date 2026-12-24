@@ -240,6 +240,43 @@ def test_api_app_reads_only_its_accounts_orders_and_fills(conn: Connection) -> N
     )
 
 
+def test_api_app_reads_practice_orders_and_fills_by_column_and_writes_nothing(
+    conn: Connection,
+) -> None:
+    """S4-22 (0026): never the approval, and no practice function."""
+    granted = {
+        (r.table_name, r.column_name)
+        for r in conn.execute(
+            text(
+                "SELECT table_name, column_name FROM information_schema.column_privileges"
+                " WHERE grantee = 'api_app' AND table_name LIKE 'practice%'"
+            )
+        )
+    }
+    both = {"id", "account_id", "quantity", "price"}
+    orders = both | {"order_ref", "symbol", "side", "order_type", "state"}
+    assert granted == (
+        {("practice_orders", c) for c in orders | {"placed_at", "updated_at"}}
+        | {("practice_fills", c) for c in both | {"fill_ref", "fee", "filled_at"}}
+    )
+    for role in ("api_app", "trading_app", "research_app"):
+        for table in ("practice_orders", "practice_fills"):
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                (allowed,) = one(
+                    conn, "SELECT has_table_privilege(:r, :t, :p)", r=role, t=table, p=privilege
+                )
+                assert allowed is False, (role, table, privilege)
+        for signature in (
+            "practice_orders_close(uuid, text[])",
+            "practice_order_record(uuid, text, text, text, text, text, numeric, numeric,"
+            " timestamptz, boolean)",
+        ):
+            (runs,) = one(
+                conn, "SELECT has_function_privilege(:r, :s, 'EXECUTE')", r=role, s=signature
+            )
+            assert runs is False, (role, signature)
+
+
 # order_create ------------------------------------------------------------------------------------
 
 

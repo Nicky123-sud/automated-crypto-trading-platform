@@ -125,6 +125,13 @@ PER_ACCOUNT = {
         " filled_at) VALUES (:a, 'probe', 'BTC/USDT', 'sell', 1, 1, 0.001, now())",
         "symbol = symbol",
     ),
+    # S4-22 (0026): the practice account's orders (written through practice_order_record in use).
+    "practice_orders": (
+        "INSERT INTO practice_orders (account_id, order_ref, symbol, side, order_type, quantity,"
+        " state, placed_at) VALUES (:a, 'probe', 'BTC/USDT', 'sell', 'market', 1, 'cancelled',"
+        " now())",
+        "symbol = symbol",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",

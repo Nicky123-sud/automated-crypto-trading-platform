@@ -59,6 +59,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 S4-22 (practice part): the bot's orders on the dashboard, and a halt cancels a waiting entry (#327) (Claude Web, cloud session)
+- **Objective:** every order the practice bot places is on our record once, with its approval and fills, and is visible to its owner; a halt cancels an unfilled entry without a manual step.
+- **Implementation completed:** migration 0026 (`practice_orders`); `POST /v1/practice/orders` (the bot's complete list of open orders) and the order as placed inside each fill report; the orders and fills API serves practice rows as `simulated`; the strategy base reports open orders when they change, saves the approval on an unfilled entry and cancels an unfilled entry on a halt (`check_entry_timeout`); an entry known to have closed stops counting as exposure before its 15 minutes.
+- **Technical decisions:** a separate table, because `orders` accepts the testnet venue only (A46). Whether an order filled comes from the books, never from the bot. A halt that cannot be read cancels too. Order type `stop` is new in the API.
+- **Files changed:** `db/migrations/versions/0026_practice_orders.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_http}.py`, `api/src/tradeapi/orders/`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, documents.
+- **Tests executed (local, VERIFIED):** risk service and feed on a real TimescaleDB 660 passed, coverage 99%; `db/tests` 817; API with database and Redis 1,557; `engine/tests` 804 passed, 4 skipped (they need a testnet key); strategy base inside the pinned Freqtrade 99% covered, where 17 backtest cases need Binance and run in CI. ruff, mypy (364 files), no-float, Bandit and governance clean.
+- **End to end (VERIFIED, `risk/e2e/practice_run.py`, 35 of 35 checks):** the pinned Freqtrade with the real service and database: both entries are on record while they wait; a halt cancels the third entry, the record shows it, and once cleared it is approved again; at the end every order of the bot is on record once, in the state it ended.
+- **Security findings:** none. The API role gets named columns only and no approval id.
+- **Known limitations:** the testnet part of #327 is not built: the reconciler's schedule, the halt cancel and the weekly ledger still have no service, and TD-39 (#319) comes first. There is no weekly ledger job for practice accounts. An order that is placed and cancelled within one bot loop is not recorded. A restart within the loop that placed an entry still loses its approval (TD-42, #344).
+- **Outstanding dependencies:** independent review, then the owner's "merge N" (critical: risk service, migration with grants). 0025 (#342) and 0026 both revise 0024: whichever merges second is re-pointed.
+- **Next recommended task:** S4-23 (#328).
+
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
 - **Implementation completed:** ADR-017; migration 0024 (append-only simulated fills, last prices, balance and check functions); `riskengine.practice` and `POST /v1/practice/fills`; `engine/practicefeed`; the strategy base reports fills and refuses entries until every fill has arrived; the feed asks Binance's public market-data host for bids, because the dashboard's price stream is display-only; a named volume for the bot's own trades.

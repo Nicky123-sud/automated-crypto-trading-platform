@@ -11,6 +11,7 @@ import json
 import threading
 import uuid
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,7 +23,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from riskengine import auth
 from riskengine.app import create_app
-from riskengine.contracts import ApprovalRequest, ApprovalResponse, PracticeFill
+from riskengine.contracts import ApprovalRequest, ApprovalResponse, PracticeFill, PracticeOrders
 
 from engine.strategy import risk_http
 from engine.strategy.risk_client import EntryRequest, is_approved
@@ -689,11 +690,18 @@ def test_td36_an_answer_without_this_checks_id_is_halt_unknown(answer: bytes) ->
 
 # ADR-017: fills for the practice account's own books ----------------------------------------------
 
-FILL = risk_http.FilledOrder(
+PLACED = risk_http.PlacedOrder(
     "dry_run_buy_BTC/USDT_1",
     CLIENT_ID,
     "BTC/USDT",
     "buy",
+    "limit",
+    Decimal("0.5"),
+    Decimal("100.2"),
+    SIGNAL,
+)
+FILL = risk_http.FilledOrder(
+    PLACED,
     Decimal("0.5"),
     Decimal("100.1"),
     SIGNAL.astimezone(timezone(timedelta(hours=3))),
@@ -703,6 +711,7 @@ FILL = risk_http.FilledOrder(
 def reporter(answer: Any, signer: Signer | None = None) -> tuple[HttpRiskClient, Fake]:
     fake = Fake(signer=signer)
     fake.answers["/v1/practice/fills"] = answer
+    fake.answers["/v1/practice/orders"] = answer
     client = HttpRiskClient(
         "http://risk:8100",
         KEY,
@@ -718,8 +727,8 @@ def test_a_fill_is_reported_in_the_contracts_notation_and_accepted() -> None:
     client, fake = reporter((200, b'{"recorded": true, "result": "recorded"}'))
     assert client.report_fill(FILL) is True
     sent = PracticeFill.model_validate_json(fake.sent[0][1])
-    assert (sent.quantity, sent.price, sent.side) == ("0.50000000", "100.10000000", "buy")
-    assert (str(sent.account_id), sent.client_order_id) == (ACCOUNT, CLIENT_ID)
+    assert (sent.quantity, sent.price, sent.order.side) == ("0.50000000", "100.10000000", "buy")
+    assert (str(sent.account_id), sent.order.client_order_id) == (ACCOUNT, CLIENT_ID)
     assert sent.filled_at == SIGNAL
 
 
@@ -738,6 +747,19 @@ def test_a_fill_is_reported_in_the_contracts_notation_and_accepted() -> None:
 def test_anything_but_recorded_is_not_delivered(answer: Any) -> None:
     client, _ = reporter(answer)
     assert client.report_fill(FILL) is False
+    assert client.report_open_orders([PLACED]) is False
+
+
+def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:
+    client, fake = reporter((200, b'{"recorded": true, "result": "recorded"}'))
+    market = replace(PLACED, order_ref="x", side="sell", order_type="market", price=None)
+    assert client.report_open_orders([PLACED, market]) and client.report_open_orders([])
+    first, second = (PracticeOrders.model_validate_json(sent[1]) for sent in fake.sent)
+    assert [(o.order_type, o.price) for o in first.open_orders] == [
+        ("limit", "100.20000000"),
+        ("market", None),
+    ]
+    assert second.open_orders == []
 
 
 def test_an_unverified_answer_is_not_delivered() -> None:
