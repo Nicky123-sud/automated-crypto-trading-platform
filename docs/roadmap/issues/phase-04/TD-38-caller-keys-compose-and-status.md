@@ -6,6 +6,7 @@
 | Phase / sprint | 4: Risk and execution |
 | State | **SPEC**, filed 24 Dec 2026 from Claude Web's review of #315 (findings K-3, K-4, K-5). The owner starts it by naming it in a Claude Code prompt |
 | GitHub | #318 (filed 24 Dec 2026) |
+| Labels | `priority:high`, `type:security`, `area:risk` |
 | Depends on | TD-33 (#261, merged as `2633add`) |
 | Classification | **Critical** (risk service, key handling): the owner's own "merge N" |
 
