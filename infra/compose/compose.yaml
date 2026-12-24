@@ -155,6 +155,10 @@ services:
       # TD-20: only during a rotation, the old key for a bounded overlap; empty otherwise.
       RISK_SERVICE_KEY_PREVIOUS: ${RISK_SERVICE_KEY_PREVIOUS:-}
       RISK_LOG_LEVEL: ${RISK_LOG_LEVEL:-INFO}
+      # S4-04 Part B (A72): the approved limits. Missing or invalid means every entry is refused.
+      TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
+    volumes:
+      - ../../config/risk.toml:/opt/config/risk.toml:ro
     read_only: true
     tmpfs:
       - /tmp
