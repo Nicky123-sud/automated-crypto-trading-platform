@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - runs the pinned Docker image with a fixed argument list
 import zipfile
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -106,7 +106,7 @@ def _config(pairs: Sequence[str], timeframe: str, wallet: int) -> dict[str, Any]
             "exchange": {
                 "name": "binance",
                 "key": "",
-                "secret": "",
+                "secret": "",  # nosec B105 - an empty placeholder: backtests use no exchange key
                 # The committed exchangeInfo snapshot, served inside the container (no network).
                 "ccxt_config": {
                     "urls": {"api": {"public": MARKET_URL}},
@@ -244,7 +244,7 @@ def run_in_docker(  # noqa: PLR0913 - the work directory, the strategy and the p
         script,
     ]
     try:
-        completed = subprocess.run(  # noqa: S603 - fixed arguments, no shell on the host
+        completed = subprocess.run(  # noqa: S603  # nosec B603 - fixed arguments, no shell
             command,
             capture_output=True,
             text=True,

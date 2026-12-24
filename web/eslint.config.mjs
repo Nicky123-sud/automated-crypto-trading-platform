@@ -28,9 +28,23 @@ export const noFloat = {
   },
 };
 
+// S2-10, refinement decision 1: the ONE exception. The chart library draws JavaScript numbers, so
+// src/features/overview/chartData.ts converts candle strings with Number() for plotting only.
+// Nothing it returns is shown as text, totalled or used in a calculation; every displayed value
+// goes through formatDecimal. No other file may be added here without the owner's review.
+export const chartPlotException = {
+  files: ["src/features/overview/chartData.ts"],
+  rules: {
+    "no-restricted-globals": "off",
+    "no-restricted-properties": "off",
+    "no-restricted-syntax": "off",
+  },
+};
+
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
   noFloat,
+  chartPlotException,
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/api/schema.ts"]),
 ]);

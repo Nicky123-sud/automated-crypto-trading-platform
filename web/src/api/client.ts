@@ -15,6 +15,39 @@ export type AccountSummary = Schemas["AccountOut"];
 export type SignedIn = Schemas["SignedInOut"];
 export type Session = Schemas["SessionOut"];
 export type CurrentSession = Schemas["CurrentSessionOut"];
+// S2-10: the Overview's reads (S2-08 contracts). Every amount is a Decimal string.
+export type Prices = Schemas["PricesOut"];
+export type Price = Schemas["PriceOut"];
+export type Candles = Schemas["CandlesOut"];
+export type Candle = Schemas["CandleOut"];
+export type Portfolio = Schemas["PortfolioOut"];
+export type Halt = Schemas["HaltOut"];
+export type HaltRow = Schemas["HaltRow"];
+export type Metrics = Schemas["MetricsOut"];
+// S3-11 Part B: research-run metadata (S3-11 Part A); every value is simulated or unavailable.
+export type BacktestPage = Schemas["RunPage"];
+export type BacktestRun = Schemas["RunOut"];
+export interface BacktestQuery {
+  limit?: number;
+  offset?: number;
+}
+// S4-16 Part B: the account's orders and fills (S4-16 Part A); labelled testnet or unavailable.
+export type OrderPage = Schemas["OrderPage"];
+export type OrderItem = Schemas["OrderOut"];
+export type FillPage = Schemas["FillPage"];
+export type FillItem = Schemas["FillOut"];
+// S4-06 Part A: the permission gate's latest reasons per strategy and pair (own account only).
+export type NotTrading = Schemas["NotTradingOut"];
+export type GateReasons = Schemas["GateReasons"];
+export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
+export type Timeframe = "1m" | "5m" | "1h" | "1d";
+export interface CandleQuery {
+  symbol: Pair;
+  timeframe: Timeframe;
+  /** ISO 8601 with a time zone (the API refuses naive times). */
+  from: string;
+  to: string;
+}
 
 export interface ApiFailure {
   ok: false;
@@ -34,10 +67,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-async function call<T>(fetcher: Fetcher, path: keyof paths, init: RequestInit): Promise<ApiResult<T>> {
+async function call<T>(
+  fetcher: Fetcher,
+  path: keyof paths,
+  init: RequestInit,
+  query?: Record<string, string>,
+  params?: Record<string, string>,
+): Promise<ApiResult<T>> {
+  let route: string = path;
+  for (const [name, value] of Object.entries(params ?? {})) {
+    route = route.replace(`{${name}}`, encodeURIComponent(value));
+  }
+  const url = query ? `${route}?${new URLSearchParams(query).toString()}` : route;
   let response: Response;
   try {
-    response = await fetcher(path, {
+    response = await fetcher(url, {
       ...init,
       credentials: "same-origin",
       cache: "no-store",
@@ -98,6 +142,46 @@ export function createClient(fetcher: Fetcher = browserFetch) {
      * caller's own accounts. The shell shows only this; nothing is kept in browser storage.
      */
     session: () => call<CurrentSession>(fetcher, "/api/v1/auth/session", { method: "GET" }),
+    prices: () => call<Prices>(fetcher, "/api/v1/prices", { method: "GET" }),
+    candles: (q: CandleQuery) =>
+      call<Candles>(fetcher, "/api/v1/candles", { method: "GET" }, { ...q }),
+    portfolio: () => call<Portfolio>(fetcher, "/api/v1/portfolio", { method: "GET" }),
+    halt: () => call<Halt>(fetcher, "/api/v1/halt", { method: "GET" }),
+    metrics: () =>
+      call<Metrics>(fetcher, "/api/v1/metrics", { method: "GET" }, { scope: "simulated" }),
+    /** S3-11: research runs, platform admin and owner only (admin context). */
+    backtests: (q: BacktestQuery = {}) =>
+      call<BacktestPage>(
+        fetcher,
+        "/api/v1/backtests",
+        { method: "GET" },
+        Object.keys(q).length
+          ? Object.fromEntries(Object.entries(q).map(([k, v]) => [k, String(v)]))
+          : undefined,
+      ),
+    /** S4-06: why the active account is not trading, per strategy and pair. */
+    notTrading: () => call<NotTrading>(fetcher, "/api/v1/not-trading-because", { method: "GET" }),
+    /** S4-16: the signed-in user's own account only (any other id is 404). */
+    orders: (accountId: string, cursor?: string) =>
+      call<OrderPage>(
+        fetcher,
+        "/api/v1/accounts/{account_id}/orders",
+        { method: "GET" },
+        cursor ? { cursor } : undefined,
+        { account_id: accountId },
+      ),
+    fills: (accountId: string, cursor?: string) =>
+      call<FillPage>(
+        fetcher,
+        "/api/v1/accounts/{account_id}/fills",
+        { method: "GET" },
+        cursor ? { cursor } : undefined,
+        { account_id: accountId },
+      ),
+    backtest: (runId: string) =>
+      call<BacktestRun>(fetcher, "/api/v1/backtests/{run_id}", { method: "GET" }, undefined, {
+        run_id: runId,
+      }),
   };
 }
 

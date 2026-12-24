@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/api/client";
+import { OverviewClient } from "@/features/overview/OverviewClient";
 
 import { Shell, type ShellView } from "./Shell";
 import { viewForSession } from "./session";
@@ -56,5 +57,18 @@ export function ShellClient() {
     [client, router],
   );
 
-  return <Shell view={view} onSwitch={onSwitch} />;
+  const active =
+    view.kind === "ready" ? view.accounts.find((a) => a.account_id === view.activeAccountId) : undefined;
+  return (
+    <Shell view={view} onSwitch={onSwitch}>
+      {view.kind === "ready" ? (
+        // Keyed by account: a switch remounts it, so no card ever shows the previous account's data.
+        <OverviewClient
+          key={active?.account_id ?? "none"}
+          accountName={active?.display_name ?? null}
+          hasActiveAccount={active !== undefined}
+        />
+      ) : null}
+    </Shell>
+  );
 }

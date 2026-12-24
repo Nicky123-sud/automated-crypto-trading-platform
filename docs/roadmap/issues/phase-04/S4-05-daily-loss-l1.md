@@ -71,6 +71,8 @@ The limit is read through the ceiling guard; there is no API to raise it.
 ## Acceptance criteria
 The boundary tests pass, and the pause persists across a risk-service restart until the reset.
 
+**Start of day (owner, batch 8b, 10 Dec 2026):** if the day's start-of-day equity snapshot is missing, or was taken later than the allowed tolerance after 00:00 UTC, every new entry is refused (`start_of_day_unknown`) until a valid start-of-day snapshot exists. It fails closed: the daily loss is never computed from an unreliable starting balance. The tolerance is a constant (Provisional: 5 minutes, at most), and the snapshot's lateness is recorded. Tests: snapshot missing, on time, exactly at the tolerance, one second past it, service down over midnight, and the next day's valid snapshot restoring entries. Exits stay possible throughout.
+
 ## Definition of done
 Global definition of done.
 

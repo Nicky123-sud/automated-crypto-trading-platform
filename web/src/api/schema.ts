@@ -23,6 +23,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Fills */
+        get: operations["list_fills_api_v1_accounts__account_id__fills_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Orders */
+        get: operations["list_orders_api_v1_accounts__account_id__orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/viewers": {
         parameters: {
             query?: never;
@@ -194,6 +228,40 @@ export interface paths {
         put?: never;
         /** Totp */
         post: operations["totp_api_v1_auth_totp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backtests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Backtests */
+        get: operations["list_backtests_api_v1_backtests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backtests/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Backtest */
+        get: operations["get_backtest_api_v1_backtests__run_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -379,6 +447,23 @@ export interface paths {
         };
         /** Metrics */
         get: operations["metrics_api_v1_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/not-trading-because": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Not Trading Because */
+        get: operations["not_trading_because_api_v1_not_trading_because_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -718,6 +803,12 @@ export interface components {
             /** Risk Increasing */
             risk_increasing: boolean;
         };
+        /** ArtifactOut */
+        ArtifactOut: {
+            kind: components["schemas"]["LabelledText"];
+            sha256: components["schemas"]["LabelledText"];
+            size_bytes: components["schemas"]["LabelledInt"];
+        };
         /** Balance */
         Balance: {
             /** Asset */
@@ -923,6 +1014,58 @@ export interface components {
              */
             status: "erased" | "already_erased";
         };
+        /** FillOut */
+        FillOut: {
+            /** Fee */
+            fee: string;
+            /** Fee Asset */
+            fee_asset: string;
+            /**
+             * Filled At
+             * Format: date-time
+             */
+            filled_at: string;
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /** Price */
+            price: string;
+            /** Quantity */
+            quantity: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
+        };
+        /** FillPage */
+        FillPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["FillOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** GateReasons */
+        GateReasons: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Pair */
+            pair: string;
+            /** Reasons */
+            reasons: string[];
+            /** Strategy */
+            strategy: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1071,6 +1214,46 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** LabelledInt */
+        LabelledInt: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: number | null;
+        };
+        /** LabelledList */
+        LabelledList: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: string[] | null;
+        };
+        /** LabelledText */
+        LabelledText: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: string | null;
+        };
+        /** LabelledTime */
+        LabelledTime: {
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /** Value */
+            value: string | null;
+        };
         /** ListOut */
         ListOut: {
             /** Configs */
@@ -1135,6 +1318,79 @@ export interface components {
              * @constant
              */
             next: "totp";
+        };
+        /** NotServed */
+        NotServed: {
+            /**
+             * Label
+             * @default unavailable
+             * @constant
+             */
+            label: "unavailable";
+            /** Reason */
+            reason: string;
+            /** Value */
+            value?: null;
+        };
+        /** NotTradingOut */
+        NotTradingOut: {
+            /** Items */
+            items: components["schemas"]["GateReasons"][];
+        };
+        /** OrderOut */
+        OrderOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Filled Quantity */
+            filled_quantity: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Pair */
+            pair: string;
+            /** Price */
+            price: string | null;
+            /** Quantity */
+            quantity: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
+            /** State */
+            state: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "limit" | "market";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** OrderPage */
+        OrderPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["OrderOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** PortfolioOut */
         PortfolioOut: {
@@ -1265,6 +1521,42 @@ export interface components {
             /** Backup Registered */
             backup_registered: boolean;
             key: components["schemas"]["KeyOut"];
+        };
+        /** RunOut */
+        RunOut: {
+            artifact: components["schemas"]["ArtifactOut"];
+            charts: components["schemas"]["NotServed"];
+            code_commit: components["schemas"]["LabelledText"];
+            config_hash: components["schemas"]["LabelledText"];
+            created_at: components["schemas"]["LabelledTime"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            inputs_hash: components["schemas"]["LabelledText"];
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["LabelledText"];
+            };
+            pairs: components["schemas"]["LabelledList"];
+            period_end: components["schemas"]["LabelledTime"];
+            period_start: components["schemas"]["LabelledTime"];
+            report_body: components["schemas"]["NotServed"];
+            run_kind: components["schemas"]["LabelledText"];
+            strategy: components["schemas"]["LabelledText"];
+            verdict: components["schemas"]["VerdictOut"];
+        };
+        /** RunPage */
+        RunPage: {
+            /** Items */
+            items: components["schemas"]["RunOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
         };
         /** SessionOut */
         SessionOut: {
@@ -1403,6 +1695,33 @@ export interface components {
             type: string;
         };
         /**
+         * VerdictOut
+         * @description The G1 verdict: ``not_evaluated`` for a run recorded before the runner evaluated G1.
+         */
+        VerdictOut: {
+            /** Criteria */
+            criteria: {
+                [key: string]: boolean;
+            } | null;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "simulated" | "unavailable";
+            /**
+             * Provisional
+             * @default false
+             */
+            provisional: boolean;
+            /** Provisional Reason */
+            provisional_reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "inconclusive" | "not_evaluated";
+        };
+        /**
          * ViewerOut
          * @description The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the
          *     email belongs to a registered user. The audit row keeps the true outcome.
@@ -1521,6 +1840,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KeyDeletedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_fills_api_v1_accounts__account_id__fills_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_orders_api_v1_accounts__account_id__orders_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
                 };
             };
             /** @description Validation Error */
@@ -1818,6 +2205,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignedInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_backtests_api_v1_backtests_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                strategy?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_backtest_api_v1_backtests__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
                 };
             };
             /** @description Validation Error */
@@ -2163,6 +2614,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    not_trading_because_api_v1_not_trading_because_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotTradingOut"];
                 };
             };
         };

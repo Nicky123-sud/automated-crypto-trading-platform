@@ -1218,6 +1218,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "structlog" },
+    { name = "tradecore" },
     { name = "uvicorn" },
 ]
 
@@ -1228,6 +1229,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.9" },
     { name = "structlog", specifier = ">=26.1.0" },
+    { name = "tradecore", editable = "libs/tradecore" },
     { name = "uvicorn", specifier = ">=0.55.0" },
 ]
 

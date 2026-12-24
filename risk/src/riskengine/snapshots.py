@@ -4,7 +4,8 @@
   23:59:59.999999 still belongs to the previous one. A naive datetime is refused.
 - :func:`take_snapshot`: computes equity from balances and marks; unknown equity records nothing
   (and so stays unknown for the pipeline). Otherwise it records a ``periodic`` row, the day's
-  ``start_of_day`` row if the day has none yet (the first observation at or after 00:00 UTC), and
+  ``start_of_day`` row if the day has none yet (the first observation at or after 00:00 UTC, with
+  its ``lateness`` after 00:00 UTC; S4-05 refuses entries when it is too late), and
   reports the observation to ``capital_observe`` (high water, ratchet).
 - :func:`latest_equity`: the newest periodic equity no older than :data:`EQUITY_MAX_AGE`; older or
   missing means unknown.
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
@@ -56,8 +57,9 @@ class Snapshot:
 
 
 _INSERT: Final = text(
-    "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day, source)"
-    " VALUES (:a, :k, :e, :t, :d, :s)"
+    "INSERT INTO equity_snapshots"
+    " (account_id, kind, equity, taken_at, trading_day, source, lateness)"
+    " VALUES (:a, :k, :e, :t, :d, :s, :l)"
     " ON CONFLICT (account_id, trading_day) WHERE kind = 'start_of_day' DO NOTHING"
     " RETURNING id"
 )
@@ -88,8 +90,10 @@ async def take_snapshot(  # noqa: PLR0913 - the account, its inputs, the clock a
     day = trading_day(now)
     await _account(conn, account_id)
     params = {"a": account_id, "e": equity, "t": now, "d": day, "s": source}
-    await conn.execute(_INSERT, {**params, "k": "periodic"})
-    first = (await conn.execute(_INSERT, {**params, "k": "start_of_day"})).first()
+    await conn.execute(_INSERT, {**params, "k": "periodic", "l": None})
+    # S4-05: the start of day records how long after 00:00 UTC it was taken.
+    late = now - datetime.combine(day, time(0, 0), tzinfo=UTC)
+    first = (await conn.execute(_INSERT, {**params, "k": "start_of_day", "l": late})).first()
     await observe_equity(conn, account_id, equity)
     return Snapshot(equity, now, day, start_of_day=first is not None)
 

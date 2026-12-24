@@ -67,7 +67,8 @@ def _fetch_snapshot(rest_base: str, symbol: str) -> dict[str, Any]:
         raise ValueError("only https REST URLs are allowed")
     query = urlencode({"symbol": symbol, "limit": SNAPSHOT_LIMIT})
     url = f"{rest_base.rstrip('/')}/api/v3/depth?{query}"
-    with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310 - https only, checked
+    # https only, checked above (B310 is about file: and custom schemes)
+    with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310  # nosec B310
         body: dict[str, Any] = json.loads(response.read())
     return body
 

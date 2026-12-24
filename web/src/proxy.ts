@@ -13,6 +13,14 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 
 export const SESSION_COOKIE = "__Host-session";
+
+/**
+ * S2-10: the one inline stylesheet allowed besides nonce'd ones. TradingView Lightweight Charts
+ * 5.3.0 injects a fixed `<style>` (no nonce) for its attribution logo, which the licence asks us to
+ * keep. Its exact SHA-256 is allowed here, never 'unsafe-inline'. `chart-csp.test.ts` recomputes it
+ * from every bundle of the installed library, so an upgrade that changes it fails the build.
+ */
+export const CHART_STYLE_HASH = "sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY=";
 const PUBLIC_PAGES = new Set(["/login", "/logout"]);
 
 export function securityHeaders(nonce: string, env: string | undefined): Record<string, string> {
@@ -20,7 +28,7 @@ export function securityHeaders(nonce: string, env: string | undefined): Record<
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'nonce-${nonce}'`,
+    `style-src 'self' 'nonce-${nonce}' '${CHART_STYLE_HASH}'`,
     "img-src 'self' data:",
     "font-src 'self'",
     "connect-src 'self'",
