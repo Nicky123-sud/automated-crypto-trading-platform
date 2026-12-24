@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 S4-04 Part B: exposure caps for practice and testnet accounts (#62) (Claude Web, cloud session)
+- **Objective:** apply the owner's caps (A72): 30% of equity per pair and 60% in total, in practice mode as on testnet, on top of the unchanged 0.5%, 2% and 10%.
+- **Implementation completed:** ADR-016 and register row A72; ceilings and required keys in `tradecore.config` and `config/risk.toml`; `riskengine.limits` gives the caps to `simulated` and `testnet` accounts only and nothing to any other; the service builds its pre-trade inputs from the file; compose mounts the file into the risk service. An entry above a cap is refused, never shrunk.
+- **Files changed:** `libs/tradecore/src/tradecore/config.py`, `config/risk.toml`, `risk/src/riskengine/{limits,app,pipeline}.py`, `risk/src/riskengine/checks/`, `infra/compose/compose.yaml`, tests, ADR-016, FINANCIAL_SAFETY_SPEC, RISK_ENGINE_ARCHITECTURE, S4-04.
+- **Tests executed (local, VERIFIED):** main suite 3,450 passed, 55 skipped (they need a database or a testnet key); `risk/tests` on a fresh TimescaleDB 584 passed, coverage 99.19%; ruff, mypy (352 files), no-float, Bandit and the governance check clean.
+- **Security findings:** none.
+- **Known limitations:** the service still refuses every entry: the permission-gate thresholds (#64) and the stop-distance bounds have no approved values, and no exposure or exchange-filter source is wired yet.
+- **Outstanding dependencies:** the owner's "merge 338" (critical: risk limits).
+- **Next recommended task:** S4-20 and S4-21 for practice accounts (#325, #326): the balance, equity and exposure source.
+
 ## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
 - **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
 - **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.

@@ -18,7 +18,7 @@ Related documents:
 | Daily reset time | 00:00 UTC proposed; 00:00 Nairobi is the alternative | **Open (O12)** | S4-05 | Not built |
 | Starting capital C0 | Undecided by design | **Open (O3, A6)** | Risk service refuses everything while C0 is unset | Not built |
 | Floor ratchet | None, on new highs, or on owner instruction | **Open (O10)** | S4-03 | Not built |
-| Exposure caps (per pair, total) | No values yet | **Open (S4-04 proposes; owner approves)** | S4-04 | Not built |
+| Exposure caps (per pair, total) | 30% of equity in one pair, 60% in total; practice and testnet accounts only | **Approved (A72, ADR-016)** | `config/risk.toml`; `tradecore.config` refuses higher values; the risk service refuses the entry | Built (S4-04 Part B) |
 | Profit split ratio | No default | **Open (O1)** | S4-13. With no ratio, no sweep instruction is produced | Not built |
 | Exit rule when protected exits fail | A: market-sell remainder; B: hold behind stops | **Open (O4)**; A is the testnet default | S4-08 | Not built |
 | Permission-gate edge threshold | Edge ≥ 1.5 × round-trip cost | Provisional (P11, ADR-008) | S4-06 | Not built |
@@ -48,7 +48,7 @@ The SDLC document's example values (1% per trade, 3% daily loss) are **not** in 
 | Start-of-day equity E_sod | E snapshotted at the reset time (O12) and stored append-only (`equity_snapshots`) | Planned (S4-03) |
 | Daily loss | (E_sod − E) ÷ E_sod. L1 pause when ≥ 0.02. **Unknown E counts as breached** | Planned (S4-05) |
 | Floor F | C0 × 0.90, unless an O10 ratchet is approved. L3 when E ≤ F | Planned (S4-03, S4-08) |
-| Exposure | Notional of open positions plus pending entry orders, per pair and in total, against the caps | Planned (S4-04) |
+| Exposure | Notional of open positions plus pending entry orders, per pair and in total, against the caps (≤ 0.30 × E and ≤ 0.60 × E) | Check built (S4-04) |
 | Realised P&L | Fills net of fees, from exchange fill records, written to `capital_ledger` | Planned (S4-13) |
 
 The boundary tests are required: 1.99%, 2.00% and 2.01% daily loss; E just above, at and below F; every exposure cap at its boundary (ACCEPTANCE_CRITERIA.md, Phase 4).

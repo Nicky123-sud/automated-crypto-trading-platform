@@ -6,7 +6,7 @@ Status: math core **Built** (Phase 1); service **Planned** (Phase 4). Decisions:
 
 | Piece | Where | Guarantees |
 |---|---|---|
-| Risk limits | `config/risk.toml` | Quoted decimal strings: `risk_per_trade = "0.005"`, `max_drawdown = "0.10"`, `daily_loss_limit = "0.02"` |
+| Risk limits | `config/risk.toml` | Quoted decimal strings: `risk_per_trade = "0.005"`, `max_drawdown = "0.10"`, `daily_loss_limit = "0.02"`, `max_pair_exposure = "0.30"`, `max_total_exposure = "0.60"` (A72) |
 | Ceiling guard | `tradecore.config.load_risk_config` | Refuses values above the approved ceilings, floats, non-positive values, unknown keys and missing keys. Raising a ceiling needs an ADR and owner approval. |
 | Money | `tradecore.money` | `to_decimal` refuses float, bool, NaN and infinity. Tick, step and minimum notional enforced. Quantities always round **down**. |
 | Sizing | `tradecore.sizing` | size = equity × risk ÷ per-unit loss including fees; capped at what equity can buy; rejects below the exchange minimum. Property-tested: risk at stop ≤ budget. Known answer: 10,000 USDT equity, entry 60,000, stop 58,800 gives 0.04166 BTC and 49.992 USDT at risk. |
@@ -71,7 +71,7 @@ A run that cannot read the exchange is `stale` (R5c). The first run confirms bal
 - **Compose (dry-run only).** The `freqtrade` service gets `RISK_SERVICE_KEY`, `TRADEPLAT_RISK_URL=http://risk:8100`, `TRADEPLAT_ACCOUNT_ID` and `TRADEPLAT_CONFIG_VERSION`; the key goes to `risk` and `freqtrade` only (a CI stack step checks every service, profiles included). Any of them empty keeps `RefuseAllRiskClient`. One shared key is acceptable only while one account trades: TD-33 (#261) brings per-account keys before a second account or any deployment.
 - `order_filled` stores `approval_id` and `client_order_id` on the trade (NFR-06). Exits and stops never call the service.
 - `POST /v1/halt-check`: body `{"account_id": "<canonical uuid>", "request_id": "<canonical non-nil uuid>"}` (TD-36, #267: a fresh uuid4 per check; any other shape, the old `{"account_id"}` alone included, is `invalid_request` / `malformed_body`; every 200 answer echoes `request_id` inside the signed body, and the bot refuses an answer that does not echo its own id as `halt_unknown`; the service stores nothing), signed like an approval (TD-17 headers and window; the TD-18 body limit before the signature). 200 `{"halted": false, "reasons": []}`; 200 `{"halted": true, "reasons": ["platform_halt:L2", "account_halt:L1"]}` (fixed words and the level only); 503 `{"halted": true, "reasons": ["halt_unknown"]}` when unreadable; 401 `unauthenticated`, 400 `invalid_request`, 413 `body_too_large`, each `halted: true`. Read-only: it records nothing and never approves.
-- Until S4-06 and S4-04 Part B, the real service still refuses every entry (`permission_gate_not_implemented`, `exposure_caps_not_configured`), so no dry-run entry is made.
+- Until the S4-06 thresholds are approved, the real service still refuses every entry (each gate check's own reason), so no dry-run entry is made.
 
 ## 3. Pipeline order inside the risk service
 
@@ -82,7 +82,7 @@ Each step can only refuse. The first refusal ends the request, and the reason is
 2. **Trade-permission gate** (ADR-008), 8 conditions: validated strategy with an approved config; strategy not in its own pause; regime validated; volatility in band; spread and depth; fresh data and healthy exchange; no ML drift; edge ≥ 1.5 × round-trip cost.
 3. **Stop validation.** The stop is present, below entry, and its distance is within the allowed band.
 4. **Sizing** at `risk_per_trade` (≤ 0.5%) of current equity.
-5. **Exposure caps** per pair and in total (values need owner approval; S4-04).
+5. **Exposure caps**: 30% of equity per pair, 60% in total (A72, ADR-016). Refused, never shrunk to fit.
 6. **Exchange filters.**
 7. **Deterministic client order ID**, persisted with the approval.
 
@@ -93,11 +93,11 @@ Each step can only refuse. The first refusal ends the request, and the reason is
 | 2 Gate | Every failing reason of the eight checks, for example `strategy_pause_not_configured`, `regime_not_validated_rule_proposed`, `spread_too_wide`, `<check>_input_unavailable`, `<check>_error`, `permission_gate_config_unreadable` | S4-06 Part A (`riskengine.gate`): each check independent; an exception refuses with `<check>_error`. **No threshold is set**: `config/permission_gate.toml` lists the keys, unapproved and empty, so every check needing one refuses `<check>_not_configured`; no market input is wired yet (`<check>_input_unavailable`); ML drift passes while no model ships. Every gate refusal is recorded in `risk_events` (info: strategy, pair, every reason) and served by `GET /api/v1/not-trading-because`. The test flag `gate_stub_pass` (tests only; production never sets it) skips the gate so tests reach the later checks |
 | 3 Stop | `stop_not_below_entry`, `stop_bounds_not_configured`, `stop_too_close`, `stop_too_far` | Stop at or above entry; no bounds; distance `(entry − stop) / entry` below the minimum or above the maximum (inclusive bounds) |
 | 4 Sizing | `risk_config_unknown`, `exchange_filters_unknown`, `size_zero_after_rounding`, `below_exchange_minimum` | `tradecore.sizing` at `risk_per_trade` (≤ 0.005, refused above at construction) with fees (never below the 0.001 floor); risk at the stop includes fees |
-| 5 Exposure | `exposure_caps_not_configured`, `exposure_unknown`, `exposure_cap_pair`, `exposure_cap_total` | **No owner-approved cap values exist (S4-04 Part B), so every entry is refused here.** Open notional (positions plus pending entries) plus the new notional against `cap × equity` |
+| 5 Exposure | `exposure_caps_not_configured`, `exposure_unknown`, `exposure_cap_pair`, `exposure_cap_total` | S4-04 Part B (A72, ADR-016): 30% of equity per pair, 60% in total, for `simulated` and `testnet` accounts only (`riskengine.limits`, from `config/risk.toml`); any other account has no caps and is refused. Open notional (positions plus pending entries) plus the new notional against `cap × equity` |
 | 6 Filters | `price_off_tick`, `quantity_off_step`, `below_exchange_minimum` | Entry or stop off the tick; quantity off the step; below the minimum quantity or notional (never rounded up) |
 | 7 Client id | none | `base32(sha256("approval\|<account>\|<request>"))[:32]`, the S4-10 scheme |
 
-Production builds `PreTrade()` with no inputs, so the service refuses every entry at the gate with each check's reason (S4-06 Part A); with the gate stubbed open in tests it still refuses with `exposure_caps_not_configured`. Property tests (10,000 examples each) show approved risk ≤ 0.005 × equity including fees, and no approval when equity is unknown, the floor or the day refuses, or caps are not configured.
+Production builds `PreTrade` from `config/risk.toml` (risk per trade and, for simulated and testnet accounts, the caps); a missing or invalid file configures nothing. The service still refuses every entry at the gate with each check's reason (S4-06 Part A). Property tests (10,000 examples each) show approved risk ≤ 0.005 × equity including fees, and no approval when equity is unknown, the floor or the day refuses, or caps are not configured.
 
 ## 4. Limits and responses (ADR-007)
 
