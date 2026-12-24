@@ -4,7 +4,7 @@
 |---|---|
 | ID | S7-02 |
 | Phase | 7: System validation |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | Part A (local) **APPROVED** by the owner, 24 Dec 2026 (A69, request "D4"); not READY yet: Claude Web refines it to the full ticket standard first. The rest is SPEC and waits for Phase 6 |
 | GitHub | #94 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:testing`, `area:infrastructure` |
 | Depends on | Phase 6 complete |
@@ -63,3 +63,13 @@ Branch `test/<issue>-chaos`.
 
 ## Risks and rollback
 Run destructive scenarios against the cloud stack only in a maintenance window agreed with the owner.
+
+## Part A: local scenarios (approved, A69; tests only)
+| # | Scenario | Pass condition |
+|---|---|---|
+| C1 | Restart PostgreSQL while a platform halt is set | The halt is still set, a signed test approval request is refused for the halt, and nothing cleared it |
+| C2 | Stop Redis for 60 seconds, then start it | Prices read unavailable or stale, never an old price as live; auth routes fail closed and recover |
+
+C3 (stop the risk service during a dry-run entry) needs its own approval.
+
+**Safeguards, each tested to refuse:** its own compose project and throwaway volumes, never the owner's normal data; refuses to start if any exchange key variable is set or a host is not local; `dry_run: true` checked before and after; never in CI; asks for a typed "yes" and runs only on the owner's machine. No cloud resource and no cost.

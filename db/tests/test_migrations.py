@@ -115,6 +115,9 @@ ORDERS_COLUMN_GRANT = BASELINE.with_name("0020_orders_column_grant.py")
 # TD-33: 0021 (S4-06 Part A, merged as 0945660) is frozen too now that 0022 builds on it.
 NOT_TRADING_SHA256 = "aa0dbe7c67eab86ed57acb33e9ce0ac019d972ba087a70ed5fa3eb15150f88c4"
 NOT_TRADING = BASELINE.with_name("0021_not_trading_because.py")
+# S4-13 Part A: 0022 (TD-33) is frozen too now that 0023 builds on it.
+RISK_ACCOUNT_SHA256 = "c183913242caf13fc24696ddccd1b81205d1f3c1417fabbb2ab369f6f68d6b6f"
+RISK_ACCOUNT = BASELINE.with_name("0022_risk_account_active.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -618,6 +621,26 @@ def test_orders_column_grant_migration_is_unchanged() -> None:
 def test_not_trading_because_migration_is_unchanged() -> None:
     content = NOT_TRADING.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == NOT_TRADING_SHA256
+
+
+def test_risk_account_active_migration_is_unchanged() -> None:
+    content = RISK_ACCOUNT.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RISK_ACCOUNT_SHA256
+
+
+def test_downgrade_of_the_sweep_ledger_restores_the_previous_shape_exactly() -> None:
+    """S4-13 Part A: 0023's downgrade drops its index, policy and two functions; the ledger's
+    rows are kept."""
+    previous = "0022"  # TD-33
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_risk_account_active_restores_the_previous_shape_exactly() -> None:

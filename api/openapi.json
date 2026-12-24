@@ -2396,6 +2396,125 @@
         "title": "StopOut",
         "type": "object"
       },
+      "Sweep": {
+        "properties": {
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          },
+          "instructed": {
+            "title": "Instructed",
+            "type": "string"
+          },
+          "instructed_at": {
+            "format": "date-time",
+            "title": "Instructed At",
+            "type": "string"
+          },
+          "instruction_id": {
+            "title": "Instruction Id",
+            "type": "integer"
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "simulated"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction_id",
+          "instructed_at",
+          "period",
+          "source",
+          "instructed",
+          "confirmed_at",
+          "moved",
+          "difference"
+        ],
+        "title": "Sweep",
+        "type": "object"
+      },
+      "SweepConfirmOut": {
+        "properties": {
+          "difference": {
+            "title": "Difference",
+            "type": "string"
+          },
+          "instructed": {
+            "title": "Instructed",
+            "type": "string"
+          },
+          "instruction_id": {
+            "title": "Instruction Id",
+            "type": "integer"
+          },
+          "moved": {
+            "title": "Moved",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction_id",
+          "instructed",
+          "moved",
+          "difference"
+        ],
+        "title": "SweepConfirmOut",
+        "type": "object"
+      },
+      "SweepsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Sweep"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SweepsOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "created_at": {
@@ -3570,6 +3689,68 @@
           }
         },
         "summary": "Set Starting",
+        "tags": [
+          "capital"
+        ]
+      }
+    },
+    "/api/v1/capital/sweeps": {
+      "get": {
+        "operationId": "sweeps_api_v1_capital_sweeps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sweeps",
+        "tags": [
+          "capital"
+        ]
+      }
+    },
+    "/api/v1/capital/sweeps/confirm": {
+      "post": {
+        "operationId": "confirm_sweep_api_v1_capital_sweeps_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepConfirmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Sweep",
         "tags": [
           "capital"
         ]
