@@ -70,10 +70,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
 - **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).
 - **Implementation completed:** builds on PR #181. New: sign-in once per user with saved sessions, wrong credentials, sessions, sign-out, restricted pages, service health, mode, halt banner, stale prices, empty states, failing backend; Firefox beside Chromium; video on failure; a `smoke` suite that is safe on the owner's own system; `docs/development/BROWSER_TESTS.md`. Base images moved to the 19 Dec 2026 builds, which hold the Debian fixes behind the 16 Trivy findings of 15 Dec.
-- **Tests executed (VERIFIED, local, Chromium, against the running stack):** `smoke` 7 passed; of the full suite, the 10 tests that need no seeded second user or simulated price passed. NOT VERIFIED locally: the other 4 and Firefox, which need the CI job.
-- **Security findings:** none new. Trivy on the new images: see the PR's CI.
+- **Tests executed (VERIFIED, local, Chromium, against the running stack):** `smoke` 7 passed; the full suite needs the CI job. **CI (VERIFIED, `5c0616d`): 45 of 45 passed in Chromium and Firefox; Trivy and ZAP passed.**
+- **Security findings:** none new. Trivy finds no fixable HIGH or CRITICAL in the rebuilt api and web images.
 - **Known limitations:** quick page reloads can be refused a live-price connection for about 10 seconds (TD-43, #347); the dashboard polls meanwhile. WebKit needs HTTPS. Signals, risk decisions, orders, reconciliation and halt controls have no browser test, because their screens or data do not exist yet.
-- **Outstanding dependencies:** the PRs of #321 and #290 first (stacked); the owner's "merge N" (critical: CI workflow, new dependency, base images).
+- **Outstanding dependencies:** #345 first (stacked); the owner's "merge N" (critical: CI workflow, new dependency, base images).
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
