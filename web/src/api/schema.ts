@@ -268,6 +268,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bot */
+        get: operations["bot_api_v1_bot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/candles": {
         parameters: {
             query?: never;
@@ -676,6 +693,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** System Health */
+        get: operations["system_health_api_v1_system_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webauthn/credentials": {
         parameters: {
             query?: never;
@@ -854,6 +888,32 @@ export interface components {
             /** Used */
             used: string | null;
         };
+        /** BotOut */
+        BotOut: {
+            /** Checked At */
+            checked_at: string;
+            /** Last Heartbeat */
+            last_heartbeat?: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "practice" | "unverified";
+            /** Placeholder Strategy */
+            placeholder_strategy?: boolean | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "simulated" | "unavailable";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused" | "stopped" | "unknown";
+        };
         /** CancelledOut */
         CancelledOut: {
             /**
@@ -936,6 +996,21 @@ export interface components {
         CodeIn: {
             /** Code */
             code: string;
+        };
+        /** Component */
+        Component: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "database" | "redis" | "migrations" | "risk_service" | "bot";
+            /** Reason */
+            reason?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "healthy" | "unavailable" | "unknown";
         };
         /** ConfigOut */
         ConfigOut: {
@@ -1718,6 +1793,13 @@ export interface components {
             /** Items */
             items: components["schemas"]["Sweep"][];
         };
+        /** SystemHealthOut */
+        SystemHealthOut: {
+            /** Checked At */
+            checked_at: string;
+            /** Components */
+            components: components["schemas"]["Component"][];
+        };
         /** UserOut */
         UserOut: {
             /**
@@ -2353,6 +2435,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bot_api_v1_bot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotOut"];
                 };
             };
         };
@@ -3038,6 +3140,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_health_api_v1_system_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemHealthOut"];
                 };
             };
         };

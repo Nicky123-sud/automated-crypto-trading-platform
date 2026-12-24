@@ -114,6 +114,8 @@ services:
       # login. Read-only use (tradeapi.freqtrade_client); no exchange key exists here.
       FREQTRADE_DRYRUN_ACCOUNT_ID: ${FREQTRADE_DRYRUN_ACCOUNT_ID:-}
       FREQTRADE_API_URL: http://freqtrade:8080
+      # S2-17: liveness only, for the health page. The API holds no risk-service key.
+      RISK_HEALTH_URL: http://risk:8100/health
       FREQTRADE_API_USERNAME: ${FREQTRADE_API_USERNAME:?set in .env}
       FREQTRADE_API_PASSWORD: ${FREQTRADE_API_PASSWORD:?set in .env}
     read_only: true
