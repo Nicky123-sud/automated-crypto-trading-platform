@@ -54,6 +54,8 @@ DATABASE_URL=<owner url of an empty throwaway database> \
 
 The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
 
+If the account halts with "a reported fill was refused", clearing the halt does not help: the bot repeats the report and it halts again. Create a new practice account, set its id in `infra/compose/.env`, and empty the `freqtrade-state` volume. If prices are missing for more than 90 seconds, entries stop until 00:00 UTC.
+
 ## Stop and reset
 
 ```sh

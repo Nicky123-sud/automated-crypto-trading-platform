@@ -566,7 +566,7 @@ jobs:
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, database, stack, terraform, web]
+    needs: [quality, security, database, practice-e2e, stack, terraform, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -10,7 +10,7 @@ gate, which has no approved threshold and is stubbed open by ``practice_app``. N
 reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
-users. About three minutes; exit code 0 only if every check passed.
+users. About four minutes; exit code 0 only if every check passed.
 """
 
 from __future__ import annotations
@@ -347,6 +347,25 @@ class Run:
             tables = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'orders'").fetchall()
             return int(conn.execute("SELECT count(*) FROM orders").fetchone()[0]) if tables else 0
 
+    def open_buys(self) -> int:
+        with sqlite3.connect(f"file:{self.work / 'bot.sqlite'}?mode=ro", uri=True) as conn:
+            sql = "SELECT count(*) FROM orders WHERE side = 'buy' AND ft_is_open = 1"
+            return int(conn.execute(sql).fetchone()[0])
+
+    def equity(self) -> Decimal:
+        """The newest equity the risk service would decide on; -1 if none is fresh."""
+        found = self.rows(
+            "SELECT equity FROM equity_snapshots WHERE account_id = :a AND kind = 'periodic'"
+            " AND taken_at > now() - interval '15 seconds' ORDER BY taken_at DESC LIMIT 1"
+        )
+        return D(found[0][0]) if found else D(-1)
+
+    def equity_is_current(self) -> bool:
+        """The newest equity is the books at the market's present prices."""
+        books = self.balances()
+        coins = sum(q * self.market.prices[f"{a}USDT"] for a, q in books.items() if a != "USDT")
+        return abs(self.equity() - books["USDT"] - coins) < D("0.01")
+
     def agree(self, when: str) -> None:
         ours = self.balances()
         cash, held = self.bot_money()
@@ -384,6 +403,12 @@ class Run:
             market.prices[symbol] -= D("0.01")
         self.wait("both fill and reach the books", lambda: len(self.fills()) == 2)
         self.agree("after two entries")
+
+        # Both positions fall 1%, above their stops: equity must show it while they are open.
+        market.prices |= {"BTCUSDT": D("49500"), "ETHUSDT": D("1980")}
+        self.wait("equity shows an open position's loss", self.equity_is_current, 30)
+        self.check("the loss is not realised yet", len(self.fills()) == 2, f"{self.equity():.2f}")
+
         limit = "SELECT max(risk_amount), max(quantity * entry_price) FROM risk_approvals"
         risked, largest = self.rows(limit + " WHERE account_id = :a AND decision = 'approve'")[0]
         self.check("no entry risks more than 0.5% (50 USDT)", risked <= 50, f"{risked:.2f}")
@@ -397,7 +422,7 @@ class Run:
         )
         self.check(
             "a second BTC entry is refused by the 30% pair cap",
-            (why := self.direct("BTC/USDT", "50000", "48500")) == "exposure_cap_pair",
+            (why := self.direct("BTC/USDT", "49500", "48000")) == "exposure_cap_pair",
             why,
         )
         market.signals.clear()
@@ -408,9 +433,13 @@ class Run:
         self.wait("the bot restarts with two open positions", up)
         self.agree("after the bot's restart")
 
+        self.losses()
+
+    def losses(self) -> None:
+        market = self.market
         # An exit while the risk service is down: the bot exits, the report arrives later.
         self.stop("risk")
-        market.prices["BTCUSDT"] = D("45000")
+        market.prices["BTCUSDT"] = D("48620")  # just above the stop's limit: any exit fills here
         sold = lambda: self.bot_money()[1]["BTC"] == 0  # noqa: E731
         self.wait("the stop closes BTC while the risk service is down", sold)
         self.check("the books do not know yet", self.balances()["BTC"] > 0)
@@ -420,18 +449,31 @@ class Run:
         )
         self.agree("after the outage")
 
-        # The second position closes at a loss too, and the day's loss passes 2%.
-        market.prices["ETHUSDT"] = D("1800")
+        # Two more losing trades of about 0.75% each pass the 2% daily loss.
+        market.prices["ETHUSDT"] = D("1945")
         self.wait("a fall closes ETH and reaches the books", lambda: len(self.fills()) == 4)
-        self.agree("after both exits")
+        market.signals.add("BNBUSDT")
+        self.wait("below 2% a third trade is still approved", lambda: self.open_buys() == 1, 90)
+        market.prices["BNBUSDT"] = D("499.99")
+        self.wait("it fills and reaches the books", lambda: len(self.fills()) == 5)
+        market.prices["BNBUSDT"] = D("486.20")
+        self.wait("its stop closes it at a loss", lambda: len(self.fills()) == 6)
+        self.agree("after three exits")
         cash = self.balances()["USDT"]
         self.check("the day has lost more than 2%", cash < CAPITAL * D("0.98"), f"{cash:.2f}")
-        market.signals.add("BNBUSDT")
         self.wait(
             "the bot's next entry is refused by the 2% daily loss limit",
             lambda: "daily_loss_limit" in self.refusals("BNB/USDT"),
             150,
         )
+        # Unknown equity refuses with the same reason, so the recorded cause is checked too.
+        pauses = [
+            r[0] for r in self.rows("SELECT reason FROM daily_loss_pauses WHERE account_id = :a")
+        ]
+        self.check(
+            "the cause is the loss, with equity known", pauses == ["daily_loss_limit"], pauses
+        )
+        self.check("equity was known at that moment", self.equity_is_current(), self.equity())
 
         self.rows("SELECT halt_apply(:a, 'L2', 'end-to-end check', 'practice e2e', NULL)")
         self.check(
@@ -445,7 +487,7 @@ class Run:
             )
         )
         self.check("every check of the books was clean", set(runs) == {"clean"}, runs)
-        self.check("no entry was made after the refusals", len(self.fills()) == 4, self.fills())
+        self.check("no entry was made after the refusals", len(self.fills()) == 6, self.fills())
         placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
         self.check("no exchange order was recorded", placed == 0)
 

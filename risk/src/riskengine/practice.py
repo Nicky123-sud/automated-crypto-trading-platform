@@ -54,7 +54,8 @@ __all__ = [
 ]
 
 LABEL: Final = "simulated"
-RESERVATION: Final = timedelta(minutes=15)
+RESERVATION: Final = timedelta(minutes=15)  # practice_fill_record (0024) uses the same value
+MARK_AHEAD: Final = timedelta(seconds=5)  # the feed may store a mark while a request is decided
 ACCEPTED: Final = frozenset({"recorded", "duplicate"})
 FILTERS_ENV: Final = "TRADEPLAT_PRACTICE_FILTERS"
 _FILTER_KEYS: Final = {"tick_size", "step_size", "min_qty", "min_notional"}
@@ -111,7 +112,7 @@ def exposure(books: Books, marks: Mapping[str, Mark], now: datetime) -> Exposure
         if symbol is None or balance.total == 0:
             continue
         mark = marks.get(symbol)
-        if mark is None or not timedelta(0) <= now - utc(mark.at) <= MARK_MAX_AGE:
+        if mark is None or not -MARK_AHEAD <= now - utc(mark.at) <= MARK_MAX_AGE:
             return None
         notional[symbol] = notional.get(symbol, Decimal(0)) + balance.total * mark.bid
     return Exposure(notional)

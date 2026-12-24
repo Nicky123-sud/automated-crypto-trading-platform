@@ -14,19 +14,19 @@
 
 **Decision.**
 1. **Books.** `practice_fills` is append-only. Cash and coins are always recomputed from starting capital plus fills. The fee is ours (0.1% of each fill), not the bot's.
-2. **Who writes.** The bot reports each filled order to `POST /v1/practice/fills`, signed like every risk request. The database function records it once per fill reference. It refuses, and raises an L2 halt, for a buy without our approval, a quantity above the approval, a price more than 0.1% above it, more cash or coins than the books hold, a time in the future, or a reference reused with other content.
+2. **Who writes.** The bot reports each filled order to `POST /v1/practice/fills`, signed like every risk request. The database function records it once per fill reference. It refuses, and raises an L2 halt, for a buy without our approval, a quantity above the approval, a price more than 0.1% above it, more cash or coins than the books hold, a time in the future or outside the 15 minutes its approval was counted as exposure, or a reference reused with other content.
 3. **Unreported fills stop entries.** The strategy base repeats a report until it is accepted. Until then, and after every start until all trades are checked, it refuses entries. Exits are never held back.
-4. **Equity.** `engine.practicefeed` values the books at the best bid every 10 seconds. It asks Binance's public market-data host itself: the dashboard's price stream is display-only by an earlier owner rule, and a test keeps it out of risk code. A held coin with no bid newer than 30 seconds means no equity is written; the risk service treats equity older than 90 seconds as unknown and refuses.
+4. **Equity.** `engine.practicefeed` values the books at the best bid every 10 seconds. It asks Binance's public market-data host itself: the dashboard's price stream is display-only by an earlier owner rule, and a test keeps it out of risk code. A held coin with no bid newer than 30 seconds means no equity is written; the risk service treats equity older than 90 seconds as unknown. It then refuses the next entry **and pauses entries until 00:00 UTC** (S4-05), so a price outage longer than 90 seconds can end the practice day.
 5. **Exposure.** Holdings at the bid, plus approved entries that have not filled, for 15 minutes. The decision is taken again under the account's lock when the approval is recorded, so simultaneous requests cannot share the same room.
 6. **Practice only.** Every function and route requires the account's capital row to be labelled `simulated`. A testnet or live account is refused.
 
 **How ADR-011's rules are met.** R1: for a practice account the simulated exchange state is these books. R2, R4: reconciled at start, every minute and with every fill. R3: Freqtrade's database is never read by a platform process. R5, R6: a difference raises L2 and stays until the owner clears it. R7: every row is labelled `simulated`.
 
 **Consequences.**
-- Approvals and their fills are tied together, so a bot restart between placing an order and its fill loses that link. The fill is then unapproved, and the account halts. It fails closed; the owner clears it.
+- Approvals and their fills are tied together, so a bot restart between placing an order and its fill loses that link. The fill is then unapproved, and the account halts. It fails closed. **Clearing the halt does not help**: the bot repeats the refused report on its next loop and the account halts again. The only way back is a new practice account and an empty `freqtrade-state` volume. Saving the approval with the order is a follow-up (TD-42).
 - There is no correction entry. Books that are wrong need a new practice account.
 - Practice results stay optimistic. Freqtrade fills a stop-limit at its limit price even when the market has gapped past it, and assumes at most 5% slippage. Practice results are not evidence of live performance.
-- Reported prices come from the bot's simulator. The approval bounds a buy's price; a sale's price is not checked against the market.
+- Reported prices come from the bot's simulator. The approval bounds a buy's price from above only; a buy reported far too low, or a sale far too high, is not checked against the market (TD-42).
 - Testnet accounts need their own feed from the exchange's balances (the rest of S4-21, #326).
 
 **Evidence.** `risk/tests/test_practice_db.py` (each limit at its boundary, on a real database) and `risk/e2e/practice_run.py` (the pinned Freqtrade, the risk service, the feed and PostgreSQL together, in CI as `practice end-to-end`).

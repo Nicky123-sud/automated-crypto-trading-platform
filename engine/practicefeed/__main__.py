@@ -150,6 +150,7 @@ class Feed:
                 )
             self.last_check = now
         marks = await self._marks()
+        now = self.now()  # after the bids: a mark newer than the snapshot would not count
         async with self.engine.begin() as conn:
             await practice.lock(conn, self.account_id)  # no fill lands between books and snapshot
             await practice.write_marks(conn, marks)

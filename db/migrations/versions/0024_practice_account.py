@@ -174,7 +174,13 @@ BEGIN
         ELSE
             SELECT coalesce(sum(f.quantity), 0) INTO already FROM public.practice_fills f
              WHERE f.account_id = practice_fill_record.account AND f.approval_id = approval.id;
-            IF already + practice_fill_record.quantity > approval.quantity THEN
+            -- Outside these times the entry was not counted as exposure (riskengine.practice
+            -- RESERVATION, 15 minutes), so the caps were not decided with it.
+            IF practice_fill_record.filled_at > approval.decided_at + interval '15 minutes'
+               OR practice_fill_record.filled_at < approval.decided_at - interval '60 seconds'
+            THEN
+                problem := 'outside_approved_time';
+            ELSIF already + practice_fill_record.quantity > approval.quantity THEN
                 problem := 'above_approved_quantity';
             ELSIF practice_fill_record.price > approval.entry_price * 1.001 THEN
                 problem := 'above_approved_price';

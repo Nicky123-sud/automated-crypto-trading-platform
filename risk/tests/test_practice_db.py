@@ -8,17 +8,20 @@ which the production factory never passes. Prices are synthetic.
 from __future__ import annotations
 
 import asyncio
+import json
+import threading
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
 
 import pytest
-from engine.practicefeed.__main__ import Feed, Tick
+from engine.practicefeed.__main__ import Feed, Tick, public_bids
 from fastapi.testclient import TestClient
 from risk_signing import TEST_KEY, signing_client
 from riskengine import auth, practice
@@ -206,6 +209,10 @@ def test_a_repeated_report_changes_nothing(desk: Practice) -> None:
     assert desk.balances() == before and desk.halt() == (False, None)
 
 
+def from_now(**delta: float) -> str:
+    return (datetime.now(UTC) + timedelta(**delta)).isoformat()
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
@@ -215,6 +222,7 @@ def test_a_repeated_report_changes_nothing(desk: Practice) -> None:
         ({"quantity": "1"}, "above_approved_quantity"),
         ({"price": "50050.01"}, "above_approved_price"),
         ({"filled_at": "2099-01-01T00:00:00+00:00"}, "in_future"),
+        ({"filled_at": from_now(minutes=-2)}, "outside_approved_time"),
         ({"side": "sell", "client_order_id": None}, "insufficient_holding"),
     ],
 )
@@ -490,6 +498,56 @@ def test_without_the_test_hook_the_same_account_is_refused_at_the_gate(desk: Pra
     assert "strategy_pause_not_configured" in answer["reasons"]
 
 
+def age_approvals(desk: Practice, minutes: int) -> None:
+    with desk.owner.begin() as conn:
+        set_scope(conn, desk.account)
+        conn.execute(text("ALTER TABLE risk_approvals DISABLE TRIGGER USER"))
+        conn.execute(
+            text(
+                "UPDATE risk_approvals SET decided_at = decided_at - make_interval(mins => :m)"
+                " WHERE account_id = :a"
+            ),
+            {"m": minutes, "a": desk.account},
+        )
+        conn.execute(text("ALTER TABLE risk_approvals ENABLE TRIGGER USER"))
+
+
+def test_a_fill_after_its_reservation_ended_never_passes_the_caps(desk: Practice) -> None:
+    """The old entry no longer counts as exposure, so a second one is approved. Then the old one
+    fills: booking it would put 50% into one pair."""
+    old = desk.ask(stop="0.982")
+    age_approvals(desk, 16)
+    desk.buy(stop="0.982")
+    held = desk.balances()
+    late = {"client_order_id": old["client_order_id"], "quantity": old["quantity"], "side": "buy"}
+    assert desk.report(**late) == (409, {"recorded": False, "reasons": ["outside_approved_time"]})
+    assert desk.balances() == held and desk.halt() == (True, "L2")
+
+
+def test_a_timely_fill_reported_late_is_booked(desk: Practice) -> None:
+    """The report waits for an outage; the fill itself was in time."""
+    approval = desk.ask()
+    age_approvals(desk, 20)
+    fill = {"client_order_id": approval["client_order_id"], "quantity": approval["quantity"]}
+    assert desk.report(**fill, side="buy", filled_at=from_now(minutes=-19))[0] == 200
+
+
+def test_a_refused_fill_halts_again_after_the_halt_is_cleared(desk: Practice) -> None:
+    """ADR-017: there is no way back for these books; the bot repeats the report every loop."""
+    lost: dict[str, Any] = {"client_order_id": None, "side": "buy", "fill_ref": "lost"}
+    assert desk.report(**lost)[0] == 409
+    with desk.owner.begin() as conn:
+        conn.execute(text("SELECT set_config('app.scope', 'platform', true)"))
+        set_scope(conn, desk.account)
+        conn.execute(
+            text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = :a"),
+            {"a": desk.account},
+        )
+    assert desk.halt()[0] is False
+    assert desk.report(**lost)[0] == 409
+    assert desk.halt() == (True, "L2")
+
+
 # The feed ----------------------------------------------------------------------------------------
 
 
@@ -569,3 +627,40 @@ def test_the_feed_refuses_an_account_that_is_not_a_practice_account(
 
     with pytest.raises(LookupError, match="not a practice account"):
         asyncio.run(run())
+
+
+@pytest.fixture
+def market() -> Iterator[str]:
+    """A local ``bookTicker`` server, so the feed's own HTTP request is what is tested."""
+    bids = {"BTCUSDT": "50000", "ETHUSDT": "2000", "BNBUSDT": "500"}
+    body = json.dumps([{"symbol": s, "bidPrice": p} for s, p in bids.items()]).encode()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_: object) -> None:
+            return None
+
+    http = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=http.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{http.server_port}"
+    http.shutdown()
+    http.server_close()
+
+
+def test_the_real_feed_knows_the_equity_while_a_coin_is_held(desk: Practice, market: str) -> None:
+    """The bids are requested after the tick began, so their time is later than its start."""
+    desk.buy()
+
+    async def run() -> list[Decimal | None]:
+        engine = create_async_engine(desk.url)
+        feed = Feed(engine, public_bids(market), desk.account)
+        found = [(await feed.tick()).equity for _ in range(3)]
+        await engine.dispose()
+        return found
+
+    held = desk.balances()
+    assert asyncio.run(run()) == [held["USDT"] + held["BTC"] * 50000] * 3

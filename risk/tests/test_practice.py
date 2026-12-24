@@ -38,7 +38,12 @@ def test_exposure_is_holdings_at_the_bid_plus_pending_entries() -> None:
     assert found.total() == D("750.00")
 
 
-@pytest.mark.parametrize("age", [30.001, -0.001])
+def test_a_mark_stored_while_the_request_is_decided_still_counts() -> None:
+    found = practice.exposure(books(BTC="0.01"), mark("BTC/USDT", "60000", -5), NOW)
+    assert found is not None and found.open_notional == {"BTC/USDT": Decimal("600.00")}
+
+
+@pytest.mark.parametrize("age", [30.001, -5.001])
 def test_a_held_coin_without_a_fresh_mark_makes_exposure_unknown(age: float) -> None:
     assert practice.exposure(books(BTC="0.01"), mark("BTC/USDT", "60000", age), NOW) is None
     assert practice.exposure(books(BTC="0.01"), {}, NOW) is None
