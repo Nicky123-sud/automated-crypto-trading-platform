@@ -1,6 +1,6 @@
 # ADR-016 Exposure caps for practice and testnet accounts
 
-**Status:** Direction **Approved** by the owner (A72, 24 Dec 2026, 16:51 UTC; testnet first in A68, PR #320). The details below are Provisional until the owner merges the pull request that carries this record. (ADR-015 is the capped-DCA record in PR #320.)
+**Status:** Direction **Approved** by the owner (A72, 24 Dec 2026, 16:51 UTC; testnet first in A68). The details below are Provisional until the owner merges the pull request that carries this record.
 
 **Context.** Position sizing risks at most 0.5% of equity at the stop, but a tight stop makes that a large position: at a 1% stop the size is close to half of equity. Nothing limited how much of an account could sit in one coin, or in all coins together. S4-04 Part A built the check and refused every entry until the owner chose values.
 

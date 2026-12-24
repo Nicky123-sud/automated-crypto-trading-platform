@@ -1,6 +1,6 @@
 # 5. Financial accounting and profit allocation specification
 
-**Status: PROPOSAL, not approved.** It extends [FINANCIAL_SAFETY_SPEC.md](../../architecture/FINANCIAL_SAFETY_SPEC.md)
+**Status: PROPOSAL, not approved, except the average-cost and realised-P&L formulas in section 5.3 (Approved, A71, 24 Dec 2026).** It extends [FINANCIAL_SAFETY_SPEC.md](../../architecture/FINANCIAL_SAFETY_SPEC.md)
 sections 3, 6 and 7 and refines S4-13 (#71). The allocation percentages are **not decided**: the owner's
 proposed 50 / 30 / 20 needs the owner's written decision and each account owner's (investor's) approval for their
 own account (PD-1). The earlier two-way split (O1, including any 50/50 ratio) also never had written approval and
@@ -37,9 +37,9 @@ has no default. Until a policy is approved, **no allocation and no sweep instruc
   (ADR-011); PR #219's `fills` table.
 - **Fees in USDT** are taken as recorded. **Fees in the base asset** reduce the quantity received. **Fees in BNB**
   are converted at the BNB/USDT mark at the fill time; the rate used is stored on the posting.
-- **Average cost** per position: `avg = (sum of buy quantity x price + buy fees in USDT) / quantity held`. Spot,
+- **Average cost** per position (Approved, A71): `avg = (sum of buy quantity x price + buy fees in USDT) / quantity held`. Spot,
   long only, so a position is a positive quantity of the base asset.
-- **Realised P&L** of a sell fill: `qty_sold x price - sell_fee_usdt - qty_sold x avg`.
+- **Realised P&L** of a sell fill (Approved, A71): `qty_sold x price - sell_fee_usdt - qty_sold x avg`.
 - **Unrealised P&L**: `qty_held x mark - qty_held x avg`. Shown, never allocated.
 - Postings to `capital_ledger` (types already allowed by migration 0001): one `realised_pnl` row per sell fill
   (net of its own sell fee and of the buy fees inside `avg`), one `fee` row per fill for reporting (marked

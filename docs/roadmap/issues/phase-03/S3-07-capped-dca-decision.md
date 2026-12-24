@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-07 |
 | Phase | 3: Trading research and backtesting |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | **DROPPED** by the owner, 24 Dec 2026 (A64): option A, no DCA in v1. ADR: [ADR-015](../../../adr/ADR-015-capped-dca-dropped-v1.md) |
 | GitHub | #53 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:medium`, `type:research`, `area:trading`, `needs:owner-decision` |
 | Depends on | Owner decision on conflict C6 |

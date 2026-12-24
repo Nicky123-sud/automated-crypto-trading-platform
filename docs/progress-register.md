@@ -66,8 +66,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (local, VERIFIED):** main suite 3,450 passed, 55 skipped (they need a database or a testnet key); `risk/tests` on a fresh TimescaleDB 584 passed, coverage 99.19%; ruff, mypy (352 files), no-float, Bandit and the governance check clean.
 - **Security findings:** none.
 - **Known limitations:** the service still refuses every entry: the permission-gate thresholds (#64) and the stop-distance bounds have no approved values, and no exposure or exchange-filter source is wired yet.
-- **Outstanding dependencies:** PR #320 records A64 to A71 next to this row; whichever merges second needs a small register merge.
+- **Outstanding dependencies:** the owner's "merge 338" (critical: risk limits).
 - **Next recommended task:** S4-20 and S4-21 for practice accounts (#325, #326): the balance, equity and exposure source.
+
+## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
+- **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
+- **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.
+- **Conflict named:** the owner's message calls 1% per trade and 3% daily loss the existing controls. The approved limits are 0.5% and 2% (A3, A5) and stay unchanged; see A68.
+- **Tests executed:** governance check (result in the PR).
+- **Security findings:** none.
+- **Known limitations:** the approved tickets are not READY; each needs refinement to the full standard first. S2-15g's file is only in PR #306, which records its move to Phase 8.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
+- **Next recommended task:** refine S4-04 Part B, TD-32, TD-31 Part A and S7-02 Part A.
+- **Update, 24 Dec 2026, after #317 merged (`c2bd319`):** `main` merged in; the only conflict was this register, every entry kept. A71 records the average-cost convention adopted with the owner's "merge 317"; 05-accounting section 5.3, the ADR-002 note and the S4-13 ticket (Part A DONE) say so. O1 stays unset.
 
 ## 2026-12-23 S4-13 Part A (#71), Phase 4 run 4: capital ledger and sweep instruction (Claude Code, cloud session)
 - **Objective:** post realised P&L, fees and accepted roundings to the append-only `capital_ledger`, check it against the exchange balance, and compute the weekly sweep instruction from realised, free USDT only. **O1 is undecided, so no instruction is produced.**
