@@ -23,6 +23,7 @@ from hypothesis import strategies as st
 
 from engine.execution import hosts
 from engine.execution.client import (
+    ExchangeError,
     OutcomeUnknownError,
     Response,
     TestnetClient,
@@ -428,3 +429,18 @@ def test_r3_a_failed_run_logs_its_error_type(caplog: pytest.LogCaptureFixture) -
         schedule.serve(threading.Event(), ticks=0)
     assert "error_type=OutcomeUnknownError" in caplog.text
     assert "trigger=start" in caplog.text
+
+
+def test_the_free_balance_leaves_out_what_open_orders_hold() -> None:
+    row = {"asset": "USDT", "free": "100.10", "locked": "50"}
+    exchange = ReadExchange(answers={"/api/v3/account": {"balances": [row]}})
+    assert reader(exchange).free_balance("USDT") == Decimal("100.10")
+    assert reader(exchange).free_balance("BNB") == 0
+    assert {method for method, *_ in exchange.requests} == {"GET"}
+
+
+@pytest.mark.parametrize("answer", [[], {}, {"balances": [{"asset": "USDT", "free": "1"}] * 2}])
+def test_an_unclear_free_balance_is_refused(answer: object) -> None:
+    exchange = ReadExchange(answers={"/api/v3/account": answer})
+    with pytest.raises(ExchangeError):
+        reader(exchange).free_balance("USDT")

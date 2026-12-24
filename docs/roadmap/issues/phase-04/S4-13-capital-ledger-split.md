@@ -5,6 +5,8 @@
 | ID | S4-13 |
 | Phase | 4: Risk and execution |
 | State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| Part A | IN REVIEW (branch `feat/71-capital-ledger-part-a`): postings, the balance check inside a reconciliation pass, the instruction (none while O1 is undecided), the confirm endpoint and the sweep list. In `engine/ledger/`, not `risk/src/riskengine/ledger/`: `risk_app` has no ledger access and the job runs inside the engine's reconciler |
+| Part B (open) | **Before O1 gets a value** (Claude Web's review of #317): G-2, no instruction while the account or the platform is halted (05-accounting section 5.5); G-3, a confirmed sweep lowers equity, so the daily-loss and floor checks must know about sweeps, and C0 is protected first (sections 5.1 and 5.7, test T-12); G-4, a posting path for deposits, without which the weekly check fails every week after one. Also: the weekly schedule (with S4-12 Part B); deposits and confirmed sweeps known to the reconciler's own baseline; an approved price source for BNB fees; the owner's O1 ratio and approval of the average-cost convention |
 | GitHub | #71 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:feature`, `area:risk`, `needs:owner-decision` |
 | Depends on | S4-12; O1 (split ratio, no default) |
