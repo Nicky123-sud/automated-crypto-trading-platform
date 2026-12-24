@@ -25,7 +25,13 @@
   ``confirm_trade_entry``; it records no approval row; the risk service stays the only halt
   authority.
 
-S4-09 F1: every answer of both endpoints, refusals and errors included, carries
+- ``POST /v1/practice/fills`` (ADR-017): the bot reports one filled simulated order of a practice
+  account, signed like an approval. 200 ``{"recorded": true, "result": "recorded" | "duplicate"}``;
+  409 ``{"recorded": false, "reasons": ["<why>"]}`` when the books refuse it (the account is then
+  halted at L2); 403 ``not_a_practice_account`` for any other account; 400, 401, 403, 413 and 503
+  as above, always ``recorded: false``. It can never approve an entry.
+
+S4-09 F1: every answer of every endpoint, refusals and errors included, carries
 ``X-Risk-Response-Signature`` (:func:`riskengine.auth.response_signature`, current key, bound to
 the request's own ``X-Risk-Signature``). Contract v1, additive header.
 - ``GET /health``: the process is up (the compose health check). ``GET /ready``: the database
@@ -67,7 +73,7 @@ import time
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
@@ -77,15 +83,16 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth
+from riskengine import auth, practice
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
     PAIRS,
     ApprovalRequest,
     ApprovalResponse,
+    PracticeFill,
     canonical_uuid,
     unique_keys,
 )
@@ -97,6 +104,7 @@ from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, dec
 from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
 from riskengine.store import record
+from tradecore.money import SymbolRules
 
 __all__ = ["LATENCY_BUCKETS_MS", "create_app", "create_app_from_env"]
 
@@ -107,6 +115,7 @@ UNAUTHENTICATED: Final = "unauthenticated"
 ACCOUNT_MISMATCH: Final = "account_mismatch"  # TD-33: a key used for another account
 ACCOUNT_DISABLED: Final = "account_disabled"  # TD-33: a key whose account the owner disabled
 BODY_TOO_LARGE: Final = "body_too_large"
+NOT_PRACTICE: Final = "not_a_practice_account"  # ADR-017: only a simulated account has books
 MAX_BODY_BYTES: Final = 16_384
 LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
 
@@ -193,10 +202,12 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     clock: Callable[[], int] = auth.unix_seconds,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     limits: Limits | None = None,
+    practice_filters: Mapping[str, SymbolRules] | None = None,
     adjust: Callable[[PreTrade], PreTrade] | None = None,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
-    limits (S4-04 Part B; ``None``: every entry is refused). ``clock`` (authentication), ``now``
+    limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
+    filters of practice orders (ADR-017). ``clock`` (authentication), ``now``
     (the UTC day, equity freshness) and ``adjust`` (the pre-trade inputs, to reach checks behind a
     gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
     them, and a test checks that."""
@@ -263,7 +274,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 started,
                 utc(now()),
                 caller=_caller(request),
-                inputs=_Inputs(limits, adjust),
+                inputs=_Inputs(limits, practice_filters or {}, adjust),
             )
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
@@ -272,6 +283,11 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     @app.post("/v1/halt-check")
     async def halt_check(request: Request) -> JSONResponse:
         answer = await _halt_check(request, app.state, keys, engine)
+        return _signed(answer, request, key)
+
+    @app.post("/v1/practice/fills")
+    async def practice_fills(request: Request) -> JSONResponse:
+        answer = await _practice_fill(request, app.state, keys, engine)
         return _signed(answer, request, key)
 
     return app
@@ -306,11 +322,39 @@ class _Inputs:
     """Where the pre-trade inputs come from: the approved limits; ``adjust`` in tests only."""
 
     limits: Limits | None = None
+    practice_filters: Mapping[str, SymbolRules] = field(default_factory=dict)
     adjust: Callable[[PreTrade], PreTrade] | None = None
 
-    def pre_trade(self, capital: Capital | None) -> PreTrade:
-        pre = pre_trade(self.limits, None if capital is None else capital.state)
+    async def pre_trade(
+        self, conn: AsyncConnection | None, account_id: UUID, capital: Capital | None, now: datetime
+    ) -> PreTrade:
+        """ADR-017: a practice account's exposure and filters come from its own books. Any other
+        account has no exposure source yet, so its entries are refused (``exposure_unknown``)."""
+        state = None if capital is None else capital.state
+        pre = pre_trade(self.limits, state)
+        if conn is not None and state is not None and state.label == practice.LABEL:
+            books = await practice.read_books(conn, account_id)
+            found = practice.exposure(books, await practice.read_marks(conn), now)
+            pre = pre_trade(self.limits, state, exposure=found, rules=self.practice_filters)
         return pre if self.adjust is None else self.adjust(pre)
+
+
+async def _inputs_of(
+    engine: AsyncEngine | None,
+    inputs: _Inputs,
+    account_id: UUID,
+    capital: Capital | None,
+    now: datetime,
+) -> PreTrade:
+    """The pre-trade inputs; if the books cannot be read, exposure stays unknown (refuse)."""
+    if engine is None or capital is None:
+        return await inputs.pre_trade(None, account_id, capital, now)
+    try:
+        async with engine.begin() as conn:
+            return await inputs.pre_trade(conn, account_id, capital, now)
+    except Exception as exc:
+        log.error("exposure_unreadable", error_type=type(exc).__name__)
+        return await inputs.pre_trade(None, account_id, capital, now)
 
 
 def _authenticate(
@@ -373,6 +417,58 @@ async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kin
     except Exception as exc:
         log.error("halt_check_internal_error", error_type=type(exc).__name__)
         return _halt_answer([HALT_UNKNOWN], status=503)
+
+
+def _fill_answer(reasons: list[str], *, status: int) -> JSONResponse:
+    return JSONResponse({"recorded": False, "reasons": reasons}, status_code=status)
+
+
+async def _practice_fill(  # noqa: PLR0911 - one answer per refusal kind
+    request: Request, state: Any, keys: _Keys, engine: AsyncEngine | None
+) -> JSONResponse:
+    """``POST /v1/practice/fills``: the body limit, the signature, the body, then the books."""
+    try:
+        body = await _bounded_body(request, MAX_BODY_BYTES)
+        if body is None:
+            state.too_large += 1
+            return _fill_answer([BODY_TOO_LARGE], status=413)
+        incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
+        failure, used_previous = _authenticate(keys, incoming, request)
+        if used_previous:
+            state.previous_key_uses += 1
+        if failure is not None:
+            state.auth_failures[failure] += 1
+            log.warning("practice_fill_unauthenticated", reason=failure)
+            return _fill_answer([UNAUTHENTICATED], status=401)
+        try:
+            fill = PracticeFill.model_validate(json.loads(body, object_pairs_hook=unique_keys))
+        except (ValueError, RecursionError):  # pydantic's ValidationError is a ValueError
+            return _fill_answer([INVALID_REQUEST], status=400)
+        caller = _caller(request)
+        if caller is not None and caller.account_id != fill.account_id:  # TD-33
+            state.auth_failures[ACCOUNT_MISMATCH] += 1
+            return _fill_answer([ACCOUNT_MISMATCH], status=403)
+        if engine is None:
+            raise RuntimeError("no database configured")
+        async with engine.begin() as conn:
+            capital = await read_capital(conn, fill.account_id)
+            if capital is None or capital.label != practice.LABEL:
+                return _fill_answer([NOT_PRACTICE], status=403)
+            outcome = await practice.record_fill(conn, fill)
+    except Exception as exc:
+        log.error("practice_fill_error", error_type=type(exc).__name__)
+        return _fill_answer([INTERNAL_ERROR], status=503)
+    accepted = outcome in practice.ACCEPTED
+    (log.info if accepted else log.error)(
+        "practice_fill",
+        account_id=str(fill.account_id),
+        pair=fill.symbol,
+        side=fill.side,
+        result=outcome,
+    )
+    if not accepted:
+        return _fill_answer([outcome], status=409)
+    return JSONResponse({"recorded": True, "result": outcome})
 
 
 def _halt_answer(reasons: list[str], *, status: int) -> JSONResponse:
@@ -531,6 +627,8 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         return _refusal([INVALID_REQUEST, "malformed_body"])
 
     account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
+    again: Callable[[PreTrade], Decision] | None = None
+    capital: Capital | None = None
     if caller is not None and caller.account_id != account_id:
         # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
         log.warning("approval_account_mismatch")
@@ -548,8 +646,16 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         reconciled = await _reconciliation_of(engine, valid.account_id)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
-        pre = inputs.pre_trade(capital)
-        decision = decide_safely(valid, halt, daily, capital, pre, reconciliation=reconciled)
+        pre = await _inputs_of(engine, inputs, valid.account_id, capital, now)
+
+        def decide(pre: PreTrade) -> Decision:
+            return decide_safely(valid, halt, daily, capital, pre, reconciliation=reconciled)
+
+        decision = decide(pre)
+        if decision.decision == "approve":
+            # Decided again under the account's lock, below: two entries at once never both fit
+            # in the same free exposure.
+            again = decide
         await _record_pause(engine, valid.account_id, decision)
         await _record_gate_refusal(engine, valid.account_id, valid.symbol, valid.strategy, decision)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
@@ -561,6 +667,9 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         return _refusal([*decision.reasons, UNRECORDED], status=503)
     try:
         async with engine.begin() as conn:
+            if again is not None:
+                await practice.lock(conn, account_id)
+                decision = again(await inputs.pre_trade(conn, account_id, capital, now))
             recorded = await record(conn, account_id, request_id, fields, decision)
     except Exception as exc:
         log.error("approval_unrecorded", reason="database", error_type=type(exc).__name__)
@@ -604,4 +713,11 @@ def create_app_from_env() -> FastAPI:
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
     limits = limits_from_env(os.environ)  # S4-04 Part B: None refuses every entry
-    return create_app(engine, key, previous_key=previous, key_map=key_map, limits=limits)
+    return create_app(
+        engine,
+        key,
+        previous_key=previous,
+        key_map=key_map,
+        limits=limits,
+        practice_filters=practice.filters_from_env(os.environ),
+    )
