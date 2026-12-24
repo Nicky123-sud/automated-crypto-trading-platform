@@ -16,6 +16,9 @@ Everything that turns a signal into an order belongs to this class:
   Anything missing or invalid keeps :class:`RefuseAllRiskClient`. Exits never call the service.
 - ``order_filled`` stores the approved stop on the trade (and, S4-09, the approval id and the
   client order id, NFR-06), and ``custom_stoploss`` enforces it.
+  ADR-017: it also reports every filled simulated order, entries and exits, to the practice
+  account's own books. ``bot_loop_start`` repeats any report that did not arrive (after a restart
+  too), and until all have arrived no new entry is asked for (``fills_unreported``).
   The class ``stoploss`` (-10%) is only a backstop, wider than any approved stop.
 - ``custom_exit`` closes a trade whose approved stop is missing or unreadable (#122): the entry
   was sized for its approved stop, so the -10% backstop alone could lose several times the
@@ -36,7 +39,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Final, final
@@ -52,7 +55,7 @@ from engine.strategy.risk_client import (
     RiskClient,
     is_approved,
 )
-from tradecore.money import MoneyError, to_decimal
+from tradecore.money import MoneyError, floor_to_increment, to_decimal
 
 if TYPE_CHECKING:
     from freqtrade.persistence import Trade
@@ -80,6 +83,7 @@ BACKTEST_MODES: Final = frozenset({RunMode.BACKTEST, RunMode.HYPEROPT})
 STOP_KEY: Final = "stop_price"
 APPROVAL_ID_KEY: Final = "approval_id"
 CLIENT_ORDER_ID_KEY: Final = "client_order_id"
+REPORTED_KEY: Final = "practice_reported"  # order ids the practice books already hold (ADR-017)
 # Exit reason for a trade whose approved stop is missing or unreadable (#122).
 EXIT_STOP_MISSING: Final = "stop_missing"
 
@@ -180,7 +184,18 @@ class TradeSignalStrategy(IStrategy):
         last = dataframe.iloc[-1]
         if STOP_KEY not in last.index or last.get("enter_long") != 1:
             raise MoneyError("the signal candle has no stop")
-        return _dec(last[STOP_KEY], STOP_KEY)
+        return self._on_tick(pair, _dec(last[STOP_KEY], STOP_KEY))
+
+    @final
+    def _on_tick(self, pair: str, stop: Decimal) -> Decimal:
+        """The stop rounded **down** to the pair's price tick, as the risk service requires; that
+        only widens the stop distance, so the size never grows. Without a known tick the stop is
+        sent as it is, and the service refuses it if it is off the tick."""
+        market = getattr(self.dp, "market", lambda _pair: None)(pair)
+        tick = ((market or {}).get("precision") or {}).get("price")
+        if tick is None:
+            return stop
+        return floor_to_increment(stop, _dec(tick, "tick"))
 
     @final
     def _stored_stop(self, trade: Trade) -> Decimal | None:
@@ -244,6 +259,9 @@ class TradeSignalStrategy(IStrategy):
         try:
             if side != "long":
                 return 0.0
+            if self._unreported():
+                log.warning("entry_refused stage=size reason=fills_unreported")
+                return 0.0
             stop = self._signal_stop(pair)
             request = self._entry_request(pair, current_rate, stop, Decimal(0), current_time)
             decision = self._risk_client().size(request)
@@ -294,6 +312,70 @@ class TradeSignalStrategy(IStrategy):
     def order_filled(
         self, pair: str, trade: Trade, order: Any, current_time: datetime, **kwargs: Any
     ) -> None:
+        self._remember_entry(pair, trade, order)
+        self._report_trade(trade)
+
+    @final
+    def bot_loop_start(self, current_time: datetime, **kwargs: Any) -> None:
+        """ADR-017: repeat every fill report that has not arrived yet. The first loop after a start
+        looks at every trade; later loops only if a report failed. Never raises."""
+        if not self._reports_fills() or not self._unreported():
+            return
+        try:
+            from freqtrade.persistence import Trade as Trades  # noqa: PLC0415
+
+            done = [self._report_trade(trade) for trade in Trades.get_trades_proxy()]
+            self._fills_reported = all(done)
+        except Exception as exc:
+            log.warning("fills_unreadable error=%s", type(exc).__name__)
+
+    @final
+    def _reports_fills(self) -> bool:
+        """Only a dry-run bot connected to the risk service has practice books to report to."""
+        return hasattr(self._risk_client(), "report_fill")
+
+    @final
+    def _unreported(self) -> bool:
+        """True until every known fill is in the practice books (after a start: not yet known)."""
+        return self._reports_fills() and getattr(self, "_fills_reported", False) is not True
+
+    @final
+    def _report_trade(self, trade: Trade) -> bool:
+        """Report the trade's filled orders the books do not hold yet; False if one is missing."""
+        if not self._reports_fills():
+            return True
+        try:
+            from engine.strategy.risk_http import FilledOrder  # noqa: PLC0415
+
+            sent = set(trade.get_custom_data(REPORTED_KEY) or [])
+            for order in trade.orders:
+                if order.ft_is_open or not order.safe_filled or order.order_id in sent:
+                    continue
+                entry = order.side == trade.entry_side
+                fill = FilledOrder(
+                    fill_ref=order.order_id,
+                    client_order_id=trade.get_custom_data(CLIENT_ORDER_ID_KEY) if entry else None,
+                    pair=trade.pair,
+                    side=order.side,
+                    quantity=_dec(order.safe_filled, "filled"),
+                    price=_dec(order.safe_price, "price"),
+                    filled_at=order.order_filled_utc or datetime.now(UTC),
+                )
+                if not self._risk_client().report_fill(fill):  # type: ignore[attr-defined]
+                    raise MoneyError("the practice books did not take the fill")
+                sent.add(order.order_id)
+                trade.set_custom_data(REPORTED_KEY, sorted(sent))
+            return True
+        except Exception as exc:  # the next loop repeats it; entries wait until then
+            self._fills_reported = False
+            log.warning(
+                "fill_unreported pair=%s error=%s", getattr(trade, "pair", "?"), type(exc).__name__
+            )
+            return False
+
+    @final
+    def _remember_entry(self, pair: str, trade: Trade, order: Any) -> None:
+        """Store the approved stop and the approval's ids on a filled entry's trade."""
         try:
             if order.ft_order_side != trade.entry_side:
                 return

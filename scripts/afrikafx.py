@@ -18,8 +18,7 @@ roles) and changes nothing about what the bot may do:
   that file. The three keys that protect stored data (``PROTECTED``) are generated only when no
   database exists yet, because a new key would make the existing logins unreadable.
 - **Data is never deleted.** ``stop`` runs ``docker compose stop``: it keeps the database volume and
-  the containers. The practice bot keeps its simulated trades inside its container, so ``down``
-  would lose them.
+  the containers.
 
 Exit codes: 0 all essential services are healthy; 1 something needs attention (it says what);
 2 wrong usage.
@@ -592,7 +591,6 @@ def start(stack: Stack, build: bool, browser: bool) -> int:
         stack.bot_cannot_reach_binance()
     ):
         # Left over from an earlier start without internet: it does not recover by itself.
-        # `restart` keeps the container, and with it the simulated trades.
         stack.compose("restart", "freqtrade", env=env)
     wait_for_bot(stack)
     wait_for_dashboard()
