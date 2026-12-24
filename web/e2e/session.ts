@@ -11,7 +11,9 @@ import type { SeededUser } from "./users";
 const folder = path.dirname(process.env.E2E_USERS_FILE ?? ".");
 const STEP_MS = 30_000;
 const MINUTE_MS = 60_000;
-const AUTH_REQUESTS_PER_MINUTE = 16;  // the API allows an address 20 (tradeapi.auth.ratelimit)
+// The API allows an address 20 a minute (tradeapi.auth.ratelimit), and the Orders, "not trading" and
+// backtest reads count too: 4 for each browser, so up to 8 in one minute.
+const AUTH_REQUESTS_PER_MINUTE = 10;
 
 export const stateFile = (user: Pick<SeededUser, "label">): string =>
   path.join(folder, `e2e-session-${user.label}.json`);
