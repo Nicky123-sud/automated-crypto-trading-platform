@@ -92,7 +92,9 @@ def test_allowed_imports_pass(source: str) -> None:
 def test_the_sanctioned_imports_are_exactly_the_risk_client_and_its_caller() -> None:
     assert {
         "engine/strategy/risk_http.py": frozenset({"urllib"}),
-        "engine/strategy/base.py": frozenset({"engine.strategy.risk_http"}),
+        "engine/strategy/base.py": frozenset(
+            {"engine.strategy.risk_http", "freqtrade.persistence"}
+        ),
     } == SANCTIONED_IMPORTS
     for name in SANCTIONED_IMPORTS:
         assert (REPO_ROOT / name).is_file(), name

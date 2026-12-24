@@ -21,8 +21,9 @@ from typing import Final
 import structlog
 
 from riskengine.capital import CapitalState
-from riskengine.checks import ExposureCaps, PreTrade
+from riskengine.checks import Exposure, ExposureCaps, PreTrade
 from tradecore.config import load_risk_config
+from tradecore.money import SymbolRules
 
 __all__ = [
     "CAPPED_LABELS",
@@ -66,12 +67,21 @@ def limits_from_env(env: Mapping[str, str]) -> Limits | None:
     return load_limits(Path(path))
 
 
-def pre_trade(limits: Limits | None, state: CapitalState | None) -> PreTrade:
-    """The production inputs of the pre-trade checks for one account."""
+def pre_trade(
+    limits: Limits | None,
+    state: CapitalState | None,
+    *,
+    exposure: Exposure | None = None,
+    rules: Mapping[str, SymbolRules] | None = None,
+) -> PreTrade:
+    """The production inputs of the pre-trade checks for one account. ``exposure`` and ``rules``
+    come from the practice books (ADR-017); without them the checks refuse."""
     if limits is None:
         return PreTrade()
     capped = state is not None and state.label in CAPPED_LABELS
     return PreTrade(
         risk_per_trade=limits.risk_per_trade,
         caps=limits.caps if capped else None,
+        exposure=exposure if capped else None,
+        rules=rules or {},
     )

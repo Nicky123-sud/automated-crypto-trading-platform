@@ -83,6 +83,12 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("daily_loss_pauses", "SELECT"),
         # 0019 (S4-12 Part A): reconciliation runs are read to refuse unreconciled entries.
         ("reconciliation_runs", "SELECT"),
+        # 0024 (ADR-017): practice prices are upserted; fills are written only through
+        # practice_fill_record.
+        ("practice_marks", "INSERT"),
+        ("practice_marks", "SELECT"),
+        ("practice_marks", "UPDATE"),
+        ("practice_fills", "SELECT"),
     }
     columns = {
         column
