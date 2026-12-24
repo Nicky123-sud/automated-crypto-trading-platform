@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 TD-40 (#321): one-command local start and stop, and the API's local settings (Claude Code, cloud session)
+- **Objective:** the owner starts the whole practice-mode stack with one PowerShell command, sees the dashboard in the browser, and stops it with one command (owner's directive, 24 Dec 2026).
+- **Implementation completed:** `afrikafx.cmd` and `scripts/afrikafx.py` (start, status, owner, logs, stop; standard library only); compose passes the WebAuthn, origin and dry-run-bot settings to `api` only; the API treats an empty setting as unset (`env_ignore_empty`), and an empty required secret still stops it. **Defect fixed:** `engine/marketfeed/Dockerfile` did not copy the `backtest` and `risk` workspace members, so the live-price image could not be built from `main`; no CI job built it.
+- **Files changed:** the above, `infra/compose/`, `.github/workflows/ci.yml` (jobs `local-start` and `windows-tool`), `.github/scripts/local_start_check.py`, tests, RUN_IN_BROWSER, LOCAL_STACK_RUNBOOK, SECRETS_MANAGEMENT.
+- **Tests executed (VERIFIED, cloud container):** first start, owner login, dashboard sign-in in Chromium, stop and start with the data kept, price socket 101 for the dashboard's origin and 403 for another. `engine/tests/test_local_stack_tool.py` 44 passed; `test_api_settings.py` 23 passed. Binance is blocked there, so the bot's own health and the `simulated` portfolio are proven by CI `local-start` (see the PR).
+- **Security findings:** none. No secret value is printed (tested); a protected key is never regenerated once a database exists; ports stay on 127.0.0.1; no halt, risk limit, `dry_run` or bot state is changed.
+- **Known limitations:** no strategy trades yet (#325 to #331); a failed service is not restarted (#332); simulated trades live in the bot's container. NOT VERIFIED on the owner's Windows computer.
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth settings and a CI workflow).
+- **Next recommended task:** service health and practice-mode indicators on the dashboard (#290), then the browser tests of #181.
+
 ## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
 - **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
 - **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.

@@ -103,6 +103,19 @@ services:
       # "local" serves the OpenAPI docs at /api/docs; any other value hides them.
       API_ENV: ${API_ENV:-production}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-INFO}
+      # TD-40: what the merged features need. Empty means off, as before: WebAuthn answers 503, every
+      # price WebSocket is refused, and portfolio and metrics are "unavailable". The localhost values
+      # (set by scripts/afrikafx.py) are accepted only with API_ENV=local; production refuses them.
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
+      WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
+      # The one account the dry-run bot's simulated balance is shown for, and the bot's own API
+      # login. Read-only use (tradeapi.freqtrade_client); no exchange key exists here.
+      FREQTRADE_DRYRUN_ACCOUNT_ID: ${FREQTRADE_DRYRUN_ACCOUNT_ID:-}
+      FREQTRADE_API_URL: http://freqtrade:8080
+      FREQTRADE_API_USERNAME: ${FREQTRADE_API_USERNAME:?set in .env}
+      FREQTRADE_API_PASSWORD: ${FREQTRADE_API_PASSWORD:?set in .env}
     read_only: true
     tmpfs:
       - /tmp

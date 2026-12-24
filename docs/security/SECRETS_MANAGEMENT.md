@@ -108,7 +108,7 @@ Five environments exist, or are planned. Nothing moves from one to the next with
 |---|---|---|
 | `DATABASE_URL` | Migrations, database tests, downloader, recorder | Local, CI |
 | `REQUIRE_DB` | Makes database tests fail instead of skip | Local, CI |
-| `POSTGRES_PASSWORD`, `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD`, `FREQTRADE_JWT_SECRET` | Local compose stack (`infra/compose/.env`) | Local |
+| `POSTGRES_PASSWORD`, `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD`, `FREQTRADE_JWT_SECRET` | Local compose stack (`infra/compose/.env`). Since TD-40 the API also receives the two `FREQTRADE_API_*` values, to read the dry-run bot; `web`, `risk` and `marketfeed` never do | Local |
 | `RISK_SERVICE_KEY` | Risk service (verifies) and its callers (sign), TD-17; the service will not start without it | Local, CI (random per run) |
 | `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | `engine.keycheck`, `spikes/m19 probe` | Testnet, owner's shell only |
 

@@ -53,12 +53,13 @@ ignore = ["PLR2004"]
 "**/tests/**" = ["S101", "PLR2004"]
 "engine/user_data/strategies/**" = ["ARG002"]  # Freqtrade hook signatures are fixed
 ".github/scripts/**" = ["S603", "S607", "T201"]  # CI script: git subprocess and console output are intended
+"scripts/**" = ["S603", "S607", "T201"]  # owner's local tool: docker subprocess and console output are intended
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/execution", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "engine/config_loader.py", "spikes", "db", "backtest/src", "backtest/tests", "risk/src", "risk/tests"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/execution", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "engine/config_loader.py", "spikes", "db", "backtest/src", "backtest/tests", "risk/src", "risk/tests"]
 # engine/strategy/base.py and its container_tests import freqtrade, which exists only in the pinned
 # image; they are type-checked by use there (S3-01).
 

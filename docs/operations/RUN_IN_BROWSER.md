@@ -1,0 +1,112 @@
+# Run AfrikaFX in your browser (Windows, practice mode only)
+
+One command starts everything and opens the dashboard; one command stops it. Type each command on its own line in **PowerShell**, in the project folder (in VS Code: **Terminal > New Terminal**).
+
+Nothing here trades with real money. The bot runs in practice mode (Freqtrade "dry-run": simulated money, public prices, no exchange key), and the start command does not clear a halt, start the bot trading or change a risk limit.
+
+## Before the first start
+
+You need Docker Desktop, Git and uv installed. Open Docker Desktop and wait until it says **Engine running**. Keep about 10 GB of disk space free.
+
+If uv is missing, this installs it (then open a new PowerShell window):
+
+```powershell
+winget install --id=astral-sh.uv -e
+```
+
+## Start
+
+Get the latest version of the code:
+
+```powershell
+git pull
+```
+
+Start everything:
+
+```powershell
+.\afrikafx.cmd start
+```
+
+The first start takes several minutes, because it downloads and builds the programs. It then:
+
+1. checks Docker and fills in missing passwords in `infra/compose/.env` (it never shows them, and it refuses to replace a key that protects data you already have);
+2. starts the database and Redis, and updates the database tables;
+3. starts the backend, the risk service, the dashboard, the practice bot and the price service;
+4. checks each one, says in words what the bot is doing, and opens the dashboard.
+
+## Create your login (first time only)
+
+```powershell
+.\afrikafx.cmd owner
+```
+
+It asks for your email and a password of at least 12 characters (nothing appears while you type). It then shows a line starting with `otpauth://` once. In your authenticator app choose **Enter a setup key** and type the letters between `secret=` and the next `&`. Never send or screenshot that line.
+
+If you already have a login, it says so and changes nothing. If you lost the password or the authenticator entry:
+
+```powershell
+.\afrikafx.cmd owner --reset
+```
+
+## Links
+
+| Open | What it is |
+|---|---|
+| <http://localhost:3000> | The dashboard. Sign in here |
+| <http://localhost:8000/api/v1/ready> | Backend health: database, Redis and database tables |
+| <http://localhost:8000/api/docs> | API documentation |
+| <http://localhost:8080> | The bot's own screen (Freqtrade UI). Its user name and password are `FREQTRADE_API_USERNAME` and `FREQTRADE_API_PASSWORD` in `infra/compose/.env` |
+
+Use `localhost`, not `127.0.0.1`, for the dashboard: security keys are tied to that name. These pages can be opened only from this computer.
+
+## What you should see
+
+- **HALTED** in red is the correct starting state: every new entry is refused until you clear the halt.
+- Prices say `LIVE MARKET DATA`. The portfolio says `SIMULATED`: it is the practice bot's pretend money.
+- A value that cannot be read says `UNAVAILABLE`. It is never replaced by a number.
+- The chart says "No data for this range" until historical candles have been downloaded.
+
+## Check and stop
+
+See what is running, and what to do about anything that is not:
+
+```powershell
+.\afrikafx.cmd status
+```
+
+Stop everything. Your data is kept:
+
+```powershell
+.\afrikafx.cmd stop
+```
+
+Do not use `docker compose down -v` or Docker Desktop's "Clean / Purge data": they delete the database.
+
+## If something is wrong
+
+Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last messages, for example the backend's:
+
+```powershell
+.\afrikafx.cmd logs api
+```
+
+| What you see | Which part it is | What to do |
+|---|---|---|
+| `Docker Desktop is not running` | Docker | Open Docker Desktop, wait for **Engine running**, start again |
+| Another program is using a port | Your computer | Close the program using 3000, 5432, 8000 or 8080 (often a separately installed PostgreSQL) |
+| The page does not open, `Dashboard: not answering` | Frontend | `.\afrikafx.cmd logs web` |
+| "Service unavailable" on the page, `Backend: not answering` | API | `.\afrikafx.cmd logs api` |
+| `Database` is a problem | Database | Start again (it updates the tables); then `.\afrikafx.cmd logs db` |
+| Portfolio says `bot unreachable`, `Trading bot` is a problem | Freqtrade | Check the internet connection, start again; then `.\afrikafx.cmd logs freqtrade` |
+| Prices say `UNAVAILABLE`, `Live prices` has a note | Price service | Binance may be blocked on this network. The rest works without it |
+
+## What this does not do yet
+
+The bot loads a placeholder strategy that never opens a trade, so no signal, simulated order or performance figure appears. That work is #325 to #331; the full signal-to-dashboard test is #335. A failed service is not restarted automatically (#332).
+
+The bot keeps its simulated trades inside its container. `stop` keeps them; a code update that recreates the container does not.
+
+## How it is tested
+
+The CI job `local-start` runs these commands on a clean machine for every pull request: start, sign in, stop, start again. `windows-tool` runs `afrikafx.cmd` in Windows PowerShell. The tool is `scripts/afrikafx.py`; the steps it wraps are in [LOCAL_STACK_RUNBOOK.md](LOCAL_STACK_RUNBOOK.md).

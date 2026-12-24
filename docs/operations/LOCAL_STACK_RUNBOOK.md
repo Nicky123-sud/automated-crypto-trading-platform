@@ -2,6 +2,8 @@
 
 Stack: `infra/compose/compose.yaml`, with TimescaleDB 2.32.2-pg16, Redis 8.12.0 and Freqtrade 2026.11, all pinned by digest and bound to 127.0.0.1. Setup is in [DEVELOPMENT_SETUP.md](../development/DEVELOPMENT_SETUP.md).
 
+On the owner's computer, use the one-command version of these steps: [RUN_IN_BROWSER.md](RUN_IN_BROWSER.md).
+
 ## Start and check
 
 ```sh
@@ -41,6 +43,17 @@ docker compose -f infra/compose/compose.yaml exec db psql -U trading_owner -d tr
 docker compose -f infra/compose/compose.yaml down        # keep data
 docker compose -f infra/compose/compose.yaml down -v     # delete volumes (candles must be re-downloaded)
 ```
+
+## API settings for the local dashboard (TD-40)
+
+Compose passes these to the `api` service only; empty means the feature is off. `scripts/afrikafx.py` sets them on each start. The localhost values need `API_ENV=local`; in production the API refuses to start with them.
+
+| Setting | Local value | Empty |
+|---|---|---|
+| `WEB_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Every price WebSocket is refused (prices are polled) |
+| `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` | `localhost`, `http://localhost:3000` | Security-key routes answer 503 |
+| `FREQTRADE_DRYRUN_ACCOUNT_ID` | The owner's account id | Portfolio and metrics are `unavailable` for everyone |
+| `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD` | From `.env`, the bot's own values | Compose refuses to start |
 
 ## Troubleshooting
 
