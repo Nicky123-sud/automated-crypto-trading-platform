@@ -54,6 +54,9 @@ services:
     volumes:
       - ../../engine/config:/freqtrade/config:ro
       - ../../engine/guard:/guard:ro
+      # ADR-017: the bot's simulated trades survive a recreated container. The risk service never
+      # reads them; its own books are in PostgreSQL.
+      - freqtrade-state:/freqtrade/user_data
       - ../../engine/user_data/strategies:/freqtrade/user_data/strategies:ro
       # S3-01, all read-only: the strategy base, tradecore, and the approved risk ceiling.
       - ../../engine/strategy:/opt/engine/strategy:ro
@@ -66,6 +69,7 @@ services:
       - >-
         python /guard/validate_config.py "$$FT_CONFIG" &&
         exec freqtrade trade --dry-run --config "$$FT_CONFIG" --strategy NoSignalStrategy
+        --db-url sqlite:////freqtrade/user_data/tradesv3.dryrun.sqlite
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -103,6 +107,19 @@ services:
       # "local" serves the OpenAPI docs at /api/docs; any other value hides them.
       API_ENV: ${API_ENV:-production}
       API_LOG_LEVEL: ${API_LOG_LEVEL:-INFO}
+      # TD-40: what the merged features need. Empty means off, as before: WebAuthn answers 503, every
+      # price WebSocket is refused, and portfolio and metrics are "unavailable". The localhost values
+      # (set by scripts/afrikafx.py) are accepted only with API_ENV=local; production refuses them.
+      WEB_ORIGINS: ${WEB_ORIGINS:-}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
+      WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
+      # The one account the dry-run bot's simulated balance is shown for, and the bot's own API
+      # login. Read-only use (tradeapi.freqtrade_client); no exchange key exists here.
+      FREQTRADE_DRYRUN_ACCOUNT_ID: ${FREQTRADE_DRYRUN_ACCOUNT_ID:-}
+      FREQTRADE_API_URL: http://freqtrade:8080
+      FREQTRADE_API_USERNAME: ${FREQTRADE_API_USERNAME:?set in .env}
+      FREQTRADE_API_PASSWORD: ${FREQTRADE_API_PASSWORD:?set in .env}
     read_only: true
     tmpfs:
       - /tmp
@@ -140,6 +157,13 @@ services:
       # TD-20: only during a rotation, the old key for a bounded overlap; empty otherwise.
       RISK_SERVICE_KEY_PREVIOUS: ${RISK_SERVICE_KEY_PREVIOUS:-}
       RISK_LOG_LEVEL: ${RISK_LOG_LEVEL:-INFO}
+      # S4-04 Part B (A72): the approved limits. Missing or invalid means every entry is refused.
+      TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
+      # ADR-017: the exchange filters practice orders must meet.
+      TRADEPLAT_PRACTICE_FILTERS: /opt/config/practice_filters.toml
+    volumes:
+      - ../../config/risk.toml:/opt/config/risk.toml:ro
+      - ../../config/practice_filters.toml:/opt/config/practice_filters.toml:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -167,6 +191,36 @@ services:
         condition: service_healthy
     environment:
       REDIS_URL: redis://redis:6379/0
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # S4-21 (ADR-017): the practice account's prices, equity and book check. Opt-in profile:
+  # `docker compose --profile practice up -d`. It reads public prices, connects as risk_login, holds no exchange key and serves the one account the bot trades.
+  practicefeed:
+    profiles: ["practice"]
+    build:
+      context: ../..
+      dockerfile: engine/practicefeed/Dockerfile
+    image: tradeplat-practicefeed:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://risk_login:${RISK_DB_PASSWORD:?set RISK_DB_PASSWORD in infra/compose/.env}@db:5432/trading
+      TRADEPLAT_ACCOUNT_ID: ${TRADEPLAT_ACCOUNT_ID:-}
+    # Healthy while a tick succeeded in the last 45 seconds (one runs every 10).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time;assert time.time()-os.path.getmtime('/tmp/practicefeed.tick')<45"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     read_only: true
     tmpfs:
       - /tmp
@@ -211,4 +265,5 @@ networks:
         - subnet: 10.231.27.0/24
 
 volumes:
+  freqtrade-state:
   db-data:

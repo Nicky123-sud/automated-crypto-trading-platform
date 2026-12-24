@@ -61,6 +61,14 @@ FORBIDDEN_OVERRIDES: Final = (
     "_stored_stop",
     "_http_risk_client",
     "_pending_approvals",
+    # ADR-017: reporting simulated fills to the practice account's books.
+    "bot_loop_start",
+    "_on_tick",
+    "_reports_fills",
+    "_unreported",
+    "_report_trade",
+    "_remember_entry",
+    "_fills_reported",
     # Instance state the base caches; a class attribute of the same name would pre-empt it.
     "_selected_client",
     "_approved_stops",
@@ -107,7 +115,9 @@ BANNED_PREFIXES: Final = (
 # to the risk service. Only these files may import these banned modules, and nothing else may.
 SANCTIONED_IMPORTS: Final[dict[str, frozenset[str]]] = {
     "engine/strategy/risk_http.py": frozenset({"urllib"}),
-    "engine/strategy/base.py": frozenset({"engine.strategy.risk_http"}),
+    # ADR-017: the base reads the bot's own trades only to re-send fill reports, never for a risk
+    # decision (ADR-011 R3).
+    "engine/strategy/base.py": frozenset({"engine.strategy.risk_http", "freqtrade.persistence"}),
 }
 # S4-09 G1: what a strategy may import from the base: the class and the public constants.
 BASE_MODULE: Final = "engine.strategy.base"

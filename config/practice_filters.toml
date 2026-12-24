@@ -1,0 +1,20 @@
+# Exchange filters for practice (simulated) orders: the values Binance publishes for the spot
+# market, copied from backtest/markets/binance_spot_exchange_info_2026-12-09.json (a test compares
+# them). Practice accounts only; a testnet or live account reads its own venue's filters.
+["BTC/USDT"]
+tick_size = "0.01"
+step_size = "0.00001"
+min_qty = "0.00001"
+min_notional = "5"
+
+["ETH/USDT"]
+tick_size = "0.01"
+step_size = "0.0001"
+min_qty = "0.0001"
+min_notional = "5"
+
+["BNB/USDT"]
+tick_size = "0.01"
+step_size = "0.001"
+min_qty = "0.001"
+min_notional = "5"

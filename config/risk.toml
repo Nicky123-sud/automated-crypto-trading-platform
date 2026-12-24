@@ -1,6 +1,11 @@
 # Risk limits read by libs/tradecore (S1-06). Values are strings so they parse exactly as Decimal.
-# Approved by the owner on 2 Dec 2026 (decision register A3, A4, A5). Changing any value needs a
+# Approved by the owner on 2 Dec 2026 (decision register A3, A4, A5),
+# and on 24 Dec 2026 for the exposure caps (A72, ADR-016). Changing any value needs a
 # written ADR and the owner's approval; values above the approved ceilings are refused at load time.
 risk_per_trade = "0.005"   # 0.5% of equity (A3)
 max_drawdown = "0.10"      # 10%; floor = starting capital x 0.90 (A4)
 daily_loss_limit = "0.02"  # 2% of start-of-day equity (A5)
+# Exposure caps (A72): open positions plus pending entries, as a fraction of equity. Practice
+# (simulated) and Binance Spot Testnet accounts only; no cap is approved for a live account.
+max_pair_exposure = "0.30"   # 30% of equity in one trading pair
+max_total_exposure = "0.60"  # 60% of equity across all trading pairs
