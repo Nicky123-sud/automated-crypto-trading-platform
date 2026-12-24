@@ -65,9 +65,20 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** the 16 files under `docs/roadmap/issues/`, this file. No code.
 - **Tests executed (VERIFIED, cloud session, `c2bd319`):** API, risk service and dashboard run from source with a throwaway owner: sign-in and pages work; both halts start on; with halts off the risk service answers `reconciliation_pending`; `/portfolio` is `unavailable`. `publish_issues.py` dry run for phases 2, 3, 4, 6 and 7: 0 to create after filing. `test_publish_issues.py` and `test_governance_check.py`: see the PR.
 - **Security findings:** none new.
-- **Known limitations:** Freqtrade and the price relay were not run (Binance is blocked from the session). BACKLOG and `issues/README.md` rows are left out to avoid conflicts with #270, #306 and #320; add them after those merge. The issues were created through the REST API with the same title, labels and milestone as `publish_phase_issues.sh`.
-- **Outstanding dependencies:** OWNER DECISION REQUIRED: exposure caps for dry-run (A68 covers testnet only); the dry-run account model (S4-20); the testnet execution ADR (S4-24); whether a test-only strategy may trade on testnet if none passes G2 (ADR-008).
+- **Known limitations:** Freqtrade and the price relay were not run (Binance is blocked from the session). BACKLOG and `issues/README.md` rows are left out to avoid conflicts with #270 and #306; add them after those merge. The issues were created through the REST API with the same title, labels and milestone as `publish_phase_issues.sh`.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: the testnet execution ADR (S4-24); whether a test-only strategy may trade on testnet if none passes G2 (ADR-008).
 - **Next recommended task:** TD-40, then S4-20, once Claude Web refines and marks them READY.
+
+## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
+- **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
+- **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.
+- **Conflict named:** the owner's message calls 1% per trade and 3% daily loss the existing controls. The approved limits are 0.5% and 2% (A3, A5) and stay unchanged; see A68.
+- **Tests executed:** governance check (result in the PR).
+- **Security findings:** none.
+- **Known limitations:** the approved tickets are not READY; each needs refinement to the full standard first. S2-15g's file is only in PR #306, which records its move to Phase 8.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
+- **Next recommended task:** refine S4-04 Part B, TD-32, TD-31 Part A and S7-02 Part A.
+- **Update, 24 Dec 2026, after #317 merged (`c2bd319`):** `main` merged in; the only conflict was this register, every entry kept. A71 records the average-cost convention adopted with the owner's "merge 317"; 05-accounting section 5.3, the ADR-002 note and the S4-13 ticket (Part A DONE) say so. O1 stays unset.
 
 ## 2026-12-23 S4-13 Part A (#71), Phase 4 run 4: capital ledger and sweep instruction (Claude Code, cloud session)
 - **Objective:** post realised P&L, fees and accepted roundings to the append-only `capital_ledger`, check it against the exchange balance, and compute the weekly sweep instruction from realised, free USDT only. **O1 is undecided, so no instruction is produced.**
