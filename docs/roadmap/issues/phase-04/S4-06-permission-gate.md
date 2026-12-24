@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-06 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | Part A **DONE** (PR #311, `0945660`). Part B: the threshold values are **not approved**; the owner decides once the calibration and backtest results exist (A70, 24 Dec 2026) |
 | GitHub | #64 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk`, `area:frontend` |
 | Depends on | S4-04, S3-03 (cost model), S3-09 (approved configs) |

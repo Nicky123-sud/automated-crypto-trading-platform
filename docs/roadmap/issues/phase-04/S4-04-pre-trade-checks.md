@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-04 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | Part A **DONE** (PR #237, `1eddd46`). Part B: **cap values approved** by the owner, 24 Dec 2026 (A68): 30% per pair, 60% total, Binance Spot Testnet only. Not READY yet: Claude Web refines Part B to the full ticket standard first |
 | GitHub | #62 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk` |
 | Depends on | S4-03 |
@@ -68,7 +68,7 @@ This refinement changes no risk limit, gate or scope decision. It keeps or tight
 ### Ticket control
 | Item | Value |
 |---|---|
-| State | Part A: READY in batch 10 (Track A1), once step 0 is opened, #225 has merged and Track A has fewer than 2 critical PRs open. Part B: BLOCKED (owner: the exposure-cap ADR and values) |
+| State | Part A: READY in batch 10 (Track A1), once step 0 is opened, #225 has merged and Track A has fewer than 2 critical PRs open. Part B: values approved (A68); see the notes at the end |
 | GitHub | #62 ("Refs #62" from Part A; #62 closes with Part B) |
 | Branch | Part A: `feat/62-pre-trade-checks-a` |
 | Requirements | FR-21 (0.5%, A3), FR-24, NEW-6 |
@@ -112,3 +112,10 @@ This refinement changes no risk limit, gate or scope decision. It keeps or tight
 **Owner approvals.** Part A: the owner's "merge N" (critical). Part B: the cap ADR and values before starting.
 
 **Definition of done.** The general DoD; for #62, Part B too.
+
+## Part B notes (Claude Web, 24 Dec 2026, from decision A68)
+- **Values:** `per_pair` 0.30 and `total` 0.60 of equity, for Binance Spot Testnet only. A3, A4 and A5 (0.5%, 10%, 2%) are unchanged and keep applying to every entry.
+- **Environment:** the caps load only when the environment is verified as Binance Spot Testnet. In any other environment, dry-run included, they are not configured and every entry is refused. Dry-run or live caps need a separate owner decision.
+- **Ceilings:** 0.30 and 0.60 are also ceilings in `tradecore.config`. Configuration may lower them, never raise them.
+- **Interaction to test and document:** at 0.5% risk, a position is about 0.5% divided by the stop distance, before fees. A stop closer than about 1.67% of the entry price therefore needs more than 30% of equity. Part A's check **refuses** such an entry; it does not shrink it. Refinement keeps that behaviour unless the owner approves sizing down to the cap.
+- **Order runs:** none is authorised by A68.

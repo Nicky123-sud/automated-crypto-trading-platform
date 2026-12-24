@@ -20,7 +20,7 @@ Last updated: 3 Dec 2026 (issue #27). Labels: **Approved** (owner said so in wri
 **In scope for v1**
 - Spot trading only, on one exchange. Development uses the Binance spot testnet and public data (P1). The final exchange is Open (O2).
 - Pairs: BTC/USDT, ETH/USDT and BNB/USDT (A13, amended by A30 and ADR-013).
-- Strategies emit signals only. Candidates are EMA/RSI trend, capped DCA (subject to the ADR-009 constraint, see section 8) and range mean-reversion (ADR-006).
+- Strategies emit signals only. Candidates are EMA/RSI trend and range mean-reversion (ADR-006). Capped DCA is dropped from v1 (A64, ADR-015).
 - An independent, fail-closed risk and capital engine (ADR-003) with a trade-permission gate (ADR-008).
 - A staged kill switch with a persistent halt (ADR-007).
 - An execution-realism backtester (ADR-005), walk-forward validation and paper trading.
@@ -112,7 +112,7 @@ Name any conflict you find in the PR.
 | C3 | SDLC document: RDS later; TimescaleDB is not available on RDS for PostgreSQL | Self-hosted Postgres + TimescaleDB on EC2 (P16, Provisional) |
 | C4 | Blueprint: private repo, one human approval | Repo made public (A11); ruleset with 0 approvals plus a required check (A12) |
 | C5 | Owner directive (3 Dec 2026): 11 phases, risk engine before API | Owner chose to keep Phases 0–9. The directive's phases are mapped in the roadmap. The API comes first because the halt and Owner approvals depend on it (blueprint section 6). |
-| C6 | FR-10 capped DCA needs Freqtrade position adjustment, which ADR-009 disables because it skips the risk callback | Open. S3-07 needs an owner decision: DCA as separate risk-approved entries, or drop DCA from v1 |
+| C6 | FR-10 capped DCA needs Freqtrade position adjustment, which ADR-009 disables because it skips the risk callback | Resolved: capped DCA dropped from v1 (A64, ADR-015, 24 Dec 2026) |
 | C7 | Issue S1-09 says "public WebSocket only"; Binance's order-book procedure needs one public REST depth snapshot | Named in PR #26; public endpoints only, no key |
 | C8 | SDLC document: Gate G1 uses profit factor only | Full metric set; win rate never shown alone (blueprint A5) |
 
@@ -129,4 +129,3 @@ The live list is in the [decision register](../decision-register.md) under the O
 | O1, O4, O10, O12 | Split ratio, kill-switch exit rule, floor ratchet, daily reset | Phase 4 |
 | O11, P12 | Gate G3 tolerances; hosting budget | Phase 6 |
 | O8, O5, O9, O3, O13 | Pen test, legal opinion, tax, capital, maintenance | Gate G3 and Phase 8 |
-| C6 | Capped DCA under ADR-009 | S3-07 |
