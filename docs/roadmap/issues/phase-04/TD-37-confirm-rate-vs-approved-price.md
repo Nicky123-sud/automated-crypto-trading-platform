@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-37 |
 | Phase | 4: Risk and execution (Claude Web critical review of PR #264, S4-09, finding N3, 14 Dec 2026) |
-| State | FILED (14 Dec 2026, spec only; critical: financial control on the entry path). Do not implement until Claude Web marks it READY. Must be DONE before the first approved dry-run entry (S4-04 Part B) |
+| State | FILED (14 Dec 2026, spec only; critical: financial control on the entry path). Do not implement until Claude Web marks it READY. Held until A61 is in effect (its recording PR merged on the owner's "merge N"; batch 14 step 9). Must be DONE before the first approved dry-run entry (S4-04 Part B) |
 | GitHub | #268 (published 14 Dec 2026; created through the REST API because `gh issue create` is unavailable in the reviewer's session, same title, body, labels and milestone as `publish_phase_issues.sh 4 --apply`) |
 | Labels | `priority:high`, `type:security`, `area:risk` |
 | Depends on | S4-09 (#67, PR #264), S4-04 |
