@@ -1,4 +1,4 @@
-"""Database calls for starting capital and the floor ratchet (S4-03, migration 0015).
+"""Database calls for starting capital, the floor ratchet (0015) and sweeps (S4-13, 0023).
 
 Each call is one ``SECURITY DEFINER`` function that re-checks that the actor is the platform
 owner and writes ``capital_floor_state`` and the audit row in one transaction, the audit row last
@@ -8,18 +8,19 @@ update that lowers the floor.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from decimal import Decimal
-from typing import Final
+from typing import Any, Final
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from tradeapi.auth.audit import AUDIT_BUSY, LOCK_NOT_AVAILABLE
 from tradeapi.rbac.roles import FORBIDDEN
 
-__all__ = ["NO_SUCH_ACCOUNT", "set_ratchet", "set_starting"]
+__all__ = ["NO_SUCH_ACCOUNT", "confirm_sweep", "set_ratchet", "set_starting", "sweeps"]
 
 INSUFFICIENT_PRIVILEGE: Final = "42501"
 UNDEFINED_OBJECT: Final = "42704"
@@ -61,3 +62,28 @@ async def set_ratchet(
         "SELECT capital_set_ratchet(:u, :a, :enabled, :fraction)",
         {"u": actor, "a": account, "enabled": enabled, "fraction": fraction},
     )
+
+
+async def sweeps(conn: AsyncConnection) -> Sequence[Row[Any]]:
+    """The active account's latest sweep instructions, newest first, with their confirmation."""
+    return (await conn.execute(text("SELECT * FROM sweep_instructions()"))).all()
+
+
+async def confirm_sweep(
+    conn: AsyncConnection, actor: UUID, account: UUID, instruction: int, moved: Decimal
+) -> Row[Any] | None:
+    """``confirmed``, ``already_confirmed``, ``superseded`` or ``not_found``, with the amounts."""
+    try:
+        await conn.execute(text("SET LOCAL lock_timeout = '2s'"))
+        result = await conn.execute(
+            text("SELECT result, instructed, difference FROM sweep_confirm(:u, :a, :i, :m)"),
+            {"u": actor, "a": account, "i": instruction, "m": moved},
+        )
+        return result.one_or_none()
+    except DBAPIError as exc:
+        state = getattr(exc.orig, "sqlstate", None)
+        if state == LOCK_NOT_AVAILABLE:
+            raise AUDIT_BUSY from None
+        if state == INSUFFICIENT_PRIVILEGE:
+            raise FORBIDDEN from None
+        raise
