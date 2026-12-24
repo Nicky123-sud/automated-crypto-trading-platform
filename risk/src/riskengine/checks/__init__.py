@@ -4,8 +4,9 @@ Each check is a pure function that can only refuse: it returns ``None`` to let t
 or the exact refusal reason. Every money value is a ``Decimal`` (NEW-6); no check reads a file,
 the environment or the database. Their inputs arrive as :class:`PreTrade`, built by the service.
 
-**No owner-approved exposure-cap values exist (S4-04 Part B).** Production therefore builds
-``PreTrade()`` with no caps, and the cap check refuses every entry with
+S4-04 Part B (A72, ADR-016): the caps are 30% of equity per pair and 60% in total, for practice
+(simulated) and testnet accounts only. :mod:`riskengine.limits` builds them from
+``config/risk.toml``; any other account gets no caps and is refused with
 ``exposure_caps_not_configured``. S4-06 Part A: the permission gate (``riskengine.gate``) runs
 first, with every threshold unset, so it refuses every entry with each check's reason. The test
 flag ``gate_stub_pass`` skips it so tests can reach the later checks; nothing in the service, its
@@ -63,7 +64,7 @@ class StopBounds:
 class ExposureCaps:
     """Exposure caps as fractions of equity: one pair's open notional, and all pairs together.
 
-    **No values exist yet:** they need the owner's ADR and approval (S4-04 Part B).
+    The approved values and their ceilings are in ``tradecore.config`` (A72, ADR-016).
     """
 
     per_pair: Decimal
@@ -108,7 +109,7 @@ class PreTrade:
     stop_bounds: StopBounds | None = None
     rules: Mapping[str, SymbolRules] = field(default_factory=dict)  # exchange filters per pair
     exposure: Exposure | None = None
-    caps: ExposureCaps | None = None  # no owner-approved values exist (Part B)
+    caps: ExposureCaps | None = None  # set only for simulated and testnet accounts (A72)
     # S4-06 Part A: the permission gate's approved thresholds (an empty, unapproved config: every
     # check refuses ``<check>_not_configured``) and its inputs (none wired yet: unavailable).
     # ``gate=None`` means the configuration could not be read: refuse every check.

@@ -115,7 +115,19 @@ This refinement changes no risk limit, gate or scope decision. It keeps or tight
 
 ## Part B notes (Claude Web, 24 Dec 2026, from decision A68)
 - **Values:** `per_pair` 0.30 and `total` 0.60 of equity, for Binance Spot Testnet only. A3, A4 and A5 (0.5%, 10%, 2%) are unchanged and keep applying to every entry.
-- **Environment:** the caps load only when the environment is verified as Binance Spot Testnet. In any other environment, dry-run included, they are not configured and every entry is refused. Dry-run or live caps need a separate owner decision.
+- **Environment:** the caps load only when the environment is verified as Binance Spot Testnet. In any other environment, dry-run included, they are not configured and every entry is refused. Dry-run or live caps need a separate owner decision. *(Dry-run: decided later the same day, A72; see the refinement below.)*
 - **Ceilings:** 0.30 and 0.60 are also ceilings in `tradecore.config`. Configuration may lower them, never raise them.
 - **Interaction to test and document:** at 0.5% risk, a position is about 0.5% divided by the stop distance, before fees. A stop closer than about 1.67% of the entry price therefore needs more than 30% of equity. Part A's check **refuses** such an entry; it does not shrink it. Refinement keeps that behaviour unless the owner approves sizing down to the cap.
 - **Order runs:** none is authorised by A68.
+
+## Part B refinement (Claude Web, 24 Dec 2026, from the owner's decision A72)
+| Item | Value |
+|---|---|
+| State | READY (Claude Web, 24 Dec 2026) on the owner's instruction "Proceed with the implementation through pull requests" |
+| Branch | `feat/62-exposure-caps` |
+
+**Scope.** ADR-016; ceilings 0.30 and 0.60 in `tradecore.config`; both keys in `config/risk.toml`; `riskengine.limits` gives the caps to `simulated` and `testnet` accounts only; `compose` mounts the limits into the risk service. The check keeps refusing an entry above a cap; it does not shrink it.
+
+**Out of scope.** Where exposure comes from (S4-20 #325, S4-21 #326); stop-distance bounds and the gate thresholds (#64), which have no approved values; any order run.
+
+**Acceptance criteria.** A configuration above a ceiling is refused; each cap at its exact boundary; each of the five limits refuses on its own with the others satisfied; no approval above any limit in 10,000 generated cases; a missing or invalid file, or an account that is neither simulated nor testnet, refuses; the service still refuses at the gate.
