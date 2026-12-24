@@ -2,7 +2,7 @@
 // user's account (ADR-012, A27, A40). Users and simulated prices come from e2e_seed.py.
 import { expect, test, type Page } from "@playwright/test";
 
-import { stateFile } from "./session";
+import { authRoom, stateFile } from "./session";
 import { seededUsers } from "./users";
 
 const [userA, userB] = seededUsers();
@@ -38,6 +38,7 @@ test("user A sees their own account, labelled values only, and cannot reach acco
   await expect(portfolio).not.toContainText(/\d/);
 
   // The API refuses A's session the switch to B's account, and B's data with A's session.
+  await authRoom(page, 2);
   const switched = await page.request.post("/api/v1/auth/account", {
     data: { account_id: userB.account_id },
     headers: { "X-CSRF-Token": await csrf(page) },

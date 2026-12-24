@@ -1,7 +1,7 @@
 // Wrong credentials, sessions and restricted pages, through the real login form and API (S2-11).
 import { expect, test } from "@playwright/test";
 
-import { stateFile, submitPassword } from "./session";
+import { authRoom, stateFile, submitPassword } from "./session";
 import { seededUsers } from "./users";
 
 const [userA] = seededUsers();
@@ -18,6 +18,7 @@ test("a wrong password and an unknown email get the same answer", async ({ page 
 test("a wrong authenticator code does not sign in", async ({ page }) => {
   await submitPassword(page, userA.email, userA.password);
   await page.getByLabel("Authenticator code").fill("000000");
+  await authRoom(page, 2);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("That code is not valid.")).toBeVisible();
   await page.goto("/");

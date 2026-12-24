@@ -41,6 +41,14 @@ test("markets: the three pairs are shown with their source", async ({ page }) =>
   }
 });
 
+test("markets: the live connection is open and delivers messages", async ({ page }) => {
+  const opened = page.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws/prices"));
+  await open(page);
+  // The backend repeats each pair's last price every 5 s; a refused connection delivers nothing.
+  const frame = await (await opened).waitForEvent("framereceived", { timeout: 15_000 });
+  expect(String(frame.payload)).toContain("USDT");
+});
+
 test("markets: a price that stops updating is marked stale", async ({ page }) => {
   test.setTimeout(90_000);
   await open(page);

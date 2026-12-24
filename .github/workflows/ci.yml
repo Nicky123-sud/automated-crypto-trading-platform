@@ -594,7 +594,10 @@ jobs:
         with:
           node-version: "22.24.0"
       - name: Random local secrets (never stored)
-        run: .github/scripts/ci_random_env.sh > infra/compose/.env
+        run: |
+          .github/scripts/ci_random_env.sh > infra/compose/.env
+          # The dashboard's own address, or the API refuses its live-price connection.
+          echo "WEB_ORIGINS=http://localhost:3000" >> infra/compose/.env
       - name: Start db, redis and api (no exchange feed, no bot)
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
       - name: Migrate, provision api_login, seed two users (credentials stay in RUNNER_TEMP)
