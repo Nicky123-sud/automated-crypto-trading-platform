@@ -1,0 +1,54 @@
+# A73: decides whether GitHub auto-merge may be used on a pull request. Read-only: it never enables
+# auto-merge, approves or merges. It re-runs when auto-merge is switched on, so switching it on for a
+# pull request that needs the owner turns this check red.
+name: automerge-policy
+
+on:
+  pull_request:
+    branches: [main]
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+      - ready_for_review
+      - converted_to_draft
+      - labeled
+      - unlabeled
+      - auto_merge_enabled
+      - auto_merge_disabled
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: automerge-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  automerge-policy:
+    name: automerge-policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # The policy comes from main, so a pull request cannot loosen the list it is judged by.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Is auto-merge allowed for this pull request?
+        shell: bash  # -eo pipefail, so a refusal is not hidden by tee
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTO_MERGE: ${{ github.event.pull_request.auto_merge != null }}
+        run: |
+          if [ ! -f .github/scripts/automerge_policy.sh ]; then
+            # Only before A73 is on main: no policy means no auto-merge.
+            echo "The policy is not on main yet; auto-merge on: $AUTO_MERGE"
+            [ "$AUTO_MERGE" = "false" ]; exit
+          fi
+          .github/scripts/automerge_policy.sh
