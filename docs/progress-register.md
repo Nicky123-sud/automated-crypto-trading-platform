@@ -8,7 +8,7 @@
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". Automatic merging stays off (owner, 24 Dec 2026) |
-| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/68; P3 10/17; P4 13/33; P5 0/10; P6 0/13; P7 0/8; P8 0/7; P9 0/3 |
+| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/70; P3 11/19; P4 14/40; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337) |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Migrations on `main` | 0001 to 0022 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317) |
 | CI on `main` | Green at `5f3eab6` (#316). `c2bd319` (#317) was squash-merged from a green, up-to-date head; its own run on `main` had not finished when this was written |
@@ -60,10 +60,21 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
-| Awaiting the owner's merge | #320, #270 (this sync), #306, #206, #228, each on its own "merge N". #181 is held |
-| Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are recorded in PR #320 |
+| Awaiting the owner's merge | #270 (this sync), #306, #206, #228, each on its own "merge N". #181 is held |
+| Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
+- **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
+- **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.
+- **Conflict named:** the owner's message calls 1% per trade and 3% daily loss the existing controls. The approved limits are 0.5% and 2% (A3, A5) and stay unchanged; see A68.
+- **Tests executed:** governance check (result in the PR).
+- **Security findings:** none.
+- **Known limitations:** the approved tickets are not READY; each needs refinement to the full standard first. S2-15g's file is only in PR #306, which records its move to Phase 8.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
+- **Next recommended task:** refine S4-04 Part B, TD-32, TD-31 Part A and S7-02 Part A.
+- **Update, 24 Dec 2026, after #317 merged (`c2bd319`):** `main` merged in; the only conflict was this register, every entry kept. A71 records the average-cost convention adopted with the owner's "merge 317"; 05-accounting section 5.3, the ADR-002 note and the S4-13 ticket (Part A DONE) say so. O1 stays unset.
 
 ## 2026-12-23 S4-13 Part A (#71), Phase 4 run 4: capital ledger and sweep instruction (Claude Code, cloud session)
 - **Objective:** post realised P&L, fees and accepted roundings to the append-only `capital_ledger`, check it against the exchange balance, and compute the weekly sweep instruction from realised, free USDT only. **O1 is undecided, so no instruction is produced.**
@@ -193,7 +204,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** none beyond the owner's confirmations already listed.
 - **Outstanding dependencies:** the owner's "merge N" (critical: governance document); step G (A61 recording) follows this merge.
 - **Next recommended task:** batch 14 F2, F3, then step G after this merge.
-- **Update, 24 Dec 2026 (owner: refresh #270 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; conflicts in this register and the S4-06, TD-33 and TD-36 tickets resolved keeping every entry, with the two TD states set to DONE. BACKLOG brought to what is really merged (#274, #309 to #316), the Now table rewritten, TD-38 (#318) and TD-39 (#319) added with their ticket files, the status block re-read from GitHub, and `docs/reports/phase-04-status.md` updated. The decision register is unchanged by this update. Rows for the tickets the owner decided on 24 Dec are left to PR #320, which records those decisions. After #317 merged (`c2bd319`, 24 Dec, 16:17 UTC) `main` was merged in again and its rows here, in BACKLOG and in the Phase 4 report set to merged.
+- **Update, 24 Dec 2026 (owner: refresh #270 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; conflicts in this register and the S4-06, TD-33 and TD-36 tickets resolved keeping every entry, with the two TD states set to DONE. BACKLOG brought to what is really merged (#274, #309 to #316), the Now table rewritten, TD-38 (#318) and TD-39 (#319) added with their ticket files, the status block re-read from GitHub, and `docs/reports/phase-04-status.md` updated. The decision register is unchanged by this update. Rows for the tickets the owner decided on 24 Dec are left to PR #320, which records those decisions. After #317 merged (`c2bd319`, 24 Dec, 16:17 UTC) `main` was merged in again and its rows here, in BACKLOG and in the Phase 4 report set to merged. The same was done after #320 merged (`1833be6`, 24 Dec, 17:02 UTC; #53 and #214 closed).
 
 ## 2026-12-14 Docs: sync before batch 13 (#231) (Claude Code)
 - **Objective:** batch 13 step 0. Bring BACKLOG, the register status and the decision-register owner queue up to date after the 14 Dec merges, and refine the batch's tickets.
