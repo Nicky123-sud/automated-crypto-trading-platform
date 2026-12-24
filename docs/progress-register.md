@@ -7,11 +7,11 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
-| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". Automatic merging stays off (owner, 24 Dec 2026) |
-| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/70; P3 11/19; P4 14/40; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337) |
+| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; not in force until its ruleset step is done |
+| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/70; P3 11/19; P4 15/41; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and TD-42 #344) |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0022 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317) |
-| CI on `main` | Green at `5f3eab6` (#316). `c2bd319` (#317) was squash-merged from a green, up-to-date head; its own run on `main` had not finished when this was written |
+| Migrations on `main` | 0001 to 0022 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341) |
+| CI on `main` | Every merge up to `MAINSHA` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
@@ -20,13 +20,15 @@
 |---|---|---|---|
 | API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
 | Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
-| Database and migrations | Completed to 0023, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Database and migrations | Completed to 0024, RLS forced on every per-account table | | Database suite in CI (`database` job) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
 | Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
-| Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until S4-04 Part B and the S4-06 thresholds | #200, #203, #246, #219, #263 | Risk and database suites in CI |
+| Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until the S4-06 thresholds and stop-distance limits have approved values | #200, #203, #246, #219, #263 | Risk and database suites in CI |
 | Freqtrade risk client (S4-09, with TD-21) | Completed (dry-run; the service still refuses every entry) | #264 | Engine, risk and container tests |
 | Permission gate Part A (S4-06), reconciler Part A (S4-12), column grant (TD-35) | Completed; no gate threshold is set, and nothing schedules the reconciler yet (S4-12 Part B) | #311, #309, #310 | Risk, database, API and web suites in CI |
 | Halt-check request id (TD-36), per-account caller keys (TD-33), cancel entries on halt (S4-07b) | Completed in code; follow-ups TD-38 (#318) and TD-39 (#319); the halt watcher is not wired | #314, #315, #316 | Risk, engine and database suites in CI |
+| Exposure caps 30% per pair and 60% in total, simulated and testnet accounts only (S4-04 Part B) | Completed (A68, A72, ADR-016) | #338 | `risk/tests` in CI |
+| Practice account books joined to the dry-run bot (S4-20, S4-21, practice part) | Completed for practice accounts; follow-ups in TD-42 (#344); testnet accounts still have no balance source | #341 | `risk/e2e/practice_run.py`, risk and database suites in CI |
 | Capital ledger (S4-13 Part A) | Completed; no instruction while O1 is unset, and nothing schedules the job yet (Part B) | #317 | `engine/ledger` gate 95% in CI |
 | Orders and fills read API and screen (S4-16 Parts A and B) | Completed | #265, #271, #274 | API, database and web suites in CI |
 | Execution: strategy base and Freqtrade dry-run (S3-01, #122, TD-04) | Completed | #121, #133, #156 | Engine tests and container tests in the pinned Freqtrade image |
@@ -227,7 +229,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** none beyond the owner's confirmations already listed.
 - **Outstanding dependencies:** the owner's "merge N" (critical: governance document); step G (A61 recording) follows this merge.
 - **Next recommended task:** batch 14 F2, F3, then step G after this merge.
-- **Update, 24 Dec 2026 (owner: refresh #270 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; conflicts in this register and the S4-06, TD-33 and TD-36 tickets resolved keeping every entry, with the two TD states set to DONE. BACKLOG brought to what is really merged (#274, #309 to #316), the Now table rewritten, TD-38 (#318) and TD-39 (#319) added with their ticket files, the status block re-read from GitHub, and `docs/reports/phase-04-status.md` updated. The decision register is unchanged by this update. Rows for the tickets the owner decided on 24 Dec are left to PR #320, which records those decisions. After #317 merged (`c2bd319`, 24 Dec, 16:17 UTC) `main` was merged in again and its rows here, in BACKLOG and in the Phase 4 report set to merged. The same was done after #320 merged (`1833be6`, 24 Dec, 17:01 UTC; #53 and #214 closed).
+- **Update, 24 Dec 2026 (owner: refresh #270 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; conflicts in this register and the S4-06, TD-33 and TD-36 tickets resolved keeping every entry, with the two TD states set to DONE. BACKLOG brought to what is really merged (#274, #309 to #316), the Now table rewritten, TD-38 (#318) and TD-39 (#319) added with their ticket files, the status block re-read from GitHub, and `docs/reports/phase-04-status.md` updated. The decision register is unchanged by this update. Rows for the tickets the owner decided on 24 Dec are left to PR #320, which records those decisions. After #317 merged (`c2bd319`, 24 Dec, 16:17 UTC) `main` was merged in again and its rows here, in BACKLOG and in the Phase 4 report set to merged. The same was done after #320 merged (`1833be6`, 24 Dec, 17:01 UTC; #53 and #214 closed), and again after #338, #341 and #339 merged (24 Dec, evening).
 
 ## 2026-12-14 Docs: sync before batch 13 (#231) (Claude Code)
 - **Objective:** batch 13 step 0. Bring BACKLOG, the register status and the decision-register owner queue up to date after the 14 Dec merges, and refine the batch's tickets.

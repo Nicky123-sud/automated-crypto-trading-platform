@@ -6,7 +6,7 @@ Last updated: 24 Dec 2026 (owner's refresh of #270: DONE for #274 and #309 to #3
 
 ## Now
 
-State at `main` = `1833be6` (24 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
+State at `main` = `MAINSHA` (24 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
 
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
@@ -14,7 +14,7 @@ State at `main` = `1833be6` (24 Dec 2026). A47 stands: every PR waits for the ow
 | 2 | Backend | TD-39 cancel-on-halt follow-ups | #319 | Yes | After 1 |
 | 3 | Backend | TD-38 caller-key wiring and account status | #318 | Yes | After 2 |
 | 4 | Backend | S4-14 Part C adversarial tests | #72 | No (tests) | After 3 |
-| 5 | Backend | S4-04 Part B, TD-31 Part A, TD-32 and S7-02 Part A | #62, #254, #255, #94 | Yes, except #94 | The owner's approvals are recorded (A66 to A69, #320); each ticket is still to be refined and marked READY |
+| 5 | Backend | TD-31 Part A, TD-32 and S7-02 Part A | #254, #255, #94 | Yes, except #94 | The owner's approvals are recorded (A66, A67 and A69, #320); each ticket is still to be refined and marked READY |
 | 1 | Docs | Record A59 and A61 | #204 | Yes (governance doc) | After this PR merges |
 | 2 | Frontend | S2-16a `GET /api/v1/environment` | #277 | No, unless it touches auth or roles | PR #206 merged |
 | - | Backend | TD-37 confirm rate within the approval | #268 | Yes | A61 in effect |
@@ -151,7 +151,7 @@ State at `main` = `1833be6` (24 Dec 2026). A47 stands: every PR waits for the ow
 | [TD-39](issues/phase-04/TD-39-halt-cancel-unreadable-answers.md) ⚠ #319 | Cancel on halt: unreadable numbers, a filled order with no trades, orders never sent (H-3 to H-5 of the #316 review). **SPEC** (filed 24 Dec 2026); before the halt watcher is wired (S4-12 Part B) | high | S4-07b (DONE) | FR-29, NEW-7 |
 | [TD-30](issues/phase-04/TD-30-approval-contract-notations.md) ⚠ | Approval contract accepts only its documented input notations (finding from S4-14 Part A). Issue #245. **DONE** (PR #246, `cfd4221`) | critical | S4-02 | NEW-6, ADR-003 |
 | [S4-03](issues/phase-04/S4-03-equity-capital-state.md) ⚠ #61 | Equity, start-of-day snapshot and capital floor. **DONE** (PR #200, `14058f8`) | critical | S4-02; owner decision O12 (daily reset time; default 00:00 UTC, Provisional) and O10 (floor ratchet; default off) | FR-22, FR-23, A4, A5 |
-| [S4-04](issues/phase-04/S4-04-pre-trade-checks.md) ⚠ #62 | Pre-trade checks: sizing, exposure caps, stop validation. Part A (checks without cap values; refuses every entry with `exposure_caps_not_configured`) **DONE** (PR #237, `1eddd46`); Part B (cap ADR, ceilings, keys): **values approved for testnet only** (A68, 24 Dec 2026: 30% per pair, 60% total), to be refined before READY | critical | S4-03, S4-05; Part B: A68 | FR-21 (0.5%, A3), FR-24, NEW-6 |
+| [S4-04](issues/phase-04/S4-04-pre-trade-checks.md) ⚠ #62 | Pre-trade checks: sizing, exposure caps, stop validation. Part A (checks without cap values; refuses every entry with `exposure_caps_not_configured`) **DONE** (PR #237, `1eddd46`); Part B **DONE** (PR #338, `96b2566`; ADR-016; 30% per pair and 60% in total, simulated and testnet accounts only, A68 and A72) | critical | S4-03, S4-05; Part B: A68 | FR-21 (0.5%, A3), FR-24, NEW-6 |
 | [S4-05](issues/phase-04/S4-05-daily-loss-l1.md) ⚠ #63 | Daily loss limit and L1 pause. **DONE** (PR #203, `c9a1e39`) | critical | S4-03; O12 (A44). S4-04 is no longer a prerequisite | FR-22 (2%, A5), ADR-007 L1 |
 | [S4-06](issues/phase-04/S4-06-permission-gate.md) ⚠ #64 | Trade-permission gate and "not trading because". Part A **DONE** (PR #311, `0945660`, migration 0021; no threshold set, so every entry is refused). Part B: the threshold values wait for the owner, after calibration and backtests | critical | S4-04, S3-03 (cost model), S3-09 (approved configs) | NEW-4, FR-25, ADR-008, P11 |
 | [S4-07](issues/phase-04/S4-07-persistent-halt-l2.md) ⚠ #65 | Persistent halt, L2, Owner-only clear. Split: **S4-07a DONE** (PR #193, `732f5f0`); **S4-07b DONE in code** (PR #316, `5f3eab6`); #235 stays open for the owner-run testnet case and the halt watcher (S4-12 Part B); follow-ups in TD-39 (#319) | critical | S4-02, S2-05, S2-06 | NEW-7, FR-29 (persistence), ADR-007 L2 |
