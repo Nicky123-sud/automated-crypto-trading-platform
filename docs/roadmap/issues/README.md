@@ -45,7 +45,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S3-04](phase-03/S3-04-backtest-runner.md) | Backtest runner, baselines and doubled-cost reports | high |
 | [S3-05](phase-03/S3-05-walk-forward.md) | Walk-forward, deflated Sharpe and Monte Carlo | high |
 | [S3-06](phase-03/S3-06-trend-strategy.md) | Candidate: EMA/RSI trend | high |
-| [S3-07](phase-03/S3-07-capped-dca-decision.md) | Capped DCA under ADR-009 (owner decision first) | medium |
+| [S3-07](phase-03/S3-07-capped-dca-decision.md) | Capped DCA under ADR-009 (DROPPED, A64) | medium |
 | [S3-08](phase-03/S3-08-range-mean-reversion.md) | Candidate: range mean-reversion | high |
 | [S3-09](phase-03/S3-09-config-approval.md) | Owner-approved strategy configuration with 24-hour delay | critical |
 | [S3-10](phase-03/S3-10-private-results-storage.md) | Private storage for results and parameters | high |

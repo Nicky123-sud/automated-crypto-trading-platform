@@ -1,6 +1,6 @@
 # Phase 3: Trading research and backtesting (Sprint 3)
 
-Milestone: "Phase 3: Trading research and backtesting". Status: **Development authorised (A37, 7 Dec 2026).** Each ticket becomes READY only when Claude Web marks it; S3-07 still needs C6. Exit gates G1 and G2 need their formal pass/fail assessment.
+Milestone: "Phase 3: Trading research and backtesting". Status: **Development authorised (A37, 7 Dec 2026).** Each ticket becomes READY only when Claude Web marks it; S3-07 is DROPPED (A64). Exit gates G1 and G2 need their formal pass/fail assessment.
 
 ## 1. Objective
 Find out, with pessimistic and reproducible evidence, whether any candidate strategy has an edge on BTC/USDT and ETH/USDT after realistic costs. Build the owner-approval path for strategy configuration. Passing G1 and G2 is the goal; "no strategy passes" is a valid and honest outcome.
@@ -20,7 +20,7 @@ Find out, with pessimistic and reproducible evidence, whether any candidate stra
 - Pessimistic fills: trade-through by one tick, one-candle delay, worst-case intra-candle order. Fees from tier tables, half-spread, and slippage as a function of size, volume and ATR, calibrated from recorded books.
 - Reports: full `tradecore.metrics`, split by regime and by pair; baselines of holding cash and buy-and-hold BTC; normal and doubled costs.
 - Walk-forward over at least 5 windows, with a parameter-stability report, deflated Sharpe ratio and Monte Carlo drawdown.
-- Candidates: EMA/RSI trend; range mean-reversion (ADR-006); capped DCA only if the owner resolves C6.
+- Candidates: EMA/RSI trend; range mean-reversion (ADR-006); capped DCA dropped from v1 (A64, ADR-015).
 
 ## 4. Technical architecture
 `backtest/` is a new package that wraps Freqtrade backtesting output and re-simulates fills on candles plus recorded books. Strategies live in `engine/user_data/strategies/` and inherit `engine/strategy_base.py`. Results go to private storage outside Git (the public-repo rule); only aggregate, non-sensitive summaries may be committed. Configuration versions and approvals go in Postgres.
@@ -30,7 +30,7 @@ Find out, with pessimistic and reproducible evidence, whether any candidate stra
 - Phase 2 auth and audit, for owner approvals.
 - O16 licence and O15 personal-data position: decided (A32; A36, which supersedes A31).
 - O2 final exchange, for fee tiers; until then, Binance public fee tiers are used and labelled Provisional.
-- C6 DCA decision.
+- C6 DCA decision: resolved, dropped from v1 (A64).
 
 ## 6. Required files and components
 `engine/strategy_base.py`, `engine/user_data/strategies/{trend_ema_rsi,range_mean_reversion}.py`, `backtest/{fills,costs,runner,walkforward,montecarlo,report}.py`, `api/strategies/`, `web/app/backtests/`, `db/migrations/versions/0004_strategy_config.py`.
@@ -90,7 +90,7 @@ All S3 issues closed. Each candidate has a G1/G2 verdict with evidence. The owne
 | [S3-04](../issues/phase-03/S3-04-backtest-runner.md) | Backtest runner, baselines and doubled-cost reports |
 | [S3-05](../issues/phase-03/S3-05-walk-forward.md) | Walk-forward, deflated Sharpe and Monte Carlo |
 | [S3-06](../issues/phase-03/S3-06-trend-strategy.md) | Candidate: EMA/RSI trend |
-| [S3-07](../issues/phase-03/S3-07-capped-dca-decision.md) | Capped DCA under ADR-009 (owner decision first) |
+| [S3-07](../issues/phase-03/S3-07-capped-dca-decision.md) | Capped DCA under ADR-009 (DROPPED, A64) |
 | [S3-08](../issues/phase-03/S3-08-range-mean-reversion.md) | Candidate: range mean-reversion |
 | [S3-09](../issues/phase-03/S3-09-config-approval.md) | Owner-approved strategy configuration with 24-hour delay |
 | [S3-10](../issues/phase-03/S3-10-private-results-storage.md) | Private storage for results and parameters |
@@ -99,5 +99,5 @@ All S3 issues closed. Each candidate has a G1/G2 verdict with evidence. The owne
 ## 18. Risks and unresolved decisions
 - Overfitting: mitigated by few parameters, walk-forward, deflated Sharpe and doubled costs.
 - The realism model is only as good as its calibration; recorder data from Phase 1 is short at this point.
-- C6 (DCA), O2 (exchange fees), O16 (licence) and the private storage location (S3-10) are all decisions for the owner.
+- O2 (exchange fees), O16 (licence) and the private storage location (S3-10) are all decisions for the owner. C6 (DCA) is resolved (A64).
 - A public repo exposes strategy logic; parameters stay private.
