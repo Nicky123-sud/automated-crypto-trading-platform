@@ -13,6 +13,7 @@ Triggered on pull requests and pushes to `main`.
 | `governance-checks` | Fails unless every job above succeeded; then `governance_check.py` | **The required status check** in ruleset 28615675 |
 
 Other workflows:
+- `automerge-policy` (A73) says whether a PR may use GitHub auto-merge, and fails when auto-merge is on for one that may not. Read permission only; the list is read from `main`.
 - `evidence-candles` (on `main`) produces S1-08 evidence.
 - `evidence-recorder` and `evidence-spikes` run from evidence branches for S1-09 and S1-11.
 - CodeQL default setup is managed by GitHub (enabled 3 Dec 2026).
