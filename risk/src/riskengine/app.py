@@ -11,9 +11,11 @@
 - ``POST /v1/halt-check`` (S4-09, TD-21; A1.3 option A, approved by the owner, 14 Dec 2026
   13:11 UTC; options B and C rejected): a read-only
   check the engine makes immediately before sending an entry. Body ``{"account_id": "<canonical
-  uuid>"}``, signed exactly like an approval (TD-17 headers and window, the TD-18 body limit before
-  the signature). Answers 200 ``{"halted": false, "reasons": []}``; 200 ``{"halted": true,
-  "reasons": ["platform_halt:L2", "account_halt:L1"]}`` (fixed words and the level only); 503
+  uuid>", "request_id": "<canonical non-nil uuid>"}`` (TD-36: a fresh id per check), signed exactly
+  like an approval (TD-17 headers and window, the TD-18 body limit before the signature). Answers
+  200 ``{"halted": false, "reasons": [], "request_id": "<the same id>"}``; 200 ``{"halted": true,
+  "reasons": ["platform_halt:L2", "account_halt:L1"], "request_id": "<the same id>"}`` (fixed words
+  and the level only; the echo is inside the signed body); 503
   ``{"halted": true, "reasons": ["halt_unknown"]}`` when the halt cannot be read; 401
   ``unauthenticated``, 400 ``invalid_request``, 413 ``body_too_large``, each with ``halted: true``.
   It records nothing and never approves; a replay inside the window only reads the halt again.
@@ -79,10 +81,16 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from riskengine import auth
 from riskengine.capital import read_capital
-from riskengine.contracts import PAIRS, ApprovalRequest, ApprovalResponse, canonical_uuid
+from riskengine.contracts import (
+    PAIRS,
+    ApprovalRequest,
+    ApprovalResponse,
+    canonical_uuid,
+    unique_keys,
+)
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
-from riskengine.halt import Halt, read_halt
+from riskengine.halt import Halt, account_active, read_halt
 from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
@@ -94,6 +102,8 @@ INVALID_REQUEST: Final = "invalid_request"
 UNRECORDED: Final = "decision_not_recorded"
 INTERNAL_ERROR: Final = "internal_error"
 UNAUTHENTICATED: Final = "unauthenticated"
+ACCOUNT_MISMATCH: Final = "account_mismatch"  # TD-33: a key used for another account
+ACCOUNT_DISABLED: Final = "account_disabled"  # TD-33: a key whose account the owner disabled
 BODY_TOO_LARGE: Final = "body_too_large"
 MAX_BODY_BYTES: Final = 16_384
 LATENCY_BUCKETS_MS: Final = (5, 10, 25, 50, 100, 250, 500, 1000)
@@ -121,16 +131,6 @@ def _refusal(reasons: list[str], status: int = 200) -> JSONResponse:
 def _uuid(value: object) -> UUID | None:
     """The contract's own rule (TD-30): only a canonical id names a row, never another notation."""
     return canonical_uuid(value)
-
-
-def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    """A JSON object, refused if a key repeats (TD-30): no reader may see another value."""
-    found: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in found:
-            raise ValueError("duplicate key")
-        found[key] = value
-    return found
 
 
 def _safe_fields(raw: Mapping[str, Any]) -> dict[str, object]:
@@ -182,11 +182,12 @@ async def _bounded_body(request: Request, limit: int) -> bytes | None:
     return b"".join(chunks)
 
 
-def create_app(
+def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     engine: AsyncEngine | None,
     key: bytes,
     *,
     previous_key: bytes | None = None,
+    key_map: Mapping[str, auth.CallerKey] | None = None,
     clock: Callable[[], int] = auth.unix_seconds,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> FastAPI:
@@ -221,6 +222,8 @@ def create_app(
             return JSONResponse({"status": "unavailable"}, status_code=503)
         return JSONResponse({"status": "ok"})
 
+    keys = _Keys(key, previous_key, clock, key_map)
+
     @app.post("/v1/approvals")
     async def approvals(request: Request) -> JSONResponse:
         return _signed(await _approvals(request), request, key)
@@ -234,9 +237,7 @@ def create_app(
                 log.warning("approval_body_too_large", refusals=app.state.too_large)
                 return _refusal([INVALID_REQUEST, BODY_TOO_LARGE], status=413)
             incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
-            failure, used_previous = auth.authenticate(
-                key, incoming, previous=previous_key, now=clock
-            )
+            failure, used_previous = _authenticate(keys, incoming, request)
             if used_previous:  # TD-20: counted so a rotation can be seen to finish
                 app.state.previous_key_uses += 1
                 log.info("approval_previous_key", previous_key=app.state.previous_key_uses)
@@ -248,38 +249,65 @@ def create_app(
                     failures=dict(app.state.auth_failures),
                 )
                 return _refusal([UNAUTHENTICATED], status=401)
-            return await _approve(body, engine, latency, started, utc(now()))
+            return await _approve(
+                body, engine, latency, started, utc(now()), caller=_caller(request)
+            )
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
             return _refusal([INTERNAL_ERROR], status=503)
 
     @app.post("/v1/halt-check")
     async def halt_check(request: Request) -> JSONResponse:
-        answer = await _halt_check(request, app.state, _Keys(key, previous_key, clock), engine)
+        answer = await _halt_check(request, app.state, keys, engine)
         return _signed(answer, request, key)
 
     return app
 
 
 def _signed(answer: JSONResponse, request: Request, key: bytes) -> JSONResponse:
-    """F1: sign the exact answer bytes, bound to the request it answers, with the current key."""
+    """F1: sign the exact answer bytes, bound to the request it answers, with the current key.
+    TD-33: an authenticated caller's answer is signed with that caller's own key."""
+    caller = _caller(request)
     request_signature = request.headers.get(auth.SIGNATURE_HEADER, "")
     answer.headers[auth.RESPONSE_SIGNATURE_HEADER] = auth.response_signature(
-        key, request.url.path, request_signature, bytes(answer.body)
+        caller.current if caller is not None else key,
+        request.url.path,
+        request_signature,
+        bytes(answer.body),
     )
     return answer
 
 
 @dataclass(frozen=True)
 class _Keys:
-    """What authenticates a caller (TD-17, TD-20)."""
+    """What authenticates a caller (TD-17, TD-20; TD-33: per-account keys when ``key_map``)."""
 
     key: bytes
     previous: bytes | None
     clock: Callable[[], int]
+    key_map: Mapping[str, auth.CallerKey] | None = None
 
 
-async def _halt_check(
+def _authenticate(
+    keys: _Keys, incoming: auth.Incoming, request: Request
+) -> tuple[auth.AuthFailure | None, bool]:
+    """TD-33: with a key map every request names its key id and the shared key is never
+    accepted (no silent fallback); the authenticated caller is kept on the request."""
+    if keys.key_map is None:
+        return auth.authenticate(keys.key, incoming, previous=keys.previous, now=keys.clock)
+    failure, caller, used_previous = auth.authenticate_caller(
+        keys.key_map, incoming, now=keys.clock
+    )
+    request.state.caller = caller
+    return failure, used_previous
+
+
+def _caller(request: Request) -> auth.CallerKey | None:
+    caller = getattr(request.state, "caller", None)
+    return caller if isinstance(caller, auth.CallerKey) else None
+
+
+async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kind
     request: Request, state: Any, keys: _Keys, engine: AsyncEngine | None
 ) -> JSONResponse:
     """``POST /v1/halt-check``: the body limit, then the signature, then a read of the halt."""
@@ -289,22 +317,34 @@ async def _halt_check(
             state.too_large += 1
             return _halt_answer([BODY_TOO_LARGE], status=413)
         incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
-        failure, used_previous = auth.authenticate(
-            keys.key, incoming, previous=keys.previous, now=keys.clock
-        )
+        failure, used_previous = _authenticate(keys, incoming, request)
         if used_previous:
             state.previous_key_uses += 1
         if failure is not None:
             state.auth_failures[failure] += 1
             log.warning("halt_check_unauthenticated", reason=failure)
             return _halt_answer([UNAUTHENTICATED], status=401)
-        account_id = _halt_check_account(body)
-        if account_id is None:
-            return _halt_answer([INVALID_REQUEST], status=400)
+        ids = _halt_check_ids(body)
+        if ids is None:
+            return _halt_answer([INVALID_REQUEST, "malformed_body"], status=400)
+        account_id, request_id = ids
+        caller = _caller(request)
+        if caller is not None and caller.account_id != account_id:  # TD-33: never another's
+            state.auth_failures[ACCOUNT_MISMATCH] += 1
+            log.warning("halt_check_account_mismatch")
+            return _halt_answer([ACCOUNT_MISMATCH], status=403)
+        if caller is not None and not await _account_active(engine, account_id):
+            state.auth_failures[ACCOUNT_DISABLED] += 1
+            log.warning("halt_check_account_disabled")
+            return _halt_answer([ACCOUNT_DISABLED], status=403)
         halt = await _halt_of(engine, account_id)
         if halt is None:
             return _halt_answer([HALT_UNKNOWN], status=503)
-        return JSONResponse({"halted": halt.halted, "reasons": list(halt.reasons())})
+        # TD-36 (#267): the answer echoes the request's id inside the signed body, so an answer
+        # captured for one check is refused by the bot for any other. Nothing is stored.
+        return JSONResponse(
+            {"halted": halt.halted, "reasons": list(halt.reasons()), "request_id": str(request_id)}
+        )
     except Exception as exc:
         log.error("halt_check_internal_error", error_type=type(exc).__name__)
         return _halt_answer([HALT_UNKNOWN], status=503)
@@ -315,15 +355,32 @@ def _halt_answer(reasons: list[str], *, status: int) -> JSONResponse:
     return JSONResponse({"halted": True, "reasons": reasons}, status_code=status)
 
 
-def _halt_check_account(body: bytes) -> UUID | None:
-    """The one field of a halt-check body: exactly ``{"account_id": <canonical uuid>}``."""
+def _halt_check_ids(body: bytes) -> tuple[UUID, UUID] | None:
+    """A halt-check body is exactly ``{"account_id": <uuid>, "request_id": <uuid>}`` (TD-36,
+    #267), both canonical, lower-case and non-nil (TD-30). Anything else, the old body without
+    ``request_id`` included, is ``malformed_body``."""
     try:
-        raw = json.loads(body, object_pairs_hook=_unique_keys)
+        raw = json.loads(body, object_pairs_hook=unique_keys)
     except (ValueError, RecursionError):  # TD-34 (#262): nesting too deep is invalid, not 503
         return None
-    if not isinstance(raw, dict) or set(raw) != {"account_id"}:
+    if not isinstance(raw, dict) or set(raw) != {"account_id", "request_id"}:
         return None
-    return _uuid(raw["account_id"])
+    account_id, request_id = _uuid(raw["account_id"]), _uuid(raw["request_id"])
+    if account_id is None or request_id is None:
+        return None
+    return account_id, request_id
+
+
+async def _account_active(engine: AsyncEngine | None, account_id: UUID) -> bool:
+    """TD-33 requirement 5: whether the caller's account is active (0022).
+
+    Raises when it cannot be read: each endpoint's catch-all then answers 503 with a refusal
+    (fail closed), never "active". Used only with per-account keys, where the key names the
+    account; it adds to the halt check and never replaces it."""
+    if engine is None:
+        raise RuntimeError("no database configured")
+    async with engine.begin() as conn:
+        return await account_active(conn, account_id)
 
 
 async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
@@ -428,13 +485,19 @@ async def _capital_of(
     return Capital(state, equity)
 
 
-async def _approve(
-    body: bytes, engine: AsyncEngine | None, latency: Latency, started: int, now: datetime
+async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, database, timing, caller
+    body: bytes,
+    engine: AsyncEngine | None,
+    latency: Latency,
+    started: int,
+    now: datetime,
+    *,
+    caller: auth.CallerKey | None = None,
 ) -> JSONResponse:
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
         try:
-            raw = json.loads(body, object_pairs_hook=_unique_keys)
+            raw = json.loads(body, object_pairs_hook=unique_keys)
         except (ValueError, RecursionError):  # TD-30 duplicate key; TD-34 nesting too deep
             raw = None
     if not isinstance(raw, dict):
@@ -442,6 +505,13 @@ async def _approve(
         return _refusal([INVALID_REQUEST, "malformed_body"])
 
     account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
+    if caller is not None and caller.account_id != account_id:
+        # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
+        log.warning("approval_account_mismatch")
+        return _refusal([ACCOUNT_MISMATCH], status=403)
+    if caller is not None and not await _account_active(engine, caller.account_id):
+        log.warning("approval_account_disabled")
+        return _refusal([ACCOUNT_DISABLED], status=403)
     try:
         valid = ApprovalRequest.model_validate(raw)
     except ValidationError as error:
@@ -501,8 +571,9 @@ def create_app_from_env() -> FastAPI:
     configure_logging(os.environ.get("RISK_LOG_LEVEL", "INFO"))
     key = auth.key_from_env(os.environ)
     previous = auth.previous_key_from_env(os.environ, key)  # TD-20: None outside a rotation
+    key_map = auth.key_map_from_env(os.environ)  # TD-33: per-account keys, when configured
     url = os.environ.get("DATABASE_URL", "")
     engine = create_async_engine(url, pool_pre_ping=True) if url else None
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
-    return create_app(engine, key, previous_key=previous)
+    return create_app(engine, key, previous_key=previous, key_map=key_map)

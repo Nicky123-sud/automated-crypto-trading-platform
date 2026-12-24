@@ -78,16 +78,33 @@ def signed_by(key: bytes) -> Signer:
     }
 
 
+def _echoed(raw: bytes, request: bytes) -> bytes:
+    """The answer with the request's ``request_id`` added, as the service does (TD-36)."""
+    try:
+        answer, sent = json.loads(raw), json.loads(request)
+    except ValueError:
+        return raw
+    if not isinstance(answer, dict) or "request_id" in answer or "request_id" not in sent:
+        return raw
+    return json.dumps({**answer, "request_id": sent["request_id"]}).encode()
+
+
 class Fake:
     """Answers each path from a script, signed by ``signer``; records (path, body, headers,
     timeout) and the answers it gave."""
 
     def __init__(
-        self, approvals: Any = None, halt: Any = CLEAR, signer: Signer | None = None
+        self,
+        approvals: Any = None,
+        halt: Any = CLEAR,
+        signer: Signer | None = None,
+        *,
+        echo: bool = True,
     ) -> None:
         approvals = (200, approve_body()) if approvals is None else approvals
         self.answers = {"/v1/approvals": approvals, "/v1/halt-check": halt}
         self.signer = signed_by(KEY) if signer is None else signer
+        self.echo = echo  # TD-36: like the service, echo the halt check's request id
         self.sent: list[tuple[str, bytes, Mapping[str, str], float]] = []
         self.given: list[tuple[int, Mapping[str, str], bytes]] = []
 
@@ -100,6 +117,8 @@ class Fake:
         if isinstance(answer, BaseException):
             raise answer
         status, raw = answer
+        if self.echo and path == "/v1/halt-check":
+            raw = _echoed(raw, body)
         given = (status, self.signer(path, headers[risk_http.SIGNATURE_HEADER], raw), raw)
         self.given.append(given)
         return given
@@ -215,7 +234,10 @@ def test_an_approval_gives_its_quantity_and_ids_then_the_halt_is_checked_last() 
     assert is_approved(confirmed)
     assert (confirmed.approval_id, confirmed.client_order_id) == (APPROVAL_ID, CLIENT_ID)
     assert fake.paths() == ["/v1/approvals", "/v1/halt-check"]  # the halt read is the last call
-    assert json.loads(fake.sent[1][1]) == {"account_id": ACCOUNT}
+    halt_body = json.loads(fake.sent[1][1])
+    assert set(halt_body) == {"account_id", "request_id"}  # TD-36: exactly these two
+    assert halt_body["account_id"] == ACCOUNT
+    assert str(uuid.UUID(halt_body["request_id"])) == halt_body["request_id"]  # canonical uuid4
 
 
 @pytest.mark.parametrize(
@@ -632,3 +654,34 @@ def test_the_transport_ignores_proxy_settings(
     assert (status, raw) == (200, b"{}")
     assert target_hits == ["/v1/approvals"]  # the configured URL, directly
     assert proxy_hits == [target + "/control"]  # and never the proxy
+
+
+def test_td36_each_halt_check_sends_a_fresh_request_id() -> None:
+    fake = Fake()
+    risk = client(fake)
+    assert risk.halt_reason() is None
+    assert risk.halt_reason() is None
+    first, second = (json.loads(body)["request_id"] for _, body, *_ in fake.sent)
+    assert first != second
+
+
+def test_td36_an_answer_captured_for_another_check_is_refused() -> None:
+    """A "not halted" answer the service signed for one check, replayed for the next (the N1
+    replay within the freshness window): refused, no entry."""
+    captured = Fake()
+    assert client(captured).halt_reason() is None
+    status, _, raw = captured.given[0]
+    replay = Fake(halt=(status, raw), echo=False)  # the same signed body, another request
+    assert client(replay).halt_reason() == "halt_unknown"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        b'{"halted": false, "reasons": []}',  # the pre-TD-36 answer: no echo
+        b'{"halted": false, "reasons": [], "request_id": null}',
+        b'{"halted": false, "reasons": [], "request_id": "00000000-0000-4000-8000-000000000000"}',
+    ],
+)
+def test_td36_an_answer_without_this_checks_id_is_halt_unknown(answer: bytes) -> None:
+    assert client(Fake(halt=(200, answer), echo=False)).halt_reason() == "halt_unknown"

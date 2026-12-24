@@ -65,6 +65,7 @@ RISK_CONFIG_ENV: Final = "TRADEPLAT_RISK_CONFIG"
 # S4-09: the risk service for dry-run entries. Any of them missing means no entry at all.
 RISK_URL_ENV: Final = "TRADEPLAT_RISK_URL"
 RISK_KEY_ENV: Final = "RISK_SERVICE_KEY"
+RISK_KEY_ID_ENV: Final = "RISK_SERVICE_KEY_ID"  # TD-33: set with a per-account key
 ACCOUNT_ENV: Final = "TRADEPLAT_ACCOUNT_ID"
 CONFIG_VERSION_ENV: Final = "TRADEPLAT_CONFIG_VERSION"
 MIN_KEY_LENGTH: Final = 32  # as riskengine.auth
@@ -162,6 +163,7 @@ class TradeSignalStrategy(IStrategy):
                 account_id=account,
                 strategy=strategy_name(type(self).__name__),
                 config_version=version,
+                key_id=os.environ.get(RISK_KEY_ID_ENV) or None,
             )
         except Exception as exc:  # fail closed: never shows the key
             log.warning(
