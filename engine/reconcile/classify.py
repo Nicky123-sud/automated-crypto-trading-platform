@@ -37,6 +37,7 @@ from typing import Final, Literal
 
 __all__ = [
     "ASSETS",
+    "BASE_OF",
     "FEE_TOLERANCE",
     "IN_FLIGHT",
     "IN_FLIGHT_KINDS",
@@ -51,6 +52,7 @@ __all__ = [
     "classify",
     "expected_balances",
     "outcome_of",
+    "tolerance",
 ]
 
 IN_FLIGHT: Final = timedelta(seconds=10)  # ADR-011 R5a
@@ -196,7 +198,8 @@ def expected_balances(baseline: Baseline, fills: Sequence[Fill]) -> dict[str, De
     return out
 
 
-def _tolerance(asset: str, step_sizes: Mapping[str, Decimal]) -> Decimal:
+def tolerance(asset: str, step_sizes: Mapping[str, Decimal]) -> Decimal:
+    """The ADR-011 R5a tolerance of one asset's balance (also the ledger check's, S4-13)."""
     if asset == QUOTE:
         return FEE_TOLERANCE
     return step_sizes[BASE_OF[asset]]
@@ -226,7 +229,7 @@ def _balances(ours: OurView, seen: ExchangeView, now: datetime) -> list[Differen
         if difference == 0:
             continue
         detail = {"difference": format(difference, "f")}
-        if abs(difference) <= _tolerance(asset, seen.step_sizes):
+        if abs(difference) <= tolerance(asset, seen.step_sizes):
             out.append(Difference("balance_rounding", True, asset, detail))
         elif asset in in_flight:
             out.append(Difference("balance_in_flight", True, asset, detail))

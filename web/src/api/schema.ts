@@ -319,6 +319,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/capital/sweeps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sweeps */
+        get: operations["sweeps_api_v1_capital_sweeps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/capital/sweeps/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Sweep */
+        post: operations["confirm_sweep_api_v1_capital_sweeps_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/configs/{config_id}/approve": {
         parameters: {
             query?: never;
@@ -1643,6 +1677,47 @@ export interface components {
              */
             scope: "account" | "platform";
         };
+        /** Sweep */
+        Sweep: {
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /** Difference */
+            difference: string | null;
+            /** Instructed */
+            instructed: string;
+            /**
+             * Instructed At
+             * Format: date-time
+             */
+            instructed_at: string;
+            /** Instruction Id */
+            instruction_id: number;
+            /** Moved */
+            moved: string | null;
+            /** Period */
+            period: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated";
+        };
+        /** SweepConfirmOut */
+        SweepConfirmOut: {
+            /** Difference */
+            difference: string;
+            /** Instructed */
+            instructed: string;
+            /** Instruction Id */
+            instruction_id: number;
+            /** Moved */
+            moved: string;
+        };
+        /** SweepsOut */
+        SweepsOut: {
+            /** Items */
+            items: components["schemas"]["Sweep"][];
+        };
         /** UserOut */
         UserOut: {
             /**
@@ -2369,6 +2444,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StartingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sweeps_api_v1_capital_sweeps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepsOut"];
+                };
+            };
+        };
+    };
+    confirm_sweep_api_v1_capital_sweeps_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepConfirmOut"];
                 };
             };
             /** @description Validation Error */
