@@ -122,7 +122,11 @@ def test_a_config_above_the_ceiling_is_refused(tmp_path: Path) -> None:
 
 
 def test_a_stricter_config_sizes_smaller() -> None:
-    strict = BacktestRiskClient(RiskConfig(Decimal("0.001"), Decimal("0.10"), Decimal("0.02")))
+    strict = BacktestRiskClient(
+        RiskConfig(
+            Decimal("0.001"), Decimal("0.10"), Decimal("0.02"), Decimal("0.30"), Decimal("0.60")
+        )
+    )
     assert strict.size(request()).quantity < client.size(request()).quantity
 
 
