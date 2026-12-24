@@ -179,6 +179,8 @@ def test_the_ceilings_are_the_approved_ones() -> None:
         "risk_per_trade": D("0.005"),
         "max_drawdown": D("0.10"),
         "daily_loss_limit": D("0.02"),
+        "max_pair_exposure": D("0.30"),  # A72
+        "max_total_exposure": D("0.60"),  # A72
     } == APPROVED_CEILINGS
     from pathlib import Path  # noqa: PLC0415 - only this test reads the file
 
