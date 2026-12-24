@@ -24,6 +24,21 @@ export type Portfolio = Schemas["PortfolioOut"];
 export type Halt = Schemas["HaltOut"];
 export type HaltRow = Schemas["HaltRow"];
 export type Metrics = Schemas["MetricsOut"];
+// S3-11 Part B: research-run metadata (S3-11 Part A); every value is simulated or unavailable.
+export type BacktestPage = Schemas["RunPage"];
+export type BacktestRun = Schemas["RunOut"];
+export interface BacktestQuery {
+  limit?: number;
+  offset?: number;
+}
+// S4-16 Part B: the account's orders and fills (S4-16 Part A); labelled testnet or unavailable.
+export type OrderPage = Schemas["OrderPage"];
+export type OrderItem = Schemas["OrderOut"];
+export type FillPage = Schemas["FillPage"];
+export type FillItem = Schemas["FillOut"];
+// S4-06 Part A: the permission gate's latest reasons per strategy and pair (own account only).
+export type NotTrading = Schemas["NotTradingOut"];
+export type GateReasons = Schemas["GateReasons"];
 export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
 export type Timeframe = "1m" | "5m" | "1h" | "1d";
 export interface CandleQuery {
@@ -57,8 +72,13 @@ async function call<T>(
   path: keyof paths,
   init: RequestInit,
   query?: Record<string, string>,
+  params?: Record<string, string>,
 ): Promise<ApiResult<T>> {
-  const url = query ? `${path}?${new URLSearchParams(query).toString()}` : path;
+  let route: string = path;
+  for (const [name, value] of Object.entries(params ?? {})) {
+    route = route.replace(`{${name}}`, encodeURIComponent(value));
+  }
+  const url = query ? `${route}?${new URLSearchParams(query).toString()}` : route;
   let response: Response;
   try {
     response = await fetcher(url, {
@@ -129,6 +149,39 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     halt: () => call<Halt>(fetcher, "/api/v1/halt", { method: "GET" }),
     metrics: () =>
       call<Metrics>(fetcher, "/api/v1/metrics", { method: "GET" }, { scope: "simulated" }),
+    /** S3-11: research runs, platform admin and owner only (admin context). */
+    backtests: (q: BacktestQuery = {}) =>
+      call<BacktestPage>(
+        fetcher,
+        "/api/v1/backtests",
+        { method: "GET" },
+        Object.keys(q).length
+          ? Object.fromEntries(Object.entries(q).map(([k, v]) => [k, String(v)]))
+          : undefined,
+      ),
+    /** S4-06: why the active account is not trading, per strategy and pair. */
+    notTrading: () => call<NotTrading>(fetcher, "/api/v1/not-trading-because", { method: "GET" }),
+    /** S4-16: the signed-in user's own account only (any other id is 404). */
+    orders: (accountId: string, cursor?: string) =>
+      call<OrderPage>(
+        fetcher,
+        "/api/v1/accounts/{account_id}/orders",
+        { method: "GET" },
+        cursor ? { cursor } : undefined,
+        { account_id: accountId },
+      ),
+    fills: (accountId: string, cursor?: string) =>
+      call<FillPage>(
+        fetcher,
+        "/api/v1/accounts/{account_id}/fills",
+        { method: "GET" },
+        cursor ? { cursor } : undefined,
+        { account_id: accountId },
+      ),
+    backtest: (runId: string) =>
+      call<BacktestRun>(fetcher, "/api/v1/backtests/{run_id}", { method: "GET" }, undefined, {
+        run_id: runId,
+      }),
   };
 }
 

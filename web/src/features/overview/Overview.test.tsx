@@ -248,8 +248,17 @@ describe("TD-23 and TD-24: layout rules", () => {
   });
 
   it("no value or badge may break inside a word", () => {
-    expect(CSS).not.toContain("overflow-wrap: anywhere");
-    expect(CSS).not.toMatch(/word-break:\s*break-all/);
+    // The Overview's rules only: other pages (.facts, orders and backtests) may wrap long ids anywhere.
+    const rules = CSS.match(/[^{}]*\{[^{}]*\}/g) ?? [];
+    const checked = rules.filter((rule) => /\.(tiles?|cards?|metrics|source|value|halt|stale|sub|symbol)\b/.test(rule.split("{")[0] ?? ""));
+    expect(checked.length).toBeGreaterThan(10);
+    for (const rule of checked) {
+      expect(rule).not.toMatch(/overflow-wrap:\s*(anywhere|break-word)|word-break:\s*break-(all|word)/);
+    }
+    for (const selector of [".metrics dd", ".source"]) {
+      const own = rules.filter((rule) => rule.split("{")[0]?.replace(/\/\*[\s\S]*?\*\//g, "").trim() === selector);
+      expect(own.join(""), selector).toContain("overflow-wrap: normal;");
+    }
   });
 
   it("a price tile's market-data badge sits under the symbol and never wraps (#228 review)", () => {

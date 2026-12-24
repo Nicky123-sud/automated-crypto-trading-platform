@@ -170,6 +170,26 @@
         "title": "ApprovedOut",
         "type": "object"
       },
+      "ArtifactOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/LabelledText"
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/LabelledText"
+          },
+          "size_bytes": {
+            "$ref": "#/components/schemas/LabelledInt"
+          }
+        },
+        "required": [
+          "sha256",
+          "kind",
+          "size_bytes"
+        ],
+        "title": "ArtifactOut",
+        "type": "object"
+      },
       "Balance": {
         "properties": {
           "asset": {
@@ -696,6 +716,122 @@
         "title": "ErasedOut",
         "type": "object"
       },
+      "FillOut": {
+        "properties": {
+          "fee": {
+            "title": "Fee",
+            "type": "string"
+          },
+          "fee_asset": {
+            "title": "Fee Asset",
+            "type": "string"
+          },
+          "filled_at": {
+            "format": "date-time",
+            "title": "Filled At",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "quantity",
+          "price",
+          "fee",
+          "fee_asset",
+          "filled_at",
+          "source"
+        ],
+        "title": "FillOut",
+        "type": "object"
+      },
+      "FillPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FillOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "as_of"
+        ],
+        "title": "FillPage",
+        "type": "object"
+      },
+      "GateReasons": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "pair": {
+            "title": "Pair",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategy",
+          "pair",
+          "reasons",
+          "as_of"
+        ],
+        "title": "GateReasons",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1085,6 +1221,126 @@
         "title": "LabelPayload",
         "type": "object"
       },
+      "LabelledInt": {
+        "properties": {
+          "label": {
+            "enum": [
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "LabelledInt",
+        "type": "object"
+      },
+      "LabelledList": {
+        "properties": {
+          "label": {
+            "enum": [
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "LabelledList",
+        "type": "object"
+      },
+      "LabelledText": {
+        "properties": {
+          "label": {
+            "enum": [
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "LabelledText",
+        "type": "object"
+      },
+      "LabelledTime": {
+        "properties": {
+          "label": {
+            "enum": [
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "LabelledTime",
+        "type": "object"
+      },
       "ListOut": {
         "properties": {
           "configs": {
@@ -1288,6 +1544,165 @@
           "next"
         ],
         "title": "NextOut",
+        "type": "object"
+      },
+      "NotServed": {
+        "properties": {
+          "label": {
+            "const": "unavailable",
+            "default": "unavailable",
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "null"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "NotServed",
+        "type": "object"
+      },
+      "NotTradingOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GateReasons"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "NotTradingOut",
+        "type": "object"
+      },
+      "OrderOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filled_quantity": {
+            "title": "Filled Quantity",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "pair": {
+            "title": "Pair",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "limit",
+              "market"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "pair",
+          "side",
+          "type",
+          "quantity",
+          "price",
+          "state",
+          "filled_quantity",
+          "created_at",
+          "updated_at",
+          "source"
+        ],
+        "title": "OrderOut",
+        "type": "object"
+      },
+      "OrderPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor",
+          "as_of"
+        ],
+        "title": "OrderPage",
         "type": "object"
       },
       "PortfolioOut": {
@@ -1677,6 +2092,111 @@
         "title": "RegisteredOut",
         "type": "object"
       },
+      "RunOut": {
+        "properties": {
+          "artifact": {
+            "$ref": "#/components/schemas/ArtifactOut"
+          },
+          "charts": {
+            "$ref": "#/components/schemas/NotServed"
+          },
+          "code_commit": {
+            "$ref": "#/components/schemas/LabelledText"
+          },
+          "config_hash": {
+            "$ref": "#/components/schemas/LabelledText"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/LabelledTime"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs_hash": {
+            "$ref": "#/components/schemas/LabelledText"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LabelledText"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "pairs": {
+            "$ref": "#/components/schemas/LabelledList"
+          },
+          "period_end": {
+            "$ref": "#/components/schemas/LabelledTime"
+          },
+          "period_start": {
+            "$ref": "#/components/schemas/LabelledTime"
+          },
+          "report_body": {
+            "$ref": "#/components/schemas/NotServed"
+          },
+          "run_kind": {
+            "$ref": "#/components/schemas/LabelledText"
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/LabelledText"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/VerdictOut"
+          }
+        },
+        "required": [
+          "id",
+          "strategy",
+          "run_kind",
+          "period_start",
+          "period_end",
+          "pairs",
+          "config_hash",
+          "inputs_hash",
+          "artifact",
+          "code_commit",
+          "created_at",
+          "verdict",
+          "metrics",
+          "report_body",
+          "charts"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
+      "RunPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "limit",
+          "offset",
+          "total"
+        ],
+        "title": "RunPage",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "active_account_id": {
@@ -1996,6 +2516,66 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VerdictOut": {
+        "description": "The G1 verdict: ``not_evaluated`` for a run recorded before the runner evaluated G1.",
+        "properties": {
+          "criteria": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria"
+          },
+          "label": {
+            "enum": [
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "provisional": {
+            "default": false,
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "provisional_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisional Reason"
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "fail",
+              "inconclusive",
+              "not_evaluated"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "label",
+          "criteria"
+        ],
+        "title": "VerdictOut",
+        "type": "object"
+      },
       "ViewerOut": {
         "description": "The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the\nemail belongs to a registered user. The audit row keeps the true outcome.",
         "properties": {
@@ -2176,6 +2756,150 @@
         "summary": "Put Key",
         "tags": [
           "exchange keys"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/fills": {
+      "get": {
+        "operationId": "list_fills_api_v1_accounts__account_id__fills_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Fills",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/orders": {
+      "get": {
+        "operationId": "list_orders_api_v1_accounts__account_id__orders_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Orders",
+        "tags": [
+          "orders"
         ]
       }
     },
@@ -2567,6 +3291,123 @@
         "summary": "Totp",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/backtests": {
+      "get": {
+        "operationId": "list_backtests_api_v1_backtests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "strategy",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Strategy"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Backtests",
+        "tags": [
+          "backtests"
+        ]
+      }
+    },
+    "/api/v1/backtests/{run_id}": {
+      "get": {
+        "operationId": "get_backtest_api_v1_backtests__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Backtest",
+        "tags": [
+          "backtests"
         ]
       }
     },
@@ -3036,6 +3877,27 @@
         "summary": "Metrics",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/not-trading-because": {
+      "get": {
+        "operationId": "not_trading_because_api_v1_not_trading_because_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotTradingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Not Trading Because",
+        "tags": [
+          "risk"
         ]
       }
     },

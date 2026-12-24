@@ -100,6 +100,21 @@ STRATEGY_CONFIG = BASELINE.with_name("0014_strategy_config.py")
 # S4-05: 0015 (S4-03) is frozen too now that 0016 builds on it.
 EQUITY_CAPITAL_SHA256 = "2a67b1a078681c156fcc9f58af9fccd39ab8564ef1ec13586c967366f7836824"
 EQUITY_CAPITAL = BASELINE.with_name("0015_equity_capital.py")
+# S4-10: 0016 (S4-05, merged as c9a1e39) is frozen too now that 0017 builds on it.
+DAILY_LOSS_SHA256 = "d304b71b5106bbffbcf249fab5d80ba0e8b1fe6d641a672d8e13ee70f84d60c1"
+DAILY_LOSS = BASELINE.with_name("0016_daily_loss.py")
+# S4-16 Part A: 0017 (S4-10, merged as 1303026) is frozen too now that 0018 builds on it.
+ORDERS_FILLS_SHA256 = "082ffc5c6548e21983094cda51af0952b4fb91db22a5535974aad81d4d5ac94f"
+ORDERS_FILLS = BASELINE.with_name("0017_orders_fills.py")
+# S4-12 Part A: 0018 (S4-16 Part A, merged as d51f879) is frozen too now that 0019 builds on it.
+ORDERS_READ_SHA256 = "960454bc8226aa551091c88a8129bf6e2a1949ad9a8e91455f2c29e607f9c9eb"
+ORDERS_READ = BASELINE.with_name("0018_orders_read_api.py")
+# S4-06 Part A: 0020 (TD-35) is frozen too now that 0021 builds on it.
+ORDERS_COLUMN_GRANT_SHA256 = "54ef8e8f53665a8373dfd06a5e23a0f9dd4260e8f04a8fdd711dcdbc5bf47200"
+ORDERS_COLUMN_GRANT = BASELINE.with_name("0020_orders_column_grant.py")
+# TD-33: 0021 (S4-06 Part A, merged as 0945660) is frozen too now that 0022 builds on it.
+NOT_TRADING_SHA256 = "aa0dbe7c67eab86ed57acb33e9ce0ac019d972ba087a70ed5fa3eb15150f88c4"
+NOT_TRADING = BASELINE.with_name("0021_not_trading_because.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -179,6 +194,8 @@ def test_round_trip() -> None:
     command.downgrade(alembic_config(), "0014")
     command.upgrade(alembic_config(), "head")
     command.downgrade(alembic_config(), "0015")
+    command.upgrade(alembic_config(), "head")
+    command.downgrade(alembic_config(), "0016")
     command.upgrade(alembic_config(), "head")
 
 
@@ -576,3 +593,112 @@ def test_duplicate_candle_is_rejected(conn: Connection) -> None:
     conn.execute(text(row))
     with pytest.raises(DBAPIError, match="duplicate key"):
         conn.execute(text(row))
+
+
+def test_daily_loss_migration_is_unchanged() -> None:
+    content = DAILY_LOSS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == DAILY_LOSS_SHA256
+
+
+def test_orders_fills_migration_is_unchanged() -> None:
+    content = ORDERS_FILLS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ORDERS_FILLS_SHA256
+
+
+def test_orders_read_migration_is_unchanged() -> None:
+    content = ORDERS_READ.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ORDERS_READ_SHA256
+
+
+def test_orders_column_grant_migration_is_unchanged() -> None:
+    content = ORDERS_COLUMN_GRANT.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ORDERS_COLUMN_GRANT_SHA256
+
+
+def test_not_trading_because_migration_is_unchanged() -> None:
+    content = NOT_TRADING.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == NOT_TRADING_SHA256
+
+
+def test_downgrade_of_risk_account_active_restores_the_previous_shape_exactly() -> None:
+    """TD-33: 0022's downgrade drops the function and its grant."""
+    previous = "0021"  # S4-06 Part A
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_not_trading_because_restores_the_previous_shape_exactly() -> None:
+    """S4-06 Part A: 0021's downgrade drops the function and its grant."""
+    previous = "0020"  # TD-35
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_orders_column_grant_restores_the_previous_shape_exactly() -> None:
+    """TD-35: 0020's downgrade gives api_app back 0018's table-level SELECT, exactly."""
+    previous = "0019"  # S4-12 Part A
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_reconciliation_restores_the_previous_shape_exactly() -> None:
+    """S4-12 Part A: 0019's downgrade drops the runs table, its function, trigger and view."""
+    previous = "0018"  # S4-16 Part A
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_orders_read_grant_restores_the_previous_shape_exactly() -> None:
+    """S4-16 Part A: 0018's downgrade takes back api_app's SELECT on orders and fills."""
+    previous = "0017"  # S4-10
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_orders_and_fills_restores_the_previous_shape_exactly() -> None:
+    """S4-10: 0017's downgrade drops the three tables, the four functions and the trigger."""
+    previous = "0016"  # S4-05
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")

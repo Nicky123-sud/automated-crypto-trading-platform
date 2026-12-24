@@ -98,6 +98,10 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | governance workflow | `.github/workflows/governance.yml`, stdlib-only checks; the required status check until S1-03 |
 | CODEOWNERS | Requests owner review; not set as required (approvals = 0, single owner) |
 
+## Exchange client (S4-10)
+
+No new tool. `engine/execution` uses the Python standard library (`urllib.request`, `hmac`, `hashlib`) for the signed Binance Spot Testnet client, as `engine/keycheck` does. CCXT was considered and not added: it would be a new dependency for five endpoints, and its own retry logic would sit between our lookup-before-retry rule and the exchange.
+
 ## Excluded or deferred
 
 - Any third-party Claude Code skills, MCP servers or VS Code extensions beyond the official Python, Ruff and Docker extensions: none approved.

@@ -23,10 +23,24 @@ from riskengine.daily_loss import (
     lateness,
     midnight,
 )
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
 from riskengine.pipeline import Capital
+from riskengine.reconciliation import Reconciliation
 
 from tradecore.config import APPROVED_CEILINGS
+
+# S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
+# with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
+# gone.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+GATE = "<the production gate refusal>"
+
+# S4-12: a fresh, clean reconciliation, so these tests reach the checks after it.
+RECONCILED = Reconciliation(
+    datetime(2026, 12, 15, tzinfo=UTC), "clean", datetime(2026, 12, 15, tzinfo=UTC)
+)
 
 D = Decimal
 
@@ -63,7 +77,9 @@ def day(start: D | None = START, *, taken: datetime = ON_TIME, paused: bool = Fa
 def decide(
     daily: Daily | None, equity: D | None, halt: Halt | None = NOT_HALTED
 ) -> pipeline.Decision:
-    decision = pipeline.decide_safely(REQUEST, halt, daily, capital(equity))
+    decision = pipeline.decide_safely(
+        REQUEST, halt, daily, capital(equity), reconciliation=RECONCILED
+    )
     assert decision.decision == "refuse" and decision.quantity is None
     return decision
 
@@ -94,12 +110,12 @@ def test_the_boundary(equity: D, paused: bool) -> None:
         assert decision.pause.loss == (D("10000") - equity) / D("10000")
         assert decision.pause.day == DAY
     else:
-        assert decision.reasons == ("not_implemented",) and decision.pause is None
+        assert decision.reasons == GATE_REFUSES and decision.pause is None
 
 
 def test_a_gain_is_not_a_loss() -> None:
     assert daily_loss.daily_loss(D("10000"), D("12000")) == D("-0.2")
-    assert decide(day(), D("12000")).reasons == ("not_implemented",)
+    assert decide(day(), D("12000")).reasons == GATE_REFUSES
 
 
 def test_the_loss_needs_a_positive_start() -> None:
@@ -136,7 +152,7 @@ def test_an_unreadable_day_refuses_without_a_pause() -> None:
 
 def test_unreadable_capital_refuses_without_a_pause() -> None:
     """A read failure is not a measured loss: the capital check refuses, and nothing is paused."""
-    decision = pipeline.decide_safely(REQUEST, NOT_HALTED, day(), None)
+    decision = pipeline.decide_safely(REQUEST, NOT_HALTED, day(), None, reconciliation=RECONCILED)
     assert decision.reasons == ("capital_unknown",) and decision.pause is None
 
 
@@ -159,7 +175,9 @@ def test_the_halt_still_comes_first() -> None:
 def test_the_daily_check_comes_before_the_capital_floor() -> None:
     """Right after the halt (the ticket): a breach of both is reported as the daily loss."""
     below_floor = Capital(CapitalState(D("10000"), D("9000"), D("10000")), D("8000"))
-    decision = pipeline.decide_safely(REQUEST, NOT_HALTED, day(), below_floor)
+    decision = pipeline.decide_safely(
+        REQUEST, NOT_HALTED, day(), below_floor, reconciliation=RECONCILED
+    )
     assert decision.reasons == ("daily_loss_limit",)
 
 
@@ -185,7 +203,7 @@ def test_the_start_of_day_tolerance(taken: datetime, refused: bool) -> None:
             int((taken - midnight(DAY)).total_seconds())
         )
     else:
-        assert decision.reasons == ("not_implemented",)
+        assert decision.reasons == GATE_REFUSES
 
 
 def test_the_tolerance_is_five_minutes_at_most() -> None:
@@ -212,7 +230,7 @@ def test_the_next_days_valid_start_restores_entries() -> None:
     day1 = day(taken=datetime(2026, 12, 10, 0, 40, tzinfo=UTC))
     day2 = day(taken=datetime(2026, 12, 11, 0, 0, 20, tzinfo=UTC))
     assert decide(day1, D("10000")).reasons == ("start_of_day_unknown",)
-    assert decide(day2, D("10000")).reasons == ("not_implemented",)
+    assert decide(day2, D("10000")).reasons == GATE_REFUSES
 
 
 # The UTC day (A44) -------------------------------------------------------------------------------
@@ -242,4 +260,4 @@ def test_exits_never_ask_for_an_approval() -> None:
 def test_the_capital_check_alone_still_refuses_unknown_equity() -> None:
     """Defence in depth: S4-05 meets missing equity first; S4-03's own check still refuses it."""
     alone = pipeline._capital_check(capital(None))
-    assert alone is not None and alone.reasons == ("equity_unknown",)
+    assert isinstance(alone, pipeline.Decision) and alone.reasons == ("equity_unknown",)

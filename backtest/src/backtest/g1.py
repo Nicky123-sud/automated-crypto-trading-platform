@@ -20,8 +20,10 @@ criteria and counts only, never a parameter, a balance or a metric value (A32), 
 
 **The sideways-period rule is a proposal (OWNER DECISION REQUIRED):** a run of at least
 :data:`SIDEWAYS_DAYS` consecutive days in which the reference pair's daily closes stay within a
-band of :data:`SIDEWAYS_BAND` (max over min, minus one). No real verdict is recorded before the
-owner decides it.
+band of :data:`SIDEWAYS_BAND` (max over min, minus one). Until the owner decides it (#223),
+every verdict is still recorded, but marked **provisional**: :data:`SIDEWAYS_RULE_STATUS` is
+``"proposed"``, the runner writes it to the run's metrics as ``g1rule_sideways``, and the read API
+shows the verdict as provisional with the reason. The owner's decision sets it to ``"approved"``.
 
 A verdict is the developer's recorded assessment. It is never a gate pass by itself, and never
 permission to trade. Decimal only (NEW-6).
@@ -31,8 +33,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import fields
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from itertools import pairwise
 from typing import Any, Final
 
 from tradecore.metrics import Metrics
@@ -47,10 +50,14 @@ __all__ = [
     "MIN_YEARS",
     "SIDEWAYS_BAND",
     "SIDEWAYS_DAYS",
+    "SIDEWAYS_RULE_STATUS",
+    "consecutive_days",
     "daily_closes",
+    "data_coverage",
     "g1",
     "sideways_runs",
     "summary",
+    "within_sideways_band",
 ]
 
 MIN_YEARS: Final = 3
@@ -59,6 +66,8 @@ MIN_PROFIT_FACTOR: Final = Decimal("1.2")
 MAX_DRAWDOWN: Final = Decimal("0.10")  # the approved maximum drawdown (A4); never looser
 MIN_TRADES: Final = 100
 SIDEWAYS_DAYS: Final = 60  # Provisional: OWNER DECISION REQUIRED
+# "proposed" until the owner decides the sideways rule (#223); then "approved" (S3-11 B1).
+SIDEWAYS_RULE_STATUS: Final = "proposed"
 SIDEWAYS_BAND: Final = Decimal("0.20")  # Provisional: OWNER DECISION REQUIRED
 METRICS: Final = tuple(f.name for f in fields(Metrics))
 CRITERIA: Final = (
@@ -89,44 +98,87 @@ def _years_later(start: date, years: int) -> date:
         return start.replace(year=start.year + years, day=28)
 
 
-def sideways_runs(closes: Sequence[tuple[date, Decimal]]) -> int:
+def within_sideways_band(
+    window: Sequence[Decimal], *, days: int = SIDEWAYS_DAYS, band: Decimal = SIDEWAYS_BAND
+) -> bool:
+    """The one sideways test (S3-12; shared with ``backtest.regime``): at least ``days`` daily
+    closes whose highest is at most ``band`` above the lowest. Exact Decimal arithmetic. The
+    keyword values default to the proposed rule; other values are for #223's sensitivity study
+    (Part C) only."""
+    if len(window) < days:
+        return False
+    low, high = min(window), max(window)
+    return low > 0 and high / low - _ONE <= band
+
+
+def consecutive_days(days_seen: Sequence[date]) -> bool:
+    """True when the dates are strictly one calendar day apart, in order (no gap, no repeat)."""
+    return all(b - a == timedelta(days=1) for a, b in pairwise(days_seen))
+
+
+def sideways_runs(
+    closes: Sequence[tuple[date, Decimal]],
+    *,
+    days: int = SIDEWAYS_DAYS,
+    band: Decimal = SIDEWAYS_BAND,
+) -> int:
     """How many separate sideways runs the daily closes contain (proposal; see the module text).
 
-    A run is a stretch of at least :data:`SIDEWAYS_DAYS` consecutive days whose closes stay
-    within :data:`SIDEWAYS_BAND`; once one is found, the search starts again after it."""
+    A run is a stretch of ``days`` **consecutive calendar days** whose closes stay within
+    ``band``; once one is found, the search starts again after it. A window with a missing,
+    repeated or out-of-order day is never a run (batch 13 finding, #223 case 6: the search used
+    to slide by list position and could count a run across a missing day)."""
     runs = 0
     start = 0
-    while start + SIDEWAYS_DAYS <= len(closes):
-        window = [c for _, c in closes[start : start + SIDEWAYS_DAYS]]
-        low, high = min(window), max(window)
-        if low > 0 and high / low - _ONE <= SIDEWAYS_BAND:
+    while start + days <= len(closes):
+        window = closes[start : start + days]
+        if consecutive_days([d for d, _ in window]) and within_sideways_band(
+            [c for _, c in window], days=days, band=band
+        ):
             runs += 1
-            start += SIDEWAYS_DAYS
+            start += days
         else:
             start += 1
     return runs
 
 
 def _coverage(
-    start: date, end: date, closes: Sequence[tuple[date, Decimal]]
+    start: date,
+    end: date,
+    closes: Sequence[tuple[date, Decimal]],
+    *,
+    days: int = SIDEWAYS_DAYS,
+    band: Decimal = SIDEWAYS_BAND,
 ) -> tuple[bool, list[str]]:
     reasons: list[str] = []
     if end < _years_later(start, MIN_YEARS):
         reasons.append(f"data: less than {MIN_YEARS} years of candles")
     if not (start <= date(BEAR_YEAR, 1, 1) and end >= date(BEAR_YEAR + 1, 1, 1)):
         reasons.append(f"data: the period does not cover the whole of {BEAR_YEAR}")
-    days = [d for d, _ in closes]
+    dates = [d for d, _ in closes]
     expected = (end - start).days
-    missing = expected - len(set(days))
-    inside = all(start <= d < end for d in days)
-    if not closes or missing > 0 or not inside or len(set(days)) != len(days):
+    missing = expected - len(set(dates))
+    inside = all(start <= d < end for d in dates)
+    if not closes or missing > 0 or not inside or len(set(dates)) != len(dates):
         reasons.append(f"data: {max(missing, 0)} day(s) missing or out of the period")
-    if sideways_runs(sorted(closes)) < 1:
+    if sideways_runs(sorted(closes), days=days, band=band) < 1:
         reasons.append(
-            f"data: no sideways period ({SIDEWAYS_DAYS} days within a"
-            f" {int(SIDEWAYS_BAND * 100)}% band; definition: OWNER DECISION REQUIRED)"
+            f"data: no sideways period ({days} days within a"
+            f" {int(band * 100)}% band; definition: OWNER DECISION REQUIRED)"
         )
     return not reasons, reasons
+
+
+def data_coverage(
+    start: date,
+    end: date,
+    closes: Sequence[tuple[date, Decimal]],
+    *,
+    days: int = SIDEWAYS_DAYS,
+    band: Decimal = SIDEWAYS_BAND,
+) -> tuple[bool, list[str]]:
+    """G1 criterion 1 alone (data coverage, a sideways period included), for #223 Part C."""
+    return _coverage(start, end, closes, days=days, band=band)
 
 
 def _metrics(report: Mapping[str, Any], level: str) -> Mapping[str, Any] | None:
@@ -149,7 +201,13 @@ def _date(text: object) -> date | None:
         return None
 
 
-def g1(report: Mapping[str, Any], daily_closes: Sequence[tuple[date, Decimal]]) -> dict[str, Any]:
+def g1(
+    report: Mapping[str, Any],
+    daily_closes: Sequence[tuple[date, Decimal]],
+    *,
+    days: int = SIDEWAYS_DAYS,
+    band: Decimal = SIDEWAYS_BAND,
+) -> dict[str, Any]:
     """The G1 verdict for one S3-04 report and the reference pair's daily closes over its period.
 
     ``{"verdict": "pass" | "fail", "reasons": [...], "criteria": {...}, "basis": ...}``."""
@@ -162,7 +220,7 @@ def g1(report: Mapping[str, Any], daily_closes: Sequence[tuple[date, Decimal]]) 
         checks["data_coverage"] = False
         reasons.append("data: the report has no readable period")
     else:
-        checks["data_coverage"], found = _coverage(start, end, daily_closes)
+        checks["data_coverage"], found = _coverage(start, end, daily_closes, days=days, band=band)
         reasons.extend(found)
 
     x1, x2 = _metrics(report, "x1"), _metrics(report, "x2")

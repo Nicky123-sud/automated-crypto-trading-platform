@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from backtest import g1, run
 from backtest import report as rpt
-from backtest import run
 from backtest.candles import Gap, GapError, check_period, gaps, load_candles
 from backtest.costs import NoCost
 from backtest.fills import Candle
@@ -170,8 +170,31 @@ def test_one_command_produces_the_full_report(files: dict[str, Path]) -> None:
     assert all(isinstance(v, str) for v in (row.metrics or {}).values())
     assert b"# Backtest: SignalWithStop" in report_md
     summary = s.out.getvalue()  # type: ignore[attr-defined]
-    assert summary.startswith("strategy=SignalWithStop verdict=inconclusive inputs_hash=")
+    assert summary.startswith("strategy=SignalWithStop verdict=inconclusive g1=fail inputs_hash=")
     assert "net_pnl" not in summary and "1000" not in summary  # no metrics, no balance
+
+
+def test_every_run_records_its_g1_verdict_and_criterion_flags(files: dict[str, Path]) -> None:
+    """S3-11 Part A: the row's verdict is G1's (criteria unchanged); flags carry no values."""
+    recorded = Recorded()
+    assert run.main(argv(files), ENV, seams(files, record=recorded)) == 0
+    ((report_json, report_md, row, _commit),) = recorded.calls
+    report = json.loads(report_json)
+    assert row.verdict == "fail" == report["g1"]["verdict"]  # a week of data, 4 trades
+    assert report["verdict"] == "inconclusive"  # the runner's own 2x-cost verdict is kept
+    flags = {k: v for k, v in (row.metrics or {}).items() if k.startswith(run.G1_FLAG)}
+    assert set(flags) == {f"{run.G1_FLAG}{c}" for c in g1.CRITERIA}
+    assert set(flags.values()) <= {"0", "1"}
+    assert flags["g1_trade_count"] == "0" and flags["g1_data_coverage"] == "0"
+    # B1: the sideways rule is still a proposal (#223), so the verdict is recorded as provisional.
+    assert (row.metrics or {})[run.G1_RULE_MARKER] == g1.SIDEWAYS_RULE_STATUS == "proposed"
+    reasons = report["g1"]["reasons"]
+    assert reasons and all(isinstance(r, str) for r in reasons)
+    values = {str(v) for level in report["costs"].values() for v in level["metrics"].values()}
+    numbers = {v for v in values if v not in {"None", "0"} and not v.isdigit()}
+    assert not any(n in r for n in numbers for r in reasons)  # no metric value (A32)
+    assert set(report["g1"]) == {"verdict", "reasons"}  # summary only: no criteria detail
+    assert b"- G1 verdict: **fail**" in report_md
 
 
 def test_the_same_inputs_give_the_same_hash_and_report(files: dict[str, Path]) -> None:
@@ -476,3 +499,20 @@ def test_an_open_position_is_marked_at_each_close() -> None:
     assert acc.equity[5] == Decimal(1000)
     closes = data["BTC/USDT"]
     assert acc.equity[20] == Decimal(1000) + (closes[20].close - closes[10].open) * Decimal("0.01")
+
+
+@pytest.mark.parametrize("status", ["proposed", "approved"])
+def test_the_catalog_accepts_only_a_rule_status_besides_decimal_strings(status: str) -> None:
+    fields: dict[str, Any] = {
+        "strategy": "signal_with_stop",
+        "run_kind": "backtest",
+        "period_start": datetime(2026, 1, 1, tzinfo=UTC),
+        "period_end": datetime(2026, 2, 1, tzinfo=UTC),
+        "pairs": ["BTC/USDT"],
+        "config_hash": "a" * 64,
+        "inputs_hash": "b" * 64,
+    }
+    Run(**fields, metrics={"net_pnl": "1.5", "g1rule_sideways": status})
+    for bad in ({"g1rule_sideways": "maybe"}, {"g1rule_sideways": "1"}, {"net_pnl": "proposed"}):
+        with pytest.raises(ValueError, match="metric"):
+            Run(**fields, metrics=bad)

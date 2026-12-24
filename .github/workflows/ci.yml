@@ -61,7 +61,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies engine/config_loader.py backtest/src risk/src
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/config_loader.py engine/execution backtest/src risk/src
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
@@ -180,6 +180,39 @@ jobs:
           docker compose -f infra/compose/compose.yaml ps
           docker compose -f infra/compose/compose.yaml logs --no-color --tail 60 freqtrade
           docker compose -f infra/compose/compose.yaml logs --no-color --tail 60 api
+      - name: The risk-service key reaches only the risk service and Freqtrade (S4-09)
+        run: |
+          # Every service in the compose file, opt-in profiles included. Prints service names only.
+          docker compose -f infra/compose/compose.yaml --profile marketfeed --profile web config --format json             | python3 -c '
+          import json, sys
+          services = json.load(sys.stdin)["services"]
+          def holders(name):
+              found = set()
+              for service, spec in services.items():
+                  env = spec.get("environment") or {}
+                  args = (spec.get("build") or {}).get("args") or {}
+                  if name in env or name in args:
+                      found.add(service)
+              return sorted(found)
+          key = holders("RISK_SERVICE_KEY")
+          print("RISK_SERVICE_KEY in:", key, "of", sorted(services))
+          assert key == ["freqtrade", "risk"], key
+          for name in ("TRADEPLAT_RISK_URL", "TRADEPLAT_ACCOUNT_ID", "TRADEPLAT_CONFIG_VERSION"):
+              assert holders(name) == ["freqtrade"], (name, holders(name))
+          assert services["freqtrade"]["environment"]["TRADEPLAT_RISK_URL"] == "http://risk:8100"
+          ' | tee -a "$GITHUB_STEP_SUMMARY"
+          # The running containers agree: set in risk and freqtrade, absent from the api.
+          has_key() {
+            docker compose -f infra/compose/compose.yaml exec -T "$1"               python -c 'import os, sys; sys.exit(0 if os.environ.get("RISK_SERVICE_KEY") else 1)'
+          }
+          has_key risk && has_key freqtrade
+          ! has_key api
+          echo "running: key in risk and freqtrade, not in api" | tee -a "$GITHUB_STEP_SUMMARY"
+          # With no account set, the bot keeps refusing every entry; its log never shows the key.
+          set -a; . infra/compose/.env; set +a
+          if docker compose -f infra/compose/compose.yaml logs --no-color freqtrade | grep -qF -- "$RISK_SERVICE_KEY"; then
+            echo "::error::the risk-service key reached the Freqtrade log"; exit 1
+          fi
       - name: Halt state survives a database restart
         run: |
           set -a; . infra/compose/.env; set +a

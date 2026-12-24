@@ -10,6 +10,24 @@
 | Depends on | S4-02..S4-13 |
 | Requirements | NEW-5 (adversarial layer), blueprint A4 |
 
+## Part A (refined by Claude Web, batch 11 step 0.3, 11 Dec 2026)
+**Scope:** adversarial cases against what is merged today: the risk service (S4-02), equity and
+the floor (S4-03), daily loss (S4-05), the persistent halt (S4-07a) and its hardening (TD-17 to
+TD-20). Replayed or forged signatures, oversized and malformed bodies, cross-account request-id
+reuse, sizing smuggled into the request, halt races, and floor and daily-loss boundary abuse.
+Goals 1, 2, 3 (order side), 6, 7, 8 and 9 above need S4-09 to S4-13 and are **Part B**.
+
+**How:** tests only, in `risk/tests/test_adversarial_auth.py` (no database; the decision step is a
+spy, so "never reached a decision" is asserted directly) and `risk/tests/test_adversarial_db.py`
+(PostgreSQL as `risk_login`). Both run in the existing CI step "Risk service tests with coverage
+gate", so no workflow changes (the separate required CI job is Part B, a critical change).
+Each test names its GOAL. A case that finds a real defect is not marked xfail or skipped: the fix
+is a separate critical PR, and public text names only the class until it is fixed.
+
+**Acceptance (Part A):** every case green on `main` plus the PR; a mutation check per control
+(breaking it makes at least one case fail), listed in the PR; `riskengine` coverage unchanged or
+higher. "Refs #72" (Part B closes it).
+
 ## Objective
 A separate test suite, written from an attacker's point of view, where each test states a goal and proves the system refuses it.
 
