@@ -22,7 +22,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from riskengine import auth
 from riskengine.app import create_app
-from riskengine.contracts import ApprovalRequest, ApprovalResponse
+from riskengine.contracts import ApprovalRequest, ApprovalResponse, PracticeFill
 
 from engine.strategy import risk_http
 from engine.strategy.risk_client import EntryRequest, is_approved
@@ -685,3 +685,61 @@ def test_td36_an_answer_captured_for_another_check_is_refused() -> None:
 )
 def test_td36_an_answer_without_this_checks_id_is_halt_unknown(answer: bytes) -> None:
     assert client(Fake(halt=(200, answer), echo=False)).halt_reason() == "halt_unknown"
+
+
+# ADR-017: fills for the practice account's own books ----------------------------------------------
+
+FILL = risk_http.FilledOrder(
+    "dry_run_buy_BTC/USDT_1",
+    CLIENT_ID,
+    "BTC/USDT",
+    "buy",
+    Decimal("0.5"),
+    Decimal("100.1"),
+    SIGNAL.astimezone(timezone(timedelta(hours=3))),
+)
+
+
+def reporter(answer: Any, signer: Signer | None = None) -> tuple[HttpRiskClient, Fake]:
+    fake = Fake(signer=signer)
+    fake.answers["/v1/practice/fills"] = answer
+    client = HttpRiskClient(
+        "http://risk:8100",
+        KEY,
+        account_id=ACCOUNT,
+        strategy="s",
+        config_version="v",
+        transport=fake,
+    )
+    return client, fake
+
+
+def test_a_fill_is_reported_in_the_contracts_notation_and_accepted() -> None:
+    client, fake = reporter((200, b'{"recorded": true, "result": "recorded"}'))
+    assert client.report_fill(FILL) is True
+    sent = PracticeFill.model_validate_json(fake.sent[0][1])
+    assert (sent.quantity, sent.price, sent.side) == ("0.50000000", "100.10000000", "buy")
+    assert (str(sent.account_id), sent.client_order_id) == (ACCOUNT, CLIENT_ID)
+    assert sent.filled_at == SIGNAL
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        OSError("refused"),
+        (409, b'{"recorded": false, "reasons": ["unapproved"]}'),
+        (503, b'{"recorded": false, "reasons": ["internal_error"]}'),
+        (200, b'{"recorded": false}'),
+        (200, b'{"recorded": 1}'),
+        (200, b"[]"),
+        (200, b"not json"),
+    ],
+)
+def test_anything_but_recorded_is_not_delivered(answer: Any) -> None:
+    client, _ = reporter(answer)
+    assert client.report_fill(FILL) is False
+
+
+def test_an_unverified_answer_is_not_delivered() -> None:
+    client, _ = reporter((200, b'{"recorded": true}'), signed_by(b"x" * 40))
+    assert client.report_fill(FILL) is False

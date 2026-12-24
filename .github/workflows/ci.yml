@@ -61,7 +61,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/config_loader.py engine/execution engine/ledger backtest/src risk/src
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/config_loader.py engine/execution engine/ledger backtest/src risk/src engine/practicefeed
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
@@ -118,7 +118,7 @@ jobs:
         run: uv run --locked pre-commit run gitleaks --all-files --show-diff-on-failure
       - name: Bandit
         # TD-27: every Python package, engine, risk and backtest included; tests excluded.
-        run: uv run --locked bandit -r libs api .github/scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
+        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
       - name: pip-audit (locked dependencies)
         run: |
           uv export --locked --no-emit-workspace --no-hashes --format requirements-txt > "$RUNNER_TEMP/req.txt"
@@ -159,6 +159,43 @@ jobs:
       - name: Migration tests (apply, roll back, grants, halt guard)
         run: uv run --locked pytest db/tests -v --no-cov
 
+  practice-e2e:
+    name: practice end-to-end (real dry-run bot, risk service, feed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      db:
+        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Sync locked environment
+        run: uv sync --locked --python 3.12
+      - name: Practice loop end to end (S4-21, ADR-017; a local fake market, no exchange, no key)
+        run: |
+          set -o pipefail
+          uv run --locked python risk/e2e/practice_run.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Logs of a failed run
+        if: failure()
+        run: tail -n 80 /tmp/practice-e2e-*/*.log
+
   stack:
     name: stack (compose health, dry-run guard)
     runs-on: ubuntu-24.04
@@ -190,7 +227,7 @@ jobs:
       - name: The risk-service key reaches only the risk service and Freqtrade (S4-09)
         run: |
           # Every service in the compose file, opt-in profiles included. Prints service names only.
-          docker compose -f infra/compose/compose.yaml --profile marketfeed --profile web config --format json             | python3 -c '
+          docker compose -f infra/compose/compose.yaml --profile marketfeed --profile practice --profile web config --format json             | python3 -c '
           import json, sys
           services = json.load(sys.stdin)["services"]
           def holders(name):
@@ -204,8 +241,10 @@ jobs:
           key = holders("RISK_SERVICE_KEY")
           print("RISK_SERVICE_KEY in:", key, "of", sorted(services))
           assert key == ["freqtrade", "risk"], key
-          for name in ("TRADEPLAT_RISK_URL", "TRADEPLAT_ACCOUNT_ID", "TRADEPLAT_CONFIG_VERSION"):
+          for name in ("TRADEPLAT_RISK_URL", "TRADEPLAT_CONFIG_VERSION"):
               assert holders(name) == ["freqtrade"], (name, holders(name))
+          # ADR-017: the practice feed serves the account the bot trades; it gets no key.
+          assert holders("TRADEPLAT_ACCOUNT_ID") == ["freqtrade", "practicefeed"]
           assert services["freqtrade"]["environment"]["TRADEPLAT_RISK_URL"] == "http://risk:8100"
           ' | tee -a "$GITHUB_STEP_SUMMARY"
           # The running containers agree: set in risk and freqtrade, absent from the api.
@@ -524,12 +563,69 @@ jobs:
         # fails unless the preload replaces a forged X-Forwarded-For with the real peer.
         run: node web/scripts/check-forwarded-headers.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # TD-40 (#321): the owner's one-command start and stop, on a clean machine, exactly as documented in
+  # docs/operations/RUN_IN_BROWSER.md. The tool generates its own throwaway .env; nothing is stored.
+  local-start:
+    name: local-start (one-command start, stop, data kept)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Start, sign in, stop, start again
+        shell: bash  # -eo pipefail, so a failing check is not hidden by tee
+        run: uv run --locked --python 3.12 python .github/scripts/local_start_check.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Service logs on failure (the services never log a secret)
+        if: failure()
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed logs --no-color --tail 60
+      - name: Remove the throwaway stack
+        if: always()
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed down -v
+
+  # The owner runs Windows: the PowerShell entry point and the tool's tests on a Windows runner. Its
+  # Docker cannot run Linux containers, so the full start is proven by local-start above.
+  windows-tool:
+    name: windows-tool (afrikafx.cmd in PowerShell)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\uv"
+          & "$env:RUNNER_TEMP\uv\Scripts\pip.exe" install --quiet "uv==$env:UV_VERSION"
+          "$env:RUNNER_TEMP\uv\Scripts" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: The command starts in Windows PowerShell and passes its exit code on
+        shell: powershell
+        run: |
+          .\afrikafx.cmd --help
+          if ($LASTEXITCODE -ne 0) { throw "--help exited $LASTEXITCODE" }
+          .\afrikafx.cmd not-a-command
+          if ($LASTEXITCODE -ne 2) { throw "a wrong command exited $LASTEXITCODE, expected 2" }
+          exit 0
+      - name: The tool's tests on Windows
+        shell: pwsh
+        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py -q --no-cov
+
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, database, stack, terraform, web]
+    needs: [quality, security, database, practice-e2e, stack, terraform, web, local-start, windows-tool]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:  # read only; the A73 step below reads the live pull request
+      contents: read
+      issues: read
+      pull-requests: read
     steps:
       - name: Fail unless every upstream job succeeded
         env:
@@ -542,3 +638,22 @@ jobs:
           persist-credentials: false
       - name: Governance and secret checks (stdlib only)
         run: python3 .github/scripts/governance_check.py
+      # A73: this check finishes last, so it looks again at whether auto-merge is on and allowed.
+      # The policy comes from main, so a pull request cannot loosen the list it is judged by.
+      - name: Check out the auto-merge policy from main
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          path: policy-from-main
+          persist-credentials: false
+      - name: Auto-merge policy (A73)
+        if: github.event_name == 'pull_request'
+        shell: bash  # -eo pipefail, so a refusal is not hidden by tee
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          policy=policy-from-main/.github/scripts/automerge_policy.sh
+          if [ -f "$policy" ]; then "$policy"; else echo "The policy is not on main yet (A73)"; fi
