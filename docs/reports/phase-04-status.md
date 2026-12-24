@@ -2,7 +2,7 @@
 
 This is a **status report, not a phase completion report.** Phase 4 cannot complete while S4-04 Part B, S4-08, S4-11, S4-12 Part B and S4-15 wait for the owner. Each item below is labelled with exactly one state: Completed (merged with evidence), In review (PR open), Built (on a branch, PR held by a cap), Blocked, Awaiting owner, or Not started.
 
-State as of `main` = `5f3eab6`. GitHub milestone "Phase 4": 13 closed, 20 open.
+State as of `main` = `c2bd319`. GitHub milestone "Phase 4": 13 closed, 20 open.
 
 ## Per issue
 
@@ -21,7 +21,7 @@ State as of `main` = `5f3eab6`. GitHub milestone "Phase 4": 13 closed, 20 open.
 | #68 S4-10 | Order lifecycle | Completed (`1303026`); stays open for the owner-authorised testnet runs | #219 |
 | #69 S4-11 | Exchange-side stop on every entry | **Blocked**: the owner's M19 probe run | none |
 | #70 S4-12 | Reconciler and order trace | Part A completed (`fcce185`); Part B **blocked** (S4-11, owner's induced-difference run; it also wires the schedule and the halt watcher) | #309 |
-| #71 S4-13 | Capital ledger, sweep instruction | **In review**: Part A, waits for "merge 317"; the ratio (O1) stays unset | #317 |
+| #71 S4-13 | Capital ledger, sweep instruction | Part A completed (`c2bd319`); Part B open; the ratio (O1) stays unset | #317 |
 | #72 S4-14 | Adversarial suite | Parts A and B and their follow-ups completed; Part C not started | #244, #272, #312 |
 | #73 S4-15 | Kill-switch drill on testnet | **Blocked**: owner authorisation of the run | none |
 | #234 S4-16 | Orders and fills view | Parts A and B completed; the issue is still open | #265, #271, #274 |
@@ -36,7 +36,7 @@ State as of `main` = `5f3eab6`. GitHub milestone "Phase 4": 13 closed, 20 open.
 | #318 TD-38 | Caller-key wiring, account status in single-key mode, counters | Not started | none |
 | #319 TD-39 | Cancel-on-halt follow-ups | Not started | none |
 
-## Tests and security checks (runs of 15 and 16 Dec, historical; #309 to #316 have since merged, results in the progress register)
+## Tests and security checks (runs of 15 and 16 Dec, historical; #309 to #317 have since merged, results in the progress register)
 
 | PR / branch | Local results | CI |
 |---|---|---|
@@ -52,7 +52,6 @@ Security finding fixed in this run: a definer view (`v_order_trace`) would have 
 
 | Owner input | Unlocks |
 |---|---|
-| "merge 317" (critical) | the capital ledger; frees a backend slot |
 | Merge #270, then the A61 recording PR (#204) | A61's caps; TD-37 (#268) |
 | "merge 320" (records the cap values, testnet only) | building S4-04 Part B; entries stay refused until it merges |
 | The recorder run, calibration and backtests, then the S4-06 threshold values | entries past the permission gate |

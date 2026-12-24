@@ -6,7 +6,7 @@ Last updated: 24 Dec 2026 (owner's refresh of #270: DONE for #274 and #309 to #3
 
 ## Now
 
-State at `main` = `5f3eab6` (24 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
+State at `main` = `c2bd319` (24 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
 
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
@@ -21,7 +21,7 @@ State at `main` = `5f3eab6` (24 Dec 2026). A47 stands: every PR waits for the ow
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for the owner's own "merge N")** | #317 S4-13 Part A (critical); #320 the decisions of 24 Dec (governance doc); this PR (#270, governance doc); #306 phase sync and A62 (governance doc); #206 M19 package and AfrikaFX specs; #228 Overview follow-ups (screenshot review) |
+| **IN REVIEW (each waits for the owner's own "merge N")** | #320 the decisions of 24 Dec (governance doc); this PR (#270, governance doc); #306 phase sync and A62 (governance doc); #206 M19 package and AfrikaFX specs; #228 Overview follow-ups (screenshot review) |
 | **Other open** | #181 S2-11 (held); #205 (A59, to be superseded by the A61 recording PR); #308 (A63, not in force: the owner keeps automatic merging off) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #46 (Part B), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | TD-16 (#188): rebuilt Debian base images upstream (A56) |
@@ -161,7 +161,7 @@ State at `main` = `5f3eab6` (24 Dec 2026). A47 stands: every PR waits for the ow
 | [S4-11](issues/phase-04/S4-11-exchange-stops.md) ⚠ #69 | Exchange-side stop on every entry. **REFINED** (8 Dec, fourth batch) | critical | S1-11 M19 probe completed by the owner (ADR-010 evidenced); S4-10; **explicit owner authorisation for the order-generating testnet runs (A21)** | FR-20, ADR-010 |
 | [S4-12](issues/phase-04/S4-12-reconciler.md) ⚠ #70 | Reconciler and order trace. Part A (reconciler, run records, trace view) **DONE** (PR #309, `fcce185`, migration 0019) and Part B (stop presence, induced-difference testnet run, BLOCKED); room for batch 12's Part C (positions) | critical | S4-01 (ADR-011), S4-10; Part B: S4-11 | FR-19 (reconcile), FR-09, NFR-06, CLAUDE.md reconciliation rule |
 | [S4-16](issues/phase-04/S4-16-orders-fills-view.md) #234 | Orders and fills view: Part A read API (paged, testnet or simulated labels, no identifying fields), Part B the screen (gap D-1). Part A **DONE** (PR #265, `d51f879`, migration 0018; findings L1 and L2 in TD-35 #266). Part B (the screen, with L2) **DONE** (PR #271, `8d8043a`); the "Show older" guard **DONE** (PR #274, `b0ef7e9`) | high | S4-10 | FR-19, A40, A27 |
-| [S4-13](issues/phase-04/S4-13-capital-ledger-split.md) ⚠ #71 | Capital ledger and profit-split instruction. Part A **IN REVIEW** (PR #317, migration 0023; reviewed PASS at `b214135`; waits for "merge 317"). Part B (the ratio, O1) waits for the owner | high | S4-12; O1 (split ratio, no default) | FR-26, FR-27, ADR-002, P4 |
+| [S4-13](issues/phase-04/S4-13-capital-ledger-split.md) ⚠ #71 | Capital ledger and profit-split instruction. Part A **DONE** (PR #317, `c2bd319`, migration 0023). Part B (the ratio, O1) waits for the owner | high | S4-12; O1 (split ratio, no default) | FR-26, FR-27, ADR-002, P4 |
 | [S4-14](issues/phase-04/S4-14-adversarial-suite.md) #72 | Adversarial test suite. Part A (adversarial tests for the merged risk service) **DONE** (PR #244, `7633d66`). Part B (S4-09 client and S4-10 lifecycle, tests only) **DONE** (PR #272, `6e295ac`; follow-ups **DONE** in PR #312, `6c544cf`). Part C (adversarial tests for the work merged since) not started | critical | S4-02..S4-13 | NEW-5 (adversarial layer), blueprint A4 |
 | [S4-15](issues/phase-04/S4-15-kill-switch-drill.md) ⚠ #73 | Kill-switch drill on testnet. **REFINED** (8 Dec; criteria updated for A53) | critical | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** | ADR-007 drill criteria, A7 (watchdog and kill-switch testing) |
 
