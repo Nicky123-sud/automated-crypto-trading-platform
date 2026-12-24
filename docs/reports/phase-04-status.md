@@ -2,7 +2,7 @@
 
 This is a **status report, not a phase completion report.** Phase 4 cannot complete while the S4-06 thresholds, S4-08, S4-11, S4-12 Part B and S4-15 wait for the owner. Each item below is labelled with exactly one state: Completed (merged with evidence), In review (PR open), Built (on a branch, PR held by a cap), Blocked, Awaiting owner, or Not started.
 
-State as of `main` = `MAINSHA`. GitHub milestone "Phase 4": 15 closed, 26 open (#325 to #331 and #344 were filed on 24 Dec; the specs of #325 to #331 are in PR #337).
+State as of `main` = `d77d42f`. GitHub milestone "Phase 4": 15 closed, 26 open (#325 to #331 and #344 were filed on 24 Dec; the specs of #325 to #331 are in PR #337).
 
 ## Per issue
 

@@ -6,11 +6,11 @@ Last updated: 24 Dec 2026 (owner's refresh of #270: DONE for #274 and #309 to #3
 
 ## Now
 
-State at `main` = `MAINSHA` (24 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
+State at `main` = `d77d42f` (24 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
 
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
-| 1 | Backend | M19 probe script hardening (script and mocked tests only; the probe is not run) | #12 | Yes | Now; its specification is in PR #206 |
+| 1 | Backend | M19 probe script hardening (script and mocked tests only; the probe is not run) | #12 | Yes | In review (PR #343); its specification is in PR #206 |
 | 2 | Backend | TD-39 cancel-on-halt follow-ups | #319 | Yes | After 1 |
 | 3 | Backend | TD-38 caller-key wiring and account status | #318 | Yes | After 2 |
 | 4 | Backend | S4-14 Part C adversarial tests | #72 | No (tests) | After 3 |
@@ -21,8 +21,8 @@ State at `main` = `MAINSHA` (24 Dec 2026). A47 stands: every PR waits for the ow
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for the owner's own "merge N")** | This PR (#270, governance doc); #306 phase sync and A62 (governance doc); #206 M19 package and AfrikaFX specs; #228 Overview follow-ups (screenshot review) |
-| **Other open** | #181 S2-11 (held); #205 (A59, to be superseded by the A61 recording PR); #308 (A63, not in force: the owner keeps automatic merging off) |
+| **IN REVIEW (each waits for the owner's own "merge N")** | This PR (#270, governance doc); #306 phase sync and A62 (governance doc); #206 M19 package and AfrikaFX specs; #228 Overview follow-ups (screenshot review); #337 specs of #321 to #336; #340 TD-40; #342 S3-14; #343 M19 script; #345 S2-17 Part A |
+| **Other open** | #181 S2-11 (held); #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #46 (Part B), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | TD-16 (#188): rebuilt Debian base images upstream (A56) |
 | **BLOCKED** | S4-11 (#69): the owner's M19 probe run. S4-12 Part B (#70): S4-11 and the owner's authorisation of the induced-difference run. S4-08 (#66) and S4-15 (#73): S4-10 and S4-11 runs. S4-06 Part B (#64): threshold values, after calibration and backtests. S4-13 Part B (#71): O1, kept unset by the owner |
