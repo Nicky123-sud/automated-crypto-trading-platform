@@ -1,0 +1,11 @@
+# S4-13 profit split (O1, ADR-002). Copy to config/capital.toml only with the owner's written
+# approval of the ratio.
+#
+# NO VALUE IS SET, and there is no default. While profit_split_ratio is missing, or is not a
+# decimal string, the weekly job writes a "O1 undecided" warning and produces no sweep
+# instruction. A value outside (0, 1] is refused. Values are strings so they parse exactly.
+#
+# amount = min(realised profit since the last sweep x profit_split_ratio, free USDT), rounded down
+# to 0.01. It is an instruction only: the owner moves the money by hand and confirms it.
+
+# profit_split_ratio = ""

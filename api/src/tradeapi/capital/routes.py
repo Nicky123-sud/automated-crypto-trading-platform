@@ -1,4 +1,4 @@
-"""Starting capital and the floor ratchet, platform owner only (S4-03, #61; FR-23, A4, A45).
+"""Starting capital, the floor ratchet and sweep confirmations (S4-03, #61; S4-13, #71).
 
 Under ``/api/v1/capital``, with the per-client rate limit, the CSRF check and a hardware-key step-up
 bound to the payload (S2-05):
@@ -10,6 +10,11 @@ bound to the payload (S2-05):
 - ``POST ratchet`` (``platform_owner``, step-up ``capital.ratchet.set``): enables or disables the
   upward-only floor ratchet (A45, off by default) with a fraction above 0 and at most 0.10. The
   floor already reached is never lowered, whatever the setting.
+- ``GET sweeps`` (``account_viewer``, S4-13): the active account's latest sweep instructions, what
+  the owner confirmed and the difference. Empty while the split ratio (O1) is undecided.
+- ``POST sweeps/confirm`` (``account_owner``, step-up ``capital.sweep.confirm``): the owner states
+  the USDT they moved **by hand** for the latest instruction, once. It records; it moves nothing,
+  and no key that could move funds exists (A8, ADR-002).
 
 Without C0 the risk service refuses every entry for the account. Nothing here places an order or
 changes a risk limit (0.5%, 2%, 10% stay as approved).
@@ -17,6 +22,7 @@ changes a risk limit (0.5%, 2%, 10% stay as approved).
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from http import HTTPStatus
 from typing import Annotated, Final, Literal
@@ -24,12 +30,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from tradeapi.admin import store as admin_store
 from tradeapi.auth.routes import CSRF, NO_STORE, auth_service, rate_limit
 from tradeapi.capital import store
-from tradeapi.db import platform_tx
+from tradeapi.db import account_tx, platform_tx
 from tradeapi.errors import ApiError
 from tradeapi.owner.stepup import INVALID_PAYLOAD, StepUpBody, authz_of, user_of, verify_step_up
 from tradeapi.rbac import Declaration, requires
@@ -158,3 +164,109 @@ async def set_ratchet(body: StepUpBody, request: Request) -> JSONResponse:
         account_id=payload.account_id, enabled=payload.enabled, fraction=payload.fraction
     )
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+# S4-13 Part A: the sweep instruction and the owner's confirmation -------------------------------
+
+SUPERSEDED: Final = ApiError(
+    HTTPStatus.CONFLICT, "sweep_superseded", "A newer sweep instruction replaced this one"
+)
+ALREADY_CONFIRMED: Final = ApiError(
+    HTTPStatus.CONFLICT, "sweep_already_confirmed", "This sweep instruction is already confirmed"
+)
+Moved = Annotated[
+    str, StringConstraints(pattern=r"^\d{1,18}(\.\d{1,8})?$"), AfterValidator(_positive)
+]
+
+
+class SweepConfirmPayload(_Body):
+    account_id: UUID
+    instruction_id: Annotated[int, Field(strict=True, gt=0, lt=2**63)]
+    amount_moved: Moved
+
+
+class SweepConfirmOut(BaseModel):
+    instruction_id: int
+    instructed: str
+    moved: str
+    difference: str  # moved less instructed
+
+
+class Sweep(BaseModel):
+    instruction_id: int
+    instructed_at: datetime
+    period: str
+    source: Literal["testnet", "simulated"]
+    instructed: str
+    confirmed_at: datetime | None
+    moved: str | None
+    difference: str | None
+
+
+class SweepsOut(BaseModel):
+    items: list[Sweep]
+
+
+@router.get(
+    "/sweeps", response_model=SweepsOut, dependencies=[requires(Declaration.ACCOUNT_VIEWER)]
+)
+async def sweeps(request: Request) -> JSONResponse:
+    async with account_tx(auth_service(request).engine, authz_of(request)) as conn:
+        rows = await store.sweeps(conn)
+    out = SweepsOut(
+        items=[
+            Sweep(
+                instruction_id=r.id,
+                instructed_at=r.instructed_at,
+                period=r.period,
+                source=r.source,
+                instructed=_plain(r.instructed),
+                confirmed_at=r.confirmed_at,
+                moved=None if r.moved is None else _plain(r.moved),
+                difference=None if r.moved is None else _plain(r.moved - r.instructed),
+            )
+            for r in rows
+        ]
+    )
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+@router.post(
+    "/sweeps/confirm",
+    response_model=SweepConfirmOut,
+    dependencies=[*CSRF, requires(Declaration.ACCOUNT_OWNER)],
+)
+async def confirm_sweep(body: StepUpBody, request: Request) -> JSONResponse:
+    try:
+        payload = SweepConfirmPayload.model_validate(body.payload)
+    except ValueError:
+        raise INVALID_PAYLOAD from None
+    authz = authz_of(request)
+    if payload.account_id != authz.active_account_id:
+        raise INVALID_PAYLOAD  # the account comes from the session; the payload must name it
+    await verify_step_up(request, "capital.sweep.confirm", body.payload, body.step_up)
+    moved = Decimal(payload.amount_moved)
+    async with account_tx(auth_service(request).engine, authz) as conn:
+        done = await store.confirm_sweep(
+            conn, user_of(authz), payload.account_id, payload.instruction_id, moved
+        )
+    if done is None or done.result == "not_found":
+        raise NOT_FOUND
+    if done.result == "superseded":
+        raise SUPERSEDED
+    if done.result != "confirmed":
+        raise ALREADY_CONFIRMED
+    out = SweepConfirmOut(
+        instruction_id=payload.instruction_id,
+        instructed=_plain(done.instructed),
+        moved=_plain(moved),
+        difference=_plain(done.difference),
+    )
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+def _plain(value: Decimal) -> str:
+    """A plain decimal string with at least two places and no trailing zeros after them."""
+    text = format(value, "f")
+    whole, _, fraction = text.partition(".")
+    return f"{whole}.{fraction.rstrip('0').ljust(2, '0')}"

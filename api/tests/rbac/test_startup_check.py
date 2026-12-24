@@ -59,6 +59,9 @@ EXPECTED_ROUTES = {
     # S4-03: starting capital and the floor ratchet
     "POST /api/v1/capital/starting": Declaration.PLATFORM_OWNER,
     "POST /api/v1/capital/ratchet": Declaration.PLATFORM_OWNER,
+    # S4-13 Part A: sweep instructions and the account owner's confirmation
+    "GET /api/v1/capital/sweeps": Declaration.ACCOUNT_VIEWER,
+    "POST /api/v1/capital/sweeps/confirm": Declaration.ACCOUNT_OWNER,
     # S3-11 Part A: research-run metadata, read only
     "GET /api/v1/backtests": Declaration.PLATFORM_ADMIN,
     "GET /api/v1/backtests/{run_id}": Declaration.PLATFORM_ADMIN,
