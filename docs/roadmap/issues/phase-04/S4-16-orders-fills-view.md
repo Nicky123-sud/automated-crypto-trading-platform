@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-16 |
 | Phase | 4: Risk and execution (gap D-1 from the AfrikaFX assessment) |
-| State | Part A **IN REVIEW** (batch 11e C1, READY once #219 merged; #219 merged 14 Dec 2026 as `1303026`). Part B: next, stacked on Part A |
+| State | Part A **DONE** (PR #265, `d51f879`, migration 0018). Part B **READY** (batch 13 step 4, Claude Web, 14 Dec 2026) |
 | GitHub | #234 (published 11 Dec 2026 with `publish_phase_issues.sh`, batch 10 step 0) |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S4-10 (#68, PR #219: the `orders`, `order_transitions` and `fills` tables, migration 0017) |
@@ -79,6 +79,30 @@ Revert the PR; no data change.
 - **Source label:** the table only accepts the `binance-spot-testnet` venue (A46), so items are `testnet`; any other value is `unavailable`, never `live`. No dry-run (simulated) orders are recorded in these tables yet.
 - **Never served (decided):** `client_order_id` (it carries the namespace), `source_id`, `exchange_order_id` and a fill's `trade_id` (exchange identifiers; not needed by the screen), transitions. The queries do not read them.
 - **Database unavailable:** 503 `unavailable`.
+
+## Part B: the screen, with #265 finding L2 (batch 13 step 4; Ticket control)
+
+| Item | Content |
+|---|---|
+| Requirements | FR-19, A40, A27 |
+| Outcome | On a phone, the signed-in user reads their own account's orders and fills, each value labelled |
+| Scope | A phone-first read-only list of orders and fills using Part A's API; every value labelled testnet, simulated or unavailable (A40); no client order id, exchange order id or trade id shown; paging with Part A's cursor; empty and error states never invent values. #265 finding L2: a fill cursor whose id overflows bigint is 422, not 503 (test) |
+| Out of scope | Finding L1 (column-level grant: TD-35 #266, critical, next batch); any grant; placing, amending or cancelling |
+| Prerequisites | #265 merged (14 Dec, `d51f879`) |
+| Files (hypotheses) | `web/src/features/orders/`, the account navigation, `api/src/tradeapi/orders/routes.py` (L2 only), tests |
+| Contracts | Part A's API unchanged except the 422 |
+| Security and financial | Read only. Non-critical |
+| Failure modes | API 503: an error state, never an empty list. 404: "not found". Unknown source: `unavailable` |
+| Steps | (a) L2 with its test; (b) data hooks; (c) the list and paging; (d) states |
+| Migration | None |
+| Tests | API test for L2; Vitest unit and component tests (labels, paging, empty, error, no identifying field); the Playwright case waits for #181 |
+| Commands | `uv run pytest api/tests/orders -q` with the database; `pnpm --filter web test`; `pnpm --filter web exec tsc --noEmit` |
+| Acceptance | As in scope; tests green |
+| Evidence | CI run; a 390 px screenshot in the PR |
+| Docs | This file, the register |
+| Rollback | Revert |
+| Owner approvals | Merge: the owner's "merge N" (non-critical) |
+| Definition of done | The general DoD (docs/quality/DEFINITION_OF_DONE.md); CI green on the head commit with `main` merged in; the register entry |
 
 ## Owner approvals
 Before starting: Claude Web marks the Part READY in a batch. Before merging: the owner's "merge N" (non-critical unless a migration changes RLS, grants or roles).
