@@ -596,7 +596,9 @@ jobs:
       - name: Random local secrets (never stored)
         run: |
           .github/scripts/ci_random_env.sh > infra/compose/.env
-          # The dashboard's own address, or the API refuses its live-price connection.
+          # Local mode allows an http origin; without the dashboard's origin the API refuses its
+          # live-price connection.
+          echo "API_ENV=local" >> infra/compose/.env
           echo "WEB_ORIGINS=http://localhost:3000" >> infra/compose/.env
       - name: Start db, redis and api (no exchange feed, no bot)
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
