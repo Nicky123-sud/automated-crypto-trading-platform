@@ -24,6 +24,7 @@ Closes #
 ## Merge gate (A34)
 <!-- Critical (owner's explicit "merge N" required): risk limits or risk-engine logic, order placement/cancel paths, kill switch/watchdog, auth/crypto/key handling, migrations that drop or alter data, CI/security workflows, production or real money. Also critical (7 Dec 2026, #125): governance documents (CLAUDE.md, decision register, constitution, EXECUTION_PROTOCOL, merge rules, PR template, ruleset files); position sizing, capital, ledger or any financial calculation; exchange integration, and strategy or ML code that feeds orders; any migration that changes RLS policies, grants or roles; new or upgraded dependencies. Otherwise non-critical. Gate 1 includes: and Claude Web's review recommends the merge. Detailed review for engine, risk, capital, exchange, security, credentials, deployment, financial calculations. -->
 - Classification (critical / non-critical; review depth):
+- Auto-merge (A73): eligible or not, as the `automerge-policy` check says. If not eligible, write "waits for merge N":
 - Gate evidence (CI run on the head commit, up to date with `main`, review comments, Claude Web's merge recommendation, acceptance criteria and coverage, secrets/dependencies/permissions):
 
 ## Documentation updated
