@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
+- **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
+- **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.
+- **Conflict named:** the owner's message calls 1% per trade and 3% daily loss the existing controls. The approved limits are 0.5% and 2% (A3, A5) and stay unchanged; see A68.
+- **Tests executed:** governance check (result in the PR).
+- **Security findings:** none.
+- **Known limitations:** the approved tickets are not READY; each needs refinement to the full standard first. S2-15g's file is only in PR #306, which records its move to Phase 8.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
+- **Next recommended task:** refine S4-04 Part B, TD-32, TD-31 Part A and S7-02 Part A.
+
 ## 2026-12-16 S4-07b (#235), Phase 4 run 2 scope 2: cancel open entry orders on an L2 halt (Claude Code)
 - **Objective:** on an L2 (or L3) halt of an account or of the platform, cancel that account's open entry orders, never a protective stop, never an exit; idempotent; audited; other accounts untouched.
 - **Implementation completed:** `engine/execution/halt_cancel.py`: `halted_at_l2` (the account's row or the platform's) and `cancel_entries_on_halt` (under the S4-10 account lock, every live buy order is cancelled through `TestnetClient.cancel`, which looks the order up first and refuses a protective stop, an order list or an unknown type with no DELETE; the order's state is then recorded from the exchange answer with `follow.sync`; a failed cancel writes a critical `risk_events` row `halt_cancel_failed` and leaves the halt in force; one `audit_log` row `halt.cancel_entries` per pass with counts and the source label). It never places or amends and never imports `lifecycle`. **Stacked on #309**: it needs `engine.execution.follow`, which #309 moves out of the placing module. Nothing calls it on a schedule yet: the halt watcher is wired with S4-12 Part B.
