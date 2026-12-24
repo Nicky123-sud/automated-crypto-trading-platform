@@ -105,7 +105,7 @@ Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last mess
 
 The bot loads a placeholder strategy that never opens a trade, so no signal, simulated order or performance figure appears. That work is #325 to #331; the full signal-to-dashboard test is #335. A failed service is not restarted automatically (#332).
 
-The bot keeps its simulated trades inside its container. `stop` keeps them; a code update that recreates the container does not.
+The bot keeps its simulated trades in the `freqtrade-state` volume, so `stop` and code updates keep them. The practice account's own price and balance service (`practicefeed`) is not started by this command yet: see [LOCAL_STACK_RUNBOOK.md](LOCAL_STACK_RUNBOOK.md).
 
 ## How it is tested
 

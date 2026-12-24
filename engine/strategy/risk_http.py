@@ -14,6 +14,10 @@ imports neither Freqtrade nor pandas, so it is tested on the host too.
   ``halted: false`` lets the entry go. A halt is ``halted_before_send``; anything else is
   ``halt_unknown``.
 
+- :meth:`HttpRiskClient.report_fill` (ADR-017): one filled simulated order to the practice
+  account's own books, ``POST /v1/practice/fills``. True only for a verified 200 that says
+  ``recorded``. It never approves anything.
+
 Every failure is a refusal with a fixed reason, never an exception: a timeout (1 s), a refused
 connection, an answer whose ``X-Risk-Response-Signature`` is missing or wrong (F1: unsigned, another
 key, a changed body, or an answer taken from another request; ``risk_answer_unverified`` for an
@@ -39,7 +43,7 @@ import urllib.request
 import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal, InvalidOperation
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -52,6 +56,7 @@ __all__ = [
     "SIGNATURE_HEADER",
     "TIMESTAMP_HEADER",
     "Approval",
+    "FilledOrder",
     "HttpRiskClient",
     "approval_body",
     "response_signature",
@@ -62,6 +67,7 @@ __all__ = [
 
 APPROVALS_PATH: Final = "/v1/approvals"
 HALT_CHECK_PATH: Final = "/v1/halt-check"
+PRACTICE_FILLS_PATH: Final = "/v1/practice/fills"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
 SIGNATURE_HEADER: Final = "X-Risk-Signature"
 KEY_ID_HEADER: Final = "X-Risk-Key-Id"  # TD-33: the caller's own key, covered by the signature
@@ -217,6 +223,19 @@ class Approval:
     obtained_at: float  # monotonic seconds
 
 
+@dataclass(frozen=True)
+class FilledOrder:
+    """One filled simulated order, as Freqtrade knows it (ADR-017)."""
+
+    fill_ref: str
+    client_order_id: str | None  # the approval's, on an entry
+    pair: str
+    side: str
+    quantity: Decimal
+    price: Decimal
+    filled_at: datetime
+
+
 def _approval(pair: str, status: int, raw: bytes, now: float) -> Approval | str:
     """The approval in an answer, or the fixed reason it is not one."""
     if status != 200:
@@ -358,6 +377,32 @@ class HttpRiskClient:
             approval_id=found.approval_id,
             client_order_id=found.client_order_id,
         )
+
+    def report_fill(self, fill: FilledOrder) -> bool:
+        """Report one fill to the practice books; True once they hold it (a repeat is safe)."""
+        try:
+            quantity = format(fill.quantity.quantize(PRICE_PLACES), "f")
+            price = format(fill.price.quantize(PRICE_PLACES), "f")
+            body = json.dumps(
+                {
+                    "account_id": self._account_id,
+                    "fill_ref": fill.fill_ref,
+                    "client_order_id": fill.client_order_id,
+                    "symbol": fill.pair,
+                    "side": fill.side,
+                    "quantity": quantity,
+                    "price": price,
+                    "filled_at": fill.filled_at.astimezone(UTC).isoformat(),
+                },
+                separators=(",", ":"),
+            ).encode()
+            answer = self._post(PRACTICE_FILLS_PATH, body)
+            if isinstance(answer, str) or answer[0] != 200:
+                return False
+            parsed = json.loads(answer[1])
+        except Exception:
+            return False
+        return isinstance(parsed, dict) and parsed.get("recorded") is True
 
     def halt_reason(self) -> str | None:
         """None only for a verified 200 that says the account and platform are not halted; an
