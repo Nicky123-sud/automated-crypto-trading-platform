@@ -455,6 +455,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/not-trading-because": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Not Trading Because */
+        get: operations["not_trading_because_api_v1_not_trading_because_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/owner/challenge": {
         parameters: {
             query?: never;
@@ -1035,6 +1052,20 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** GateReasons */
+        GateReasons: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Pair */
+            pair: string;
+            /** Reasons */
+            reasons: string[];
+            /** Strategy */
+            strategy: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1300,6 +1331,11 @@ export interface components {
             reason: string;
             /** Value */
             value?: null;
+        };
+        /** NotTradingOut */
+        NotTradingOut: {
+            /** Items */
+            items: components["schemas"]["GateReasons"][];
         };
         /** OrderOut */
         OrderOut: {
@@ -2578,6 +2614,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    not_trading_because_api_v1_not_trading_because_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotTradingOut"];
                 };
             };
         };

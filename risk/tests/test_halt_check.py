@@ -18,10 +18,16 @@ from riskengine.halt import Halt
 NOW = 1_800_000_000
 PATH = "/v1/halt-check"
 ACCOUNT = str(uuid.uuid4())
+REQUEST = str(uuid.uuid4())  # TD-36: every halt check carries a fresh request id
 
 
-def body(account: object = ACCOUNT, **extra: Any) -> bytes:
-    return json.dumps({"account_id": account, **extra}).encode()
+def body(account: object = ACCOUNT, request_id: object = REQUEST, **extra: Any) -> bytes:
+    return json.dumps({"account_id": account, "request_id": request_id, **extra}).encode()
+
+
+def old_body(account: object = ACCOUNT) -> bytes:
+    """The S4-09 shape before TD-36: no request id."""
+    return json.dumps({"account_id": account}).encode()
 
 
 def post(raw: bytes, headers: dict[str, str] | None = None, *, at: int = NOW) -> tuple[int, Any]:
@@ -56,7 +62,7 @@ def answer_with(halt_reads: list[object], halt: Halt | None) -> None:
 
 
 def test_a_clear_halt_is_200_not_halted(halt_reads: list[object]) -> None:
-    assert post(body()) == (200, {"halted": False, "reasons": []})
+    assert post(body()) == (200, {"halted": False, "reasons": [], "request_id": REQUEST})
     assert halt_reads[1:] == [uuid.UUID(ACCOUNT)]
 
 
@@ -73,7 +79,7 @@ def test_a_halt_is_200_halted_with_fixed_words(
     halt_reads: list[object], halt: Halt, reasons: list[str]
 ) -> None:
     answer_with(halt_reads, halt)
-    assert post(body()) == (200, {"halted": True, "reasons": reasons})
+    assert post(body()) == (200, {"halted": True, "reasons": reasons, "request_id": REQUEST})
 
 
 def test_an_unreadable_halt_is_503_halt_unknown(halt_reads: list[object]) -> None:
@@ -127,12 +133,21 @@ def test_an_approval_signature_cannot_be_used_for_a_halt_check(halt_reads: list[
         body(ACCOUNT.upper()),  # TD-30: canonical lower-case only
         body("00000000-0000-0000-0000-000000000000"),
         body(ACCOUNT, extra="x"),
-        b'{"account_id": "%s", "account_id": "%s"}'
-        % (ACCOUNT.encode(), str(uuid.uuid4()).encode()),
+        b'{"account_id": "%s", "account_id": "%s", "request_id": "%s"}'
+        % (ACCOUNT.encode(), str(uuid.uuid4()).encode(), REQUEST.encode()),
+        # TD-36 (#267): the old shape and every bad request id
+        old_body(),
+        body(ACCOUNT, "not-a-uuid"),
+        body(ACCOUNT, REQUEST.upper()),
+        body(ACCOUNT, "00000000-0000-0000-0000-000000000000"),
+        body(ACCOUNT, None),
+        body(ACCOUNT, 7),
+        b'{"account_id": "%s", "request_id": "%s", "request_id": "%s"}'
+        % (ACCOUNT.encode(), REQUEST.encode(), str(uuid.uuid4()).encode()),
     ],
 )
 def test_an_invalid_body_is_400_halted(halt_reads: list[object], raw: bytes) -> None:
-    assert post(raw) == (400, {"halted": True, "reasons": ["invalid_request"]})
+    assert post(raw) == (400, {"halted": True, "reasons": ["invalid_request", "malformed_body"]})
     assert halt_reads[1:] == []
 
 
@@ -157,5 +172,24 @@ def test_a_recursion_error_in_the_parser_is_400_invalid_request(
         return real(data, *args, **kwargs)
 
     monkeypatch.setattr(json, "loads", exhausted)
-    assert post(raw) == (400, {"halted": True, "reasons": ["invalid_request"]})
+    assert post(raw) == (400, {"halted": True, "reasons": ["invalid_request", "malformed_body"]})
     assert halt_reads[1:] == []
+
+
+def test_td36_the_answer_echoes_each_requests_own_id(halt_reads: list[object]) -> None:
+    first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    assert post(body(request_id=first))[1]["request_id"] == first
+    assert post(body(request_id=second))[1]["request_id"] == second
+
+
+def test_td36_two_same_second_checks_carry_different_signatures() -> None:
+    """The replay N1 closed: with a request id in the signed body, two checks for the same
+    account in the same second no longer have the same request signature."""
+    one = auth.signed_headers(
+        TEST_KEY, "POST", PATH, body(request_id=str(uuid.uuid4())), now=lambda: NOW
+    )
+    two = auth.signed_headers(
+        TEST_KEY, "POST", PATH, body(request_id=str(uuid.uuid4())), now=lambda: NOW
+    )
+    assert one["x-risk-timestamp"] == two["x-risk-timestamp"]
+    assert one["x-risk-signature"] != two["x-risk-signature"]

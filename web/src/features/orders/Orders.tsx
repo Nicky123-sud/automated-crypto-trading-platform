@@ -53,7 +53,9 @@ function Field({ name, value }: { name: string; value: string }) {
   );
 }
 
-function More({ view, onMore }: { view: ListView<unknown>; onMore?: () => void }) {
+type MoreProps = { onMore?: () => void; loading?: boolean };
+
+function More({ view, onMore, loading = false }: { view: ListView<unknown> } & MoreProps) {
   if (view.kind !== "ready") return null;
   return (
     <>
@@ -63,15 +65,15 @@ function More({ view, onMore }: { view: ListView<unknown>; onMore?: () => void }
         </p>
       ) : null}
       {view.nextCursor && onMore ? (
-        <button type="button" onClick={onMore}>
-          Show older
+        <button type="button" onClick={onMore} disabled={loading} aria-busy={loading}>
+          {loading ? "Loading older…" : "Show older"}
         </button>
       ) : null}
     </>
   );
 }
 
-export function OrderList({ view, onMore }: { view: ListView<OrderRowView>; onMore?: () => void }) {
+export function OrderList({ view, onMore, loading }: { view: ListView<OrderRowView> } & MoreProps) {
   if (view.kind !== "ready") return <GateState gate={view} />;
   return (
     <section className="panel" aria-label="Orders">
@@ -101,12 +103,12 @@ export function OrderList({ view, onMore }: { view: ListView<OrderRowView>; onMo
           ))}
         </ul>
       )}
-      <More view={view} onMore={onMore} />
+      <More view={view} onMore={onMore} loading={loading} />
     </section>
   );
 }
 
-export function FillList({ view, onMore }: { view: ListView<FillRowView>; onMore?: () => void }) {
+export function FillList({ view, onMore, loading }: { view: ListView<FillRowView> } & MoreProps) {
   if (view.kind !== "ready") return <GateState gate={view} />;
   return (
     <section className="panel" aria-label="Fills">
@@ -131,7 +133,7 @@ export function FillList({ view, onMore }: { view: ListView<FillRowView>; onMore
           ))}
         </ul>
       )}
-      <More view={view} onMore={onMore} />
+      <More view={view} onMore={onMore} loading={loading} />
     </section>
   );
 }

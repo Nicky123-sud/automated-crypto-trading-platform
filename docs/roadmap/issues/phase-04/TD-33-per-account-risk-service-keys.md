@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-33 |
 | Phase | 4: Risk and execution (batch 11e fixes, Claude Web review of S4-09, 14 Dec 2026) |
-| State | **READY** (batch 14 scope 7, Claude Web, 14 Dec 2026, carried 15 Dec 2026; starts when the cap allows). N1 is TD-36 (#267), its own PR, using #267's design. Must be DONE before a second account trades or any deployment |
+| State | **DONE** (PR #315, `2633add`, 24 Dec 2026). Review follow-ups K-3 to K-5 are TD-38 (#318) |
 | GitHub | #261 (published 14 Dec 2026 with `.github/scripts/publish_phase_issues.sh 4 --apply`) |
 | Labels | `priority:high`, `type:security`, `area:risk`, `area:infra` |
 | Depends on | TD-17, TD-20, S4-09 |

@@ -14,7 +14,8 @@ from typing import Any
 
 import pytest
 import test_risk_service_db as base
-from riskengine.checks.steps import PERMISSION_GATE_NOT_IMPLEMENTED
+from riskengine.gate import GateConfig, GateInputs
+from riskengine.gate import evaluate as evaluate_gate
 from sqlalchemy import Engine
 from test_risk_service_db import a_day, new_account, request, rows
 
@@ -94,4 +95,4 @@ def test_documented_forms_still_reach_the_pipeline(
         out = client.post(PATH, json=request(account_id) | overrides).json()
         assert_refusal(out)
         # past every merged check, as before TD-30 (S4-04 Part A ends at the permission gate)
-        assert out["reasons"] == [PERMISSION_GATE_NOT_IMPLEMENTED]
+        assert out["reasons"] == list(evaluate_gate(GateConfig(), GateInputs()))

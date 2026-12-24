@@ -1,17 +1,17 @@
 # Progress register
 
-## Status (15 Dec 2026, batch 14; update with every entry)
+## Status (24 Dec 2026; update with every entry)
 
 ### 1. Overall
 
 | Item | State |
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
-| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". Batch 14: ten scopes |
-| Issues closed per phase (GitHub milestones, 14 Dec, read from the API) | P1 13/17; P2 15/28; P3 10/16; P4 8/26; P5 0/9; P6 0/10; P7 0/8; P8 0/4; P9 0/3 |
+| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". Automatic merging stays off (owner, 24 Dec 2026) |
+| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/68; P3 10/17; P4 13/33; P5 0/10; P6 0/13; P7 0/8; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0018 (0017 orders and fills, S4-10, #219; 0018 the API's read grant on orders and fills, S4-16 Part A, #265). No open PR adds a migration |
-| CI on `main` | Head `87c7f7f` (#269); before it `359333a` (#273), `6e295ac` (#272), `8d8043a` (#271), `94d8baf` (#264) |
+| Migrations on `main` | 0001 to 0022 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315). PR #317 holds 0023 |
+| CI on `main` | Green at the head `5f3eab6` (#316) |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
@@ -20,12 +20,15 @@
 |---|---|---|---|
 | API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
 | Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
-| Database and migrations | Completed to 0018, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Database and migrations | Completed to 0022, RLS forced on every per-account table | | Database suite in CI (`database` job) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
-| Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry (`not_implemented`) | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
-| Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until S4-04 Part B and S4-06 | #200, #203, #246, #219, #263 | Risk and database suites in CI |
+| Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
+| Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until S4-04 Part B and the S4-06 thresholds | #200, #203, #246, #219, #263 | Risk and database suites in CI |
 | Freqtrade risk client (S4-09, with TD-21) | Completed (dry-run; the service still refuses every entry) | #264 | Engine, risk and container tests |
-| Orders and fills read API and screen (S4-16 Parts A and B) | Completed | #265, #271 | API, database and web suites in CI |
+| Permission gate Part A (S4-06), reconciler Part A (S4-12), column grant (TD-35) | Completed; no gate threshold is set, and nothing schedules the reconciler yet (S4-12 Part B) | #311, #309, #310 | Risk, database, API and web suites in CI |
+| Halt-check request id (TD-36), per-account caller keys (TD-33), cancel entries on halt (S4-07b) | Completed in code; follow-ups TD-38 (#318) and TD-39 (#319); the halt watcher is not wired | #314, #315, #316 | Risk, engine and database suites in CI |
+| Capital ledger (S4-13 Part A) | In review; no instruction while O1 is unset | #317 | See the PR |
+| Orders and fills read API and screen (S4-16 Parts A and B) | Completed | #265, #271, #274 | API, database and web suites in CI |
 | Execution: strategy base and Freqtrade dry-run (S3-01, #122, TD-04) | Completed | #121, #133, #156 | Engine tests and container tests in the pinned Freqtrade image |
 | Research store and catalog (S3-10) | Completed; the S3 bucket is not created (needs the owner's spend approval) | #189 | Local and Stubber tests, catalog database tests |
 | Backtest runner, baselines, doubled costs (S3-04) | Completed | #195 | `backtest` 98.76% in CI (gate 95%) |
@@ -37,8 +40,8 @@
 | Component | Status | PR | Tests |
 |---|---|---|---|
 | Dashboard foundation and login (S2-09) | Completed; the issue waits for the owner's local login check | #160 | Vitest in CI |
-| Live prices through the web server (TD-11) | Completed; pushed prices in the browser need S2-10 | #178 | |
-| Overview screens (S2-10) | HELD for the owner's screenshot review | #170 | |
+| Live prices through the web server (TD-11) | Completed | #178 | |
+| Overview screens (S2-10) | Completed; follow-ups TD-23 to TD-26 wait for the owner's screenshot review | #170, #228 | Vitest in CI |
 | CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
 | Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | Not started | | |
 
@@ -46,9 +49,9 @@
 
 | Item | State |
 |---|---|
-| CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks. Green on `main` at `defdfbc` (run 48485631680) |
+| CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks. Green on `main` at `5f3eab6` |
 | CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
-| Open findings | TD-14 #183 partly done (Debian findings wait for TD-16 #188); TD-15 #184; TD-18 to TD-20 (specs, unpublished); TD-21 (spec, #198) |
+| Open findings | TD-14 #183 partly done (Debian findings wait for TD-16 #188); TD-15 #184 items 2 to 4; TD-31 #254 and TD-32 #255; TD-37 #268; TD-38 #318; TD-39 #319 |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
@@ -56,11 +59,120 @@
 
 | Item | State |
 |---|---|
-| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); exposure-cap values (S4-04, S4-06, S4-09); O22 |
-| Awaiting the owner's merge | #270 (this sync, governance doc); then the batch 14 PRs as they open. #181 is HELD (section 3) |
-| Owner decisions outstanding | "merge N" on the A61 recording PR (#204, batch 14 step G); the #223 sideways rule (deferred); see the owner decision queue in [decision-register.md](decision-register.md) |
+| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
+| Awaiting the owner's merge | #317, #320, #270 (this sync), #306, #206, #228, each on its own "merge N". #181 is held |
+| Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are recorded in PR #320 |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-16 S4-07b (#235), Phase 4 run 2 scope 2: cancel open entry orders on an L2 halt (Claude Code)
+- **Objective:** on an L2 (or L3) halt of an account or of the platform, cancel that account's open entry orders, never a protective stop, never an exit; idempotent; audited; other accounts untouched.
+- **Implementation completed:** `engine/execution/halt_cancel.py`: `halted_at_l2` (the account's row or the platform's) and `cancel_entries_on_halt` (under the S4-10 account lock, every live buy order is cancelled through `TestnetClient.cancel`, which looks the order up first and refuses a protective stop, an order list or an unknown type with no DELETE; the order's state is then recorded from the exchange answer with `follow.sync`; a failed cancel writes a critical `risk_events` row `halt_cancel_failed` and leaves the halt in force; one `audit_log` row `halt.cancel_entries` per pass with counts and the source label). It never places or amends and never imports `lifecycle`. **Stacked on #309**: it needs `engine.execution.follow`, which #309 moves out of the placing module. Nothing calls it on a schedule yet: the halt watcher is wired with S4-12 Part B.
+- **Files changed:** `engine/execution/halt_cancel.py`, `db/tests/test_halt_cancel.py`, RISK_ENGINE_ARCHITECTURE, this file.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB, mocked exchange):** `db/tests/test_halt_cancel.py` 7 passed: two entries cancelled while a protective stop and an exit are kept; a second pass sends no DELETE; no halt or L1 sends nothing; a platform L2 cancels too; a failed cancel keeps the halt and writes one critical event; another account is untouched. `engine/tests/test_order_boundary.py` and `test_execution.py` 200 passed. Mutations: exits not excluded (1 fails), no halt check (3 fail). `ruff`, `mypy` (333 files), Bandit: clean. No testnet run.
+- **Security findings:** none.
+- **Known limitations:** the `testnet_orders` integration test is not written here (it runs only when the owner names the run). The halt watcher is not wired.
+- **Outstanding dependencies:** #309 merged; a free backend slot for its PR; CI; Claude Web's review; the owner's "merge N" (critical: order cancel path).
+- **Next recommended task:** TD-33 (#261) on TD-36's branch.
+- **Update, 16 Dec 2026 (run 3, Claude Web's B-1 and B-2):** `halted_at_l2` sets the account and the platform scope transaction-locally inside a savepoint that is rolled back after the read, so the caller's settings are restored and no platform scope leaks; the pass sets the account transaction-locally again after each commit. The live entries are read by a local query filtered by `account_id` explicitly (buys only). Tests: after a pass the scope is unchanged and `trading_app` sees no platform `audit_log` row; a superuser session cancels only this account's entries. `db/tests/test_halt_cancel.py` 9 passed; mutations: the scope kept (B-1 test fails), no account filter (B-2 test fails).
+- **Update, 23 Dec 2026 (Phase 4 run 4, cloud session; #309 to #311 merged):** `main` (`0945660`) merged in, so the diff against `main` is this ticket's own four files. VERIFIED locally, throwaway TimescaleDB, mocked exchange, no testnet run: `db/tests` halt cancel, reconciliation and isolation 218 passed; `test_migrations.py` 58 passed; `engine/tests` 688 passed, 4 skipped (owner-only testnet tests). Mutations re-run: exits not excluded (1 fails), no halt check (3 fail), no account filter (1 fails). `ruff`, `mypy` (343 files), Bandit, governance check: clean. #235 stays open: the owner's testnet run and the halt watcher (S4-12 Part B) remain.
+- **Update, 23 Dec 2026 (Claude Web's H-1 and H-2 on `bbd7b65`):** H-1: an order the exchange still shows open after the cancel attempts counts as failed, with the critical event (`OrderStillOpen`). H-2: each order is recorded in its own savepoint, so unreadable fills, a refusal, a malformed answer or a fill the database refuses write one `halt_cancel_unrecorded` warning and the pass goes on to the next entry; the row stays live and the next pass records it. The audit row gains the `unrecorded` count. VERIFIED locally: `test_halt_cancel.py` 14 passed; with reconciliation, isolation and order lifecycle 238 passed; `engine/tests` 688 passed, 4 skipped; Claude Web's two probes pass. Mutations: H-1 check removed (1 fails), H-2 handling removed (4 fail). `ruff`, `mypy`: clean. H-3 (a `new` order that never reached the exchange fails on every pass) stays open for S4-12 Part B's watcher wiring.
+
+## 2026-12-16 TD-33 (#261), Phase 4 run 3: per-account risk-service caller keys, with N2 (Claude Code)
+- **Objective:** close the tenant-isolation gap between service callers: with one shared key, any holder could ask for any account's approvals or halt answers.
+- **Implementation completed:** `riskengine.auth`: `X-Risk-Key-Id`, covered by the signature (`METHOD\nPATH\nTIMESTAMP\nKEY_ID\n` + body); `parse_key_map` / `key_map_from_env` (`RISK_SERVICE_KEYS_FILE`, a secret JSON file: key id to account, current key, previous key during a rotation, enabled), validated at start (an invalid file stops the service, never showing a key); `authenticate_caller` (missing, malformed, unknown or disabled key id refused; per-key rotation). Service: with a key map every request needs its key id and the shared key is not accepted (no fallback); a body for another account is 403 `account_mismatch` on `/v1/approvals` and `/v1/halt-check`, nothing decided or recorded; answers are signed with the caller's own key. Bot: `HttpRiskClient(key_id=...)` sends and signs the key id; the strategy base reads `RISK_SERVICE_KEY_ID`. TD-36's halt-check body is unchanged. Docs: SECRETS_MANAGEMENT 6.2 (with N2: a rotation pauses that account's entries until both sides hold the new key), RUNBOOK, RISK_ENGINE_ARCHITECTURE, ADR-003 note. No key, key id or mapping committed; tests generate throwaway keys.
+- **Tests executed (VERIFIED, local):** `risk/tests/test_caller_keys.py` 29 passed (A's key for B and B's for A refused on both endpoints; A's previous key accepted, B's previous and B's current under A's id refused; no key id, the shared key, an unknown, malformed or disabled key id refused; the key id is covered by the signature; answers signed with the caller's key; the bot signs exactly as the service verifies; eight invalid key maps stop the service without showing a key; single-key mode unchanged when the file is unset). Mutations: the halt-check account comparison removed (1 fails), a silent fallback to the shared key (2 fail). `risk/tests` and `engine/tests`: 1039 passed, 8 skipped. `ruff`, `mypy`: clean.
+- **Security findings:** this closes #261 (pending review).
+- **Known limitations:** compose and CI still run single-key mode (no key map file), which is unchanged behaviour; a deployment with a second account must set the key map. Stacked on TD-36.
+- **Outstanding dependencies:** TD-36 (#314) merged first; CI; Claude Web's review; the owner's "merge N".
+- **Next recommended task:** S4-13 Part A.
+- **Update, 23 Dec 2026 (Phase 4 run 4, cloud session; Claude Web's L-1 to L-3):** TD-36's branch with `main` (`0945660`) merged in.
+  - L-1 fixed in code. Disabling an account raises its L2 halt (0008), but `platform_clear_halt` (0013) can clear that halt while the account stays disabled, so the halt alone did not meet requirement 5. Migration 0022 adds `risk_account_active` (one boolean, session account only, `risk_app` may execute it and still cannot read `accounts`); with per-account keys both endpoints refuse a disabled account with 403 `account_disabled`, record nothing, and answer 503 if the status cannot be read. No new account status.
+  - L-2 (a 401 is signed with the shared key, so the bot reads it as unverified) documented and tested. L-3 (the key map is read only at start) in the RUNBOOK.
+  - VERIFIED locally, throwaway TimescaleDB: `risk/tests` with the database 554 passed; `engine/tests` and `risk/tests` without it 1141 passed, 9 skipped; `test_migrations.py` 60 passed (0022 round trip, 0021 frozen by hash); risk service, isolation and gate database tests 200 passed. Mutations: the disabled-account check removed (4 fail), the account comparison removed (2 fail). `ruff`, `mypy` (344 files): clean.
+  - Known limitation: single-key mode (today's default, one account) does not check the status; there the L2 halt set on disabling is the only guard.
+- **Update, 23 Dec 2026 (Claude Web's K-1 and K-2 on `1d4f672`):** the key map is refused, and the service does not start, when a secret (current or previous, enabled entry or not) appears in more than one entry or equals `RISK_SERVICE_KEY` or `RISK_SERVICE_KEY_PREVIOUS` (K-1), or when any JSON key is written twice (K-2, the TD-30 rule, now `contracts.unique_keys`). No error shows a key. VERIFIED locally: `test_caller_keys.py` 47 passed; `risk/tests` with the database 567 passed; risk service, daily loss and equity database tests 54 passed. Mutations: K-1 check removed (12 fail), K-2 hook removed (1 fails). `ruff`, `mypy`: clean. Still open, low: K-3 (compose passes no key map; needed before a second account), K-4 (single-key mode does not check the account status), K-5 (`/v1/approvals` does not count `account_mismatch` or `account_disabled`).
+
+## 2026-12-15 TD-36 (#267), Phase 4 scope 5: the halt check carries a request id the answer must echo (Claude Code)
+- **Objective:** close #264 finding N1: a signed "not halted" answer could be replayed within the freshness window, because two checks for the same account in the same second had the same request signature.
+- **Implementation completed:** `POST /v1/halt-check` body is exactly `{"account_id", "request_id"}`, both canonical non-nil uuids (TD-30); anything else, the old shape included, is 400 `invalid_request`, `malformed_body`. Every 200 answer echoes `request_id` inside the signed body (the F1 response signature covers it); the service stores nothing (option A). `HttpRiskClient.halt_reason()` sends a fresh uuid4 per check and returns `halt_unknown` (no entry) for an answer whose signed body does not echo its own id. No change to halt semantics, `read_halt`, limits or the approvals endpoint. S4-09 ticket and RISK_ENGINE_ARCHITECTURE updated; the Freqtrade container test's fake service echoes the id.
+- **Files changed:** `risk/src/riskengine/app.py`, `engine/strategy/risk_http.py`, `risk/tests/test_halt_check.py`, `risk/tests/test_halt_check_db.py`, `risk/tests/test_response_signature.py`, `engine/tests/test_risk_http.py`, `engine/strategy/container_tests/test_risk_service_in_freqtrade.py`, the two docs, the TD-36 ticket, this file.
+- **Tests executed (VERIFIED, local):** `risk/tests` and `engine/tests` 1010 passed, 8 skipped; `risk/tests/test_halt_check_db.py` 6 passed (throwaway TimescaleDB). New: two same-second checks carry different signatures; each answer echoes its own id; the old body and every bad request id are malformed; each check sends a fresh id; an answer captured for one check is refused for another; an answer without this check's id is `halt_unknown`. Mutations: the bot without its echo check (4 fail), the service without its echo (2 fail). `ruff`, `mypy` (325 files), Bandit: clean.
+- **Security findings:** this closes N1.
+- **Known limitations:** both sides change together. A bot from before this change gets 400 from the new service, and the new bot gets an answer without its id from an old service; both read as `halt_unknown`, so no entry is made (fail closed). TD-33 (#261) touches the same files and is stacked on this branch.
+- **Outstanding dependencies:** CI; Claude Web's review; the owner's "merge N".
+- **Next recommended task:** TD-33's PR.
+- **Update, 23 Dec 2026 (Phase 4 run 4, cloud session; #309 to #311 merged, so a slot is free):** `main` (`0945660`) merged in; the only conflict was this register. #309's reconciliation read and this ticket's echo are both kept in `app.py`; the module docstring now describes the new body. VERIFIED locally (throwaway TimescaleDB): halt check, response signature, client and engine tests 738 passed, 4 skipped (owner-only testnet tests); `test_halt_check_db.py` and `test_risk_service_db.py` 55 passed. Mutations re-run: the bot without its echo check, 4 fail; the service without its echo, 6 fail; restored, 112 pass. `ruff`, `mypy` (341 files): clean. The Freqtrade container test runs in CI (`stack` job).
+
+## 2026-12-16 S4-12 Part A (#70), PR #309: Claude Web's review fixes R-1 to R-3 (Claude Code)
+- **Objective:** the owner chose "fix #309 first, then merge" (15 Dec 2026, 22:47 UTC). R-1: a fill during a run caused a false L2 (three races). R-2: the risk read relied on RLS alone. R-3: `Schedule` failures were silent, and nothing starts it yet.
+- **Implementation completed:** migration 0019 changed in place (unmerged): `fills_through BIGINT` (NULL only when stale) and a matching `reconciliation_record` argument. Runner: balances read first, then open orders and trades; fills counted by id after the baseline's `fills_through`; the baseline taken only from a run with no in-flight or unconfirmed difference; an order missing from the open list with a trade in this run's list is in flight; a pass with an unexplained difference waits out the 10 s window and re-reads under the same lock, and only differences present in both passes are recorded unexplained (no conflict with ADR-011 found: the re-read waits out its own in-flight window). Risk read: every subquery names the account. `Schedule._once` logs the error type; S4-12 Part B wires the schedule and `on_fill()`.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB):** failing first on head `ffe0506`: race 1 (double count) `unexplained` instead of clean, race 2 (fill between the trade lists and the balances) `unexplained`, race 3 (order filled after the sync) `unexplained` instead of explained, a transient difference `unexplained` instead of no halt. After the fix: `db/tests/test_reconciliation.py` 25 passed (the four race tests and the R-2 superuser test included); `engine/tests/test_reconcile.py` and `risk/tests/test_reconciliation_gate.py` 49 passed (R-3 log test included). Mutation: the time window restored in place of the id window, the double-count test fails. `db/tests/test_isolation.py`, `test_risk_service.py`, the 0019 round trip, the 0018 hash and `risk/tests/test_risk_service_db.py`: 245 passed. `ruff`, `mypy`: clean.
+- **Security findings:** none new.
+- **Known limitations:** the re-read holds the account lock for 10 s when a pass finds an unexplained difference (a submit waits; intended). `myTrades` paging (default 500, no `fromId`) is noted for Part B.
+- **Outstanding dependencies:** CI; Claude Web's re-review; the owner's "merge 309".
+- **Next recommended task:** restack #310 and #311 (C2).
+## 2026-12-15 S4-06 Part A (#64), Phase 4 scope 3: the trade-permission gate, no invented value (Claude Code)
+- **Objective:** ADR-008's gate before sizing: eight independent checks, cash by default; the owner sees why each strategy and pair is idle.
+- **Implementation completed:** `riskengine.gate` (eight checks; every failing reason reported; an exception refuses `<check>_error`; thresholds only from `config/permission_gate.toml` with `approved = true`, none set, so `<check>_not_configured`; unwired inputs `<check>_input_unavailable`; regime reason names the proposed rule; ML drift passes while no model ships); wired as check 2 of the pre-trade steps (the S4-04 stub replaced; the test flag kept because the later-check tests depend on it, production never sets it); every gate refusal recorded in `risk_events` (info, strategy, pair, reasons); migration 0021 `not_trading_because()` for the API (`api_app` still cannot read `risk_events`); `GET /api/v1/not-trading-because` (viewer, active account only); the dashboard page "Not trading because" with a shell link. Stacked on #310 (0020) and #309 (0019).
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB and Redis):** `risk/tests` 405 passed (new `test_permission_gate.py`: each condition refuses independently, band edges pass, every reason reported, unavailable inputs refuse, missing and unapproved values refuse, an exception in each check refuses, malformed configurations refused, the repository config sets no value, production refuses with each check's reason); risk DB tests 96 passed (new: a gate refusal is recorded with every reason); 0021 function, 0020 hash and 0021 round trip, API route (cross-account), RBAC declaration and OpenAPI contract: 22 passed; web: lint, typecheck, 17 files 226 tests passed. Mutations: approval ignored (1 fails), exception swallowed (8 fail), function without the account filter (2 fail). `ruff`, `mypy` (341 files), Bandit on the changed Python: clean.
+- **Security findings:** none.
+- **Known limitations:** no threshold is approved and no market input is wired, so every entry is refused at the gate (intended). The API shows the latest recorded refusal per strategy and pair; a pass is not recorded yet. Playwright for the page waits for #181.
+- **Outstanding dependencies:** #309 and #310 merged first; CI; Claude Web's review; the owner's "merge N"; the threshold values (owner decision, listed in the PR).
+- **Next recommended task:** Phase 4 scope 4 (TD-33), built on its branch while the workstream A cap is full.
+
+## 2026-12-15 TD-35 (#266), Phase 4 scope 2: the API reads only the order and fill columns it serves (Claude Code)
+- **Objective:** #266 items 1 and 2 (item 3, the cursor range, is done in #271): enforce S4-16's "never served" list in the database, not only in the query code.
+- **Implementation completed:** migration 0020 (follows 0019; stacked on PR #309 until it merges): revokes 0018's table-level SELECT for `api_app` on `orders` and `fills` and grants column-level SELECT on exactly `orders (id, account_id, venue, pair, side, order_type, quantity, price, state, filled_quantity, created_at, updated_at)` and `fills (id, account_id, order_id, quantity, price, fee, fee_asset, filled_at)`. The RLS policies use `account_id` only, which is granted. Downgrade restores 0018's grant.
+- **Files changed:** `db/migrations/versions/0020_orders_column_grant.py`, `db/tests/test_orders.py`, `db/tests/test_migrations.py`, this file.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB and Redis containers):** `db/tests/test_orders.py` and the 0020 round trip: 35 passed (new: `has_column_privilege` for every column of both tables, granted exactly for the listed ones; `SELECT client_order_id`, `source_id`, `exchange_order_id`, `trade_id` and `SELECT *` as `api_app` are permission denied). S4-16 API tests (`api/tests/orders`, `test_orders_cursor_unit.py`) unchanged: 21 passed. Mutation: with the whole-table grant added back, the 7 TD-35 tests fail; restored, they pass. `ruff`, `mypy`: clean.
+- **Security findings:** none new; this closes #265's L1.
+- **Known limitations:** stacked on #309 (0019); it is rebased onto `main` when #309 merges.
+- **Outstanding dependencies:** #309 merged first; CI; the owner's "merge N" (critical: grant change).
+- **Next recommended task:** Phase 4 scope 3 (S4-06 Part A).
+
+## 2026-12-15 S4-12 Part A (#70), Phase 4 scope 1: reconciler, run records, order trace (Claude Code)
+- **Objective:** reconcile each account with the exchange on start, every 60 s and on every fill (ADR-011 R1 to R7); record every run; trace an order to its approval; refuse entries until the account is reconciled.
+- **Implementation completed:** migration 0019 (`reconciliation_runs`, append-only, forced RLS; `reconciliation_record`, SECURITY DEFINER, session account only, an `unexplained` run raises L2 for that account through `halt_apply` with a critical `risk_events` row in the same transaction, a `stale` run a warning; `v_order_trace`, `security_invoker` and `security_barrier`, no identifier output, granted to no application role). `engine/reconcile/`: `classify` (pure, Decimal only, ADR-011 tolerances: 10 s in flight, one `LOT_SIZE` step for a base asset, 1e-8 for USDT fees), `runner.run` (under the S4-10 account lock; applies live orders' exchange state first; any exchange read failure is a `stale` run that confirms no balance) and `Schedule` (start, 60 s, at once on a fill). `TestnetClient`: read-only `open_orders`, `balances`, `step_sizes`, `trades` on the existing retry path (an unanswered read is `OutcomeUnknownError`); fill times now kept to the millisecond with integer arithmetic. `engine.execution.follow`: `account_lock`, `sync` and `reconcile` moved unchanged out of `lifecycle` (re-exported), so the reconciler never imports the one placing module (A0, ADR-014; the boundary test caught the first draft). Risk service: right after the halt, refuses `reconciliation_pending` (no success since the latest start run), `reconciliation_stale` (last success over 120 s ago, database clock), `reconciliation_unexplained` or `reconciliation_unknown` (unreadable); `decide_safely` requires the state. 0018 frozen by hash; 0019 round trip; `reconciliation_runs` in the isolation probes.
+- **Finding, fixed before the PR:** a plain (definer) trace view returned every account's orders, because the migration role is a superuser in compose and CI and superusers bypass row-level security even with FORCE. Now `security_invoker`; a catalog test checks `pg_class.reloptions`.
+- **Tests executed (VERIFIED, local, throwaway TimescaleDB container on port 55432, never the owner's volume):** `db/tests/test_reconciliation.py` 19 passed; `risk/tests/test_risk_service_db.py`, `test_adversarial_db.py` and the reconciliation file together 109 passed; the affected DB, risk and engine files (isolation, migrations with the 0019 round trip and 0018 hash, order lifecycle, orders, adversarial fills, every risk test, the reconciler, order boundary, execution, adversarial part B, testnet orders) 981 passed, with the risk-service DB tests failing only on the local 50-connection limit (Windows async psycopg; rerun green as above). `engine/tests/test_reconcile.py` and `risk/tests/test_reconciliation_gate.py` 47 passed. Mutation checks, each failing as intended and restored: unknown-order check removed (1 fails), in-flight window ignored (8), rounding tolerance removed (5), pipeline step removed (6), staleness ignored (3), view without `security_invoker` (2: cross-account and catalog), `reconciliation_record` without its L2 call (2). `ruff`, `ruff format`, `mypy` (331 files): clean; Bandit on the changed Python: no issue; governance check: 0 problems.
+- **Security findings:** the trace view leak above (fixed). No key, key id or account identifier recorded; differences carry kinds, pairs or assets and Decimal strings only.
+- **Known limitations:** `v_order_trace` is granted to no application role: under `security_invoker` a reader needs `orders.client_order_id` (the join key) and `risk_approvals`, which the review forbids for the API (decision needed). A deposit, withdrawal or testnet balance reset outside the platform is unexplained and halts the account (the safe failure). Simulated accounts: the label is carried (R7); no simulated exchange source exists yet. Exits are not affected (contract v1 has no sell side). Part B (stop presence, induced-difference testnet run) stays BLOCKED; #70 stays open.
+- **Outstanding dependencies:** CI; Claude Web's review; the owner's "merge N" (critical).
+- **Next recommended task:** Phase 4 scope 2 (TD-35, stacked on this PR's migration), scope 3.
+## 2026-12-15 Phase 4 status report (scope 10) (Claude Code)
+- **Objective:** one status report for Phase 4 after this run: per issue, its state and PR; the tests; the owner inputs and what each unlocks; open risks. Not a completion report.
+- **Implementation completed:** `docs/reports/phase-04-status.md`.
+- **Tests executed:** governance check (see the PR).
+- **Security findings:** none new (the v_order_trace finding is recorded in #309).
+- **Known limitations:** TD-33 (#261), S4-07b (#235), S4-13 (#71), S4-14 Part C and the side scopes S1 (#223 comparative study) and S3 (local stack run-through) were not started in this run.
+- **Outstanding dependencies:** the owner's "merge N" (non-critical docs).
+- **Next recommended task:** the owner's merges of #309, #310, #311; then TD-36's PR, TD-33, S4-07b.
+- **Update, 16 Dec 2026 (Phase 4 run 2):** the report records #309's review fixes (R-1 race under open risks), the restack of #310 and #311, and the CI results Claude Web noted; the S4-06 ticket gains a Part B notes paragraph with #311's low findings L-1 to L-3.
+
+## 2026-12-15 Test follow-ups for #272 and #273 (#72, #223), Phase 4 side scope S2 (Claude Code)
+- **Objective:** Claude Web's review items on #272 (L-1, L-2) and #273 (the owner brief's nine cases, the candidates input, the regime statistics).
+- **Implementation completed:**
+  - #272 L-1: `test_a_delete_is_sent_only_for_a_plain_entry_order` accepts only the exceptions the client documents for `cancel` (`ProtectiveStopError`, `ExchangeError`, `OutcomeUnknownError`); any other exception fails it.
+  - #272 L-2: `db/tests/test_adversarial_fills.py`: the same trade id redelivered with another quantity (smaller, larger, equal) is a duplicate or refused; the recorded total never changes.
+  - #273: the known answers are mapped to the brief's cases by number; gaps added: case 3 at 0.0001% beyond the band (100 and 120.00012), case 5 (a window crossing the period start is not counted by `data_coverage`), case 7 (a zero or negative close never qualifies in `sideways_runs` or `data_coverage`), case 8 (the first qualifying day is sideways, the day before is not), case 9 (the reason names the rule and counts only); case 2 asserts the sideways reason.
+  - #273: `load_candidates` refuses any JSON number in the `--candidates` file (numbers must be strings; `r` may be null); `regime_stats` takes trades in entry-day order, names its metric "sequential per-regime trade drawdown" in the output, and reports "R unavailable" when R was not recorded (never derived).
+- **Files changed:** `engine/tests/test_adversarial_part_b.py`, `db/tests/test_adversarial_fills.py`, `backtest/src/backtest/sideways_sensitivity.py`, `backtest/tests/test_sideways_sensitivity.py`, this file.
+- **Tests executed (VERIFIED, local):** `engine/tests/test_adversarial_part_b.py` 13 passed; `db/tests/test_adversarial_fills.py` 16 passed (throwaway TimescaleDB); `backtest/tests/test_sideways_sensitivity.py` and `test_g1.py` 77 passed, the study file 49 after the last change. Mutations: an undocumented exception from `cancel` fails the L-1 test; JSON numbers accepted fails the candidates test; no entry-day sort fails the order test (each mutant first survived a weaker version of the test, which was then strengthened). `ruff`, `mypy` (325 files): clean.
+- **Security findings:** none.
+- **Known limitations:** no rule changed: `SIDEWAYS_DAYS`, `SIDEWAYS_BAND` and the "proposed" status are untouched (owner deferred, 15 Dec 2026).
+- **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
+- **Next recommended task:** side scope S1 (#223 comparative study) when the research catalog's recorded runs are available locally.
+
+## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
+- **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
+- **Implementation completed:** `singleFlight(flag, run, onBusy)` in `web/src/features/orders/view.ts`: one request at a time per list, the flag set synchronously before any re-render and cleared when the call settles (success or failure). `OrdersClient` keeps one flag per list (`useRef`) and a loading state; the button is `disabled` and `aria-busy` while a page loads and reads "Loading older…". No new dependency.
+- **Files changed:** `web/src/features/orders/{view.ts,Orders.tsx,OrdersClient.tsx,Orders.test.tsx}`, this file.
+- **Tests executed (VERIFIED, local):** `vitest run src/features/orders`: 18 passed (4 new: a second tap in flight is not requested, a later tap is; a failure clears the state; both buttons disabled while loading). Mutation: without the in-flight check, the double-tap test fails (1 failed, 17 passed); without `disabled`, both button tests fail (2 failed, 16 passed); restored, 18 passed. Full web suite: 16 files, 220 passed. `pnpm run lint` and `pnpm run typecheck`: clean.
+- **Security findings:** none.
+- **Known limitations:** no browser-level tap test (the web package has no DOM test environment; adding one is a new dependency). BACKLOG's S4-16 row is updated by the sync PR #270, not here, to avoid a conflict.
+- **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
+- **Next recommended task:** batch 14 step G after #270 merges; steps 1 and 6.
 
 ## 2026-12-15 Docs: batch 14 F1 on the sync PR (#231, PR #270) (Claude Code)
 - **Objective:** batch 14 F1. Bring PR #270 up to date with the merges of #269, #271, #272 and #273 and apply Claude Web's R1.
@@ -71,6 +183,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** none beyond the owner's confirmations already listed.
 - **Outstanding dependencies:** the owner's "merge N" (critical: governance document); step G (A61 recording) follows this merge.
 - **Next recommended task:** batch 14 F2, F3, then step G after this merge.
+- **Update, 24 Dec 2026 (owner: refresh #270 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; conflicts in this register and the S4-06, TD-33 and TD-36 tickets resolved keeping every entry, with the two TD states set to DONE. BACKLOG brought to what is really merged (#274, #309 to #316), the Now table rewritten, TD-38 (#318) and TD-39 (#319) added with their ticket files, the status block re-read from GitHub, and `docs/reports/phase-04-status.md` updated. The decision register is unchanged by this update. Rows for the tickets the owner decided on 24 Dec are left to PR #320, which records those decisions.
 
 ## 2026-12-14 Docs: sync before batch 13 (#231) (Claude Code)
 - **Objective:** batch 13 step 0. Bring BACKLOG, the register status and the decision-register owner queue up to date after the 14 Dec merges, and refine the batch's tickets.
@@ -82,6 +195,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the three "probably resolved" items need the owner's confirmation. The A61 recording PR (after the owner's approval) will close #204 and supersede #205.
 - **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
 - **Next recommended task:** batch 13 steps 1 to 4.
+
 
 ## 2026-12-15 S3-12 Part C (#223), batch 13 step 2: sideways-rule sensitivity study (Claude Code)
 - **Objective:** evidence for the owner's #223 decision. No rule changed: `SIDEWAYS_DAYS` 60, `SIDEWAYS_BAND` 0.20 and the "proposed" status stay; every G1 verdict stays provisional.

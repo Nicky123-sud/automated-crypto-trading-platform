@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import re
 from decimal import Decimal
-from typing import Annotated, Final, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
 from pydantic import (
@@ -57,6 +57,7 @@ __all__ = [
     "DecimalString",
     "IsoTimestamp",
     "canonical_uuid",
+    "unique_keys",
 ]
 
 CONTRACT_VERSION: Final = "v1"
@@ -131,3 +132,13 @@ class ApprovalResponse(BaseModel):
     client_order_id: str | None = None
     risk_amount: str | None = None
     approval_id: UUID | None = None
+
+
+def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object, refused if a key repeats (TD-30): no reader may see another value."""
+    found: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in found:
+            raise ValueError("duplicate key")
+        found[key] = value
+    return found

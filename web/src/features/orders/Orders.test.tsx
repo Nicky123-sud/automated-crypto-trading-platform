@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ApiResult, FillItem, FillPage, OrderItem, OrderPage } from "@/api/client";
 
 import { FillList, OrderList } from "./Orders";
-import { appended, fillsView, gateForSession, label, ordersView } from "./view";
+import { appended, fillsView, gateForSession, label, ordersView, singleFlight } from "./view";
 
 function text(markup: string): string {
   return markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -154,5 +154,62 @@ describe("paging", () => {
     expect(failed.kind === "ready" && failed.nextCursor).toBeNull();
     const shown = text(renderToStaticMarkup(<OrderList view={failed} onMore={() => undefined} />));
     expect(shown).toContain("More could not be loaded");
+  });
+});
+
+describe("Show older while a page is loading", () => {
+  it("a second tap while a page is in flight does not request it again", async () => {
+    let release: () => void = () => undefined;
+    const flag = { current: false };
+    const busy: boolean[] = [];
+    let requests = 0;
+    const load = () => {
+      requests += 1;
+      return new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    };
+    const first = singleFlight(flag, load, (b) => busy.push(b));
+    const second = singleFlight(flag, load, (b) => busy.push(b)); // the double tap
+    expect(requests).toBe(1);
+    release();
+    await Promise.all([first, second]);
+    expect(busy).toEqual([true, false]);
+    expect(flag.current).toBe(false);
+    const later = singleFlight(flag, load, (b) => busy.push(b)); // after the page arrived
+    expect(requests).toBe(2);
+    release();
+    await later;
+  });
+
+  it("a failed page clears the in-flight state, so the button works again", async () => {
+    const flag = { current: false };
+    const busy: boolean[] = [];
+    let requests = 0;
+    const load = () => {
+      requests += 1;
+      return Promise.reject(new Error("network"));
+    };
+    await expect(singleFlight(flag, load, (b) => busy.push(b))).rejects.toThrow("network");
+    expect(busy).toEqual([true, false]);
+    expect(flag.current).toBe(false);
+    await expect(singleFlight(flag, load, (b) => busy.push(b))).rejects.toThrow("network");
+    expect(requests).toBe(2);
+  });
+
+  it("the button is disabled and says so while a page loads", () => {
+    const view = ordersView(orders([order()], "c1"));
+    const loading = renderToStaticMarkup(<OrderList view={view} onMore={() => undefined} loading />);
+    expect(loading).toMatch(/<button[^>]*disabled=""[^>]*>Loading older…<\/button>/);
+    expect(loading).toContain('aria-busy="true"');
+    const idle = renderToStaticMarkup(<OrderList view={view} onMore={() => undefined} />);
+    expect(idle).not.toContain("disabled");
+    expect(text(idle)).toContain("Show older");
+  });
+
+  it("the fills button is disabled the same way", () => {
+    const view = fillsView(fills([fill()], "c1"));
+    const loading = renderToStaticMarkup(<FillList view={view} onMore={() => undefined} loading />);
+    expect(loading).toMatch(/<button[^>]*disabled=""/);
   });
 });

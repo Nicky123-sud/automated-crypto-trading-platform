@@ -18,6 +18,7 @@ from typing import Final
 
 from riskengine.checks import Exposure as OpenExposure
 from riskengine.checks import ExposureCaps, PreTrade, StopBounds
+from riskengine.gate import evaluate as evaluate_gate
 from tradecore.money import SymbolRules, floor_to_increment
 from tradecore.sizing import Rejection, size_long_position
 
@@ -29,7 +30,6 @@ __all__ = [
     "EXPOSURE_CAP_PAIR",
     "EXPOSURE_CAP_TOTAL",
     "EXPOSURE_UNKNOWN",
-    "PERMISSION_GATE_NOT_IMPLEMENTED",
     "PRICE_OFF_TICK",
     "QUANTITY_OFF_STEP",
     "RISK_CONFIG_UNKNOWN",
@@ -47,7 +47,6 @@ __all__ = [
     "stop",
 ]
 
-PERMISSION_GATE_NOT_IMPLEMENTED: Final = "permission_gate_not_implemented"
 STOP_NOT_BELOW_ENTRY: Final = "stop_not_below_entry"
 STOP_BOUNDS_NOT_CONFIGURED: Final = "stop_bounds_not_configured"
 STOP_TOO_CLOSE: Final = "stop_too_close"
@@ -74,9 +73,12 @@ class Sized:
     risk_amount: Decimal  # the loss at the stop, fees included
 
 
-def gate(pre: PreTrade) -> str | None:
-    """Check 2. Until S4-06 exists the gate refuses; the stub passes only behind the test flag."""
-    return None if pre.gate_stub_pass else PERMISSION_GATE_NOT_IMPLEMENTED
+def gate(pre: PreTrade) -> tuple[str, ...]:
+    """Check 2, the S4-06 permission gate: every failing reason of its eight checks (empty when
+    all pass). The test flag skips it; production never sets the flag (tested)."""
+    if pre.gate_stub_pass:
+        return ()
+    return evaluate_gate(pre.gate, pre.gate_inputs)
 
 
 def stop(entry: Decimal, stop_price: Decimal, bounds: StopBounds | None) -> str | None:
