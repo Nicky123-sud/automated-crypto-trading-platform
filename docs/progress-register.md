@@ -92,6 +92,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge 338" (critical: risk limits).
 - **Next recommended task:** S4-20 and S4-21 for practice accounts (#325, #326): the balance, equity and exposure source.
 
+## 2026-12-24 Governance: controlled auto-merge, A73 (#307) (Claude Web, cloud session)
+- **Objective:** the owner's instruction of 24 Dec 2026, 17:13 UTC: GitHub auto-merge for eligible PRs, never for changes that need the owner's decision.
+- **Implementation completed:** `.github/scripts/automerge_policy.py` (allowlist, no network) and `.sh` (reads the live PR); the `automerge-policy` workflow; a second look at the end of `governance-checks`; A73 in the decision register; MERGE_POLICY, CLAUDE.md, EXECUTION_PROTOCOL, GIT_WORKFLOW, CI_CD_STRATEGY and the PR template brought into line. A63 (PR #308) is replaced.
+- **Tests executed:** `engine/tests/test_automerge_policy.py` and `test_governance_check.py`: 72 passed. Ruff, mypy and actionlint clean. The script was run against six real PRs: #337 was held only for being a draft, #181, #228, #317, #320 and #338 for the files they change (VERIFIED). CI: see the PR.
+- **Security findings:** auto-merge waits only for required checks, and CodeQL is not one today. MERGE_POLICY "Settings" step 3 adds it.
+- **Known limitations:** NOT VERIFIED until this is on `main`: the check turning red on a real PR when auto-merge is switched on. One GitHub account for the owner and Claude (O14), so the review rule is not enforced by GitHub. Dashboard PRs stay owner-merged until the `e2e` job is required (#45, PR #181).
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N" (critical: CI workflow and governance documents), then the ruleset change.
+- **Next recommended task:** the ruleset change, then one eligible documents-only PR as the first trial.
+
 ## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
 - **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
 - **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.

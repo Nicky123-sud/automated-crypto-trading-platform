@@ -91,6 +91,7 @@ For every draft PR:
    - choose the next ticket and refine it to the full standard if needed;
    - mark it `READY` only when its prerequisites and approvals hold.
 6. **A47 (8 Dec 2026): no automatic merges.** Until the owner says otherwise, every PR, docs-only included, waits for the owner's "merge N"; the self-merge allowed by A34 and A38 (items 4 and 5) is suspended. Tickets are worked one at a time, each with its own branch, tests, security checks, evidence and draft PR.
+7. **A73 (24 Dec 2026) amends item 6: controlled auto-merge.** For a PR the `automerge-policy` check calls eligible, once it is out of draft and Claude Web's review recommends the merge (or it changes documents only), the session may switch on GitHub's auto-merge. GitHub then merges it when every required check is green. All other PRs wait for the owner's "merge N". Steps and the kill switch: [MERGE_POLICY.md](governance/MERGE_POLICY.md).
 
 ## 5. Phase boundaries
 
