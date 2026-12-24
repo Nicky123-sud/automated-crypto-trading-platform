@@ -166,6 +166,7 @@ class PracticeOrders(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     account_id: CanonicalUUID
+    listed_at: IsoTimestamp  # the bot's clock, as each order's placed_at
     open_orders: list[PracticeOrder] = Field(max_length=MAX_OPEN_ORDERS)
 
     @model_validator(mode="after")

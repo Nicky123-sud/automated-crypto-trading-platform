@@ -56,7 +56,9 @@ The bot's orders and fills appear on the dashboard's orders page, labelled SIMUL
 
 The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
 
-If the account halts with "a reported fill was refused" or "a reported order was refused", clearing the halt does not help: the bot repeats the report and it halts again. Create a new practice account, set its id in `infra/compose/.env`, and empty the `freqtrade-state` volume. If prices are missing for more than 90 seconds, entries stop until 00:00 UTC.
+If the account halts with "a reported order was refused" and the order is still open, the halt itself makes the bot cancel it: check that it is gone from the orders page, find out why it had no approval, then clear the halt.
+
+If the account halts with "a reported fill was refused", clearing the halt does not help: the bot repeats the report and it halts again. Create a new practice account, set its id in `infra/compose/.env`, and empty the `freqtrade-state` volume. If prices are missing for more than 90 seconds, entries stop until 00:00 UTC.
 
 ## Stop and reset
 

@@ -176,8 +176,14 @@ async def _record_order(
 async def record_orders(conn: AsyncConnection, report: PracticeOrders) -> str:
     """Bring the account's orders to the bot's list of open ones: ``recorded``, or why an order was
     refused (the account is then halted at L2 by the database). The others are recorded either
-    way."""
+    way. A list that is not newer than the last one changes nothing (``duplicate``)."""
     await _account(conn, report.account_id)
+    newest = await conn.execute(
+        text("SELECT practice_order_list_begin(:a, :at)"),
+        {"a": report.account_id, "at": report.listed_at},
+    )
+    if not newest.scalar_one():
+        return "duplicate"
     refused = [
         outcome
         for order in report.open_orders

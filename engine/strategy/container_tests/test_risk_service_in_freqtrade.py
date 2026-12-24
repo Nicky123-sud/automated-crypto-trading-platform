@@ -225,7 +225,7 @@ class RiskServiceTests(unittest.TestCase):
         Service.answers["/v1/halt-check"] = (200, {"halted": True, "reasons": ["account_halt:L2"]})
         instance = self.strategy()
         data: dict[str, Any] = {"stop_price": "98.0"}
-        trade = SimpleNamespace(entry_side="buy", get_custom_data=data.get)
+        trade = SimpleNamespace(entry_side="buy", stop_loss=98.0, get_custom_data=data.get)
         self.assertIsNone(instance.custom_exit("BTC/USDT", trade, START, 90.0, -0.1))  # type: ignore[arg-type]
         self.assertIsInstance(
             instance.custom_stoploss("BTC/USDT", trade, START, 90.0, -0.1, False),  # type: ignore[arg-type]

@@ -132,6 +132,10 @@ PER_ACCOUNT = {
         " now())",
         "symbol = symbol",
     ),
+    "practice_order_lists": (
+        "INSERT INTO practice_order_lists (account_id, listed_at) VALUES (:a, now())",
+        "listed_at = listed_at",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",

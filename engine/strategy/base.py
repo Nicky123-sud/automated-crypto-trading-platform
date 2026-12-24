@@ -16,6 +16,9 @@ Everything that turns a signal into an order belongs to this class:
   Anything missing or invalid keeps :class:`RefuseAllRiskClient`. Exits never call the service.
 - ``order_filled`` stores the approved stop on the trade (and, S4-09, the approval id and the
   client order id, NFR-06), and ``custom_stoploss`` enforces it.
+  TD-44: if the price has already passed the approved stop, the stop is set at the price itself,
+  so the trade closes at market at once. Freqtrade would ignore a stop above the price and keep
+  only the backstop.
   ADR-017: it also reports every filled simulated order, entries and exits, to the practice
   account's own books. ``bot_loop_start`` repeats any report that did not arrive (after a restart
   too), and until all have arrived no new entry is asked for (``fills_unreported``).
@@ -93,6 +96,9 @@ CLIENT_ORDER_ID_KEY: Final = "client_order_id"
 REPORTED_KEY: Final = "practice_reported"  # order ids the practice books already hold (ADR-017)
 # Exit reason for a trade whose approved stop is missing or unreadable (#122).
 EXIT_STOP_MISSING: Final = "stop_missing"
+# TD-44: the stop distance when the price is already at or below the approved stop. Freqtrade
+# ignores a distance of 0; this one is far below any price tick, so the stop is the price itself.
+STOP_AT_PRICE: Final = 1e-9
 
 
 def _dec(value: object, name: str) -> Decimal:
@@ -344,6 +350,7 @@ class TradeSignalStrategy(IStrategy):
     @final
     def _report_open_orders(self, trades: list[Trade]) -> None:
         """Report every open order, only when the list differs from the last one that arrived."""
+        listed_at = datetime.now(UTC)
         # Not ``trade.open_orders``: that leaves the stop out.
         waiting = [(trade, order) for trade in trades for order in trade.orders if order.ft_is_open]
         for trade, order in waiting:
@@ -351,7 +358,7 @@ class TradeSignalStrategy(IStrategy):
         found = [self._placed(trade, order) for trade, order in waiting]
         refs = sorted(order.order_ref for order in found)
         if refs != getattr(self, "_orders_reported", None):
-            if self._risk_client().report_open_orders(found):  # type: ignore[attr-defined]
+            if self._risk_client().report_open_orders(found, listed_at):  # type: ignore[attr-defined]
                 self._orders_reported = refs
             else:
                 log.warning("open_orders_unreported count=%s", len(found))
@@ -462,7 +469,11 @@ class TradeSignalStrategy(IStrategy):
             stop = self._stored_stop(trade)
             if stop is None:  # custom_exit closes this trade; the backstop holds until then
                 return self.stoploss
-            return stoploss_from_absolute(float(stop), current_rate)
+            distance = stoploss_from_absolute(float(stop), current_rate)
+            if distance <= STOP_AT_PRICE:
+                log.warning("stop_passed pair=%s; closing at market", pair)
+                return STOP_AT_PRICE
+            return distance
         except Exception as exc:  # never block an exit: fall back to the backstop
             log.warning("stop_unreadable error=%s", type(exc).__name__)
             return self.stoploss

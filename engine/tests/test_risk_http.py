@@ -747,19 +747,20 @@ def test_a_fill_is_reported_in_the_contracts_notation_and_accepted() -> None:
 def test_anything_but_recorded_is_not_delivered(answer: Any) -> None:
     client, _ = reporter(answer)
     assert client.report_fill(FILL) is False
-    assert client.report_open_orders([PLACED]) is False
+    assert client.report_open_orders([PLACED], SIGNAL) is False
 
 
 def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:
     client, fake = reporter((200, b'{"recorded": true, "result": "recorded"}'))
     market = replace(PLACED, order_ref="x", side="sell", order_type="market", price=None)
-    assert client.report_open_orders([PLACED, market]) and client.report_open_orders([])
+    assert client.report_open_orders([PLACED, market], FILL.filled_at)
+    assert client.report_open_orders([], SIGNAL)
     first, second = (PracticeOrders.model_validate_json(sent[1]) for sent in fake.sent)
     assert [(o.order_type, o.price) for o in first.open_orders] == [
         ("limit", "100.20000000"),
         ("market", None),
     ]
-    assert second.open_orders == []
+    assert first.listed_at == SIGNAL and second.open_orders == []
 
 
 def test_an_unverified_answer_is_not_delivered() -> None:

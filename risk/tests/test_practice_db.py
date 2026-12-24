@@ -170,8 +170,9 @@ class Practice:
             "placed_at": datetime.now(UTC).isoformat(),
         } | changes
 
-    def report_open(self, *orders: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        body = {"account_id": str(self.account), "open_orders": list(orders)}
+    def report_open(self, *orders: dict[str, Any], at: str = "") -> tuple[int, dict[str, Any]]:
+        listed_at = at or datetime.now(UTC).isoformat()
+        body = {"account_id": str(self.account), "listed_at": listed_at, "open_orders": [*orders]}
         answer = self.client.post("/v1/practice/orders", json=body)
         return answer.status_code, answer.json()
 

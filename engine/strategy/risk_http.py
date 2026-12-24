@@ -421,10 +421,14 @@ class HttpRiskClient:
             },
         )
 
-    def report_open_orders(self, orders: Sequence[PlacedOrder]) -> bool:
-        """Report **every** order that is open now; one left out has closed (S4-22)."""
+    def report_open_orders(self, orders: Sequence[PlacedOrder], listed_at: datetime) -> bool:
+        """Report **every** order open at ``listed_at``; one left out has closed (S4-22)."""
         return self._report(
-            PRACTICE_ORDERS_PATH, lambda: {"open_orders": [_order_body(o) for o in orders]}
+            PRACTICE_ORDERS_PATH,
+            lambda: {
+                "listed_at": listed_at.astimezone(UTC).isoformat(),
+                "open_orders": [_order_body(o) for o in orders],
+            },
         )
 
     def _report(self, path: str, content: Callable[[], dict[str, Any]]) -> bool:

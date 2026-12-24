@@ -3,14 +3,16 @@ order once, closed only when the bot no longer lists it, filled only when the bo
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 import pytest
+from riskengine import practice
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
-from test_practice_db import Practice, desk  # noqa: F401
+from test_practice_db import Practice, desk, from_now  # noqa: F401
 from test_risk_service_db import owner, risk_url, set_scope  # noqa: F401
 
 OK = (200, {"recorded": True, "result": "recorded"})
@@ -29,10 +31,21 @@ def rows(desk: Practice) -> dict[str, tuple[str, str, str]]:  # noqa: F811
         return {r.order_ref: (r.side, r.order_type, r.state) for r in found}
 
 
-def entry(desk: Practice, ref: str, **changes: Any) -> dict[str, Any]:  # noqa: F811
-    approval = desk.ask()
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def entry(
+    desk: Practice,  # noqa: F811
+    ref: str,
+    pair: str = "BTC/USDT",
+    stop: str = "0.97",
+    **changes: Any,
+) -> dict[str, Any]:
+    approval = desk.ask(pair, stop)
     assert approval["decision"] == "approve", approval
     fields = {k: approval[k] for k in ("client_order_id", "quantity")}
+    fields |= {"symbol": pair, "price": desk.prices[pair]}
     return desk.order(ref, **(fields | changes))
 
 
@@ -79,15 +92,86 @@ def test_an_order_between_two_reports_is_known_from_its_fill(desk: Practice) -> 
     }
 
 
-def test_a_fill_that_arrives_after_the_order_closed_corrects_it(desk: Practice) -> None:  # noqa: F811
+# Review of #346, R2: a cancelled entry gives its room to others, so it must never fill unnoticed.
+
+
+@pytest.mark.parametrize("part", [1, 2])
+def test_a_fill_for_an_entry_recorded_cancelled_is_booked_and_halts(
+    desk: Practice,  # noqa: F811
+    part: int,
+) -> None:
     order = entry(desk, "e1")
     desk.report_open(order)
     desk.report_open()
-    assert rows(desk)["e1"][2] == "cancelled"
-    assert desk.report(**fill_of(order))[0] == 200
-    assert rows(desk)["e1"][2] == "filled"
-    desk.report_open(order)  # an old list never opens it again
-    assert rows(desk)["e1"][2] == "filled"
+    assert rows(desk)["e1"][2] == "cancelled" and desk.halt() == (False, None)
+    sold = str(Decimal(order["quantity"]) / part)
+    late = fill_of(order, quantity=sold)
+    assert desk.report(**late, order_quantity=order["quantity"])[0] == 200
+    assert desk.balances()["BTC"] == Decimal(sold)
+    assert rows(desk)["e1"][2] == ("filled" if part == 1 else "cancelled")
+    assert desk.halt() == (True, "L2")
+
+
+def test_the_total_cap_cannot_be_passed_through_orders_wrongly_closed(desk: Practice) -> None:  # noqa: F811
+    held = [entry(desk, "e1", "BTC/USDT", "0.982"), entry(desk, "e2", "ETH/USDT", "0.982")]
+    assert desk.report_open(*held) == OK
+    assert desk.ask("BNB/USDT", "0.982")["reasons"] == ["exposure_cap_total"]
+    assert desk.report_open() == OK  # wrong: both can still fill
+    third = entry(desk, "e3", "BNB/USDT", "0.982")
+    assert desk.report(**fill_of(held[0]), price="50000")[0] == 200
+    assert desk.halt() == (True, "L2")
+    assert desk.report_open(third)[0] == 200
+
+
+def test_an_exit_recorded_cancelled_that_filled_only_corrects_the_record(desk: Practice) -> None:  # noqa: F811
+    bought = desk.buy()
+    exit_order = desk.order("x1", side="sell", quantity=bought["quantity"])
+    desk.report_open(exit_order)
+    desk.report_open()
+    assert desk.report(quantity=bought["quantity"], fill_ref="x1")[0] == 200
+    assert rows(desk)["x1"][2] == "filled" and desk.halt() == (False, None)
+    desk.report_open(exit_order)  # filled is final
+    assert rows(desk)["x1"][2] == "filled"
+
+
+def test_a_late_list_changes_nothing(desk: Practice) -> None:  # noqa: F811
+    before = now()
+    order = entry(desk, "e1")
+    assert desk.report_open(order) == OK
+    late = (200, {"recorded": True, "result": "duplicate"})
+    assert desk.report_open(at=before) == late  # empty, made before the entry was placed
+    assert rows(desk)["e1"][2] == "submitted"
+    between = now()
+    assert desk.report_open() == OK
+    assert desk.report_open(order, at=between) == late  # made while it was still open
+    assert rows(desk)["e1"][2] == "cancelled" and desk.halt() == (False, None)
+
+
+def test_a_list_never_closes_an_order_placed_after_it(desk: Practice) -> None:  # noqa: F811
+    made = now()
+    bought = desk.buy()
+    stop = desk.order("s1", side="sell", quantity=bought["quantity"], placed_at=from_now(seconds=1))
+    assert desk.report_open(stop, at=made) == OK
+    assert desk.report_open() == OK
+    assert rows(desk)["s1"][2] == "submitted"
+
+
+def test_an_order_listed_again_after_it_was_cancelled_counts_again_and_halts(
+    desk: Practice,  # noqa: F811
+) -> None:
+    order = entry(desk, "e1")
+    desk.report_open(order)
+    desk.report_open()
+    reopened = (409, {"recorded": False, "reasons": ["reopened"]})
+    assert desk.report_open(order) == reopened
+    assert rows(desk)["e1"][2] == "submitted" and desk.halt() == (True, "L2")
+    pending = desk.run(lambda conn: practice.read_books(conn, desk.account)).pending
+    assert pending["BTC/USDT"] == Decimal(order["quantity"]) * 50000
+
+
+def test_a_list_from_the_future_is_refused(desk: Practice) -> None:  # noqa: F811
+    assert desk.report_open(at=from_now(minutes=2))[0] == 503
+    assert desk.report_open() == OK
 
 
 @pytest.mark.parametrize(
