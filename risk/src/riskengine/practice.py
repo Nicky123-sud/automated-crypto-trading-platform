@@ -1,0 +1,193 @@
+"""The practice account's own balances, equity inputs and exposure (S4-20, S4-21; A72, ADR-017).
+
+A practice (dry-run) account is backed by **our** books: its starting capital plus every simulated
+fill the bot reported and the database accepted (``practice_fills``, migration 0024). Freqtrade's
+database is never read (ADR-011 R3). Only an account whose capital row is labelled ``simulated``
+has these books; the database refuses any other.
+
+- :func:`read_books`: balances and pending entries. A **pending entry** is an approval not older
+  than :data:`RESERVATION` whose quantity is not all filled yet; it counts as exposure until it
+  fills or the time passes. Freqtrade cancels an unfilled entry after 10 minutes (its default; the
+  config guard refuses a change), so 15 minutes never releases one that can still fill.
+- :func:`exposure`: holdings at the best bid plus pending entries at their approved price, per
+  pair. A held pair without a fresh mark makes exposure unknown (``None``), which refuses.
+- :func:`record_fill`: one reported fill, then a reconciliation of the books. The fee is ours (the
+  0.1% floor), never the reporter's.
+- :func:`filters_from_env`: the exchange filters practice orders must meet, from a committed file.
+"""
+
+from __future__ import annotations
+
+import tomllib
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Final
+from uuid import UUID
+
+import structlog
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from riskengine.checks import MIN_FEE_RATE, Exposure
+from riskengine.contracts import PAIRS, PracticeFill
+from riskengine.equity import BASES, MARK_MAX_AGE, Balance, Mark, utc
+from tradecore.money import MoneyError, SymbolRules
+
+__all__ = [
+    "ACCEPTED",
+    "FILTERS_ENV",
+    "LABEL",
+    "RESERVATION",
+    "Books",
+    "exposure",
+    "filters_from_env",
+    "load_filters",
+    "lock",
+    "read_books",
+    "read_marks",
+    "reconcile",
+    "record_fill",
+    "write_marks",
+]
+
+LABEL: Final = "simulated"
+RESERVATION: Final = timedelta(minutes=15)  # practice_fill_record (0024) uses the same value
+MARK_AHEAD: Final = timedelta(seconds=5)  # the feed may store a mark while a request is decided
+ACCEPTED: Final = frozenset({"recorded", "duplicate"})
+FILTERS_ENV: Final = "TRADEPLAT_PRACTICE_FILTERS"
+_FILTER_KEYS: Final = {"tick_size", "step_size", "min_qty", "min_notional"}
+
+log = structlog.get_logger("riskengine")
+
+
+@dataclass(frozen=True)
+class Books:
+    balances: tuple[Balance, ...]
+    pending: Mapping[str, Decimal]  # approved entries that may still fill, notional per pair
+
+
+async def _account(conn: AsyncConnection, account_id: UUID) -> None:
+    await conn.execute(
+        text("SELECT set_config('app.account_id', :a, true)"), {"a": str(account_id)}
+    )
+
+
+async def lock(conn: AsyncConnection, account_id: UUID) -> None:
+    """Hold the account's lock until the transaction ends: decisions and fills never race."""
+    await conn.execute(text("SELECT practice_lock(:a)"), {"a": account_id})
+
+
+async def read_books(conn: AsyncConnection, account_id: UUID) -> Books:
+    """The account's balances and pending entries. The database refuses a non-practice account."""
+    await _account(conn, account_id)
+    rows = await conn.execute(
+        text("SELECT asset, total FROM practice_balances(:a)"), {"a": account_id}
+    )
+    # A negative total (the books' own check halts on it) is refused by Balance: unknown.
+    balances = tuple(Balance(r.asset, Decimal(r.total), Decimal(0)) for r in rows)
+    waiting = await conn.execute(
+        text(
+            "SELECT a.symbol, sum((a.quantity - coalesce(f.filled, 0)) * a.entry_price) AS notional"
+            " FROM risk_approvals a LEFT JOIN (SELECT approval_id, sum(quantity) AS filled"
+            "  FROM practice_fills WHERE account_id = :a GROUP BY approval_id) f"
+            "  ON f.approval_id = a.id"
+            " WHERE a.account_id = :a AND a.decision = 'approve'"
+            "  AND a.decided_at > clock_timestamp() - CAST(:keep AS interval)"
+            "  AND a.quantity > coalesce(f.filled, 0) GROUP BY a.symbol"
+        ),
+        {"a": account_id, "keep": RESERVATION},
+    )
+    return Books(balances, {r.symbol: Decimal(r.notional) for r in waiting})
+
+
+def exposure(books: Books, marks: Mapping[str, Mark], now: datetime) -> Exposure | None:
+    """Open notional per pair, or ``None`` (unknown) if a held pair has no fresh mark."""
+    now = utc(now)
+    notional = dict(books.pending)
+    for balance in books.balances:
+        symbol = BASES.get(balance.asset)
+        if symbol is None or balance.total == 0:
+            continue
+        mark = marks.get(symbol)
+        if mark is None or not -MARK_AHEAD <= now - utc(mark.at) <= MARK_MAX_AGE:
+            return None
+        notional[symbol] = notional.get(symbol, Decimal(0)) + balance.total * mark.bid
+    return Exposure(notional)
+
+
+async def read_marks(conn: AsyncConnection) -> dict[str, Mark]:
+    rows = await conn.execute(text("SELECT symbol, bid, marked_at FROM practice_marks"))
+    return {r.symbol: Mark(r.symbol, Decimal(r.bid), r.marked_at) for r in rows}
+
+
+async def write_marks(conn: AsyncConnection, marks: Mapping[str, Mark]) -> None:
+    """Store each mark unless a newer one is already there."""
+    for mark in marks.values():
+        await conn.execute(
+            text(
+                "INSERT INTO practice_marks AS m (symbol, bid, marked_at) VALUES (:s, :b, :t)"
+                " ON CONFLICT (symbol) DO UPDATE SET bid = excluded.bid,"
+                " marked_at = excluded.marked_at WHERE m.marked_at < excluded.marked_at"
+            ),
+            {"s": mark.symbol, "b": mark.bid, "t": mark.at},
+        )
+
+
+async def reconcile(conn: AsyncConnection, account_id: UUID, trigger: str) -> str:
+    """Check the books and record the run (ADR-011 R4, R7); ``clean`` or ``unexplained`` (L2)."""
+    await _account(conn, account_id)
+    result = await conn.execute(
+        text("SELECT practice_reconcile(:a, :t)"), {"a": account_id, "t": trigger}
+    )
+    return str(result.scalar_one())
+
+
+async def record_fill(conn: AsyncConnection, fill: PracticeFill) -> str:
+    """Record one reported fill: ``recorded``, ``duplicate``, or why the books refused it (the
+    account is then halted at L2 by the database)."""
+    await _account(conn, fill.account_id)
+    quantity, price = Decimal(fill.quantity), Decimal(fill.price)
+    result = await conn.execute(
+        text("SELECT practice_fill_record(:a, :ref, :cid, :s, :side, :q, :p, :fee, :at)"),
+        {
+            "a": fill.account_id,
+            "ref": fill.fill_ref,
+            "cid": fill.client_order_id,
+            "s": fill.symbol,
+            "side": fill.side,
+            "q": quantity,
+            "p": price,
+            "fee": quantity * price * MIN_FEE_RATE,
+            "at": fill.filled_at,
+        },
+    )
+    outcome = str(result.scalar_one())
+    if outcome == "recorded":
+        await reconcile(conn, fill.account_id, "fill")
+    return outcome
+
+
+def load_filters(path: Path) -> dict[str, SymbolRules]:
+    """The filters per pair; empty (every entry refused) if the file is missing or invalid."""
+    try:
+        with path.open("rb") as handle:
+            raw = tomllib.load(handle)
+        if set(raw) != set(PAIRS):
+            raise MoneyError("the practice filters must name exactly the approved pairs")
+        found: dict[str, SymbolRules] = {}
+        for pair, values in raw.items():
+            if set(values) != _FILTER_KEYS or not all(isinstance(v, str) for v in values.values()):
+                raise MoneyError(f"{pair}: four quoted decimal strings are required")
+            found[pair] = SymbolRules(pair, **{k: Decimal(v) for k, v in values.items()})
+        return found
+    except Exception as exc:  # fail closed
+        log.error("practice_filters_unreadable", error_type=type(exc).__name__)
+        return {}
+
+
+def filters_from_env(env: Mapping[str, str]) -> dict[str, SymbolRules]:
+    path = env.get(FILTERS_ENV, "")
+    return load_filters(Path(path)) if path else {}
