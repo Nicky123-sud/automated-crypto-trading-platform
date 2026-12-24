@@ -78,6 +78,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review, then the owner's "merge N" (critical: stop handling).
 - **Next recommended task:** #346.
 
+## 2026-12-24 TD-40 (#321): one-command local start and stop, and the API's local settings (Claude Code, cloud session)
+- **Objective:** the owner starts the whole practice-mode stack with one PowerShell command, sees the dashboard in the browser, and stops it with one command (owner's directive, 24 Dec 2026).
+- **Implementation completed:** `afrikafx.cmd` and `scripts/afrikafx.py` (start, status, owner, logs, stop; standard library only); compose passes the WebAuthn, origin and dry-run-bot settings to `api` only; the API treats an empty setting as unset (`env_ignore_empty`), and an empty required secret still stops it. **Defect fixed:** `engine/marketfeed/Dockerfile` did not copy the `backtest` and `risk` workspace members, so the live-price image could not be built from `main`; no CI job built it.
+- **Files changed:** the above, `infra/compose/`, `.github/workflows/ci.yml` (jobs `local-start` and `windows-tool`), `.github/scripts/local_start_check.py`, tests, RUN_IN_BROWSER, LOCAL_STACK_RUNBOOK, SECRETS_MANAGEMENT.
+- **Tests executed (VERIFIED, cloud container):** first start, owner login, dashboard sign-in in Chromium, stop and start with the data kept, price socket 101 for the dashboard's origin and 403 for another (checked by hand; the browser tests will cover it, because TD-11 allows no other code to name the price stream). `engine/tests/test_local_stack_tool.py` 45 passed; `test_api_settings.py` 23 passed. Binance is blocked there, so the bot's own health and the `simulated` portfolio are proven by CI `local-start` (see the PR).
+- **Security findings:** none. No secret value is printed (tested); a protected key is never regenerated once a database exists; ports stay on 127.0.0.1; no halt, risk limit, `dry_run` or bot state is changed.
+- **Known limitations:** no strategy trades yet (#325 to #331); a failed service is not restarted (#332); the start command does not start `practicefeed` (#341) yet. NOT VERIFIED on the owner's Windows computer.
+- **Outstanding dependencies:** the owner's "merge N" (critical: auth settings and a CI workflow).
+- **Next recommended task:** service health and practice-mode indicators on the dashboard (#290), then the browser tests of #181.
+
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
 - **Implementation completed:** ADR-017; migration 0024 (append-only simulated fills, last prices, balance and check functions); `riskengine.practice` and `POST /v1/practice/fills`; `engine/practicefeed`; the strategy base reports fills and refuses entries until every fill has arrived; the feed asks Binance's public market-data host for bids, because the dashboard's price stream is display-only; a named volume for the bot's own trades.
