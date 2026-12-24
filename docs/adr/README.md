@@ -20,6 +20,7 @@ All records are **Provisional**. They are my recommendations, and none becomes A
 | [ADR-010](ADR-010-testnet-stop-orders.md) | Exchange-side stop orders on Binance spot (M19) | Provisional, partly evidenced | P3 | Sprint 4 | Evidence item 2 via CO-4; item 3 needs O18 |
 | [ADR-011](ADR-011-source-of-truth.md) | Exchange as source of truth; reconciliation model (rules R1 to R7) | Provisional | A41 | Sprint 4 start (S4-02 onward cite it) | Reconciler S4-12 tests every rule |
 | [ADR-014](ADR-014-single-order-submission-authority.md) | One order-submission authority per account (Freqtrade places; the platform client reads, reconciles and cancels entries) | Approved (A60, 11 Dec 2026) | P17 | Resolved; A0 boundary goes into PR #219 | Refines ADR-001; proposed in the AfrikaFX assessment |
+| [ADR-016](ADR-016-exposure-caps.md) | Exposure caps: 30% per pair, 60% in total, practice and testnet accounts | Direction **Approved (A72)**; details Provisional until merged | A72 | Now | On top of A3, A4 and A5, which are unchanged |
 
 Planned:
 - the ML stack ADR (S5-01);

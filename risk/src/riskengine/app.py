@@ -81,6 +81,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from riskengine import auth
 from riskengine.capital import read_capital
+from riskengine.checks import PreTrade
 from riskengine.contracts import (
     PAIRS,
     ApprovalRequest,
@@ -91,6 +92,7 @@ from riskengine.contracts import (
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.equity import utc
 from riskengine.halt import Halt, account_active, read_halt
+from riskengine.limits import Limits, limits_from_env, pre_trade
 from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
@@ -190,9 +192,14 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     key_map: Mapping[str, auth.CallerKey] | None = None,
     clock: Callable[[], int] = auth.unix_seconds,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    limits: Limits | None = None,
+    adjust: Callable[[PreTrade], PreTrade] | None = None,
 ) -> FastAPI:
-    """The service. ``key`` is the caller-authentication key (TD-17); ``clock`` (authentication)
-    and ``now`` (the UTC day, equity freshness) are for tests."""
+    """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
+    limits (S4-04 Part B; ``None``: every entry is refused). ``clock`` (authentication), ``now``
+    (the UTC day, equity freshness) and ``adjust`` (the pre-trade inputs, to reach checks behind a
+    gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
+    them, and a test checks that."""
     if len(key) < auth.MIN_KEY_LENGTH:
         raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
     if previous_key is not None and (
@@ -250,7 +257,13 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 )
                 return _refusal([UNAUTHENTICATED], status=401)
             return await _approve(
-                body, engine, latency, started, utc(now()), caller=_caller(request)
+                body,
+                engine,
+                latency,
+                started,
+                utc(now()),
+                caller=_caller(request),
+                inputs=_Inputs(limits, adjust),
             )
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
@@ -286,6 +299,18 @@ class _Keys:
     previous: bytes | None
     clock: Callable[[], int]
     key_map: Mapping[str, auth.CallerKey] | None = None
+
+
+@dataclass(frozen=True)
+class _Inputs:
+    """Where the pre-trade inputs come from: the approved limits; ``adjust`` in tests only."""
+
+    limits: Limits | None = None
+    adjust: Callable[[PreTrade], PreTrade] | None = None
+
+    def pre_trade(self, capital: Capital | None) -> PreTrade:
+        pre = pre_trade(self.limits, None if capital is None else capital.state)
+        return pre if self.adjust is None else self.adjust(pre)
 
 
 def _authenticate(
@@ -493,6 +518,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     now: datetime,
     *,
     caller: auth.CallerKey | None = None,
+    inputs: _Inputs,
 ) -> JSONResponse:
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
@@ -522,7 +548,8 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         reconciled = await _reconciliation_of(engine, valid.account_id)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
-        decision = decide_safely(valid, halt, daily, capital, reconciliation=reconciled)
+        pre = inputs.pre_trade(capital)
+        decision = decide_safely(valid, halt, daily, capital, pre, reconciliation=reconciled)
         await _record_pause(engine, valid.account_id, decision)
         await _record_gate_refusal(engine, valid.account_id, valid.symbol, valid.strategy, decision)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
@@ -576,4 +603,5 @@ def create_app_from_env() -> FastAPI:
     engine = create_async_engine(url, pool_pre_ping=True) if url else None
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
-    return create_app(engine, key, previous_key=previous, key_map=key_map)
+    limits = limits_from_env(os.environ)  # S4-04 Part B: None refuses every entry
+    return create_app(engine, key, previous_key=previous, key_map=key_map, limits=limits)

@@ -30,9 +30,9 @@ test flag production cannot set), stop validation, sizing at 0.5% of equity with
 exposure caps, the exchange filters and the deterministic client order id (``riskengine.checks``).
 The gate runs after the S4-05 and S4-03 checks so their refusals stay visible; since every step
 can only refuse, the order decides which reason is reported, never whether a request passes.
-**No owner-approved cap values exist (Part B):** the service builds ``PreTrade()`` without caps,
-so the gate (S4-06 Part A: every threshold unset, each check's reason) and the cap check
-(``exposure_caps_not_configured``) each refuse every entry.
+S4-04 Part B (A72): the service builds ``PreTrade`` from ``config/risk.toml`` with caps for
+simulated and testnet accounts only (``riskengine.limits``). The gate (S4-06 Part A: every
+threshold unset, each check's reason) still refuses every entry.
 """
 
 from __future__ import annotations
@@ -196,7 +196,7 @@ def decide(
 ) -> Decision:
     """Halt first (S4-07a), then the day (S4-05), then capital (S4-03), then the pre-trade checks
     (S4-04 Part A); each check runs only if every earlier one passed. ``pre`` defaults to the
-    production inputs, ``PreTrade()``: no caps, no gate, so every entry is refused."""
+    empty inputs, ``PreTrade()``: no caps, no gate, so every entry is refused."""
     found = _halt_check(halt)
     if found is None:
         found = _daily_check(daily, capital)

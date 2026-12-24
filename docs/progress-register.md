@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 S4-04 Part B: exposure caps for practice and testnet accounts (#62) (Claude Web, cloud session)
+- **Objective:** apply the owner's caps (A72): 30% of equity per pair and 60% in total, in practice mode as on testnet, on top of the unchanged 0.5%, 2% and 10%.
+- **Implementation completed:** ADR-016 and register row A72; ceilings and required keys in `tradecore.config` and `config/risk.toml`; `riskengine.limits` gives the caps to `simulated` and `testnet` accounts only and nothing to any other; the service builds its pre-trade inputs from the file; compose mounts the file into the risk service. An entry above a cap is refused, never shrunk.
+- **Files changed:** `libs/tradecore/src/tradecore/config.py`, `config/risk.toml`, `risk/src/riskengine/{limits,app,pipeline}.py`, `risk/src/riskengine/checks/`, `infra/compose/compose.yaml`, tests, ADR-016, FINANCIAL_SAFETY_SPEC, RISK_ENGINE_ARCHITECTURE, S4-04.
+- **Tests executed (local, VERIFIED):** main suite 3,450 passed, 55 skipped (they need a database or a testnet key); `risk/tests` on a fresh TimescaleDB 584 passed, coverage 99.19%; ruff, mypy (352 files), no-float, Bandit and the governance check clean.
+- **Security findings:** none.
+- **Known limitations:** the service still refuses every entry: the permission-gate thresholds (#64) and the stop-distance bounds have no approved values, and no exposure or exchange-filter source is wired yet.
+- **Outstanding dependencies:** PR #320 records A64 to A71 next to this row; whichever merges second needs a small register merge.
+- **Next recommended task:** S4-20 and S4-21 for practice accounts (#325, #326): the balance, equity and exposure source.
+
 ## 2026-12-23 S4-13 Part A (#71), Phase 4 run 4: capital ledger and sweep instruction (Claude Code, cloud session)
 - **Objective:** post realised P&L, fees and accepted roundings to the append-only `capital_ledger`, check it against the exchange balance, and compute the weekly sweep instruction from realised, free USDT only. **O1 is undecided, so no instruction is produced.**
 - **Implementation completed:** `engine/ledger/`: `accounting` (average cost, pure, Decimal), `store`, `sweep` (`min(profit x ratio, free USDT)` rounded down to 0.01; no default ratio), `weekly` (posts and compares inside a reconciliation pass; a difference is `ledger_difference`, L2 for that account; then at most one instruction per ISO week). `engine/reconcile/runner.py`: an optional further check in the same pass. `TestnetClient.free_balance` (read only). Migration 0023: a posting happens once, `trading_app` cannot write `sweep_confirmed`, `sweep_confirm()` and `sweep_instructions()`. API: `GET /capital/sweeps`, `POST /capital/sweeps/confirm` (account owner, hardware-key step-up). `config/capital.example.toml` sets no value. CI's no-floats check now also covers `engine/ledger`. OpenAPI and `schema.ts` regenerated.

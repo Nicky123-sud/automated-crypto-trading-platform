@@ -125,7 +125,7 @@ def exposure(
     caps: ExposureCaps | None,
     open_exposure: OpenExposure | None,
 ) -> str | None:
-    """Check 5. With no owner-approved caps, every entry is refused (Part B brings the values)."""
+    """Check 5. An account without caps (neither simulated nor testnet) is refused (A72)."""
     if caps is None:
         return EXPOSURE_CAPS_NOT_CONFIGURED
     if open_exposure is None:
