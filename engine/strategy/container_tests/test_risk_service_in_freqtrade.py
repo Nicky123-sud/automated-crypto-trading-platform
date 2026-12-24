@@ -126,6 +126,7 @@ class RiskServiceTests(unittest.TestCase):
         instance.dp = SimpleNamespace(  # type: ignore[assignment]
             runmode=runmode, get_analyzed_dataframe=lambda pair, timeframe: (frame(), None)
         )
+        instance._fills_reported = True  # as after a first loop with nothing left to report
         instance.wallets = SimpleNamespace(get_total_stake_amount=lambda: 1000.0)  # type: ignore[assignment]
         return instance
 
@@ -254,6 +255,90 @@ class RiskServiceTests(unittest.TestCase):
             # compose passes an unset value as an empty string
             with self.subTest(empty=name), mock.patch.dict(os.environ, {name: ""}):
                 self.assertIsInstance(self.strategy()._risk_client(), RefuseAllRiskClient)
+
+    # ADR-017: fills go to the practice account's own books ------------------------------
+
+    def trade(self, *orders: SimpleNamespace, **data: Any) -> SimpleNamespace:
+        store: dict[str, Any] = {"client_order_id": CLIENT_ID, **data}
+        return SimpleNamespace(
+            pair="BTC/USDT",
+            entry_side="buy",
+            orders=list(orders),
+            data=store,
+            get_custom_data=store.get,
+            set_custom_data=store.__setitem__,
+        )
+
+    def order(self, ref: str, side: str = "buy", **changes: Any) -> SimpleNamespace:
+        fields: dict[str, Any] = {
+            "order_id": ref,
+            "side": side,
+            "ft_order_side": side,
+            "ft_is_open": False,
+            "safe_filled": 0.0123,
+            "safe_price": 100.1,
+            "order_filled_utc": START,
+        }
+        return SimpleNamespace(**{**fields, **changes})
+
+    def reports(self) -> list[dict[str, Any]]:
+        return [sent for path, _, sent in Service.seen if path == "/v1/practice/fills"]
+
+    def test_entry_and_exit_fills_are_each_reported_once(self) -> None:
+        Service.answers["/v1/practice/fills"] = (200, {"recorded": True, "result": "recorded"})
+        instance = self.strategy()
+        trade = self.trade(self.order("e1"), self.order("open", ft_is_open=True))
+        instance.order_filled("BTC/USDT", trade, trade.orders[0], START)  # type: ignore[arg-type]
+        trade.orders.append(self.order("x1", "sell", order_filled_utc=None))
+        instance.order_filled("BTC/USDT", trade, trade.orders[-1], START)  # type: ignore[arg-type]
+        sent = self.reports()
+        self.assertEqual(
+            [(s["fill_ref"], s["side"]) for s in sent], [("e1", "buy"), ("x1", "sell")]
+        )
+        self.assertEqual([s["client_order_id"] for s in sent], [CLIENT_ID, None])
+        self.assertEqual((sent[0]["quantity"], sent[0]["price"]), ("0.01230000", "100.10000000"))
+        self.assertEqual(trade.data["practice_reported"], ["e1", "x1"])
+
+    def test_an_undelivered_fill_stops_entries_until_the_next_loop_delivers_it(self) -> None:
+        Service.answers["/v1/practice/fills"] = (503, {"recorded": False, "reasons": ["x"]})
+        instance = self.strategy()
+        trade = self.trade(self.order("e1"))
+        instance.order_filled("BTC/USDT", trade, trade.orders[0], START)  # type: ignore[arg-type]
+        self.assertEqual(self.stake(instance), 0.0)
+        with mock.patch("freqtrade.persistence.Trade.get_trades_proxy", return_value=[trade]):
+            instance.bot_loop_start(START)
+            self.assertEqual(self.stake(instance), 0.0)
+            Service.answers["/v1/practice/fills"] = (200, {"recorded": True, "result": "recorded"})
+            instance.bot_loop_start(START)
+        self.assertGreater(self.stake(instance), 0)
+        self.assertNotIn("/v1/approvals", [p for p, _, _ in Service.seen][:3])
+
+    def test_after_a_restart_no_entry_is_asked_for_before_the_trades_were_checked(self) -> None:
+        instance = self.strategy()
+        del instance._fills_reported
+        self.assertEqual(self.stake(instance), 0.0)
+        with mock.patch(
+            "freqtrade.persistence.Trade.get_trades_proxy", side_effect=RuntimeError("db")
+        ):
+            instance.bot_loop_start(START)
+        self.assertEqual(self.stake(instance), 0.0)
+        with mock.patch("freqtrade.persistence.Trade.get_trades_proxy", return_value=[]):
+            instance.bot_loop_start(START)
+        self.assertGreater(self.stake(instance), 0)
+
+    def test_backtests_report_nothing(self) -> None:
+        instance = self.strategy(RunMode.BACKTEST)
+        trade = self.trade(self.order("e1"))
+        instance.order_filled("BTC/USDT", trade, trade.orders[0], START)  # type: ignore[arg-type]
+        instance.bot_loop_start(START)
+        self.assertEqual(Service.seen, [])
+
+    def test_the_stop_is_rounded_down_to_the_price_tick(self) -> None:
+        instance = self.strategy()
+        instance.dp.market = lambda pair: {"precision": {"price": 0.01}}  # type: ignore[attr-defined]
+        self.assertEqual(instance._on_tick("BTC/USDT", Decimal("98.0199")), Decimal("98.01"))
+        self.assertGreater(self.stake(instance), 0)
+        self.assertEqual(Service.seen[-1][2]["stop_price"], "98.00000000")
 
     def test_other_modes_never_ask_the_service(self) -> None:
         for mode in (RunMode.LIVE, RunMode.PLOT, RunMode.OTHER):

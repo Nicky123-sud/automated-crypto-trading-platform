@@ -35,6 +35,25 @@ docker compose -f infra/compose/compose.yaml exec db psql -U trading_owner -d tr
   "UPDATE halt_state SET halted = FALSE, level = NULL, reason = 'local dev clear', set_by = 'owner (local)', set_at = now() WHERE account_id IS NULL;"
 ```
 
+## The practice account (ADR-017)
+
+The practice account's balance is ours, in PostgreSQL, not the bot's. The bot reports every simulated fill to the risk service, and the `practicefeed` service records prices and equity:
+
+```sh
+docker compose -f infra/compose/compose.yaml --profile practice up -d --build
+```
+
+It needs `TRADEPLAT_ACCOUNT_ID` in `infra/compose/.env`, starting capital set with the label `simulated`, and the bot's `dry_run_wallet` equal to that capital. **Entries are still refused**: the permission gate has no approved thresholds (#64) and the stop-distance limits have no approved values.
+
+To watch the whole loop work on a throwaway database, with a fake market and no internet (about two minutes):
+
+```sh
+DATABASE_URL=<owner url of an empty throwaway database> \
+  uv run --locked python risk/e2e/practice_run.py
+```
+
+The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
+
 ## Stop and reset
 
 ```sh

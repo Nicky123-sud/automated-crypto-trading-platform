@@ -1,0 +1,571 @@
+"""ADR-017 against PostgreSQL, as ``risk_login``: the practice books, their endpoint, and every
+limit deciding on them through the real service (S4-20, S4-21; A72).
+
+The permission gate has no approved threshold, so these tests stub it open through ``adjust``,
+which the production factory never passes. Prices are synthetic.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import Awaitable, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import UTC, datetime, time, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from engine.practicefeed.__main__ import Feed, Tick
+from fastapi.testclient import TestClient
+from risk_signing import TEST_KEY, signing_client
+from riskengine import auth, practice
+from riskengine.app import create_app
+from riskengine.checks import PreTrade
+from riskengine.contracts import PAIRS
+from riskengine.equity import Mark
+from riskengine.limits import load_limits
+from riskengine.snapshots import take_snapshot
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+from sqlalchemy.pool import NullPool
+from test_pre_trade import BOUNDS
+from test_risk_service_db import new_account, owner, risk_url, set_scope  # noqa: F401
+
+D = Decimal
+ROOT = Path(__file__).resolve().parents[2]
+PRICES = {"BTC/USDT": "50000", "ETH/USDT": "2000", "BNB/USDT": "500"}
+assert set(PRICES) == set(PAIRS)
+LIMITS = load_limits(ROOT / "config" / "risk.toml")
+FILTERS = practice.load_filters(ROOT / "config" / "practice_filters.toml")
+
+
+def open_gate(pre: PreTrade) -> PreTrade:
+    return replace(pre, gate_stub_pass=True, stop_bounds=BOUNDS)
+
+
+class Practice:
+    """One practice account of 10,000 USDT, its feed driven by hand, and the real service."""
+
+    def __init__(self, db: Engine, url: str, label: str = "simulated") -> None:
+        self.owner, self.url = db, url
+        self.account = new_account(db, reconciled=False)
+        with db.begin() as conn:
+            conn.execute(text("SELECT set_config('app.scope', 'platform', true)"))
+            conn.execute(
+                text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id IS NULL")
+            )
+            set_scope(conn, self.account)
+            user = conn.execute(
+                text(
+                    "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+                    " VALUES (encode(sha256(gen_random_uuid()::text::bytea), 'hex'),"
+                    " '\\x01', decode(repeat('00', 12), 'hex'), 'not-a-real-hash') RETURNING id"
+                )
+            ).scalar_one()
+            conn.execute(
+                text(
+                    "INSERT INTO capital_floor_state (account_id, starting_capital, label, floor,"
+                    " high_water_equity, set_by) VALUES (:a, 10000, :l, 9000, 10000, :u)"
+                ),
+                {"a": self.account, "l": label, "u": user},
+            )
+        self.prices = dict(PRICES)
+        self.engine = create_async_engine(url, poolclass=NullPool)  # leaves no connection open
+        self.app = create_app(
+            self.engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=open_gate
+        )
+        self.client: TestClient = signing_client(self.app)
+
+    def run(self, work: Callable[[AsyncConnection], Awaitable[Any]]) -> Any:
+        async def once() -> Any:
+            engine = create_async_engine(self.url)
+            try:
+                async with engine.begin() as conn:
+                    return await work(conn)
+            finally:
+                await engine.dispose()
+
+        return asyncio.run(once())
+
+    def feed(self, trigger: str = "timer", at: datetime | None = None) -> Decimal | None:
+        """What one tick of the practice feed does."""
+        now = at or datetime.now(UTC)
+
+        async def work(conn: AsyncConnection) -> Any:
+            marks = {p: Mark(p, D(v), now) for p, v in self.prices.items()}
+            await practice.write_marks(conn, marks)
+            await practice.reconcile(conn, self.account, trigger)
+            books = await practice.read_books(conn, self.account)
+            return await take_snapshot(
+                conn, self.account, books.balances, marks, now, source="simulated"
+            )
+
+        found = self.run(work)
+        return None if found is None else D(found.equity)
+
+    def start(self) -> Practice:
+        midnight = datetime.combine(datetime.now(UTC).date(), time(0, 0, 0, 1), tzinfo=UTC)
+        self.feed("start", midnight)  # as a feed that was up at 00:00 UTC
+        self.feed()
+        return self
+
+    def ask(self, pair: str = "BTC/USDT", stop: str = "0.97", **changes: Any) -> dict[str, Any]:
+        price = D(self.prices[pair])
+        request = {
+            "request_id": str(uuid.uuid4()),
+            "account_id": str(self.account),
+            "strategy": "test_only",
+            "config_version": "test",
+            "symbol": pair,
+            "side": "buy",
+            "entry_price": f"{price:.2f}",
+            "stop_price": f"{price * D(stop):.2f}",
+            "signal_ts": datetime.now(UTC).isoformat(),
+        }
+        answer = self.client.post("/v1/approvals", json=request | changes)
+        assert answer.status_code == 200, answer.text
+        found: dict[str, Any] = answer.json()
+        return found
+
+    def report(
+        self, client: TestClient | None = None, **changes: Any
+    ) -> tuple[int, dict[str, Any]]:
+        body = {
+            "account_id": str(self.account),
+            "fill_ref": f"dry_run_{uuid.uuid4()}",
+            "client_order_id": None,
+            "symbol": "BTC/USDT",
+            "side": "sell",
+            "quantity": "0.1",
+            "price": "50000",
+            "filled_at": datetime.now(UTC).isoformat(),
+        }
+        answer = (client or self.client).post("/v1/practice/fills", json=body | changes)
+        return answer.status_code, answer.json()
+
+    def buy(self, pair: str = "BTC/USDT", stop: str = "0.97") -> dict[str, Any]:
+        approval = self.ask(pair, stop)
+        assert approval["decision"] == "approve", approval
+        fill = {
+            "fill_ref": f"dry_run_{uuid.uuid4()}",
+            "client_order_id": approval["client_order_id"],
+            "symbol": pair,
+            "side": "buy",
+            "quantity": approval["quantity"],
+            "price": self.prices[pair],
+        }
+        assert self.report(**fill) == (200, {"recorded": True, "result": "recorded"})
+        return fill
+
+    def balances(self) -> dict[str, Decimal]:
+        books = self.run(lambda conn: practice.read_books(conn, self.account))
+        return {b.asset: b.total for b in books.balances}
+
+    def halt(self) -> tuple[bool, str | None]:
+        with self.owner.begin() as conn:
+            set_scope(conn, self.account)
+            row = conn.execute(
+                text("SELECT halted, level FROM halt_state WHERE account_id = :a"),
+                {"a": self.account},
+            ).one()
+        return row[0], row[1]
+
+
+@pytest.fixture
+def desk(owner: Engine, risk_url: str) -> Iterator[Practice]:  # noqa: F811
+    yield Practice(owner, risk_url).start()
+
+
+# The books ---------------------------------------------------------------------------------------
+
+
+def test_balances_are_the_starting_capital_plus_every_fill_and_fee(desk: Practice) -> None:
+    assert desk.balances() == {"USDT": D(10000), "BTC": D(0), "ETH": D(0), "BNB": D(0)}
+    bought = desk.buy()
+    quantity = D(bought["quantity"])
+    cost = quantity * 50000
+    assert desk.balances()["BTC"] == quantity
+    assert desk.balances()["USDT"] == 10000 - cost * D("1.001")
+    desk.prices["BTC/USDT"] = "51000"
+    assert desk.feed() == 10000 - cost * D("1.001") + quantity * 51000
+    status, _ = desk.report(quantity=str(quantity), price="51000")
+    assert status == 200
+    after = desk.balances()
+    assert after["BTC"] == 0
+    assert after["USDT"] == 10000 - cost * D("1.001") + quantity * 51000 * D("0.999")
+
+
+def test_a_repeated_report_changes_nothing(desk: Practice) -> None:
+    fill = desk.buy()
+    before = desk.balances()
+    assert desk.report(**fill) == (200, {"recorded": True, "result": "duplicate"})
+    assert desk.balances() == before and desk.halt() == (False, None)
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"client_order_id": "NOSUCHAPPROVAL"}, "unapproved"),
+        ({"client_order_id": None}, "unapproved"),
+        ({"symbol": "ETH/USDT"}, "unapproved"),
+        ({"quantity": "1"}, "above_approved_quantity"),
+        ({"price": "50050.01"}, "above_approved_price"),
+        ({"filled_at": "2099-01-01T00:00:00+00:00"}, "in_future"),
+        ({"side": "sell", "client_order_id": None}, "insufficient_holding"),
+    ],
+)
+def test_a_fill_the_books_do_not_explain_halts_the_account(
+    desk: Practice, change: dict[str, Any], reason: str
+) -> None:
+    approval = desk.ask()
+    fill = {
+        "client_order_id": approval["client_order_id"],
+        "side": "buy",
+        "quantity": approval["quantity"],
+        "price": "50000",
+    }
+    before = desk.balances()
+    assert desk.report(**(fill | change)) == (409, {"recorded": False, "reasons": [reason]})
+    assert desk.balances() == before
+    assert desk.halt() == (True, "L2")
+    assert desk.ask()["reasons"] == ["account_halt:L2"]
+
+
+def test_the_same_fill_with_other_values_is_a_conflict(desk: Practice) -> None:
+    fill = desk.buy()
+    assert desk.report(**(fill | {"price": "49999"}))[1]["reasons"] == ["conflict"]
+    assert desk.halt() == (True, "L2")
+
+
+def test_an_exit_is_recorded_even_while_the_account_is_halted(desk: Practice) -> None:
+    fill = desk.buy()
+    desk.report(quantity="5")  # unexplained: halts
+    assert desk.halt() == (True, "L2")
+    assert desk.report(quantity=fill["quantity"])[0] == 200
+    assert desk.balances()["BTC"] == 0
+
+
+def test_the_books_are_append_only_and_only_the_function_writes_them(
+    desk: Practice,
+    owner: Engine,  # noqa: F811
+) -> None:
+    desk.buy()
+    insert = (
+        "INSERT INTO practice_fills (account_id, fill_ref, symbol, side, quantity, price, fee,"
+        " filled_at) VALUES (app_account_id(), 'x', 'BTC/USDT', 'sell', 1, 1, 1, now())"
+    )
+    for statement in (insert, "DELETE FROM practice_fills", "UPDATE practice_fills SET price = 1"):
+
+        async def work(conn: AsyncConnection, sql: str = statement) -> None:
+            await conn.execute(
+                text("SELECT set_config('app.account_id', :a, true)"), {"a": str(desk.account)}
+            )
+            await conn.execute(text(sql))
+
+        with pytest.raises(DBAPIError, match="permission denied"):
+            desk.run(work)
+    with owner.begin() as conn, pytest.raises(DBAPIError, match="append-only"):
+        set_scope(conn, desk.account)
+        conn.execute(text("UPDATE practice_fills SET price = 1"))
+
+
+def test_a_changed_past_is_found_by_the_check_and_halts(
+    desk: Practice,
+    owner: Engine,  # noqa: F811
+) -> None:
+    desk.buy()
+    with owner.begin() as conn:  # only the database owner could do this
+        set_scope(conn, desk.account)
+        conn.execute(text("ALTER TABLE practice_fills DISABLE TRIGGER practice_fills_append_only"))
+        conn.execute(
+            text("UPDATE practice_fills SET price = price / 2 WHERE account_id = :a"),
+            {"a": desk.account},
+        )
+        conn.execute(text("ALTER TABLE practice_fills ENABLE TRIGGER practice_fills_append_only"))
+    checked = desk.run(lambda conn: practice.reconcile(conn, desk.account, "timer"))
+    assert checked == "unexplained" and desk.halt() == (True, "L2")
+
+
+# Accounts ----------------------------------------------------------------------------------------
+
+
+def test_one_account_never_reads_or_writes_anothers_books(
+    desk: Practice,
+    owner: Engine,  # noqa: F811
+    risk_url: str,  # noqa: F811
+) -> None:
+    other = Practice(owner, risk_url).start()
+    approval = desk.ask()
+    stolen = {"client_order_id": approval["client_order_id"], "side": "buy", "quantity": "0.01"}
+    assert other.report(**stolen)[1]["reasons"] == ["unapproved"]
+    assert desk.halt() == (False, None) and other.halt() == (True, "L2")
+    desk.buy("ETH/USDT")
+    assert other.balances()["USDT"] == 10000
+
+    async def cross(conn: AsyncConnection) -> None:
+        await conn.execute(
+            text("SELECT set_config('app.account_id', :a, true)"), {"a": str(other.account)}
+        )
+        seen = await conn.execute(text("SELECT count(*) FROM practice_fills"))
+        assert seen.scalar_one() == 0
+        await conn.execute(text("SELECT * FROM practice_balances(:a)"), {"a": desk.account})
+
+    with pytest.raises(DBAPIError, match="session account only"):
+        desk.run(cross)
+
+
+def test_with_per_account_keys_a_bot_reports_for_its_own_account_only(desk: Practice) -> None:
+    key = b"k" * 40
+    caller = auth.CallerKey(account_id=uuid.uuid4(), current=key, previous=None)
+    app = create_app(desk.engine, TEST_KEY, key_map={"bot-1": caller})
+    client = TestClient(app)
+
+    def sign(request: Any) -> None:
+        request.headers.update(
+            auth.signed_headers(key, "POST", request.url.path, request.content, key_id="bot-1")
+        )
+
+    client.event_hooks["request"] = [sign]
+    assert desk.report(client) == (403, {"recorded": False, "reasons": ["account_mismatch"]})
+
+
+@pytest.mark.parametrize("label", ["testnet"])
+def test_a_testnet_account_has_no_practice_books(
+    owner: Engine,  # noqa: F811
+    risk_url: str,  # noqa: F811
+    label: str,
+) -> None:
+    desk = Practice(owner, risk_url, label)
+    assert desk.report() == (403, {"recorded": False, "reasons": ["not_a_practice_account"]})
+    assert desk.halt() == (False, None)
+    for work in (
+        lambda conn: practice.read_books(conn, desk.account),
+        lambda conn: practice.reconcile(conn, desk.account, "start"),
+    ):
+        with pytest.raises(DBAPIError, match="not a practice account"):
+            desk.run(work)
+
+
+def test_the_endpoint_refuses_unsigned_malformed_and_oversized_reports(desk: Practice) -> None:
+    unsigned = TestClient(desk.app)
+    assert desk.report(unsigned) == (401, {"recorded": False, "reasons": ["unauthenticated"]})
+    assert desk.report(quantity="1e3") == (400, {"recorded": False, "reasons": ["invalid_request"]})
+    big = desk.client.post("/v1/practice/fills", content=b"x" * 20_000)
+    assert (big.status_code, big.json()["reasons"]) == (413, ["body_too_large"])
+    down = signing_client(create_app(None, TEST_KEY))
+    assert desk.report(down) == (503, {"recorded": False, "reasons": ["internal_error"]})
+
+
+# Every limit, through the running service --------------------------------------------------------
+
+
+def test_the_pair_cap_counts_holdings_and_pending_entries(desk: Practice) -> None:
+    desk.buy()  # a 3% stop: about 15.6% of equity
+    desk.feed()
+    assert desk.ask()["reasons"] == ["exposure_cap_pair"]
+    # Another pair still fits; while it is only approved it already counts.
+    assert desk.ask("ETH/USDT")["decision"] == "approve"
+    assert desk.ask("ETH/USDT")["reasons"] == ["exposure_cap_pair"]
+
+
+def test_the_total_cap_counts_every_pair(desk: Practice) -> None:
+    for pair in ("BTC/USDT", "ETH/USDT"):
+        desk.buy(pair, "0.982")  # an 1.8% stop: about 25% of equity
+        desk.feed()
+    refused = desk.ask("BNB/USDT", "0.982")
+    assert refused["reasons"] == ["exposure_cap_total"]
+    assert desk.ask("BNB/USDT", "0.95")["decision"] == "approve"  # about 9.5%: still fits
+
+
+def test_a_single_entry_above_30_percent_is_refused(desk: Practice) -> None:
+    assert desk.ask(stop="0.988")["reasons"] == ["exposure_cap_pair"]
+
+
+def test_an_approval_never_risks_more_than_half_a_percent(desk: Practice) -> None:
+    approved = desk.ask()
+    entry, stop = D(50000), D(48500)
+    quantity = D(approved["quantity"])
+    at_stop = quantity * (entry - stop) + quantity * (entry + stop) * D("0.001")
+    assert D(approved["risk_amount"]) == at_stop <= D(50)
+    assert at_stop > D("49.5")  # and it is not simply tiny
+
+
+@pytest.mark.parametrize(
+    ("lost", "reasons"),
+    [("199", None), ("200", ["daily_loss_limit"]), ("201", ["daily_loss_limit"])],
+)
+def test_the_daily_loss_at_1_99_2_00_and_2_01_percent(
+    desk: Practice, lost: str, reasons: list[str] | None
+) -> None:
+    quantity = D(desk.buy()["quantity"])
+    cash = desk.balances()["USDT"]
+    # The price at which equity is exactly 10,000 minus the loss.
+    desk.prices["BTC/USDT"] = str((10000 - D(lost) - cash) / quantity)
+    equity = desk.feed()
+    assert equity is not None and abs(equity - (10000 - D(lost))) < D("1e-15")
+    desk.prices["BTC/USDT"] = str(desk.prices["BTC/USDT"])
+    answer = desk.ask("ETH/USDT")
+    assert (answer["decision"], answer["reasons"]) == (
+        ("approve", []) if reasons is None else ("refuse", reasons)
+    )
+    if reasons:  # the pause holds for the day even if the price recovers
+        desk.prices["BTC/USDT"] = "50000"
+        desk.feed()
+        assert desk.ask("ETH/USDT")["reasons"] == ["daily_loss_limit"]
+
+
+def test_the_10_percent_floor_refuses_on_a_day_that_lost_nothing(
+    owner: Engine,  # noqa: F811
+    risk_url: str,  # noqa: F811
+) -> None:
+    desk = Practice(owner, risk_url)
+    with owner.begin() as conn:  # yesterday's losses: the day starts at the floor itself
+        set_scope(conn, desk.account)
+        for kind, late in (("start_of_day", timedelta(seconds=5)), ("periodic", None)):
+            now = datetime.now(UTC)
+            moment = (
+                now if late is None else datetime.combine(now.date(), time(0, 0), tzinfo=UTC) + late
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day,"
+                    " source, lateness) VALUES (:a, :k, 9000, :t, :d, 'simulated', :l)"
+                ),
+                {"a": desk.account, "k": kind, "t": moment, "d": moment.date(), "l": late},
+            )
+    desk.run(lambda conn: practice.reconcile(conn, desk.account, "start"))
+    assert desk.ask()["reasons"] == ["capital_floor_breached"]
+
+
+def test_a_stale_price_or_a_missing_feed_refuses(desk: Practice) -> None:
+    desk.buy()
+    old = datetime.now(UTC) - timedelta(seconds=31)
+    with desk.owner.begin() as conn:
+        conn.execute(text("UPDATE practice_marks SET marked_at = :t"), {"t": old})
+    assert desk.ask("ETH/USDT")["reasons"] == ["exposure_unknown"]
+
+
+def test_entries_wait_for_the_first_check_after_a_start(
+    owner: Engine,  # noqa: F811
+    risk_url: str,  # noqa: F811
+) -> None:
+    desk = Practice(owner, risk_url)
+    assert desk.ask()["reasons"] == ["reconciliation_pending"]
+
+
+def test_two_entries_at_once_never_both_take_the_last_exposure(desk: Practice) -> None:
+    """Eight identical entries at the same moment; the pair cap has room for one."""
+    with ThreadPoolExecutor(8) as pool:
+        clients = [Practice.__new__(Practice) for _ in range(8)]
+        for clone in clients:
+            clone.__dict__.update(desk.__dict__)
+            engine = create_async_engine(desk.url)
+            clone.client = signing_client(
+                create_app(
+                    engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=open_gate
+                )
+            )
+        answers = list(pool.map(lambda d: d.ask(), clients))
+    assert sorted(a["decision"] for a in answers) == ["approve"] + ["refuse"] * 7
+    assert {r for a in answers for r in a["reasons"]} == {"exposure_cap_pair"}
+
+
+def test_a_repeated_request_gets_its_first_answer(desk: Practice) -> None:
+    request = str(uuid.uuid4())
+    stamp = datetime.now(UTC).isoformat()
+    first = desk.ask(request_id=request, signal_ts=stamp)
+    again = desk.ask(request_id=request, signal_ts=stamp)
+    assert first["decision"] == "approve" and again == first
+
+
+def test_without_the_test_hook_the_same_account_is_refused_at_the_gate(desk: Practice) -> None:
+    production = create_app(desk.engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS)
+    desk.client = signing_client(production)
+    answer = desk.ask()
+    assert answer["decision"] == "refuse"
+    assert "strategy_pause_not_configured" in answer["reasons"]
+
+
+# The feed ----------------------------------------------------------------------------------------
+
+
+class Bids:
+    """What the public price request answers."""
+
+    def __init__(self) -> None:
+        self.marks: dict[str, Mark] = {}
+        self.down = False
+
+    def put(self, pair: str, bid: str, at: datetime) -> None:
+        self.marks[pair] = Mark(pair, D(bid), at)
+
+    async def __call__(self) -> dict[str, Mark]:
+        if self.down:
+            raise OSError("no answer")
+        return self.marks
+
+
+def test_the_feed_records_equity_marks_and_a_check_a_minute(
+    owner: Engine,  # noqa: F811
+    risk_url: str,  # noqa: F811
+) -> None:
+    desk = Practice(owner, risk_url)
+    midnight = datetime.combine(datetime.now(UTC).date(), time(0, 0, 1), tzinfo=UTC)
+    clock = [midnight]
+    bids = Bids()
+
+    async def run() -> list[Tick]:
+        engine = create_async_engine(risk_url)
+        feed = Feed(engine, bids, desk.account, now=lambda: clock[0])
+        found = [await feed.tick()]  # no price needed while nothing is held
+        clock[0] = midnight + timedelta(seconds=59)
+        found.append(await feed.tick())
+        clock[0] = datetime.now(UTC)
+        bids.put("BTC/USDT", "50000", clock[0])
+        found.append(await feed.tick())
+        await engine.dispose()
+        return found
+
+    ticks = asyncio.run(run())
+    assert [t.equity for t in ticks] == [D(10000)] * 3
+    assert [t.reconciled for t in ticks] == ["clean", None, "clean"]
+    assert desk.ask()["decision"] == "approve"  # every input the service needs is there
+
+
+@pytest.mark.parametrize("down", [False, True])
+def test_the_feed_records_nothing_when_a_held_coin_has_no_fresh_price(
+    desk: Practice, down: bool
+) -> None:
+    desk.buy()
+    bids = Bids()
+    bids.put("BTC/USDT", "50000", datetime.now(UTC) - timedelta(seconds=31))
+    bids.down = down
+
+    async def run() -> Tick:
+        engine = create_async_engine(desk.url)
+        found = await Feed(engine, bids, desk.account).tick()
+        await engine.dispose()
+        return found
+
+    assert asyncio.run(run()).equity is None
+
+
+def test_the_feed_refuses_an_account_that_is_not_a_practice_account(
+    owner: Engine,  # noqa: F811
+    risk_url: str,  # noqa: F811
+) -> None:
+    desk = Practice(owner, risk_url, "testnet")
+
+    async def run() -> None:
+        engine = create_async_engine(risk_url)
+        try:
+            await Feed(engine, Bids(), desk.account).tick()
+        finally:
+            await engine.dispose()
+
+    with pytest.raises(LookupError, match="not a practice account"):
+        asyncio.run(run())

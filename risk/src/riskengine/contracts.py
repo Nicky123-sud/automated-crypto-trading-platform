@@ -56,6 +56,7 @@ __all__ = [
     "CanonicalUUID",
     "DecimalString",
     "IsoTimestamp",
+    "PracticeFill",
     "canonical_uuid",
     "unique_keys",
 ]
@@ -132,6 +133,21 @@ class ApprovalResponse(BaseModel):
     client_order_id: str | None = None
     risk_amount: str | None = None
     approval_id: UUID | None = None
+
+
+class PracticeFill(BaseModel):
+    """``POST /v1/practice/fills`` (ADR-017): one filled simulated order of a practice account."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    account_id: CanonicalUUID
+    fill_ref: str = Field(pattern=r"^[A-Za-z0-9._:/-]{1,128}$")  # the simulated order's id
+    client_order_id: str | None = Field(pattern=r"^[A-Za-z0-9_-]{1,36}$")  # the approval's (buys)
+    symbol: Literal["BTC/USDT", "ETH/USDT", "BNB/USDT"]
+    side: Literal["buy", "sell"]
+    quantity: DecimalString
+    price: DecimalString
+    filled_at: IsoTimestamp
 
 
 def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

@@ -1,0 +1,98 @@
+"""ADR-017: the practice account's exposure and exchange filters, without a database."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from riskengine import practice
+from riskengine.contracts import PAIRS, PracticeFill
+from riskengine.equity import Balance, Mark
+
+D = Decimal
+ROOT = Path(__file__).resolve().parents[2]
+NOW = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
+
+
+def books(pending: dict[str, Decimal] | None = None, **held: str) -> practice.Books:
+    balances = tuple(Balance(asset, D(v), D(0)) for asset, v in {"USDT": "500", **held}.items())
+    return practice.Books(balances, pending or {})
+
+
+def mark(pair: str, bid: str, age: float = 1) -> dict[str, Mark]:
+    return {pair: Mark(pair, D(bid), NOW - timedelta(seconds=age))}
+
+
+def test_exposure_is_holdings_at_the_bid_plus_pending_entries() -> None:
+    found = practice.exposure(
+        books({"BTC/USDT": D("100"), "ETH/USDT": D("50")}, BTC="0.01", BNB="0"),
+        mark("BTC/USDT", "60000"),
+        NOW,
+    )
+    assert found is not None
+    assert found.open_notional == {"BTC/USDT": D("700.00"), "ETH/USDT": D("50")}
+    assert found.total() == D("750.00")
+
+
+@pytest.mark.parametrize("age", [30.001, -0.001])
+def test_a_held_coin_without_a_fresh_mark_makes_exposure_unknown(age: float) -> None:
+    assert practice.exposure(books(BTC="0.01"), mark("BTC/USDT", "60000", age), NOW) is None
+    assert practice.exposure(books(BTC="0.01"), {}, NOW) is None
+    assert practice.exposure(books(BTC="0.01"), mark("BTC/USDT", "60000", 30), NOW) is not None
+
+
+def test_the_filters_are_the_exchanges_own() -> None:
+    found = practice.load_filters(ROOT / "config" / "practice_filters.toml")
+    assert set(found) == set(PAIRS)
+    info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
+    for symbol in json.loads(info.read_text("utf-8"))["symbols"]:
+        rules = found[f"{symbol['baseAsset']}/{symbol['quoteAsset']}"]
+        filters = {f["filterType"]: f for f in symbol["filters"]}
+        assert rules.tick_size == D(filters["PRICE_FILTER"]["tickSize"])
+        assert rules.step_size == D(filters["LOT_SIZE"]["stepSize"])
+        assert rules.min_qty == D(filters["LOT_SIZE"]["minQty"])
+        assert rules.min_notional == D(filters["NOTIONAL"]["minNotional"])
+
+
+def test_unusable_filters_configure_nothing(tmp_path: Path) -> None:
+    good = (ROOT / "config" / "practice_filters.toml").read_text("utf-8")
+    bad = tmp_path / "f.toml"
+    for text in ("not toml [", good.replace('"5"', "5"), good.split('["BNB/USDT"]')[0]):
+        bad.write_text(text, "utf-8")
+        assert practice.load_filters(bad) == {}
+    bad.write_text(good.replace('min_notional = "5"\n', "", 1), "utf-8")
+    assert practice.load_filters(bad) == {}
+    assert practice.filters_from_env({}) == {}
+    assert practice.filters_from_env({practice.FILTERS_ENV: str(tmp_path / "absent")}) == {}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"quantity": 1},
+        {"price": "-1"},
+        {"side": "short"},
+        {"symbol": "DOGE/USDT"},
+        {"fill_ref": "a b"},
+        {"filled_at": "1766570000"},
+        {"extra": "x"},
+    ],
+)
+def test_a_malformed_fill_is_refused(change: dict[str, Any]) -> None:
+    body: dict[str, Any] = {
+        "account_id": "8a0e1a52-4f6c-4b7c-9d33-1d2c3b4a5f60",
+        "fill_ref": "dry_run_buy_BTC/USDT_1",
+        "client_order_id": None,
+        "symbol": "BTC/USDT",
+        "side": "sell",
+        "quantity": "1",
+        "price": "1",
+        "filled_at": "2026-12-24T12:00:00+00:00",
+    }
+    PracticeFill.model_validate(body)
+    with pytest.raises(ValueError):
+        PracticeFill.model_validate(body | change)
