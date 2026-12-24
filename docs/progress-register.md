@@ -8,7 +8,7 @@
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
 | Working mode | A47: every PR waits for the owner's "merge N". Batch 8 (10 Dec): two tracks, up to three tickets each, never more than two unmerged PRs deep in one stack (owner's instruction for this batch; A59 is a proposal, not recorded) |
-| Issues closed per phase (GitHub milestones, 24 Dec, after the #275 sync and #289 moved to Phase 8) | P0 0/0 (done through PR #1); P1 14/18; P2 28/68; P3 10/17; P4 13/33; P5 0/10; P6 0/13; P7 0/8; P8 0/7; P9 0/3 |
+| Issues closed per phase (GitHub milestones, 24 Dec, after the #275 sync and #289 moved to Phase 8) | P0 0/0 (done through PR #1); P1 14/18; P2 28/70; P3 11/19; P4 14/40; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337) |
 | Gates | G1: Awaiting (the runner exists, S3-04; no candidate assessed). G2: Awaiting (S3-05 not merged). G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Migrations on `main` | 0001 to 0013 (0013 persistent halt, S4-07a). #197 holds 0014 |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
@@ -58,6 +58,17 @@
 | Owner decisions outstanding | A59 (two-track pace); see the owner decision queue in [decision-register.md](decision-register.md) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
+- **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
+- **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.
+- **Conflict named:** the owner's message calls 1% per trade and 3% daily loss the existing controls. The approved limits are 0.5% and 2% (A3, A5) and stay unchanged; see A68.
+- **Tests executed:** governance check (result in the PR).
+- **Security findings:** none.
+- **Known limitations:** the approved tickets are not READY; each needs refinement to the full standard first. S2-15g's file is only in PR #306, which records its move to Phase 8.
+- **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
+- **Next recommended task:** refine S4-04 Part B, TD-32, TD-31 Part A and S7-02 Part A.
+- **Update, 24 Dec 2026, after #317 merged (`c2bd319`):** `main` merged in; the only conflict was this register, every entry kept. A71 records the average-cost convention adopted with the owner's "merge 317"; 05-accounting section 5.3, the ADR-002 note and the S4-13 ticket (Part A DONE) say so. O1 stays unset.
 
 ## 2026-12-23 S4-13 Part A (#71), Phase 4 run 4: capital ledger and sweep instruction (Claude Code, cloud session)
 - **Objective:** post realised P&L, fees and accepted roundings to the append-only `capital_ledger`, check it against the exchange balance, and compute the weekly sweep instruction from realised, free USDT only. **O1 is undecided, so no instruction is produced.**
