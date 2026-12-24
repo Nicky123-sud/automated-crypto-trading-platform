@@ -59,6 +59,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 S3-14: 15m and 4h candles (#323) (Claude Web, cloud session)
+- **Objective:** store, check, serve and chart all five research timeframes named in the owner's directive (5m, 15m, 1h, 4h, 1d).
+- **Implementation completed:** migration 0025 widens the `candles.timeframe` check; the downloader, its gap report, the backtest loader, the candles API, its OpenAPI types and the Overview chart accept both. 1m stays for calibration.
+- **Files changed:** `db/migrations/versions/0025_candle_timeframes.py`, `engine/downloader/store.py`, `backtest/src/backtest/candles.py`, `api/src/tradeapi/market/routes.py`, `api/openapi.json`, `web/src/`, tests, architecture documents.
+- **Tests executed (local, VERIFIED):** main suite 3,425 passed, 55 skipped, one old test that used `1h` as its invalid example corrected and re-run; `db/tests` on fresh TimescaleDB 809 passed; dashboard 226 passed; ruff, mypy, ESLint, TypeScript, no-float and governance clean.
+- **Security findings:** none. Public market data; no key, grant or policy changed.
+- **Known limitations:** NOT VERIFIED: a real download of the new timeframes. Binance's archive host is blocked from the cloud session, so it needs the owner's machine or an evidence workflow run.
+- **Outstanding dependencies:** #341 carries migration 0024; when it merges, 0025 is re-pointed to follow it.
+- **Next recommended task:** S3-15 (#324), scheduled updates and gap repair.
+
 ## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
 - **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.
 - **Implementation completed:** register rows A64 (capped DCA dropped, ADR-015), A65 (#214 wording), A66 (#254 Part A), A67 (#255 lifetimes), A68 (exposure caps 30% and 60%, testnet only), A69 (#94 local failure tests) and A70 (deferred or withheld: #289, #71, #64, #307). C6 resolved, O1 kept unset. Ticket states and the documents that named C6 brought into line. No code, configuration or limit changed.
