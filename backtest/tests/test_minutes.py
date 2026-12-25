@@ -14,7 +14,8 @@ from backtest.candles import TIMEFRAMES
 from backtest.costs import RealisticCosts, SlippageParams, SpreadTable, load_fee_table
 from backtest.fills import Candle, Fill, atr_at, simulate
 from backtest.intents import Intent
-from backtest.minutes import MINUTE, Minutes
+from backtest.minutes import MINUTE, Minutes, MinutesUnreadableError, from_database
+from backtest.report import account, verdict
 
 from tradecore.money import SymbolRules
 
@@ -208,3 +209,66 @@ def test_the_same_question_is_read_once() -> None:
     at = DAY + timedelta(hours=5)
     assert minutes.opening(PAIR, at) == minutes.opening(PAIR, at)
     assert reads == [at - 14 * MINUTE]
+
+
+CRASH = 2 * 1440 + 6 * 60 + 30  # the minute the second trade's stop is hit
+
+
+@pytest.mark.parametrize("damage", ["none", "the crash", "earlier", "no volume"])
+def test_a_loss_that_cannot_be_charged_never_leaves_a_passing_verdict(damage: str) -> None:
+    """The review of #357: one win and one stop-loss on complete 4h candles. When the 1-minute
+    data around the crash is damaged the loss drops out, and what is left looks profitable."""
+    data, step = one_minute(), TIMEFRAMES["4h"]
+    data[1440 + 9 * 60] = replace(data[1440 + 9 * 60], high=D(1100))
+    data[CRASH] = replace(data[CRASH], low=D(700))
+    known = {
+        "none": data,
+        "the crash": data[:CRASH] + data[CRASH + 1 :],
+        "earlier": data[: CRASH - 100] + data[CRASH - 99 :],
+        "no volume": [replace(c, volume=D(0)) if i == CRASH else c for i, c in enumerate(data)],
+    }[damage]
+    day, minutes = timedelta(days=1), Minutes.of({PAIR: known})
+    win: dict[str, Any] = {"exit_type": "limit", "exit_price": D(1060)}
+    win["exit_time"] = DAY + day + step
+    fills = [
+        fill(data, step, known=minutes, stop=D(850), **win),
+        fill(data, step, known=minutes, stop=D(850), entered=DAY + 2 * day),
+    ]
+    found = account(fills, {PAIR: together(data, step)}, D(1000))
+    net = sum((t.net_pnl for t in found.trades), D(0))
+    judged = verdict(net, 30, [D(0)], lost=found.lost)  # as if there were 30 such trades
+    if damage == "none":
+        assert (len(found.trades), found.lost, net < 0, judged) == (2, 0, True, "fail")
+    else:
+        assert (len(found.trades), found.lost, net > 0) == (1, 1, True)
+        assert judged == "inconclusive"
+
+
+def test_a_lost_database_connection_is_an_error_not_a_missing_minute() -> None:
+    class Rows:
+        def __init__(self, name: str | None = None) -> None:
+            self.name = name
+
+        def __enter__(self) -> Rows:
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def execute(self, *_: object) -> None:
+            if self.name is None:
+                raise RuntimeError("server closed the connection")
+
+        def __iter__(self) -> Any:
+            return iter([(DAY, D(1), D(1), D(1), D(1), D(1))])
+
+    class Connection:
+        def cursor(self, name: str | None = None) -> Rows:
+            return Rows(name)
+
+        def close(self) -> None:
+            return None
+
+    minutes = from_database(Connection(), [PAIR], DAY, DAY + timedelta(days=1))
+    with pytest.raises(MinutesUnreadableError, match="RuntimeError"):
+        minutes.opening(PAIR, DAY)

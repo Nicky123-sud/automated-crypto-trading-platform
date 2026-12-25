@@ -234,6 +234,7 @@ class WindowResult:
     variants: int
     levels: Mapping[int, Level]
     lookahead: bool  # the source's entries changed when later candles were removed
+    lost: int  # orders that could not be charged, over every variant and both cost levels
 
 
 @dataclass(frozen=True)
@@ -369,10 +370,12 @@ def _window(
 ) -> tuple[WindowResult, list[Decimal]]:
     best: tuple[Decimal, dict[str, Param]] | None = None
     sharpes: list[Decimal] = []
+    lost = 0
     variants = grid.variants()
     for params in variants:
         intents = _intents(source, candles, params, window.is_start, window.is_end, setup.warmup)
         acc = _account(intents, candles, window.is_start, window.is_end, setup, 1)
+        lost += acc.lost
         change = acc.equity[-1] - setup.start_balance if acc.equity else _ZERO
         sharpes.append(dsr.sharpe(_returns(acc.equity)) or _ZERO)
         if best is None or change > best[0]:
@@ -384,6 +387,7 @@ def _window(
     levels = {}
     for multiplier in COST_LEVELS:
         acc = _account(intents, candles, window.oos_start, window.oos_end, setup, multiplier)
+        lost += acc.lost
         levels[multiplier] = Level(
             multiplier=multiplier,
             change=acc.equity[-1] - setup.start_balance if acc.equity else _ZERO,
@@ -400,7 +404,7 @@ def _window(
     lookahead = _looks_ahead(
         source, candles, chosen, window.oos_start, window.oos_end, setup, intents
     )
-    result = WindowResult(window, chosen, best[0], len(variants), levels, lookahead)
+    result = WindowResult(window, chosen, best[0], len(variants), levels, lookahead, lost)
     return result, sharpes
 
 
@@ -521,6 +525,7 @@ def report(result: WalkForward, verdict: Mapping[str, Any]) -> dict[str, Any]:
                 "in_sample_change": _text(r.in_sample_change),
                 "variants": r.variants,
                 "lookahead": r.lookahead,
+                "orders_not_charged": r.lost,
                 "costs": {
                     f"x{m}": {"change": _text(lv.change), "metrics": dict(lv.metrics)}
                     for m, lv in r.levels.items()

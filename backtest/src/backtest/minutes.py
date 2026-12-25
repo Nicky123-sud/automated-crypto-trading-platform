@@ -25,13 +25,17 @@ from typing import Any, Final
 from backtest.candles import EXCHANGE
 from backtest.fills import ATR_PERIOD, Candle, atr_at
 
-__all__ = ["MINUTE", "TIMEFRAME", "Liquidity", "Minutes", "from_database"]
+__all__ = ["MINUTE", "TIMEFRAME", "Liquidity", "Minutes", "MinutesUnreadableError", "from_database"]
 
 TIMEFRAME: Final = "1m"  # the calibration's timeframe (``backtest.calibrate``)
 MINUTE: Final = timedelta(minutes=1)
 HISTORY: Final = ATR_PERIOD * MINUTE  # the ATR's candles and the close before them
 
 Load = Callable[[str, datetime, datetime], Sequence[Candle]]  # pair, from (included), to (not)
+
+
+class MinutesUnreadableError(OSError):
+    """The database stopped answering during a run: there is no result, not a missing minute."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,8 +159,13 @@ def from_database(conn: Any, pairs: Sequence[str], start: datetime, end: datetim
         digests[pair], missing[pair] = digest.hexdigest(), expected - count
 
     def load(pair: str, since: datetime, until: datetime) -> list[Candle]:
-        with conn.cursor() as cur:
-            cur.execute(_SELECT, bounds(pair, max(since, start), min(until, end)))
-            return [Candle(*row) for row in cur.fetchall()]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(_SELECT, bounds(pair, max(since, start), min(until, end)))
+                return [Candle(*row) for row in cur.fetchall()]
+        except Exception as exc:
+            raise MinutesUnreadableError(
+                f"the 1m candles could not be read: {type(exc).__name__}"
+            ) from exc
 
     return Minutes(load, digests, missing, conn.close)

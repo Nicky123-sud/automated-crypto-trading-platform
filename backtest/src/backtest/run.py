@@ -57,7 +57,7 @@ from backtest.freqtrade_job import (
     run_in_docker,
 )
 from backtest.intents import IntentFormatError, from_freqtrade
-from backtest.minutes import TIMEFRAME, Minutes, from_database
+from backtest.minutes import TIMEFRAME, Minutes, MinutesUnreadableError, from_database
 from backtest.regime import ATR_PERIOD, labels
 from backtest.store import Store, StoreError, open_store
 from backtest.store.catalog import Run
@@ -173,6 +173,10 @@ def _minutes_from_database(environ: Mapping[str, str]) -> MinuteLoader:
         if not url:
             raise ValueError("DATABASE_URL is not set")
         conn = psycopg.connect(_psycopg_url(url))  # Minutes.close closes it
+        # One snapshot for the whole run: a download running meanwhile cannot give a fill a
+        # minute that the digest does not cover.
+        conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        conn.read_only = True
         try:
             return from_database(conn, pairs, start, end)
         except BaseException:
@@ -444,6 +448,9 @@ def main(
     except rpt.CostInputsError as exc:
         err.write(f"REFUSED: {exc}\n")
         return REFUSED
+    except MinutesUnreadableError as exc:
+        err.write(f"FAILED: {exc}\n")
+        return STORE_FAILED
     finally:
         minutes.close()
 

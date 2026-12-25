@@ -468,16 +468,19 @@ def test_a_report_needs_both_cost_levels() -> None:
 
 
 @pytest.mark.parametrize(
-    ("net", "trades", "baselines", "expected"),
+    ("net", "trades", "baselines", "lost", "expected"),
     [
-        (Decimal(5), 10, [Decimal(0)], "inconclusive"),
-        (Decimal(5), 30, [Decimal(0), Decimal(4)], "pass"),
-        (Decimal(5), 30, [Decimal(0), Decimal(6)], "fail"),
-        (Decimal(-1), 40, [Decimal(-5)], "fail"),
+        (Decimal(5), 10, [Decimal(0)], 0, "inconclusive"),
+        (Decimal(5), 30, [Decimal(0), Decimal(4)], 0, "pass"),
+        (Decimal(5), 30, [Decimal(0), Decimal(4)], 1, "inconclusive"),
+        (Decimal(5), 30, [Decimal(0), Decimal(6)], 0, "fail"),
+        (Decimal(-1), 40, [Decimal(-5)], 0, "fail"),
     ],
 )
-def test_the_verdict(net: Decimal, trades: int, baselines: list[Decimal], expected: str) -> None:
-    assert rpt.verdict(net, trades, baselines) == expected
+def test_the_verdict(
+    net: Decimal, trades: int, baselines: list[Decimal], lost: int, expected: str
+) -> None:
+    assert rpt.verdict(net, trades, baselines, lost=lost) == expected
 
 
 def test_buy_and_hold_needs_room_and_data(files: dict[str, Path]) -> None:

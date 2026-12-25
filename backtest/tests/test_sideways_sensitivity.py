@@ -264,7 +264,10 @@ def _report(start: date, end: date) -> dict[str, Any]:
             "start": f"{start.isoformat()}T00:00:00+00:00",
             "end": f"{end.isoformat()}T00:00:00+00:00",
         },
-        "costs": {"x1": {"metrics": metrics}, "x2": {"metrics": metrics | {"net_pnl": "10"}}},
+        "costs": {
+            "x1": {"fills_by_status": {"filled": 150}, "metrics": metrics},
+            "x2": {"fills_by_status": {"filled": 150}, "metrics": metrics | {"net_pnl": "10"}},
+        },
     }
 
 

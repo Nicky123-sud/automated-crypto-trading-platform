@@ -101,6 +101,12 @@ class Account:
     equity: tuple[Decimal, ...]
     counts: Mapping[str, int]  # fills by status
 
+    @property
+    def lost(self) -> int:
+        """Orders left out of every number because their fill could not be priced or charged
+        (``no_data``). Never neutral: a stop-loss is the most exposed to a missing minute."""
+        return self.counts.get("no_data", 0)
+
 
 def _trade(fill: Fill) -> Trade:
     if (
@@ -266,13 +272,16 @@ def buy_and_hold(  # noqa: PLR0913 - the series, its rules, the model and the pe
 # The report --------------------------------------------------------------------------------------
 
 
-def verdict(strategy_net: Decimal, trades: int, baselines_net: Sequence[Decimal]) -> str:
+def verdict(
+    strategy_net: Decimal, trades: int, baselines_net: Sequence[Decimal], *, lost: int
+) -> str:
     """The runner's verdict at **2x** costs (not a gate assessment: G1 needs S3-05 and S3-11).
 
-    ``inconclusive`` below :data:`MIN_TRADES_FOR_VERDICT` trades; ``pass`` only if the strategy
+    ``inconclusive`` below :data:`MIN_TRADES_FOR_VERDICT` trades, or when any order was ``lost``
+    (:attr:`Account.lost`: the trades left are not all the trades); ``pass`` only if the strategy
     made money and beat every baseline; otherwise ``fail``.
     """
-    if trades < MIN_TRADES_FOR_VERDICT:
+    if trades < MIN_TRADES_FOR_VERDICT or lost:
         return "inconclusive"
     return "pass" if strategy_net > 0 and all(strategy_net > b for b in baselines_net) else "fail"
 
@@ -365,6 +374,7 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
         Decimal(stressed["metrics"]["net_pnl"]),
         int(stressed["metrics"]["trade_count"]),
         [Decimal(b["net_pnl"]) for b in stressed["baselines"].values()],
+        lost=sum(data["fills_by_status"].get("no_data", 0) for data in costs.values()),
     )
     return {
         "report_version": REPORT_VERSION,
