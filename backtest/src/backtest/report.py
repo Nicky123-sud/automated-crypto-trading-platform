@@ -23,7 +23,8 @@ from decimal import Decimal
 from typing import Any, Final
 
 from backtest.costs import CostBreakdown, CostModel, FillContext, NoCost
-from backtest.fills import Candle, Fill, atr_at
+from backtest.fills import Candle, Fill
+from backtest.minutes import MINUTE, Minutes
 from backtest.regime import label_at
 from tradecore.metrics import Metrics, Trade, compute_metrics
 from tradecore.money import SymbolRules
@@ -33,6 +34,7 @@ __all__ = [
     "MIN_TRADES_FOR_VERDICT",
     "REPORT_VERSION",
     "Account",
+    "CostInputsError",
     "NoCostError",
     "PerPairCosts",
     "account",
@@ -48,13 +50,17 @@ __all__ = [
     "verdict",
 ]
 
-REPORT_VERSION: Final = "s3-04/v1"
+REPORT_VERSION: Final = "s3-04/v2"  # v2: slippage on 1-minute volume and ATR (TD-46)
 BALANCE_LABEL: Final = "simulated (dry-run); not a real balance"
 MIN_TRADES_FOR_VERDICT: Final = 30
 ZERO: Final = Decimal(0)
 YEAR: Final = timedelta(days=365)
 BASELINE_SYMBOL: Final = "BTC/USDT"
 CASH_BUFFER: Final = Decimal("0.99")  # buy-and-hold keeps 1% for its own costs
+
+
+class CostInputsError(ValueError):
+    """The baseline's costs cannot be computed: a 1-minute candle or its history is missing."""
 
 
 class NoCostError(ValueError):
@@ -197,6 +203,7 @@ def buy_and_hold(  # noqa: PLR0913 - the series, its rules, the model and the pe
     timeframe: timedelta,
     *,
     entry_index: int,
+    minutes: Minutes,
 ) -> tuple[tuple[Decimal, ...], tuple[Trade, ...]]:
     """Buy BTC with the balance at ``candles[entry_index]``'s open, sell at the last close.
 
@@ -205,8 +212,11 @@ def buy_and_hold(  # noqa: PLR0913 - the series, its rules, the model and the pe
     """
     if not 0 < entry_index < len(candles) - 1:
         raise ValueError("buy-and-hold needs candles before and after its entry")
-    by_time = {c.open_time: c for c in candles}
     entry, last = candles[entry_index], candles[-1]
+    bought = minutes.opening(BASELINE_SYMBOL, entry.open_time)
+    sold = minutes.opening(BASELINE_SYMBOL, last.open_time + timeframe - MINUTE)
+    if bought is None or sold is None:
+        raise CostInputsError("buy-and-hold costs are not available (a 1m candle is missing)")
     price = rules.round_price_up(entry.open)
     quantity = rules.round_quantity(start_balance * CASH_BUFFER / price)
     buy = model.costs(
@@ -216,9 +226,9 @@ def buy_and_hold(  # noqa: PLR0913 - the series, its rules, the model and the pe
             "market",
             price,
             quantity,
-            entry.open_time,
-            entry.volume,
-            atr_at(by_time, entry, timeframe),
+            bought.at,
+            bought.volume,
+            bought.atr,
         )
     )
     exit_price = rules.round_price_down(last.close)
@@ -229,13 +239,13 @@ def buy_and_hold(  # noqa: PLR0913 - the series, its rules, the model and the pe
             "market",
             exit_price,
             quantity,
-            last.open_time,
-            last.volume,
-            atr_at(by_time, last, timeframe),
+            sold.at,
+            sold.volume,
+            sold.atr,
         )
     )
     if buy is None or sell is None:
-        raise ValueError("buy-and-hold costs are not available (volume or ATR missing)")
+        raise CostInputsError("buy-and-hold costs are not available (volume or ATR missing)")
     cash = start_balance - price * quantity - buy.total
     equity = [
         start_balance if i < entry_index else cash + c.close * quantity
@@ -310,6 +320,7 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
     start_balance: Decimal,
     inputs: str,
     entry_index: int,
+    minutes: Minutes,
 ) -> dict[str, Any]:
     """The full report as plain data (Decimal strings), ready for :func:`to_json`."""
     if sorted(level.multiplier for level in levels) != [1, 2]:
@@ -327,6 +338,7 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
             start_balance,
             step,
             entry_index=entry_index,
+            minutes=minutes,
         )
         cash = hold_cash(len(acc.equity), start_balance)
         strategy_metrics = metrics_of(acc.equity, acc.trades, step, start, end)
@@ -362,6 +374,7 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
         "period": {"start": start.isoformat(), "end": end.isoformat()},
         "start_balance": {"value": _text(start_balance), "label": BALANCE_LABEL},
         "inputs_hash": inputs,
+        "missing_minutes": dict(minutes.missing),
         "costs": costs,
         "verdict": result,
         "verdict_basis": "2x costs; not a gate assessment (G1 needs S3-05 and S3-11)",
@@ -401,10 +414,12 @@ def inputs_hash(  # noqa: PLR0913 - every input that can change the result
     start: datetime,
     end: datetime,
     code_commit: str,
+    minutes: Mapping[str, str],
 ) -> str:
     """SHA-256 of everything the result depends on (S3-04 reproducibility)."""
     material = {
         "candles": {pair: _candles_digest(series) for pair, series in sorted(candles.items())},
+        "minutes": dict(minutes),
         "strategy": strategy,
         "strategy_source": hashlib.sha256(strategy_source).hexdigest(),
         "config": hashlib.sha256(canonical(config)).hexdigest(),
@@ -434,6 +449,7 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f"- Starting balance: {report['start_balance']['value']} USDT,"
         f" {report['start_balance']['label']}",
         f"- Inputs hash: `{report['inputs_hash']}`",
+        f"- 1m candles missing (a fill there is no_data): {report['missing_minutes'] or 'none'}",
         f"- Verdict: **{report['verdict']}** ({report['verdict_basis']})",
     ]
     if "g1" in report:  # S3-11 Part A: the runner adds the G1 verdict and its reasons

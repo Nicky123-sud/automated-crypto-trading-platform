@@ -337,7 +337,7 @@ def test_cli_passes_both_slippages_to_the_comparison(tmp_path: Path) -> None:
     report.write_text(
         json.dumps(
             {
-                "report_version": "s3-04/v1",
+                "report_version": "s3-04/v2",
                 "period": {"start": START.isoformat(), "end": END.isoformat()},
                 "start_balance": {"value": "1000", "label": "simulated"},
                 "costs": {

@@ -53,6 +53,7 @@ from backtest import dsr, montecarlo
 from backtest.costs import CostModel, NoCost
 from backtest.fills import Candle, simulate
 from backtest.intents import Intent
+from backtest.minutes import Minutes
 from backtest.report import BALANCE_LABEL, Account, NoCostError, account, canonical, metrics_of
 from tradecore.money import SymbolRules
 
@@ -79,7 +80,7 @@ __all__ = [
     "windows",
 ]
 
-REPORT_VERSION: Final = "s3-05/v1"
+REPORT_VERSION: Final = "s3-05/v2"  # v2: slippage on 1-minute volume and ATR (TD-46)
 MIN_WINDOWS: Final = 5  # ticket decision 2, G2
 MAX_TUNED_PARAMETERS: Final = 3  # ticket decision 1
 COST_LEVELS: Final = (1, 2)
@@ -198,6 +199,7 @@ class Setup:
     entry_window: int = 1
     lookahead_cuts: int = 2
     resamples: int = montecarlo.RESAMPLES
+    minutes: Minutes | None = None  # for slippage; None refuses every fill that needs it
 
     def __post_init__(self) -> None:
         if sorted(self.costs) != list(COST_LEVELS):
@@ -314,6 +316,7 @@ def _account(  # noqa: PLR0913, PLR0917 - the intents, the data, the period and 
         setup.costs[multiplier],
         timeframe=setup.timeframe,
         entry_window=setup.entry_window,
+        minutes=setup.minutes,
     )
     return account(fills, _slice(candles, start, end), setup.start_balance)
 

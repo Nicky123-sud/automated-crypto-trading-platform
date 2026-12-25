@@ -23,10 +23,11 @@ from backtest.candles import TIMEFRAMES, Gap, GapError, check_period, gaps, load
 from backtest.costs import NoCost
 from backtest.fills import Candle
 from backtest.freqtrade_job import MARKETS, rules_from_snapshot
+from backtest.minutes import Minutes
 from backtest.regime import WARMUP, label_at, labels
 from backtest.store import LocalStore
 from backtest.store.catalog import Run
-from backtest_synthetic import START, STEP, calibration_toml, candles, export, trade
+from backtest_synthetic import START, STEP, calibration_toml, candles, export, minutes_of, trade
 
 END = START + timedelta(days=2)
 COUNT = 576  # two days of 5m candles
@@ -124,6 +125,7 @@ def seams(
 
     return run.Seams(
         load=load,
+        minutes=lambda pairs, start, end: minutes_of({p: loaded[p] for p in pairs}),
         backtest=backtest,
         record=record or Recorded(),
         store=lambda env: LocalStore(files["store"]),
@@ -439,6 +441,7 @@ def test_nocost_is_refused_in_a_report() -> None:
             start_balance=Decimal(1000),
             inputs="0" * 64,
             entry_index=15,
+            minutes=minutes_of(data),
         )
 
 
@@ -460,6 +463,7 @@ def test_a_report_needs_both_cost_levels() -> None:
             start_balance=Decimal(1000),
             inputs="0" * 64,
             entry_index=15,
+            minutes=minutes_of(data),
         )
 
 
@@ -480,13 +484,26 @@ def test_buy_and_hold_needs_room_and_data(files: dict[str, Path]) -> None:
     data = candles("BTC/USDT", 40)
     rules = rules_from_snapshot(MARKETS, ["BTC/USDT"])
     costs = run._cost_models(run.DEFAULT_FEES, files["calibration"], ["BTC/USDT"], 1)
+    minutes = minutes_of({"BTC/USDT": data})
+
+    def hold(index: int, held_minutes: Minutes = minutes) -> Any:
+        return rpt.buy_and_hold(
+            data,
+            rules["BTC/USDT"],
+            costs,
+            Decimal(1000),
+            STEP,
+            entry_index=index,
+            minutes=held_minutes,
+        )
+
     with pytest.raises(ValueError, match="before and after"):
-        rpt.buy_and_hold(data, rules["BTC/USDT"], costs, Decimal(1000), STEP, entry_index=0)
-    with pytest.raises(ValueError, match="not available"):
-        rpt.buy_and_hold(data, rules["BTC/USDT"], costs, Decimal(1000), STEP, entry_index=3)
-    equity, (held,) = rpt.buy_and_hold(
-        data, rules["BTC/USDT"], costs, Decimal(1000), STEP, entry_index=20
-    )
+        hold(0)
+    with pytest.raises(rpt.CostInputsError, match="volume or ATR"):
+        hold(2)  # ten minutes of history: too little for the ATR
+    with pytest.raises(rpt.CostInputsError, match="1m candle is missing"):
+        hold(20, Minutes.of({}))
+    equity, (held,) = hold(20)
     assert equity[:20] == (Decimal(1000),) * 20 and held.fees > 0
 
 
@@ -525,3 +542,49 @@ def test_the_catalog_accepts_only_a_rule_status_besides_decimal_strings(status: 
     for bad in ({"g1rule_sideways": "maybe"}, {"g1rule_sideways": "1"}, {"net_pnl": "proposed"}):
         with pytest.raises(ValueError, match="metric"):
             Run(**fields, metrics=bad)
+
+
+def test_the_one_minute_candles_are_part_of_the_inputs_hash(files: dict[str, Path]) -> None:
+    """TD-46: other 1-minute data can change every cost, so it cannot share a hash."""
+    hashes = []
+    for digest in ("a", "a", "b"):
+        recorded = Recorded()
+        s = seams(files, record=recorded)
+        made = s.minutes
+        assert made is not None
+
+        found = made(["BTC/USDT"], START, END)
+        found.digests, found.missing = {"BTC/USDT": digest}, {"BTC/USDT": 7}
+        s.minutes = lambda pairs, start, end, found=found: found
+        assert run.main(argv(files), ENV, s) == 0
+        ((report_json, report_md, row, _commit),) = recorded.calls
+        assert json.loads(report_json)["missing_minutes"] == {"BTC/USDT": 7}
+        assert b"1m candles missing (a fill there is no_data): {'BTC/USDT': 7}" in report_md
+        hashes.append(row.inputs_hash)
+    assert hashes[0] == hashes[1] != hashes[2]
+
+
+def test_a_missing_minute_under_the_baseline_refuses_and_closes(
+    files: dict[str, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    closed: list[bool] = []
+    recorded = Recorded()
+    s = seams(files, record=recorded)
+    s.minutes = lambda pairs, start, end: Minutes(
+        lambda pair, since, until: [], close=lambda: closed.append(True)
+    )
+    assert run.main(argv(files), ENV, s) == run.REFUSED
+    assert "a 1m candle is missing" in capsys.readouterr().err
+    assert recorded.calls == [] and closed == [True]
+
+
+def test_a_one_minute_run_uses_its_own_candles() -> None:
+    def never(pairs: Sequence[str], start: datetime, end: datetime) -> Minutes:
+        raise AssertionError("a 1m run already has the 1m candles")
+
+    held = series()
+    minutes = run.minutes_for(run.Seams(minutes=never), {}, held, "1m", START, END)
+    found = minutes.opening("BTC/USDT", START)
+    assert found is not None and found.volume == held["BTC/USDT"][0].volume
+    with pytest.raises(ValueError, match="DATABASE_URL is not set"):
+        run.minutes_for(run.Seams(), {}, held, "5m", START, END)

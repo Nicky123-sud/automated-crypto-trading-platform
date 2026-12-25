@@ -417,7 +417,7 @@ def test_the_report_is_private_and_the_summary_is_redacted() -> None:
     result = walkforward.run(momentum, MOMENTUM_GRID, RISING, PERIODS, setup())
     g2 = verdict.g2(result)
     full = walkforward.report(result, g2)
-    assert full["report_version"] == "s3-05/v1"
+    assert full["report_version"] == "s3-05/v2"
     assert full["start_balance"]["label"].startswith("simulated")
     assert full["trials"] == 30
     assert [w["params"] for w in full["windows"]] == [{"lookback": "1", "hold": "3"}] * 5

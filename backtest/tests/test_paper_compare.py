@@ -215,7 +215,7 @@ def report(**metric_overrides: Any) -> dict[str, Any]:
     }
     metrics.update(metric_overrides)
     return {
-        "report_version": "s3-04/v1",
+        "report_version": "s3-04/v2",
         "period": {"start": START.isoformat(), "end": END.isoformat()},
         "start_balance": {"value": "1000", "label": "simulated (dry-run); not a real balance"},
         "costs": {"x1": {"metrics": metrics}, "x2": {"metrics": {}}},
@@ -382,7 +382,7 @@ def test_cli_refusals_write_nothing(
     if files == "summary":
         write(backtest, summary_file())
     elif files == "float":
-        backtest.write_text('{"report_version": "s3-04/v1", "x": 1.5}', encoding="utf-8")
+        backtest.write_text('{"report_version": "s3-04/v2", "x": 1.5}', encoding="utf-8")
     elif files == "array":
         write(backtest, [1, 2])
     elif files == "garbage":

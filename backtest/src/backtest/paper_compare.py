@@ -32,7 +32,7 @@ Command line (output only under ``backtest/.private/``, git-ignored, A32)::
         --tol-expectancy 0.30 --tol-win-rate 0.30 --tol-slippage-ratio 2
 
 ``--paper`` is a summary file (:data:`SUMMARY_VERSION`, the fields of :class:`Summary` as strings);
-``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v1``) or a summary file.
+``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v2``) or a summary file.
 """
 
 from __future__ import annotations
@@ -71,7 +71,7 @@ __all__ = [
 
 COMPARISON_VERSION: Final = "s7-01a/v1"
 SUMMARY_VERSION: Final = "result-summary/v1"
-REPORT_VERSION: Final = "s3-04/v1"
+REPORT_VERSION: Final = "s3-04/v2"  # v1 charged slippage by candle size (TD-46): refused
 LABEL: Final = "simulated"  # both sides are simulated (A40): a backtest and a dry-run paper run
 PRIVATE_DIR: Final = Path(__file__).resolve().parents[2] / ".private"
 PRECISION: Final = 34
