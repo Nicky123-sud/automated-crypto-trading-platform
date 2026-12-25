@@ -45,7 +45,7 @@ export function SessionsClient() {
       return;
     }
     if (result.ok) setNotice(`${line.name} is signed out.`);
-    else if (result.status === 404) setNotice("That session had already ended.");
+    else if (result.status === 404) setNotice("That session has ended or was replaced by a new one. The list is up to date now.");
     else setError(stepUpMessage(result));
     setView(await load());
     setEnding(null);

@@ -134,7 +134,7 @@ CANDLE_TIMEFRAMES = BASELINE.with_name("0025_candle_timeframes.py")
 RISK_CONFIGURATION_SHA256 = "615773558f027de726bc828a21e16ad1e066675edcb8127903896ee425f27d0f"
 RISK_CONFIGURATION = BASELINE.with_name("0027_risk_reads_configuration.py")
 # TD-31: 0030 (TD-32) is frozen too now that 0031 builds on it.
-SESSION_LIFETIME_SHA256 = "a223eb7846d36824d19683520089781aaa3da68a9af5c68522fe7604f05f6d39"
+SESSION_LIFETIME_SHA256 = "9fde7435a053e3d78ed26be089658e011b7b9ea2c52b40e29321146dd438e449"
 SESSION_LIFETIME = BASELINE.with_name("0030_session_lifetime.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,

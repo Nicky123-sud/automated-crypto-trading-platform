@@ -454,6 +454,12 @@ async def _signed_in(
     return token, session, user
 
 
+async def _replace_session(conn: AsyncConnection, token: str) -> None:
+    """End the session that is about to be replaced; 401 if something ended it meanwhile."""
+    if await store.revoke_session(conn, token) is None:
+        raise NOT_SIGNED_IN  # the transaction is rolled back whole
+
+
 # Routes ------------------------------------------------------------------------------------------
 
 
@@ -484,6 +490,9 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
     ok = verified and user is not None and not user.disabled
 
     async with service.engine.begin() as conn:
+        # The password may have been changed while it was being checked.
+        if user is not None and ok:
+            ok = await store.lock_user(conn, user.id, user.password_hash)
         if user is None or not ok:
             await record_attempt(conn, client, success=False)
             await audit.record(conn, "auth.login.failure", user_id, stage="password")
@@ -519,6 +528,8 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, service.redis, client, user.id, "totp")
         if failure is None:
+            if not await store.lock_user(conn, user.id):
+                raise NOT_SIGNED_IN
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
@@ -544,7 +555,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
                 failure = INVALID_CODE
             else:
                 await record_attempt(conn, client, success=True)
-                await store.revoke_session(conn, pending_token)
+                await _replace_session(conn, pending_token)
                 members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
                 active = members[0].account_id if len(members) == 1 else None
                 now = await store.db_now(conn)
@@ -586,7 +597,9 @@ async def account(body: AccountIn, request: Request, service: Service) -> JSONRe
         roles = await store.member_roles(conn, user.id)
         if body.account_id not in roles:
             raise FORBIDDEN  # the session is unchanged
-        await store.revoke_session(conn, old_token)
+        if not await store.lock_user(conn, user.id):
+            raise NOT_SIGNED_IN
+        await _replace_session(conn, old_token)
         # Rotation keeps the absolute expiry: switching accounts never extends a session.
         token = await store.create_session(
             conn,
@@ -619,6 +632,8 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, service.redis, client, user.id, "context")
         if failure is None:
+            if not await store.lock_user(conn, user.id):
+                raise NOT_SIGNED_IN
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
@@ -627,7 +642,7 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
                 failure = INVALID_CODE
             else:
                 await record_attempt(conn, client, success=True)
-                await store.revoke_session(conn, old_token)
+                await _replace_session(conn, old_token)
                 now = await store.db_now(conn)
                 # The 12 hours run from the sign-in (A67): changing the view never extends them.
                 expires = session.expires_at
@@ -683,7 +698,9 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
     new_hash = await asyncio.to_thread(service.passwords.hash, body.new_password)
 
     async with service.engine.begin() as conn:
-        _, session, user = await _signed_in(conn, service, request)
+        old_token, session, user = await _signed_in(conn, service, request)
+        if not await store.lock_user(conn, user.id):
+            raise NOT_SIGNED_IN
         stage = "password"
         if verified:
             stage = "totp"
@@ -693,6 +710,7 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
             await audit.record(conn, "auth.password.change_failed", user.id, stage=stage)
             ended = None
         else:
+            await _replace_session(conn, old_token)
             ended = await store.change_password(conn, user.id, stored, new_hash)
             if ended is None:  # another change came first: this one is rolled back whole
                 raise PASSWORD_REFUSED
@@ -708,11 +726,11 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
             device_token = await devices.issue(
                 conn, service.secrets.auth_hmac_key_bytes, user.id, now
             )
-            await audit.record(conn, "auth.password.changed", user.id, sessions_ended=ended - 1)
+            await audit.record(conn, "auth.password.changed", user.id, sessions_ended=ended)
     if ended is None:
         raise PASSWORD_REFUSED
 
-    out = PasswordOut(status="changed", other_sessions_ended=ended - 1)
+    out = PasswordOut(status="changed", other_sessions_ended=ended)
     response = JSONResponse(out.model_dump(), headers=NO_STORE)
     _set_cookie(response, SESSION_COOKIE, token, _seconds_until(session.expires_at, now))
     lifetime = int(devices.DEVICE_LIFETIME.total_seconds())

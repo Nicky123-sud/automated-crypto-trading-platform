@@ -25,6 +25,7 @@ from .conftest import (
     require_services,
     seed_user,
 )
+from .races import MOMENTS, Moment, during
 
 require_services()
 
@@ -204,6 +205,45 @@ def test_of_two_changes_at_once_exactly_one_succeeds(
         statuses = sorted(t.result().status_code for t in tries)
     assert statuses[0] == 200
     assert statuses[1] in {401, 403}
+
+
+@pytest.mark.parametrize("moment", MOMENTS)
+@pytest.mark.parametrize("path", ["/account", "/context"])
+def test_a_session_being_replaced_does_not_outlive_the_change(
+    make_auth: AuthFactory,
+    services: Services,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    moment: Moment,
+) -> None:
+    user = seed_user(services)
+    auth, other = make_auth(), make_auth()
+    other.sign_in(user)
+    auth.clock.now += 3 * INTERVAL
+    auth.sign_in(user)
+    auth.clock.now += 3 * INTERVAL  # change() uses a later code than the switch below
+    other.clock.now = auth.clock.now
+    body = {"account_id": str(user.accounts[0])}
+    if path == "/context":
+        body = {"context": "viewer", "code": other.code(user)}
+    changed = during(monkeypatch, moment, lambda: change(auth, user, new_password()))
+    switched = other.post(path, body)
+    assert changed().status_code == 200
+    assert switched.status_code == (401 if moment == "before_the_lock" else 200)
+    assert not signed_in(other)
+    assert signed_in(auth)
+
+
+def test_a_session_that_ended_meanwhile_cannot_change_the_password(
+    auth: AuthClient, services: Services, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = seed_user(services)
+    auth.sign_in(user)
+    end = "UPDATE sessions SET revoked_at = now() WHERE user_id = :u"
+    ended = during(monkeypatch, "before_the_lock", lambda: owner_execute(services, end, u=user.id))
+    assert change(auth, user, new_password()).status_code == 401
+    ended()
+    assert not signed_in(auth)
 
 
 def test_the_change_is_audited_without_any_password(
