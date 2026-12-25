@@ -87,6 +87,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #206 (the S2-15 spec).
 - **Next recommended task:** S2-15b (#279), the colour and type tokens.
 
+## 2026-12-25 S2-15b (#279) and S2-15b-2 (#280): colours, themes, type and fonts (Claude Code, cloud session)
+- **Objective:** the dashboard uses the approved AfrikaFX colours and fonts from one file, dark by default and light when the device asks for it.
+- **Implementation completed:** `web/src/app/tokens.css` holds every colour, size and spacing value; `globals.css` uses only tokens; the chart reads its text and grid colours from them and follows a theme change without a reload. Inter 4.1 and Space Grotesk 2.0.0 are served by the application with their licences. Source labels share one neutral dashed style, so LIVE no longer has the red of a halt.
+- **Files changed:** `web/src/app/{tokens.css,globals.css,layout.tsx,fonts/}`, `web/src/features/overview/{CandleChart.tsx,chartTheme.ts}`, `web/src/{design-tokens,fonts}.test.ts`, `web/NOTICE`, `docs/brand/`, `docs/tooling-inventory.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 387 passed, with every earlier test unchanged; lint, types and production build passed; pages opened in Chromium at 1440 and 375 px in both themes with no console error and no sideways scrolling.
+- **Security findings:** none. The content security policy, sign-in, sessions and backend are unchanged; no package added.
+- **Known limitations:** the price-tile label stays at 0.65 rem because an earlier test fixes that size; S2-15i (#282) replaces it. Candle colours come with S2-15e (#285).
+- **Outstanding dependencies:** #278.
+- **Next recommended task:** S2-15i (#282), the shared components.
+
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
 - **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.

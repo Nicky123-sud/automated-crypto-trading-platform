@@ -70,8 +70,9 @@
   --motion-slow: 200ms;
 
   /* Type */
-  --font-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-heading: var(--font-body);
+  /* --font-inter and --font-space-grotesk are set on <html> by next/font/local (layout.tsx). */
+  --font-body: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: var(--font-space-grotesk), var(--font-body);
   --type-display: 600 2.25rem/1.15 var(--font-heading);
   --type-page-title: 600 1.5rem/1.2 var(--font-heading);
   --type-section: 500 1.125rem/1.3 var(--font-heading);

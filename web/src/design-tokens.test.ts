@@ -111,7 +111,8 @@ describe("one source of truth", () => {
 
   it("uses only tokens that exist", () => {
     const used = [...`${GLOBALS}${TOKENS}`.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? "");
-    expect(used.filter((name) => !dark.has(name))).toEqual([]);
+    const fonts = ["--font-inter", "--font-space-grotesk"]; // set by next/font in layout.tsx
+    expect(used.filter((name) => !dark.has(name) && !fonts.includes(name))).toEqual([]);
   });
 
   it("every light colour also exists in the dark default", () => {
