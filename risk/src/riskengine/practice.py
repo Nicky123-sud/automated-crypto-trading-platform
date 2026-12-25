@@ -35,7 +35,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from riskengine.checks import MIN_FEE_RATE, Exposure
-from riskengine.contracts import PAIRS, PracticeFill, PracticeOrder, PracticeOrders
+from riskengine.contracts import (
+    PAIRS,
+    PracticeClosedOrder,
+    PracticeFill,
+    PracticeOrder,
+    PracticeOrders,
+)
 from riskengine.equity import BASES, MARK_MAX_AGE, Balance, Mark, utc
 from tradecore.money import MoneyError, SymbolRules
 
@@ -195,6 +201,13 @@ async def record_orders(conn: AsyncConnection, report: PracticeOrders) -> str:
         {"a": report.account_id, "refs": [order.order_ref for order in report.open_orders]},
     )
     return refused[0] if refused else "recorded"
+
+
+async def record_closed_order(conn: AsyncConnection, report: PracticeClosedOrder) -> str:
+    """Record an exit order that closed without a fill (TD-51): ``recorded`` or ``duplicate``, or
+    why it was refused (the account is then halted at L2 by the database)."""
+    await _account(conn, report.account_id)
+    return await _record_order(conn, report.account_id, report.order, is_open=False)
 
 
 async def record_fill(conn: AsyncConnection, fill: PracticeFill) -> str:
