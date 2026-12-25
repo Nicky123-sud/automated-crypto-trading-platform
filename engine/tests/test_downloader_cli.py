@@ -128,7 +128,7 @@ def test_unapproved_pairs_are_refused(pair: str, capsys: pytest.CaptureFixture[s
 
 def test_unsupported_timeframes_are_refused(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as raised:
-        cli.main(["--timeframes", "15m", "--start", "2024-01", "--end", "2024-01"])
+        cli.main(["--timeframes", "2h", "--start", "2024-01", "--end", "2024-01"])
     assert raised.value.code == 2
     assert "timeframes must be within" in capsys.readouterr().err
 

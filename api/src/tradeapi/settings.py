@@ -188,6 +188,9 @@ class Settings(BaseSettings):
         default=SecretStr(""), validation_alias="FREQTRADE_API_PASSWORD"
     )
 
+    # S2-17: the risk service's liveness URL, read by the health page. No key: it answers only "ok".
+    risk_health_url: str | None = Field(default=None, validation_alias="RISK_HEALTH_URL")
+
     @field_validator("database_url")
     @classmethod
     def _database_scheme(cls, value: SecretStr) -> SecretStr:
@@ -235,6 +238,16 @@ class Settings(BaseSettings):
         if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username:
             raise ValueError("must be http(s)://host[:port] without credentials")
         return value.rstrip("/")
+
+    @field_validator("risk_health_url")
+    @classmethod
+    def _risk_health_url(cls, value: str | None) -> str | None:
+        parts = urlsplit(value or "")
+        if value is not None and (
+            parts.scheme != "http" or not parts.hostname or parts.username or parts.query
+        ):
+            raise ValueError("must be http://host[:port]/path without credentials")
+        return value
 
     @field_validator("trusted_proxies", mode="before")
     @classmethod

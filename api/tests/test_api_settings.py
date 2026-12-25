@@ -135,6 +135,7 @@ def test_model_fields_cover_documented_variables() -> None:
         "freqtrade_api_url",
         "freqtrade_api_username",
         "freqtrade_api_password",
+        "risk_health_url",  # S2-17
     }
 
 
