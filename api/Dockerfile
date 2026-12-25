@@ -31,6 +31,8 @@ RUN groupadd --system --gid 10001 api \
     && useradd --system --uid 10001 --gid api --no-create-home --shell /usr/sbin/nologin api
 COPY --from=build /opt/venv /opt/venv
 COPY db/migrations /app/db/migrations
+# S2-16: the bot's own start guard, so GET /environment applies exactly its rules.
+COPY engine/guard /app/engine/guard
 WORKDIR /app
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
