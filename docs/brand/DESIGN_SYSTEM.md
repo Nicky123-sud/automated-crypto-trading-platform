@@ -91,7 +91,7 @@ Both fonts are served by the application ([ASSET_REGISTER.md](ASSET_REGISTER.md)
 ## 7. Status words and when each may appear
 | Label | Shown only when | Style |
 |---|---|---|
-| RUNNING | `GET /api/v1/bot` reports `running` in confirmed practice mode. A placeholder strategy is said in words beside it ("not trading: no strategy is loaded") | Positive tint, ● |
+| RUNNING | `GET /api/v1/bot` reports `running` in confirmed practice mode. A placeholder strategy is said in words beside it ("not trading: no strategy is loaded"), and so is an unknown one ("strategy unknown") | Positive tint, ● |
 | STOPPED | `GET /api/v1/bot` reports `stopped` | Neutral, ■ |
 | HALTED | `GET /api/v1/halt` reports an account or platform halt | Danger tint, ■ |
 | WARNING | The backend reports a defined warning, for example bot state `paused` | Warning tint, ▲ |
