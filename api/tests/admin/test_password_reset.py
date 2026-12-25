@@ -25,6 +25,7 @@ from ..auth.conftest import (
     seed_user,
     set_local,
 )
+from ..auth.races import MOMENTS, Moment, during
 from ..conftest import LogCapture
 from ..owner.conftest import KeyClient
 from .conftest import Browser, admin_context, step_up_post
@@ -215,6 +216,26 @@ def test_of_two_uses_at_once_exactly_one_succeeds(
             for client, body in zip((first, second), bodies, strict=True)
         ]
         assert sorted(t.result().status_code for t in tries) == [200, 400]
+
+
+@pytest.mark.parametrize("moment", MOMENTS)
+def test_a_session_being_replaced_does_not_outlive_the_reset(
+    owner: KeyClient,
+    browser_for: Browser,
+    services: Services,
+    monkeypatch: pytest.MonkeyPatch,
+    moment: Moment,
+) -> None:
+    user = seed_user(services)
+    other, guest = browser_for(owner), browser_for(owner)
+    other.sign_in(user)
+    token = link(owner, user)
+    guest.get_csrf()
+    done = during(monkeypatch, moment, lambda: reset(guest, user, token, new_password()))
+    switched = other.post("/account", {"account_id": str(user.accounts[0])})
+    assert done().status_code == 200
+    assert switched.status_code == (401 if moment == "before_the_lock" else 200)
+    assert other.client.get(f"{AUTH}/session").status_code == 401
 
 
 def test_only_the_platform_owner_with_a_key_can_make_a_link(

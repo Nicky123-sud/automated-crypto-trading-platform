@@ -175,7 +175,8 @@ async def reset_password(body: ResetIn, request: Request, service: Service) -> J
         reason = link.result
         if link.user_id is not None:
             await auth_store.act_as(conn, link.user_id)
-            user = await auth_store.user_by_id(conn, link.user_id)
+            allowed = await auth_store.lock_user(conn, link.user_id)  # before any other lock
+            user = await auth_store.user_by_id(conn, link.user_id) if allowed else None
             if user is None or await check_totp(conn, service, user, body.code) != "ok":
                 reason = "code"
         if link.user_id is not None and reason == "ok":

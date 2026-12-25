@@ -57,6 +57,7 @@ __all__ = [
     "db_now",
     "end_own_session",
     "find_session",
+    "lock_user",
     "member_roles",
     "memberships",
     "own_sessions",
@@ -190,12 +191,26 @@ async def user_by_email_hash(conn: AsyncConnection, email_hash: str) -> LoginUse
     return LoginUser(user_id, str(password_hash), str(role), bool(disabled))
 
 
+async def lock_user(conn: AsyncConnection, user_id: UUID, password_hash: str | None = None) -> bool:
+    """Take the user's sign-in lock until the transaction ends; False if they may not sign in.
+
+    Whoever replaces a session or a password calls this first, before any other lock. Then nothing
+    that ends all of the user's sessions can miss one that is being made. With ``password_hash``:
+    also False if that is no longer the stored hash."""
+    allowed: bool = (
+        await conn.execute(
+            text("SELECT auth_lock_user(:u, :h)"), {"u": user_id, "h": password_hash}
+        )
+    ).scalar_one()
+    return allowed
+
+
 async def change_password(
     conn: AsyncConnection, user_id: UUID, old_hash: str, new_hash: str
 ) -> int | None:
     """Replace the signed-in user's password hash and revoke all their sessions and devices.
 
-    Returns how many signed-in sessions ended (the caller's own included), or None if ``old_hash``
+    Returns how many signed-in sessions this ended, or None if ``old_hash``
     is no longer the stored one, or the user is disabled: then nothing changed."""
     ended: int | None = (
         await conn.execute(

@@ -153,7 +153,7 @@ BEGIN
     -- The user row is locked first and the link read again after it: of two uses at once the
     -- second one waits here, and then finds that the first one ended the link.
     PERFORM 1 FROM public.users u
-     WHERE u.email_hash = auth_reset_password.email_hash FOR UPDATE;
+     WHERE u.email_hash = auth_reset_password.email_hash FOR NO KEY UPDATE;
     SELECT f.user_id INTO target FROM public.auth_password_reset_user(
         auth_reset_password.token_hash, auth_reset_password.email_hash) f;
     IF target IS NULL THEN
