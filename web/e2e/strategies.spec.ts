@@ -1,7 +1,7 @@
 // The environment label and the Strategies page against the seeded backend (#287, #293).
 import { expect, test } from "@playwright/test";
 
-import { stateFile } from "./session";
+import { authRoom, stateFile } from "./session";
 
 test.use({ storageState: stateFile({ label: "A" }) });
 
@@ -23,6 +23,7 @@ test("the environment label says what the backend verified, and nothing else", a
 });
 
 test("strategies: an account without a configuration says so and offers no action", async ({ page }) => {
+  await authRoom(page, 2); // the configurations and the "not trading" reasons
   await page.goto("/strategies");
   const main = page.getByRole("main");
   await expect(main.getByText("No strategy configuration is recorded for this account.")).toBeVisible();
