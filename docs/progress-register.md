@@ -182,6 +182,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #278.
 - **Next recommended task:** S2-15i (#282), the shared components.
 
+## 2026-12-25 S2-15i (#282) and S2-15j (#283): shared components and the page shell (Claude Code, cloud session)
+- **Objective:** one tested set of components, and one shell with the owner's 13-item menu, the current state and the halt banner on every signed-in page.
+- **Implementation completed:** `web/src/components/` (data states, status badge, figures, table, chart container, dialogs, tabs, tooltip, filters, menu item). The shell has a sidebar (collapsible; icons on tablets; a drawer on phones), a top bar (environment, bot, price age) and the halt banner. Signed-in pages moved to the `(app)` route group; addresses are unchanged. Ten items are PLANNED and are not links.
+- **Files changed:** `web/src/{components,features/shell,features/overview,app}/`, page wrappers in orders, backtests and gate, `web/src/lib/money.ts`, `web/eslint.config.mjs`, `web/e2e/shell.spec.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 490 passed; lint, types and production build passed. In Chromium with mocked answers: banner on Orders and Not trading, drawer keeps and returns the focus, no sideways scrolling at 320, 375, 800 and 1440 px in both themes.
+- **Review findings fixed (25 Dec):** after an account switch, the halt banner and the bot state could show the previous account for up to 15 s; both are now keyed by the account (`web/e2e/account-switch.spec.ts` fails without the change). RUNNING in the top bar now says when no strategy is loaded or the strategy is unknown.
+- **Security findings:** none. `proxy.ts`, `api/client.ts`, `session.ts` and the backend are unchanged; no package added.
+- **Known limitations:** the API gives no halt state to the admin view, so that view says so in words. The environment reads UNVERIFIED until S2-15d (#287). Orders, Research and Overview move onto the new components in #285 and #286.
+- **Outstanding dependencies:** #278, #279, #280.
+- **Next recommended task:** S2-15c (#284) and S2-15a (#281).
+
 ## 2026-12-25 S2-16 Part A: which environment this is, verified by the server (#277) (Claude Web, cloud session)
 - **Objective:** one server-side answer to "is this development, testnet or paper trading?", so the dashboard never guesses.
 - **Implementation completed:** `tradecore.environment.verify` (one pure function, for the risk service to share in Part B) and `GET /api/v1/environment` for any signed-in user. The declared `TRADING_MODE` is checked against the bot's configuration with the bot's own start guard. Anything unset, unknown, unreadable or inconsistent, and any production host anywhere in the exchange settings, is `unverified` with fixed reasons. The API logs the answer at start.

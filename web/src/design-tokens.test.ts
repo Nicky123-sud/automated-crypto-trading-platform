@@ -12,6 +12,10 @@ import { describe, expect, it } from "vitest";
 const SRC = fileURLToPath(new URL(".", import.meta.url));
 const TOKENS = readFileSync(join(SRC, "app/tokens.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const GLOBALS = readFileSync(join(SRC, "app/globals.css"), "utf8");
+const ALL_CSS = (readdirSync(SRC, { recursive: true }) as string[])
+  .filter((f) => f.endsWith(".css") && !f.endsWith("tokens.css"))
+  .map((f) => readFileSync(join(SRC, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, ""))
+  .join("\n");
 const DESIGN = readFileSync(join(SRC, "../../docs/brand/DESIGN_SYSTEM.md"), "utf8");
 
 /** The five pairs that miss their threshold. They are allowed as decoration only. */
@@ -79,7 +83,7 @@ describe("contrast of every token pair", () => {
 });
 
 describe("the five failing pairs stay decorative", () => {
-  const rules = [...GLOBALS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+  const rules = [...ALL_CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
     selector: (m[1] ?? "").trim(),
     body: m[2] ?? "",
   }));
@@ -110,7 +114,7 @@ describe("one source of truth", () => {
   });
 
   it("uses only tokens that exist", () => {
-    const used = [...`${GLOBALS}${TOKENS}`.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? "");
+    const used = [...`${ALL_CSS}${TOKENS}`.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1] ?? "");
     const fonts = ["--font-inter", "--font-space-grotesk"]; // set by next/font in layout.tsx
     expect(used.filter((name) => !dark.has(name) && !fonts.includes(name))).toEqual([]);
   });
