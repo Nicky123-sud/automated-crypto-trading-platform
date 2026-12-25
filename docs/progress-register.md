@@ -7,7 +7,7 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
-| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; not in force until its ruleset step is done |
+| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 25 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 31/71; P3 11/20; P4 16/43; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and the follow-up tickets filed since) |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
 | Migrations on `main` | 0001 to 0026 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341; 0025 candle timeframes, #342; 0026 practice orders, #346) |
@@ -88,6 +88,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #362 merges first; an independent review and the owner's "merge N" (critical: order placement).
 - **Next recommended task:** #277 Part A.
 
+
 ## 2026-12-25 TD-39 (#319), Phase 4 run 5 backend 2: cancel on halt, findings H-3, H-4 and H-5 (Claude Code)
 - **Objective:** close the three findings of Claude Web's review of #316 in `cancel_entries_on_halt` before the halt watcher (S4-12 Part B) calls it.
 - **Implementation completed:** H-4: `ArithmeticError` (so `decimal.InvalidOperation`) joins the unreadable answers, so a number that is not a number fails only that order. H-5: inside the recording savepoint the stored `filled_quantity` is read back after `follow.sync`; below the exchange's `executedQty` it raises `FillsMissingError`, the savepoint rolls back and the order is `unrecorded` with its warning event; the next pass records it once the trades appear. This also covers a partial fill cancelled before its trades are visible, which would otherwise go `cancelled` with the fill lost. H-3: a local `new` order the exchange confirms absent (`-2013`) is counted `not_sent` with an info event (`halt_cancel_not_sent`), never a critical one; its row is unchanged and nothing expires or re-sends it here. A `submitted` order that is absent stays a critical failure. The audit row gains the `not_sent` count.
@@ -98,6 +99,28 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** one info event per pass for each never-sent order while the halt lasts (accurate, not critical; the reconciler expires it under R1).
 - **Outstanding dependencies:** CI, Claude Web's review, the owner's "merge N" (critical: order cancel path).
 - **Next recommended task:** TD-38 (#318), caller keys K-3 to K-5.
+
+
+## 2026-12-25 TD-46: the same backtest slippage on every candle size (#353) (Claude Web, cloud session)
+- **Objective:** the same order in the same market costs the same in a backtest on any timeframe.
+- **Implementation completed:** `backtest.minutes` gives the cost model the 1-minute volume and ATR at each fill, the inputs the calibration is fitted on; before, a 4h backtest used the 4h candle's. The runner and the walk-forward read 1m candles as well, refuse a pair without any, count the missing ones in the report and put a digest of them in the inputs hash. A calibration file names its timeframe; another one, or none, is refused. The buy-and-hold baseline uses the same rule. Report versions are now `s3-04/v2` and `s3-05/v2`, and the paper comparison refuses the old one.
+- **Files changed:** `backtest/src/backtest/` (`minutes.py` new; `fills`, `calibrate`, `report`, `run`, `walkforward`, `walkforward_run`, `paper_compare`, `costs`), tests, ADR-005 (an implementation note; the decision is unchanged).
+- **Tests executed (local, VERIFIED):** `backtest/tests` on a real TimescaleDB all 548 tests pass, coverage 98.5%. One order costs exactly the same on 1m, 5m, 15m, 1h, 4h and 1d candles for alpha 0.3, 0.7 and 1.0, and for a limit and a stop reached inside the candle. Control: with the old rule put back, 12 of the 14 new tests in `test_minutes.py` fail. ruff, mypy, no-float, Bandit and governance clean.
+- **Security findings:** none. No calibrated value or result is in the repository (A32).
+- **Known limitations:** a backtest now needs 1m candles for its whole period, so the download is larger. NOT VERIFIED: the running time on years of real data. A calibration file written before this change must be made again (none is known to exist).
+- **Independent review (6d2882c, 25 Dec 2026):** changes required, one point, now fixed: a stop-loss whose 1-minute data was missing dropped out of the result, and the verdicts did not notice. An order that cannot be charged now makes the runner's verdict `inconclusive` and fails G1 and G2 with the count, the in-sample choice of variant included. Also: one database snapshot per run, and a lost connection is a failure, not a missing minute. Re-review of 1478ea2: one more path, also fixed: the paper comparison now refuses a backtest report that left an order out, and the sideways study refuses a report of the old version.
+- **Outstanding dependencies:** the re-review, then the owner's "merge N" (critical: a financial calculation).
+- **Next recommended task:** S4-23 (#328).
+
+## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
+- **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).
+- **Implementation completed:** builds on PR #181. New: sign-in once per user with saved sessions, wrong credentials, sessions, sign-out, restricted pages, service health, mode, halt banner, stale prices, empty states, failing backend; Firefox beside Chromium; video on failure; a `smoke` suite that is safe on the owner's own system; `docs/development/BROWSER_TESTS.md`. Base images moved to the 19 Dec 2026 builds, which hold the Debian fixes behind the 16 Trivy findings of 15 Dec.
+- **Tests executed (VERIFIED, local, Chromium, against the running stack):** `smoke` 7 passed; the full suite needs the CI job. **CI (VERIFIED, `5c0616d`): 45 of 45 passed in Chromium and Firefox; Trivy and ZAP passed.**
+- **Security findings:** none new. Trivy finds no fixable HIGH or CRITICAL in the rebuilt api and web images.
+- **Update after the independent review of `0bf77cb` (25 Dec 2026):** changes were required, both made. (R-1) The auto-merge policy (A73) allowed any change under `web/e2e/`, so once `e2e` is required a PR could have deleted the tests that guard it and merged by itself; now only a new `*.spec.ts` file is eligible. (R-2) The ZAP and Trivy gates refuse a report that scanned nothing. Follow-up: only the api and web images are scanned (R-3, TD-50, #363).
+- **Known limitations:** quick page reloads can be refused a live-price connection for about 10 seconds (TD-43, #347); the dashboard polls meanwhile. WebKit needs HTTPS. Signals, risk decisions, orders, reconciliation and halt controls have no browser test, because their screens or data do not exist yet.
+- **Outstanding dependencies:** none. Merged as `e07614d` on 25 Dec 2026 on the owner's decision ("Merge 181"), after a second independent review of `c115411`: PASS.
+- **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
@@ -160,6 +183,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** A73 is not in force: the ruleset does not require `automerge-policy` and `CodeQL` yet.
 - **Outstanding dependencies:** the owner's "merge N" (critical: merge rules).
 - **Next recommended task:** the ruleset step, then one trial PR.
+- **Update, 25 Dec 2026:** #348 merged (`23f0743`). The owner added `automerge-policy` and `CodeQL` to the required checks at 08:32 UTC (VERIFIED by reading ruleset 28615675: active, no bypass, branch must be current), so **A73 is in force**. Trial on #355, part 1 (VERIFIED): with auto-merge on and the label `needs:owner-decision`, both `automerge-policy` and `governance-checks` turned red. Part 2 is this PR itself: a documents-only PR merged by GitHub auto-merge.
 
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
@@ -334,6 +358,26 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no browser-level tap test (the web package has no DOM test environment; adding one is a new dependency). BACKLOG's S4-16 row is updated by the sync PR #270, not here, to avoid a conflict.
 - **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
 - **Next recommended task:** batch 14 step G after #270 merges; steps 1 and 6.
+## 2026-12-15 S2-11 (#45), batch 14 F2: the e2e seed runs only in GitHub Actions CI (Claude Code)
+- **Objective:** the owner accepted `.github/scripts/e2e_seed.py` on the TD-11 price-writer allow-list (15 Dec 2026) only with a CI-only guard proven by tests.
+- **Implementation completed:** `require_ci()` runs first in `main()`, on both paths (users and `--prices-only`): unless `GITHUB_ACTIONS` and `CI` are both exactly `"true"` it exits 1 with "refused", before any key is read, any connection is opened or any file is written. The workflow passes both variables into the api container for the prices path (`exec -T -e GITHUB_ACTIONS -e CI api`). Positive Playwright account-name assertions use `{ exact: true }`; the negative `toHaveCount(0)` checks stay substring matches (stricter). `main` merged in.
+- **Files changed:** `.github/scripts/e2e_seed.py`, `.github/workflows/ci.yml` (one line), `engine/tests/test_e2e_seed_ci_only.py` (new), `api/tests/test_price_stream_display_only.py`, `web/e2e/overview.spec.ts`, this file.
+- **Tests executed (VERIFIED, local):** the new file and the TD-11 and scan-gate tests: 59 passed. Refusal: 15 variable cases (each variable missing, empty, `false`, `True `, `TRUE`, `1`, `yes`, and both missing) on both paths, with `create_engine` and `redis.Redis.from_url` patched to fail the test if called, and the users file checked unwritten. Allowed only with both exactly `"true"` (both paths). The allow-list holds `.github/scripts/e2e_seed.py` as the only entry outside the code trees, no pattern; the import check still catches `redis`, `redis.asyncio`, `tradeapi.market`, `engine.marketfeed` and `websockets` in a synthetic module. No Dockerfile copies the build context root or `.github`, and compose mounts nothing from `.github`. Every price written is `simulated`. Mutation: with `require_ci()` removed, 30 refusal tests fail (30 failed, 4 passed); restored, 34 passed. `engine/tests`: 695 passed, 4 skipped. `ruff`, `ruff format`, `mypy` (330 files), `bandit` on the seed: clean. Governance check: 0 problems.
+- **Security findings:** the Debian base-image findings stay (A56; see the PR for the table). No `.trivyignore`, no apt pins.
+- **Known limitations:** the e2e job itself runs only in CI (the browsers are not run on the owner's machine).
+- **Outstanding dependencies:** CI on the new head; TD-16 (#188) for `images`; the owner's "merge N" (critical).
+- **Next recommended task:** batch 14 F3.
+
+## 2026-12-08 S2-11 (#45): CI web checks, Playwright, Trivy and ZAP (Claude Code)
+- **Objective:** test and scan the dashboard, its end-to-end flows and the container images on every PR (A43), and make `governance-checks` require the new jobs.
+- **Implementation completed:** `web` job: `pnpm audit --audit-level high`. New jobs: `e2e` (compose db, redis, api and web; two seeded users with their own accounts; a recorded price fixture labelled `simulated`; Playwright in Chromium), `images` (api and web images; Trivy fails on CRITICAL/HIGH with a fix available), `dast` (ZAP baseline against the dashboard; fails on High). Reports kept as artifacts for 30 days. `governance-checks` needs all three. Trivy and ZAP run as images pinned by digest; actions pinned by SHA; `contents: read`; no secrets (every value generated per run).
+- **Files changed:** `.github/workflows/ci.yml`, `.github/scripts/{ci_random_env.sh,e2e_seed.py,trivy_count.py,zap_gate.py}`, `web/playwright.config.ts`, `web/e2e/`, `web/package.json`, `pnpm-lock.yaml`, `.gitignore`, `engine/tests/test_ci_scan_gates.py`, `docs/tooling-inventory.md`, this register.
+- **Tests executed:** ruff, mypy, `pytest engine/tests/test_ci_scan_gates.py` (11 passed); web typecheck and lint; `pnpm audit --audit-level high` ("No known vulnerabilities found").
+- **Results:** the new jobs run only in CI (the e2e stack and the browsers are not run on the owner's machine, which is low on memory). See the PR.
+- **Security findings:** see the PR and the scan reports.
+- **Known limitations:** stacked on S2-10 (#170), which is held for the owner's screenshot review. The canary PR (vulnerable dependency plus an XSS sink) is opened after this PR's own run is green, then closed unmerged.
+- **Outstanding dependencies:** #170 merge; the owner's "merge N".
+- **Next recommended task:** S2-05b (step-up screens), after S2-11.
 
 ## 2026-12-15 Docs: batch 14 F1 on the sync PR (#231, PR #270) (Claude Code)
 - **Objective:** batch 14 F1. Bring PR #270 up to date with the merges of #269, #271, #272 and #273 and apply Claude Web's R1.
@@ -666,6 +710,35 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (A47). Non-critical: tests and docs only.
 - **Next recommended task:** the contract fix above (critical, its own PR); then C3 S2-12 Part A and B0 S3-11 Part A.
 
+## 2026-12-11 TD-25 follow-up (PR #228): price-tile label on one line (Claude Code)
+- **Objective:** the owner's review fix R-228 (batch 10): keep "LIVE MARKET DATA", put the badge on its own line under the symbol, never wrap it.
+- **Implementation completed:** `.tile header` stacks the symbol and the badge; `.tile .source` has `white-space: nowrap`, `font-size: 0.65rem` and no letter spacing. At 390 px a three-column tile is about 95 px wide inside, too narrow for "LIVE MARKET DATA" (and "MARKET DATA UNAVAILABLE") on one line, so the badge spilled over the border. `.tiles` therefore uses `repeat(auto-fit, minmax(12rem, 1fr))`: one tile per row on phones, three side by side on wide screens. Label text unchanged.
+- **Tests executed (local, VERIFIED):** web lint (0 warnings), `tsc --noEmit`, `vitest run`: 14 files, 196 tests passed. The new test checks the stacked header, `white-space: nowrap`, the 0.65rem size, the 12rem tile minimum and the rendered order (symbol, then badge). Screenshots at 390 and 1440 px retaken (fixture data).
+- **Security findings:** none. No inline style; CSP unchanged.
+- **Known limitations:** on phones the three price tiles now stack, so the Overview is taller; the bid/ask line stays hidden at 420 px and below as before. This tile reflow goes beyond the literal review instruction and needs the owner's screenshot review.
+- **Outstanding dependencies:** the owner's screenshot review and "merge 228" (non-critical).
+- **Next recommended task:** batch 10 step 0.
+
+## 2026-12-10 TD-23 (#208), TD-24 (#209), TD-25 (#210), TD-26 (#211): Overview follow-ups (Claude Code)
+- **Objective:** the owner's four follow-ups from the #170 screenshot review, in one grouped PR (batch 9, Track C1).
+- **Implementation completed:**
+  - **TD-23:** key metrics in two columns on phones, four from 600 px. Values and badges break only between words (`overflow-wrap: normal`, `word-break: normal` or `keep-all`, `hyphens: none`; `overflow-wrap: anywhere` is removed).
+  - **TD-24:** content up to 88rem (about 1400 px) from 1200 px; the chart is 520 px tall there; the phone layout is unchanged.
+  - **TD-25:** market data (price tiles and the chart) shows `LIVE MARKET DATA` or `MARKET DATA UNAVAILABLE` (`MarketDataBadge`), never the bare `LIVE`. Account data keeps TESTNET, SIMULATED or UNAVAILABLE; HALTED stays separate.
+  - **TD-26:** the rule "unavailable means no value; never substitute a value; HALTED is always visible" is written in SYSTEM_ARCHITECTURE, with regression tests.
+- **Tests executed (local, VERIFIED):** web lint (0 warnings), `tsc --noEmit`, `vitest run`: 14 files, 195 tests passed; `next build` OK. New tests:
+  - each missing metric shows "unavailable"; a portfolio with no total, or with an unknown source, shows no number;
+  - both halts render as an alert; no CSS rule at any width hides `.halt`; the page has exactly 4 buttons and 1 select, and no form or input;
+  - the chart and tiles show `LIVE MARKET DATA`, never a bare `LIVE`; account data keeps TESTNET;
+  - the CSS rules for two and four columns, no mid-word breaks, and the wide content.
+  - Screenshots at 390 and 1440 px, fixture data, running and halted states.
+- **Security findings:** none. No new package; no inline style; the CSP is unchanged.
+- **Known limitations:** at 390 px, `LIVE MARKET DATA` wraps onto three lines inside the narrow price tiles (between words only). A shorter label for tiles would need the owner's agreement (TD-25 allows "an equally precise label agreed in review").
+- **Outstanding dependencies:** the owner's screenshot review and "merge N" (non-critical, UI).
+- **Next recommended task:** C2, TD-27.
+- **Update, 24 Dec 2026 (owner: refresh #228 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in. Conflicts in this register and `globals.css` resolved keeping both sides. The merge exposed one failing test: "no value or badge may break inside a word" searched the whole stylesheet, and the orders and backtest pages merged since then use `overflow-wrap: anywhere` in `.facts dd` for long ids. The test now checks the Overview's own rules and requires `overflow-wrap: normal` on `.metrics dd` and `.source`; no style changed. VERIFIED locally: 17 files, 242 tests passed; lint and typecheck clean. Mutations: `.metrics dd` set to `anywhere` (1 fails), `.source` set to `break-all` (1 fails).
+- **Update, 25 Dec 2026:** `main` (`a1e4459`) merged in. #342 added the 15m and 4h buttons, so the test that lists every control on the page now expects six timeframe buttons instead of four; nothing else changed.
+
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).
 - **Implementation completed:**
@@ -811,6 +884,38 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** #66's title differs from its refined spec; left unchanged (the owner decides whether to rename it).
 - **Outstanding dependencies:** the owner's "merge N" (A47). After the merge: Phase 4 dry run, then `--apply` for TD-18 to TD-21, with the numbers recorded in a docs PR.
 - **Next recommended task:** S4-05 (#63), stacked on #200.
+
+## 2026-12-10 S2-15 and S2-16 updated with the owner's 18:47 UTC decisions (Claude Code, docs only)
+- **Objective:** record the owner's decisions on C1 (provisional internal name; KIPI, WIPO, class, company-name, domain and legal checks before launch; no clearance claims), C9 (local assets with source, version, licence and attribution recorded), C10 (Inter and Space Grotesk approved) and C5 refined (ENVIRONMENT UNVERIFIED blocks exposure-increasing actions only; no automatic cancel of confirmed stops; backend-enforced and audited).
+- **Implementation completed:** S2-15 section 4, sub-tickets, file structure (`docs/brand/ASSET_REGISTER.md`), acceptance criteria 2a and 2b, sequence and risks; S2-16 objective, requirement 4, tests, acceptance criteria 4, 4a, 4b and risks.
+- **Conflict (OWNER DECISION REQUIRED, recorded):** C9 assumes a private repository; the repository is public (A24; GitHub API `visibility: public`, 10 Dec 2026). The owner answered "not right now" to making it private (18:48 UTC), so logo and font files are deferred until it is private or public assets are separately approved.
+- **Tests executed:** governance check (see the PR). **Results:** docs only, no code, no orders (VERIFIED). **Security findings:** none.
+- **Outstanding dependencies:** implementation authorisation; recording the 10 Dec brand decisions in the decision register (governance document, separate critical PR); optional C12 and C13.
+- **Next recommended task:** on authorisation, S2-16a, then S2-15b without font files.
+
+## 2026-12-10 S2-15 finalised with the owner's C2 to C5 decisions; S2-16 environment ticket (Claude Code, docs only)
+- **Objective:** apply the owner's decisions of 10 Dec 2026, 14:50 UTC (C2 contrast, C3 amber warning, C4 no PROTECTED label, C5 backend-authoritative environment) to the S2-15 spec, and specify the backend environment ticket first.
+- **Implementation completed:** S2-15 section 4 marks each conflict Decided, Resolved or Owner; colour tokens with text, UI-boundary, amber and tint variants (brand hex values unchanged); seven status labels (STOPS CONFIRMED, UNVERIFIED, STALE DATA, WARNING, HALTED, REQUIRES OWNER ACTION, ENVIRONMENT UNVERIFIED); environment indicator moved to S2-15d after S2-16a; acceptance criteria 4, 6, 6a, 6b, tests, screenshots, sequence and risks updated. New `docs/roadmap/issues/phase-02/S2-16-trading-environment-source.md` (S2-16a read endpoint, S2-16b risk-service refusal, critical).
+- **Files changed:** S2-15 and S2-16 specs, `docs/roadmap/issues/README.md`, this file.
+- **Tests executed:** governance check (see the PR); contrast ratios recomputed with the WCAG formula (VERIFIED by script).
+- **Results:** no code changed, no order placed (VERIFIED: docs-only diff).
+- **Security findings:** none.
+- **Known limitations:** S2-16 file paths are hypotheses; S2-16b's "exits stay possible" follows the constitution and should be confirmed by the owner against "fail closed for trading actions".
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: implementation authorisation; C1 (legal view and trademark search), C9 (assets in the public repo), C10 (font assets); optional C12 and C13.
+- **Next recommended task:** on the owner's authorisation, S2-16a (backend) with S2-15a and S2-15b (frontend).
+
+## 2026-12-10 M19 authorisation package (CO-8a, #12) and AfrikaFX brand spec (S2-15) (Claude Code, docs only)
+- **Objective:** A59 item 4 and the owner's two follow-up instructions of 10 Dec 2026: the 11-point M19 Binance Spot Testnet authorisation package, and the AfrikaFX branding specification from the owner's brand direction.
+- **Implementation completed:** `docs/sprint-1/closeout/CO-8a-m19-probe-proposal.md` (objective and AC1 to AC9; BTCUSDT, MARKET and STOP_LOSS_LIMIT; 20 USDT; testnet-only host, key and redirect controls; expected responses and lifecycle per case T1 to T9; cancellation and open-order proof; cleanup and reconciliation R1 to R5; exposure cap; failure handling; no-withdrawal evidence; 11 required script fixes; exact PowerShell procedure; authorisation wording). `docs/roadmap/issues/phase-02/S2-15-afrikafx-branding.md` (frontend assessment, 14 conflicts C1 to C14, logo construction, colour tokens with measured contrast, typography, components, risk-state design, chart theming, sub-tickets S2-15a to S2-15g, file structure, acceptance criteria, test plan, sequence, risks). Link from CO-8; row in the issues README.
+- **Files changed:** the two files above, `docs/sprint-1/closeout/CO-8-m19-probe.md`, `docs/roadmap/issues/README.md`, this file.
+- **Tests executed:** `python3 .github/scripts/governance_check.py` (see the PR); contrast ratios computed with the WCAG relative-luminance formula (VERIFIED by script).
+- **Results:** no order placed, no key used, no code changed (VERIFIED: docs-only diff).
+- **Security findings:** the current `spikes/m19/stop_orders.py probe` has fixed client IDs, sells back `executedQty`, has no cleanup on failure (CO-8 says it does) and follows HTTP redirects with a signed request. Recorded as required fixes in CO-8a section 12; the probe must not run before they merge (INFERRED from the code, not run). The proposed brand colours fail WCAG AA as text (S2-15 C2); text variants proposed.
+- **Known limitations:** the T4, T6 and T8 error codes and `cancelReplace` behaviour come from Binance's public documentation, not a testnet run (NOT VERIFIED). The logo is not drawn yet (S2-15a). S2-15 is not published as a GitHub issue.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: which M19 cases to authorise; answers to S2-15 C1 to C14 (at least C2, C3, C4, C5, C10, C12).
+- **Next recommended task:** the M19 script-hardening PR (critical, owner merges); S2-15a and S2-15b after the spec is approved.
+- **Update, 24 Dec 2026 (owner: refresh #206 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; the only conflict was this register, resolved keeping every entry. The two specifications and the M19 package are unchanged; the probe script `spikes/m19/` has not changed since they were written, so the package's section 12 still applies. Nothing here authorises a testnet order.
+- **Update, 25 Dec 2026:** two wording faults in CO-8a corrected, found by the review of #343: AC1 now says P0 to P2 (there is no P3) and points to section 13; hardening fix 4 now names the documented T4, T6 and T8 refusals. The cases, figures and section 14 authorisation wording are unchanged, and the probe is still not authorised.
 
 ## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
 - **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).

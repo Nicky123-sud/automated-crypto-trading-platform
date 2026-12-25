@@ -1,0 +1,84 @@
+# Browser tests (Playwright)
+
+Playwright opens a real browser, uses AfrikaFX like a person, and reports what went wrong with screenshots. The tests are in `web/e2e/`.
+
+| Suite | Runs against | What it needs | Where |
+|---|---|---|---|
+| `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
+| Full suite, in Chromium and Firefox | A throwaway system with two made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`) |
+
+The full suite cannot run on your computer: its made-up users and prices may be written only inside GitHub Actions, so they can never mix with your data. No test places an order on any exchange.
+
+Safari's engine (WebKit) is not run: it refuses secure sign-in cookies on `http://localhost`. It can be added once the dashboard is served over HTTPS (S6).
+
+## Set up once (Windows)
+
+You need Node.js 22. Type each command on its own line in PowerShell, in the project folder.
+
+Turn on pnpm, the package tool:
+
+```powershell
+corepack enable
+```
+
+Install the project's web packages:
+
+```powershell
+pnpm install --frozen-lockfile
+```
+
+Download the test browser:
+
+```powershell
+pnpm --filter web exec playwright install chromium
+```
+
+## Run from PowerShell
+
+```powershell
+pnpm --filter web e2e
+```
+
+To watch the browser while it works:
+
+```powershell
+pnpm --filter web e2e --headed
+```
+
+## Run from VS Code
+
+Open the project folder. VS Code offers the recommended extension **Playwright Test for VSCode**; accept it. Open the **Testing** view (the flask icon) and press the play button. Tick **Show browser** to watch.
+
+## See the results
+
+Open the last report, with screenshots and videos of failures:
+
+```powershell
+pnpm --filter web exec playwright show-report
+```
+
+A failed test also keeps a **trace**: every step, with the page as it looked and each request. In the report, open the failed test and click the trace picture. For a trace file you downloaded:
+
+```powershell
+pnpm --filter web exec playwright show-trace trace.zip
+```
+
+For a pull request, open its **Checks**, choose the run, and download **playwright-report** at the bottom of the page (kept 30 days).
+
+## Which part failed?
+
+| The failing test starts with | Look at |
+|---|---|
+| `frontend:` | The dashboard: `.\afrikafx.cmd logs web` |
+| `API:` | The backend: `.\afrikafx.cmd logs api` |
+| `database and Redis:` | The message names which one: `.\afrikafx.cmd logs db` or `logs redis` |
+| Every test, with "connection refused" | AfrikaFX is not running: `.\afrikafx.cmd start` |
+| `services:` or `mode:` | Compare with `.\afrikafx.cmd status`. If they agree, the service has the problem; if not, the dashboard does |
+
+In a trace, the **Network** tab settles it: a red `/api/...` request is the backend; all green with a wrong page is the dashboard.
+
+## What is covered, and what is not yet
+
+Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, and a failing backend.
+
+**Not covered, because the feature does not exist yet:** strategy signals (#331), risk decisions and the 0.5%, 2% and 10% limits as seen in the browser, practice orders, partial fills and cancellations, reconciliation, halt controls and strategy approval (#221), the activity log (#294), and the full signal-to-dashboard run (#335). AfrikaFX is not fully tested until those pass. The limits themselves are tested in the risk service's own suite.
