@@ -17,11 +17,13 @@ Four independent layers (blueprint A4); none relies only on the AI that wrote th
 | pip-audit | Known vulnerabilities in locked deps | CI `security` | **Active** |
 | Dependabot alerts and security updates | Dependency advisories | GitHub | **Enabled 3 Dec 2026** |
 | Checkov 3.4.14 | Terraform misconfiguration | CI `terraform` | **Active** (38 passed, 0 failed) |
-| Trivy | Container images | CI `images` | Planned S2-11. TD-14 (9 Dec 2026): the web runtime image no longer ships npm, npx or corepack (the `stack` job fails if they return), which removes the 35 findings in npm's bundled packages. The 12 remaining findings (Debian 13.8 `openssl`, `libssl3t64`, `openssl-provider-legacy`, `libzstd1`; 7 in the api image, 5 in the web image) have Debian fixes, but no newer official base image yet: OWNER DECISION REQUIRED (see PR). Nothing is suppressed |
-| pnpm audit | Web dependencies | CI `web` | Planned S2-11 |
-| OWASP ZAP baseline | Dashboard DAST | CI `dast` | Planned S2-11 |
+| Trivy 0.77.0 | Container images (`api`, `web`) | CI `images` | **Active** (S2-11, 25 Dec 2026): fails on CRITICAL or HIGH with a fix available. 0 found after the base images moved to rebuilt digests (TD-16, #188). Nothing is suppressed. The `risk`, `marketfeed` and `practicefeed` images are not scanned yet (TD-50, #363) |
+| pnpm audit | Web dependencies | CI `web` | **Active** (S2-11): fails on HIGH or CRITICAL |
+| OWASP ZAP baseline 2.17.1 | Dashboard DAST | CI `dast` | **Active** (S2-11): passive, signed out, fails on any High alert |
 
 The S1-03 canary PR #15 proved that the pipeline fails on vulnerable code: Ruff and Bandit caught it. gitleaks did **not** flag a generic fake key; Ruff S105 and the governance check did.
+
+The S2-11 canary PR #352 (24 Dec 2026, closed unmerged) carried a vulnerable package and an XSS sink. `pnpm audit` caught the package and CodeQL caught the sink; ZAP, Trivy, Semgrep and the browser tests did not see the sink. CodeQL has been a required check since 25 Dec 2026 (A73).
 
 ## 2. Human review
 - External independent reviewer for risk, execution, key and auth code before real capital (O7, S7-06). **Open.**

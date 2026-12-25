@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from backtest import g1, regime
 from backtest import sideways_sensitivity as study
+from backtest.report import REPORT_VERSION
 
 D = Decimal
 START = date(2022, 1, 1)
@@ -260,11 +261,15 @@ def _report(start: date, end: date) -> dict[str, Any]:
         "trade_count": 150,
     }
     return {
+        "report_version": REPORT_VERSION,
         "period": {
             "start": f"{start.isoformat()}T00:00:00+00:00",
             "end": f"{end.isoformat()}T00:00:00+00:00",
         },
-        "costs": {"x1": {"metrics": metrics}, "x2": {"metrics": metrics | {"net_pnl": "10"}}},
+        "costs": {
+            "x1": {"fills_by_status": {"filled": 150}, "metrics": metrics},
+            "x2": {"fills_by_status": {"filled": 150}, "metrics": metrics | {"net_pnl": "10"}},
+        },
     }
 
 
@@ -285,6 +290,17 @@ def test_a_candidates_g1_verdict_follows_the_cell() -> None:
     assert by_cell[(60, "0.10")]["g1_verdict"] == "fail"
     assert by_cell[(45, "0.10")]["by_regime"]["sideways"]["count"] == "1"
     assert result["comparative"] == "included"
+
+
+def test_a_candidate_report_of_an_older_version_is_refused() -> None:
+    old = _report(START, START + timedelta(days=60)) | {"report_version": "s3-04/v1"}
+    closes = {"BTC/USDT": series(flat(60, "300"), START)}
+    with pytest.raises(ValueError, match="a report must be s3-04/v2"):
+        study.analyse(
+            closes,
+            [study.Period(START, START + timedelta(days=60))],
+            [{"name": "c1", "report": old, "trades": []}],
+        )
 
 
 def test_cell_and_period_keys() -> None:
