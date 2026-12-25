@@ -76,6 +76,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "platform.invite": ActionSpec("INVITE", "user"),
     "platform.user.disable": ActionSpec("DISABLE USER", "user"),
     "platform.user.enable": ActionSpec("ENABLE USER", "user"),
+    # TD-54: a one-time link for a forgotten password (bound to the user id)
+    "platform.user.password_reset": ActionSpec("RESET PASSWORD", "user"),
     "platform.account.disable": ActionSpec("DISABLE ACCOUNT", "user"),
     "platform.account.enable": ActionSpec("ENABLE ACCOUNT", "user"),
     # ... and the account owner, bound to the session's active account.
@@ -88,6 +90,7 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "account.exchange_key.delete": ActionSpec("DELETE EXCHANGE KEY", "account"),
     # S3-09a: the account owner approves a strategy configuration (bound to id and hash).
     "strategy_config.approve": ActionSpec("APPROVE CONFIG", "account"),
+    "strategy_config.withdraw": ActionSpec("WITHDRAW CONFIG", "account"),
     # S4-07a: the persistent halt. The account owner stops their account; the platform owner stops
     # the platform or clears a halt (bound to the payload: scope, reason or incident report).
     "halt.stop.account": ActionSpec("STOP ACCOUNT", "account"),

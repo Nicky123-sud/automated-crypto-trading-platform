@@ -30,6 +30,7 @@ def test_the_response_has_exactly_the_contract_fields() -> None:
         "context",
         "active_account_id",
         "accounts",
+        "admin_view_available",  # TD-41: about the caller only
         "expires_at",
         "as_of",
     }

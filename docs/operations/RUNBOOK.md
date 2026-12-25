@@ -82,6 +82,7 @@ The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. 
    export DATABASE_URL=postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading
    uv run python -m db.roles provision-api-login      # prints "api_login created" or "api_login updated"
    uv run python -m db.roles provision-risk-login     # S4-02: risk_login, password in RISK_DB_PASSWORD
+   uv run python -m db.roles provision-feed-login     # TD-42: feed_login, password in FEED_DB_PASSWORD
    ```
    - The command never prints the password, and it sends the server only a SCRAM-SHA-256 verifier.
    - It exits 2 if `API_DB_PASSWORD` or `DATABASE_URL` is missing or invalid, naming only the variable.
@@ -160,23 +161,27 @@ DATABASE_URL=postgresql+psycopg://<owner>:<password>@<host>:5432/<db>     uv run
 
 Limit: a superuser who rewrites the whole chain and the head is not detected until the head hash is anchored outside the database (S7-04).
 
-### 8.2 Invite a user, disable a user or an account (Current, API only, S2-13a)
-The screens arrive with S2-13b. Until then, as the platform owner in the admin context (`POST /api/v1/auth/context` with a TOTP code), with a registered hardware key; every call below needs a step-up (`POST /api/v1/owner/challenge` with the same `action` and `payload`, then the typed phrase):
+### 8.2 Invite a user, disable a user or an account (Current, S2-13)
+
+In the dashboard: **Open admin view** (authenticator code), then **Users and invitations**. Create the link, copy it before you leave the page, and send it yourself. The same page disables, enables and erases a user. Each change needs your security key and its typed phrase. Disabling an account and granting a viewer have no screen yet; use the API below.
+Through the API, as the platform owner in the admin context (`POST /api/v1/auth/context` with a TOTP code), with a registered hardware key; every call below needs a step-up (`POST /api/v1/owner/challenge` with the same `action` and `payload`, then the typed phrase):
 
 | Task | Call | Step-up action and phrase |
 |---|---|---|
 | Invite | `POST /api/v1/platform/invitations` `{"payload": {"email", "account_display_name"}, "step_up": ...}` | `platform.invite`, `INVITE` |
 | List users (status only) | `GET /api/v1/platform/users` | none |
 | Disable or enable a user | `PATCH /api/v1/platform/users/{id}` `{"payload": {"user_id", "disabled"}}` | `platform.user.disable` / `.enable`, `DISABLE USER` / `ENABLE USER` |
+| Password-reset link | `POST /api/v1/platform/users/{id}/password-reset` `{"payload": {"user_id"}}` | `platform.user.password_reset`, `RESET PASSWORD` |
 | Disable or enable an account | `PATCH /api/v1/platform/accounts/{id}` `{"payload": {"account_id", "status"}}` | `platform.account.disable` / `.enable`, `DISABLE ACCOUNT` / `ENABLE ACCOUNT` |
 
 - The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, invite again; the old link stays usable until it expires (no revoke call yet).
 - The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
 - Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
+- **Forgotten password:** first make sure the request is really from that person (call them). Then **Users and invitations**, **Reset password** beside the user. Copy the link and send it privately. It works once, for 24 hours, and only with their email and their own authenticator code. A person who also lost their authenticator cannot use it. Your own password is reset with `bootstrap_owner --reset` instead.
 - Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
 
-### 8.3 Erase a user's personal data (Current, API only, TD-07)
-As the platform owner in the admin context, with a registered hardware key:
+### 8.3 Erase a user's personal data (Current, TD-07)
+In the dashboard: **Users and invitations**, then **Erase** beside the user. The page shows the reference once; record it as in step 3. Through the API, as the platform owner in the admin context, with a registered hardware key:
 
 1. Ask for a step-up challenge: `POST /api/v1/owner/challenge` with `{"action": "user.erase", "payload": {"user_id": "<id>"}}`; the phrase is `ERASE USER`.
 2. `POST /api/v1/admin/users/<id>/erase` with `{"payload": {"user_id": "<id>"}, "step_up": {...}}` and an `Idempotency-Key: <new UUID>` header. Keep the UUID: sending the same request again returns the same `erasure_ref`.

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from tradeapi import __version__
 from tradeapi.account.routes import router as account_router
 from tradeapi.admin.erase import admin_router
+from tradeapi.admin.password_reset import router as password_reset_router
 from tradeapi.admin.routes import accounts_router, invite_router, platform_router
 from tradeapi.admin.store import purge_invitation_names
 from tradeapi.auth.passwords import Passwords
@@ -28,6 +29,8 @@ from tradeapi.auth.routes import router as auth_router
 from tradeapi.auth.routes import session_router as auth_session_router
 from tradeapi.backtests.routes import router as backtests_router
 from tradeapi.capital.routes import router as capital_router
+from tradeapi.environment import log_environment
+from tradeapi.environment import router as environment_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.gate.routes import router as gate_router
 from tradeapi.halt.routes import router as halt_router
@@ -120,11 +123,13 @@ def _lifespan(
                 passwords=passwords or Passwords(),
                 clock=clock,
                 trusted_proxies=settings.trusted_proxies,
+                limits=settings.session_limits,
             )
             if shared is not None
             else None
         )
         log.info("api_started", env=settings.env)
+        log_environment(settings)
         purger = (
             asyncio.create_task(_purge_invitation_names(shared.engine))
             if shared is not None
@@ -185,10 +190,12 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(market_router)
     app.include_router(account_router)
     app.include_router(system_router)  # S2-17: component health and the bot's state, read only
+    app.include_router(environment_router)  # S2-16 Part A: which environment this is, verified
     app.include_router(webauthn_router)
     app.include_router(owner_router)
     app.include_router(invite_router)  # S2-13a: invitations and user administration
     app.include_router(platform_router)
+    app.include_router(password_reset_router)  # TD-54: a one-time link for a forgotten password
     app.include_router(accounts_router)
     app.include_router(admin_router)  # TD-07: erasure
     app.include_router(keys_router)  # S2-14a: testnet exchange keys

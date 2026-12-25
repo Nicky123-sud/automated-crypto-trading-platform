@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -102,10 +101,7 @@ export function ExchangeKeyClient() {
   }
 
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <h1>Exchange key</h1>
       {notice ? <p role="status">{notice}</p> : null}
       <ExchangeKeyView view={view} error={error} onSave={save} onDelete={remove} />
@@ -118,6 +114,6 @@ export function ExchangeKeyClient() {
           onCancel={() => close({})}
         />
       ) : null}
-    </main>
+    </div>
   );
 }

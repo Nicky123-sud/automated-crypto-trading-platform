@@ -193,3 +193,16 @@ def test_the_risk_login_reads_its_own_password_variable(
     env = {"DATABASE_URL": URL, "API_DB_PASSWORD": PASSWORD}  # the risk password is missing
     assert roles.main(["provision-risk-login"], env) == roles.EXIT_BAD_SETTINGS
     assert "RISK_DB_PASSWORD" in capsys.readouterr().err
+
+
+def test_the_feed_login_is_a_member_of_its_own_group() -> None:
+    """TD-42: the practice feed never connects as the risk service."""
+    spec = roles.LOGINS["provision-feed-login"]
+    assert (spec.login, spec.group, spec.secret_env_name) == (
+        "feed_login",
+        "feed_app",
+        "FEED_DB_PASSWORD",
+    )
+    cur = FakeCursor({"feed_app"})
+    assert roles.provision_login(cur, PASSWORD, spec) == "created"
+    assert not any("risk_app" in s for s in cur.statements)

@@ -7,12 +7,16 @@ time out *after* accepting an order, answer 5xx, rate-limit with Retry-After, or
 
 from __future__ import annotations
 
+import http.client
+import io
 import json
 import random
 import re
+import urllib.error
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
+from email.message import Message
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -20,6 +24,7 @@ import pytest
 
 from engine.execution import hosts, order_ids, ratelimit, states
 from engine.execution.client import (
+    SEND_WITHIN_MS,
     ExchangeError,
     KeyRefusedError,
     OrderRequest,
@@ -383,15 +388,49 @@ def test_a_timeout_after_send_leads_to_a_lookup_that_finds_it_so_no_resend() -> 
     assert exchange.requests[-1] == ("GET", "/api/v3/order")
 
 
-def test_a_5xx_or_429_after_send_never_resends_without_a_confirmed_absence() -> None:
-    for failure in ("5xx", "429"):
-        exchange = FakeExchange(script=["ok", failure])
-        placed = client(exchange).place(LIMIT)
-        assert placed is not None
-        # The failed send did not create the order, so the lookup confirmed it absent and the
-        # order was sent again: still exactly one order on the exchange.
-        assert len(exchange.orders) == 1
-        assert exchange.sends() == 2
+@pytest.mark.parametrize("failure", ["timeout", "5xx", "429"])
+def test_td50_a_send_that_never_arrived_is_not_repeated(failure: str) -> None:
+    exchange = FakeExchange(script=["ok", failure])
+    with pytest.raises(OutcomeUnknownError):
+        client(exchange).place(LIMIT)
+    assert exchange.sends() == 1 and exchange.orders == {}
+
+
+class TakesItLate(FakeExchange):
+    """The send gets no answer; the exchange takes it after the next lookup said "absent"."""
+
+    def __call__(self, method: str, url: str, headers: Mapping[str, str], timeout: int) -> Response:
+        if method == "POST" and self.sends() == 0:
+            self.requests.append((method, urlsplit(url).path))
+            self.late = url
+            raise TransportError("TimeoutError")
+        answer = super().__call__(method, url, headers, timeout)
+        if method == "GET" and self.sends() and (late := self.__dict__.pop("late", None)):
+            self._handle("POST", "/api/v3/order", dict(parse_qsl(urlsplit(late).query)))
+        return answer
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [LIMIT, OrderRequest("BTC/USDT", "buy", "market", D("0.001"), CID)],
+    ids=["limit", "market"],
+)
+def test_td50_a_send_taken_after_an_absent_lookup_makes_one_order(request_: OrderRequest) -> None:
+    exchange = TakesItLate(fill_on_create="FILLED", executed="0.001")  # its id is free again
+    placed = client(exchange).place(request_)
+    assert placed.state == State.FILLED and exchange.sends() == 1
+    assert exchange.next_id == 1001  # exactly one order was ever created
+
+
+def test_td50_a_call_that_waited_too_long_sends_nothing() -> None:
+    now = [0]
+    exchange = FakeExchange(script=["429"])
+    c = client(exchange)
+    c.clock_ms = lambda: now[0]
+    c.sleep_ms = lambda ms: now.__setitem__(0, now[0] + SEND_WITHIN_MS + 1)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert exchange.sends() == 0
 
 
 def test_a_lookup_that_never_answers_means_nothing_is_sent() -> None:
@@ -586,10 +625,6 @@ def test_a_transport_error_never_carries_the_signed_url() -> None:
 def test_the_urllib_transport_maps_answers_and_hides_the_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import io  # noqa: PLC0415
-    import urllib.error  # noqa: PLC0415
-    from email.message import Message  # noqa: PLC0415
-
     from engine.execution import client as client_module  # noqa: PLC0415
 
     url = "https://testnet.binance.vision/api/v3/order?signature=abc"
@@ -620,6 +655,40 @@ def test_the_urllib_transport_maps_answers_and_hides_the_url(
     with pytest.raises(TransportError) as failed:
         urllib_transport("GET", url, {}, 1)
     assert "signature" not in str(failed.value)
+
+
+@pytest.mark.parametrize("cut", [http.client.IncompleteRead(b"{"), http.client.BadStatusLine("x")])
+@pytest.mark.parametrize("status", [200, 400])
+def test_an_answer_cut_short_is_no_answer(
+    monkeypatch: pytest.MonkeyPatch, cut: http.client.HTTPException, status: int
+) -> None:
+    from engine.execution import client as client_module  # noqa: PLC0415
+
+    class Cut(io.BytesIO):
+        headers = Message()
+
+        def read(self, size: int | None = -1) -> bytes:
+            raise cut
+
+    Cut.status = status  # type: ignore[attr-defined]
+    url = "https://testnet.binance.vision/api/v3/order?signature=abc"
+
+    def answer(request: object, timeout: int) -> Cut:
+        if status == 200:
+            return Cut()
+        raise urllib.error.HTTPError(url, status, "bad", Message(), Cut())
+
+    monkeypatch.setattr(client_module._OPENER, "open", answer)
+    with pytest.raises(TransportError) as failed:
+        urllib_transport("GET", url, {}, 1)
+    assert str(failed.value) == type(cut).__name__
+
+
+def test_an_absurdly_nested_answer_is_unreadable() -> None:
+    from engine.execution import client as client_module  # noqa: PLC0415
+
+    with pytest.raises(ExchangeError, match="unreadable answer"):
+        client_module._json(Response(200, {}, b"[" * 200_000))
 
 
 class Scripted:
@@ -739,18 +808,8 @@ def test_r2_a_refusal_after_an_unanswered_send_is_outcome_unknown_not_rejected()
     assert len(exchange.orders) == 1  # it does exist: recording it as rejected would be wrong
 
 
-def test_r2_a_post_refusal_after_an_unanswered_send_is_outcome_unknown() -> None:
-    class RefusesSecondPost(FakeExchange):
-        posts = 0
-
-        def _handle(self, method: str, path: str, params: dict[str, str]) -> Response:
-            if method == "POST":
-                self.posts += 1
-                if self.posts == 1:  # the 5xx was answered before this fake handled a POST
-                    return Response(400, {}, b'{"code":-1013,"msg":"Filter failure"}')
-            return super()._handle(method, path, params)
-
-    exchange = RefusesSecondPost(script=["ok", "5xx"])  # the first send is unanswered (5xx)
+def test_r2_a_lookup_refusal_after_an_unanswered_send_is_outcome_unknown() -> None:
+    exchange = FakeExchange(script=["ok", "5xx", "-1021"])  # the send is unanswered (5xx)
     with pytest.raises(OutcomeUnknownError):
         client(exchange).place(LIMIT)
 
@@ -762,6 +821,80 @@ def test_r2_a_refusal_with_no_earlier_send_stays_a_refusal() -> None:
     assert refused.value.code == -1021 and exchange.sends() == 0
 
 
+# TD-47: an answer that is neither an order nor a coded refusal is no answer -----------------------
+
+ODD_ANSWERS = [
+    (200, b"<html>"),
+    (200, b""),
+    (200, b"[]"),
+    (200, b"7"),
+    (200, b"{}"),
+    (200, b'{"code":-1,"msg":"x"}'),
+    (200, ORDER.replace(b'"0.001"', b'"NaN"')),
+    (200, ORDER.replace(b'"0.001"', b'"x"')),
+    (200, ORDER.replace(b'"NEW"', b'"WEIRD"')),
+    (202, ORDER),
+    (302, b""),
+    (403, b"<html>"),
+    (400, b"[]"),
+    (400, b'{"msg":"no code"}'),
+    (400, b'{"code":-1000,"msg":"An unknown error occurred."}'),
+    (400, b'{"code":-1001,"msg":"Internal error."}'),
+    (400, b'{"code":-1006,"msg":"Execution status unknown."}'),
+    (408, b'{"code":-1007,"msg":"Send status unknown; execution status unknown."}'),
+    (400, b'{"code":-9999,"msg":"A code we do not know"}'),
+    (200, ORDER.replace(CID.encode(), b"another-order")),
+    (200, ORDER.replace(b"BTCUSDT", b"ETHUSDT")),
+]
+ABSENT = (400, b'{"code":-2013,"msg":"Order does not exist."}')
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_an_odd_answer_to_a_send_is_looked_up_and_never_sent_twice(
+    odd: tuple[int, bytes],
+) -> None:
+    c = scripted(ABSENT, odd, (200, ORDER))
+    assert c.place(LIMIT).client_order_id == CID
+    assert c.sends == 1
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_an_odd_answer_that_stays_unexplained_is_outcome_unknown(
+    odd: tuple[int, bytes],
+) -> None:
+    c = scripted(ABSENT, odd, odd, max_attempts=2)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert c.sends == 1
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_an_absent_order_is_not_sent_again_after_an_odd_answer(
+    odd: tuple[int, bytes],
+) -> None:
+    """The exchange may have taken the first one, and its reads can lag."""
+    c = scripted(ABSENT, odd, ABSENT, ABSENT, max_attempts=3)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert c.sends == 1
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_nothing_is_sent_while_the_lookup_is_odd(odd: tuple[int, bytes]) -> None:
+    c = scripted(odd, odd, max_attempts=2)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert c.sends == 0
+
+
+@pytest.mark.parametrize("code", [-1013, -1021, -1100, -1199, -2010, -2015])
+def test_td47_a_clear_refusal_of_the_first_send_is_still_a_refusal(code: int) -> None:
+    c = scripted(ABSENT, (400, json.dumps({"code": code, "msg": "refused"}).encode()))
+    with pytest.raises(ExchangeError) as refused:
+        c.place(LIMIT)
+    assert refused.value.code == code and c.sends == 1
+
+
 def test_r3_a_redirect_answer_is_a_definitive_refusal() -> None:
     with pytest.raises(ExchangeError, match="redirect refused"):
         scripted((302, b"")).get("BTC/USDT", CID)
@@ -769,7 +902,6 @@ def test_r3_a_redirect_answer_is_a_definitive_refusal() -> None:
 
 def test_r3_the_opener_never_follows_a_redirect_or_sends_the_key_elsewhere() -> None:
     import threading  # noqa: PLC0415
-    import urllib.error  # noqa: PLC0415
     import urllib.request  # noqa: PLC0415
     from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: PLC0415
 
