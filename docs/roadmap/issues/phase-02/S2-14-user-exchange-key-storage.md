@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-14 |
 | Phase | 2: Backend and owner dashboard |
-| State | REFINED (8 Dec 2026), split: **S2-14a** (API and database) is READY when the owner names it in the Claude Code prompt (A38), after TD-02 and TD-07; **S2-14b** (the key screen) follows S2-05b and S2-13b |
+| State | REFINED (8 Dec 2026), split: **S2-14a** (API and database) is READY when the owner names it in the Claude Code prompt (A38), after TD-02 and TD-07; **S2-14b** (the key screen) follows S2-05b. **S2-14a DONE** (PR #180); **S2-14b IN REVIEW** (25 Dec 2026), see Evidence |
 | GitHub | #111 (published 3 Dec 2026; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `type:feature`, `area:backend`, `area:trading` |
 | Depends on | S2-02, S2-05, S2-13a, TD-02 (free-text log redaction), TD-07 (per-user data key); `cryptography` is already approved |
@@ -125,3 +125,16 @@ Branch `feat/<issue>-user-exchange-keys`; detailed review (credentials, security
 
 ## Risks and rollback
 High: a defect could expose another user's key. Rollback: revert the PR and delete stored ciphertexts. Only testnet keys can exist at this stage.
+
+## Evidence for S2-14b (25 Dec 2026)
+
+The screen is `/exchange-key`. The API is unchanged.
+
+| Criterion | Where |
+|---|---|
+| Only a testnet key with read and spot-trade permission is stored; everything else is refused with a reason | The API decides (`api/tests/keys/`); the screen shows its reason: `web/src/features/exchange-key/ExchangeKey.test.tsx`, `web/e2e/exchange.keys.spec.ts` |
+| No endpoint returns a secret, and no log contains one | `api/tests/keys/`. In the browser, the secret is sent in one request body and is not in the page, its address or browser storage: `web/e2e/exchange.keys.spec.ts` |
+| Cross-account access is denied | `api/tests/rbac/`, `db/tests/test_isolation.py`; the screen offers the form to the account's owner only |
+| Per-account tables join the RBAC probes and the cross-account test | S2-14a (PR #180) |
+
+The browser test answers the save and delete requests itself: a real save would call the testnet, which CI never does (A46), and a real delete would stop the test user's account. **NOT VERIFIED:** a real testnet key, which only the owner types in, on their own machine.

@@ -15,10 +15,16 @@ import type { Challenge, Payload, SecurityClient, StepUpProof } from "@/api/secu
  * active account, "user" for the signed-in person only. `stepup.test.ts` checks every line against
  * the API's own list (`api/src/tradeapi/owner/stepup.py`). A ticket adds its actions here.
  */
-export type Action = "webauthn.register" | "webauthn.revoke";
+export type Action =
+  | "webauthn.register"
+  | "webauthn.revoke"
+  | "account.exchange_key.put"
+  | "account.exchange_key.delete";
 export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" }> = {
   "webauthn.register": { title: "Add a security key", scope: "user" },
   "webauthn.revoke": { title: "Revoke a security key", scope: "user" },
+  "account.exchange_key.put": { title: "Save a testnet exchange key", scope: "account" },
+  "account.exchange_key.delete": { title: "Delete the exchange key and stop the account", scope: "account" },
 };
 
 export interface StepUpRequest {

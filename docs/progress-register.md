@@ -45,7 +45,7 @@
 | Live prices through the web server (TD-11) | Completed | #178 | |
 | Overview screens (S2-10) | Completed; follow-ups TD-23 to TD-26 wait for the owner's screenshot review | #170, #228 | Vitest in CI |
 | CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
-| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | S2-05b in review; the others not started | | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | S2-05b and S2-14b in review; S2-13b not started | | |
 
 ### 4. Security and infrastructure
 
@@ -87,6 +87,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** NOT VERIFIED with a physical key (A39). No link in the page header yet: the header belongs to the dashboard work (#283). One key change uses up to 7 of the 20 requests a minute the API allows an address.
 - **Outstanding dependencies:** the owner's "merge N" (critical: sign-in screens and a CI workflow).
 - **Next recommended task:** #255 (session lifetime and the list of your sessions).
+
+## 2026-12-25 S2-14b (#111): the exchange-key screen (Claude Code, cloud session)
+- **Objective:** an account's owner saves, sees the status of, replaces and deletes their testnet key in the dashboard.
+- **Implementation completed:** page `/exchange-key` on the merged S2-14a API, which is unchanged; the confirmation dialog knows the two actions; a refused key shows the API's reason.
+- **Files changed:** `web/src/features/exchange-key/`, `web/src/app/exchange-key/page.tsx`, `web/src/api/` (`security.ts`; `client.ts` keeps the message of `key_refused` only), `web/src/features/security-keys/stepup.ts`, `web/e2e/`; documents.
+- **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium with a real sign-in, challenge and signature, and a generated fake key.
+- **Security findings:** none. The secret is in one request body only; the test looks for it in the page, its address and browser storage.
+- **Known limitations:** NOT VERIFIED with a real testnet key: only the owner types one in. The browser test answers the save and delete itself (no testnet call in CI, A46). No menu link yet (#283).
+- **Outstanding dependencies:** #221 (PR #375) first; then the owner's "merge N" (critical: key handling).
+- **Next recommended task:** S3-09b (#55), the strategy approval form.
 
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
 - **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).
