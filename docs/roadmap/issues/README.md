@@ -53,6 +53,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S2-20](phase-02/S2-20-strategies-page.md) | Strategies page: configuration versions and state (read-only) | medium |
 | [S2-21](phase-02/S2-21-activity-log-read.md) | Activity log: audit read API and Activity Logs page | high |
 | [S2-22](phase-02/S2-22-phase-2-completion-report.md) | Phase 2 completion report | high |
+| [TD-40](phase-02/TD-40-local-stack-settings.md) | Local stack passes the security-key, bot-connection and origin settings to the API | high |
+| [TD-41](phase-02/TD-41-dashboard-admin-view.md) | Switch to the platform admin view in the dashboard | medium |
 
 ## Phase 3: Trading research and backtesting (11)
 | ID | Title | Priority |
@@ -70,6 +72,9 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S3-11](phase-03/S3-11-backtest-ui-gate-report.md) | Backtest pages and G1/G2 gate report | medium |
 | [TD-01](phase-03/TD-01-downloader-cli-tests.md) | Unit tests for the candle downloader CLI and store (debt from the baseline audit) | medium |
 | [S3-13](phase-03/S3-13-phase-3-completion-g1-g2.md) | Phase 3 completion report with the G1 and G2 assessment | high |
+| [S3-14](phase-03/S3-14-timeframes-15m-4h.md) | Add the 15m and 4h research timeframes end to end | high |
+| [S3-15](phase-03/S3-15-market-data-service.md) | Supervised market-data service: scheduled candles, gap repair and the recorder | high |
+| [TD-46](phase-03/TD-46-slippage-candle-size.md) | Charge the same slippage whatever the candle size | high |
 
 ## Phase 4: Risk and execution (15)
 | ID | Title | Priority |
@@ -92,6 +97,19 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S4-17](phase-04/S4-17-risk-status-read.md) | Risk status and stop-verification reads, and the Risk Management page | high |
 | [S4-18](phase-04/S4-18-positions-page.md) | Positions page from the reconciled positions read | medium |
 | [S4-19](phase-04/S4-19-phase-4-completion-report.md) | Phase 4 completion report with the kill-switch drill assessment | high |
+| [S4-20](phase-04/S4-20-dry-run-account-model.md) | ADR: how equity, reconciliation and order records work for a dry-run account | critical |
+| [S4-21](phase-04/S4-21-balance-equity-feed.md) | Balance and equity feed: write the snapshots the risk service needs | critical |
+| [S4-22](phase-04/S4-22-trading-worker-service.md) | Trading worker: run the reconciler, order recording, halt cancel and weekly ledger | critical |
+| [S4-23](phase-04/S4-23-approved-config-to-bot.md) | The bot runs only the approved strategy configuration, and starts deliberately | high |
+| [S4-24](phase-04/S4-24-testnet-execution-mode.md) | Testnet execution mode for Freqtrade, behind the guard | critical |
+| [S4-25](phase-04/S4-25-bot-per-account.md) | One isolated bot, worker and key per account | medium |
+| [S4-26](phase-04/S4-26-signal-log-and-page.md) | Record every trading signal and show it | medium |
+| [TD-42](phase-04/TD-42-practice-books-hardening.md) | Practice account books: recovery after a lost approval, price checks and a separate role | medium |
+| [TD-44](phase-04/TD-44-stop-already-passed.md) | Close a trade at once when the price has already passed its approved stop | critical |
+| [TD-45](phase-04/TD-45-resend-ignored-order-list.md) | Send the practice bot's order list again when the books ignored it | medium |
+| [TD-47](phase-04/TD-47-unreadable-order-answer.md) | An accepted order whose answer cannot be read is unknown, not rejected | critical |
+| [TD-48](phase-04/TD-48-withdraw-configuration.md) | Withdraw an approved strategy configuration | high |
+| [TD-49](phase-04/TD-49-approve-candle-size.md) | Name the candle size in a strategy approval | medium |
 
 ## Phase 5: Machine learning, conditional (9)
 | ID | Title | Priority |
@@ -123,6 +141,9 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S6-11](phase-06/S6-11-observability-logs-dashboard.md) | Centralised logs, metrics, retention and an operations dashboard | high |
 | [S6-12](phase-06/S6-12-notifications-page.md) | Alert history read API and the Notifications page | medium |
 | [S6-13](phase-06/S6-13-phase-6-completion-report.md) | Phase 6 completion report with the watchdog and restore drill assessment | high |
+| [S6-14](phase-06/S6-14-local-unattended-operation.md) | Local stack runs unattended: restart rules, resource limits and safe start order | high |
+| [S6-15](phase-06/S6-15-local-backup-restore.md) | Local encrypted database backup and a restore drill | high |
+| [S6-16](phase-06/S6-16-local-heartbeats-alerts.md) | Local heartbeats, alerts and searchable logs without cloud services | high |
 
 ## Phase 7: System validation (8)
 | ID | Title | Priority |
@@ -135,6 +156,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S7-06](phase-07/S7-06-external-code-review.md) | External independent code review (O7) | critical |
 | [S7-07](phase-07/S7-07-penetration-test.md) | External penetration test (O8) | critical |
 | [S7-08](phase-07/S7-08-g3-readiness-report.md) | Gate G3 readiness report | critical |
+| [S7-09](phase-07/S7-09-full-system-e2e.md) | Full-system end-to-end test: from signal to dashboard in one run | critical |
+| [S7-10](phase-07/S7-10-completion-validation-report.md) | Extended local validation and the AfrikaFX completion report | high |
 
 ## Phase 8: Small-live readiness, separate owner decision (4)
 | ID | Title | Priority |

@@ -25,6 +25,7 @@ VERIFIED at `c2bd319`: `engine.reconcile.runner.Schedule`, `cancel_entries_on_ha
 3. Use the account lock so two workers for one account cannot run together.
 4. On shutdown finish or roll back the current step; on start reconcile before anything else.
 5. Publish a heartbeat for S6-16 and S2-17 (#290).
+6. The halt watcher runs `cancel_entries_on_halt` again more than 5 seconds after a pass that counted `not_sent`: it means "not there at that moment", and an order on its way could arrive after it (review of PR #354).
 
 ## Implementation scope
 **In:** the steps above, their tests and documentation.
