@@ -176,6 +176,11 @@ class Practice:
         answer = self.client.post("/v1/practice/orders", json=body)
         return answer.status_code, answer.json()
 
+    def report_closed(self, order: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        body = {"account_id": str(self.account), "order": order}
+        answer = self.client.post("/v1/practice/closed-orders", json=body)
+        return answer.status_code, answer.json()
+
     def buy(self, pair: str = "BTC/USDT", stop: str = "0.97") -> dict[str, Any]:
         approval = self.ask(pair, stop)
         assert approval["decision"] == "approve", approval
