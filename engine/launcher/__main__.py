@@ -22,7 +22,7 @@ import json
 import os
 import shutil
 import signal
-import subprocess
+import subprocess  # nosec B404 - fixed arguments, no shell
 import sys
 import tempfile
 import time
@@ -145,12 +145,12 @@ class Launcher:
             work.mkdir(mode=0o700)
             self._render(running, work)
         guard = [sys.executable, str(self.settings.guard), str(work / CONFIG_FILE)]
-        if subprocess.run(guard, check=False).returncode != 0:  # noqa: S603 - fixed arguments
+        if subprocess.run(guard, check=False).returncode != 0:  # noqa: S603  # nosec B603 - fixed arguments
             return None, 1
         if self._stopping.is_set():
             return None, 0
         say(f"starting the bot: {running.status}")
-        self._child = subprocess.Popen(  # noqa: S603 - fixed arguments
+        self._child = subprocess.Popen(  # noqa: S603  # nosec B603 - fixed arguments
             [
                 *(shutil.which("freqtrade") or "freqtrade", "trade", "--dry-run"),
                 *("--config", str(work / CONFIG_FILE)),
@@ -174,7 +174,7 @@ class Launcher:
     @staticmethod
     def _holds_parameters(work: Path) -> bool:
         command = [sys.executable, "-m", "engine.launcher.check", str(work)]
-        return subprocess.run(command, check=False).returncode == 0  # noqa: S603 - fixed arguments
+        return subprocess.run(command, check=False).returncode == 0  # noqa: S603  # nosec B603 - fixed arguments
 
     def _watch(self, child: subprocess.Popen[bytes], wanted: Plan) -> tuple[Plan | None, int]:
         while True:
