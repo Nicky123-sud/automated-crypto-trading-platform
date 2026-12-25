@@ -36,6 +36,11 @@
 S4-09 F1: every answer of every endpoint, refusals and errors included, carries
 ``X-Risk-Response-Signature`` (:func:`riskengine.auth.response_signature`, current key, bound to
 the request's own ``X-Risk-Signature``). Contract v1, additive header.
+- ``POST /v1/strategy-configurations`` (S4-23, ADR-018): the owner-approved strategy configurations
+  in force for the account (:mod:`riskengine.configuration`), so the bot runs exactly those. The
+  body, signature and refusals are the halt check's. 200 ``{"request_id": "<the same id>",
+  "configurations": [{"strategy", "version", "pairs", "allocation", "params"}], "invalid": 0}``,
+  numbers as Decimal strings; any other status carries only ``reasons``. Read-only, never logged.
 - ``GET /health``: the process is up (the compose health check). ``GET /ready``: the database
   answers.
 
@@ -87,7 +92,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, practice
+from riskengine import auth, configuration, practice
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -288,6 +293,11 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
         answer = await _halt_check(request, app.state, keys, engine)
         return _signed(answer, request, key)
 
+    @app.post("/v1/strategy-configurations")
+    async def strategy_configurations(request: Request) -> JSONResponse:
+        answer = await _configurations(request, app.state, keys, engine, utc(now()))
+        return _signed(answer, request, key)
+
     @app.post("/v1/practice/fills")
     async def practice_fills(request: Request) -> JSONResponse:
         answer = await _practice_report(
@@ -338,35 +348,44 @@ class _Inputs:
     adjust: Callable[[PreTrade], PreTrade] | None = None
 
     async def pre_trade(
-        self, conn: AsyncConnection | None, account_id: UUID, capital: Capital | None, now: datetime
+        self,
+        conn: AsyncConnection | None,
+        request: ApprovalRequest,
+        capital: Capital | None,
+        now: datetime,
     ) -> PreTrade:
         """ADR-017: a practice account's exposure and filters come from its own books. Any other
-        account has no exposure source yet, so its entries are refused (``exposure_unknown``)."""
+        account has no exposure source yet, so its entries are refused (``exposure_unknown``).
+        S4-23: whether the request names the approved configuration in force."""
         state = None if capital is None else capital.state
         pre = pre_trade(self.limits, state)
         if conn is not None and state is not None and state.label == practice.LABEL:
-            books = await practice.read_books(conn, account_id)
+            books = await practice.read_books(conn, request.account_id)
             found = practice.exposure(books, await practice.read_marks(conn), now)
             pre = pre_trade(self.limits, state, exposure=found, rules=self.practice_filters)
+        if conn is not None:
+            approved = await configuration.in_force(conn, request.account_id, now)
+            pre = configuration.applied(pre, request, approved)
         return pre if self.adjust is None else self.adjust(pre)
 
 
 async def _inputs_of(
     engine: AsyncEngine | None,
     inputs: _Inputs,
-    account_id: UUID,
+    request: ApprovalRequest,
     capital: Capital | None,
     now: datetime,
 ) -> PreTrade:
-    """The pre-trade inputs; if the books cannot be read, exposure stays unknown (refuse)."""
+    """The pre-trade inputs; if the books or the approved configuration cannot be read, both stay
+    unknown (refuse)."""
     if engine is None or capital is None:
-        return await inputs.pre_trade(None, account_id, capital, now)
+        return await inputs.pre_trade(None, request, capital, now)
     try:
         async with engine.begin() as conn:
-            return await inputs.pre_trade(conn, account_id, capital, now)
+            return await inputs.pre_trade(conn, request, capital, now)
     except Exception as exc:
-        log.error("exposure_unreadable", error_type=type(exc).__name__)
-        return await inputs.pre_trade(None, account_id, capital, now)
+        log.error("pre_trade_inputs_unreadable", error_type=type(exc).__name__)
+        return await inputs.pre_trade(None, request, capital, now)
 
 
 def _authenticate(
@@ -429,6 +448,65 @@ async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kin
     except Exception as exc:
         log.error("halt_check_internal_error", error_type=type(exc).__name__)
         return _halt_answer([HALT_UNKNOWN], status=503)
+
+
+async def _configurations(  # noqa: PLR0911 - one answer per refusal kind
+    request: Request, state: Any, keys: _Keys, engine: AsyncEngine | None, now: datetime
+) -> JSONResponse:
+    """``POST /v1/strategy-configurations``: what the account's bot may run now (S4-23)."""
+
+    def refused(*reasons: str, status: int) -> JSONResponse:
+        log.warning("configurations_refused", reason=reasons[-1])
+        return JSONResponse({"reasons": list(reasons)}, status_code=status)
+
+    try:
+        body = await _bounded_body(request, MAX_BODY_BYTES)
+        if body is None:
+            state.too_large += 1
+            return refused(BODY_TOO_LARGE, status=413)
+        incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
+        failure, used_previous = _authenticate(keys, incoming, request)
+        if used_previous:
+            state.previous_key_uses += 1
+        if failure is not None:
+            state.auth_failures[failure] += 1
+            return refused(UNAUTHENTICATED, status=401)
+        ids = _halt_check_ids(body)
+        if ids is None:
+            return refused(INVALID_REQUEST, "malformed_body", status=400)
+        account_id, request_id = ids
+        caller = _caller(request)
+        if caller is not None and caller.account_id != account_id:  # TD-33: never another's
+            state.auth_failures[ACCOUNT_MISMATCH] += 1
+            return refused(ACCOUNT_MISMATCH, status=403)
+        if not await _account_active(engine, account_id):
+            state.auth_failures[ACCOUNT_DISABLED] += 1
+            return refused(ACCOUNT_DISABLED, status=403)
+        if engine is None:
+            raise RuntimeError("no database configured")
+        async with engine.begin() as conn:
+            found = await configuration.in_force(conn, account_id, now)
+    except Exception as exc:
+        log.error("configurations_unreadable", error_type=type(exc).__name__)
+        return JSONResponse({"reasons": [INTERNAL_ERROR]}, status_code=503)
+    if found.invalid:
+        log.error("configuration_invalid", account_id=str(account_id), count=found.invalid)
+    return JSONResponse(
+        {
+            "request_id": str(request_id),
+            "configurations": [
+                {
+                    "strategy": c.strategy,
+                    "version": c.version,
+                    "pairs": list(c.pairs),
+                    "allocation": format(c.allocation, "f"),
+                    "params": {name: format(value, "f") for name, value in c.params.items()},
+                }
+                for c in found.configurations
+            ],
+            "invalid": found.invalid,
+        }
+    )
 
 
 def _report_answer(reasons: list[str], *, status: int) -> JSONResponse:
@@ -645,6 +723,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
 
     account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
     again: Callable[[PreTrade], Decision] | None = None
+    asked: ApprovalRequest | None = None
     capital: Capital | None = None
     if caller is not None and caller.account_id != account_id:
         # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
@@ -663,7 +742,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         reconciled = await _reconciliation_of(engine, valid.account_id)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
-        pre = await _inputs_of(engine, inputs, valid.account_id, capital, now)
+        pre = await _inputs_of(engine, inputs, valid, capital, now)
 
         def decide(pre: PreTrade) -> Decision:
             return decide_safely(valid, halt, daily, capital, pre, reconciliation=reconciled)
@@ -672,7 +751,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         if decision.decision == "approve":
             # Decided again under the account's lock, below: two entries at once never both fit
             # in the same free exposure.
-            again = decide
+            again, asked = decide, valid
         await _record_pause(engine, valid.account_id, decision)
         await _record_gate_refusal(engine, valid.account_id, valid.symbol, valid.strategy, decision)
         fields = valid.model_dump(exclude={"account_id", "request_id"})
@@ -684,9 +763,9 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         return _refusal([*decision.reasons, UNRECORDED], status=503)
     try:
         async with engine.begin() as conn:
-            if again is not None:
+            if again is not None and asked is not None:
                 await practice.lock(conn, account_id)
-                decision = again(await inputs.pre_trade(conn, account_id, capital, now))
+                decision = again(await inputs.pre_trade(conn, asked, capital, now))
             recorded = await record(conn, account_id, request_id, fields, decision)
     except Exception as exc:
         log.error("approval_unrecorded", reason="database", error_type=type(exc).__name__)
