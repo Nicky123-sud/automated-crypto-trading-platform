@@ -37,6 +37,7 @@ export const HELP_NAV: readonly Page[] = [
 /** Listed in the admin view only: an account-only user never sees them (S2-13b). */
 export const ADMIN_NAV: readonly Page[] = [
   { label: "Users and invitations", icon: "settings", href: "/users", only: "admin" },
+  { label: "Practice balance", icon: "capital", href: "/practice-balance", only: "admin" },
 ];
 
 const VIEW_NAMES: Record<Context, string> = { viewer: "Account view", admin: "Admin view" };

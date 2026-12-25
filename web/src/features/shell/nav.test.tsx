@@ -54,6 +54,11 @@ describe("sidebar", () => {
     expect(sidebar("viewer")).not.toContain("Users and invitations");
   });
 
+  it("lists the practice balance in the admin view only", () => {
+    expect(sidebar("admin")).toContain('href="/practice-balance"');
+    expect(sidebar("viewer")).not.toContain("Practice balance");
+  });
+
   it("marks the current page once, for a page below it too", () => {
     expect(sidebar("admin", "/backtests/run-1").match(/aria-current="page"/g)).toHaveLength(1);
     expect(isActive("/", "/orders")).toBe(false);

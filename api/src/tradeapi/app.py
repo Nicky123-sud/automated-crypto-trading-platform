@@ -29,6 +29,8 @@ from tradeapi.auth.routes import router as auth_router
 from tradeapi.auth.routes import session_router as auth_session_router
 from tradeapi.backtests.routes import router as backtests_router
 from tradeapi.capital.routes import router as capital_router
+from tradeapi.environment import log_environment
+from tradeapi.environment import router as environment_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.gate.routes import router as gate_router
 from tradeapi.halt.routes import router as halt_router
@@ -127,6 +129,7 @@ def _lifespan(
             else None
         )
         log.info("api_started", env=settings.env)
+        log_environment(settings)
         purger = (
             asyncio.create_task(_purge_invitation_names(shared.engine))
             if shared is not None
@@ -187,6 +190,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(market_router)
     app.include_router(account_router)
     app.include_router(system_router)  # S2-17: component health and the bot's state, read only
+    app.include_router(environment_router)  # S2-16 Part A: which environment this is, verified
     app.include_router(webauthn_router)
     app.include_router(owner_router)
     app.include_router(invite_router)  # S2-13a: invitations and user administration

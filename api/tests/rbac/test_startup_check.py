@@ -57,6 +57,7 @@ EXPECTED_ROUTES = {
     "POST /api/v1/strategies/{strategy}/configs": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/configs/{config_id}/approve": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/configs/{config_id}/cancel": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/configs/{config_id}/withdraw": Declaration.ACCOUNT_OWNER,
     # S4-07a: the persistent halt
     "POST /api/v1/halt/stop": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/halt/platform/stop": Declaration.PLATFORM_OWNER,
@@ -80,6 +81,7 @@ EXPECTED_ROUTES = {
     # S2-17: component health and the bot's state, read only
     "GET /api/v1/system/health": Declaration.SESSION,
     "GET /api/v1/bot": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/environment": Declaration.SESSION,
 }
 
 

@@ -9,9 +9,9 @@ Run from the repository root against the stack, with the stack's own secrets::
     docker compose -f infra/compose/compose.yaml exec -T -e GITHUB_ACTIONS -e CI api \\
         python - --prices-only < .github/scripts/e2e_seed.py
 
-- Four users: three, each the owner of one account of their own ("E2E Ledger Alpha", "E2E Ledger
-  Bravo", and "E2E Ledger Charlie", whose password a test changes), and a platform owner with an
-  account of their own ("E2E Ledger Oscar", TD-41),
+- Four users, each the owner of one account of their own: "E2E Ledger Alpha", "E2E Ledger Bravo",
+  "E2E Ledger Charlie" (TD-31, whose password a test changes) and "E2E Ledger Oscar" (TD-41, a
+  platform owner),
   sealed exactly as the API seals them (TD-07): random emails under ``example.invalid``, random
   passwords, random TOTP secrets. They are written **only** to ``E2E_USERS_FILE`` (mode 0600,
   the runner's temp directory) for the Playwright suite; nothing about them is printed.

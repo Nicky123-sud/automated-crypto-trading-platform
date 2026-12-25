@@ -15,7 +15,7 @@
 Row-level security is unchanged: a user sees and ends their own sessions only.
 
 Revision ID: 0030
-Revises: 0027 (S4-23)
+Revises: 0029 (TD-42, TD-45)
 Create Date: 2026-12-25
 """
 
@@ -24,7 +24,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0030"
-down_revision = "0027"
+down_revision = "0029"
 branch_labels = None
 depends_on = None
 

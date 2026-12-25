@@ -18,6 +18,7 @@ import type { Challenge, Payload, SecurityClient, StepUpProof } from "@/api/secu
 export type Action =
   | "webauthn.register"
   | "webauthn.revoke"
+  | "capital.starting.set"
   | "platform.invite"
   | "platform.user.disable"
   | "platform.user.enable"
@@ -26,6 +27,7 @@ export type Action =
 export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" }> = {
   "webauthn.register": { title: "Add a security key", scope: "user" },
   "webauthn.revoke": { title: "Revoke a security key", scope: "user" },
+  "capital.starting.set": { title: "Set the starting balance", scope: "user" },
   "platform.invite": { title: "Invite a person", scope: "user" },
   "platform.user.disable": { title: "Disable a user", scope: "user" },
   "platform.user.enable": { title: "Enable a user", scope: "user" },
@@ -38,6 +40,11 @@ export interface StepUpRequest {
   payload: Payload;
   /** The payload in words: every value that is bound, in full. */
   summary: { name: string; value: string }[];
+}
+
+/** For an action the API binds to the person: their own keys, or what the summary names. */
+export function appliesTo({ action }: StepUpRequest): string {
+  return action.startsWith("webauthn.") ? "Your sign-in, not an account" : "What is named below";
 }
 
 /** Sorted keys, no spaces, UTF-8: the server's canonical form (`ceremony.canonical_payload`). */
