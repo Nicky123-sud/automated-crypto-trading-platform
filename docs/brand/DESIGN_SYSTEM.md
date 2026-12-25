@@ -281,7 +281,7 @@ Every data component handles eight states, each unit-tested: loading, ready, emp
 ## 11. Responsive layout
 | Band | Width | Shell | Content |
 |---|---|---|---|
-| Mobile | 375 to 767 px | Top bar: symbol, environment pill, halt and bot state as words, menu button; sidebar becomes a drawer (`<dialog>`) | KPI cards 1 per row below 640 px, then 2, so an amount always fits beside its unit; tables use priority columns (pair, side, quantity, price, state) with a row-detail disclosure, or a contained horizontal scroll with a visible hint; chart 280 px; controls ≥ 44 × 44 px |
+| Mobile | 375 to 767 px | Top bar: symbol, environment pill, halt and bot state as words, menu button; sidebar becomes a drawer (`<dialog>`) | KPI cards 1 per row below 640 px, then 2, so an amount always fits beside its unit; tables use priority columns (for orders: side, pair and source, state, quantity) with a row-detail disclosure that names every other value, or a contained horizontal scroll with a visible hint; chart 280 px; controls ≥ 44 × 44 px |
 | Tablet | 768 to 1023 | Collapsed sidebar (64 px) with tooltips and accessible names | 2 columns |
 | Desktop | 1024 to 1439 | Expanded sidebar (280 px, so names and PLANNED tags fit), collapsible by the user (state not remembered across reloads unless D4 provides a store) | 4 KPI cards per row |
 | Large desktop | ≥ 1440 | Expanded sidebar | Content max 1440 px; chart 420 to 480 px |

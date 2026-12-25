@@ -135,9 +135,9 @@ describe("theme and motion", () => {
     expect(GLOBALS).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*transition: none !important;/);
   });
 
-  it.each([".tile .value", ".metrics dd", "table.runs", ".facts dd"])("%s uses tabular figures", (selector) => {
-    const at = GLOBALS.indexOf(`${selector}`);
-    const body = GLOBALS.slice(at, GLOBALS.indexOf("}", at));
+  it.each([".tile .value", ".metrics dd", ".data-table .num", ".facts dd"])("%s uses tabular figures", (selector) => {
+    const at = ALL_CSS.indexOf(`${selector} {`);
+    const body = at < 0 ? "" : ALL_CSS.slice(at, ALL_CSS.indexOf("}", at));
     expect(body).toContain("font-variant-numeric: tabular-nums");
   });
 });

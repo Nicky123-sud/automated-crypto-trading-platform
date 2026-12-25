@@ -1,4 +1,4 @@
-import type { Candle, Pair, Timeframe } from "@/api/client";
+import type { Pair, Timeframe } from "@/api/client";
 import { ChartContainer } from "@/components/ChartContainer";
 import { type Column, DataTable } from "@/components/DataTable";
 import { MarketDataBadge } from "@/components/SourceBadge";
@@ -7,9 +7,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { CandleChart } from "@/features/overview/CandleChart";
 import { ChartControls, ChartNotice } from "@/features/overview/ChartParts";
 import { type TileView, utcTime } from "@/features/overview/view";
-import { formatDecimal } from "@/lib/money";
 
-import { type CandleData, candleSummary, utcMinute } from "./view";
+import { CandleTable } from "./CandleTable";
+import { type CandleData, candleSummary } from "./view";
 
 /**
  * The Markets page (S2-18): the three approved pairs and one chart. Every value is the backend's,
@@ -34,16 +34,6 @@ const PRICE_COLUMNS: readonly Column<TileView>[] = [
   // Not served by the backend, and never worked out here from partial data (S2-18).
   { key: "change", header: "24 h change", numeric: true, secondary: true, cell: () => NONE },
   { key: "volume", header: "24 h volume", numeric: true, secondary: true, cell: () => NONE },
-];
-
-const price = (value: string) => formatDecimal(value, { places: 2 }) ?? NONE;
-const CANDLE_COLUMNS: readonly Column<Candle>[] = [
-  { key: "time", header: "Opened", cell: (c) => utcMinute(c.open_time) ?? NONE },
-  { key: "open", header: "Open (USDT)", numeric: true, secondary: true, cell: (c) => price(c.open) },
-  { key: "high", header: "High (USDT)", numeric: true, secondary: true, cell: (c) => price(c.high) },
-  { key: "low", header: "Low (USDT)", numeric: true, secondary: true, cell: (c) => price(c.low) },
-  { key: "close", header: "Close (USDT)", numeric: true, cell: (c) => price(c.close) },
-  { key: "volume", header: "Volume", numeric: true, secondary: true, cell: (c) => formatDecimal(c.volume) ?? NONE },
 ];
 
 interface Props {
@@ -79,14 +69,7 @@ export function Markets({ tiles, candles, symbol, timeframe, onSymbol, onTimefra
         asOf={utcTime(shown?.asOf)}
         state={candles}
         summary={candleSummary}
-        table={(data) => (
-          <DataTable
-            caption={`${symbol}, ${timeframe} candles, newest first`}
-            columns={CANDLE_COLUMNS}
-            rowKey={(c) => c.open_time}
-            state={{ kind: "ready", data: [...data.rows].reverse() }}
-          />
-        )}
+        table={(data) => <CandleTable symbol={symbol} timeframe={timeframe} rows={data.rows} />}
       >
         {(data) => <CandleChart bars={data.bars} label={`${symbol} ${timeframe} candlesticks`} />}
       </ChartContainer>

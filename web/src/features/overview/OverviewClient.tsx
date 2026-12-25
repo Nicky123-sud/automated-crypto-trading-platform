@@ -14,10 +14,12 @@ import {
 
 import { useCandles, useLivePrices } from "@/features/markets/marketData";
 
-import { toChartBars } from "./chartData";
+import { candleState } from "@/features/markets/view";
+
+import { kpiCards } from "./kpis";
 import { Overview, type ChartPanelView } from "./Overview";
 import { PAIR_LIST } from "./prices";
-import { haltView, metricsView, portfolioView, priceTile } from "./view";
+import { haltView, metricsView, portfolioView, priceTile, utcTime } from "./view";
 
 /**
  * Loads the Overview's data from the API (S2-10) and renders it. Nothing is cached in the browser
@@ -68,14 +70,12 @@ export function OverviewClient({ accountName, hasActiveAccount }: Props) {
   }, [client, hasActiveAccount]);
 
   const chart: ChartPanelView = useMemo(() => {
-    if (candles === null) {
-      return { symbol, timeframe, state: "loading", bars: [] };
+    const state = candleState(candles);
+    if (state.kind === "ready") {
+      return { symbol, timeframe, state: "ready", bars: state.data.bars, data: state.data };
     }
-    if (!candles.ok) {
-      return { symbol, timeframe, state: "unavailable", bars: [] };
-    }
-    const bars = candles.data.source === "live" ? toChartBars(candles.data.rows) : [];
-    return { symbol, timeframe, state: bars.length > 0 ? "ready" : "no-data", bars };
+    const shown = state.kind === "loading" ? "loading" : state.kind === "empty" ? "no-data" : "unavailable";
+    return { symbol, timeframe, state: shown, bars: [] };
   }, [candles, symbol, timeframe]);
 
   const noAccount = { ok: false as const, status: 0, code: "no_active_account" };
@@ -89,6 +89,8 @@ export function OverviewClient({ accountName, hasActiveAccount }: Props) {
     metrics: hasActiveAccount
       ? metricsView(metrics)
       : { ...metricsView(noAccount), reason: "no active account" },
+    portfolioAsOf: utcTime(portfolio?.ok ? portfolio.data.as_of : null),
+    kpis: kpiCards(portfolio, metrics, hasActiveAccount),
     chart,
   };
 
