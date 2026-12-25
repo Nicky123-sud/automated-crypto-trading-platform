@@ -6,7 +6,8 @@ splits, a private report and a catalog row (S3-04, #50; FR-16).
         --from 2026-11-01T00:00:00+00:00 --to 2026-11-08T00:00:00+00:00 --pairs BTC/USDT \\
         --calibration backtest/.private/costs_2026-12-08.toml
 
-Inputs: candles from the local ``candles`` table (a gap refuses the run), the strategy file, the
+Inputs: candles from the local ``candles`` table (a gap refuses the run) and, for slippage, the 1m
+candles of the same period (TD-46; a missing minute refuses the fills there), the strategy file, the
 fee table, the slippage and spread calibration (git-ignored, A32), the exchange rules, and the
 code commit. ``--export`` reuses a Freqtrade export instead of running Docker (re-runs, tests).
 
@@ -56,10 +57,11 @@ from backtest.freqtrade_job import (
     run_in_docker,
 )
 from backtest.intents import IntentFormatError, from_freqtrade
+from backtest.minutes import TIMEFRAME, Minutes, MinutesUnreadableError, from_database
 from backtest.regime import ATR_PERIOD, labels
 from backtest.store import Store, StoreError, open_store
 from backtest.store.catalog import Run
-from tradecore.money import MoneyError
+from tradecore.money import MoneyError, SymbolRules
 
 __all__ = ["DEFAULT_FEES", "Seams", "catalog_name", "main"]
 
@@ -71,6 +73,7 @@ G1_FLAG: Final = "g1_"  # one metric per G1 criterion: "1" met, "0" not met (S3-
 G1_RULE_MARKER: Final = "g1rule_sideways"
 
 CandleLoader = Callable[[Sequence[str], str, datetime, datetime], dict[str, list[Candle]]]
+MinuteLoader = Callable[[Sequence[str], datetime, datetime], Minutes]
 Backtester = Callable[[Path, str, datetime, datetime], str]
 Recorder = Callable[[Store, bytes, bytes, Run, str], tuple[str, str]]
 
@@ -162,6 +165,41 @@ def _load_from_database(environ: Mapping[str, str]) -> CandleLoader:
     return load
 
 
+def _minutes_from_database(environ: Mapping[str, str]) -> MinuteLoader:
+    def load(pairs: Sequence[str], start: datetime, end: datetime) -> Minutes:
+        import psycopg  # noqa: PLC0415 - only when the database is used
+
+        url = environ.get("DATABASE_URL", "")
+        if not url:
+            raise ValueError("DATABASE_URL is not set")
+        conn = psycopg.connect(_psycopg_url(url))  # Minutes.close closes it
+        # One snapshot for the whole run: a download running meanwhile cannot give a fill a
+        # minute that the digest does not cover.
+        conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        conn.read_only = True
+        try:
+            return from_database(conn, pairs, start, end)
+        except BaseException:
+            conn.close()
+            raise
+
+    return load
+
+
+def minutes_for(  # noqa: PLR0913, PLR0917 - the seam, the loaded candles and their period
+    seams: Seams,
+    environ: Mapping[str, str],
+    candles: Mapping[str, Sequence[Candle]],
+    timeframe: str,
+    start: datetime,
+    end: datetime,
+) -> Minutes:
+    """The 1-minute candles slippage is charged on (TD-46): the run's own if it is a 1m run."""
+    if timeframe == TIMEFRAME:
+        return Minutes.of(candles)
+    return (seams.minutes or _minutes_from_database(environ))(sorted(candles), start, end)
+
+
 def _record_in_database(environ: Mapping[str, str]) -> Recorder:
     def record(
         store: Store, report_json: bytes, report_md: bytes, run: Run, commit: str
@@ -203,6 +241,7 @@ class Seams:
     """What :func:`main` reaches outside the process; tests replace each one."""
 
     load: CandleLoader | None = None
+    minutes: MinuteLoader | None = None
     backtest: Backtester = _docker
     record: Recorder | None = None
     store: Callable[[Mapping[str, str]], Store] = open_store
@@ -254,40 +293,24 @@ def _evaluated(
     return {**built, "g1": gate.summary(evaluated)}, run
 
 
-def main(
-    argv: Sequence[str] | None = None,
-    environ: Mapping[str, str] | None = None,
-    seams: Seams | None = None,
-) -> int:
-    env = dict(os.environ if environ is None else environ)
-    seams = seams or Seams()
-    err = sys.stderr
-    args = _parser().parse_args(argv)
-    try:
-        check_period(args.pairs, args.timeframe, args.start, args.end)
-        name = catalog_name(args.strategy)
-        if args.balance <= 0 or args.entry_window < 1:
-            raise ValueError("--balance and --entry-window must be positive")
-        if not args.strategy_file.is_file():
-            raise ValueError(f"no strategy file at {args.strategy_file}")
-        commit = _code_commit(env)
-        loaded = (seams.load or _load_from_database(env))(
-            sorted({*args.pairs, rpt.BASELINE_SYMBOL}), args.timeframe, args.start, args.end
-        )
-        candles = {pair: loaded[pair] for pair in args.pairs}
-        if len(loaded[rpt.BASELINE_SYMBOL]) <= ATR_PERIOD + 2:
-            raise ValueError("the period is too short for the baseline (ATR warm-up)")
-        all_pairs = sorted({*args.pairs, rpt.BASELINE_SYMBOL})
-        rules = rules_from_snapshot(args.markets, all_pairs)
-        levels_models = {m: _cost_models(args.fees, args.calibration, all_pairs, m) for m in (1, 2)}
-        store = seams.store(env)
-    except GapError as gap:
-        err.write(f"REFUSED: {gap}\n")
-        return REFUSED
-    except (ValueError, MoneyError, OSError, KeyError, StoreError, FreqtradeError) as exc:
-        err.write(f"REFUSED: {exc}\n")
-        return REFUSED
+@dataclass(frozen=True)
+class _Ready:
+    """What :func:`main` has checked and loaded before the run starts."""
 
+    name: str
+    commit: str
+    loaded: Mapping[str, Sequence[Candle]]
+    rules: Mapping[str, SymbolRules]
+    costs: Mapping[int, rpt.PerPairCosts]
+    store: Store
+    minutes: Minutes
+
+
+def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str, str]) -> int:
+    """Freqtrade, the re-fill at both cost levels, the report and its record."""
+    err = sys.stderr
+    loaded, rules, minutes = ready.loaded, ready.rules, ready.minutes
+    candles = {pair: loaded[pair] for pair in args.pairs}
     step = TIMEFRAMES[args.timeframe]
     with tempfile.TemporaryDirectory(prefix="backtest-") as tmp:
         workdir = Path(tmp)
@@ -320,11 +343,12 @@ def main(
                 intents,
                 candles,
                 rules,
-                levels_models[m],
+                ready.costs[m],
                 timeframe=step,
                 entry_window=args.entry_window,
+                minutes=minutes,
             ),
-            levels_models[m],
+            ready.costs[m],
         )
         for m in (1, 2)
     ]
@@ -342,7 +366,8 @@ def main(
         timeframe=args.timeframe,
         start=args.start,
         end=args.end,
-        code_commit=commit,
+        code_commit=ready.commit,
+        minutes=minutes.digests,
     )
     built = rpt.build(
         strategy=args.strategy,
@@ -359,13 +384,18 @@ def main(
         start_balance=Decimal(args.balance),
         inputs=hashed,
         entry_index=ATR_PERIOD + 1,
+        minutes=minutes,
     )
     built, run = _evaluated(
-        args, built, loaded, (name, hashlib.sha256(rpt.canonical(config)).hexdigest(), hashed)
+        args, built, loaded, (ready.name, hashlib.sha256(rpt.canonical(config)).hexdigest(), hashed)
     )
     try:
         report_sha, run_id = (seams.record or _record_in_database(env))(
-            store, rpt.to_json(built), rpt.to_markdown(built).encode("utf-8"), run, commit
+            ready.store,
+            rpt.to_json(built),
+            rpt.to_markdown(built).encode("utf-8"),
+            run,
+            ready.commit,
         )
     except Exception as exc:
         err.write(f"FAILED: the report was not recorded: {type(exc).__name__}: {exc}\n")
@@ -376,6 +406,53 @@ def main(
         f" report={report_sha} run={run_id}\n"
     )
     return 0
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    environ: Mapping[str, str] | None = None,
+    seams: Seams | None = None,
+) -> int:
+    env = dict(os.environ if environ is None else environ)
+    seams = seams or Seams()
+    err = sys.stderr
+    args = _parser().parse_args(argv)
+    try:
+        check_period(args.pairs, args.timeframe, args.start, args.end)
+        name = catalog_name(args.strategy)
+        if args.balance <= 0 or args.entry_window < 1:
+            raise ValueError("--balance and --entry-window must be positive")
+        if not args.strategy_file.is_file():
+            raise ValueError(f"no strategy file at {args.strategy_file}")
+        commit = _code_commit(env)
+        loaded = (seams.load or _load_from_database(env))(
+            sorted({*args.pairs, rpt.BASELINE_SYMBOL}), args.timeframe, args.start, args.end
+        )
+        if len(loaded[rpt.BASELINE_SYMBOL]) <= ATR_PERIOD + 2:
+            raise ValueError("the period is too short for the baseline (ATR warm-up)")
+        all_pairs = sorted({*args.pairs, rpt.BASELINE_SYMBOL})
+        rules = rules_from_snapshot(args.markets, all_pairs)
+        levels_models = {m: _cost_models(args.fees, args.calibration, all_pairs, m) for m in (1, 2)}
+        store = seams.store(env)
+        minutes = minutes_for(seams, env, loaded, args.timeframe, args.start, args.end)
+    except GapError as gap:
+        err.write(f"REFUSED: {gap}\n")
+        return REFUSED
+    except (ValueError, MoneyError, OSError, KeyError, StoreError, FreqtradeError) as exc:
+        err.write(f"REFUSED: {exc}\n")
+        return REFUSED
+
+    ready = _Ready(name, commit, loaded, rules, levels_models, store, minutes)
+    try:
+        return _run(args, ready, seams, env)
+    except rpt.CostInputsError as exc:
+        err.write(f"REFUSED: {exc}\n")
+        return REFUSED
+    except MinutesUnreadableError as exc:
+        err.write(f"FAILED: {exc}\n")
+        return STORE_FAILED
+    finally:
+        minutes.close()
 
 
 if __name__ == "__main__":  # pragma: no cover

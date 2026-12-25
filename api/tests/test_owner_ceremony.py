@@ -178,6 +178,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "account.exchange_key.put",  # S2-14a
         "account.exchange_key.delete",  # S2-14a
         "strategy_config.approve",  # S3-09a
+        "strategy_config.withdraw",  # TD-48
         "halt.stop.account",  # S4-07a
         "halt.stop.platform",
         "halt.clear",
@@ -195,6 +196,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "account.exchange_key.put",  # S2-14a: bound to the session's account
         "account.exchange_key.delete",
         "strategy_config.approve",  # S3-09a: bound to the session's account
+        "strategy_config.withdraw",
         "halt.stop.account",  # S4-07a: bound to the session's account
         "capital.sweep.confirm",  # S4-13: bound to the session's account
     }

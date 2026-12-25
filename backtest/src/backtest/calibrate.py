@@ -9,6 +9,9 @@ mid of the last book snapshot before it; slippage is fitted as
 ``impact / atr = k * (size / volume) ** alpha`` by least squares on the logs (Decimal, precision
 28). Half-spreads are medians of ``(ask - bid) / 2 / mid`` by UTC hour of day.
 
+The file names the timeframe of those volumes and ATRs (``1m``); :func:`load_calibration` refuses a
+file for another one, or for none, because the costs are only right on the same inputs (TD-46).
+
 The result goes to ``backtest/.private/costs_<utc-date>.toml`` (git-ignored: public-repository
 rule A32) with its data window, row counts and a version. Fewer than 1,000 usable trades for any
 symbol: the script exits 1 and writes nothing. CI never connects to Binance; it runs the fit on
@@ -31,6 +34,7 @@ from statistics import median
 from typing import Any, Final
 
 from backtest.costs import PRECISION, SlippageParams, SpreadTable
+from backtest.minutes import TIMEFRAME
 from tradecore.money import MoneyError
 
 __all__ = [
@@ -112,6 +116,7 @@ def render(  # noqa: PLR0913 - every field of the calibration file
         f'version = "{version}"',
         f'since = "{since.isoformat()}"',
         f'until = "{until.isoformat()}"',
+        f'timeframe = "{TIMEFRAME}"',
         "",
     ]
     for symbol in sorted(params):
@@ -133,6 +138,11 @@ def load_calibration(path: Path, symbol: str) -> tuple[SlippageParams, SpreadTab
     """Read one symbol's slippage parameters and the spread table from a calibration file."""
     with path.open("rb") as handle:
         data = tomllib.load(handle, parse_float=Decimal)
+    if data.get("timeframe") != TIMEFRAME:
+        raise MoneyError(
+            f"the calibration's timeframe is {data.get('timeframe')!r}, not {TIMEFRAME!r}:"
+            " run backtest.calibrate again"
+        )
     try:
         params = data["slippage"][symbol]
         slippage = SlippageParams(
