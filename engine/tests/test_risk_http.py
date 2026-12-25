@@ -786,3 +786,54 @@ def test_a_closed_exit_order_is_reported_in_the_contracts_notation() -> None:
 def test_an_unverified_answer_is_not_delivered() -> None:
     client, _ = reporter((200, b'{"recorded": true}'), signed_by(b"x" * 40))
     assert client.report_fill(FILL) is False
+
+
+# S4-23: the approved configurations in force ------------------------------------------------------
+
+
+class Configurations(Fake):
+    """Answers the question about approved configurations; ``None`` echoes the request id."""
+
+    def __init__(self, status: int = 200, raw: bytes | None = None, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.status, self.raw = status, raw
+
+    def __call__(
+        self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
+    ) -> tuple[int, Mapping[str, str], bytes]:
+        asked = json.loads(body)["request_id"]
+        raw = self.raw
+        if raw is None:
+            raw = json.dumps({"request_id": asked, "configurations": [], "invalid": 0}).encode()
+        self.answers[risk_http.CONFIGURATIONS_PATH] = (self.status, raw)
+        return super().__call__(url, body, headers, timeout)
+
+
+def test_the_configurations_are_asked_for_this_account_with_a_fresh_id() -> None:
+    fake = Configurations()
+    risk = client(fake)
+    first, second = risk.configurations(), risk.configurations()
+    assert first is not None and second is not None
+    assert (first["configurations"], first["invalid"]) == ([], 0)
+    asked = [json.loads(body) for _, body, *_ in fake.sent]
+    assert [set(a) for a in asked] == [{"account_id", "request_id"}] * 2
+    assert asked[0]["account_id"] == ACCOUNT
+    assert asked[0]["request_id"] == first["request_id"] != second["request_id"]
+    assert fake.paths() == ["/v1/strategy-configurations"] * 2
+
+
+@pytest.mark.parametrize(
+    "fake",
+    [
+        Configurations(status=503),
+        Configurations(status=403),
+        Configurations(raw=b"not json"),
+        Configurations(raw=b"[]"),
+        Configurations(raw=b'{"configurations": [], "invalid": 0}'),
+        Configurations(raw=b'{"request_id": "another", "configurations": [], "invalid": 0}'),
+        Configurations(signer=signed_by(b"x" * 40)),
+    ],
+    ids=["503", "403", "not json", "a list", "no id", "a replayed answer", "another key"],
+)
+def test_an_answer_that_is_not_verified_and_ours_is_no_answer(fake: Fake) -> None:
+    assert client(fake).configurations() is None

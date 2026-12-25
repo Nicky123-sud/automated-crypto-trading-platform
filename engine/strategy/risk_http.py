@@ -20,6 +20,8 @@ imports neither Freqtrade nor pandas, so it is tested on the host too.
   does the same for the complete list of open orders, ``POST /v1/practice/orders``, and
   :meth:`HttpRiskClient.report_closed_order` (TD-51) for an exit order that closed without a
   fill, ``POST /v1/practice/closed-orders``.
+- :meth:`HttpRiskClient.configurations` (S4-23): the owner-approved strategy configurations in
+  force, for the launcher that starts the bot.
 
 Every failure is a refusal with a fixed reason, never an exception: a timeout (1 s), a refused
 connection, an answer whose ``X-Risk-Response-Signature`` is missing or wrong (F1: unsigned, another
@@ -71,6 +73,7 @@ __all__ = [
 
 APPROVALS_PATH: Final = "/v1/approvals"
 HALT_CHECK_PATH: Final = "/v1/halt-check"
+CONFIGURATIONS_PATH: Final = "/v1/strategy-configurations"
 PRACTICE_FILLS_PATH: Final = "/v1/practice/fills"
 PRACTICE_ORDERS_PATH: Final = "/v1/practice/orders"
 PRACTICE_CLOSED_ORDERS_PATH: Final = "/v1/practice/closed-orders"
@@ -437,6 +440,24 @@ class HttpRiskClient:
     def report_closed_order(self, order: PlacedOrder) -> bool:
         """Report an exit order that closed without a fill (TD-51); a repeat is safe."""
         return self._report(PRACTICE_CLOSED_ORDERS_PATH, lambda: {"order": _order_body(order)})
+
+    def configurations(self) -> dict[str, Any] | None:
+        """S4-23: the approved configurations in force, as the service answers them; ``None``
+        unless a verified 200 answers this very request (a fresh ``request_id``, as TD-36)."""
+        request_id = self._new_request_id()
+        body = json.dumps(
+            {"account_id": self._account_id, "request_id": request_id}, separators=(",", ":")
+        ).encode()
+        answer = self._post(CONFIGURATIONS_PATH, body)
+        if isinstance(answer, str) or answer[0] != 200:
+            return None
+        try:
+            parsed = json.loads(answer[1])
+        except ValueError:
+            return None
+        if not isinstance(parsed, dict) or parsed.get("request_id") != request_id:
+            return None
+        return parsed
 
     def _report(self, path: str, content: Callable[[], dict[str, Any]]) -> bool:
         """True only for a verified 200 that says ``recorded``; never raises."""

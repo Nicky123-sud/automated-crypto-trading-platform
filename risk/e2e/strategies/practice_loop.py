@@ -1,23 +1,29 @@
 """A strategy for the practice end-to-end run only (risk/e2e). It is not a trading idea.
 
-It signals an entry while the last closed candle's volume is above 100, which the run's own market
-server controls per pair, with a stop 1.8% below the close.
+It signals an entry while the last closed candle's volume is above ``signal_volume``, which the
+run's own market server controls per pair, with a stop 1.8% below the close. By default nothing
+reaches that volume: only the parameter of the approved configuration makes it trade (S4-23).
 """
 
 from engine.strategy.base import TradeSignalStrategy
+from freqtrade.strategy import DecimalParameter
 from pandas import DataFrame
 
 
-class PracticeE2E(TradeSignalStrategy):
+class PracticeLoop(TradeSignalStrategy):
     timeframe = "1m"
     minimal_roi = {"0": 100}  # noqa: RUF012 - Freqtrade reads these as class attributes
     startup_candle_count = 0
+
+    signal_volume = DecimalParameter(1, 9999, default=9999, decimals=4, space="buy")
 
     def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:  # type: ignore[type-arg]
         return dataframe
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:  # type: ignore[type-arg]
-        dataframe["enter_long"] = (dataframe["volume"] > 100).astype(int)
+        dataframe["enter_long"] = (dataframe["volume"] > float(self.signal_volume.value)).astype(
+            int
+        )
         dataframe["stop_price"] = dataframe["close"] * 0.98203  # off the price tick on purpose
         return dataframe
 
