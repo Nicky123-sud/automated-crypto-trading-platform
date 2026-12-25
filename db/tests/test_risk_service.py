@@ -83,14 +83,15 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("daily_loss_pauses", "SELECT"),
         # 0019 (S4-12 Part A): reconciliation runs are read to refuse unreconciled entries.
         ("reconciliation_runs", "SELECT"),
-        # 0024 (ADR-017): practice prices are upserted; fills are written only through
-        # practice_fill_record.
-        ("practice_marks", "INSERT"),
+        # 0024 (ADR-017): fills are written only through practice_fill_record; since 0029 the
+        # prices are written only by the feed's own role.
         ("practice_marks", "SELECT"),
-        ("practice_marks", "UPDATE"),
         ("practice_fills", "SELECT"),
         # 0026 (S4-22): orders are written only through practice_order_record and _close.
         ("practice_orders", "SELECT"),
+        # 0027 (S4-23): the approved configuration is read, to judge entries and to hand to the bot.
+        ("config_approvals", "SELECT"),
+        ("strategy_configs", "SELECT"),
     }
     columns = {
         column

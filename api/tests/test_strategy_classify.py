@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 from decimal import Decimal
 
 import pytest
 
 from tradeapi.strategies.classify import (
     RISK_LIMIT_KEYS,
+    TIMEFRAMES,
     ConfigContent,
     ConfigError,
     config_hash,
@@ -92,3 +94,25 @@ def test_content_is_decimal() -> None:
     assert BASE.allocation == Decimal("0.25")
     assert BASE.params["stop_distance"] == Decimal("0.02")
     assert BASE.pairs == ("BTC/USDT", "ETH/USDT")
+
+
+def test_the_candle_size_is_one_of_five_and_part_of_the_hash() -> None:
+    sizes = {t: content(["BTC/USDT"], "0.1", {}, t) for t in TIMEFRAMES}
+    assert TIMEFRAMES == ("5m", "15m", "1h", "4h", "1d")
+    assert len({config_hash("s", c) for c in sizes.values()}) == len(TIMEFRAMES)
+    for wrong in ("1m", "60m", "", "1H"):
+        with pytest.raises(ConfigError, match="timeframe"):
+            content(["BTC/USDT"], "0.1", {}, wrong)
+
+
+def test_a_configuration_from_before_candle_sizes_keeps_its_hash_and_is_read_as_5m() -> None:
+    old = content(["BTC/USDT"], "0.1", {})
+    assert old.candle_size == "5m"
+    # The hash as it was computed before TD-49 (and is stored with those approvals).
+    canonical = '{"allocation":"0.1","pairs":["BTC/USDT"],"params":{},"strategy":"s"}'
+    assert config_hash("s", old) == hashlib.sha256(canonical.encode()).hexdigest()
+    named = content(["BTC/USDT"], "0.1", {}, "5m")
+    assert config_hash("s", named) != config_hash("s", old)
+    assert risk_increasing(named, old) is False
+    assert risk_increasing(content(["BTC/USDT"], "0.1", {}, "1h"), old) is True
+    assert risk_increasing(old, content(["BTC/USDT"], "0.1", {}, "1h")) is True

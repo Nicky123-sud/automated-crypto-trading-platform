@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import time
@@ -55,6 +56,7 @@ __all__ = [
     "ExchangeOrder",
     "ExchangeTrade",
     "KeyRefusedError",
+    "NotOnExchangeError",
     "OrderRequest",
     "OutcomeUnknownError",
     "ProtectiveStopError",
@@ -91,7 +93,8 @@ class Response:
 
 
 class TransportError(OSError):
-    """No answer (timeout, connection reset): whether the request took effect is unknown."""
+    """No whole answer (timeout, connection reset, cut short): whether the request took effect is
+    unknown."""
 
 
 Transport = Callable[[str, str, Mapping[str, str], int], Response]
@@ -105,12 +108,14 @@ def urllib_transport(method: str, url: str, headers: Mapping[str, str], timeout:
         require_allowed(url), method=method, headers=dict(headers)
     )
     try:
-        with _OPENER.open(request, timeout=timeout) as answer:
-            return Response(answer.status, dict(answer.headers.items()), answer.read())
-    except urllib.error.HTTPError as error:
-        return Response(error.code, dict(error.headers.items()), error.read())
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
-        # The message can contain the signed URL: keep only the type.
+        try:
+            with _OPENER.open(request, timeout=timeout) as answer:
+                return Response(answer.status, dict(answer.headers.items()), answer.read())
+        except urllib.error.HTTPError as error:
+            return Response(error.code, dict(error.headers.items()), error.read())
+    except (OSError, http.client.HTTPException) as error:
+        # No answer, or one cut short (HTTPException is not an OSError), also while reading an
+        # error answer. The message can contain the signed URL: keep only the type.
         raise TransportError(type(error).__name__) from None
 
 
@@ -120,6 +125,10 @@ class ExchangeError(RuntimeError):
     def __init__(self, status: int, code: int | None, message: str) -> None:
         super().__init__(f"exchange refused ({status}, code {code}): {message}")
         self.status, self.code, self.message = status, code, message
+
+
+class NotOnExchangeError(ExchangeError):
+    """A cancel's first lookup: the exchange confirms it has no such order. No DELETE was sent."""
 
 
 class OutcomeUnknownError(RuntimeError):
@@ -262,7 +271,7 @@ def require_cancellable(order: ExchangeOrder) -> None:
 def _json(response: Response) -> Any:
     try:
         return json.loads(response.body, parse_float=Decimal)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: absurdly deep nesting
         raise ExchangeError(response.status, None, "unreadable answer") from None
 
 
@@ -494,7 +503,7 @@ class TestnetClient:
         """
         found = self.lookup(pair, client_order_id, bypass_breaker=True)
         if found is None:
-            raise ExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
+            raise NotOnExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
         require_cancellable(found)
         for attempt in range(self.max_attempts):
             if attempt:
