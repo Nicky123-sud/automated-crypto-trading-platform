@@ -24,7 +24,7 @@
     "name": "binance",
     "key": "",
     "secret": "",
-    "$comment": "Public market data comes from data-api.binance.vision, Binance's documented market-data-only host; api.binance.com returns HTTP 451 to GitHub-hosted runners. Spot markets only.",
+    "$comment": "Public market data comes from data-api.binance.vision, Binance's documented market-data-only host; the exchange's main API host returns HTTP 451 to GitHub-hosted runners. Spot markets only.",
     "ccxt_config": {
       "urls": {
         "api": {
