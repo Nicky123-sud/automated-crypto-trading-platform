@@ -77,6 +77,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #345 is merged; the owner's "merge N" (critical: CI workflow, new dependency, base images).
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
+## 2026-12-25 S2-15h (#278): AfrikaFX brand and design-system documents (Claude Code, cloud session)
+- **Objective:** one written reference for the name, logo, colours, type, status words and components, so that no screen ticket decides them again.
+- **Implementation completed:** `docs/brand/BRAND_GUIDELINES.md`, `DESIGN_SYSTEM.md` and `ASSET_REGISTER.md`; decision A74 (D1, D2, D3); the S2-15 spec updated to Concept 2 and the 15 Dec palette, with the replaced sections marked as a record.
+- **Files changed:** the three documents, the S2-15 and S2-15h specs, `docs/decision-register.md`, `docs/README.md`, `docs/roadmap/BACKLOG.md`, `docs/roadmap/issues/README.md`, this register.
+- **Tests executed (VERIFIED, local):** governance check passed; all 108 contrast pairs recomputed from the hex values and equal to the document (103 pass, 5 decoration-only).
+- **Security findings:** none. Documents only.
+- **Known limitations:** no logo or font file is added (#281, #280). NOT VERIFIED: trademark, company-name, domain and legal checks (C1); none has been started.
+- **Outstanding dependencies:** #206 (the S2-15 spec).
+- **Next recommended task:** S2-15b (#279), the colour and type tokens.
+
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
 - **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.
