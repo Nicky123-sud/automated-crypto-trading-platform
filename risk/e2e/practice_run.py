@@ -290,10 +290,12 @@ class Run:
             STRATEGY, 0, pairs, D(allocation), {"signal_volume": D(SIGNAL_VOLUME)}
         )
         digest = config_hash(content)
-        as_owner = "SELECT set_config('app.user_id', :u, true)"
         with self.db.begin() as conn:
             conn.execute(
-                text(as_owner + ", set_config('app.account_id', :a, true)"),
+                text(
+                    "SELECT set_config('app.user_id', :u, true),"
+                    " set_config('app.account_id', :a, true)"
+                ),
                 {"a": str(self.account), "u": str(self.user)},
             )
             config: uuid.UUID
