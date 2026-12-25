@@ -110,6 +110,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none. Merged as `e07614d` on 25 Dec 2026 on the owner's decision ("Merge 181"), after a second independent review of `c115411`: PASS.
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
+## 2026-12-25 TD-51: a stop placed and replaced within one loop reaches the record (#366) (Claude Web, cloud session)
+- **Objective:** every order the practice bot places is on our record, however short its life; and the `practice end-to-end` check no longer fails by chance.
+- **How it was found:** the check failed on #357, which does not touch this code, at "every order of the bot is on record once". Reproduced on purpose (VERIFIED): the price falls in the moment after the bot places a stop, so in the same loop it cancels the stop and sells at market. No list of open orders ever held that stop. #346 named this as a known limitation.
+- **Implementation completed:** with a trade's fills the strategy base also reports each exit order that closed without a fill (`POST /v1/practice/closed-orders`), and repeats it until it arrives; entries wait until then, exits never. No migration: the existing database function records it, and the books still decide whether an order filled.
+- **Files changed:** `engine/strategy/{base,risk_http}.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `risk/e2e/practice_run.py` (now hits this case every time), tests, ADR-017, RISK_ENGINE_ARCHITECTURE, the TD-51 spec.
+- **Tests executed (local, VERIFIED):** end to end 37 of 37 with the change; without the change in the strategy base the same run fails at that check. `risk/tests` on a real TimescaleDB 670 passed; `engine/tests` 1,001 passed, 4 skipped (testnet key); in the pinned Freqtrade 93 tests ran, where 17 backtest cases need Binance and run in CI. ruff, mypy and governance clean.
+- **Security findings:** none. The new route is signed and bounded like the other practice reports and can never approve an entry. No limit changed.
+- **Known limitations:** practice accounts only. The bot and the risk service must be updated together, as the local stack does.
+- **Outstanding dependencies:** an independent review and the owner's "merge N" (critical: risk service and bot reporting).
+- **Next recommended task:** #364.
+
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
 - **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.

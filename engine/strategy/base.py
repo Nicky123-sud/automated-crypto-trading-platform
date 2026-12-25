@@ -24,6 +24,8 @@ Everything that turns a signal into an order belongs to this class:
   too), and until all have arrived no new entry is asked for (``fills_unreported``).
   S4-22: it also stores the approval on an entry that is still open, and reports the bot's open
   orders whenever they change, so the dashboard shows each order once.
+  TD-51: with a trade's fills it also reports the exit orders that closed without one. A stop
+  placed and replaced within one loop is on no list of open orders.
 - ``version`` (S4-23) reports the approved configuration the launcher (``engine.launcher``) started,
   or why the bot stays in cash.
 - ``check_entry_timeout`` (S4-22) cancels an entry that has not filled when the account or the
@@ -422,7 +424,7 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def _report_trade(self, trade: Trade) -> bool:
-        """Report the trade's filled orders the books do not hold yet; False if one is missing."""
+        """Report the trade's closed orders the books do not hold yet; False if one is missing."""
         if not self._reports_fills():
             return True
         try:
@@ -430,16 +432,23 @@ class TradeSignalStrategy(IStrategy):
 
             sent = set(trade.get_custom_data(REPORTED_KEY) or [])
             for order in trade.orders:
-                if order.ft_is_open or not order.safe_filled or order.order_id in sent:
+                if order.ft_is_open or order.order_id in sent:
                     continue
-                fill = FilledOrder(
-                    order=self._placed(trade, order),
-                    quantity=_dec(order.safe_filled, "filled"),
-                    price=_dec(order.safe_price, "price"),
-                    filled_at=order.order_filled_utc or datetime.now(UTC),
-                )
-                if not self._risk_client().report_fill(fill):  # type: ignore[attr-defined]
-                    raise MoneyError("the practice books did not take the fill")
+                if order.safe_filled:
+                    fill = FilledOrder(
+                        order=self._placed(trade, order),
+                        quantity=_dec(order.safe_filled, "filled"),
+                        price=_dec(order.safe_price, "price"),
+                        filled_at=order.order_filled_utc or datetime.now(UTC),
+                    )
+                    taken = self._risk_client().report_fill(fill)  # type: ignore[attr-defined]
+                elif order.side != trade.entry_side:
+                    placed = self._placed(trade, order)
+                    taken = self._risk_client().report_closed_order(placed)  # type: ignore[attr-defined]
+                else:
+                    continue
+                if not taken:
+                    raise MoneyError("the practice books did not take the order")
                 sent.add(order.order_id)
                 trade.set_custom_data(REPORTED_KEY, sorted(sent))
             return True
