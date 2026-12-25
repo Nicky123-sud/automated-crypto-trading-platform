@@ -118,7 +118,9 @@ def practice_account() -> None:
     halted = sql("SELECT bool_and(halted) FROM halt_state")
     check("every halt is still in place", halted, "t")
     log = tool("logs", "freqtrade")
-    check("the bot asked for this account's configuration", "no_approved_configuration" in log, True)
+    check(
+        "the bot asked for this account's configuration", "no_approved_configuration" in log, True
+    )
 
 
 def main() -> int:
