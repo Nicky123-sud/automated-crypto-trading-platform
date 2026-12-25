@@ -61,7 +61,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/config_loader.py engine/execution engine/ledger backtest/src risk/src engine/practicefeed
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src risk/src engine/practicefeed
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
@@ -241,8 +241,9 @@ jobs:
           key = holders("RISK_SERVICE_KEY")
           print("RISK_SERVICE_KEY in:", key, "of", sorted(services))
           assert key == ["freqtrade", "risk"], key
-          for name in ("TRADEPLAT_RISK_URL", "TRADEPLAT_CONFIG_VERSION"):
-              assert holders(name) == ["freqtrade"], (name, holders(name))
+          assert holders("TRADEPLAT_RISK_URL") == ["freqtrade"], holders("TRADEPLAT_RISK_URL")
+          # S4-23: only the launcher names the version, from what the owner approved.
+          assert holders("TRADEPLAT_CONFIG_VERSION") == [], holders("TRADEPLAT_CONFIG_VERSION")
           # ADR-017: the practice feed serves the account the bot trades; it gets no key.
           assert holders("TRADEPLAT_ACCOUNT_ID") == ["freqtrade", "practicefeed"]
           assert services["freqtrade"]["environment"]["TRADEPLAT_RISK_URL"] == "http://risk:8100"
@@ -639,6 +640,10 @@ jobs:
           # live-price connection.
           echo "API_ENV=local" >> infra/compose/.env
           echo "WEB_ORIGINS=http://localhost:3000" >> infra/compose/.env
+          # S2-05b: hardware keys for this origin only (the browser tests use software keys).
+          echo "WEBAUTHN_RP_ID=localhost" >> infra/compose/.env
+          echo "WEBAUTHN_RP_NAME=AfrikaFX" >> infra/compose/.env
+          echo "WEBAUTHN_ORIGINS=http://localhost:3000" >> infra/compose/.env
       - name: Start db, redis and api (no exchange feed, no bot)
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
       - name: Migrate, provision api_login, seed two users (credentials stay in RUNNER_TEMP)

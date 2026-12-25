@@ -1,12 +1,19 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { AccountSummary } from "@/api/client";
+import { IconButton } from "@/components/Button";
+import { Dialog } from "@/components/Dialog";
+import { NavItem } from "@/components/NavItem";
+
+import { entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
 
 /**
- * The protected shell (S2-09). It shows only what the API said: the context (account view or
- * platform admin view), the active account's name and, with more than one account, a switcher.
- * No metric, balance or price is shown here (dashboard views are S2-10). When the API cannot be
+ * The protected shell (S2-09, S2-15j): sidebar, top bar and halt banner around every signed-in
+ * page. It shows only what the API said: the context (account view or platform admin view), the
+ * active account's name and, with more than one account, a switcher. When the API cannot be
  * reached or the details are unknown, the shell says so in words: it never shows a number.
  */
 export type ShellView =
@@ -21,27 +28,34 @@ export type ShellView =
       switchError: string | null;
     };
 
+type Ready = Extract<ShellView, { kind: "ready" }>;
+
 interface Props {
   view: ShellView;
   onSwitch: (accountId: string) => void;
-  /** The page body once the session is known (S2-10: the Overview). */
+  path?: string;
+  /** Environment, bot state and price age. */
+  status?: ReactNode;
+  /** The halt banner, above the page's own content. */
+  halt?: ReactNode;
+  /** The page body once the session is known. */
   children?: ReactNode;
 }
 
-function ActiveAccount({ view }: { view: Extract<ShellView, { kind: "ready" }> }) {
+function ActiveAccount({ view }: { view: Ready }) {
   const active = view.accounts.find((a) => a.account_id === view.activeAccountId);
   if (!active) {
-    return <p className="muted">No active account.</p>;
+    return <p className="account-name muted">No active account.</p>;
   }
   return (
-    <p>
-      Active account: <strong>{active.display_name}</strong>{" "}
-      <span className="muted">({active.role})</span>
+    <p className="account-name">
+      <span className="visually-hidden">Active account: </span>
+      <strong>{active.display_name}</strong> <span className="muted">({active.role.replace(/_/g, " ")})</span>
     </p>
   );
 }
 
-function Switcher({ view, onSwitch }: { view: Extract<ShellView, { kind: "ready" }>; onSwitch: Props["onSwitch"] }) {
+function Switcher({ view, onSwitch }: { view: Ready; onSwitch: Props["onSwitch"] }) {
   if (view.accounts.length < 2) {
     return null;
   }
@@ -70,37 +84,75 @@ function Switcher({ view, onSwitch }: { view: Extract<ShellView, { kind: "ready"
   );
 }
 
-export function Shell({ view, onSwitch, children }: Props) {
+function Navigation({ context, path, onNavigate }: { context: Ready["context"]; path: string; onNavigate?: () => void }) {
+  const item = (entry: ReturnType<typeof entriesFor>[number]) => (
+    <li key={entry.label}>
+      <NavItem entry={entry} active={isActive(entry.href, path)} onNavigate={onNavigate} />
+    </li>
+  );
   return (
-    <div className="shell">
-      <header>
-        <span className="brand">Trading platform</span>
-        {view.kind === "ready" ? (
-          <span className="badge">
-            {view.context === "admin" ? "Platform admin view" : "Account view"}
+    <nav aria-label="Main">
+      <ul>{entriesFor(NAV, context).map(item)}</ul>
+      <ul className="nav-help">{entriesFor(HELP_NAV, context).map(item)}</ul>
+    </nav>
+  );
+}
+
+export function Shell({ view, onSwitch, path = "/", status, halt, children }: Props) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const ready = view.kind === "ready" ? view : null;
+  return (
+    <div className="shell" data-collapsed={collapsed}>
+      <a className="skip-link" href="#main">
+        Skip to the page
+      </a>
+      <aside className="sidebar">
+        <div className="sidebar-head">
+          <span className="brand">Trading platform</span>
+          <IconButton
+            icon={collapsed ? "expand" : "collapse"}
+            label={collapsed ? "Expand the menu" : "Collapse the menu"}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((c) => !c)}
+          />
+        </div>
+        {ready ? <Navigation context={ready.context} path={path} /> : null}
+      </aside>
+      <Dialog open={menuOpen} title="Menu" variant="drawer" onClose={() => setMenuOpen(false)}>
+        {ready ? <Navigation context={ready.context} path={path} onNavigate={() => setMenuOpen(false)} /> : null}
+      </Dialog>
+      <div className="shell-body">
+        <header className="topbar">
+          <span className="menu-button">
+            <IconButton icon="menu" label="Open the menu" onClick={() => setMenuOpen(true)} />
           </span>
-        ) : null}
-        {view.kind === "ready" && view.context === "viewer" ? (
-          <Link href="/orders">Orders and fills</Link>
-        ) : null}
-        {view.kind === "ready" && view.context === "viewer" ? (
-          <Link href="/not-trading">Not trading because</Link>
-        ) : null}
-        <Link href="/logout">Sign out</Link>
-      </header>
-      <main>
-        {view.kind === "checking" ? <p className="muted">Checking your session…</p> : null}
-        {view.kind === "unavailable" ? (
-          <p role="alert">Service unavailable. No data is shown until the service answers.</p>
-        ) : null}
-        {view.kind === "ready" ? (
-          <>
-            <ActiveAccount view={view} />
-            <Switcher view={view} onSwitch={onSwitch} />
-            {children}
-          </>
-        ) : null}
-      </main>
+          <p className="topbar-title">{pageTitle(path)}</p>
+          {ready ? status : null}
+          <div className="account-menu">
+            {ready ? (
+              <>
+                <ActiveAccount view={ready} />
+                <span className="badge">{ready.context === "admin" ? "Platform admin view" : "Account view"}</span>
+              </>
+            ) : null}
+            <Link href="/logout">Sign out</Link>
+          </div>
+        </header>
+        <main id="main" tabIndex={-1}>
+          {view.kind === "checking" ? <p className="muted">Checking your session…</p> : null}
+          {view.kind === "unavailable" ? (
+            <p role="alert">Service unavailable. No data is shown until the service answers.</p>
+          ) : null}
+          {ready ? (
+            <>
+              <Switcher view={ready} onSwitch={onSwitch} />
+              {halt}
+              {children}
+            </>
+          ) : null}
+        </main>
+      </div>
     </div>
   );
 }

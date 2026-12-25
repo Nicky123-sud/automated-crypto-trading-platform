@@ -4,8 +4,8 @@
 |---|---|
 | ID | S2-16 (S2-16a API read, S2-16b risk-service refusal) |
 | Phase | 2: Backend and owner dashboard (backend track, A59). Prerequisite of the AfrikaFX environment indicator (S2-15d) |
-| State | **SPEC, for owner review.** Not READY. Claude Web refines it against the code and marks it READY |
-| GitHub | Not published yet. Publish with `.github/scripts/publish_phase_issues.sh 2` after this spec merges |
+| State | **IN PROGRESS** since 25 Dec 2026: Part A (the read) is built; Part B (the risk refusal) follows |
+| GitHub | #277 |
 | Labels | `priority:high`, `type:feature`, `area:backend` |
 | Depends on | S2-08 (read endpoints, DONE), S4-02 and S4-07a (risk pipeline and halt check, DONE) for S2-16b |
 | Requirements | Owner decision on S2-15 C5, refined 10 Dec 2026, 18:47 UTC: ENVIRONMENT UNVERIFIED blocks all new exposure-increasing actions and must not block safe risk-reducing actions (quoted in requirement 4). Original decision, 14:50 UTC: "The backend must be the authoritative source for the environment and operating mode … An unknown, inconsistent or unverified environment must display `ENVIRONMENT UNVERIFIED` and fail closed for trading actions … Verify the configured exchange endpoint and environment identity server-side. Do not introduce production trading capability or production credentials." A40, A46, ADR-012 |

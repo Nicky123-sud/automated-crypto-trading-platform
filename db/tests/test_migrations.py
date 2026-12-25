@@ -149,7 +149,7 @@ UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
        rolbypassrls, rolcanlogin) FROM pg_roles
-  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'research_app')
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'research_app')
 ORDER BY 1, 2
 """
 
@@ -249,6 +249,22 @@ def test_downgrade_of_the_strategy_configs_restores_the_previous_shape_exactly()
         assert schema_shape() != before  # the comparison below is not vacuous
         command.downgrade(alembic_config(), previous)
         assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_practice_books_recovery_restores_the_previous_shape_exactly() -> None:
+    """TD-42, TD-45: 0029's downgrade brings back 0024's fill function and drops the feed role."""
+    previous = "0028"
+    body = "SELECT md5(prosrc) FROM pg_proc WHERE proname = 'practice_fill_record'"
+    command.downgrade(alembic_config(), previous)
+    try:
+        before, function = schema_shape(), owner_execute(body)
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before and owner_execute(body) != function
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before and owner_execute(body) == function
+        assert owner_execute("SELECT 1 FROM pg_roles WHERE rolname = 'feed_app'") == []
     finally:
         command.upgrade(alembic_config(), "head")
 

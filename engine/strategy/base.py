@@ -24,6 +24,14 @@ Everything that turns a signal into an order belongs to this class:
   too), and until all have arrived no new entry is asked for (``fills_unreported``).
   S4-22: it also stores the approval on an entry that is still open, and reports the bot's open
   orders whenever they change, so the dashboard shows each order once.
+  TD-51: with a trade's fills it also reports the exit orders that closed without one. A stop
+  placed and replaced within one loop is on no list of open orders.
+  TD-42: ``confirm_trade_entry`` first saves the approved stop and the approval's ids in the bot's
+  own database, so an entry keeps them whenever the bot restarts. If they cannot be saved, there is
+  no entry.
+  TD-45: a list of open orders counts as delivered only once the books took it.
+- ``version`` (S4-23) reports the approved configuration the launcher (``engine.launcher``) started,
+  or why the bot stays in cash.
 - ``check_entry_timeout`` (S4-22) cancels an entry that has not filled when the account or the
   platform is halted, or the halt cannot be read. It is asked for entries only: exits and stops
   stay.
@@ -45,6 +53,7 @@ Freqtrade image and is tested there (``container_tests``).
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from datetime import UTC, datetime
@@ -73,6 +82,9 @@ if TYPE_CHECKING:
 __all__ = ["DEFAULT_FEE_RATE", "EXIT_STOP_MISSING", "RISK_CONFIG_ENV", "TradeSignalStrategy"]
 
 log = logging.getLogger(__name__)
+# S4-23: Freqtrade logs every strategy parameter with its value here. Approved values are private
+# (A32), so only its warnings are kept.
+logging.getLogger("freqtrade.strategy.hyper").setLevel(logging.WARNING)
 
 RISK_CONFIG_ENV: Final = "TRADEPLAT_RISK_CONFIG"
 # S4-09: the risk service for dry-run entries. Any of them missing means no entry at all.
@@ -81,6 +93,7 @@ RISK_KEY_ENV: Final = "RISK_SERVICE_KEY"
 RISK_KEY_ID_ENV: Final = "RISK_SERVICE_KEY_ID"  # TD-33: set with a per-account key
 ACCOUNT_ENV: Final = "TRADEPLAT_ACCOUNT_ID"
 CONFIG_VERSION_ENV: Final = "TRADEPLAT_CONFIG_VERSION"
+CONFIG_STATUS_ENV: Final = "TRADEPLAT_CONFIG_STATUS"  # S4-23: what the launcher started, in words
 MIN_KEY_LENGTH: Final = 32  # as riskengine.auth
 DEFAULT_RISK_CONFIG: Final = "/opt/config/risk.toml"
 # Binance spot taker fee without discounts. A higher configured fee is used if set; a lower one
@@ -93,7 +106,9 @@ BACKTEST_MODES: Final = frozenset({RunMode.BACKTEST, RunMode.HYPEROPT})
 STOP_KEY: Final = "stop_price"
 APPROVAL_ID_KEY: Final = "approval_id"
 CLIENT_ORDER_ID_KEY: Final = "client_order_id"
-REPORTED_KEY: Final = "practice_reported"  # order ids the practice books already hold (ADR-017)
+REPORTED_KEY: Final = "practice_reported"  # fills the practice books already hold (ADR-017)
+CLOSED_KEY: Final = "practice_closed"  # exit orders reported as closed without a fill (TD-51)
+SAVED_ENTRY_KEY: Final = "approved_entry {}"  # TD-42: one per pair, in Freqtrade's key-value store
 # Exit reason for a trade whose approved stop is missing or unreadable (#122).
 EXIT_STOP_MISSING: Final = "stop_missing"
 # TD-44: the stop distance when the price is already at or below the approved stop. Freqtrade
@@ -130,6 +145,12 @@ class TradeSignalStrategy(IStrategy):
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         check_strategy_class(cls, TradeSignalStrategy)
+
+    @final
+    def version(self) -> str | None:
+        """S4-23: the approved configuration this bot runs, or why it stays in cash. Freqtrade
+        shows it as ``strategy_version`` in ``show_config`` and in its log."""
+        return os.environ.get(CONFIG_STATUS_ENV) or None
 
     # Internal helpers (forbidden to subclasses; see engine.strategy.guards) ----------------------
 
@@ -313,6 +334,7 @@ class TradeSignalStrategy(IStrategy):
             if is_approved(decision):
                 ids = (decision.approval_id, decision.client_order_id)
                 if ids != (None, None):
+                    self._save_entry(pair, stop, ids)
                     self._pending_approvals()[pair] = ids
                 return True
             log.info("entry_refused stage=approve reason=%s", getattr(decision, "reason", "?"))
@@ -355,12 +377,15 @@ class TradeSignalStrategy(IStrategy):
         waiting = [(trade, order) for trade in trades for order in trade.orders if order.ft_is_open]
         for trade, order in waiting:
             self._remember_entry(trade.pair, trade, order)
+            self._recover_entry(trade.pair, trade, order)  # raises: never listed without its ids
         found = [self._placed(trade, order) for trade, order in waiting]
         refs = sorted(order.order_ref for order in found)
         if refs != getattr(self, "_orders_reported", None):
             if self._risk_client().report_open_orders(found, listed_at):  # type: ignore[attr-defined]
                 self._orders_reported = refs
-            else:
+                self._orders_waiting = False
+            elif not getattr(self, "_orders_waiting", False):  # said once, sent on every loop
+                self._orders_waiting = True
                 log.warning("open_orders_unreported count=%s", len(found))
 
     @final
@@ -410,26 +435,36 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def _report_trade(self, trade: Trade) -> bool:
-        """Report the trade's filled orders the books do not hold yet; False if one is missing."""
+        """Report the trade's closed orders the books do not hold yet; False if one is missing."""
         if not self._reports_fills():
             return True
         try:
             from engine.strategy.risk_http import FilledOrder  # noqa: PLC0415
 
-            sent = set(trade.get_custom_data(REPORTED_KEY) or [])
-            for order in trade.orders:
-                if order.ft_is_open or not order.safe_filled or order.order_id in sent:
+            # Fills first: a stop the books refuse must not hold back the sale that replaced it.
+            for order in sorted(trade.orders, key=lambda order: not order.safe_filled):
+                key = REPORTED_KEY if order.safe_filled else CLOSED_KEY
+                sent = set(trade.get_custom_data(key) or [])
+                if order.ft_is_open or order.order_id in sent:
                     continue
-                fill = FilledOrder(
-                    order=self._placed(trade, order),
-                    quantity=_dec(order.safe_filled, "filled"),
-                    price=_dec(order.safe_price, "price"),
-                    filled_at=order.order_filled_utc or datetime.now(UTC),
-                )
-                if not self._risk_client().report_fill(fill):  # type: ignore[attr-defined]
-                    raise MoneyError("the practice books did not take the fill")
+                if order.safe_filled:
+                    self._recover_entry(trade.pair, trade, order)
+                    fill = FilledOrder(
+                        order=self._placed(trade, order),
+                        quantity=_dec(order.safe_filled, "filled"),
+                        price=_dec(order.safe_price, "price"),
+                        filled_at=order.order_filled_utc or datetime.now(UTC),
+                    )
+                    taken = self._risk_client().report_fill(fill)  # type: ignore[attr-defined]
+                elif order.side != trade.entry_side:
+                    placed = self._placed(trade, order)
+                    taken = self._risk_client().report_closed_order(placed)  # type: ignore[attr-defined]
+                else:
+                    continue
+                if not taken:
+                    raise MoneyError("the practice books did not take the order")
                 sent.add(order.order_id)
-                trade.set_custom_data(REPORTED_KEY, sorted(sent))
+                trade.set_custom_data(key, sorted(sent))
             return True
         except Exception as exc:  # the next loop repeats it; entries wait until then
             self._fills_reported = False
@@ -451,8 +486,43 @@ class TradeSignalStrategy(IStrategy):
             if ids is not None:  # NFR-06: the order traces back to its approval
                 trade.set_custom_data(APPROVAL_ID_KEY, ids[0])
                 trade.set_custom_data(CLIENT_ORDER_ID_KEY, ids[1])
+            self._recover_entry(pair, trade, order)
         except Exception as exc:  # the backstop stop still applies
             log.warning("stop_not_stored error=%s", type(exc).__name__)
+
+    @final
+    def _save_entry(self, pair: str, stop: Decimal, ids: tuple[str | None, str | None]) -> None:
+        """TD-42: keep the approval in the bot's database before its order is placed, for a restart
+        before the trade holds it. The next approval for the pair replaces it. Raises on failure."""
+        from freqtrade.persistence import KeyValueStore  # noqa: PLC0415
+
+        saved = {
+            "at": int(datetime.now(UTC).timestamp() * 1000),  # an order's time has milliseconds
+            STOP_KEY: str(stop),
+            APPROVAL_ID_KEY: ids[0],
+            CLIENT_ORDER_ID_KEY: ids[1],
+        }
+        key: Any = SAVED_ENTRY_KEY.format(pair)
+        KeyValueStore.store_value(key, json.dumps(saved, separators=(",", ":")))
+
+    @final
+    def _recover_entry(self, pair: str, trade: Trade, order: Any) -> None:
+        """TD-42: give an entry's trade whatever it still lacks of the approval saved for it. An
+        order placed before that approval belongs to an earlier one and gets nothing."""
+        if not self._reports_fills() or order.ft_order_side != trade.entry_side:
+            return
+        names = (STOP_KEY, APPROVAL_ID_KEY, CLIENT_ORDER_ID_KEY)
+        missing = [name for name in names if trade.get_custom_data(name) is None]
+        if not missing:
+            return
+        from freqtrade.persistence import KeyValueStore  # noqa: PLC0415
+
+        key: Any = SAVED_ENTRY_KEY.format(pair)
+        saved = json.loads(KeyValueStore.get_string_value(key) or "{}")
+        if not saved or order.order_date_utc.timestamp() * 1000 < saved["at"]:
+            return
+        for name in missing:
+            trade.set_custom_data(name, saved[name])
 
     @final
     def custom_stoploss(  # noqa: PLR0913, PLR0917 - Freqtrade's signature
