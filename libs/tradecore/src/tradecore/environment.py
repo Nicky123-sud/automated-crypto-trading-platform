@@ -32,10 +32,13 @@ Mode = Literal["development", "testnet", "paper", "unverified"]
 TESTNET_NAME: Final = "Binance Spot Testnet"
 TESTNET_HOSTS: Final = frozenset({"testnet.binance.vision"})
 MARKET_DATA_HOSTS: Final = frozenset({"data-api.binance.vision"})  # public prices; takes no order
+PRODUCTION_DOMAINS: Final = ("binance.com", "binance.us")
 DEVELOPMENT_DEPLOYMENTS: Final = frozenset({"local", "test"})
 DECLARED: Final = frozenset({"development", "testnet", "paper"})
 _URL: Final = re.compile(r"[a-z]+://\S+", re.IGNORECASE)
 _BARE_HOST: Final = re.compile(r"([a-z0-9-]+\.)+[a-z]{2,}\.?(:\d+)?(/\S*)?", re.IGNORECASE)
+_DOTTED: Final = re.compile(r"(?:[a-z0-9-]+\.)+[a-z0-9-]+\.?", re.IGNORECASE)
+_NUMBER: Final = re.compile(r"-?\d+\.\d+")
 
 REASONS: Final = {
     "mode_unset": "TRADING_MODE is not set",
@@ -72,20 +75,44 @@ class Environment:
         return self.mode != "unverified"
 
 
-def exchange_urls(config: object) -> Iterator[str]:
-    """Every URL or bare host name in ``config``, however deep and whatever its key."""
+def _texts(config: object) -> Iterator[str]:
+    """Every text value in ``config``, however deep and whatever its key."""
     if isinstance(config, Mapping):
         for value in config.values():
-            yield from exchange_urls(value)
+            yield from _texts(value)
     elif isinstance(config, list | tuple):
         for value in config:
-            yield from exchange_urls(value)
+            yield from _texts(value)
     elif isinstance(config, str):
-        value = config.strip()
+        yield config.strip()
+
+
+def exchange_urls(config: object) -> Iterator[str]:
+    """Every value in ``config`` that is a URL or a bare host name: what a client would use."""
+    for value in _texts(config):
         if _URL.fullmatch(value):
             yield value
         elif _BARE_HOST.fullmatch(value):
             yield f"//{value}"
+
+
+def _mentioned(config: object) -> Iterator[str]:
+    """Every address inside any text of ``config``, with or without a scheme. Only ever a reason
+    to refuse: a comment that names the right host must not stand in for the setting."""
+    for value in _texts(config):
+        yield from _URL.findall(value)
+        yield from (f"//{n}" for n in _DOTTED.findall(value) if not _NUMBER.fullmatch(n))
+
+
+def _names_production(config: object) -> bool:
+    """Does any text in ``config``, key or value, contain a production exchange host?
+
+    Wherever and however it is written: the URL reading above needs a well-formed address."""
+    if isinstance(config, Mapping):
+        return any(_names_production(key) or _names_production(v) for key, v in config.items())
+    if isinstance(config, list | tuple):
+        return any(_names_production(value) for value in config)
+    return isinstance(config, str) and any(d in config.casefold() for d in PRODUCTION_DOMAINS)
 
 
 def _host(url: str) -> str:
@@ -97,7 +124,7 @@ def _host(url: str) -> str:
 
 def _is_production(host: str) -> bool:
     """Any host of the production exchange, its futures and margin hosts included."""
-    return any(host == d or host.endswith("." + d) for d in ("binance.com", "binance.us"))
+    return any(host == d or host.endswith("." + d) for d in PRODUCTION_DOMAINS)
 
 
 def _host_problems(hosts: Sequence[str]) -> list[str]:
@@ -136,7 +163,8 @@ def verify(facts: Facts) -> Environment:
         return Environment("unverified", ("mode_unset",))
     section = (facts.engine_config or {}).get("exchange")
     hosts = [_host(url) for url in (*exchange_urls(section), *facts.exchange_urls)]
-    problems = _host_problems(hosts)
+    problems = ["production_host"] if _names_production(facts.engine_config) else []
+    problems += _host_problems([*hosts, *(_host(url) for url in _mentioned(section))])
     paper, testnet = _paper(facts, hosts), _testnet(facts, hosts)
     match facts.declared:
         case "paper":

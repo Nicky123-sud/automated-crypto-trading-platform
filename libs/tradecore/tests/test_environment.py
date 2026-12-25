@@ -79,6 +79,33 @@ def test_a_production_host_anywhere_is_unverified(declared: str, host: str, form
     assert "production_host" in other.reasons
 
 
+@pytest.mark.parametrize("declared", ["development", "testnet", "paper"])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"exchange": {"deep": ["go https://api.binance.com"]}},
+        {"exchange": {"deep": "https:api.binance.com"}},
+        {"exchange": {"deep": "//api.binance.com"}},
+        {"exchange": {"deep": "api.binance.com?x=1"}},
+        {"exchange": {"API.Binance.com": 1}},
+        {"webhook": {"url": "https://api.binance.us/hook"}},
+        {"api.binance.com": None},
+    ],
+)
+def test_a_production_host_in_any_text_is_unverified(declared: str, extra: dict[str, Any]) -> None:
+    config = PAPER | extra
+    if "exchange" in extra:
+        config["exchange"] = PAPER["exchange"] | extra["exchange"]
+    assert "production_host" in check(declared, config, "local").reasons
+
+
+@pytest.mark.parametrize("url", ["1.2.3.4:443", "go https://x.example", "//x.example", "x.io?a=1"])
+def test_an_address_in_any_form_in_the_exchange_section_is_unverified(url: str) -> None:
+    config = with_url("https://data-api.binance.vision/api/v3")
+    config["exchange"]["extra"] = url
+    assert "exchange_host_not_allowed" in check("paper", config).reasons
+
+
 @pytest.mark.parametrize(
     "url", ["https://testnet.binance.vision.evil.example", "https://binance.com.evil", "http://[x"]
 )
@@ -107,7 +134,9 @@ def test_a_configuration_the_start_guard_refuses_is_unverified(
 
 def test_the_exchanges_default_host_is_not_accepted_in_silence() -> None:
     """Without a market-data host Freqtrade would use the production one."""
-    assert check("paper", with_url(None)).reasons == ("market_data_host_unset",)
+    config = with_url(None)
+    assert "data-api.binance.vision" in config["exchange"]["$comment"]  # words are no setting
+    assert check("paper", config).reasons == ("market_data_host_unset",)
 
 
 def test_an_unreadable_configuration_is_unverified() -> None:
