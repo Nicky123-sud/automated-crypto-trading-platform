@@ -10,6 +10,8 @@ market data and nothing account-specific is sent):
   ``now - exchange_ts > 30 s``; the relay computes it, not the publisher;
 - every 5 s sends a heartbeat per pair from ``prices:last:<SYMBOL>``, so a dead feed shows
   ``stale: true`` within 31 s instead of silence;
+- listens for the browser's close while it relays (TD-43): a closed or reloaded page frees its place
+  and its Redis subscription at once, not at the next send. Anything the browser sends is ignored;
 - if Redis cannot be reached, sends ``{"type": "status", "status": "unavailable"}``, never an old
   price without its flag, and tries again.
 
@@ -137,6 +139,25 @@ async def _relay(websocket: WebSocket, redis: Redis) -> None:
         await pubsub.aclose()
 
 
+async def _serve(websocket: WebSocket) -> None:
+    """Relay until cancelled, or until a send finds the browser gone."""
+    while True:
+        redis = _redis_of(websocket)
+        try:
+            if redis is None:
+                raise RedisError("no redis")
+            await _relay(websocket, redis)
+        except (RedisError, OSError, TimeoutError):
+            await websocket.send_json(UNAVAILABLE)
+            await asyncio.sleep(1)
+
+
+async def _closed(websocket: WebSocket) -> None:
+    """Return when the browser closes the connection (TD-43)."""
+    while (await websocket.receive())["type"] != "websocket.disconnect":
+        pass
+
+
 @router.websocket("/api/v1/ws/prices", dependencies=[requires(Declaration.SESSION)])
 async def prices(websocket: WebSocket) -> None:
     if not _origin_allowed(websocket):
@@ -148,17 +169,14 @@ async def prices(websocket: WebSocket) -> None:
     sockets[session] += 1
     try:
         await websocket.accept()
-        while True:
-            redis = _redis_of(websocket)
-            try:
-                if redis is None:
-                    raise RedisError("no redis")
-                await _relay(websocket, redis)
-            except (RedisError, OSError, TimeoutError):
-                await websocket.send_json(UNAVAILABLE)
-                await asyncio.sleep(1)
-    except WebSocketDisconnect:
-        return
+        # The group waits for the cancelled relay, so its Redis subscription is closed before the
+        # place is given back below.
+        async with asyncio.TaskGroup() as tasks:
+            relay = tasks.create_task(_serve(websocket))
+            await _closed(websocket)
+            relay.cancel()
+    except* WebSocketDisconnect:
+        pass
     finally:
         sockets[session] -= 1
         if sockets[session] <= 0:
