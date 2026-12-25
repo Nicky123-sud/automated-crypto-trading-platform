@@ -18,6 +18,8 @@ imports neither Freqtrade nor pandas, so it is tested on the host too.
   account's own books, ``POST /v1/practice/fills``. True only for a verified 200 that says
   ``recorded``. It never approves anything. :meth:`HttpRiskClient.report_open_orders` (S4-22)
   does the same for the complete list of open orders, ``POST /v1/practice/orders``.
+- :meth:`HttpRiskClient.configurations` (S4-23): the owner-approved strategy configurations in
+  force, for the launcher that starts the bot.
 
 Every failure is a refusal with a fixed reason, never an exception: a timeout (1 s), a refused
 connection, an answer whose ``X-Risk-Response-Signature`` is missing or wrong (F1: unsigned, another
@@ -69,6 +71,7 @@ __all__ = [
 
 APPROVALS_PATH: Final = "/v1/approvals"
 HALT_CHECK_PATH: Final = "/v1/halt-check"
+CONFIGURATIONS_PATH: Final = "/v1/strategy-configurations"
 PRACTICE_FILLS_PATH: Final = "/v1/practice/fills"
 PRACTICE_ORDERS_PATH: Final = "/v1/practice/orders"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
@@ -430,6 +433,24 @@ class HttpRiskClient:
                 "open_orders": [_order_body(o) for o in orders],
             },
         )
+
+    def configurations(self) -> dict[str, Any] | None:
+        """S4-23: the approved configurations in force, as the service answers them; ``None``
+        unless a verified 200 answers this very request (a fresh ``request_id``, as TD-36)."""
+        request_id = self._new_request_id()
+        body = json.dumps(
+            {"account_id": self._account_id, "request_id": request_id}, separators=(",", ":")
+        ).encode()
+        answer = self._post(CONFIGURATIONS_PATH, body)
+        if isinstance(answer, str) or answer[0] != 200:
+            return None
+        try:
+            parsed = json.loads(answer[1])
+        except ValueError:
+            return None
+        if not isinstance(parsed, dict) or parsed.get("request_id") != request_id:
+            return None
+        return parsed
 
     def _report(self, path: str, content: Callable[[], dict[str, Any]]) -> bool:
         """True only for a verified 200 that says ``recorded``; never raises."""

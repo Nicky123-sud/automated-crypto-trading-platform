@@ -23,6 +23,7 @@ All records are **Provisional**. They are my recommendations, and none becomes A
 | [ADR-015](ADR-015-capped-dca-dropped-v1.md) | Capped DCA dropped from v1 | Approved (A64, 24 Dec 2026) | A64, C6 | Done | DCA needs a new ADR to return |
 | [ADR-016](ADR-016-exposure-caps.md) | Exposure caps: 30% per pair, 60% in total, practice and testnet accounts | Direction **Approved (A72)**; details Provisional until merged | A72 | Now | On top of A3, A4 and A5, which are unchanged |
 | [ADR-017](ADR-017-practice-account-books.md) | The practice account keeps its own books; Freqtrade reports fills to them | Direction **Approved (A72)**; details Provisional until merged | A72 | Now | Resolves S4-20 (#325); refines ADR-011 R7 |
+| [ADR-018](ADR-018-approved-configuration-to-the-bot.md) | The bot gets its approved configuration from the risk service; a launcher starts it, in cash when nothing is approved | Provisional until merged | A15, A32 | Now | S4-23 (#328) |
 
 Planned:
 - the ML stack ADR (S5-01);

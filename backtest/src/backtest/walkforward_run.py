@@ -9,7 +9,8 @@ catalog row (S3-06 on S3-05's framework; FR-17, G2).
         --windows 6 --in-sample-days 120 --out-of-sample-days 60 \\
         --grid ema_fast=8,12,16 --grid ema_slow=40,50,60 --grid atr_mult=1.5,2.0,2.5 --seed 2026
 
-Inputs: candles from the local ``candles`` table (a gap refuses the run), the strategy file, the
+Inputs: candles from the local ``candles`` table (a gap refuses the run) and, for slippage, the 1m
+candles of the same period (TD-46; a missing minute refuses the fills there), the strategy file, the
 fee table, the slippage and spread calibration (git-ignored, A32), the exchange rules and the
 code commit. Every window and variant is one Freqtrade backtest in the pinned image
 (``backtest.freqtrade_source``); the realism layer re-fills each at 1x and 2x costs.
@@ -30,6 +31,7 @@ import hashlib
 import os
 import sys
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -170,6 +172,7 @@ def main(
             entry_window=args.entry_window,
         )
         store = seams.store(env)
+        minutes = runner.minutes_for(seams, env, candles, args.timeframe, args.start, args.end)
     except GapError as gap:
         err.write(f"REFUSED: {gap}\n")
         return REFUSED
@@ -194,10 +197,12 @@ def main(
         backtest=seams.backtest,
     )
     try:
-        result = wf.run(source, grid, candles, periods, setup)
+        result = wf.run(source, grid, candles, periods, replace(setup, minutes=minutes))
     except (FreqtradeError, IntentFormatError, wf.LeakageError, OSError) as exc:
         err.write(f"FAILED: {exc}\n")
         return FREQTRADE_FAILED
+    finally:
+        minutes.close()
 
     decision = g2.g2(result)
     built = wf.report(result, decision)
@@ -226,8 +231,10 @@ def main(
         start=args.start,
         end=args.end,
         code_commit=commit,
+        minutes=minutes.digests,
     )
     built["inputs_hash"] = hashed
+    built["missing_minutes"] = dict(minutes.missing)
     catalog_row = Run(
         strategy=name,
         run_kind="walk_forward",
