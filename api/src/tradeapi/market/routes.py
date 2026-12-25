@@ -26,7 +26,7 @@ __all__ = ["MAX_ROWS", "router"]
 MAX_ROWS: Final = 5_000
 EXCHANGE: Final = "binance"
 Pair = Literal["BTC/USDT", "ETH/USDT", "BNB/USDT"]
-Timeframe = Literal["1m", "5m", "1h", "1d"]
+Timeframe = Literal["1m", "5m", "15m", "1h", "4h", "1d"]
 BAD_RANGE: Final = ApiError(422, "invalid_range", "from must be before to, both with a time zone")
 
 router = APIRouter(prefix="/api/v1", tags=["market"])

@@ -225,7 +225,7 @@ class RiskServiceTests(unittest.TestCase):
         Service.answers["/v1/halt-check"] = (200, {"halted": True, "reasons": ["account_halt:L2"]})
         instance = self.strategy()
         data: dict[str, Any] = {"stop_price": "98.0"}
-        trade = SimpleNamespace(entry_side="buy", get_custom_data=data.get)
+        trade = SimpleNamespace(entry_side="buy", stop_loss=98.0, get_custom_data=data.get)
         self.assertIsNone(instance.custom_exit("BTC/USDT", trade, START, 90.0, -0.1))  # type: ignore[arg-type]
         self.assertIsInstance(
             instance.custom_stoploss("BTC/USDT", trade, START, 90.0, -0.1, False),  # type: ignore[arg-type]
@@ -275,6 +275,10 @@ class RiskServiceTests(unittest.TestCase):
             "side": side,
             "ft_order_side": side,
             "ft_is_open": False,
+            "order_type": "limit",
+            "safe_amount": 0.0123,
+            "safe_placement_price": 100.2,
+            "order_date_utc": START,
             "safe_filled": 0.0123,
             "safe_price": 100.1,
             "order_filled_utc": START,
@@ -293,9 +297,10 @@ class RiskServiceTests(unittest.TestCase):
         instance.order_filled("BTC/USDT", trade, trade.orders[-1], START)  # type: ignore[arg-type]
         sent = self.reports()
         self.assertEqual(
-            [(s["fill_ref"], s["side"]) for s in sent], [("e1", "buy"), ("x1", "sell")]
+            [(s["order"]["order_ref"], s["order"]["side"]) for s in sent],
+            [("e1", "buy"), ("x1", "sell")],
         )
-        self.assertEqual([s["client_order_id"] for s in sent], [CLIENT_ID, None])
+        self.assertEqual([s["order"]["client_order_id"] for s in sent], [CLIENT_ID, None])
         self.assertEqual((sent[0]["quantity"], sent[0]["price"]), ("0.01230000", "100.10000000"))
         self.assertEqual(trade.data["practice_reported"], ["e1", "x1"])
 
@@ -305,9 +310,10 @@ class RiskServiceTests(unittest.TestCase):
         trade = self.trade(self.order("e1"))
         instance.order_filled("BTC/USDT", trade, trade.orders[0], START)  # type: ignore[arg-type]
         self.assertEqual(self.stake(instance), 0.0)
-        with mock.patch("freqtrade.persistence.Trade.get_trades_proxy", return_value=[trade]):
+        with self.trades(trade):
             instance.bot_loop_start(START)
             self.assertEqual(self.stake(instance), 0.0)
+            self.assertEqual(self.open_reports(), [])  # its order would look cancelled
             Service.answers["/v1/practice/fills"] = (200, {"recorded": True, "result": "recorded"})
             instance.bot_loop_start(START)
         self.assertGreater(self.stake(instance), 0)
@@ -322,9 +328,75 @@ class RiskServiceTests(unittest.TestCase):
         ):
             instance.bot_loop_start(START)
         self.assertEqual(self.stake(instance), 0.0)
-        with mock.patch("freqtrade.persistence.Trade.get_trades_proxy", return_value=[]):
+        with self.trades():
             instance.bot_loop_start(START)
         self.assertGreater(self.stake(instance), 0)
+
+    # S4-22: the bot's open orders -------------------------------------------------------
+
+    def trades(self, *trades: SimpleNamespace) -> Any:
+        return mock.patch.multiple(
+            "freqtrade.persistence.Trade",
+            get_trades_proxy=lambda: list(trades),
+            get_open_trades=lambda: list(trades),
+        )
+
+    def open_reports(self) -> list[list[dict[str, Any]]]:
+        return [s["open_orders"] for p, _, s in Service.seen if p == "/v1/practice/orders"]
+
+    def test_the_open_orders_are_reported_only_when_they_change(self) -> None:
+        Service.answers["/v1/practice/orders"] = (503, {"recorded": False, "reasons": ["x"]})
+        instance = self.strategy()
+        stop = self.order("s1", "sell", ft_order_side="stoploss", ft_is_open=True)
+        exit_order = self.order("x1", "sell", order_type="market", ft_is_open=True)
+        trade = self.trade(self.order("e1", ft_is_open=True), stop, exit_order)
+        with self.trades(trade):
+            instance.bot_loop_start(START)
+            Service.answers["/v1/practice/orders"] = (200, {"recorded": True})
+            instance.bot_loop_start(START)  # not delivered before: sent again
+            instance.bot_loop_start(START)  # unchanged: not sent
+        with self.trades():
+            instance.bot_loop_start(START)
+        reports = self.open_reports()
+        self.assertEqual([len(r) for r in reports], [3, 3, 0])
+        self.assertEqual(
+            [
+                (o["order_ref"], o["order_type"], o["price"], o["client_order_id"])
+                for o in reports[1]
+            ],
+            [
+                ("e1", "limit", "100.20000000", CLIENT_ID),
+                ("s1", "stop", "100.20000000", None),
+                ("x1", "market", None, None),
+            ],
+        )
+
+    def test_an_open_entry_keeps_its_approval_across_a_restart(self) -> None:
+        Service.answers["/v1/practice/orders"] = (200, {"recorded": True})
+        instance = self.strategy()
+        self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+        trade = self.trade(self.order("e1", ft_is_open=True))
+        trade.data.clear()  # as Freqtrade creates it
+        with self.trades(trade):
+            instance.bot_loop_start(START)
+            self.assertEqual(trade.data["client_order_id"], CLIENT_ID)
+            self.assertEqual(trade.data["stop_price"], "98.0")
+            self.assertEqual(self.open_reports()[0][0]["client_order_id"], CLIENT_ID)
+
+    def test_a_halt_cancels_an_unfilled_entry_and_nothing_else(self) -> None:
+        def cancels(instance: SignalWithStop, side: str) -> bool:
+            order = self.order("o", side, ft_is_open=True, status="open")
+            trade = self.trade(order)
+            trade.exit_side = "sell"
+            return instance.ft_check_timed_out(trade, order, START)  # type: ignore[arg-type]
+
+        self.assertFalse(cancels(self.strategy(), "buy"))
+        for answer in ((200, {"halted": True, "reasons": ["account_halt:L2"]}), (503, {})):
+            with self.subTest(answer=answer):
+                Service.answers["/v1/halt-check"] = answer
+                self.assertTrue(cancels(self.strategy(), "buy"))
+                self.assertFalse(cancels(self.strategy(), "sell"))
+                self.assertFalse(cancels(self.strategy(RunMode.BACKTEST), "buy"))
 
     def test_backtests_report_nothing(self) -> None:
         instance = self.strategy(RunMode.BACKTEST)

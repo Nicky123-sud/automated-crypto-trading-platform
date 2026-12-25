@@ -495,7 +495,7 @@ def test_without_redis_every_price_is_unavailable(redis: FakeRedis | None) -> No
     "query",
     [
         "symbol=SOL/USDT&timeframe=1h&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z",
-        "symbol=BTC/USDT&timeframe=15m&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z",
+        "symbol=BTC/USDT&timeframe=2h&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z",
         "symbol=BTC/USDT&timeframe=1h&from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z",
         "symbol=BTC/USDT&timeframe=1h&from=2026-01-01T00:00:00&to=2026-01-02T00:00:00",
         "symbol=BTC/USDT&timeframe=1h",

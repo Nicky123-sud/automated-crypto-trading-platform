@@ -40,7 +40,7 @@ export type FillItem = Schemas["FillOut"];
 export type NotTrading = Schemas["NotTradingOut"];
 export type GateReasons = Schemas["GateReasons"];
 export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
-export type Timeframe = "1m" | "5m" | "1h" | "1d";
+export type Timeframe = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
 export interface CandleQuery {
   symbol: Pair;
   timeframe: Timeframe;

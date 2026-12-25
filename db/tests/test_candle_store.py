@@ -16,7 +16,7 @@ if not os.environ.get("DATABASE_URL"):
 
 import psycopg
 from engine.downloader.binance_vision import Candle
-from engine.downloader.store import find_gaps, insert_candles
+from engine.downloader.store import TIMEFRAMES, find_gaps, insert_candles
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 MINUTE = timedelta(minutes=1)
@@ -81,3 +81,18 @@ def test_numeric_round_trip_never_goes_through_float(
     assert row is not None
     assert all(isinstance(value, Decimal) for value in row)
     assert row == (exact.open, exact.high, exact.low, exact.close, exact.volume)
+
+
+@pytest.mark.parametrize("timeframe", ["15m", "4h"])
+def test_the_research_timeframes_are_stored_once_with_gaps_reported(
+    conn: psycopg.Connection[tuple[object, ...]], timeframe: str
+) -> None:
+    """S3-14: a day of candles from 00:00 UTC, the third one missing, inserted twice."""
+    step = TIMEFRAMES[timeframe]
+    count = timedelta(days=1) // step
+    one = Decimal(1)
+    rows = [Candle(T0 + i * step, one, one, one, one, one) for i in range(count) if i != 2]
+    assert insert_candles(conn, "test", "BTC/USDT", timeframe, rows) == count - 1
+    assert insert_candles(conn, "test", "BTC/USDT", timeframe, rows) == 0
+    gaps = find_gaps(conn, "test", "BTC/USDT", timeframe, T0, T0 + timedelta(days=1))
+    assert [(g.start, g.missing) for g in gaps] == [(T0 + 2 * step, 1)]
