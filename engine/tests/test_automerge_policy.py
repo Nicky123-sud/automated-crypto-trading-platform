@@ -136,6 +136,36 @@ def test_existing_tests_conftest_and_testnet_tests_wait(path: str, status: str) 
     assert _reasons([_file(path, status)])
 
 
+@pytest.mark.parametrize("name", ["overview", "dashboard", "smoke", "auth", "logout"])
+@pytest.mark.parametrize("status", ["modified", "removed", "changed"])
+def test_an_existing_browser_test_waits(name: str, status: str) -> None:
+    page = _file("web/src/features/orders/Orders.tsx")
+    spec = f"web/e2e/{name}.spec.ts"
+    assert _reasons([page, _file(spec, status)]) == [f"{spec} ({status}) needs the owner"]
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "web/e2e/users.ts",
+        "web/e2e/totp.ts",
+        "web/e2e/session.ts",
+        "web/e2e/sign-in.setup.ts",
+        "web/e2e/more.setup.ts",
+        "web/e2e/kill-switch.spec.ts",
+        "web/e2e/testnet.spec.ts",
+    ],
+)
+def test_browser_test_helpers_and_sensitive_new_tests_wait(path: str) -> None:
+    assert _reasons([_file(path, "added")])
+
+
+@pytest.mark.parametrize("target", ["web/e2e/overview-old.txt", "web/e2e/renamed.spec.ts"])
+def test_a_renamed_browser_test_waits(target: str) -> None:
+    moved = _file(target, "renamed", previous_filename="web/e2e/overview.spec.ts")
+    assert "web/e2e/overview.spec.ts (renamed away) needs the owner" in _reasons([moved])
+
+
 def test_a_rename_out_of_a_protected_path_waits() -> None:
     moved = _file("docs/research/old.md", "renamed", previous_filename="docs/decision-register.md")
     assert _reasons([moved]) == ["docs/decision-register.md (renamed away) needs the owner"]
