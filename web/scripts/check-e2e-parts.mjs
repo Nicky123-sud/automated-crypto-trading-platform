@@ -15,7 +15,6 @@ export function problems(whole, parts) {
   const found = [];
   const counts = new Map(whole.map((test) => [test.key, 0]));
   for (const [part, tests] of Object.entries(parts)) {
-    if (!tests.some((test) => test.project !== SET_UP)) found.push(`${part} has no tests of its own`);
     for (const test of tests) {
       if (counts.has(test.key)) counts.set(test.key, counts.get(test.key) + 1);
       else found.push(`only in ${part}, not in the unsplit run: ${test.key}`);

@@ -23,7 +23,7 @@ INFERRED: six more screens bring browser tests with security keys or codes (pass
 
 ## Detailed instructions
 1. Run the job as parts side by side (a matrix). Each part starts its own stack and its own throwaway users, so each has its own sign-in limit and codes.
-2. One simple split is by browser: Chromium with the security-key tests in one part, Chromium without them in a second, Firefox in a third. The `sign-in` and `logout` projects run in each part that needs them.
+2. One simple split is by browser: Chromium without the security-key tests in one part, Firefox in another, and the security-key tests divided by file over further parts (changed on 25 Dec 2026: on PR #395 the job took 25.5 minutes, most of the growth from key tests). The `sign-in` and `logout` projects run in each part that needs them.
 3. A test or a script proves that the parts together list exactly the tests of the unsplit run (`playwright test --list`).
 4. `governance-checks` (the required check) needs every part, so a failure or a skip in one still blocks the merge.
 5. Each part keeps its own report artifact, with its own name.

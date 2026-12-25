@@ -689,10 +689,11 @@ jobs:
     timeout-minutes: 30
     # TD-59: side by side, each part on its own stack with its own users, so each has its own sign-in
     # limit and codes. governance-checks needs every part. The web job proves nothing falls between.
+    # The security-key tests are dealt out by file. For one more part, change the names here only.
     strategy:
       fail-fast: false
       matrix:
-        part: [chromium, chromium-keys, firefox]
+        part: [chromium, firefox, chromium-keys-1-of-3, chromium-keys-2-of-3, chromium-keys-3-of-3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:

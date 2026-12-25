@@ -18,7 +18,6 @@ describe("the parts of the browser check", () => {
   it.each([
     ["a test in no part", { a: [signIn, one], b: [signIn] }, "in 0 parts instead of 1: [firefox] two"],
     ["a test in two parts", { a: [signIn, one, two], b: [signIn, two] }, "in 2 parts instead of 1: [firefox] two"],
-    ["a part without tests", { a: [signIn, one, two], b: [signIn] }, "b has no tests of its own"],
     ["a part without its sign-in", { a: [signIn, one], b: [two] }, "b lacks: [sign-in] user A"],
     [
       "a test the unsplit run lacks",

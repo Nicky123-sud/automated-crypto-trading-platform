@@ -111,11 +111,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 ## 2026-12-25 TD-59 (#396): the browser check runs as parts side by side (Claude Code, cloud session)
 - **Objective:** the browser check finishes well inside its 30-minute limit, with every browser test it has.
-- **Implementation completed:** the `e2e` job is a matrix of three parts, `chromium`, `chromium-keys` and `firefox`. Each has its own stack, users and report. `governance-checks` still needs `e2e`, so one failing part blocks the merge. A script in the `web` job lists the tests of the unsplit run and of the parts and fails when they differ.
+- **Implementation completed:** the `e2e` job is a matrix of five parts: `chromium`, `firefox`, and three that share out the security-key test files. Each has its own stack, users and report. `governance-checks` still needs `e2e`, so one failing part blocks the merge. A script in the `web` job lists the tests of the unsplit run and of the parts and fails when they differ.
 - **Files changed:** `.github/workflows/ci.yml`, `web/playwright.config.ts`, `web/scripts/check-e2e-parts.mjs` with its types and unit test, `BROWSER_TESTS.md`, `CI_CD_STRATEGY.md`, backlog, ticket.
-- **Tests executed (VERIFIED, local):** the unsplit list is the same 56 tests before and after; the parts hold the same 56 (27, 1 and 26, and the 2 sign-ins in each part). The script's unit test fails it on a test in no part, in two parts, and on a part without its sign-in. Times: in the PR's CI run.
+- **Tests executed (VERIFIED, local):** the unsplit list is the same 56 tests before and after; the parts hold the same 56 (27 in `chromium`, 26 in `firefox`, 1 with security keys, and the 2 sign-ins in each part); with the tests of the open #395 added, the same 63. The script's unit test fails it on a test in no part, in two parts, and on a part without its sign-in. Times: in the PR's CI run.
 - **Security findings:** none. No new permission, secret or action; the sign-in and request limits are unchanged.
-- **Known limitations:** two more jobs per run. The security-key tests stay in one part because they share a saved key, so that part grows with each new key screen.
+- **Known limitations:** four more jobs per run. Two of the security-key parts only sign in until #395 and the later key screens bring their tests.
 - **Outstanding dependencies:** #387 merges first (same workflow file); independent review; the owner's "merge N" (critical: CI workflow).
 - **Next recommended task:** #335 Part A.
 

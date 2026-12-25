@@ -30,7 +30,7 @@ Other workflows:
 ## 3. Planned extensions
 | Phase | Job | Issue |
 |---|---|---|
-| 2 | `web`, `e2e`, `images` (Trivy), `dast` (ZAP) | S2-11: **active** since 25 Dec 2026 (PR #181). `e2e` runs as three parts side by side, each on its own stack: `chromium`, `chromium-keys`, `firefox` (TD-59). The `web` job proves that together they hold every browser test once |
+| 2 | `web`, `e2e`, `images` (Trivy), `dast` (ZAP) | S2-11: **active** since 25 Dec 2026 (PR #181). `e2e` runs as parts side by side, each on its own stack: `chromium`, `firefox`, and three for the security-key tests (TD-59). The `web` job proves that together they hold every browser test once |
 | 2 | OpenAPI and web-client staleness checks | S2-08, S2-09 |
 | 4 | `adversarial`; risk-service coverage gate | S4-14, S4-02 |
 | 6 | `deploy` (manual, GitHub environment with the owner as required reviewer, OIDC to SSM; guard runs before start) | S6-02 |
