@@ -104,6 +104,15 @@ ORDER_TYPES: Final[Mapping[tuple[str, str], frozenset[str]]] = {
         }
     ),
 }
+# A key or secret is visible ASCII only: a CR, LF, space or control character would reach the
+# X-MBX-APIKEY header, and http.client's "invalid header value" error quotes the value.
+KEY_CHARS_RE: Final = re.compile(r"[\x21-\x7e]{1,256}")
+# The only refusals a case may tolerate (CO-8a section 6): HTTP 400, the code and the message.
+T4_REFUSAL: Final = (-2010, "Stop price would trigger immediately.")
+T8_REFUSAL: Final = (-2010, "Duplicate order sent.")
+UNKNOWN_ORDER: Final = (-2011, "Unknown order sent.")
+# What the venue may report for a stop that triggered before T6's first cancel (section 10).
+TRIGGERED_STATUSES: Final = frozenset({"PARTIALLY_FILLED", "FILLED"})
 CLIENT_ID_PARAMS: Final = ("newClientOrderId", "origClientOrderId", "cancelOrigClientOrderId")
 # m19-<UTC YYYYMMDDHHMMSS><4 hex>-<case>; at most 26 characters (Binance allows 36).
 CLIENT_ID_RE: Final = re.compile(r"^m19-\d{14}[0-9a-f]{4}-(T1|T2|T4|T5|T7|T9b|T9s|T9x|R2)$")
@@ -193,6 +202,15 @@ class VenueError(ProbeError):
         self.msg = str(msg)[:200] if msg is not None else ""
         super().__init__(f"HTTP {status} code {self.code}: {self.msg}")
 
+    def is_(self, expected: tuple[int, str]) -> bool:
+        """HTTP 400 with exactly this code and message (case and surrounding space ignored)."""
+        code, msg = expected
+        return (
+            self.status == 400
+            and self.code == code
+            and self.msg.strip().casefold() == msg.strip().casefold()
+        )
+
 
 class StopRunError(ProbeError):
     """Stop further cases; the cleanup still runs."""
@@ -272,6 +290,15 @@ def check_request(method: str, path: str, params: Mapping[str, str]) -> None:
             raise GuardError(f"{name} is not an m19 client ID of this run's form")
 
 
+def require_key_chars(name: str, value: str | None) -> None:
+    """Refuse a key with whitespace or a control character; the value itself is never shown."""
+    if value is not None and value != "" and not KEY_CHARS_RE.fullmatch(value):
+        raise UsageError(
+            f"{name} holds a space, line break or control character (often a CR from a Windows "
+            "file); remove it and set the variable again. The value is not shown."
+        )
+
+
 class Client:
     """Every request goes through :meth:`call`, which applies every check before sending."""
 
@@ -284,6 +311,8 @@ class Client:
         read_only: bool = False,
         clock_ms: Callable[[], int] = lambda: time.time_ns() // 1_000_000,
     ) -> None:
+        for name, value in ((KEY_ENV, key), (SECRET_ENV, secret)):
+            require_key_chars(name, value)
         self._transport = transport
         self._key = key
         self._secret = secret
@@ -323,6 +352,8 @@ class Client:
             status, body = self._transport(method, url, headers)
         except (OSError, http.client.HTTPException) as exc:
             raise TransportError(f"no answer ({type(exc).__name__})") from None
+        except ValueError:  # e.g. an invalid header: its message may quote the key
+            raise GuardError("the request could not be built; nothing was shown") from None
         if 300 <= status < 400:
             raise RedirectError(f"HTTP {status}: redirects are never followed")
         try:
@@ -336,6 +367,21 @@ class Client:
 
 
 # --- Values ----------------------------------------------------------------------------------
+
+
+def is_stop_refusal(exc: VenueError) -> bool:
+    """T2's refusal counts as evidence for ADR-010 only as HTTP 400, code -2010, and not for
+    one of the known reasons that say nothing about stop orders (balance, duplicate, would
+    trigger at once)."""
+    unrelated = {
+        m.casefold()
+        for m in (
+            "Account has insufficient balance for requested action.",
+            T8_REFUSAL[1],
+            T4_REFUSAL[1],
+        )
+    }
+    return exc.status == 400 and exc.code == -2010 and exc.msg.strip().casefold() not in unrelated
 
 
 def dec(value: object) -> Decimal:
@@ -426,7 +472,11 @@ class Balances:
 
 def balances(client: Client) -> Balances:
     """BTC and USDT only; every other account field is ignored."""
-    rows = {b.get("asset"): b for b in client.call("GET", "/api/v3/account").get("balances", [])}
+    answer = client.call("GET", "/api/v3/account")
+    listed = answer.get("balances") if isinstance(answer, dict) else None
+    if not isinstance(listed, list) or not all(isinstance(b, dict) for b in listed):
+        raise StopRunError("account did not answer with a balances list")
+    rows = {b.get("asset"): b for b in listed}
     btc, usdt = rows.get(BASE_ASSET, {}), rows.get(QUOTE_ASSET, {})
     return Balances(
         dec(btc.get("free", "0")),
@@ -437,8 +487,11 @@ def balances(client: Client) -> Balances:
 
 
 def open_orders(client: Client) -> list[dict[str, Any]]:
+    """Only a list of order objects is an answer; anything else is never read as "no orders"."""
     answer = client.call("GET", "/api/v3/openOrders", {"symbol": SYMBOL})
-    return [o for o in answer if isinstance(o, dict)] if isinstance(answer, list) else []
+    if not isinstance(answer, list) or not all(isinstance(o, dict) for o in answer):
+        raise StopRunError("openOrders did not answer with a list of orders")
+    return answer
 
 
 # --- Cases -----------------------------------------------------------------------------------
@@ -482,6 +535,9 @@ class Probe:
     q: Decimal = Decimal(0)
     open_stop: str | None = None
     t2_params: dict[str, str] | None = None
+    # The sell-back cap: BTC this run's buys added, and BTC it has sold since (fix: cap R2/T7/T9x).
+    bought: Decimal = Decimal(0)
+    sold: Decimal = Decimal(0)
 
     @property
     def prefix(self) -> str:
@@ -625,6 +681,7 @@ class Probe:
         answer = self.place("T1", ORDER, params, cid)
         after = balances(self.client)
         rules, p2 = self._rules(), self._p2()
+        self._count_buy(answer, after.btc_free - p2.btc_free)
         # Q is the free-BTC increase (a fee taken in BTC is already deducted), never executedQty.
         self.q = round_down(after.btc_free - p2.btc_free, rules.step)
         self.note("T1", client_id=cid, response=redact(answer), q=fmt(self.q))
@@ -638,7 +695,7 @@ class Probe:
         try:
             answer = self.place("T4", ORDER, params, cid)
         except VenueError as exc:
-            if exc.status == 400 and exc.code == -2010:  # the expected refusal
+            if exc.is_(T4_REFUSAL):  # the expected refusal; any other -2010 stops the run
                 still = [o for o in open_orders(self.client) if o.get("clientOrderId") == cid]
                 self.note("T4", client_id=cid, **error_record(exc), order_created=bool(still))
                 if still:
@@ -657,6 +714,8 @@ class Probe:
         try:
             answer = self.place("T2", ORDER, params, cid)
         except VenueError as exc:
+            if not is_stop_refusal(exc):  # not evidence about stops: stop; cleanup sells back
+                raise
             # CO-8a section 10: skip T3, T5, T6 and T8, sell back (T7), then stop.
             self.note("T2", client_id=cid, **error_record(exc))
             if "T7" in self.cases:
@@ -685,7 +744,7 @@ class Probe:
             # A refused duplicate is the expected answer, so T8 is sent once and never queried.
             answer = self.client.call("POST", ORDER, params)
         except VenueError as exc:
-            if exc.status == 400 and exc.code == -2010:  # "Duplicate order sent."
+            if exc.is_(T8_REFUSAL):  # any other -2010 (e.g. insufficient balance) stops the run
                 stops = [o for o in open_orders(self.client) if o.get("type") == "STOP_LOSS_LIMIT"]
                 self.note("T8", **error_record(exc), open_stops=len(stops))
                 return
@@ -698,27 +757,72 @@ class Probe:
         last = last_price(self.client)
         params = self.stop_params("T5", "T5", last, self.q)
         params.update({"cancelReplaceMode": "STOP_ON_FAILURE", "cancelOrigClientOrderId": old})
-        answer = self.place("T5", CANCEL_REPLACE, params, params["newClientOrderId"])
-        self.note("T5", client_id=params["newClientOrderId"], response=redact(answer))
-        if answer.get("newOrderResult") == "SUCCESS":
-            self.open_stop = params["newClientOrderId"]
+        new = params["newClientOrderId"]
+        try:
+            answer = self.place("T5", CANCEL_REPLACE, params, new)
+        except StopRunError:
+            # The answer was lost and the new stop was not found: T2's stop may still rest.
+            self._track_stop("T5", old)
+            raise
+        self.note("T5", client_id=new, response=redact(answer))
+        if not isinstance(answer, dict):
+            raise StopRunError("T5: the cancel-replace answer is not an object")
+        if "newOrderResult" in answer:  # the venue's own cancel-replace answer
+            if answer.get("newOrderResult") != "SUCCESS":
+                self._track_stop("T5", old)
+                raise StopRunError("T5: the new stop was not placed")
+            self.open_stop = new
+            return
+        # Lost answer, then found by querying the new stop (section 10): track what it reports.
+        if answer.get("status") in OPEN_STATUSES:
+            self.open_stop = new
+            self._track_stop("T5", old, keep=False)
+            return
+        self.open_stop = None
+        raise StopRunError(f"T5: the new stop is {answer.get('status')}, not open")
+
+    def _track_stop(self, case: str, cid: str, *, keep: bool = True) -> None:
+        """Query a stop whose state is uncertain; keep it as the open stop while it rests."""
+        state = self.client.call("GET", ORDER, {"symbol": SYMBOL, "origClientOrderId": cid})
+        status = state.get("status") if isinstance(state, dict) else None
+        self.note(case, tracked=cid, order=redact(state))
+        if status in OPEN_STATUSES:
+            if keep:
+                self.open_stop = cid
+            else:
+                self.findings.append(f"{case}: the replaced stop is still open")
+        elif self.open_stop == cid:
+            self.open_stop = None
 
     def _t6(self) -> None:
         stop = self._open_stop()
         target = {"symbol": SYMBOL, "origClientOrderId": stop}
         try:
             first = self.client.call("DELETE", ORDER, target)
-            self.note("T6", client_id=stop, cancel=redact(first))
         except VenueError as exc:
-            if exc.code != -2011:  # triggered meanwhile
+            # Tolerated only as "Unknown order sent." for a stop that the venue reports as
+            # triggered (section 10); any other error, or any other status, stops the run.
+            if not exc.is_(UNKNOWN_ORDER):
                 raise
             filled = self.client.call("GET", ORDER, target)
+            status = filled.get("status") if isinstance(filled, dict) else None
             self.note("T6", client_id=stop, cancel=error_record(exc), order=redact(filled))
+            if status not in TRIGGERED_STATUSES:
+                raise StopRunError(
+                    f"T6: cancel refused, and the stop's status is {status}"
+                ) from None
             self.findings.append("T6: the stop had triggered before the cancel")
+        else:
+            self.note("T6", client_id=stop, cancel=redact(first))
+            status = first.get("status") if isinstance(first, dict) else None
+            if status != "CANCELED":
+                self.findings.append(f"T6: the cancel answered {status}, not CANCELED")
         self.open_stop = None
         try:
             again = self.client.call("DELETE", ORDER, target)
         except VenueError as exc:
+            if not exc.is_(UNKNOWN_ORDER):  # the expected answer; any other error stops the run
+                raise
             self.note("T6", repeat_cancel=error_record(exc))
         else:
             self.findings.append("T6: a repeat cancel was accepted")
@@ -741,8 +845,11 @@ class Probe:
             "quoteOrderQty": QUOTE_QTY,
             "newClientOrderId": buy_id,
         }
-        self.note("T9", client_id=buy_id, response=redact(self.place("T9", ORDER, buy, buy_id)))
-        q2 = round_down(balances(self.client).btc_free - before.btc_free, rules.step)
+        bought = self.place("T9", ORDER, buy, buy_id)
+        self.note("T9", client_id=buy_id, response=redact(bought))
+        gain = balances(self.client).btc_free - before.btc_free
+        self._count_buy(bought, gain)
+        q2 = round_down(gain, rules.step)
         params = self.stop_params("T9", "T9s", last_price(self.client), q2)
         stop = params["newClientOrderId"]
         self.note("T9", client_id=stop, response=redact(self.place("T9", ORDER, params, stop)))
@@ -765,15 +872,31 @@ class Probe:
             raise StopRunError("no open stop")
         return self.open_stop
 
+    def _count_buy(self, answer: Any, gain: Decimal) -> None:
+        """Add a buy to the cap: the free-BTC gain, never more than the order's executedQty."""
+        executed = answer.get("executedQty") if isinstance(answer, dict) else None
+        added = max(gain, Decimal(0))
+        if executed is not None:
+            added = min(added, dec(executed))
+        self.bought += added
+
     def _sell_back(self, suffix: str) -> dict[str, Any]:
-        """Sell the free-BTC gain over P2, rounded down, if it is above the notional minimum."""
+        """Sell the free-BTC gain over P2, rounded down, if it is above the notional minimum.
+
+        Never more than this run's buys added less what it has sold: BTC that arrived from
+        elsewhere stays, and the R3 check then reports CLEANUP REQUIRED.
+        """
         rules, p2 = self._rules(), self._p2()
-        delta = round_down(balances(self.client).btc_free - p2.btc_free, rules.step)
+        gain = round_down(balances(self.client).btc_free - p2.btc_free, rules.step)
+        cap = round_down(max(self.bought - self.sold, Decimal(0)), rules.step)
+        delta = min(gain, cap)
+        capped = {"capped_from": fmt(gain), "cap": fmt(cap)} if gain > cap else {}
         last = last_price(self.client)
         if delta <= 0 or delta * last < rules.min_notional:
             return {
                 "quantity": fmt(max(delta, Decimal(0))),
                 "skipped": "below the notional minimum",
+                **capped,
             }
         cid = self.cid(suffix)
         params = {
@@ -783,7 +906,9 @@ class Probe:
             "quantity": fmt(delta),
             "newClientOrderId": cid,
         }
-        return {"client_id": cid, "response": redact(self.place(suffix, ORDER, params, cid))}
+        self.sold += delta  # counted before sending: a lost answer never allows a second sale
+        answer = self.place(suffix, ORDER, params, cid)
+        return {"client_id": cid, "response": redact(answer), **capped}
 
     # -- cleanup (sections 7 and 8) --------------------------------------------------------
 
@@ -914,6 +1039,8 @@ def _keys(environ: Mapping[str, str]) -> tuple[str, str]:
     key, secret = environ.get(KEY_ENV, ""), environ.get(SECRET_ENV, "")
     if not key or not secret:
         raise UsageError(f"set {KEY_ENV} and {SECRET_ENV}")
+    require_key_chars(KEY_ENV, key)
+    require_key_chars(SECRET_ENV, secret)
     return key, secret
 
 
@@ -940,10 +1067,10 @@ def main(
             return 0
         cases = parse_cases(args.case)
         key, secret = _keys(env)
-    except (UsageError, OSError, ValueError) as exc:
+    except (UsageError, OSError) as exc:  # our own messages, or a baseline file path
         sys.stderr.write(f"stop_orders.py: {exc}\n")
         return 1
-    except ProbeError as exc:
+    except Exception as exc:  # a ProbeError's safe message; otherwise the type name only
         sys.stderr.write(f"stop_orders.py: {json.dumps(error_record(exc))}\n")
         return 1
     probe = Probe(Client(transport, key, secret), cases, new_run_id(), sleep)

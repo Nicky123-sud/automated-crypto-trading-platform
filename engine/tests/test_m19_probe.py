@@ -519,7 +519,7 @@ def test_t2_refused_sells_back_and_stops(venue: FakeVenue) -> None:
         fail_once(
             "POST",
             "/api/v3/order",
-            lambda v, p: v.err(-2010, "Account has insufficient balance for requested action."),
+            lambda v, p: v.err(-2010, "Stop loss orders are not supported for this symbol."),
             when=case_is("T2"),
         )
     )
@@ -528,6 +528,33 @@ def test_t2_refused_sells_back_and_stops(venue: FakeVenue) -> None:
     assert "T2 refused" in records(report, "STOP")[0]["msg"]
     assert records(report, "T7")[0]["sold"]["client_id"].endswith("-T7")
     assert records(report, "T3") == [] and records(report, "T6") == []
+    assert cleanup(report)["result"] == "clean"
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "msg"),
+    [
+        (400, -2010, "Account has insufficient balance for requested action."),
+        (400, -2010, "Duplicate order sent."),
+        (400, -1013, "Filter failure: PRICE_FILTER"),
+        (400, -1021, "Timestamp for this request is outside of the recvWindow."),
+        (429, -1003, "Too many requests."),
+    ],
+)
+def test_t2_errors_that_say_nothing_about_stops_are_not_a_refusal(
+    venue: FakeVenue, status: int, code: int, msg: str
+) -> None:
+    venue.faults.append(
+        fail_once(
+            "POST", "/api/v3/order", lambda v, p: v.err(code, msg, status), when=case_is("T2")
+        )
+    )
+    result, report, _ = run(venue)
+    stop = records(report, "STOP")[0]
+    assert result == 1 and (stop["code"], stop["msg"]) == (code, msg)
+    assert "T2 refused" not in json.dumps(report)  # never recorded as evidence for ADR-010
+    assert records(report, "T2") == [] and records(report, "T7") == []
+    assert cleanup(report)["result"] == "clean" and venue.open_m19() == []
 
 
 @pytest.mark.parametrize(
@@ -988,3 +1015,285 @@ def test_p0_stops_when_prices_fall_outside_percent_price_by_side(venue: FakeVenu
     code, report, _ = run(venue)
     assert code == 1 and venue.placements() == []
     assert "PERCENT_PRICE_BY_SIDE" in records(report, "STOP")[0]["msg"]
+
+
+# --- Review of 25 Dec 2026: key characters, exact refusals, answer shapes, T5, sell-back cap ---
+
+CR_KEY = KEY + "\r\n"
+
+
+@pytest.mark.parametrize("name", ["BINANCE_TESTNET_API_KEY", "BINANCE_TESTNET_API_SECRET"])
+@pytest.mark.parametrize("bad", ["\r", "\n", "\r\n", " ", "\t", "\x00", "é"])
+@pytest.mark.parametrize("command", [["check"], ["probe", "--case", MINIMUM]])
+def test_a_key_with_a_line_break_is_refused_and_never_printed(
+    name: str, bad: str, command: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    venue = FakeVenue()
+    env = {**ENV, name: ENV[name] + bad}
+    assert m19.main(command, transport=venue, environ=env) == 1
+    out = capsys.readouterr()
+    assert venue.calls == []  # refused before any request
+    assert name in out.err and "not shown" in out.err
+    for text in (out.out, out.err):
+        assert KEY not in text and SECRET not in text
+
+
+def test_the_client_refuses_a_key_with_a_line_break() -> None:
+    with pytest.raises(m19.UsageError) as caught:
+        m19.Client(FakeVenue(), CR_KEY, SECRET)
+    assert KEY not in str(caught.value)
+
+
+@pytest.mark.parametrize("command", [["check"], ["probe", "--case", MINIMUM]])
+def test_an_error_that_quotes_the_key_is_never_printed(
+    command: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    def leaky(method: str, url: str, headers: Any) -> tuple[int, bytes]:
+        if "X-MBX-APIKEY" in headers:
+            raise ValueError(f"Invalid header value {headers['X-MBX-APIKEY']!r}")
+        return FakeVenue()(method, url, headers)
+
+    code = m19.main(command, transport=leaky, environ=ENV, sleep=lambda s: None)
+    out = capsys.readouterr()
+    assert code == 1
+    for text in (out.out, out.err):
+        assert KEY not in text and SECRET not in text
+
+
+@pytest.mark.parametrize(
+    "msg", ["Account has insufficient balance for requested action.", "Duplicate order sent."]
+)
+def test_t4_tolerates_only_the_immediate_trigger_message(venue: FakeVenue, msg: str) -> None:
+    venue.faults.append(
+        fail_once("POST", "/api/v3/order", lambda v, p: v.err(-2010, msg), when=case_is("T4"))
+    )
+    code, report, _ = run(venue)
+    assert code == 1 and records(report, "T4") == []
+    assert records(report, "STOP")[0]["msg"] == msg
+    assert not any(p["newClientOrderId"].endswith("-T2") for p in venue.placements())
+    assert cleanup(report)["result"] == "clean"
+
+
+@pytest.mark.parametrize(
+    ("code", "msg"),
+    [
+        (-2010, "Account has insufficient balance for requested action."),
+        (-2010, "Stop price would trigger immediately."),
+        (-2011, "Duplicate order sent."),
+    ],
+)
+def test_t8_tolerates_only_the_duplicate_message(venue: FakeVenue, code: int, msg: str) -> None:
+    def refuse_the_repeat(v: FakeVenue, m: str, path: str, p: dict[str, str]) -> Any:
+        if (
+            (m, path) == ("POST", "/api/v3/order")
+            and p.get("newClientOrderId", "").endswith("-T2")
+            and v.open_m19()
+        ):
+            return v.err(code, msg)
+        return None
+
+    venue.faults.append(refuse_the_repeat)
+    result, report, _ = run(venue, EVERY)
+    assert result == 1 and records(report, "T8") == []
+    assert records(report, "STOP")[0]["msg"] == msg
+    assert cleanup(report)["result"] == "clean" and venue.open_m19() == []
+
+
+def test_t6_first_cancel_refused_while_the_stop_still_rests_stops_the_run(
+    venue: FakeVenue,
+) -> None:
+    venue.faults.append(
+        fail_once(
+            "DELETE",
+            "/api/v3/order",
+            lambda v, p: v.err(-2011, "Unknown order sent."),
+            when=case_is("T2"),
+        )
+    )
+    code, report, _ = run(venue)
+    assert code == 1
+    assert "status is NEW" in records(report, "STOP")[0]["msg"]
+    assert report["findings"] == []  # never recorded as "triggered"
+    assert cleanup(report)["R1_cancelled"] and venue.open_m19() == []
+    assert cleanup(report)["result"] == "clean"
+
+
+def test_t6_first_cancel_refused_after_a_trigger_is_a_finding(venue: FakeVenue) -> None:
+    def trigger_first(v: FakeVenue, p: dict[str, str]) -> tuple[int, bytes]:
+        v.trigger(p["origClientOrderId"])
+        return v.cancel(p["origClientOrderId"])
+
+    venue.faults.append(fail_once("DELETE", "/api/v3/order", trigger_first, when=case_is("T2")))
+    code, report, _ = run(venue)
+    assert code == 0
+    assert "T6: the stop had triggered before the cancel" in report["findings"]
+    assert records(report, "T6")[0]["order"]["status"] == "FILLED"
+
+
+@pytest.mark.parametrize(
+    ("code", "msg"),
+    [
+        (-2011, "Order was not canceled due to cancel restrictions."),
+        (-1021, "Timestamp for this request is outside of the recvWindow."),
+    ],
+)
+def test_t6_first_cancel_tolerates_no_other_error(venue: FakeVenue, code: int, msg: str) -> None:
+    venue.faults.append(
+        fail_once("DELETE", "/api/v3/order", lambda v, p: v.err(code, msg), when=case_is("T2"))
+    )
+    result, report, _ = run(venue)
+    assert result == 1 and records(report, "STOP")[0]["msg"] == msg
+    assert cleanup(report)["result"] == "clean" and venue.open_m19() == []
+
+
+@pytest.mark.parametrize(
+    ("code", "msg"),
+    [
+        (-2011, "Order was not canceled due to cancel restrictions."),
+        (-1021, "Timestamp for this request is outside of the recvWindow."),
+        (-1003, "Too many requests."),
+    ],
+)
+def test_t6_repeat_cancel_tolerates_only_unknown_order(
+    venue: FakeVenue, code: int, msg: str
+) -> None:
+    def second_delete(v: FakeVenue, m: str, path: str, p: dict[str, str]) -> Any:
+        cid = p.get("origClientOrderId", "")
+        if (m, path) == ("DELETE", "/api/v3/order") and v.orders.get(cid, {}).get(
+            "status"
+        ) == "CANCELED":
+            return v.err(code, msg)
+        return None
+
+    venue.faults.append(second_delete)
+    result, report, _ = run(venue)
+    assert result == 1 and records(report, "STOP")[0]["msg"] == msg
+    assert all("repeat_cancel" not in r for r in records(report, "T6"))
+    assert cleanup(report)["result"] == "clean"
+
+
+@pytest.mark.parametrize("body", [{}, {"orders": []}, "[]", [1, 2], [None], None])
+def test_a_200_from_open_orders_that_is_not_a_list_is_never_no_orders(
+    venue: FakeVenue, body: Any
+) -> None:
+    venue.faults.append(fail_once("GET", "/api/v3/openOrders", lambda v, p: v.ok(body)))
+    code, report, _ = run(venue)
+    assert code == 1 and venue.placements() == []
+    assert "openOrders did not answer with a list" in records(report, "STOP")[0]["msg"]
+
+
+def test_a_200_from_open_orders_that_is_not_a_list_fails_the_cleanup(venue: FakeVenue) -> None:
+    def from_the_cleanup(v: FakeVenue, m: str, path: str, p: dict[str, str]) -> Any:
+        if (m, path) == ("GET", "/api/v3/openOrders") and v.orders:
+            return v.ok({})
+        return None
+
+    venue.faults.append(from_the_cleanup)
+    code, report, err = run(venue, "T1,T7")
+    assert code == 2 and cleanup(report)["result"] == "CLEANUP REQUIRED"
+    assert "CLEANUP REQUIRED: m19-" in err
+
+
+def test_check_never_reads_a_non_list_as_no_orders(capsys: pytest.CaptureFixture[str]) -> None:
+    venue = FakeVenue()
+    venue.faults.append(fail_once("GET", "/api/v3/openOrders", lambda v, p: v.ok({})))
+    assert m19.main(["check"], transport=venue, environ=ENV) == 1
+    out = capsys.readouterr()
+    assert out.out == "" and "openOrders did not answer with a list" in out.err
+
+
+@pytest.mark.parametrize("body", [[], {"balances": {}}, {"balances": [1]}, {}])
+def test_an_account_answer_without_a_balances_list_stops(venue: FakeVenue, body: Any) -> None:
+    venue.faults.append(fail_once("GET", "/api/v3/account", lambda v, p: v.ok(body)))
+    code, report, _ = run(venue)
+    assert code == 1 and venue.placements() == []
+    assert "balances list" in records(report, "STOP")[0]["msg"]
+
+
+def _cancel_replace_lost(*, venue_did_it: bool) -> Fault:
+    def answer(v: FakeVenue, p: dict[str, str]) -> tuple[int, bytes]:
+        if venue_did_it:
+            v.handle("POST", "/api/v3/order/cancelReplace", p)
+        raise TimeoutError("timed out")
+
+    return fail_once("POST", "/api/v3/order/cancelReplace", answer)
+
+
+def test_t5_keeps_tracking_the_new_stop_after_a_lost_answer(venue: FakeVenue) -> None:
+    venue.faults.append(_cancel_replace_lost(venue_did_it=True))
+    code, report, _ = run(venue, EVERY)
+    assert code == 0 and report["findings"] == []
+    t5 = records(report, "T5")
+    assert t5[1]["uncertain_resolved"] == "found"
+    # T6 cancels the T5 stop, not T2's (already cancelled by the cancel-replace).
+    t6 = records(report, "T6")[0]
+    assert t6["client_id"].endswith("-T5") and t6["cancel"]["status"] == "CANCELED"
+    assert cleanup(report)["result"] == "clean" and venue.open_m19() == []
+
+
+def test_t5_lost_answer_with_no_new_stop_tracks_t2_and_cleans_up(venue: FakeVenue) -> None:
+    venue.faults.append(_cancel_replace_lost(venue_did_it=False))
+    code, report, _ = run(venue, EVERY)
+    assert code == 1 and "not re-sent" in records(report, "STOP")[0]["msg"]
+    tracked = [r for r in records(report, "T5") if "tracked" in r]
+    assert tracked[0]["tracked"].endswith("-T2") and tracked[0]["order"]["status"] == "NEW"
+    assert [c[-2:] for c in cleanup(report)["R1_cancelled"]] == ["T2"]
+    assert cleanup(report)["result"] == "clean" and venue.open_m19() == []
+
+
+def test_t5_new_stop_found_already_filled_is_not_tracked_as_open(venue: FakeVenue) -> None:
+    def did_it_then_filled(v: FakeVenue, p: dict[str, str]) -> tuple[int, bytes]:
+        v.handle("POST", "/api/v3/order/cancelReplace", p)
+        v.trigger(p["newClientOrderId"])
+        raise TimeoutError("timed out")
+
+    venue.faults.append(fail_once("POST", "/api/v3/order/cancelReplace", did_it_then_filled))
+    code, report, _ = run(venue, EVERY)
+    assert code == 1 and "T5: the new stop is FILLED" in records(report, "STOP")[0]["msg"]
+    assert records(report, "T6") == []
+
+
+def _sells(venue: FakeVenue) -> list[Decimal]:
+    return [
+        Decimal(p["quantity"])
+        for p in venue.placements()
+        if (p["side"], p["type"]) == ("SELL", "MARKET")
+    ]
+
+
+def _buys(venue: FakeVenue) -> Decimal:
+    return sum(
+        (Decimal(o["executedQty"]) for o in venue.orders.values() if o["side"] == "BUY"),
+        Decimal(0),
+    )
+
+
+def test_the_sell_back_never_sells_btc_the_run_did_not_buy(venue: FakeVenue) -> None:
+    def deposit(v: FakeVenue, p: dict[str, str]) -> None:
+        v.btc_free += Decimal("0.005")  # BTC arriving from elsewhere during the run
+
+    venue.faults.append(fail_once("POST", "/api/v3/order", deposit, when=case_is("T2")))
+    code, report, err = run(venue)
+    assert code == 2 and "CLEANUP REQUIRED" in err
+    sold = records(report, "T7")[0]["sold"]
+    assert Decimal(sold["capped_from"]) > Decimal(sold["cap"])
+    assert sum(_sells(venue), Decimal(0)) <= _buys(venue)
+    assert venue.btc_free >= Decimal("0.01000") + Decimal("0.005") - Decimal("0.00001")
+
+
+@pytest.mark.parametrize("cases", [MINIMUM, EVERY])
+def test_every_sale_together_stays_within_what_was_bought(venue: FakeVenue, cases: str) -> None:
+    code, _, _ = run(venue, cases)
+    assert code == 0
+    assert sum(_sells(venue), Decimal(0)) <= _buys(venue)
+
+
+def test_a_sale_with_a_lost_answer_is_counted_and_never_sold_again(venue: FakeVenue) -> None:
+    def sold_then_timeout(v: FakeVenue, p: dict[str, str]) -> tuple[int, bytes]:
+        v.place(p)
+        raise TimeoutError("timed out")
+
+    venue.faults.append(fail_once("POST", "/api/v3/order", sold_then_timeout, when=case_is("T7")))
+    code, report, _ = run(venue)
+    assert code == 0 and len(_sells(venue)) == 1
+    assert "skipped" in cleanup(report)["R2"]
