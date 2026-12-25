@@ -92,6 +92,40 @@ def test_an_order_between_two_reports_is_known_from_its_fill(desk: Practice) -> 
     }
 
 
+def test_an_exit_no_list_ever_held_is_recorded_cancelled(desk: Practice) -> None:  # noqa: F811
+    """TD-51: a stop placed and replaced within one loop of the bot."""
+    bought = desk.buy()
+    stop = desk.order("s1", side="sell", order_type="stop", quantity=bought["quantity"])
+    assert desk.report_closed(stop) == OK
+    assert rows(desk)["s1"] == ("sell", "stop", "cancelled")
+    assert desk.report_closed(stop) == (200, {"recorded": True, "result": "duplicate"})
+    assert desk.report_closed(stop | {"quantity": "9"})[1]["reasons"] == ["conflict"]
+    assert desk.halt()[0] is True
+
+
+def test_a_closed_exit_that_was_listed_open_or_filled_ends_as_the_books_say(
+    desk: Practice,  # noqa: F811
+) -> None:
+    bought = desk.buy()
+    stop = desk.order("s1", side="sell", order_type="stop", quantity=bought["quantity"])
+    assert desk.report_open(stop) == OK
+    assert desk.report_closed(stop)[0] == 200
+    assert rows(desk)["s1"][2] == "cancelled"
+    sale = desk.order("x1", side="sell", quantity=bought["quantity"])
+    assert desk.report(quantity=bought["quantity"], fill_ref="x1")[0] == 200
+    assert desk.report_closed(sale)[0] == 200
+    assert rows(desk)["x1"][2] == "filled"  # never from filled to cancelled
+    assert desk.halt() == (False, None)
+
+
+def test_a_closed_entry_is_not_reported_this_way(desk: Practice) -> None:  # noqa: F811
+    assert desk.report_closed(entry(desk, "e1")) == (
+        400,
+        {"recorded": False, "reasons": ["invalid_request"]},
+    )
+    assert rows(desk) == {}
+
+
 # Review of #346, R2: a cancelled entry gives its room to others, so it must never fill unnoticed.
 
 
