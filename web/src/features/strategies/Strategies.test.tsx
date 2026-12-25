@@ -27,6 +27,7 @@ const config = (over: Partial<StrategyConfig> = {}): StrategyConfig => ({
   approved_at: T,
   effective_at: T,
   cancelled_at: null,
+  withdrawn_at: null,
   superseded_at: null,
   superseded_by: null,
   ...over,
@@ -54,7 +55,7 @@ describe("versions", () => {
     expect(shown).toContain("replaced 2026-12-21 10:00:00 UTC");
   });
 
-  it.each(["proposed", "pending", "effective", "superseded", "cancelled", "inactive", "invalid"] as const)(
+  it.each(["proposed", "pending", "effective", "superseded", "cancelled", "withdrawn", "inactive", "invalid"] as const)(
     "shows the state %s as the API sent it, and never calls it in force by itself",
     (state) => {
       const shown = words(html(list([config({ state })])));
@@ -64,15 +65,14 @@ describe("versions", () => {
   );
 
   it("a withdrawn version says when it ended", () => {
-    const state = "withdrawn" as StrategyConfig["state"]; // in the generated types with #360
-    const shown = words(html(list([config({ state, withdrawn_at: "2026-12-22T10:00:00+00:00" })])));
+    const shown = words(html(list([config({ state: "withdrawn", withdrawn_at: "2026-12-22T10:00:00+00:00" })])));
     expect(shown).toContain("Version 2 withdrawn");
     expect(shown).toContain("withdrawn 2026-12-22 10:00:00 UTC");
   });
 
   it("shows the candle size, and says unavailable when the API does not name one", () => {
     expect(words(html(list([config({ timeframe: "4h" })])))).toContain("ETH/USDT 4h 0.10");
-    expect(words(html(list([config({ timeframe: undefined })])))).toContain("ETH/USDT unavailable 0.10");
+    expect(words(html(list([config({ timeframe: "" })])))).toContain("ETH/USDT unavailable 0.10");
   });
 
   it("a version without approval says so", () => {

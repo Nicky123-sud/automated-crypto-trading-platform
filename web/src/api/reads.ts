@@ -6,12 +6,8 @@
 import type { ApiResult, Fetcher } from "./client";
 import type { components } from "./schema";
 
-/** `timeframe` and `withdrawn_at` come with #360 and #361; an API without them leaves them out. */
-export type StrategyConfig = components["schemas"]["ConfigOut"] & {
-  timeframe?: string;
-  withdrawn_at?: string | null;
-};
-export type StrategyConfigs = Omit<components["schemas"]["ListOut"], "configs"> & { configs: StrategyConfig[] };
+export type StrategyConfigs = components["schemas"]["ListOut"];
+export type StrategyConfig = components["schemas"]["ConfigOut"];
 /** Checked where it is used: only a known mode that the API calls verified is ever named. */
 export type EnvironmentAnswer = Record<string, unknown>;
 
