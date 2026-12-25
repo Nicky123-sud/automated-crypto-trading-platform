@@ -10,7 +10,7 @@ gate, which has no approved threshold and is stubbed open by ``practice_app``. N
 reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
-users. About four minutes; exit code 0 only if every check passed.
+users. About five minutes; exit code 0 only if every check passed.
 """
 
 from __future__ import annotations
@@ -185,6 +185,37 @@ class Run:
             "SELECT symbol, side FROM practice_fills WHERE account_id = :a ORDER BY id"
         )
         return [(r[0], r[1]) for r in found]
+
+    def orders(self) -> list[tuple[str, str, str]]:
+        found = self.rows(
+            "SELECT symbol, side, state FROM practice_orders WHERE account_id = :a"
+            " ORDER BY placed_at, id"
+        )
+        return [(r[0], r[1], r[2]) for r in found]
+
+    def orders_agree(self) -> bool:
+        """Every order the bot still knows is on record once, in the same state, and the others
+        are the entries it cancelled unfilled (Freqtrade deletes those)."""
+        with sqlite3.connect(f"file:{self.work / 'bot.sqlite'}?mode=ro", uri=True) as conn:
+            found = conn.execute("SELECT order_id, ft_is_open, filled, amount FROM orders")
+            bots = {
+                ref: "submitted"
+                if is_open
+                else "filled"
+                if (filled or 0) >= amount
+                else "cancelled"
+                for ref, is_open, filled, amount in found
+            }
+        ours = {
+            r[0]: (r[1], r[2])
+            for r in self.rows(
+                "SELECT order_ref, state, side FROM practice_orders WHERE account_id = :a"
+            )
+        }
+        gone = {ref: ours[ref] for ref in ours.keys() - bots.keys()}
+        return all(v == ("cancelled", "buy") for v in gone.values()) and bots == {
+            ref: state for ref, (state, _) in ours.items() if ref not in gone
+        }
 
     def refusals(self, pair: str) -> set[str]:
         found = self.rows(
@@ -399,6 +430,8 @@ class Run:
         ready = "SELECT 1 FROM equity_snapshots WHERE account_id = :a AND kind = 'periodic'"
         self.wait("the feed records equity", lambda: len(self.rows(ready)) > 1)
         self.wait("the bot places two approved entries", lambda: self.bot_orders() == 2, 90)
+        placed = {("BTC/USDT", "buy", "submitted"), ("ETH/USDT", "buy", "submitted")}
+        self.wait("both are on record as open orders", lambda: set(self.orders()) == placed, 30)
         for symbol in ("BTCUSDT", "ETHUSDT"):  # they rest at the bid; one tick down fills them
             market.prices[symbol] -= D("0.01")
         self.wait("both fill and reach the books", lambda: len(self.fills()) == 2)
@@ -454,6 +487,7 @@ class Run:
         self.wait("a fall closes ETH and reaches the books", lambda: len(self.fills()) == 4)
         market.signals.add("BNBUSDT")
         self.wait("below 2% a third trade is still approved", lambda: self.open_buys() == 1, 90)
+        self.halted_entry()
         # One move fills the entry and is already below its stop, before any stop is placed.
         market.prices["BNBUSDT"] = D("486.20")
         self.wait("it fills and reaches the books", lambda: len(self.fills()) >= 5)
@@ -488,8 +522,29 @@ class Run:
         )
         self.check("every check of the books was clean", set(runs) == {"clean"}, runs)
         self.check("no entry was made after the refusals", len(self.fills()) == 6, self.fills())
+        self.wait("every order of the bot is on record once, as it ended", self.orders_agree, 30)
         placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
         self.check("no exchange order was recorded", placed == 0)
+
+    def halted_entry(self) -> None:
+        """A halt while the third entry waits: the bot cancels it, and asks again once cleared."""
+        self.rows("SELECT halt_apply(:a, 'L2', 'end-to-end check', 'practice e2e', NULL)")
+        self.wait("a halt cancels the entry that has not filled", lambda: self.open_buys() == 0, 30)
+        cancelled = lambda: ("BNB/USDT", "buy", "cancelled") in self.orders()  # noqa: E731
+        self.wait("the record shows it cancelled", cancelled, 30)
+        with self.db.begin() as conn:  # in use the owner clears it with a hardware key
+            conn.execute(
+                text(
+                    "SELECT set_config('app.account_id', :a, true),"
+                    " set_config('app.scope', 'platform', true)"
+                ),
+                {"a": str(self.account)},
+            )
+            conn.execute(
+                text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = :a"),
+                {"a": self.account},
+            )
+        self.wait("once cleared, the entry is approved again", lambda: self.open_buys() == 1, 150)
 
     def main(self) -> int:
         try:

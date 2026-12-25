@@ -131,7 +131,7 @@ export interface ChartPanelView {
 }
 
 export const PAIRS: readonly Pair[] = ["BTC/USDT", "ETH/USDT", "BNB/USDT"];
-export const TIMEFRAMES: readonly Timeframe[] = ["1m", "5m", "1h", "1d"];
+export const TIMEFRAMES: readonly Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
 
 export function ChartPanel({
   view,

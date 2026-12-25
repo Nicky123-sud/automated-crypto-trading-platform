@@ -22,6 +22,11 @@ Everything that turns a signal into an order belongs to this class:
   ADR-017: it also reports every filled simulated order, entries and exits, to the practice
   account's own books. ``bot_loop_start`` repeats any report that did not arrive (after a restart
   too), and until all have arrived no new entry is asked for (``fills_unreported``).
+  S4-22: it also stores the approval on an entry that is still open, and reports the bot's open
+  orders whenever they change, so the dashboard shows each order once.
+- ``check_entry_timeout`` (S4-22) cancels an entry that has not filled when the account or the
+  platform is halted, or the halt cannot be read. It is asked for entries only: exits and stops
+  stay.
   The class ``stoploss`` (-10%) is only a backstop, wider than any approved stop.
 - ``custom_exit`` closes a trade whose approved stop is missing or unreadable (#122): the entry
   was sized for its approved stop, so the -10% backstop alone could lose several times the
@@ -62,6 +67,8 @@ from tradecore.money import MoneyError, floor_to_increment, to_decimal
 
 if TYPE_CHECKING:
     from freqtrade.persistence import Trade
+
+    from engine.strategy.risk_http import PlacedOrder
 
 __all__ = ["DEFAULT_FEE_RATE", "EXIT_STOP_MISSING", "RISK_CONFIG_ENV", "TradeSignalStrategy"]
 
@@ -323,17 +330,73 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def bot_loop_start(self, current_time: datetime, **kwargs: Any) -> None:
-        """ADR-017: repeat every fill report that has not arrived yet. The first loop after a start
-        looks at every trade; later loops only if a report failed. Never raises."""
-        if not self._reports_fills() or not self._unreported():
+        """ADR-017: repeat every fill report that has not arrived yet, then report the open orders
+        if they changed. The first loop after a start looks at every trade; later loops only if a
+        report failed. Never raises."""
+        if not self._reports_fills():
             return
         try:
             from freqtrade.persistence import Trade as Trades  # noqa: PLC0415
 
-            done = [self._report_trade(trade) for trade in Trades.get_trades_proxy()]
-            self._fills_reported = all(done)
+            if self._unreported():
+                done = [self._report_trade(trade) for trade in Trades.get_trades_proxy()]
+                self._fills_reported = all(done)
+            # An order whose fill is not in the books yet would look cancelled, so fills go first.
+            if not self._unreported():
+                self._report_open_orders(Trades.get_open_trades())
         except Exception as exc:
             log.warning("fills_unreadable error=%s", type(exc).__name__)
+
+    @final
+    def _report_open_orders(self, trades: list[Trade]) -> None:
+        """Report every open order, only when the list differs from the last one that arrived."""
+        listed_at = datetime.now(UTC)
+        # Not ``trade.open_orders``: that leaves the stop out.
+        waiting = [(trade, order) for trade in trades for order in trade.orders if order.ft_is_open]
+        for trade, order in waiting:
+            self._remember_entry(trade.pair, trade, order)
+        found = [self._placed(trade, order) for trade, order in waiting]
+        refs = sorted(order.order_ref for order in found)
+        if refs != getattr(self, "_orders_reported", None):
+            if self._risk_client().report_open_orders(found, listed_at):  # type: ignore[attr-defined]
+                self._orders_reported = refs
+            else:
+                log.warning("open_orders_unreported count=%s", len(found))
+
+    @final
+    def _placed(self, trade: Trade, order: Any) -> PlacedOrder:
+        from engine.strategy.risk_http import PlacedOrder  # noqa: PLC0415
+
+        # "stoploss" is Freqtrade's own mark of the exchange-side stop, whatever its order type.
+        if order.ft_order_side == "stoploss":
+            kind = "stop"
+        else:
+            kind = "market" if order.order_type == "market" else "limit"
+        price = None if kind == "market" else _dec(order.safe_placement_price, "price")
+        entry = order.side == trade.entry_side
+        return PlacedOrder(
+            order_ref=order.order_id,
+            client_order_id=trade.get_custom_data(CLIENT_ORDER_ID_KEY) if entry else None,
+            pair=trade.pair,
+            side=order.side,
+            order_type=kind,
+            quantity=_dec(order.safe_amount, "amount"),
+            price=price,
+            placed_at=order.order_date_utc,
+        )
+
+    @final
+    def check_entry_timeout(
+        self, pair: str, trade: Trade, order: Any, current_time: datetime, **kwargs: Any
+    ) -> bool:
+        """S4-22: True (cancel this unfilled entry) unless the halt is read and clear."""
+        client = self._risk_client()
+        if not self._reports_fills():
+            return False
+        reason: str | None = client.halt_reason()  # type: ignore[attr-defined]
+        if reason is not None:
+            log.warning("open_entry_cancelled pair=%s reason=%s", pair, reason)
+        return reason is not None
 
     @final
     def _reports_fills(self) -> bool:
@@ -357,12 +420,8 @@ class TradeSignalStrategy(IStrategy):
             for order in trade.orders:
                 if order.ft_is_open or not order.safe_filled or order.order_id in sent:
                     continue
-                entry = order.side == trade.entry_side
                 fill = FilledOrder(
-                    fill_ref=order.order_id,
-                    client_order_id=trade.get_custom_data(CLIENT_ORDER_ID_KEY) if entry else None,
-                    pair=trade.pair,
-                    side=order.side,
+                    order=self._placed(trade, order),
                     quantity=_dec(order.safe_filled, "filled"),
                     price=_dec(order.safe_price, "price"),
                     filled_at=order.order_filled_utc or datetime.now(UTC),
@@ -381,7 +440,7 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def _remember_entry(self, pair: str, trade: Trade, order: Any) -> None:
-        """Store the approved stop and the approval's ids on a filled entry's trade."""
+        """Store the approved stop and the approval's ids on an entry's trade, once."""
         try:
             if order.ft_order_side != trade.entry_side:
                 return
