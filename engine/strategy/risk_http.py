@@ -437,10 +437,6 @@ class HttpRiskClient:
             },
         )
 
-    def report_closed_order(self, order: PlacedOrder) -> bool:
-        """Report an exit order that closed without a fill (TD-51); a repeat is safe."""
-        return self._report(PRACTICE_CLOSED_ORDERS_PATH, lambda: {"order": _order_body(order)})
-
     def configurations(self) -> dict[str, Any] | None:
         """S4-23: the approved configurations in force, as the service answers them; ``None``
         unless a verified 200 answers this very request (a fresh ``request_id``, as TD-36)."""
@@ -458,6 +454,10 @@ class HttpRiskClient:
         if not isinstance(parsed, dict) or parsed.get("request_id") != request_id:
             return None
         return parsed
+
+    def report_closed_order(self, order: PlacedOrder) -> bool:
+        """Report an exit order that closed without a fill (TD-51); a repeat is safe."""
+        return self._report(PRACTICE_CLOSED_ORDERS_PATH, lambda: {"order": _order_body(order)})
 
     def _report(self, path: str, content: Callable[[], dict[str, Any]]) -> bool:
         """True only for a verified 200 that says ``recorded``; never raises."""
