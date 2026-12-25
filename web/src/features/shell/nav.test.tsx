@@ -10,7 +10,7 @@ import type { ApiResult, Bot, Prices } from "@/api/client";
 
 import { entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
 import { Shell, type ShellView } from "./Shell";
-import { botStatus, priceFreshness } from "./top-bar";
+import { botNote, botStatus, priceFreshness } from "./top-bar";
 
 const PAGES = fileURLToPath(new URL("../../app/(app)", import.meta.url));
 const DOWN = { ok: false as const, status: 503, code: "unavailable" };
@@ -70,6 +70,21 @@ describe("top bar", () => {
     ["the read failed", DOWN, "UNVERIFIED"],
   ])("bot: %s", (_name, result, status) => {
     expect(botStatus(result)).toBe(status);
+  });
+
+  it.each<[string, Partial<Bot>, string | null]>([
+    ["a placeholder strategy", { state: "running", placeholder_strategy: true }, "not trading: no strategy is loaded"],
+    ["an unknown strategy", { state: "running", placeholder_strategy: null }, "strategy unknown"],
+    ["a strategy the answer leaves out", { state: "running" }, "strategy unknown"],
+    ["a real strategy", { state: "running", placeholder_strategy: false }, null],
+    ["a stopped bot", { state: "stopped", placeholder_strategy: true }, null],
+  ])("RUNNING with %s", (_name, bot, note) => {
+    expect(botNote({ ok: true, data: { mode: "practice", ...bot } as Bot })).toBe(note);
+  });
+
+  it("no note without a confirmed answer", () => {
+    expect(botNote(null)).toBeNull();
+    expect(botNote(DOWN)).toBeNull();
   });
 
   const price = (stale: boolean | null, exchange_ts: string | null, last: string | null = "1") =>

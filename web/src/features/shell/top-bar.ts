@@ -22,6 +22,19 @@ export function botStatus(result: ApiResult<Bot> | null): Status {
   }
 }
 
+/** RUNNING never stands alone while no real strategy is known to be loaded. */
+export function botNote(result: ApiResult<Bot> | null): string | null {
+  if (result === null || !result.ok || botStatus(result) !== "RUNNING") {
+    return null;
+  }
+  if (result.data.placeholder_strategy === false) {
+    return null;
+  }
+  return result.data.placeholder_strategy === true
+    ? "not trading: no strategy is loaded"
+    : "strategy unknown";
+}
+
 export interface Freshness {
   status: Status | null;
   text: string;

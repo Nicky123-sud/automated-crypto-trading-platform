@@ -61,16 +61,18 @@ export function ShellClient({ children }: { children: ReactNode }) {
 
   const active =
     view.kind === "ready" ? view.accounts.find((a) => a.account_id === view.activeAccountId) : undefined;
+  // Everything read for one account is keyed by it: a switch remounts it, so neither the previous
+  // account's data nor an answer still on its way for it can show under the new one.
+  const account = active?.account_id ?? "none";
   // The halt endpoint answers in the account view only (the API refuses it to the admin view).
   const halt = view.kind !== "ready" || path === "/" ? null : view.context === "viewer" ? (
-    <GlobalHaltClient />
+    <GlobalHaltClient key={account} />
   ) : (
     <p className="muted">Halt state is shown in the account view.</p>
   );
   return (
-    <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient />} halt={halt}>
-      {/* Keyed by account: a switch remounts it, so no page ever shows the previous account's data. */}
-      <Fragment key={active?.account_id ?? "none"}>
+    <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient key={account} />} halt={halt}>
+      <Fragment key={account}>
         <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
       </Fragment>
     </Shell>
