@@ -36,7 +36,7 @@ describe("a refused switch", () => {
     [{ status: 429, code: "throttled" }, "Too many attempts"],
     [{ status: 401, code: "not_authenticated" }, "session has ended"],
     [{ status: 403, code: "forbidden" }, "not allowed"],
-    [{ status: 0, code: "unavailable" }, "could not be changed"],
+    [{ status: 0, code: "unavailable" }, "may have changed"],
   ])("%j is said in words", (failure, words) => {
     const message = switchMessage({ ok: false, ...failure });
     expect(message).toContain(words);
