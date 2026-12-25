@@ -76,6 +76,12 @@ FORBIDDEN_OVERRIDES: Final = (
     "_report_open_orders",
     "_placed",
     "_orders_reported",
+    "_orders_waiting",
+    # TD-42: the approval of an entry, kept in the bot's database until its trade holds it.
+    "_save_entry",
+    "_recover_entry",
+    # S4-23: the approved configuration the bot reports.
+    "version",
     # Instance state the base caches; a class attribute of the same name would pre-empt it.
     "_selected_client",
     "_approved_stops",
