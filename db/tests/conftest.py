@@ -30,10 +30,13 @@ def migrated() -> Iterator[None]:
     # S2-05: migration 0006 refuses to upgrade over existing webauthn_credentials rows, and these
     # tests downgrade below it and upgrade again. The API tests that run first in the same session
     # (CI quality job) leave test keys behind; remove those test rows before any round trip.
+    # 0028 (TD-48) refuses a downgrade while a configuration is withdrawn or names a candle size.
     engine = create_engine(os.environ["DATABASE_URL"])
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM webauthn_challenges"))
         conn.execute(text("DELETE FROM webauthn_credentials"))
+        conn.execute(text("DELETE FROM config_approvals"))
+        conn.execute(text("DELETE FROM strategy_configs"))
     engine.dispose()
     yield
     command.downgrade(config, "base")
