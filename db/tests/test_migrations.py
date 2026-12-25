@@ -133,6 +133,9 @@ CANDLE_TIMEFRAMES = BASELINE.with_name("0025_candle_timeframes.py")
 # TD-32: 0027 (S4-23) is frozen too now that 0030 builds on it.
 RISK_CONFIGURATION_SHA256 = "615773558f027de726bc828a21e16ad1e066675edcb8127903896ee425f27d0f"
 RISK_CONFIGURATION = BASELINE.with_name("0027_risk_reads_configuration.py")
+# TD-31: 0030 (TD-32) is frozen too now that 0031 builds on it.
+SESSION_LIFETIME_SHA256 = "a223eb7846d36824d19683520089781aaa3da68a9af5c68522fe7604f05f6d39"
+SESSION_LIFETIME = BASELINE.with_name("0030_session_lifetime.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -666,6 +669,25 @@ def test_candle_timeframes_migration_is_unchanged() -> None:
 def test_risk_configuration_migration_is_unchanged() -> None:
     content = RISK_CONFIGURATION.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == RISK_CONFIGURATION_SHA256
+
+
+def test_session_lifetime_migration_is_unchanged() -> None:
+    content = SESSION_LIFETIME.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == SESSION_LIFETIME_SHA256
+
+
+def test_downgrade_of_the_password_change_restores_the_previous_shape_exactly() -> None:
+    """TD-31: 0031's downgrade drops its one function."""
+    previous = "0030"  # TD-32
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_session_lifetime_restores_the_previous_shape_exactly() -> None:

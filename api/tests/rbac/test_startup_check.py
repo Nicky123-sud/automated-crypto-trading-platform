@@ -22,6 +22,7 @@ EXPECTED_ROUTES = {
     "POST /api/v1/auth/totp": Declaration.PENDING,
     "POST /api/v1/auth/account": Declaration.SESSION,
     "POST /api/v1/auth/context": Declaration.SESSION,
+    "POST /api/v1/auth/password": Declaration.SESSION,  # TD-31: the caller's own password
     "POST /api/v1/auth/logout": Declaration.PUBLIC,
     "GET /api/v1/auth/session": Declaration.SESSION,  # TD-10
     "GET /api/v1/auth/sessions": Declaration.SESSION,  # TD-32: the caller's own sessions
