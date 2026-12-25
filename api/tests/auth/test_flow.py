@@ -86,7 +86,7 @@ def test_full_login_with_one_account(auth: AuthClient, services: Services) -> No
         "secure",
         "samesite=strict",
         "path=/",
-        f"max-age={7 * 24 * 3600}",
+        f"max-age={12 * 3600}",
     }
     # The pending cookie is cleared, and no token ever appears in a body.
     assert set_cookie_headers(signed_in, PENDING_COOKIE)
@@ -96,7 +96,7 @@ def test_full_login_with_one_account(auth: AuthClient, services: Services) -> No
 
     assert sessions_of(services, user) == [
         ("pending_totp", None, True, timedelta(minutes=5)),
-        ("viewer", user.accounts[0], False, timedelta(days=7)),
+        ("viewer", user.accounts[0], False, timedelta(hours=12)),
     ]
     assert audit_actions(services, user.id) == ["auth.login.password_ok", "auth.login.success"]
 
@@ -439,7 +439,9 @@ def test_admin_context_needs_a_fresh_code_and_rotates(auth: AuthClient, services
     assert switched.json() == {"active_account_id": str(admin.accounts[0]), "context": "admin"}
     assert auth.last[SESSION_COOKIE] != before
     (header,) = set_cookie_headers(switched, SESSION_COOKIE)
-    assert f"max-age={12 * 3600}" in cookie_attributes(header)
+    # What is left of the sign-in's 12 hours (A67), not a new 12 hours.
+    (left,) = (a for a in cookie_attributes(header) if a.startswith("max-age="))
+    assert 12 * 3600 - 60 < int(left.removeprefix("max-age=")) <= 12 * 3600
     rows = sessions_of(services, admin)
     assert rows[-1] == ("admin", admin.accounts[0], False, timedelta(hours=12))
     assert rows[-2][2] is True  # the viewer session was revoked

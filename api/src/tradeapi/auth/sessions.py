@@ -16,6 +16,9 @@ TD-07: there is no plain-text email any more. Login looks the user up by the ema
 index); ``UserRow`` carries that HMAC. Account names are sealed under the account owner's data key
 and opened here with ``PII_KEK`` (``memberships``); RBAC reads roles only (``member_roles``).
 
+TD-32 (A67): a signed-in session ends 12 hours after sign-in, or after 30 minutes in which the user
+did nothing. ``find_session`` checks both; only ``touch_session`` moves the idle time.
+
 The session token is never stored or logged; only its hash reaches the database.
 """
 
@@ -34,33 +37,57 @@ from tradeapi.auth import pii
 from tradeapi.auth.crypto import Sealed, new_token, token_hash
 
 __all__ = [
-    "LIFETIMES",
+    "MAX_ABSOLUTE",
+    "MAX_IDLE",
+    "PENDING_LIFETIME",
     "Context",
+    "Details",
     "LoginUser",
     "Membership",
+    "OwnSession",
+    "SessionLimits",
     "SessionRow",
     "TotpRow",
     "UserRow",
+    "change_password",
     "claim_totp_step",
     "create_session",
     "db_now",
+    "end_own_session",
     "find_session",
+    "lock_user",
     "member_roles",
     "memberships",
+    "own_sessions",
     "revoke_session",
     "totp_secret",
+    "touch_session",
     "user_by_email_hash",
     "user_by_id",
     "user_email",
 ]
 
 Context = Literal["pending_totp", "viewer", "admin"]
-LIFETIMES: Final[dict[Context, timedelta]] = {
-    "pending_totp": timedelta(minutes=5),
-    "viewer": timedelta(days=7),
-    "admin": timedelta(hours=12),
-}
+PENDING_LIFETIME: Final = timedelta(minutes=5)
+MAX_ABSOLUTE: Final = timedelta(hours=12)
+MAX_IDLE: Final = timedelta(minutes=30)
+# A session's last-seen time is written at most this often, not on every request.
+TOUCH_EVERY: Final = timedelta(seconds=30)
 SIGNED_IN: Final[tuple[Context, ...]] = ("viewer", "admin")
+
+
+@dataclass(frozen=True)
+class SessionLimits:
+    """How long a signed-in session lasts, in either view; never above the owner's maximums."""
+
+    absolute: timedelta = MAX_ABSOLUTE
+    idle: timedelta = MAX_IDLE
+
+    def __post_init__(self) -> None:
+        if not timedelta(0) < self.absolute <= MAX_ABSOLUTE:
+            raise ValueError("the absolute session limit is at most 12 hours")
+        if not timedelta(0) < self.idle <= MAX_IDLE:
+            raise ValueError("the idle session limit is at most 30 minutes")
 
 
 @dataclass(frozen=True)
@@ -89,7 +116,31 @@ class SessionRow:
     user_id: UUID
     active_account_id: UUID | None
     role_context: Context
+    created_at: datetime
     expires_at: datetime
+
+
+@dataclass(frozen=True)
+class Details:
+    """The rest of a new session. ``signed_in_at`` carries the start of the session it replaces
+    (changing the account or the view is not a new sign-in); None: it starts now."""
+
+    active_account_id: UUID | None = None
+    agent: str | None = None
+    signed_in_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class OwnSession:
+    """One line of the user's own session list: no token, no hash, no address."""
+
+    id: UUID
+    context: str
+    created_at: datetime
+    last_seen_at: datetime
+    expires_at: datetime
+    agent: str | None
+    current: bool
 
 
 @dataclass(frozen=True)
@@ -127,6 +178,36 @@ async def user_by_email_hash(conn: AsyncConnection, email_hash: str) -> LoginUse
     return LoginUser(user_id, str(password_hash), str(role), bool(disabled))
 
 
+async def lock_user(conn: AsyncConnection, user_id: UUID, password_hash: str | None = None) -> bool:
+    """Take the user's sign-in lock until the transaction ends; False if they may not sign in.
+
+    Whoever replaces a session or a password calls this first, before any other lock. Then nothing
+    that ends all of the user's sessions can miss one that is being made. With ``password_hash``:
+    also False if that is no longer the stored hash."""
+    allowed: bool = (
+        await conn.execute(
+            text("SELECT auth_lock_user(:u, :h)"), {"u": user_id, "h": password_hash}
+        )
+    ).scalar_one()
+    return allowed
+
+
+async def change_password(
+    conn: AsyncConnection, user_id: UUID, old_hash: str, new_hash: str
+) -> int | None:
+    """Replace the signed-in user's password hash and revoke all their sessions and devices.
+
+    Returns how many signed-in sessions this ended, or None if ``old_hash``
+    is no longer the stored one, or the user is disabled: then nothing changed."""
+    ended: int | None = (
+        await conn.execute(
+            text("SELECT auth_change_password(:u, :o, :n)"),
+            {"u": user_id, "o": old_hash, "n": new_hash},
+        )
+    ).scalar_one()
+    return ended
+
+
 async def user_by_id(conn: AsyncConnection, user_id: UUID) -> UserRow | None:
     """The signed-in user; None unless ``app.user_id`` is ``user_id`` (set by find_session)."""
     result = await conn.execute(
@@ -145,46 +226,109 @@ async def create_session(
     user_id: UUID,
     context: Context,
     expires_at: datetime,
-    active_account_id: UUID | None = None,
+    details: Details | None = None,
 ) -> str:
     """Insert a session row and return the new token (the caller sets it as a cookie)."""
+    details = details or Details()
     await _set(conn, "app.user_id", str(user_id))
     token = new_token()
     await conn.execute(
         text(
-            "INSERT INTO sessions (id_hash, user_id, active_account_id, role_context, expires_at)"
-            " VALUES (:h, :u, :a, :c, :x)"
+            "INSERT INTO sessions (id_hash, user_id, active_account_id, role_context, expires_at,"
+            " created_at, agent)"
+            " VALUES (:h, :u, :a, :c, :x, coalesce(CAST(:s AS timestamptz), now()), :g)"
         ),
         {
             "h": token_hash(token),
             "u": user_id,
-            "a": active_account_id,
+            "a": details.active_account_id,
             "c": context,
             "x": expires_at,
+            "s": details.signed_in_at,
+            "g": details.agent,
         },
     )
     return token
 
 
 async def find_session(
-    conn: AsyncConnection, token: str, contexts: Sequence[Context] = SIGNED_IN
+    conn: AsyncConnection,
+    token: str,
+    limits: SessionLimits,
+    contexts: Sequence[Context] = SIGNED_IN,
 ) -> SessionRow | None:
-    """The live (unexpired, unrevoked) session for ``token`` in one of ``contexts``."""
+    """The live session for ``token`` in one of ``contexts``: not expired, idle or revoked.
+
+    Looking a session up does not keep it alive; see :func:`touch_session`."""
     await _set(conn, "app.session_hash", token_hash(token))
     result = await conn.execute(
         text(
-            "SELECT user_id, active_account_id, role_context, expires_at FROM sessions"
-            " WHERE id_hash = :h AND revoked_at IS NULL AND expires_at > now()"
-            " AND role_context = ANY(:c)"
+            "SELECT user_id, active_account_id, role_context, created_at, expires_at"
+            " FROM sessions WHERE id_hash = :h AND revoked_at IS NULL AND expires_at > now()"
+            " AND last_seen_at > now() - :idle AND role_context = ANY(:c)"
         ),
-        {"h": token_hash(token), "c": list(contexts)},
+        {"h": token_hash(token), "c": list(contexts), "idle": limits.idle},
     )
     row = result.one_or_none()
     if row is None:
         return None
-    user_id, account_id, context, expires_at = row
+    user_id, account_id, context, created_at, expires_at = row
     await _set(conn, "app.user_id", str(user_id))
-    return SessionRow(user_id, account_id, context, expires_at)
+    return SessionRow(user_id, account_id, context, created_at, expires_at)
+
+
+async def touch_session(conn: AsyncConnection, token: str) -> None:
+    """The user did something: the idle time starts again. Call it after ``find_session``."""
+    await conn.execute(
+        text(
+            "UPDATE sessions SET last_seen_at = now()"
+            " WHERE id_hash = :h AND revoked_at IS NULL AND last_seen_at < now() - :every"
+        ),
+        {"h": token_hash(token), "every": TOUCH_EVERY},
+    )
+
+
+async def own_sessions(
+    conn: AsyncConnection, user_id: UUID, token: str, limits: SessionLimits
+) -> list[OwnSession]:
+    """The user's live signed-in sessions, the most recently used first."""
+    await _set(conn, "app.user_id", str(user_id))
+    result = await conn.execute(
+        text(
+            "SELECT public_id, role_context, created_at, last_seen_at, expires_at, agent,"
+            " id_hash = :h FROM sessions WHERE user_id = :u AND revoked_at IS NULL"
+            " AND expires_at > now() AND last_seen_at > now() - :idle"
+            " AND role_context = ANY(:c) ORDER BY last_seen_at DESC, public_id"
+        ),
+        {"h": token_hash(token), "u": user_id, "c": list(SIGNED_IN), "idle": limits.idle},
+    )
+    return [OwnSession(*row) for row in result]
+
+
+async def end_own_session(
+    conn: AsyncConnection, user_id: UUID, public_id: UUID, token: str, limits: SessionLimits
+) -> bool | None:
+    """End one of the user's own live sessions: True if it was ``token``'s own, False if another.
+
+    None if there is no such session: another user's, unknown and already ended look the same."""
+    await _set(conn, "app.user_id", str(user_id))
+    result = await conn.execute(
+        text(
+            "UPDATE sessions SET revoked_at = now()"
+            " WHERE public_id = :p AND user_id = :u AND revoked_at IS NULL"
+            " AND expires_at > now() AND last_seen_at > now() - :idle AND role_context = ANY(:c)"
+            " RETURNING id_hash = :h"
+        ),
+        {
+            "h": token_hash(token),
+            "p": public_id,
+            "u": user_id,
+            "c": list(SIGNED_IN),
+            "idle": limits.idle,
+        },
+    )
+    current: bool | None = result.scalar_one_or_none()
+    return current
 
 
 async def revoke_session(conn: AsyncConnection, token: str) -> UUID | None:

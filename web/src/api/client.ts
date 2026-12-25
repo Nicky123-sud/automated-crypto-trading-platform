@@ -8,6 +8,7 @@
  * unreadable body is a failure result: no cached or sample value is ever returned.
  */
 
+import { activityHeaders } from "./activity";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
@@ -111,7 +112,11 @@ export async function call<T>(
   return { ok: true, data: body as T };
 }
 
-export const browserFetch: Fetcher = (input, init) => fetch(input, init);
+export const browserFetch: Fetcher = (input, init) =>
+  fetch(input, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string>), ...activityHeaders(init.method, input) },
+  });
 
 export async function csrfToken(fetcher: Fetcher): Promise<ApiResult<string>> {
   const result = await call<Schemas["CsrfOut"]>(fetcher, "/api/v1/auth/csrf", { method: "GET" });
@@ -141,6 +146,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     login: (body: Schemas["LoginIn"]) => post<Schemas["NextOut"]>("/api/v1/auth/login", body),
     totp: (body: Schemas["CodeIn"]) => post<SignedIn>("/api/v1/auth/totp", body),
     switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
+    /** TD-31: the signed-in user's own password; every other session of theirs ends. */
+    changePassword: (body: Schemas["PasswordIn"]) => post<Schemas["PasswordOut"]>("/api/v1/auth/password", body),
     /** TD-41: into the admin view or back; the code is a fresh one from the authenticator app. */
     switchView: (body: Schemas["ContextIn"]) => post<Session>("/api/v1/auth/context", body),
     /** S2-13b: public. The answer holds the authenticator secret, once. */
