@@ -704,7 +704,23 @@ async def _capital_of(
     return Capital(state, equity)
 
 
-async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, database, timing, caller
+async def _account_refusal(
+    engine: AsyncEngine | None, caller: auth.CallerKey | None, account_id: UUID | None
+) -> str | None:
+    """Why this caller may not ask for this account, or None. Nothing is decided or recorded.
+
+    TD-33: a caller's key acts for its own account only. TD-38 K-4: a disabled account is refused
+    in both modes; with a key map ``account_id`` is the caller's own, with the shared key it is
+    the body's. A body with no readable account id reads no status: it is refused later as
+    unidentified. An unreadable status raises: 503, nothing recorded."""
+    if caller is not None and caller.account_id != account_id:
+        return ACCOUNT_MISMATCH
+    if account_id is not None and not await _account_active(engine, account_id):
+        return ACCOUNT_DISABLED
+    return None
+
+
+async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, timing, caller
     body: bytes,
     engine: AsyncEngine | None,
     latency: Latency,
@@ -729,19 +745,12 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     again: Callable[[PreTrade], Decision] | None = None
     asked: ApprovalRequest | None = None
     capital: Capital | None = None
-    counted: Counter[str] = Counter() if failures is None else failures
-    if caller is not None and caller.account_id != account_id:
-        # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
-        counted[ACCOUNT_MISMATCH] += 1  # TD-38 K-5: counted as /v1/halt-check counts it
-        log.warning("approval_account_mismatch")
-        return _refusal([ACCOUNT_MISMATCH], status=403)
-    # TD-38 K-4: in both modes. With a key map, account_id is the caller's own (checked above);
-    # with the shared key it is the body's. A body with no readable account id is refused
-    # below as unidentified, unrecorded. An unreadable status raises: 503, nothing recorded.
-    if account_id is not None and not await _account_active(engine, account_id):
-        counted[ACCOUNT_DISABLED] += 1
-        log.warning("approval_account_disabled")
-        return _refusal([ACCOUNT_DISABLED], status=403)
+    refused = await _account_refusal(engine, caller, account_id)
+    if refused is not None:
+        if failures is not None:
+            failures[refused] += 1  # TD-38 K-5: counted as /v1/halt-check counts it
+        log.warning(f"approval_{refused}")
+        return _refusal([refused], status=403)
     try:
         valid = ApprovalRequest.model_validate(raw)
     except ValidationError as error:
