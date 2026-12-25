@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 TD-39 (#319), Phase 4 run 5 backend 2: cancel on halt, findings H-3, H-4 and H-5 (Claude Code)
+- **Objective:** close the three findings of Claude Web's review of #316 in `cancel_entries_on_halt` before the halt watcher (S4-12 Part B) calls it.
+- **Implementation completed:** H-4: `ArithmeticError` (so `decimal.InvalidOperation`) joins the unreadable answers, so a number that is not a number fails only that order. H-5: inside the recording savepoint the stored `filled_quantity` is read back after `follow.sync`; below the exchange's `executedQty` it raises `FillsMissingError`, the savepoint rolls back and the order is `unrecorded` with its warning event; the next pass records it once the trades appear. This also covers a partial fill cancelled before its trades are visible, which would otherwise go `cancelled` with the fill lost. H-3: a local `new` order the exchange confirms absent (`-2013`) is counted `not_sent` with an info event (`halt_cancel_not_sent`), never a critical one; its row is unchanged and nothing expires or re-sends it here. A `submitted` order that is absent stays a critical failure. The audit row gains the `not_sent` count.
+- **Files changed:** `engine/execution/halt_cancel.py`, `db/tests/test_halt_cancel.py`, `docs/architecture/RISK_ENGINE_ARCHITECTURE.md`, this file.
+- **Tests executed:** lint, format, `mypy --strict`, `tradecore.nofloat` clean (VERIFIED). `engine/tests` 897 passed, 4 skipped (VERIFIED, includes the order-boundary test). The new and changed `db/tests/test_halt_cancel.py` tests: NOT VERIFIED locally, because free disk was below the owner's 10 GB stop line for database steps; CI's database job (`REQUIRE_DB=1`) is their first run. Mutation checks per fix: NOT VERIFIED yet (they need the database).
+- **Security findings:** none. Only buys are selected; protective stops and exits are untouched; nothing places, amends, expires or re-sends an order.
+- **Known limitations:** one info event per pass for each never-sent order while the halt lasts (accurate, not critical; the reconciler expires it under R1). Mutation checks to run once the database is usable locally.
+- **Outstanding dependencies:** CI, Claude Web's review, the owner's "merge N" (critical: order cancel path).
+- **Next recommended task:** TD-38 (#318), caller keys K-3 to K-5.
+
 ## 2026-12-24 TD-40 (#321): one-command local start and stop, and the API's local settings (Claude Code, cloud session)
 - **Objective:** the owner starts the whole practice-mode stack with one PowerShell command, sees the dashboard in the browser, and stops it with one command (owner's directive, 24 Dec 2026).
 - **Implementation completed:** `afrikafx.cmd` and `scripts/afrikafx.py` (start, status, owner, logs, stop; standard library only); compose passes the WebAuthn, origin and dry-run-bot settings to `api` only; the API treats an empty setting as unset (`env_ignore_empty`), and an empty required secret still stops it. **Defect fixed:** `engine/marketfeed/Dockerfile` did not copy the `backtest` and `risk` workspace members, so the live-price image could not be built from `main`; no CI job built it.

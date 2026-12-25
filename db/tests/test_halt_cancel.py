@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -52,6 +53,7 @@ def order(  # noqa: PLR0913 - one argument per column the tests vary
     *,
     side: str = "buy",
     exchange_type: str = "LIMIT",
+    sent: bool = True,
 ) -> str:
     act_as(conn, account)
     (order_id,) = one(
@@ -63,6 +65,8 @@ def order(  # noqa: PLR0913 - one argument per column the tests vary
         c=cid,
         s=side,
     )
+    if not sent:  # H-3: still ``new`` here, and the exchange never received it
+        return str(order_id)
     move(conn, account, str(order_id), "submitted", str(exchange_id))
     exchange.orders[cid] = {
         "symbol": "BTCUSDT",
@@ -138,7 +142,14 @@ def test_l2_cancels_the_entries_and_keeps_the_stop_and_the_exit(conn: Connection
         "SELECT details FROM audit_log WHERE account_id = :a AND action = 'halt.cancel_entries'",
         a=account,
     )
-    assert details == {"cancelled": 2, "kept": 1, "failed": 0, "unrecorded": 0, "source": "testnet"}
+    assert details == {
+        "cancelled": 2,
+        "kept": 1,
+        "failed": 0,
+        "unrecorded": 0,
+        "not_sent": 0,
+        "source": "testnet",
+    }
 
 
 def test_a_second_pass_sends_no_duplicate_cancel(conn: Connection) -> None:
@@ -252,7 +263,7 @@ def test_b2_even_a_superuser_session_cancels_only_this_accounts_entries(
     assert exchange.orders["ENTRYOFB"]["status"] == "NEW"
 
 
-def events(conn: Connection, account: str) -> list[tuple[str, str, str]]:
+def events(conn: Connection, account: str) -> list[tuple[str, str, str | None]]:
     conn.execute(text("RESET ROLE"))
     rows = conn.execute(
         text(
@@ -328,3 +339,146 @@ def test_h2_an_unreadable_fill_does_not_stop_the_pass(
     exchange.answer = Response(200, {}, fill + b'"time":1700000000000}]')
     assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)
     assert state(conn, first) == "cancelled"
+
+
+# --- TD-39 (#319): findings H-3, H-4 and H-5 of the review of #316 ----------------------------
+
+
+def trade(qty: str, trade_id: int = 1) -> dict[str, Any]:
+    return {
+        "id": trade_id,
+        "qty": qty,
+        "price": "1",
+        "commission": "0",
+        "commissionAsset": "USDT",
+        "time": 1700000000000,
+    }
+
+
+@pytest.mark.parametrize("field", ["executedQty", "origQty", "price"])
+def test_h4_a_number_that_is_not_a_number_does_not_stop_the_pass(
+    conn: Connection, field: str
+) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    odd = order(conn, exchange, account, "ENTRYONE", 101)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    exchange.orders["ENTRYONE"][field] = "1.2.3"  # decimal.InvalidOperation, not ValueError
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, failed=1)
+    assert (state(conn, odd), state(conn, healthy)) == ("submitted", "cancelled")
+    assert exchange.orders["ENTRYTWO"]["status"] == "CANCELED"
+    assert events(conn, account) == [("halt_cancel_failed", "critical", "InvalidOperation")]
+
+
+def test_h4_an_unreadable_number_in_the_trades_is_unrecorded(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    odd = order(conn, exchange, account, "ENTRYONE", 101)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    exchange.orders["ENTRYONE"].update(status="FILLED", executedQty="0.001")
+    exchange.trades = [trade("abc")]
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, unrecorded=1)
+    assert (state(conn, odd), state(conn, healthy)) == ("submitted", "cancelled")
+    assert events(conn, account) == [("halt_cancel_unrecorded", "warning", "InvalidOperation")]
+
+
+def test_h5_filled_with_no_trades_is_unrecorded_then_recorded(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    filled = order(conn, exchange, account, "ENTRYONE", 101)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    exchange.orders["ENTRYONE"].update(status="FILLED", executedQty="0.001")
+    assert exchange.trades == []  # the trades are not visible yet
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, unrecorded=1)
+    assert (state(conn, filled), state(conn, healthy)) == ("submitted", "cancelled")
+    assert events(conn, account) == [("halt_cancel_unrecorded", "warning", "FillsMissingError")]
+    # The next pass records it once the trades appear, and counts it then.
+    exchange.trades = [trade("0.001")]
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)
+    assert state(conn, filled) == "filled"
+    assert run(conn, account, exchange) == halt_cancel.Cancelled()  # nothing left to do
+
+
+def test_h5_a_partial_fill_cancelled_without_its_trades_is_not_lost(conn: Connection) -> None:
+    """Without the read-back the row would go ``cancelled`` with no fill, and no later pass would
+    look at it again."""
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    partial = order(conn, exchange, account, "ENTRYONE", 101)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    exchange.orders["ENTRYONE"].update(status="PARTIALLY_FILLED", executedQty="0.0005")
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, unrecorded=1)
+    assert exchange.orders["ENTRYONE"]["status"] == "CANCELED"
+    assert (state(conn, partial), state(conn, healthy)) == ("submitted", "cancelled")
+    exchange.trades = [trade("0.0005")]
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)
+    assert state(conn, partial) == "cancelled"
+    conn.execute(text("RESET ROLE"))
+    (recorded,) = one(conn, "SELECT filled_quantity FROM orders WHERE id = :o", o=partial)
+    assert Decimal(str(recorded)) == Decimal("0.0005")
+
+
+def test_h3_a_never_sent_order_is_not_a_failure_and_is_left_alone(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    unsent = order(conn, exchange, account, "ENTRYNEW", 101, sent=False)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    for _ in range(2):  # every pass says the same, and never a critical event
+        result = run(conn, account, exchange)
+        assert result.not_sent == 1 and result.failed == 0
+    assert state(conn, unsent) == "new"  # never expired or re-sent here (R1 owns it)
+    assert state(conn, healthy) == "cancelled"
+    assert "ENTRYNEW" not in exchange.orders and exchange.sends() == 0
+    assert events(conn, account) == [
+        ("halt_cancel_not_sent", "info", None),
+        ("halt_cancel_not_sent", "info", None),
+    ]
+    conn.execute(text("RESET ROLE"))
+    rows = conn.execute(
+        text(
+            "SELECT details FROM audit_log WHERE account_id = :a"
+            " AND action = 'halt.cancel_entries' ORDER BY id"
+        ),
+        {"a": account},
+    ).all()
+    assert [r.details["not_sent"] for r in rows] == [1, 1]
+    assert rows[0].details["cancelled"] == 1
+
+
+def test_h3_a_submitted_order_absent_on_the_exchange_is_still_a_failure(conn: Connection) -> None:
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    gone = order(conn, exchange, account, "ENTRYONE", 101)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    del exchange.orders["ENTRYONE"]  # we recorded it as on the exchange; now it is not
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, failed=1)
+    assert (state(conn, gone), state(conn, healthy)) == ("submitted", "cancelled")
+    assert events(conn, account) == [("halt_cancel_failed", "critical", "ExchangeError")]
+
+
+def test_h3_a_never_sent_order_the_exchange_does_show_is_cancelled(conn: Connection) -> None:
+    """The answer was lost when it was sent: the exchange has it, so it is cancelled as usual."""
+    account, exchange = an_account(conn), FakeExchange()
+    clear(conn, account)
+    unsent = order(conn, exchange, account, "ENTRYNEW", 101, sent=False)
+    exchange.orders["ENTRYNEW"] = {
+        "symbol": "BTCUSDT",
+        "orderId": 101,
+        "clientOrderId": "ENTRYNEW",
+        "price": "1.00",
+        "origQty": "0.001",
+        "executedQty": "0",
+        "status": "NEW",
+        "type": "LIMIT",
+        "side": "BUY",
+        "orderListId": -1,
+    }
+    halt(conn, account)
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)
+    assert state(conn, unsent) == "cancelled"

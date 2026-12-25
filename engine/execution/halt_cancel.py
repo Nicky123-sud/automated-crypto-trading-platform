@@ -12,7 +12,13 @@ shows the order open afterwards, H-1) leaves the halt in force, writes a critica
 row (``halt_cancel_failed``) and is retried by the next pass; the halt never waits for a cancel.
 An order that is done on the exchange but whose fills or state could not be recorded now is
 ``unrecorded``: a warning event (``halt_cancel_unrecorded``), our row left as it was for the next
-pass or the reconciler. One order's failure never stops the pass (H-2). Every pass that acts
+pass or the reconciler. That includes an order whose recorded fills fall short of the exchange's
+``executedQty``, such as ``FILLED`` with an empty trades list (H-5, TD-39): its recording is rolled
+back. A number the exchange sends that is not a number makes only that order unreadable (H-4).
+A local ``new`` order that the exchange confirms absent never reached it: ``not_sent``, an info
+event (``halt_cancel_not_sent``), nothing to cancel and the row unchanged; it is never expired or
+re-sent here, the reconciler owns that (R1, H-3). An order the exchange shows open is always a
+failure. One order's failure never stops the pass (H-2). Every pass that acts
 writes one ``audit_log`` row with the counts and the source label (A40: ``testnet`` here;
 ``simulated`` for a dry-run account), never an order or key identifier.
 
@@ -35,6 +41,7 @@ from sqlalchemy.exc import DBAPIError
 
 from engine.execution import follow, store
 from engine.execution.client import (
+    ORDER_DOES_NOT_EXIST,
     ExchangeError,
     ExchangeOrder,
     OutcomeUnknownError,
@@ -49,7 +56,20 @@ __all__ = ["CANCEL_LEVELS", "Cancelled", "cancel_entries_on_halt", "halted_at_l2
 CANCEL_LEVELS: Final = frozenset({"L2", "L3"})
 Source = Literal["testnet", "simulated"]
 # No answer, a refusal, or an answer that cannot be read: this order fails, the pass goes on.
-_UNREADABLE: Final = (OutcomeUnknownError, ExchangeError, KeyError, TypeError, ValueError, OSError)
+# ArithmeticError (H-4): decimal.InvalidOperation for a number that is not a number.
+_UNREADABLE: Final = (
+    OutcomeUnknownError,
+    ExchangeError,
+    KeyError,
+    TypeError,
+    ValueError,
+    ArithmeticError,
+    OSError,
+)
+
+
+class FillsMissingError(Exception):
+    """H-5: the trades recorded fall short of the exchange's ``executedQty``; rolled back."""
 
 
 @dataclass
@@ -58,6 +78,7 @@ class Cancelled:
     kept: int = 0  # refused by the client: a protective stop or an order in a list
     failed: int = 0  # not cancelled now; retried by the next pass, halt stays in force
     unrecorded: int = 0  # done on the exchange, but not recorded here yet; retried likewise
+    not_sent: int = 0  # still ``new`` here and absent on the exchange: nothing to cancel (H-3)
 
 
 def halted_at_l2(conn: Connection, account: str) -> bool:
@@ -143,13 +164,31 @@ def _record(
     seen: ExchangeOrder,
 ) -> str | None:
     """Record the exchange's view all or nothing; None, or the error's type if it could not be
-    (H-2). A lost database connection still raises: the savepoint cannot be rolled back."""
+    (H-2). The fills recorded must reach the exchange's ``executedQty``, or the whole recording
+    is rolled back and the order is retried by the next pass (H-5). A lost database connection
+    still raises: the savepoint cannot be rolled back."""
     try:
         with conn.begin_nested():
             follow.sync(conn, account, client, order.id, order.state, seen)
-    except (*_UNREADABLE, DBAPIError) as error:
+            (filled,) = conn.execute(
+                text("SELECT filled_quantity FROM orders WHERE id = CAST(:o AS uuid)"),
+                {"o": str(order.id)},
+            ).one()
+            if Decimal(filled) < seen.filled:
+                raise FillsMissingError
+    except (*_UNREADABLE, FillsMissingError, DBAPIError) as error:
         return type(error).__name__
     return None
+
+
+def _never_sent(order: store.StoredOrder, error: BaseException) -> bool:
+    """H-3: our row is still ``new`` (never acknowledged) and the exchange answered that no such
+    order exists. Any other state, or any other error, is a failure."""
+    return (
+        order.state == State.NEW
+        and isinstance(error, ExchangeError)
+        and error.code == ORDER_DOES_NOT_EXIST
+    )
 
 
 def cancel_entries_on_halt(
@@ -175,6 +214,12 @@ def cancel_entries_on_halt(
                 result.kept += 1
                 continue
             except _UNREADABLE as error:
+                if _never_sent(order, error):
+                    result.not_sent += 1
+                    noted: dict[str, object] = {"pair": order.pair, "source": source}
+                    _event(conn, account, "halt_cancel_not_sent", "info", noted)
+                    commit()
+                    continue
                 failure: str | None = type(error).__name__
                 unrecorded = None
             else:
@@ -209,6 +254,7 @@ def cancel_entries_on_halt(
                             "kept": result.kept,
                             "failed": result.failed,
                             "unrecorded": result.unrecorded,
+                            "not_sent": result.not_sent,
                             "source": source,
                         }
                     ),
