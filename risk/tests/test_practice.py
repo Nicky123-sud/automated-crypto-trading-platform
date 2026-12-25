@@ -107,6 +107,7 @@ def test_a_malformed_fill_is_refused(change: dict[str, Any], order: dict[str, An
         "quantity": "1",
         "price": "1",
         "filled_at": "2026-12-24T12:00:00+00:00",
+        "reported_at": "2026-12-24T12:00:01+00:00",
     }
     PracticeFill.model_validate(body)
     with pytest.raises(ValueError):

@@ -8,7 +8,9 @@ which the production factory never passes. Prices are synthetic.
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
+import secrets
 import threading
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
@@ -20,7 +22,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
 
+import psycopg
 import pytest
+from db import roles
 from engine.practicefeed.__main__ import Feed, Tick, public_bids
 from fastapi.testclient import TestClient
 from risk_signing import TEST_KEY, signing_client
@@ -31,7 +35,7 @@ from riskengine.contracts import PAIRS
 from riskengine.equity import Mark
 from riskengine.limits import load_limits
 from riskengine.snapshots import take_snapshot
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, make_url, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -50,11 +54,23 @@ def open_gate(pre: PreTrade) -> PreTrade:
     return replace(pre, gate_stub_pass=True, stop_bounds=BOUNDS)
 
 
+@functools.cache
+def feed_url(owner_url: str) -> str:
+    """TD-42: the connection of the practice feed, ``feed_login`` (member of ``feed_app``)."""
+    password = secrets.token_urlsafe(24)
+    plain = owner_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    with psycopg.connect(plain) as conn, conn.cursor() as cur:
+        roles.provision_login(cur, password, roles.LOGINS["provision-feed-login"])
+    login = make_url(owner_url).set(username="feed_login", password=password)
+    return login.render_as_string(hide_password=False)
+
+
 class Practice:
     """One practice account of 10,000 USDT, its feed driven by hand, and the real service."""
 
     def __init__(self, db: Engine, url: str, label: str = "simulated") -> None:
         self.owner, self.url = db, url
+        self.feed_url = feed_url(db.url.render_as_string(hide_password=False))
         self.account = new_account(db, reconciled=False)
         with db.begin() as conn:
             conn.execute(text("SELECT set_config('app.scope', 'platform', true)"))
@@ -83,9 +99,9 @@ class Practice:
         )
         self.client: TestClient = signing_client(self.app)
 
-    def run(self, work: Callable[[AsyncConnection], Awaitable[Any]]) -> Any:
+    def run(self, work: Callable[[AsyncConnection], Awaitable[Any]], url: str = "") -> Any:
         async def once() -> Any:
-            engine = create_async_engine(self.url)
+            engine = create_async_engine(url or self.url)
             try:
                 async with engine.begin() as conn:
                     return await work(conn)
@@ -102,12 +118,10 @@ class Practice:
             marks = {p: Mark(p, D(v), now) for p, v in self.prices.items()}
             await practice.write_marks(conn, marks)
             await practice.reconcile(conn, self.account, trigger)
-            books = await practice.read_books(conn, self.account)
-            return await take_snapshot(
-                conn, self.account, books.balances, marks, now, source="simulated"
-            )
+            balances = await practice.read_balances(conn, self.account)
+            return await take_snapshot(conn, self.account, balances, marks, now, source="simulated")
 
-        found = self.run(work)
+        found = self.run(work, self.feed_url)
         return None if found is None else D(found.equity)
 
     def start(self) -> Practice:
@@ -154,6 +168,7 @@ class Practice:
             "account_id": str(self.account),
             "order": order,
             **{name: fill[name] for name in ("quantity", "price", "filled_at")},
+            "reported_at": datetime.now(UTC).isoformat(),
         }
         answer = (client or self.client).post("/v1/practice/fills", json=body)
         return answer.status_code, answer.json()
@@ -177,7 +192,8 @@ class Practice:
         return answer.status_code, answer.json()
 
     def report_closed(self, order: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        body = {"account_id": str(self.account), "order": order}
+        reported_at = datetime.now(UTC).isoformat()
+        body = {"account_id": str(self.account), "order": order, "reported_at": reported_at}
         answer = self.client.post("/v1/practice/closed-orders", json=body)
         return answer.status_code, answer.json()
 
@@ -608,7 +624,7 @@ def test_the_feed_records_equity_marks_and_a_check_a_minute(
     bids = Bids()
 
     async def run() -> list[Tick]:
-        engine = create_async_engine(risk_url)
+        engine = create_async_engine(desk.feed_url)
         feed = Feed(engine, bids, desk.account, now=lambda: clock[0])
         found = [await feed.tick()]  # no price needed while nothing is held
         clock[0] = midnight + timedelta(seconds=59)
@@ -635,7 +651,7 @@ def test_the_feed_records_nothing_when_a_held_coin_has_no_fresh_price(
     bids.down = down
 
     async def run() -> Tick:
-        engine = create_async_engine(desk.url)
+        engine = create_async_engine(desk.feed_url)
         found = await Feed(engine, bids, desk.account).tick()
         await engine.dispose()
         return found
@@ -650,7 +666,7 @@ def test_the_feed_refuses_an_account_that_is_not_a_practice_account(
     desk = Practice(owner, risk_url, "testnet")
 
     async def run() -> None:
-        engine = create_async_engine(risk_url)
+        engine = create_async_engine(desk.feed_url)
         try:
             await Feed(engine, Bids(), desk.account).tick()
         finally:
@@ -687,7 +703,7 @@ def test_the_real_feed_knows_the_equity_while_a_coin_is_held(desk: Practice, mar
     desk.buy()
 
     async def run() -> list[Decimal | None]:
-        engine = create_async_engine(desk.url)
+        engine = create_async_engine(desk.feed_url)
         feed = Feed(engine, public_bids(market), desk.account)
         found = [(await feed.tick()).equity for _ in range(3)]
         await engine.dispose()
@@ -695,3 +711,148 @@ def test_the_real_feed_knows_the_equity_while_a_coin_is_held(desk: Practice, mar
 
     held = desk.balances()
     assert asyncio.run(run()) == [held["USDT"] + held["BTC"] * 50000] * 3
+
+
+# TD-42: a fill's price against the latest bid, and what the feed's own role may do --------------
+
+
+def test_a_purchase_or_sale_at_an_impossible_price_is_refused(desk: Practice) -> None:
+    """The two prices of the review of #341: a purchase at 1 USDT, a sale at 5,000,000 USDT."""
+    bought = desk.buy()
+    before = desk.balances()
+    refused = (409, {"recorded": False, "reasons": ["price_far_from_market"]})
+    assert desk.report(quantity=bought["quantity"], price="5000000") == refused
+    assert desk.balances() == before and desk.halt() == (True, "L2")
+
+
+def test_a_cheap_purchase_is_refused_too(desk: Practice) -> None:
+    approval = desk.ask()
+    fill = {"side": "buy", **{k: approval[k] for k in ("client_order_id", "quantity")}}
+    assert desk.report(**fill, price="1")[1]["reasons"] == ["price_far_from_market"]
+    assert desk.halt() == (True, "L2") and desk.balances()["BTC"] == 0
+
+
+@pytest.mark.parametrize(
+    ("age", "price", "taken"),
+    [
+        (0, "25000", True),  # half the bid of 50,000
+        (0, "24999.99", False),
+        (0, "100000", True),  # twice the bid
+        (0, "100000.01", False),
+        (0, "48500", True),  # a stop a little below the bid
+        (59, "24999.99", False),
+        (61, "24999.99", True),  # an old bid never loses a real exit
+        (7200, "5000", True),  # a tenth
+        (7200, "4999.99", False),
+        (7200, "500000", True),  # ten times
+        (7200, "500000.01", False),
+    ],
+)
+def test_a_sale_price_is_checked_against_the_latest_bid(
+    desk: Practice, age: int, price: str, taken: bool
+) -> None:
+    bought = desk.buy()
+    at = datetime.now(UTC)
+    with desk.owner.begin() as conn:
+        conn.execute(
+            text("UPDATE practice_marks SET marked_at = :t"), {"t": at - timedelta(seconds=age)}
+        )
+    status, answer = desk.report(quantity=bought["quantity"], price=price, filled_at=at.isoformat())
+    assert (status, answer.get("reasons")) == (
+        (200, None) if taken else (409, ["price_far_from_market"])
+    )
+    assert desk.halt()[0] is not taken
+    assert (desk.balances()["BTC"] == 0) is taken
+
+
+def test_without_any_bid_a_real_exit_is_still_booked(desk: Practice) -> None:
+    bought = desk.buy()
+    with desk.owner.begin() as conn:
+        conn.execute(text("DELETE FROM practice_marks"))
+    assert desk.report(quantity=bought["quantity"], price="40000")[0] == 200
+
+
+def test_the_feeds_role_has_exactly_the_rights_it_uses(desk: Practice) -> None:
+    with desk.owner.begin() as conn:
+        tables = conn.execute(
+            text(
+                "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
+                " WHERE grantee = 'feed_app'"
+            )
+        ).all()
+        columns = conn.execute(
+            text(
+                "SELECT table_name, column_name, privilege_type"
+                " FROM information_schema.role_column_grants WHERE grantee = 'feed_app'"
+                " AND (table_name, privilege_type) IN"
+                " (('equity_snapshots', 'SELECT'), ('practice_marks', 'UPDATE'))"
+            )
+        ).all()
+        functions = conn.execute(
+            text(
+                "SELECT p.proname FROM pg_proc p, aclexplode(p.proacl) g"
+                " WHERE g.grantee = 'feed_app'::regrole"
+            )
+        ).scalars()
+        assert {tuple(r) for r in tables} == {
+            ("capital_floor_state", "SELECT"),
+            ("practice_marks", "SELECT"),
+            ("practice_marks", "INSERT"),
+            ("equity_snapshots", "INSERT"),
+        }
+        assert {tuple(r) for r in columns} == {
+            ("equity_snapshots", name, "SELECT")
+            for name in ("id", "account_id", "kind", "trading_day")
+        } | {("practice_marks", name, "UPDATE") for name in ("bid", "marked_at")}
+        assert sorted(functions) == [
+            "capital_observe",
+            "practice_balances",
+            "practice_lock",
+            "practice_reconcile",
+        ]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "INSERT INTO risk_approvals (account_id) VALUES (app_account_id())",
+        "SELECT * FROM risk_approvals",
+        "SELECT * FROM practice_fills",
+        "SELECT * FROM practice_orders",
+        "UPDATE halt_state SET halted = FALSE",
+        "UPDATE capital_floor_state SET floor = 0",
+        "DELETE FROM practice_marks",
+        "SELECT practice_fill_record(app_account_id(), 'x', NULL, 'BTC/USDT', 'sell', 1, 1, 1,"
+        " now())",
+        "SELECT practice_report_seen(app_account_id(), now())",
+    ],
+)
+def test_the_feed_cannot_write_or_read_what_it_does_not_use(desk: Practice, statement: str) -> None:
+    async def work(conn: AsyncConnection) -> None:
+        await practice.read_balances(conn, desk.account)
+        await conn.execute(text(statement))
+
+    with pytest.raises(DBAPIError, match="permission denied"):
+        desk.run(work, desk.feed_url)
+
+
+def test_the_feed_reaches_only_the_sessions_account(desk: Practice, risk_url: str) -> None:  # noqa: F811
+    other = Practice(desk.owner, risk_url).start()
+
+    def as_desk(statement: str) -> Any:
+        async def work(conn: AsyncConnection) -> Any:
+            await practice.read_balances(conn, desk.account)
+            return (await conn.execute(text(statement), {"b": other.account})).all()
+
+        return desk.run(work, desk.feed_url)
+
+    for function in ("practice_balances(:b)", "practice_reconcile(:b, 'timer')"):
+        with pytest.raises(DBAPIError, match="session account only"):
+            as_desk(f"SELECT * FROM {function}")  # noqa: S608 - fixed names
+    assert as_desk("SELECT id FROM equity_snapshots WHERE account_id = :b") == []
+    assert as_desk("SELECT floor FROM capital_floor_state WHERE account_id = :b") == []
+    with pytest.raises(DBAPIError, match="row-level security"):
+        as_desk(
+            "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day, source)"
+            " VALUES (:b, 'periodic', 1, now(), current_date, 'simulated')"
+        )

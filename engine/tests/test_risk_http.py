@@ -747,6 +747,8 @@ def test_a_fill_is_reported_in_the_contracts_notation_and_accepted() -> None:
         (503, b'{"recorded": false, "reasons": ["internal_error"]}'),
         (200, b'{"recorded": false}'),
         (200, b'{"recorded": 1}'),
+        (200, b'{"recorded": true}'),
+        (200, b'{"recorded": true, "result": "other"}'),
         (200, b"[]"),
         (200, b"not json"),
     ],
@@ -769,6 +771,13 @@ def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:
         ("market", None),
     ]
     assert first.listed_at == SIGNAL and second.open_orders == []
+
+
+def test_a_list_the_books_ignored_is_not_delivered_but_a_repeated_fill_is() -> None:
+    client, _ = reporter((200, b'{"recorded": true, "result": "duplicate"}'))
+    assert client.report_open_orders([PLACED], SIGNAL) is False  # TD-45
+    assert client.report_fill(FILL) is True
+    assert client.report_closed_order(PLACED) is True
 
 
 def test_a_closed_exit_order_is_reported_in_the_contracts_notation() -> None:
