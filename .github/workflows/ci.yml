@@ -694,32 +694,56 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Build the api and web images
+      - name: Build every image we ship (TD-52)
         run: |
           docker build -f api/Dockerfile -t tradeplat-api:ci .
           docker build -f web/Dockerfile --build-arg API_ORIGIN=http://api:8000 -t tradeplat-web:ci .
+          docker build -f risk/Dockerfile -t tradeplat-risk:ci .
+          docker build -f engine/marketfeed/Dockerfile -t tradeplat-marketfeed:ci .
+          docker build -f engine/practicefeed/Dockerfile -t tradeplat-practicefeed:ci .
       - name: Trivy (fails on CRITICAL or HIGH with a fix available)
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/trivy"
+          mkdir -p "$RUNNER_TEMP/trivy" "$RUNNER_TEMP/trivy-in" "$RUNNER_TEMP/trivy-cache"
           # Exceptions only through .trivyignore (each with a reason and an expiry); none today.
           ignore=()
           [ -f .trivyignore ] && ignore=(--ignorefile /src/.trivyignore)
           status=0
-          for image in tradeplat-api:ci tradeplat-web:ci; do
+          for image in tradeplat-api:ci tradeplat-web:ci tradeplat-risk:ci tradeplat-marketfeed:ci tradeplat-practicefeed:ci; do
             name=${image%%:*}
+            # TD-15 item 3: the scanner reads a saved copy. It gets no Docker socket, which would
+            # let it control the runner's Docker (":ro" does not limit the API behind the socket).
+            docker save "$image" --output "$RUNNER_TEMP/trivy-in/$name.tar"
             for format in json sarif; do
-              docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v "$PWD:/src:ro" \
+              docker run --rm -v "$RUNNER_TEMP/trivy-in:/in:ro" -v "$PWD:/src:ro" \
+                -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
                 -v "$RUNNER_TEMP/trivy:/out" "$TRIVY_IMAGE" image --quiet --scanners vuln \
                 --ignore-unfixed --severity CRITICAL,HIGH "${ignore[@]}" \
-                --format "$format" --output "/out/$name.$format" --exit-code 0 "$image"
+                --format "$format" --output "/out/$name.$format" --exit-code 0 --input "/in/$name.tar"
             done
+            rm -f "$RUNNER_TEMP/trivy-in/$name.tar"
             found=$(python3 .github/scripts/trivy_count.py "$RUNNER_TEMP/trivy/$name.json")
             echo "$image: $found fixable CRITICAL/HIGH vulnerabilities" | tee -a "$GITHUB_STEP_SUMMARY"
             [ "$found" = "0" ] || python3 .github/scripts/trivy_count.py "$RUNNER_TEMP/trivy/$name.json" --table | tee -a "$GITHUB_STEP_SUMMARY"
             [ "$found" = "0" ] || status=1
           done
           exit $status
+      - name: Freqtrade image, for information (TD-52; we do not build it, so it never blocks)
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          image=$(sed -n 's/^ *image: \(freqtradeorg\/freqtrade:.*\)$/\1/p' infra/compose/compose.yaml)
+          docker pull --quiet "$image"
+          docker save "$image" --output "$RUNNER_TEMP/trivy-in/freqtrade.tar"
+          docker run --rm -v "$RUNNER_TEMP/trivy-in:/in:ro" \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache/trivy" \
+            -v "$RUNNER_TEMP/trivy:/out" "$TRIVY_IMAGE" image --quiet --scanners vuln \
+            --ignore-unfixed --severity CRITICAL,HIGH \
+            --format json --output /out/freqtrade.json --exit-code 0 --input /in/freqtrade.tar
+          rm -f "$RUNNER_TEMP/trivy-in/freqtrade.tar"
+          found=$(python3 .github/scripts/trivy_count.py "$RUNNER_TEMP/trivy/freqtrade.json")
+          echo "Freqtrade (third party, not blocking): $found fixable CRITICAL/HIGH vulnerabilities" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the Trivy reports (30 days)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -761,17 +785,49 @@ jobs:
             zap-baseline.py -t http://localhost:3000 -I -J zap.json -r zap.html -w zap.md \
             || { code=$?; [ "$code" -le 2 ] || { echo "::error::ZAP did not run (exit $code)"; exit 1; }; }
           python3 .github/scripts/zap_gate.py "$RUNNER_TEMP/zap/zap.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sign in as a throwaway user for the second scan (TD-15 item 2)
+        run: |
+          set -a; . infra/compose/.env; set +a
+          export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"
+          export E2E_USERS_FILE="$RUNNER_TEMP/zap-users.json"
+          mkdir -p "$RUNNER_TEMP/zap-session"
+          "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/e2e_seed.py
+          ZAP_SESSION_FILE="$RUNNER_TEMP/zap-session/session.json" \
+            "$RUNNER_TEMP/uv/bin/uv" run --locked python .github/scripts/zap_login.py
+      - name: ZAP baseline, signed in (passive; fails on any High alert)
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/zap-signed-in"
+          mkdir -p "$out" && chmod 777 "$out"
+          # The hook adds the session cookie and opens the pages and account reads. The output is
+          # checked for the cookie and the login secrets before any of it is printed or kept.
+          code=0
+          docker run --rm --network host -v "$out:/zap/wrk:rw" \
+            -v "$RUNNER_TEMP/zap-session:/zap/session:ro" -v "$PWD/.github/zap:/zap/hooks:ro" \
+            "$ZAP_IMAGE" zap-baseline.py -t http://localhost:3000 -I --autooff \
+            --hook=/zap/hooks/signed_in_hook.py -J zap-signed-in.json -r zap-signed-in.html \
+            -w zap-signed-in.md > "$RUNNER_TEMP/zap-signed-in.log" 2>&1 || code=$?
+          ZAP_REPORT_DIR="$out" ZAP_OUTPUT="$RUNNER_TEMP/zap-signed-in.log" \
+            ZAP_SESSION_FILE="$RUNNER_TEMP/zap-session/session.json" \
+            E2E_USERS_FILE="$RUNNER_TEMP/zap-users.json" python3 .github/scripts/zap_session.py
+          [ "$code" -le 2 ] || { echo "::error::the signed-in ZAP scan did not run (exit $code)"; exit 1; }
+          echo "Signed in:" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/zap_gate.py "$out/zap-signed-in.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the ZAP report (30 days)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: zap-report
-          path: ${{ runner.temp }}/zap/
+          path: |
+            ${{ runner.temp }}/zap/
+            ${{ runner.temp }}/zap-signed-in/
           retention-days: 30
           if-no-files-found: error
       - name: Stop stack
         if: always()
-        run: docker compose -f infra/compose/compose.yaml --profile web down -v
+        run: |
+          rm -rf "$RUNNER_TEMP/zap-session" "$RUNNER_TEMP/zap-users.json"
+          docker compose -f infra/compose/compose.yaml --profile web down -v
 
   governance-checks:
     name: governance-checks

@@ -84,9 +84,9 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Semgrep CE | Static analysis (SAST) | Provisional (P15) | Second independent ruleset |
 | Bandit | Python security lint | Provisional | |
 | pip-audit, pnpm audit | Dependency vulnerabilities | Provisional | |
-| Trivy | Container image scan (S2-11 `images` job) | Approved (owner, 8 Dec 2026, A43): image `aquasec/trivy:0.77.0` pinned by digest `sha256:6c905f47…`, Apache-2.0; fails on CRITICAL/HIGH with a fix available; exceptions only in `.trivyignore` with reason and expiry (none). JSON and SARIF reports kept 30 days | Run as an image by digest, not through `trivy-action`, so no third-party action code runs |
+| Trivy | Container image scan (S2-11 `images` job): all five images we build, and the third-party Freqtrade image for information only (TD-52). It reads a `docker save` copy and has no Docker socket (TD-15) | Approved (owner, 8 Dec 2026, A43): image `aquasec/trivy:0.77.0` pinned by digest `sha256:6c905f47…`, Apache-2.0; fails on CRITICAL/HIGH with a fix available; exceptions only in `.trivyignore` with reason and expiry (none). JSON and SARIF reports kept 30 days | Run as an image by digest, not through `trivy-action`, so no third-party action code runs |
 | Checkov | Terraform/IaC scan | Provisional | |
-| OWASP ZAP | Dashboard DAST (S2-11 `dast` job, baseline) | Approved (owner, 8 Dec 2026, A43): image `ghcr.io/zaproxy/zaproxy:2.17.1` pinned by digest `sha256:d0fa70b1…`, Apache-2.0; fails on any High alert (`.github/scripts/zap_gate.py`). JSON, HTML and Markdown reports kept 30 days | Run as an image by digest, not through `action-baseline`, which would need `issues: write` |
+| OWASP ZAP | Dashboard DAST (S2-11 `dast` job, baseline): one scan signed out and one signed in as a throwaway user (TD-15), both passive | Approved (owner, 8 Dec 2026, A43): image `ghcr.io/zaproxy/zaproxy:2.17.1` pinned by digest `sha256:d0fa70b1…`, Apache-2.0; fails on any High alert (`.github/scripts/zap_gate.py`). JSON, HTML and Markdown reports kept 30 days | Run as an image by digest, not through `action-baseline`, which would need `issues: write` |
 | Dependabot alerts and version updates | Dependency alerts | Owner to enable in repo settings | Alerts are available on Free; could not confirm state from this session |
 
 ## GitHub
