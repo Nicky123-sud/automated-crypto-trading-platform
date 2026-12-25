@@ -421,3 +421,54 @@ ul.cards {
   padding: 0;
   margin: 0;
 }
+
+/* S2-17: trading mode, bot state and service health. Every state is also written in words. */
+.system {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.system p {
+  margin: 0;
+}
+
+.mode {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  margin-right: 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service {
+  padding-left: 0.5rem;
+  border-left: 3px solid var(--muted);
+}
+
+.service-good {
+  border-left-color: #1a7f4b;
+}
+
+.service-warn {
+  border-left-color: #b7791f;
+}
+
+.service-bad {
+  border-left-color: #c53030;
+}

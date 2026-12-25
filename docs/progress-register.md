@@ -8,10 +8,10 @@
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; not in force until its ruleset step is done |
-| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/71; P3 11/19; P4 15/41; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and TD-42 #344) |
+| Issues closed per phase (GitHub milestones, 25 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 31/71; P3 11/20; P4 16/43; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and the follow-up tickets filed since) |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0022 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341) |
-| CI on `main` | Every merge up to `d77d42f` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
+| Migrations on `main` | 0001 to 0026 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341; 0025 candle timeframes, #342; 0026 practice orders, #346) |
+| CI on `main` | Every merge up to `f2821a7` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
 | Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
-| Database and migrations | Completed to 0024, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Database and migrations | Completed to 0026, RLS forced on every per-account table | | Database suite in CI (`database` job) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
 | Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
 | Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until the S4-06 thresholds and stop-distance limits have approved values | #200, #203, #246, #219, #263 | Risk and database suites in CI |
@@ -62,10 +62,55 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
-| Awaiting the owner's merge | #270 (this sync), #306, #206, #228, #337, #340, #342, #343, #345, each on its own "merge N". #181 is held |
+| Awaiting the owner's merge | #306, #206, #228, #337, #343, #354, #355, #356, #357, each on its own "merge N" (or A73 where it applies). #181 is held |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
+- **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
+- **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.
+- **Tests executed (VERIFIED, local):** `api/tests/test_system_unit.py`, settings, route declarations, OpenAPI contract and price-stream tests 54 passed; web 247 passed; seen in Chromium against the running stack with the bot down (Binance is blocked in the cloud container).
+- **Security findings:** none. No answer carries a host, URL, key or account id (tested).
+- **Known limitations:** Part B: the separate System Health page, the top-bar pill on every page (after S2-15j) and last-success times. The verified environment is #277.
+- **Outstanding dependencies:** none. The owner approved the merge on 25 Dec 2026 ("merge 345"), after #348, #350, #346 and #342.
+- **Next recommended task:** the browser tests of #181.
+
+## 2026-12-24 S3-14: 15m and 4h candles (#323) (Claude Web, cloud session)
+- **Objective:** store, check, serve and chart all five research timeframes named in the owner's directive (5m, 15m, 1h, 4h, 1d).
+- **Implementation completed:** migration 0025 widens the `candles.timeframe` check; the downloader, its gap report, the backtest loader, the candles API, its OpenAPI types and the Overview chart accept both. 1m stays for calibration.
+- **Files changed:** `db/migrations/versions/0025_candle_timeframes.py`, `engine/downloader/store.py`, `backtest/src/backtest/candles.py`, `api/src/tradeapi/market/routes.py`, `api/openapi.json`, `web/src/`, tests, architecture documents.
+- **Tests executed (local, VERIFIED):** main suite 3,425 passed, 55 skipped, one old test that used `1h` as its invalid example corrected and re-run; `db/tests` on fresh TimescaleDB 809 passed; dashboard 226 passed; ruff, mypy, ESLint, TypeScript, no-float and governance clean.
+- **Security findings:** none. Public market data; no key, grant or policy changed.
+- **Known limitations:** NOT VERIFIED: a real download of the new timeframes. Binance's archive host is blocked from the cloud session, so it needs the owner's machine or an evidence workflow run.
+- **Limit on use (#353, TD-46):** slippage is fitted on 1m candles but applied to the backtest's own candle, so no backtest on 15m, 1h, 4h or 1d counts as evidence for G1 or #64 until #353 is done.
+- **Outstanding dependencies:** none. #346 merged first, so 0025 now follows 0026 (re-pointed; `db/tests` 828 passed). Independent review of `7cf505e`: PASS. The owner approved the merge on 25 Dec 2026 ("merge 342"). #323 stays open until a real download is recorded.
+- **Next recommended task:** S3-15 (#324), scheduled updates and gap repair.
+
+## 2026-12-24 S4-22 (practice part): the bot's orders on the dashboard, and a halt cancels a waiting entry (#327) (Claude Web, cloud session)
+- **Objective:** every order the practice bot places is on our record once, with its approval and fills, and is visible to its owner; a halt cancels an unfilled entry without a manual step.
+- **Implementation completed:** migration 0026 (`practice_orders`); `POST /v1/practice/orders` (the bot's complete list of open orders) and the order as placed inside each fill report; the orders and fills API serves practice rows as `simulated`; the strategy base reports open orders when they change, saves the approval on an unfilled entry and cancels an unfilled entry on a halt (`check_entry_timeout`); an entry known to have closed stops counting as exposure before its 15 minutes.
+- **Technical decisions:** a separate table, because `orders` accepts the testnet venue only (A46). Whether an order filled comes from the books, never from the bot. A halt that cannot be read cancels too. Order type `stop` is new in the API.
+- **Files changed:** `db/migrations/versions/0026_practice_orders.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_http}.py`, `api/src/tradeapi/orders/`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, documents.
+- **Tests executed (local, VERIFIED):** risk service and feed on a real TimescaleDB 660 passed, coverage 99%; `db/tests` 817; API with database and Redis 1,557; `engine/tests` 804 passed, 4 skipped (they need a testnet key); strategy base inside the pinned Freqtrade 99% covered, where 17 backtest cases need Binance and run in CI. ruff, mypy (364 files), no-float, Bandit and governance clean.
+- **End to end (VERIFIED, `risk/e2e/practice_run.py`, 35 of 35 checks):** the pinned Freqtrade with the real service and database: both entries are on record while they wait; a halt cancels the third entry, the record shows it, and once cleared it is approved again; at the end every order of the bot is on record once, in the state it ended.
+- **Security findings:** none. The API role gets named columns only and no approval id.
+- **Known limitations:** the testnet part of #327 is not built: the reconciler's schedule, the halt cancel and the weekly ledger still have no service, and TD-39 (#319) comes first. There is no weekly ledger job for practice accounts. An order that is placed and cancelled within one bot loop is not recorded. A restart within the loop that placed an entry still loses its approval (TD-42, #344).
+- **Outstanding dependencies:** none. Independent review of `22de39b`: PASS. The owner approved the merge on 25 Dec 2026 ("merge 346"). 0025 (#342) merges after this, so it is re-pointed to follow 0026. Follow-up: TD-45 (#351).
+- **Update after the independent review of `1ae9202` (24 Dec 2026):** changes were required, all made. (R1, #349, TD-44, merged on its own as #350) CI's end-to-end job failed for a real reason: if the price had passed the approved stop before Freqtrade first set it, only the -10% backstop stayed. The base now sets the stop at the price, so the trade closes at market; the run was changed to hit this case every time, failed before the fix and passes after it. Backtests do not have the gap (read in the pinned source). (R2) A wrongly cancelled entry could give its room away and still fill: such a fill now halts, a list carries its time so that a late one changes nothing, and an order listed as open again counts again and halts. (R3) The runbook now says when clearing a halt helps. Re-run (VERIFIED): `risk/tests` 667 (coverage 99%), `db/tests` 822, `engine/tests` 868, end to end 35 of 35.
+- **Also known:** a fill that is booked while its order is refused has no order row, so the dashboard does not show it. The halt cancel waits while the market host does not answer.
+- **Next recommended task:** S4-23 (#328).
+
+## 2026-12-24 TD-44: a trade whose price has already passed its stop closes at once (#349) (Claude Web, cloud session)
+- **Objective:** no open trade is left with only the 10% backstop when an approved stop exists.
+- **Implementation completed:** if the price is at or below the approved stop when Freqtrade asks for it, the strategy base sets the stop at the price itself, so Freqtrade closes the trade at market. Before, it answered 0, which Freqtrade ignores.
+- **How it was found:** CI's `practice end-to-end` job failed at random on #340 and #346, at "its stop closes it at a loss". The independent review of #346 confirmed the cause in the pinned Freqtrade: entry 500, stop 491.01, first price 486.20, no exit until 449.
+- **Files changed:** `engine/strategy/base.py`, its container test, `risk/e2e/practice_run.py` (one price move now fills the entry and passes its stop, so the case is hit every time), the TD-44 spec.
+- **Tests executed (local, VERIFIED):** end to end 30 of 30 with the fix; the same step failed without it. In the pinned Freqtrade 89 tests ran: 72 pass and 17 backtest cases need Binance and run in CI. `engine/tests` 852 passed, 4 skipped. ruff, mypy and governance clean.
+- **Security findings:** none. No limit changed.
+- **Known limitations:** backtests do not have the gap, by reading the pinned source, not by a run. On a real exchange the stop order would be refused as triggering at once, and Freqtrade then exits at market (INFERRED; testnet runs are not authorised).
+- **Outstanding dependencies:** none. Independent review of `beedee5`: PASS. The owner approved the merge on 25 Dec 2026 ("merge 350").
+- **Next recommended task:** #346.
 
 ## 2026-12-24 TD-40 (#321): one-command local start and stop, and the API's local settings (Claude Code, cloud session)
 - **Objective:** the owner starts the whole practice-mode stack with one PowerShell command, sees the dashboard in the browser, and stops it with one command (owner's directive, 24 Dec 2026).
@@ -76,6 +121,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no strategy trades yet (#325 to #331); a failed service is not restarted (#332); the start command does not start `practicefeed` (#341) yet. NOT VERIFIED on the owner's Windows computer.
 - **Outstanding dependencies:** the owner's "merge N" (critical: auth settings and a CI workflow).
 - **Next recommended task:** service health and practice-mode indicators on the dashboard (#290), then the browser tests of #181.
+
+## 2026-12-24 Governance: A73 list tightened (#307) (Claude Web, cloud session)
+- **Objective:** close a gap found by running the merged policy (`d77d42f`) against every open PR: #206, the M19 testnet order authorisation package, was held only for being a draft.
+- **Implementation completed:** nothing named for the testnet or M19 can auto-merge, nor Phase 8 and 9 tickets, nor `docs/sprint-1/`. #206 carries `needs:owner-decision` until this merges.
+- **Known limitations:** A73 is not in force: the ruleset does not require `automerge-policy` and `CodeQL` yet.
+- **Outstanding dependencies:** the owner's "merge N" (critical: merge rules).
+- **Next recommended task:** the ruleset step, then one trial PR.
 
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
@@ -228,6 +280,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no rule changed: `SIDEWAYS_DAYS`, `SIDEWAYS_BAND` and the "proposed" status are untouched (owner deferred, 15 Dec 2026).
 - **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
 - **Next recommended task:** side scope S1 (#223 comparative study) when the research catalog's recorded runs are available locally.
+
+## 2026-12-15 Phase and issue sync to GitHub, A62 (#275) (Claude Code, project thread)
+
+- **Objective:** on the owner's validation and approval of all phases needed for deployment (15 Dec 2026, 15:17 and 15:18 UTC), confirm every phase, milestone and issue is on GitHub in sync with the Markdown specs; file what is missing; record A62.
+- **Implementation completed:** compared every spec file in `docs/sprint-1/issues/` and `docs/roadmap/issues/` with all 143 GitHub issues (REST, open and closed): every existing spec had an issue, no duplicate spec IDs (VERIFIED). Gaps were work implied but never ticketed. Filed 30 issues, none READY: S2-15 epic #276 and S2-16 #277 (specs in open PR #206, bodies copied with a sync note), S2-15a to S2-15k #278 to #289 (15 Dec AfrikaFX pack), S2-17 to S2-21 #290 to #294 (system health and bot state, Markets, Performance, Strategies, activity log), S2-22 #295, S3-13 #296, S4-17 #297 (risk status and stop verification reads), S4-18 #298, S4-19 #299, S5-10 #300, S6-11 #301 (logs, metrics, dashboard), S6-12 #302 (notifications), S6-13 #303, S8-05 #304 (O22 data protection), S8-06 #305 (go-live cutover runbook); tracking issue #275. Each is in its phase milestone. Milestones set on 23 issues that had none; stale `status:ready`/`status:blocked` labels removed from 7 closed issues (#42, #49, #58, #59, #135, #141, #142).
+- **Files changed:** 28 new spec files; BACKLOG, issue index and phase tables (2, 3, 4, 5, 6, 8); decision register (A62); this register.
+- **Tests executed:** none needed for docs; governance check run before the PR (result in the PR).
+- **Security findings:** none. No secrets, hosts or personal data in any spec.
+- **Known limitations:** S2-15 and S2-16 spec files stay in PR #206 until it merges. Phase 7 and 9 had no gaps (S7-06/S7-07 cover finding fixes; S9-03 covers maintenance). Issues #41 (S2-07) and #43 (S2-09) look done but are open: owner check (INFERRED).
+- **Outstanding dependencies:** OWNER DECISION REQUIRED for "merge N" of this PR (it edits the decision register); C12 (S2-15g); O22 (S8-05).
+- **Next recommended task:** Claude Web refines S2-15h and S2-16a for the frontend track.
+- **Update, 24 Dec 2026 (owner: refresh #306 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; the only conflict was this register, resolved keeping every entry. S2-15g (#289) moved to Phase 8 on the owner's decision of 24 Dec 2026 (15:56 UTC); C12 stays undecided. Milestone counts re-read from GitHub. A62's text is unchanged.
 
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.

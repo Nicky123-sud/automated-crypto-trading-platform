@@ -253,3 +253,69 @@ def test_a_fill_cursor_beyond_bigint_is_422_not_503(make_keys: Any) -> None:
     for key, status in ((2**63, 422), (10**19 - 1, 422), (2**63 - 1, 200)):
         cursor = routes.encode_cursor(at, key)
         assert fills(alice, account, f"?cursor={cursor}").status_code == status, key
+
+
+def seed_practice(services: Services, account: uuid.UUID, *, minutes: int, sold: str) -> uuid.UUID:
+    """One practice stop order of 0.5 and what it filled so far (S4-22, ADR-017)."""
+    order_id, ref = uuid.uuid4(), f"{HIDDEN}{minutes}"
+    at = BASE + timedelta(minutes=minutes)
+    owner_execute(
+        services,
+        "INSERT INTO practice_orders (id, account_id, order_ref, symbol, side, order_type,"
+        " quantity, price, state, placed_at, updated_at) VALUES (:id, :a, :ref, 'BTC/USDT',"
+        " 'sell', 'stop', 0.5, 48500.5, 'submitted', :at, :at)",
+        id=order_id,
+        a=account,
+        ref=ref,
+        at=at,
+    )
+    owner_execute(
+        services,
+        "INSERT INTO practice_fills (account_id, fill_ref, symbol, side, quantity, price, fee,"
+        " filled_at) VALUES (:a, :ref, 'BTC/USDT', 'sell', CAST(:q AS numeric), 48500, 48.5, :at)",
+        a=account,
+        ref=ref,
+        q=sold,
+        at=at + timedelta(seconds=30),
+    )
+    return order_id
+
+
+def test_practice_orders_and_fills_are_served_as_simulated(
+    make_keys: Any, services: Services
+) -> None:
+    alice, bob = make_keys(), make_keys()
+    account = alice.user.accounts[0]
+    older = seed_practice(services, account, minutes=1, sold="0.2")
+    newer = seed_practice(services, account, minutes=2, sold="0.5")
+    seed_practice(services, bob.user.accounts[0], minutes=3, sold="0.5")
+    response = orders(alice, account, "?limit=1")
+    first = response.json()
+    second = orders(alice, account, f"?limit=1&cursor={first['next_cursor']}").json()
+    assert [first["items"][0]["id"], second["items"][0]["id"]] == [str(newer), str(older)]
+    assert second["next_cursor"] is None
+    assert second["items"][0] == {
+        "id": str(older),
+        "pair": "BTC/USDT",
+        "side": "sell",
+        "type": "stop",
+        "quantity": "0.5",
+        "price": "48500.5",
+        "state": "submitted",
+        "filled_quantity": "0.2",
+        "created_at": "2026-12-14T12:01:00Z",
+        "updated_at": "2026-12-14T12:01:00Z",
+        "source": "simulated",
+    }
+    sold = fills(alice, account)
+    assert [item["order_id"] for item in sold.json()["items"]] == [str(newer), str(older)]
+    assert sold.json()["items"][1] == {
+        "order_id": str(older),
+        "quantity": "0.2",
+        "price": "48500",
+        "fee": "48.5",
+        "fee_asset": "USDT",
+        "filled_at": "2026-12-14T12:01:30Z",
+        "source": "simulated",
+    }
+    assert HIDDEN not in response.text + sold.text
