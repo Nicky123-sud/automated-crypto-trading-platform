@@ -488,6 +488,10 @@ class Run:
         docker("stop", "-t", "20", BOT)
         market.falls["BTCUSDT"] = D("48620")
         docker("start", BOT)
+        # Its database is read only once the bot has it open: SQLite's shared files would otherwise
+        # belong to this script's user, and the bot could not write.
+        up = lambda: docker("logs", BOT).count("Changing state to: RUNNING") > 2  # noqa: E731
+        self.wait("the bot starts again while the risk service is down", up)
         sold = lambda: self.bot_money()[1]["BTC"] == 0  # noqa: E731
         self.wait("the bot closes BTC while the risk service is down", sold)
         self.check("its stop was replaced in the same loop", self.replaced_stops() == 1)
