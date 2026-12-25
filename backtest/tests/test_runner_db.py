@@ -18,6 +18,7 @@ from alembic import command
 from alembic.config import Config
 from backtest import g1, run
 from backtest.fills import Candle
+from backtest.minutes import MINUTE, from_database
 from backtest.store import LocalStore, StoreError
 from backtest_synthetic import STEP, calibration_toml, candles, export, trade
 from sqlalchemy import create_engine, text
@@ -53,6 +54,16 @@ def seeded() -> list[Candle]:
             " volume) VALUES ('binance', 'BTC/USDT', '5m', %s, %s, %s, %s, %s, %s)"
             " ON CONFLICT DO NOTHING",
             [(c.open_time, c.open, c.high, c.low, c.close, c.volume) for c in data],
+        )
+        cur.executemany(
+            "INSERT INTO candles (exchange, symbol, timeframe, open_time, open, high, low, close,"
+            " volume) VALUES ('binance', 'BTC/USDT', '1m', %s, %s, %s, %s, %s, 10)"
+            " ON CONFLICT DO NOTHING",
+            [
+                (c.open_time + i * MINUTE, c.open, c.high, c.low, c.close)
+                for c in data
+                for i in range(5)
+            ],
         )
         conn.commit()
     return data
@@ -141,3 +152,33 @@ def test_without_a_database_url_the_run_is_refused(tmp_path: Path) -> None:
     recorder = run._record_in_database({})
     with pytest.raises(StoreError, match="DATABASE_URL"):
         recorder(LocalStore(tmp_path), b"{}", b"", None, "x")  # type: ignore[arg-type]
+
+
+def test_the_one_minute_candles_are_read_counted_and_hashed(seeded: list[Candle]) -> None:
+    """TD-46: the digest covers every row, a missing minute is counted, and nothing outside the
+    period is used."""
+    assert URL is not None
+    end = START + COUNT * STEP
+    hole = START + 100 * MINUTE
+    with psycopg.connect(plain(URL)) as conn:
+        whole = from_database(conn, ["BTC/USDT"], START, end)
+        assert whole.missing == {"BTC/USDT": 0}
+        at = whole.opening("BTC/USDT", hole)
+        assert at is not None and at.volume == 10 and at.atr is not None and at.atr > 0
+        # The last minute of the period is there; the next one, and the history before it, are not.
+        assert whole.opening("BTC/USDT", end - MINUTE) is not None
+        assert whole.opening("BTC/USDT", end) is None
+        first = whole.opening("BTC/USDT", START)
+        assert first is not None and first.atr is None
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM candles WHERE symbol = 'BTC/USDT' AND timeframe = '1m'"
+                " AND open_time = %s",
+                (hole,),
+            )
+        holed = from_database(conn, ["BTC/USDT"], START, end)
+        assert holed.missing == {"BTC/USDT": 1} and holed.opening("BTC/USDT", hole) is None
+        assert holed.digests != whole.digests
+        with pytest.raises(ValueError, match="no 1m candles for ETH/USDT"):
+            from_database(conn, ["ETH/USDT"], START, end)
+        conn.rollback()

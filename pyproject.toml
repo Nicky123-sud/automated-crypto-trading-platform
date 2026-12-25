@@ -59,13 +59,18 @@ ignore = ["PLR2004"]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/execution", "engine/practicefeed", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "engine/config_loader.py", "spikes", "db", "backtest/src", "backtest/tests", "risk/src", "risk/tests", "risk/e2e/practice_app.py", "risk/e2e/practice_feed.py", "risk/e2e/practice_run.py"]
+files = ["libs/tradecore/src", "libs/tradecore/tests", "api/src", "api/tests", ".github/scripts", "scripts", "engine/guard", "engine/recorder", "engine/downloader", "engine/keycheck", "engine/execution", "engine/practicefeed", "engine/tests", "engine/strategy/__init__.py", "engine/strategy/risk_client.py", "engine/strategy/guards.py", "engine/launcher", "spikes", "db", "backtest/src", "backtest/tests", "risk/src", "risk/tests", "risk/e2e/practice_app.py", "risk/e2e/practice_feed.py", "risk/e2e/practice_run.py"]
 # engine/strategy/base.py and its container_tests import freqtrade, which exists only in the pinned
 # image; they are type-checked by use there (S3-01).
 
 # S3-10: boto3 and botocore ship no type information (A42 approved boto3; no stubs package added).
 [[tool.mypy.overrides]]
 module = ["boto3", "boto3.*", "botocore", "botocore.*"]
+ignore_missing_imports = true
+
+# S4-23: engine/launcher/check.py runs only inside the pinned Freqtrade image.
+[[tool.mypy.overrides]]
+module = ["freqtrade", "freqtrade.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -76,6 +76,8 @@ FORBIDDEN_OVERRIDES: Final = (
     "_report_open_orders",
     "_placed",
     "_orders_reported",
+    # S4-23: the approved configuration the bot reports.
+    "version",
     # Instance state the base caches; a class attribute of the same name would pre-empt it.
     "_selected_client",
     "_approved_stops",
