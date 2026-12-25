@@ -304,6 +304,30 @@ class RiskServiceTests(unittest.TestCase):
         self.assertEqual((sent[0]["quantity"], sent[0]["price"]), ("0.01230000", "100.10000000"))
         self.assertEqual(trade.data["practice_reported"], ["e1", "x1"])
 
+    def test_a_stop_replaced_before_it_was_listed_is_reported_with_the_exit(self) -> None:
+        """TD-51: placed and cancelled within one loop, so no list of open orders holds it."""
+        fills, closed = "/v1/practice/fills", "/v1/practice/closed-orders"
+        Service.answers[fills] = (200, {"recorded": True, "result": "recorded"})
+        Service.answers[closed] = (503, {"recorded": False, "reasons": ["x"]})
+        instance = self.strategy()
+        trade = self.trade(
+            self.order("e1"),
+            self.order("e2", safe_filled=0.0),  # an unfilled entry is not reported
+            self.order("s1", "sell", ft_order_side="stoploss", safe_filled=0.0),
+            self.order("x1", "sell", order_type="market"),
+        )
+        instance.order_filled("BTC/USDT", trade, trade.orders[-1], START)  # type: ignore[arg-type]
+        self.assertEqual(self.stake(instance), 0.0)  # as with an undelivered fill
+        Service.answers[closed] = (200, {"recorded": True, "result": "recorded"})
+        with self.trades(trade):
+            instance.bot_loop_start(START)
+            instance.bot_loop_start(START)
+        self.assertGreater(self.stake(instance), 0)
+        sent = [s["order"] for path, _, s in Service.seen if path == closed]
+        self.assertEqual([(o["order_ref"], o["order_type"]) for o in sent], [("s1", "stop")] * 2)
+        self.assertEqual([r["order"]["order_ref"] for r in self.reports()], ["e1", "x1"])
+        self.assertEqual(trade.data["practice_reported"], ["e1", "s1", "x1"])
+
     def test_an_undelivered_fill_stops_entries_until_the_next_loop_delivers_it(self) -> None:
         Service.answers["/v1/practice/fills"] = (503, {"recorded": False, "reasons": ["x"]})
         instance = self.strategy()

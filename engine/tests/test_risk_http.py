@@ -23,7 +23,13 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from riskengine import auth
 from riskengine.app import create_app
-from riskengine.contracts import ApprovalRequest, ApprovalResponse, PracticeFill, PracticeOrders
+from riskengine.contracts import (
+    ApprovalRequest,
+    ApprovalResponse,
+    PracticeClosedOrder,
+    PracticeFill,
+    PracticeOrders,
+)
 
 from engine.strategy import risk_http
 from engine.strategy.risk_client import EntryRequest, is_approved
@@ -712,6 +718,7 @@ def reporter(answer: Any, signer: Signer | None = None) -> tuple[HttpRiskClient,
     fake = Fake(signer=signer)
     fake.answers["/v1/practice/fills"] = answer
     fake.answers["/v1/practice/orders"] = answer
+    fake.answers["/v1/practice/closed-orders"] = answer
     client = HttpRiskClient(
         "http://risk:8100",
         KEY,
@@ -748,6 +755,7 @@ def test_anything_but_recorded_is_not_delivered(answer: Any) -> None:
     client, _ = reporter(answer)
     assert client.report_fill(FILL) is False
     assert client.report_open_orders([PLACED], SIGNAL) is False
+    assert client.report_closed_order(PLACED) is False
 
 
 def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:
@@ -761,6 +769,18 @@ def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:
         ("market", None),
     ]
     assert first.listed_at == SIGNAL and second.open_orders == []
+
+
+def test_a_closed_exit_order_is_reported_in_the_contracts_notation() -> None:
+    client, fake = reporter((200, b'{"recorded": true, "result": "recorded"}'))
+    stop = replace(PLACED, side="sell", order_type="stop", client_order_id=None)
+    assert client.report_closed_order(stop) is True
+    sent = PracticeClosedOrder.model_validate_json(fake.sent[0][1])
+    assert (str(sent.account_id), sent.order.order_type, sent.order.price) == (
+        ACCOUNT,
+        "stop",
+        "100.20000000",
+    )
 
 
 def test_an_unverified_answer_is_not_delivered() -> None:
