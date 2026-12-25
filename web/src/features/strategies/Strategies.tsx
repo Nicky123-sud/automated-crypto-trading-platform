@@ -29,6 +29,7 @@ const COLUMNS: readonly Column<VersionRow>[] = [
   { key: "version", header: "Version", cell: (r) => r.version },
   { key: "state", header: "State", cell: (r) => r.state },
   { key: "pairs", header: "Pairs", secondary: true, cell: (r) => r.pairs },
+  { key: "candles", header: "Candle size", secondary: true, cell: (r) => r.candleSize },
   { key: "allocation", header: "Allocation", numeric: true, secondary: true, cell: (r) => r.allocation },
   { key: "risk", header: "Raises risk", secondary: true, cell: (r) => r.riskIncreasing },
   { key: "created", header: "Proposed", secondary: true, cell: (r) => r.created },
