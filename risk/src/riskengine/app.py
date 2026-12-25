@@ -275,6 +275,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 utc(now()),
                 caller=_caller(request),
                 inputs=_Inputs(limits, practice_filters or {}, adjust),
+                failures=app.state.auth_failures,
             )
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
@@ -402,7 +403,8 @@ async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kin
             state.auth_failures[ACCOUNT_MISMATCH] += 1
             log.warning("halt_check_account_mismatch")
             return _halt_answer([ACCOUNT_MISMATCH], status=403)
-        if caller is not None and not await _account_active(engine, account_id):
+        # TD-38 K-4: in both modes, with or without a key map; unreadable raises, so 503.
+        if not await _account_active(engine, account_id):
             state.auth_failures[ACCOUNT_DISABLED] += 1
             log.warning("halt_check_account_disabled")
             return _halt_answer([ACCOUNT_DISABLED], status=403)
@@ -493,11 +495,12 @@ def _halt_check_ids(body: bytes) -> tuple[UUID, UUID] | None:
 
 
 async def _account_active(engine: AsyncEngine | None, account_id: UUID) -> bool:
-    """TD-33 requirement 5: whether the caller's account is active (0022).
+    """TD-33 requirement 5: whether the account is active (0022).
 
     Raises when it cannot be read: each endpoint's catch-all then answers 503 with a refusal
-    (fail closed), never "active". Used only with per-account keys, where the key names the
-    account; it adds to the halt check and never replaces it."""
+    (fail closed), never "active". TD-38 K-4: checked in both modes, with per-account keys and
+    with the shared key, because the L2 halt that disabling raises can be cleared while the
+    account stays disabled. It adds to the halt check and never replaces it."""
     if engine is None:
         raise RuntimeError("no database configured")
     async with engine.begin() as conn:
@@ -615,6 +618,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     *,
     caller: auth.CallerKey | None = None,
     inputs: _Inputs,
+    failures: Counter[str] | None = None,
 ) -> JSONResponse:
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
@@ -629,11 +633,17 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
     again: Callable[[PreTrade], Decision] | None = None
     capital: Capital | None = None
+    counted: Counter[str] = Counter() if failures is None else failures
     if caller is not None and caller.account_id != account_id:
         # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
+        counted[ACCOUNT_MISMATCH] += 1  # TD-38 K-5: counted as /v1/halt-check counts it
         log.warning("approval_account_mismatch")
         return _refusal([ACCOUNT_MISMATCH], status=403)
-    if caller is not None and not await _account_active(engine, caller.account_id):
+    # TD-38 K-4: in both modes. With a key map, account_id is the caller's own (checked above);
+    # with the shared key it is the body's. A body with no readable account id is refused
+    # below as unidentified, unrecorded. An unreadable status raises: 503, nothing recorded.
+    if account_id is not None and not await _account_active(engine, account_id):
+        counted[ACCOUNT_DISABLED] += 1
         log.warning("approval_account_disabled")
         return _refusal([ACCOUNT_DISABLED], status=403)
     try:
