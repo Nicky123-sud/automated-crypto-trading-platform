@@ -77,6 +77,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N" (critical: auth settings and a CI workflow).
 - **Next recommended task:** service health and practice-mode indicators on the dashboard (#290), then the browser tests of #181.
 
+## 2026-12-24 Governance: A73 list tightened (#307) (Claude Web, cloud session)
+- **Objective:** close a gap found by running the merged policy (`d77d42f`) against every open PR: #206, the M19 testnet order authorisation package, was held only for being a draft.
+- **Implementation completed:** nothing named for the testnet or M19 can auto-merge, nor Phase 8 and 9 tickets, nor `docs/sprint-1/`. #206 carries `needs:owner-decision` until this merges.
+- **Known limitations:** A73 is not in force: the ruleset does not require `automerge-policy` and `CodeQL` yet.
+- **Outstanding dependencies:** the owner's "merge N" (critical: merge rules).
+- **Next recommended task:** the ruleset step, then one trial PR.
+
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
 - **Implementation completed:** ADR-017; migration 0024 (append-only simulated fills, last prices, balance and check functions); `riskengine.practice` and `POST /v1/practice/fills`; `engine/practicefeed`; the strategy base reports fills and refuses entries until every fill has arrived; the feed asks Binance's public market-data host for bids, because the dashboard's price stream is display-only; a named volume for the bot's own trades.
