@@ -24,6 +24,8 @@ EXPECTED_ROUTES = {
     "POST /api/v1/auth/context": Declaration.SESSION,
     "POST /api/v1/auth/logout": Declaration.PUBLIC,
     "GET /api/v1/auth/session": Declaration.SESSION,  # TD-10
+    "GET /api/v1/auth/sessions": Declaration.SESSION,  # TD-32: the caller's own sessions
+    "DELETE /api/v1/auth/sessions/{session_id}": Declaration.SESSION,
     # S2-05: hardware keys and step-up (owner/ping: local and test only)
     "POST /api/v1/webauthn/register/options": Declaration.SESSION,
     "POST /api/v1/webauthn/register/verify": Declaration.SESSION,

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import os
 from collections.abc import Iterator
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -126,6 +127,9 @@ PRACTICE_ACCOUNT = BASELINE.with_name("0024_practice_account.py")
 # S3-14: 0026 (S4-22) is frozen too now that 0025 builds on it (0025 was merged after it).
 PRACTICE_ORDERS_SHA256 = "5f153303d004d3b6b37492e04326b924ac78295686ef582d5be7131786661516"
 PRACTICE_ORDERS = BASELINE.with_name("0026_practice_orders.py")
+# TD-32: 0025 (S3-14) is frozen too now that 0030 builds on it.
+CANDLE_TIMEFRAMES_SHA256 = "6be85c28d7faa18cc58d1b66d7d88009689147500031dd3d015951cf3a2e9965"
+CANDLE_TIMEFRAMES = BASELINE.with_name("0025_candle_timeframes.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -649,6 +653,47 @@ def test_practice_account_migration_is_unchanged() -> None:
 def test_practice_orders_migration_is_unchanged() -> None:
     content = PRACTICE_ORDERS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == PRACTICE_ORDERS_SHA256
+
+
+def test_candle_timeframes_migration_is_unchanged() -> None:
+    content = CANDLE_TIMEFRAMES.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CANDLE_TIMEFRAMES_SHA256
+
+
+def test_downgrade_of_the_session_lifetime_restores_the_previous_shape_exactly() -> None:
+    """TD-32: 0030's downgrade drops its three columns, trigger and grant."""
+    previous = "0025"  # S3-14
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_a_seven_day_session_is_cut_to_twelve_hours_by_the_migration() -> None:
+    """TD-32 (A67): sessions from before 0030 get the new limit too."""
+    command.downgrade(alembic_config(), "0025")
+    try:
+        owner_execute(
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+            " VALUES (repeat('3', 64), '\\x01', decode(repeat('00', 12), 'hex'), 'h')"
+        )
+        owner_execute(
+            "INSERT INTO sessions (id_hash, user_id, role_context, expires_at) SELECT"
+            " repeat('3', 64), id, 'viewer', now() + interval '7 days' FROM users"
+            " WHERE email_hash = repeat('3', 64)"
+        )
+        command.upgrade(alembic_config(), "head")
+        limit = "SELECT expires_at - created_at FROM sessions WHERE id_hash = repeat('3', 64)"
+        assert owner_execute(limit) == [(timedelta(hours=12),)]
+    finally:
+        command.upgrade(alembic_config(), "head")
+        owner_execute("DELETE FROM sessions WHERE id_hash = repeat('3', 64)")
+        owner_execute("DELETE FROM users WHERE email_hash = repeat('3', 64)")
 
 
 def test_downgrade_of_the_candle_timeframes_restores_the_previous_shape_exactly() -> None:

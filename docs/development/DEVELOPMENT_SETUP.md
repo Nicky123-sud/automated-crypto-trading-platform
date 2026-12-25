@@ -63,6 +63,8 @@ Since S2-03 the API also needs `TOTP_KEK` and `AUTH_HMAC_KEY`, and since TD-07 `
 
 Since S2-05 the hardware-key (WebAuthn) routes read `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` (comma-separated) and optionally `WEBAUTHN_RP_NAME`. Set both or neither; with neither, those routes answer 503. Outside production an origin may be `http://localhost:<port>` with `WEBAUTHN_RP_ID=localhost`; in production the API refuses to start with an `http://` origin, `localhost` as RP ID, or an origin that is not the RP ID or a subdomain of it. The compose file does not pass them yet (S2-05b adds the web origin).
 
+Since TD-32 `API_SESSION_ABSOLUTE_MINUTES` (default and maximum 720) and `API_SESSION_IDLE_MINUTES` (default and maximum 30) can shorten how long a sign-in lasts. A larger value stops the API at start. The compose file does not pass them; the defaults apply.
+
 **Windows:** async psycopg cannot run on Windows' default Proactor event loop, so the API's database calls fail when uvicorn runs natively on Windows. Use the compose stack (a Linux container) there. The tests handle this themselves (`api/tests/auth/conftest.py`).
 
 ### 3.2 Owner bootstrap and login (S2-03)

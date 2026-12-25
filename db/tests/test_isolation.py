@@ -729,13 +729,36 @@ def test_a_hash_revokes_only_its_own_session(
         "UPDATE sessions SET active_account_id = :account",
         "UPDATE sessions SET id_hash = 'x'",
         "UPDATE sessions SET created_at = now()",
+        "UPDATE sessions SET public_id = gen_random_uuid()",
+        "UPDATE sessions SET agent = 'chrome windows'",
     ],
 )
-def test_revoked_at_is_the_only_updatable_session_column(
+def test_only_the_end_and_the_last_use_of_a_session_can_be_updated(
     conn: Connection, world: World, three_sessions: tuple[str, str, str], statement: str
 ) -> None:
     lookup_as(conn, "api_app", three_sessions[0], user_id=world.user_a)
     raises(conn, DENIED, statement, other=world.user_b, account=world.a)
+
+
+def test_the_last_use_is_always_the_databases_own_time(
+    conn: Connection, world: World, three_sessions: tuple[str, str, str]
+) -> None:
+    """TD-32: no caller can put the last use in the future and outlive the idle limit."""
+    lookup_as(conn, "api_app", three_sessions[0], user_id=world.user_a)
+    conn.execute(text("UPDATE sessions SET last_seen_at = now() + interval '1 year'"))
+    seen = conn.execute(text("SELECT DISTINCT last_seen_at = now() FROM sessions")).scalars()
+    assert list(seen) == [True]
+
+
+def test_no_session_can_last_longer_than_twelve_hours(conn: Connection, world: World) -> None:
+    raises(
+        conn,
+        "sessions_at_most_12_hours",
+        "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
+        " VALUES (:h, :u, 'viewer', now() + interval '12 hours 1 second')",
+        h=secrets.token_hex(32),
+        u=world.user_a,
+    )
 
 
 def test_a_hash_alone_cannot_insert_a_session(conn: Connection, world: World) -> None:

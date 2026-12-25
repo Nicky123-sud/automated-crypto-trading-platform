@@ -1823,6 +1823,107 @@
         "title": "OrderPage",
         "type": "object"
       },
+      "OwnSessionOut": {
+        "additionalProperties": false,
+        "description": "TD-32: one of the caller's own sign-ins. ``browser`` and ``system`` are guesses from the\nbrowser's own claim, for recognising a session; no token, hash or address is ever sent.",
+        "properties": {
+          "browser": {
+            "enum": [
+              "chrome",
+              "edge",
+              "firefox",
+              "safari",
+              "other"
+            ],
+            "title": "Browser",
+            "type": "string"
+          },
+          "context": {
+            "enum": [
+              "viewer",
+              "admin"
+            ],
+            "title": "Context",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "system": {
+            "enum": [
+              "windows",
+              "macos",
+              "linux",
+              "android",
+              "ios",
+              "other"
+            ],
+            "title": "System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "context",
+          "created_at",
+          "last_seen_at",
+          "expires_at",
+          "browser",
+          "system",
+          "current"
+        ],
+        "title": "OwnSessionOut",
+        "type": "object"
+      },
+      "OwnSessionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "idle_minutes": {
+            "title": "Idle Minutes",
+            "type": "integer"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/OwnSessionOut"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions",
+          "idle_minutes",
+          "as_of"
+        ],
+        "title": "OwnSessionsOut",
+        "type": "object"
+      },
       "PortfolioOut": {
         "properties": {
           "as_of": {
@@ -2313,6 +2414,20 @@
           "total"
         ],
         "title": "RunPage",
+        "type": "object"
+      },
+      "SessionEndedOut": {
+        "properties": {
+          "status": {
+            "const": "ended",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SessionEndedOut",
         "type": "object"
       },
       "SessionOut": {
@@ -3506,6 +3621,72 @@
           }
         },
         "summary": "Current Session",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "description": "Where the caller is signed in now (TD-32): their own live sessions only.",
+        "operationId": "own_sessions_api_v1_auth_sessions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnSessionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Own Sessions",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions/{session_id}": {
+      "delete": {
+        "description": "End one of the caller's own sessions. Another user's session is \"not found\", like one that\ndoes not exist or has already ended.",
+        "operationId": "end_session_api_v1_auth_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEndedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "End Session",
         "tags": [
           "auth"
         ]

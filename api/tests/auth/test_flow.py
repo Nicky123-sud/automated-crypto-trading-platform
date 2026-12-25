@@ -86,7 +86,7 @@ def test_full_login_with_one_account(auth: AuthClient, services: Services) -> No
         "secure",
         "samesite=strict",
         "path=/",
-        f"max-age={7 * 24 * 3600}",
+        f"max-age={12 * 3600}",
     }
     # The pending cookie is cleared, and no token ever appears in a body.
     assert set_cookie_headers(signed_in, PENDING_COOKIE)
@@ -96,7 +96,7 @@ def test_full_login_with_one_account(auth: AuthClient, services: Services) -> No
 
     assert sessions_of(services, user) == [
         ("pending_totp", None, True, timedelta(minutes=5)),
-        ("viewer", user.accounts[0], False, timedelta(days=7)),
+        ("viewer", user.accounts[0], False, timedelta(hours=12)),
     ]
     assert audit_actions(services, user.id) == ["auth.login.password_ok", "auth.login.success"]
 
