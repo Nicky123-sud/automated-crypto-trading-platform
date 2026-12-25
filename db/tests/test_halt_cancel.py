@@ -7,12 +7,16 @@ superuser would bypass row-level security).
 
 from __future__ import annotations
 
+import http.client
+import io
 import os
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from decimal import Decimal
+from email.message import Message
 from typing import Any
 
 import pytest
+from engine.execution import client as client_module
 from engine.execution import halt_cancel
 from engine.execution.client import Response
 from engine.tests.test_execution import FakeExchange, client
@@ -497,6 +501,39 @@ def test_an_order_answer_of_the_wrong_shape_does_not_stop_the_pass(conn: Connect
     assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, failed=1)
     assert (state(conn, odd), state(conn, healthy)) == ("submitted", "cancelled")
     assert events(conn, account) == [("halt_cancel_failed", "critical", "AttributeError")]
+
+
+@pytest.mark.parametrize(
+    ("cut_on", "error"), [("GET", "OutcomeUnknownError"), ("DELETE", "OrderStillOpen")]
+)
+def test_an_answer_cut_short_does_not_stop_the_pass(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch, cut_on: str, error: str
+) -> None:
+    class CutShort(io.BytesIO):
+        status, headers = 200, Message()
+
+        def read(self, size: int | None = -1) -> bytes:
+            raise http.client.IncompleteRead(b"{")
+
+    class Exchange(FakeExchange):
+        """One order's answers come through the real transport, which finds them cut short."""
+
+        def __call__(
+            self, method: str, url: str, headers: Mapping[str, str], timeout: int
+        ) -> Response:
+            if method == cut_on and "ENTRYONE" in url:
+                return client_module.urllib_transport(method, url, headers, timeout)
+            return super().__call__(method, url, headers, timeout)
+
+    monkeypatch.setattr(client_module._OPENER, "open", lambda request, timeout: CutShort())
+    account, exchange = an_account(conn), Exchange()
+    clear(conn, account)
+    cut = order(conn, exchange, account, "ENTRYONE", 101)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, failed=1)
+    assert (state(conn, cut), state(conn, healthy)) == ("submitted", "cancelled")
+    assert events(conn, account) == [("halt_cancel_failed", "critical", error)]
 
 
 def test_h3_a_new_order_seen_open_and_then_gone_is_still_a_failure(conn: Connection) -> None:
