@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 
 export type SeededUser = {
-  label: "A" | "B" | "C";
+  label: "A" | "B" | "C" | "O";
   email: string;
   password: string;
   totp_secret: string;
@@ -25,3 +25,6 @@ export const seededUsers = (): [SeededUser, SeededUser] => [seeded("A"), seeded(
 
 /** C: changing the password ends every session of this user, so no other test signs in as C. */
 export const passwordUser = (): SeededUser => seeded("C");
+
+/** O: the platform owner, with one account of their own. */
+export const platformOwner = (): SeededUser => seeded("O");

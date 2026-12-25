@@ -197,6 +197,11 @@ class Settings(BaseSettings):
     # S2-17: the risk service's liveness URL, read by the health page. No key: it answers only "ok".
     risk_health_url: str | None = Field(default=None, validation_alias="RISK_HEALTH_URL")
 
+    # S2-16: the declared environment and the bot's configuration it is checked against. Any text is
+    # accepted here: an unknown or missing value answers "unverified", it never stops the API.
+    trading_mode: str | None = Field(default=None, validation_alias="TRADING_MODE")
+    engine_config: Path | None = Field(default=None, validation_alias="TRADEPLAT_ENGINE_CONFIG")
+
     @property
     def session_limits(self) -> SessionLimits:
         return SessionLimits(

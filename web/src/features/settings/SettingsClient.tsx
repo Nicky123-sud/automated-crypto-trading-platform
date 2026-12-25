@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useMemo, useState } from "react";
 
@@ -41,13 +40,10 @@ export function SettingsClient() {
   }
 
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <h1>Settings</h1>
       <PasswordForm busy={busy} error={error} notice={notice} onSubmit={(event) => void change(event)} />
       <SettingsLinks />
-    </main>
+    </div>
   );
 }

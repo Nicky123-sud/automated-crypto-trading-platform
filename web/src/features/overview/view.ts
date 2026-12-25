@@ -13,7 +13,7 @@
  */
 
 import type { ApiResult, Halt, HaltRow, Metrics, Portfolio, Price } from "@/api/client";
-import { formatDecimal } from "@/lib/money";
+import { formatDecimal, formatPercent } from "@/lib/money";
 
 export type SourceLabel = "LIVE" | "TESTNET" | "SIMULATED" | "UNAVAILABLE";
 
@@ -37,15 +37,8 @@ export function utcTime(iso: string | null | undefined): string | null {
   return isNaN(at.getTime()) ? null : `${at.toISOString().slice(11, 19)} UTC`;
 }
 
-/** A fraction as a percentage with two decimals, on strings: "0.0523" -> "5.23%". */
-export function percent(fraction: string | null | undefined): string | null {
-  const plain = formatDecimal(fraction);
-  if (plain === null) {
-    return null;
-  }
-  const shifted = formatDecimal(`${plain.replace(/,/g, "")}E2`, { places: 2 });
-  return shifted === null ? null : `${shifted}%`;
-}
+/** A fraction as a percentage with two decimals. */
+export { formatPercent as percent };
 
 // Prices -------------------------------------------------------------------------------------------
 
@@ -196,7 +189,7 @@ export function metricsView(result: ApiResult<Metrics> | null): MetricsView {
     label,
     items: [
       { name: "Net P&L", value: formatDecimal(m.net_pnl, { places: 2 }) },
-      { name: "Max drawdown", value: percent(m.max_drawdown) },
+      { name: "Max drawdown", value: formatPercent(m.max_drawdown) },
       { name: "Profit factor", value: formatDecimal(m.profit_factor, { places: 2 }) },
       { name: "Sharpe", value: formatDecimal(m.sharpe, { places: 2 }) },
     ],

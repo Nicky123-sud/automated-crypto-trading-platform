@@ -67,6 +67,17 @@ Use `localhost`, not `127.0.0.1`, for the dashboard: security keys are tied to t
 - A value that cannot be read says `UNAVAILABLE`. It is never replaced by a number.
 - The chart says "No data for this range" until historical candles have been downloaded.
 
+## Set the practice balance (once)
+
+The practice account needs a starting balance before the bot can use it. It is pretend money, always the same amount as the practice bot's own (`dry_run_wallet`, now 1000 USDT), and it cannot be changed afterwards.
+
+1. On **Security keys**, register your security key if you have not yet.
+2. Choose **Open admin view** at the top and enter a new authenticator code.
+3. Open **Practice balance**, check the account, choose **Set 1,000.00 USDT (SIMULATED)**, type the phrase shown and touch your key.
+4. Run `.\afrikafx.cmd start` again.
+
+The account stays halted. This does not start trading.
+
 ## Check and stop
 
 See what is running, and what to do about anything that is not:

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -146,10 +145,7 @@ export function SecurityKeysClient() {
   }
 
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <h1>Security keys</h1>
       <p>
         A security key confirms important actions. You touch it and type a phrase each time. Keys are
@@ -180,6 +176,6 @@ export function SecurityKeysClient() {
           onCancel={() => setConfirming(null)}
         />
       ) : null}
-    </main>
+    </div>
   );
 }

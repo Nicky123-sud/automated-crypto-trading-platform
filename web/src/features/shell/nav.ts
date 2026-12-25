@@ -1,0 +1,59 @@
+import type { NavEntry } from "@/components/NavItem";
+
+type Context = "viewer" | "admin";
+
+interface Page extends Omit<NavEntry, "otherView"> {
+  /** The view that may open the page; the API enforces the same rule. */
+  only?: Context;
+}
+
+/**
+ * The owner's 13 sidebar items, in the owner's order. `href: null` means PLANNED: the item becomes
+ * a link only in the pull request that ships its page with real data from the backend.
+ */
+export const NAV: readonly Page[] = [
+  { label: "Overview", icon: "overview", href: "/" },
+  { label: "Markets", icon: "markets", href: null },
+  { label: "Strategies", icon: "strategies", href: null },
+  { label: "Research & backtests", icon: "research", href: "/backtests", only: "admin", child: true },
+  { label: "Orders", icon: "orders", href: "/orders", only: "viewer" },
+  { label: "Positions", icon: "positions", href: null },
+  { label: "Performance", icon: "performance", href: null },
+  { label: "Risk Management", icon: "risk", href: null },
+  { label: "Capital Management", icon: "capital", href: null },
+  { label: "Activity Logs", icon: "activity", href: null },
+  { label: "Notifications", icon: "notifications", href: null },
+  { label: "System Health", icon: "health", href: null },
+  { label: "Settings", icon: "settings", href: "/settings" },
+];
+
+/** Pages that are reached from the sidebar but are not one of its 13 items. */
+export const HELP_NAV: readonly Page[] = [
+  { label: "Not trading because", icon: "help", href: "/not-trading", only: "viewer" },
+  { label: "Security keys", icon: "risk", href: "/security-keys" },
+  { label: "Your sessions", icon: "activity", href: "/sessions" },
+];
+
+/** Listed in the admin view only: an account-only user never sees them (S2-13b). */
+export const ADMIN_NAV: readonly Page[] = [
+  { label: "Practice balance", icon: "capital", href: "/practice-balance", only: "admin" },
+];
+
+const VIEW_NAMES: Record<Context, string> = { viewer: "Account view", admin: "Admin view" };
+
+/** Marks a page that belongs to the other view, so it is shown but is not a link. */
+export function entriesFor(pages: readonly Page[], context: Context): NavEntry[] {
+  return pages.map(({ only, ...entry }) =>
+    only !== undefined && only !== context ? { ...entry, otherView: VIEW_NAMES[only] } : entry,
+  );
+}
+
+export function isActive(href: string | null, path: string): boolean {
+  if (href === null) return false;
+  return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
+}
+
+export function pageTitle(path: string): string {
+  const page = [...NAV, ...HELP_NAV, ...ADMIN_NAV].find((entry) => isActive(entry.href, path));
+  return page?.label ?? "Page not found";
+}

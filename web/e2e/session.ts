@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { totp } from "./totp";
 import type { SeededUser } from "./users";
 
-const folder = path.dirname(process.env.E2E_USERS_FILE ?? ".");
+export const folder = path.dirname(process.env.E2E_USERS_FILE ?? ".");
 const STEP_MS = 30_000;
 const MINUTE_MS = 60_000;
 // The API allows an address 20 a minute (tradeapi.auth.ratelimit), and the Orders, "not trading" and

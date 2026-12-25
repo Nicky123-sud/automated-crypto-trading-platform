@@ -64,6 +64,7 @@ GENERATED: Final = (
     "FREQTRADE_JWT_SECRET",
     "API_DB_PASSWORD",
     "RISK_DB_PASSWORD",
+    "FEED_DB_PASSWORD",
     "RISK_SERVICE_KEY",
 )
 # Losing or changing one of these makes stored data unreadable or the database unreachable.
@@ -569,7 +570,7 @@ def start(stack: Stack, build: bool, browser: bool) -> int:
     done = stack.python("-m", "alembic", "-c", "db/alembic.ini", "upgrade", "head")
     if done.code != 0:
         raise stack.explain("Updating the database tables", done.out)
-    for role in ("provision-api-login", "provision-risk-login"):
+    for role in ("provision-api-login", "provision-risk-login", "provision-feed-login"):
         done = stack.python("-m", "db.roles", role)
         if done.code != 0:
             raise stack.explain("Setting up the database logins", done.out)

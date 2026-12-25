@@ -469,6 +469,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/configs/{config_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_api_v1_configs__config_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Environment */
+        get: operations["environment_api_v1_environment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt": {
         parameters: {
             query?: never;
@@ -1111,15 +1145,19 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "inactive" | "invalid";
+            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "withdrawn" | "inactive" | "invalid";
             /** Strategy */
             strategy: string;
             /** Superseded At */
             superseded_at: string | null;
             /** Superseded By */
             superseded_by: string | null;
+            /** Timeframe */
+            timeframe: string;
             /** Version */
             version: number;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
         };
         /** ContextIn */
         ContextIn: {
@@ -1146,6 +1184,8 @@ export interface components {
             accounts: components["schemas"]["AccountOut"][];
             /** Active Account Id */
             active_account_id: string | null;
+            /** Admin View Available */
+            admin_view_available: boolean;
             /**
              * As Of
              * Format: date-time
@@ -1169,6 +1209,22 @@ export interface components {
                 [key: string]: unknown;
             };
             step_up?: components["schemas"]["StepUpIn"] | null;
+        };
+        /** EnvironmentOut */
+        EnvironmentOut: {
+            /** Checked At */
+            checked_at: string;
+            /** Exchange */
+            exchange: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "development" | "testnet" | "paper" | "unverified";
+            /** Reasons */
+            reasons: string[];
+            /** Verified */
+            verified: boolean;
         };
         /** ErasedOut */
         ErasedOut: {
@@ -2048,6 +2104,21 @@ export interface components {
              */
             status: "request_recorded";
         };
+        /** WithdrawnOut */
+        WithdrawnOut: {
+            /** Cancelled */
+            cancelled: string[];
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /**
+             * Withdrawn At
+             * Format: date-time
+             */
+            withdrawn_at: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2906,6 +2977,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_configs__config_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    environment_api_v1_environment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentOut"];
                 };
             };
         };
