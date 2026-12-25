@@ -454,10 +454,10 @@ class Run:
         self.wait("a fall closes ETH and reaches the books", lambda: len(self.fills()) == 4)
         market.signals.add("BNBUSDT")
         self.wait("below 2% a third trade is still approved", lambda: self.open_buys() == 1, 90)
-        market.prices["BNBUSDT"] = D("499.99")
-        self.wait("it fills and reaches the books", lambda: len(self.fills()) == 5)
+        # One move fills the entry and is already below its stop, before any stop is placed.
         market.prices["BNBUSDT"] = D("486.20")
-        self.wait("its stop closes it at a loss", lambda: len(self.fills()) == 6)
+        self.wait("it fills and reaches the books", lambda: len(self.fills()) >= 5)
+        self.wait("it is closed at once, not at the 10% backstop", lambda: len(self.fills()) == 6)
         self.agree("after three exits")
         cash = self.balances()["USDT"]
         self.check("the day has lost more than 2%", cash < CAPITAL * D("0.98"), f"{cash:.2f}")

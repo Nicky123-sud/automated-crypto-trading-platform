@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 TD-44: a trade whose price has already passed its stop closes at once (#349) (Claude Web, cloud session)
+- **Objective:** no open trade is left with only the 10% backstop when an approved stop exists.
+- **Implementation completed:** if the price is at or below the approved stop when Freqtrade asks for it, the strategy base sets the stop at the price itself, so Freqtrade closes the trade at market. Before, it answered 0, which Freqtrade ignores.
+- **How it was found:** CI's `practice end-to-end` job failed at random on #340 and #346, at "its stop closes it at a loss". The independent review of #346 confirmed the cause in the pinned Freqtrade: entry 500, stop 491.01, first price 486.20, no exit until 449.
+- **Files changed:** `engine/strategy/base.py`, its container test, `risk/e2e/practice_run.py` (one price move now fills the entry and passes its stop, so the case is hit every time), the TD-44 spec.
+- **Tests executed (local, VERIFIED):** end to end 30 of 30 with the fix; the same step failed without it. In the pinned Freqtrade 89 tests ran: 72 pass and 17 backtest cases need Binance and run in CI. `engine/tests` 852 passed, 4 skipped. ruff, mypy and governance clean.
+- **Security findings:** none. No limit changed.
+- **Known limitations:** backtests do not have the gap, by reading the pinned source, not by a run. On a real exchange the stop order would be refused as triggering at once, and Freqtrade then exits at market (INFERRED; testnet runs are not authorised).
+- **Outstanding dependencies:** none. Independent review of `beedee5`: PASS. The owner approved the merge on 25 Dec 2026 ("merge 350").
+- **Next recommended task:** #346.
+
 ## 2026-12-24 TD-40 (#321): one-command local start and stop, and the API's local settings (Claude Code, cloud session)
 - **Objective:** the owner starts the whole practice-mode stack with one PowerShell command, sees the dashboard in the browser, and stops it with one command (owner's directive, 24 Dec 2026).
 - **Implementation completed:** `afrikafx.cmd` and `scripts/afrikafx.py` (start, status, owner, logs, stop; standard library only); compose passes the WebAuthn, origin and dry-run-bot settings to `api` only; the API treats an empty setting as unset (`env_ignore_empty`), and an empty required secret still stops it. **Defect fixed:** `engine/marketfeed/Dockerfile` did not copy the `backtest` and `risk` workspace members, so the live-price image could not be built from `main`; no CI job built it.
