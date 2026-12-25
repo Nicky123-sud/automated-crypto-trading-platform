@@ -7,7 +7,7 @@ import { HaltBanner } from "@/components/HaltBanner";
 import { StatusBadge } from "@/components/StatusBadge";
 import { haltView } from "@/features/overview/view";
 
-import { botStatus, priceFreshness } from "./top-bar";
+import { botNote, botStatus, priceFreshness } from "./top-bar";
 
 const REFRESH_MS = 15_000;
 
@@ -34,6 +34,7 @@ export function StatusBarClient() {
   const client = useMemo(() => createClient(), []);
   const bot = usePolled<Bot>(client.bot);
   const prices = usePolled<Prices>(client.prices);
+  const note = botNote(bot);
   const freshness = priceFreshness(prices);
   return (
     <div className="status-bar" role="group" aria-label="Current state">
@@ -42,6 +43,7 @@ export function StatusBarClient() {
       <span>
         <span aria-hidden="true">Bot </span>
         <StatusBadge status={botStatus(bot)} about="Bot" />
+        {note ? ` ${note}` : null}
       </span>
       <span>
         {freshness.status ? <StatusBadge status={freshness.status} /> : null} {freshness.text}
