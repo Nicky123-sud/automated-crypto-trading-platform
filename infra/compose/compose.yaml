@@ -50,7 +50,6 @@ services:
       RISK_SERVICE_KEY: ${RISK_SERVICE_KEY:-}
       TRADEPLAT_RISK_URL: http://risk:8100
       TRADEPLAT_ACCOUNT_ID: ${TRADEPLAT_ACCOUNT_ID:-}
-      TRADEPLAT_CONFIG_VERSION: ${TRADEPLAT_CONFIG_VERSION:-}
     volumes:
       - ../../engine/config:/freqtrade/config:ro
       - ../../engine/guard:/guard:ro
@@ -60,16 +59,17 @@ services:
       - ../../engine/user_data/strategies:/freqtrade/user_data/strategies:ro
       # S3-01, all read-only: the strategy base, tradecore, and the approved risk ceiling.
       - ../../engine/strategy:/opt/engine/strategy:ro
+      # S4-23: asks the risk service what the owner approved, and starts the bot with exactly that.
+      - ../../engine/launcher:/opt/engine/launcher:ro
       - ../../libs/tradecore/src/tradecore:/opt/tradecore/tradecore:ro
       - ../../config/risk.toml:/opt/config/risk.toml:ro
-    # The guard runs first and the bot only starts if it passes. --dry-run is also forced on
-    # the command line, so live mode needs two independent mistakes.
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - >-
-        python /guard/validate_config.py "$$FT_CONFIG" &&
-        exec freqtrade trade --dry-run --config "$$FT_CONFIG" --strategy NoSignalStrategy
-        --db-url sqlite:////freqtrade/user_data/tradesv3.dryrun.sqlite
+    # S4-23 (ADR-018): the launcher writes the approved strategy's private settings here, in
+    # memory only. The guard still runs last, on exactly the settings the bot gets, and the bot only
+    # starts if it passes. --dry-run is also forced on the command line, so live mode needs two
+    # independent mistakes. With nothing approved the bot runs NoSignalStrategy (cash).
+    tmpfs:
+      - /tmp
+    entrypoint: ["python", "-m", "engine.launcher"]
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
@@ -122,6 +122,12 @@ services:
       RISK_HEALTH_URL: http://risk:8100/health
       FREQTRADE_API_USERNAME: ${FREQTRADE_API_USERNAME:?set in .env}
       FREQTRADE_API_PASSWORD: ${FREQTRADE_API_PASSWORD:?set in .env}
+      # S2-16: this file starts the bot in paper trading (dry-run) only. The API does not trust the
+      # word: it checks the bot's configuration and answers "unverified" if they disagree.
+      TRADING_MODE: ${TRADING_MODE-paper}
+      TRADEPLAT_ENGINE_CONFIG: /opt/engine-config/config.dry-run.json
+    volumes:
+      - ../../engine/config:/opt/engine-config:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -203,7 +209,10 @@ services:
     restart: unless-stopped
 
   # S4-21 (ADR-017): the practice account's prices, equity and book check. Opt-in profile:
-  # `docker compose --profile practice up -d`. It reads public prices, connects as risk_login, holds no exchange key and serves the one account the bot trades.
+  # `docker compose --profile practice up -d`. It reads public prices, connects as feed_login (which cannot
+  # write an approval, an order or a fill), holds no exchange key and serves the bot's one account.
+  # Before the first start: `uv run python -m db.roles provision-feed-login`. Without its password it
+  # cannot connect; the other services do not need it.
   practicefeed:
     profiles: ["practice"]
     build:
@@ -214,7 +223,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://risk_login:${RISK_DB_PASSWORD:?set RISK_DB_PASSWORD in infra/compose/.env}@db:5432/trading
+      DATABASE_URL: postgresql+psycopg://feed_login:${FEED_DB_PASSWORD:-}@db:5432/trading
       TRADEPLAT_ACCOUNT_ID: ${TRADEPLAT_ACCOUNT_ID:-}
     # Healthy while a tick succeeded in the last 45 seconds (one runs every 10).
     healthcheck:

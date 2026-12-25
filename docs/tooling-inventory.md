@@ -35,6 +35,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | @types/react, @types/react-dom, @types/node | 19.3.3, 19.3.0, 22.20.7 (MIT) | `web/package.json` (S2-09) |
 | lightweight-charts | 5.3.0 (Apache-2.0), exact | `web/package.json`, `pnpm-lock.yaml` (S2-10; owner approval 8 Dec 2026, 01:36 UTC; `pnpm audit`: no known vulnerabilities, 8 Dec 2026) |
 | fancy-canvas | 2.1.0 (MIT) | `pnpm-lock.yaml` only: the one dependency of lightweight-charts (S2-10; same audit) |
+| Inter, Space Grotesk (font files) | 4.1 and 2.0.0 (SIL OFL 1.1), by SHA-256 | [brand/ASSET_REGISTER.md](brand/ASSET_REGISTER.md), checked by `web/src/fonts.test.ts` (S2-15b-2; owner approval D3, 15 Dec 2026, 15:14 UTC, A74) |
 
 ## Runtime and build
 

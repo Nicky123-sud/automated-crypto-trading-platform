@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-15h |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | **IN REVIEW** (25 Dec 2026). Filed 15 Dec 2026 in the phase and issue sync (A62). Its PR waits for the owner's own "merge N" because it edits the decision register |
 | GitHub | #278 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:documentation`, `area:frontend`, `governance` |
 | Depends on | S2-15 (#206 merged, epic spec), owner decisions D1, D2 (15 Dec 2026, 15:07 UTC) and D3 (15:14 UTC) |

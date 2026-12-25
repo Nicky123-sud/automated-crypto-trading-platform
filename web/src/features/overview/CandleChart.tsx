@@ -4,6 +4,7 @@ import type { IChartApi } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 
 import type { ChartBar } from "./chartData";
+import { chartColours, onThemeChange } from "./chartTheme";
 
 /**
  * Candlesticks with TradingView Lightweight Charts 5.3.0 (owner approval, 8 Dec 2026): zoom, pan
@@ -40,25 +41,25 @@ export function CandleChart({ bars, label, extend }: Props) {
       if (disposed) {
         return;
       }
-      const dark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
       const chart = createChart(el, {
         autoSize: true,
         layout: {
           background: { type: ColorType.Solid, color: "transparent" },
-          textColor: dark ? "#e8eaee" : "#16181d",
           attributionLogo: true,
-        },
-        grid: {
-          vertLines: { color: dark ? "#2a2e36" : "#eceef2" },
-          horzLines: { color: dark ? "#2a2e36" : "#eceef2" },
         },
         timeScale: { timeVisible: true, secondsVisible: false },
       });
+      const paint = () => chart.applyOptions(chartColours(el));
+      paint();
+      const stopListening = onThemeChange(paint);
       const candles = chart.addSeries(CandlestickSeries);
       candles.setData(bars);
       extend?.(chart);
       chart.timeScale().fitContent();
-      remove = () => chart.remove();
+      remove = () => {
+        stopListening();
+        chart.remove();
+      };
     });
     return () => {
       disposed = true;
