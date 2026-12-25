@@ -1060,6 +1060,46 @@ def test_an_error_that_quotes_the_key_is_never_printed(
         assert KEY not in text and SECRET not in text
 
 
+IMMEDIATE_TRIGGER = ["Order would trigger immediately.", "Stop price would trigger immediately."]
+
+
+@pytest.mark.parametrize("msg", IMMEDIATE_TRIGGER)
+def test_t4_accepts_both_immediate_trigger_texts(venue: FakeVenue, msg: str) -> None:
+    venue.faults.append(
+        fail_once("POST", "/api/v3/order", lambda v, p: v.err(-2010, msg), when=case_is("T4"))
+    )
+    code, report, _ = run(venue)
+    assert code == 0 and records(report, "STOP") == []
+    t4 = records(report, "T4")[0]
+    assert (t4["code"], t4["msg"], t4["order_created"]) == (-2010, msg, False)
+    assert cleanup(report)["result"] == "clean"
+
+
+@pytest.mark.parametrize("msg", IMMEDIATE_TRIGGER)
+def test_is_stop_refusal_excludes_both_immediate_trigger_texts(msg: str) -> None:
+    assert not m19.is_stop_refusal(m19.VenueError(400, -2010, msg))
+    other = "Stop loss orders are not supported for this symbol."
+    assert m19.is_stop_refusal(m19.VenueError(400, -2010, other))
+
+
+@pytest.mark.parametrize("msg", IMMEDIATE_TRIGGER)
+@pytest.mark.parametrize(("status", "code"), [(400, -2011), (400, -1013), (500, -2010)])
+def test_t4_needs_http_400_and_code_2010_with_either_text(
+    venue: FakeVenue, status: int, code: int, msg: str
+) -> None:
+    venue.faults.append(
+        fail_once(
+            "POST", "/api/v3/order", lambda v, p: v.err(code, msg, status), when=case_is("T4")
+        )
+    )
+    result, report, _ = run(venue)
+    assert result == 1 and len(records(report, "STOP")) == 1
+    # Never recorded as the expected refusal (a 5xx is recorded as uncertain instead).
+    assert not any("order_created" in r for r in records(report, "T4"))
+    assert not any(p["newClientOrderId"].endswith("-T2") for p in venue.placements())
+    assert cleanup(report)["result"] == "clean"
+
+
 @pytest.mark.parametrize(
     "msg", ["Account has insufficient balance for requested action.", "Duplicate order sent."]
 )

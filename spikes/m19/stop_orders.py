@@ -108,7 +108,11 @@ ORDER_TYPES: Final[Mapping[tuple[str, str], frozenset[str]]] = {
 # X-MBX-APIKEY header, and http.client's "invalid header value" error quotes the value.
 KEY_CHARS_RE: Final = re.compile(r"[\x21-\x7e]{1,256}")
 # The only refusals a case may tolerate (CO-8a section 6): HTTP 400, the code and the message.
-T4_REFUSAL: Final = (-2010, "Stop price would trigger immediately.")
+# T4: the venue may word the immediate-trigger refusal either way.
+T4_REFUSALS: Final = (
+    (-2010, "Order would trigger immediately."),
+    (-2010, "Stop price would trigger immediately."),
+)
 T8_REFUSAL: Final = (-2010, "Duplicate order sent.")
 UNKNOWN_ORDER: Final = (-2011, "Unknown order sent.")
 # What the venue may report for a stop that triggered before T6's first cancel (section 10).
@@ -378,7 +382,7 @@ def is_stop_refusal(exc: VenueError) -> bool:
         for m in (
             "Account has insufficient balance for requested action.",
             T8_REFUSAL[1],
-            T4_REFUSAL[1],
+            *(msg for _, msg in T4_REFUSALS),
         )
     }
     return exc.status == 400 and exc.code == -2010 and exc.msg.strip().casefold() not in unrelated
@@ -695,7 +699,7 @@ class Probe:
         try:
             answer = self.place("T4", ORDER, params, cid)
         except VenueError as exc:
-            if exc.is_(T4_REFUSAL):  # the expected refusal; any other -2010 stops the run
+            if any(exc.is_(r) for r in T4_REFUSALS):  # expected; any other -2010 stops the run
                 still = [o for o in open_orders(self.client) if o.get("clientOrderId") == cid]
                 self.note("T4", client_id=cid, **error_record(exc), order_created=bool(still))
                 if still:
