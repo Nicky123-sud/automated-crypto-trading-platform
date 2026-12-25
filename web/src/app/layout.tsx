@@ -1,8 +1,24 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
 import "./globals.css";
+
+// S2-15b-2: the original release files, served by this application (font-src 'self'). Sources,
+// versions and hashes are in docs/brand/ASSET_REGISTER.md; fonts.test.ts checks them.
+const inter = localFont({
+  src: "./fonts/inter/InterVariable.woff2",
+  weight: "100 900",
+  display: "swap",
+  variable: "--font-inter",
+});
+const spaceGrotesk = localFont({
+  src: "./fonts/space-grotesk/SpaceGrotesk-Variable.woff2",
+  weight: "300 700",
+  display: "swap",
+  variable: "--font-space-grotesk",
+});
 
 export const metadata: Metadata = {
   title: "Trading platform",
@@ -16,7 +32,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // nonce set by the proxy (S2-09).
   await headers();
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`}>
       <body>{children}</body>
     </html>
   );

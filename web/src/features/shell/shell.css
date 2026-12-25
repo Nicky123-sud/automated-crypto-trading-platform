@@ -1,0 +1,198 @@
+/* The shell around every signed-in page (S2-15j, #283): sidebar, top bar and content. */
+
+.shell {
+  display: grid;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.shell[data-collapsed="true"] {
+  grid-template-columns: 4rem minmax(0, 1fr);
+}
+
+.shell-body {
+  min-width: 0;
+}
+
+.skip-link {
+  position: absolute;
+  z-index: 30;
+  top: 0.5rem;
+  left: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-raised);
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.shell main:focus {
+  outline: none;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 3.5rem;
+  padding: 0 var(--space-3);
+}
+
+.shell nav[aria-label="Main"] ul {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+}
+
+.shell .nav-help {
+  border-top: 1px solid var(--border);
+}
+
+.shell[data-collapsed="true"] .sidebar :is(.brand, .nav-tag) {
+  display: none;
+}
+
+/* Icons only, with the name kept for screen readers and shown by the browser on hover. */
+.shell[data-collapsed="true"] .sidebar .nav-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.shell[data-collapsed="true"] .sidebar .nav-child {
+  margin-left: 0;
+}
+
+.shell .topbar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-height: 3.5rem;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.topbar p {
+  margin: 0;
+}
+
+.topbar .menu-button {
+  display: none;
+}
+
+.topbar .topbar-title {
+  font: var(--type-section);
+}
+
+.status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.account-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-left: auto;
+}
+
+.shell .switcher {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+/* The banner of the pages that do not have their own. */
+.shell main > .halt {
+  margin-bottom: var(--space-3);
+}
+
+:is(a, button, input, select, summary) {
+  scroll-margin-top: 4.5rem;
+}
+
+/* Tablet: icons only. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shell,
+  .shell[data-collapsed="true"] {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+
+  .sidebar-head {
+    display: none;
+  }
+
+  .sidebar .nav-tag {
+    display: none;
+  }
+
+  .sidebar .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sidebar .nav-child {
+    margin-left: 0;
+  }
+}
+
+/* Phone: the sidebar becomes the menu drawer. */
+@media (max-width: 767px) {
+  .shell,
+  .shell[data-collapsed="true"] {
+    display: block;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .shell .topbar {
+    position: static;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .topbar .menu-button {
+    display: block;
+  }
+
+  .status-bar {
+    order: 3;
+    width: 100%;
+  }
+
+  .account-menu .badge {
+    display: none;
+  }
+}

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -52,10 +51,7 @@ export function SessionsClient() {
   }
 
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <h1>Your sessions</h1>
       <p>
         Every browser that is signed in as you. If you do not recognise one, end it and tell the
@@ -65,6 +61,6 @@ export function SessionsClient() {
       {notice ? <p role="status">{notice}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       <SessionList view={view} ending={ending} onEnd={(line) => void end(line)} />
-    </main>
+    </div>
   );
 }

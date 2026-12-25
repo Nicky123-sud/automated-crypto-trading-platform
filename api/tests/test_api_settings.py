@@ -138,6 +138,8 @@ def test_model_fields_cover_documented_variables() -> None:
         "risk_health_url",  # S2-17
         "session_absolute_minutes",  # TD-32
         "session_idle_minutes",
+        "trading_mode",  # S2-16
+        "engine_config",
     }
 
 
