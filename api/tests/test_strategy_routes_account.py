@@ -57,6 +57,14 @@ def test_cancel_refuses_a_session_without_an_account() -> None:
     assert (error.status, error.code) == (403, "no_active_account")
 
 
+@pytest.mark.usefixtures("no_account")
+def test_withdraw_refuses_a_session_without_an_account() -> None:
+    config = uuid.uuid4()
+    body = StepUpBody(payload={"config_id": str(config)})
+    error = refusal(routes.withdraw(config, body, request=None))  # type: ignore[arg-type]
+    assert (error.status, error.code) == (403, "no_active_account")
+
+
 @pytest.mark.parametrize("account", [None, "", "not-a-uuid", 0])
 def test_only_a_uuid_counts_as_an_account(account: object) -> None:
     with pytest.raises(ApiError) as caught:
