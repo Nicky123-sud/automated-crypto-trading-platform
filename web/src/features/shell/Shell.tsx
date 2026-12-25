@@ -7,6 +7,7 @@ import type { AccountSummary } from "@/api/client";
 import { IconButton } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
 import { NavItem } from "@/components/NavItem";
+import { Wordmark } from "@/components/Wordmark";
 
 import { entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
 
@@ -109,7 +110,7 @@ export function Shell({ view, onSwitch, path = "/", status, halt, children }: Pr
       </a>
       <aside className="sidebar">
         <div className="sidebar-head">
-          <span className="brand">Trading platform</span>
+          <Wordmark />
           <IconButton
             icon={collapsed ? "expand" : "collapse"}
             label={collapsed ? "Expand the menu" : "Collapse the menu"}

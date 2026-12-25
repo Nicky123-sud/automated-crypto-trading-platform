@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
+import { BRAND } from "@/lib/brand";
+
 import "./globals.css";
 
 // S2-15b-2: the original release files, served by this application (font-src 'self'). Sources,
@@ -21,7 +23,9 @@ const spaceGrotesk = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Trading platform",
+  title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
+  applicationName: BRAND.name,
+  description: BRAND.productLine,
   robots: { index: false, follow: false },
 };
 
