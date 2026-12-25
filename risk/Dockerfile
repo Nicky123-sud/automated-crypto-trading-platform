@@ -4,7 +4,7 @@
 # only the virtual environment and runs as a non-root user. No secrets are baked in. Internal network
 # only: compose publishes no port for it.
 
-ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 FROM ${PYTHON_IMAGE} AS build
 ENV UV_VERSION=0.11.32 \
