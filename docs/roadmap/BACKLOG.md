@@ -189,6 +189,7 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S4-17](issues/phase-04/S4-17-risk-status-read.md) #297 | Risk status and stop-verification reads, and the Risk Management page. **SPEC** (filed 15 Dec 2026, #275) | high | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page | Pack D.1 (Risk Management); approved limits 0.5% / 2% / 10% shown as platform maximums; A40 |
 | [S4-18](issues/phase-04/S4-18-positions-page.md) #298 | Positions page from the reconciled positions read. **SPEC** (filed 15 Dec 2026, #275) | medium | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j | Pack D.1 (Positions); ADR-011 (exchange is the source of truth); A40 |
 | [S4-19](issues/phase-04/S4-19-phase-4-completion-report.md) #299 | Phase 4 completion report with the kill-switch drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S4-01 to S4-16 closed or deferred by the owner; S4-15 (#73) drill run by the owner | Phase 4 exit gate (kill-switch drill); risk engine coverage >= 80%, financial >= 95% |
+| [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **SPEC** | medium | TD-52 (#363) | NFR-03, A43 |
 
 ### Phase 5: Machine learning (conditional)
 
