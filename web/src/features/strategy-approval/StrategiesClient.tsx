@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -150,10 +149,7 @@ export function StrategiesClient() {
   }
 
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <h1>Strategies</h1>
       <p>
         The bot runs only a configuration you approved. Approving places no order: every trade still
@@ -188,6 +184,6 @@ export function StrategiesClient() {
           onCancel={() => finish({})}
         />
       ) : null}
-    </main>
+    </div>
   );
 }

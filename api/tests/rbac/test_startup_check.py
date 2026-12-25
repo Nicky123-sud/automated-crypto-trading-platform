@@ -22,6 +22,7 @@ EXPECTED_ROUTES = {
     "POST /api/v1/auth/totp": Declaration.PENDING,
     "POST /api/v1/auth/account": Declaration.SESSION,
     "POST /api/v1/auth/context": Declaration.SESSION,
+    "POST /api/v1/auth/password": Declaration.SESSION,  # TD-31: the caller's own password
     "POST /api/v1/auth/logout": Declaration.PUBLIC,
     "GET /api/v1/auth/session": Declaration.SESSION,  # TD-10
     "GET /api/v1/auth/sessions": Declaration.SESSION,  # TD-32: the caller's own sessions
@@ -36,6 +37,8 @@ EXPECTED_ROUTES = {
     # S2-13a: invitations and user administration
     "POST /api/v1/auth/accept-invitation": Declaration.PUBLIC,
     "POST /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/auth/reset-password": Declaration.PUBLIC,  # TD-54: the link is checked
+    "POST /api/v1/platform/users/{user_id}/password-reset": Declaration.PLATFORM_OWNER,
     "GET /api/v1/platform/users": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
@@ -78,6 +81,7 @@ EXPECTED_ROUTES = {
     # S2-17: component health and the bot's state, read only
     "GET /api/v1/system/health": Declaration.SESSION,
     "GET /api/v1/bot": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/environment": Declaration.SESSION,
 }
 
 

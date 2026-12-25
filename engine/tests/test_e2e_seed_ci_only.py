@@ -129,7 +129,7 @@ def test_the_users_path_runs_with_both_variables_exactly_true(
     monkeypatch.setattr(seed, "seed_user", lambda _engine, label, _keys: {"label": label})
     monkeypatch.setattr(seed.sys, "argv", ["e2e_seed.py"])
     seed.main()
-    assert [u["label"] for u in json.loads(stack.read_text())] == ["A", "B"]
+    assert [u["label"] for u in json.loads(stack.read_text())] == ["A", "B", "C", "O"]
 
 
 def test_every_price_the_seed_writes_is_labelled_simulated() -> None:

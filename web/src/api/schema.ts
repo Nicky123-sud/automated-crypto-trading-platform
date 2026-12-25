@@ -193,6 +193,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description The signed-in user changes their own password (TD-31 Part A, A66).
+         *
+         *     It needs the current password and a fresh authenticator code, under the same throttle as a
+         *     sign-in. Every other session and remembered device of the user ends; this browser gets a new
+         *     session with what is left of its 12 hours.
+         */
+        post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: operations["reset_password_api_v1_auth_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/session": {
         parameters: {
             query?: never;
@@ -462,6 +503,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Environment */
+        get: operations["environment_api_v1_environment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt": {
         parameters: {
             query?: never;
@@ -664,6 +722,23 @@ export interface paths {
         head?: never;
         /** User Status */
         patch: operations["user_status_api_v1_platform_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/platform/users/{user_id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Reset Link */
+        post: operations["create_reset_link_api_v1_platform_users__user_id__password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/portfolio": {
@@ -1143,6 +1218,8 @@ export interface components {
             accounts: components["schemas"]["AccountOut"][];
             /** Active Account Id */
             active_account_id: string | null;
+            /** Admin View Available */
+            admin_view_available: boolean;
             /**
              * As Of
              * Format: date-time
@@ -1166,6 +1243,22 @@ export interface components {
                 [key: string]: unknown;
             };
             step_up?: components["schemas"]["StepUpIn"] | null;
+        };
+        /** EnvironmentOut */
+        EnvironmentOut: {
+            /** Checked At */
+            checked_at: string;
+            /** Exchange */
+            exchange: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "development" | "testnet" | "paper" | "unverified";
+            /** Reasons */
+            reasons: string[];
+            /** Verified */
+            verified: boolean;
         };
         /** ErasedOut */
         ErasedOut: {
@@ -1619,6 +1712,25 @@ export interface components {
             /** Sessions */
             sessions: components["schemas"]["OwnSessionOut"][];
         };
+        /** PasswordIn */
+        PasswordIn: {
+            /** Code */
+            code: string;
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
+        /** PasswordOut */
+        PasswordOut: {
+            /** Other Sessions Ended */
+            other_sessions_ended: number;
+            /**
+             * Status
+             * @constant
+             */
+            status: "changed";
+        };
         /** PortfolioOut */
         PortfolioOut: {
             /** As Of */
@@ -1748,6 +1860,47 @@ export interface components {
             /** Backup Registered */
             backup_registered: boolean;
             key: components["schemas"]["KeyOut"];
+        };
+        /** ResetIn */
+        ResetIn: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+            /** New Password */
+            new_password: string;
+            /** Token */
+            token: string;
+        };
+        /** ResetLinkOut */
+        ResetLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Reset Path */
+            reset_path: string;
+            /** Token */
+            token: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** ResetOut */
+        ResetOut: {
+            /**
+             * Next
+             * @constant
+             */
+            next: "login";
+            /**
+             * Status
+             * @constant
+             */
+            status: "changed";
         };
         /** RunOut */
         RunOut: {
@@ -2463,6 +2616,72 @@ export interface operations {
             };
         };
     };
+    change_password_api_v1_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_auth_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     current_session_api_v1_auth_session_get: {
         parameters: {
             query?: never;
@@ -2905,6 +3124,26 @@ export interface operations {
             };
         };
     };
+    environment_api_v1_environment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentOut"];
+                };
+            };
+        };
+    };
     halt_api_v1_halt_get: {
         parameters: {
             query?: never;
@@ -3238,6 +3477,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reset_link_api_v1_platform_users__user_id__password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetLinkOut"];
                 };
             };
             /** @description Validation Error */
