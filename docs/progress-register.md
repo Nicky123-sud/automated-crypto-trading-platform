@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-24 S3-14: 15m and 4h candles (#323) (Claude Web, cloud session)
+- **Objective:** store, check, serve and chart all five research timeframes named in the owner's directive (5m, 15m, 1h, 4h, 1d).
+- **Implementation completed:** migration 0025 widens the `candles.timeframe` check; the downloader, its gap report, the backtest loader, the candles API, its OpenAPI types and the Overview chart accept both. 1m stays for calibration.
+- **Files changed:** `db/migrations/versions/0025_candle_timeframes.py`, `engine/downloader/store.py`, `backtest/src/backtest/candles.py`, `api/src/tradeapi/market/routes.py`, `api/openapi.json`, `web/src/`, tests, architecture documents.
+- **Tests executed (local, VERIFIED):** main suite 3,425 passed, 55 skipped, one old test that used `1h` as its invalid example corrected and re-run; `db/tests` on fresh TimescaleDB 809 passed; dashboard 226 passed; ruff, mypy, ESLint, TypeScript, no-float and governance clean.
+- **Security findings:** none. Public market data; no key, grant or policy changed.
+- **Known limitations:** NOT VERIFIED: a real download of the new timeframes. Binance's archive host is blocked from the cloud session, so it needs the owner's machine or an evidence workflow run.
+- **Limit on use (#353, TD-46):** slippage is fitted on 1m candles but applied to the backtest's own candle, so no backtest on 15m, 1h, 4h or 1d counts as evidence for G1 or #64 until #353 is done.
+- **Outstanding dependencies:** none. #346 merged first, so 0025 now follows 0026 (re-pointed; `db/tests` 828 passed). Independent review of `7cf505e`: PASS. The owner approved the merge on 25 Dec 2026 ("merge 342"). #323 stays open until a real download is recorded.
+- **Next recommended task:** S3-15 (#324), scheduled updates and gap repair.
+
 ## 2026-12-24 S4-22 (practice part): the bot's orders on the dashboard, and a halt cancels a waiting entry (#327) (Claude Web, cloud session)
 - **Objective:** every order the practice bot places is on our record once, with its approval and fills, and is visible to its owner; a halt cancels an unfilled entry without a manual step.
 - **Implementation completed:** migration 0026 (`practice_orders`); `POST /v1/practice/orders` (the bot's complete list of open orders) and the order as placed inside each fill report; the orders and fills API serves practice rows as `simulated`; the strategy base reports open orders when they change, saves the approval on an unfilled entry and cancels an unfilled entry on a halt (`check_entry_timeout`); an entry known to have closed stops counting as exposure before its 15 minutes.
