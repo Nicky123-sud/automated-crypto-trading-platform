@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-14 |
 | Phase | 4: Risk and execution |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | Part A **DONE** (PR #244, `7633d66`). Part B **READY** (batch 13 step 5, Claude Web, 14 Dec 2026; starts when #264 merges). The rest stays SPEC |
 | GitHub | #72 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:security`, `type:testing` |
 | Depends on | S4-02..S4-13 |
@@ -80,3 +80,27 @@ Branch `test/<issue>-adversarial`.
 
 ## Risks and rollback
 None. Tests only.
+
+## Part B: adversarial tests for the S4-09 client and the S4-10 order lifecycle (batch 13 step 5; Ticket control)
+
+| Item | Content |
+|---|---|
+| Requirements | NEW-5 (adversarial layer), ADR-003, ADR-009, ADR-014, A53, FR-19 |
+| Outcome | The merged risk client and order lifecycle are attacked the way a hostile network, a racing halt or a buggy caller would, and every attack fails closed |
+| Scope | Tests only: forged, replayed, reordered and truncated risk answers; a halt set between approval and send; a stake above the approved quantity; duplicate client order ids; a retry after a timeout looks the order up before re-sending; partial-fill sequences; a cancel never touches a protective stop (A53) |
+| Out of scope | Any production code change; the required separate CI job (a critical workflow change) |
+| Prerequisites | #264 (S4-09) merged; S4-10 (#219) merged |
+| Files (hypotheses) | `engine/tests/adversarial/` or `risk/tests/test_adversarial_*`, `engine/strategy/container_tests/` if a case needs the Freqtrade image |
+| Contracts | None |
+| Security and financial | Tests only. A test that finds a defect is not committed skipped or xfail: a critical TD issue is filed with the failing test in its body, it is reported, and the test lands in that TD's fix PR |
+| Failure modes | Each attack must give no entry (or no send), with a fixed reason |
+| Steps | One commit per attack family |
+| Migration | None |
+| Tests | As in scope; fakes only, no network, no testnet |
+| Commands | `uv run pytest engine/tests risk/tests -q`; the container tests as in TESTING_STRATEGY |
+| Acceptance | Every listed attack has at least one test; all pass against `main`, or a TD issue holds the failing one |
+| Evidence | CI run; test names per attack in the PR |
+| Docs | This file, TESTING_STRATEGY (adversarial layer), the register |
+| Rollback | Revert |
+| Owner approvals | None to start. Merge: the owner's "merge N" (non-critical: tests only). `Refs #72` |
+| Definition of done | The general DoD (docs/quality/DEFINITION_OF_DONE.md); CI green on the head commit with `main` merged in; the register entry |

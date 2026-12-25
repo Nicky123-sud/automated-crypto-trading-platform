@@ -1407,7 +1407,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "limit" | "market";
+            type: "limit" | "market" | "stop";
             /**
              * Updated At
              * Format: date-time

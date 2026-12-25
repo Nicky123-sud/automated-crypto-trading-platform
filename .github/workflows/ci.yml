@@ -118,7 +118,7 @@ jobs:
         run: uv run --locked pre-commit run gitleaks --all-files --show-diff-on-failure
       - name: Bandit
         # TD-27: every Python package, engine, risk and backtest included; tests excluded.
-        run: uv run --locked bandit -r libs api .github/scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
+        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
       - name: pip-audit (locked dependencies)
         run: |
           uv export --locked --no-emit-workspace --no-hashes --format requirements-txt > "$RUNNER_TEMP/req.txt"
@@ -563,12 +563,69 @@ jobs:
         # fails unless the preload replaces a forged X-Forwarded-For with the real peer.
         run: node web/scripts/check-forwarded-headers.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # TD-40 (#321): the owner's one-command start and stop, on a clean machine, exactly as documented in
+  # docs/operations/RUN_IN_BROWSER.md. The tool generates its own throwaway .env; nothing is stored.
+  local-start:
+    name: local-start (one-command start, stop, data kept)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Start, sign in, stop, start again
+        shell: bash  # -eo pipefail, so a failing check is not hidden by tee
+        run: uv run --locked --python 3.12 python .github/scripts/local_start_check.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Service logs on failure (the services never log a secret)
+        if: failure()
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed logs --no-color --tail 60
+      - name: Remove the throwaway stack
+        if: always()
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed down -v
+
+  # The owner runs Windows: the PowerShell entry point and the tool's tests on a Windows runner. Its
+  # Docker cannot run Linux containers, so the full start is proven by local-start above.
+  windows-tool:
+    name: windows-tool (afrikafx.cmd in PowerShell)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\uv"
+          & "$env:RUNNER_TEMP\uv\Scripts\pip.exe" install --quiet "uv==$env:UV_VERSION"
+          "$env:RUNNER_TEMP\uv\Scripts" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: The command starts in Windows PowerShell and passes its exit code on
+        shell: powershell
+        run: |
+          .\afrikafx.cmd --help
+          if ($LASTEXITCODE -ne 0) { throw "--help exited $LASTEXITCODE" }
+          .\afrikafx.cmd not-a-command
+          if ($LASTEXITCODE -ne 2) { throw "a wrong command exited $LASTEXITCODE, expected 2" }
+          exit 0
+      - name: The tool's tests on Windows
+        shell: pwsh
+        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py -q --no-cov
+
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, database, practice-e2e, stack, terraform, web]
+    needs: [quality, security, database, practice-e2e, stack, terraform, web, local-start, windows-tool]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:  # read only; the A73 step below reads the live pull request
+      contents: read
+      issues: read
+      pull-requests: read
     steps:
       - name: Fail unless every upstream job succeeded
         env:
@@ -581,3 +638,22 @@ jobs:
           persist-credentials: false
       - name: Governance and secret checks (stdlib only)
         run: python3 .github/scripts/governance_check.py
+      # A73: this check finishes last, so it looks again at whether auto-merge is on and allowed.
+      # The policy comes from main, so a pull request cannot loosen the list it is judged by.
+      - name: Check out the auto-merge policy from main
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: main
+          path: policy-from-main
+          persist-credentials: false
+      - name: Auto-merge policy (A73)
+        if: github.event_name == 'pull_request'
+        shell: bash  # -eo pipefail, so a refusal is not hidden by tee
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          policy=policy-from-main/.github/scripts/automerge_policy.sh
+          if [ -f "$policy" ]; then "$policy"; else echo "The policy is not on main yet (A73)"; fi

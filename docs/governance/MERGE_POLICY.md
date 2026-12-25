@@ -1,5 +1,56 @@
 # Pull-request merge authority policy
 
+## Current rule: controlled auto-merge (A73, 24 Dec 2026)
+
+In force once the owner has merged the PR that adds this section and both settings in step 3 of "Settings" are in place. Until then every PR waits for the owner's "merge N" (A47).
+
+**In one sentence:** GitHub merges a routine PR by itself when every required check is green; everything that needs the owner's decision still waits for "merge N".
+
+### What may auto-merge
+
+`.github/scripts/automerge_policy.py` holds the list, and it is the only list. Today it allows:
+
+- progress and ticket documents: the progress register, backlog, traceability matrix, ticket files (not those for Phases 8 and 9, and nothing named for the testnet or M19), evidence, research notes, local setup and local runbooks;
+- dashboard screens that only read: overview, orders, backtests, not-trading and the page shell, plus browser tests, but only once CI requires the Playwright job (`e2e`);
+- new Python test files (not changes to existing ones, not `conftest.py`, nothing for the testnet).
+
+A PR is eligible only if **every** file in it is on the list.
+
+### What always waits for the owner's "merge N"
+
+Everything else, including a path nobody has thought about yet. In particular: live trading, production credentials, real money, risk limits and the risk engine, testnet orders, order and exchange code, strategies, capital, ledger and profit sweeps, halts, sign-in, sessions, keys and permissions, database migrations, the API, dependencies, Docker and infrastructure, CI and security workflows, decisions, ADRs, phase plans, gate reports and this policy.
+
+Also held: drafts, PRs stacked on another branch, PRs from forks or other authors, PRs with requested changes, and PRs with one of the labels `needs:owner-decision`, `status:blocked`, `status:not-authorised`, `governance`, `type:governance` or `type:security`. The owner can hold any PR by adding `needs:owner-decision`.
+
+### Steps for a session
+
+1. Open the PR as a draft. Fix failing checks with further commits on the same branch.
+2. Read the `automerge-policy` check. If it says "Not eligible", stop and ask the owner for "merge N".
+3. If it says "Eligible", get the review: Claude Web's review recommends the merge, or the PR changes documents only (A34 gate 1, A38). Never approve your own PR.
+4. Mark the PR ready for review and merge the latest `main` into the branch. While those checks are still running, switch on GitHub's auto-merge with the squash method (GitHub refuses it once a PR can already be merged; in that case ask the owner for "merge N", never merge it directly).
+5. GitHub merges it. The PR page is the record; no MERGE_LOG row is needed.
+
+Auto-merge does not update a branch. If `main` moves first, merge `main` into the branch and let the checks run again.
+
+### What stops a mistake
+
+- The `automerge-policy` check runs whenever a PR changes or auto-merge is switched on, and reads the list from `main`. It turns red if auto-merge is on for a PR that may not use it.
+- `governance-checks`, which finishes last, looks again.
+- Neither check can merge, approve or switch on auto-merge: both have read permission only.
+- **Kill switch:** open an issue with the label `automation-stop`. Any PR with auto-merge on turns red the next time a check runs. Close the issue to resume. To stop at once, untick "Allow auto-merge" in the repository settings.
+
+Limits of this protection: the owner, Claude Code and Claude Web share one GitHub account (O14), so GitHub cannot tell them apart. The review in step 3 and "never merge directly" are rules, not something GitHub enforces. A PR that edits the workflow files could change these checks for itself; such a PR is never eligible and must be read by the owner.
+
+### Settings
+
+1. Repository, "Allow auto-merge": on (already on, 24 Dec 2026).
+2. Ruleset "Protect main": active, no bypass, branch must be current, conversations resolved, `governance-checks` required (already so, 24 Dec 2026).
+3. Ruleset "Protect main", required checks: add `automerge-policy` and `CodeQL`. Do this **after** the A73 PR is merged. Auto-merge waits only for required checks, and without this a failing CodeQL scan would not hold a PR. [main-ruleset.json](main-ruleset.json) shows the result. An open PR gets the new check when it is updated from `main`.
+
+---
+
+# Earlier draft (A22), kept as a record
+
 **Not adopted (3 Dec 2026).** The owner's written rule of 04:40 UTC, decision A23 (PR #31), keeps final merge authority with the owner for every PR, on all branches and in all phases. Claude Code never merges. This draft is kept only as a record.
 
 **6 Dec 2026:** the owner adopted a narrower conditional self-merge rule, **A34** (see [decision-register.md](../decision-register.md) and CLAUDE.md). A34, not this draft, is the operative rule once its PR (issue #123) is merged.

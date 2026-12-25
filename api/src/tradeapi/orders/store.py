@@ -1,10 +1,12 @@
-"""Reads of the account's ``orders`` and ``fills`` (S4-10 tables; ``api_app`` SELECT since 0018).
+"""Reads of the account's ``orders`` and ``fills`` (S4-10 tables; ``api_app`` SELECT since 0018),
+and of a practice account's ``practice_orders`` and ``practice_fills`` (S4-22, 0026; ADR-017).
 
 Every query runs inside ``tradeapi.db.account_tx``: forced row-level security shows the session
 account's rows only, and each query also names the account (defence in depth). The queries name
-every column they read and never read ``client_order_id``, ``source_id``, ``exchange_order_id`` or
-a fill's ``trade_id``, so none of them can reach a response by accident. Paging is keyset, newest
-first, with the id breaking ties.
+every column they return and never return ``client_order_id``, ``source_id``,
+``exchange_order_id``, ``order_ref``, ``approval_id`` or a fill's ``trade_id`` or ``fill_ref``, so
+none of them can reach a response by accident. Paging is keyset, newest first, with the id
+breaking ties.
 """
 
 from __future__ import annotations
@@ -24,15 +26,29 @@ __all__ = ["FillRow", "OrderRow", "database_now", "list_fills", "list_orders"]
 _ORDERS: Final = text(
     "SELECT o.id, o.venue, o.pair, o.side, o.order_type, o.quantity, o.price, o.state,"
     " o.filled_quantity, o.created_at, o.updated_at"
-    " FROM orders o"
+    " FROM (SELECT id, account_id, venue, pair, side, order_type, quantity, price, state,"
+    "  filled_quantity, created_at, updated_at FROM orders WHERE account_id = :account"
+    "  UNION ALL"
+    "  SELECT p.id, p.account_id, 'practice', p.symbol, p.side, p.order_type, p.quantity, p.price,"
+    "  p.state, coalesce((SELECT sum(b.quantity) FROM practice_fills b"
+    "   WHERE b.account_id = p.account_id AND b.fill_ref = p.order_ref), 0),"
+    "  p.placed_at, p.updated_at FROM practice_orders p WHERE p.account_id = :account) o"
     " WHERE o.account_id = :account"
     " AND (CAST(:after_at AS timestamptz) IS NULL"
     " OR (o.created_at, o.id) < (CAST(:after_at AS timestamptz), CAST(:after_id AS uuid)))"
     " ORDER BY o.created_at DESC, o.id DESC LIMIT :limit"
 )
 _FILLS: Final = text(
-    "SELECT f.id, f.order_id, o.venue, f.quantity, f.price, f.fee, f.fee_asset, f.filled_at"
-    " FROM fills f JOIN orders o ON o.id = f.order_id AND o.account_id = f.account_id"
+    "SELECT f.id, f.order_id, f.venue, f.quantity, f.price, f.fee, f.fee_asset, f.filled_at"
+    " FROM (SELECT x.id, x.account_id, x.order_id, o.venue, x.quantity, x.price, x.fee,"
+    "  x.fee_asset, x.filled_at"
+    "  FROM fills x JOIN orders o ON o.id = x.order_id AND o.account_id = x.account_id"
+    "  WHERE x.account_id = :account"
+    "  UNION ALL"
+    "  SELECT b.id, b.account_id, p.id, 'practice', b.quantity, b.price, b.fee, 'USDT',"
+    "  b.filled_at FROM practice_fills b JOIN practice_orders p"
+    "  ON p.account_id = b.account_id AND p.order_ref = b.fill_ref"
+    "  WHERE b.account_id = :account) f"
     " WHERE f.account_id = :account"
     " AND (CAST(:after_at AS timestamptz) IS NULL"
     " OR (f.filled_at, f.id) < (CAST(:after_at AS timestamptz), CAST(:after_id AS bigint)))"

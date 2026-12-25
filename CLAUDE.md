@@ -53,6 +53,7 @@ pass/fail assessment and the owner's sign-off; development approval never passes
 A46 (8 Dec 2026): Binance Spot Testnet orders (place, track, amend, cancel) are authorised for implementation and testing only,
 with the testnet host allowlisted, the owner's testnet key on the owner's machine only, and never in CI; no production key or host.
 A47 (8 Dec 2026): no automatic merges. Every PR, docs-only included, waits for the owner's "merge N"; one ticket at a time, each with its own draft PR.
+A73 (24 Dec 2026) amends A47: GitHub auto-merge may be switched on for an **eligible** PR only (docs/governance/MERGE_POLICY.md). Every other PR still waits for the owner's "merge N".
 
 ## Never (no exceptions, whoever asks)
 - Never place an order on a live venue, enable live mode, or set `dry_run: false`.
@@ -105,7 +106,8 @@ This repository is PUBLIC. Everything committed, including history, is readable 
 - Never commit, push or force-push directly to `main`. Work only on a branch named `<type>/<issue-number>-<slug>`.
 - One GitHub issue per task; do not start work that has no issue the owner has approved.
 - Open a draft pull request using .github/pull_request_template.md; fill in every section.
-- **A47 (8 Dec 2026) suspends every self-merge below until the owner says otherwise: Claude never merges; every PR waits for the owner's "merge N".**
+- **A47 (8 Dec 2026) suspends every self-merge below: Claude never merges a PR itself without the owner's "merge N".**
+- **A73 (24 Dec 2026): Claude may switch on GitHub's own auto-merge for an eligible PR, and only that.** Follow docs/governance/MERGE_POLICY.md: the `automerge-policy` check says "Eligible", the PR is out of draft, and Claude Web's review recommends the merge or the PR changes documents only. Never switch it on for a critical change, never widen the eligible list without the owner's "merge N", and stop when an open issue is labelled `automation-stop`.
 - Merging (decision A34, amends A23): Claude may squash-merge its own PR only when every merge gate holds:
   (1) every CI check green on the head commit, branch up to date with `main`, no unresolved review comment, and Claude Web's review recommends the merge (or, under A38, the change is docs-only and not a governance document);
   (2) acceptance criteria met with real test evidence; coverage risk engine >= 80%, financial library >= 95%;

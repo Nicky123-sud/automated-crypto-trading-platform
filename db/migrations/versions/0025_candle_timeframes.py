@@ -5,7 +5,7 @@ The five research timeframes are 5m, 15m, 1h, 4h and 1d; 1m stays for calibratio
 deletes data. Public market data only, no grant or policy changes.
 
 Revision ID: 0025
-Revises: 0024 (S4-20, S4-21)
+Revises: 0026 (S4-22, merged first)
 Create Date: 2026-12-24
 """
 
@@ -14,7 +14,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0025"
-down_revision = "0024"
+down_revision = "0026"
 branch_labels = None
 depends_on = None
 
