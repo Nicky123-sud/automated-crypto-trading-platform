@@ -18,6 +18,7 @@ from backtest.costs import (
 )
 from backtest.fills import Candle, simulate
 from backtest.intents import Intent
+from backtest_synthetic import minutes_of
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -190,7 +191,9 @@ def test_every_fill_carries_its_cost_breakdown_and_model_name() -> None:
         D("110"),
         "roi",
     )
-    (fill,) = simulate([intent], {"BTC/USDT": series}, {"BTC/USDT": rules}, model(), timeframe=tf)
+    data, book = {"BTC/USDT": series}, {"BTC/USDT": rules}
+    minutes = minutes_of(data)
+    (fill,) = simulate([intent], data, book, model(), timeframe=tf, minutes=minutes)
     assert fill.status == "filled" and fill.cost_model == "binance_spot_v1+synthetic+x1"
     assert fill.entry_costs.total > 0 and fill.exit_costs.total > 0
     assert fill.exit_kind == "stop"
@@ -208,5 +211,5 @@ def test_every_fill_carries_its_cost_breakdown_and_model_name() -> None:
         D("110"),
         "roi",
     )
-    (refused,) = simulate([early], {"BTC/USDT": series}, {"BTC/USDT": rules}, model(), timeframe=tf)
+    (refused,) = simulate([early], data, book, model(), timeframe=tf, minutes=minutes)
     assert refused.status == "no_data" and refused.entry_price is None

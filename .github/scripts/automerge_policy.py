@@ -34,7 +34,6 @@ ELIGIBLE_DIRS = (
     "docs/evidence/",
     "docs/research/",
     "docs/roadmap/issues/",
-    "web/e2e/",
     "web/src/app/backtests/",
     "web/src/app/not-trading/",
     "web/src/app/orders/",
@@ -54,6 +53,9 @@ TEST_DIRS = (
     "libs/tradecore/tests/",
     "risk/tests/",
 )
+# The same rule for the browser tests, and only for test files: the helpers, users and sign-in
+# setup beside them decide what the existing tests really check.
+BROWSER_TEST_DIR = "web/e2e/"
 # Inside the eligible web folders, a name like this still means an owner decision.
 SENSITIVE_WEB = re.compile(
     r"auth|session|login|logout|totp|step-?up|key|credential|secret|admin|role|permission"
@@ -82,6 +84,9 @@ def path_is_eligible(path: str, status: str) -> bool:
         name = PurePosixPath(path).name
         new_test = name.startswith("test_") and name.endswith(".py")
         return status == "added" and new_test
+    if path.startswith(BROWSER_TEST_DIR):
+        new_spec = status == "added" and path.endswith(".spec.ts")
+        return new_spec and not SENSITIVE_WEB.search(path)
     if path not in ELIGIBLE_FILES and not path.startswith(ELIGIBLE_DIRS):
         return False
     return not (path.startswith("web/") and SENSITIVE_WEB.search(path))
