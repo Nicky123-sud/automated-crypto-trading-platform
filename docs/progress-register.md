@@ -127,6 +127,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #290, #291, #292.
 - **Next recommended task:** S2-15d (#287) and S2-20 (#293).
 
+## 2026-12-25 S2-15d (#287) and S2-20 (#293): environment label and Strategies page (Claude Code, cloud session)
+- **Objective:** say which environment this is only when the backend verified it, and show which strategy configuration is in force and why the bot is not trading.
+- **Implementation completed:** the top-bar label names LOCAL DRY-RUN, PAPER TRADING or TESTNET only for a known mode that `GET /api/v1/environment` calls verified; an error, a ten-second timeout or anything else is ENVIRONMENT UNVERIFIED; it is read every 60 s. `/strategies` lists every version with the API's own state, pairs and times, its settings, and the gate's reasons. Read-only.
+- **Files changed:** `web/src/api/reads.ts` (GET only; `client.ts` unchanged as both tickets require), `web/src/features/{shell,strategies}/`, `web/src/app/(app)/strategies/`, `web/src/components/StatusBadge.tsx`, `web/src/lib/usePolled.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 586 passed; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error. The new browser test `web/e2e/strategies.spec.ts` runs in CI only: NOT VERIFIED until the PR runs it.
+- **Security findings:** none. No write path, no backend, session or client change; no package added.
+- **Known limitations:** approving and cancelling a configuration stay outside this page (#55). The label's answer is checked in code, because the generated API types gain this endpoint only with #277.
+- **Outstanding dependencies:** #277 on `main` (until then the label reads ENVIRONMENT UNVERIFIED); #282, #283.
+- **Next recommended task:** S2-15f (#288).
+
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
 - **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.
