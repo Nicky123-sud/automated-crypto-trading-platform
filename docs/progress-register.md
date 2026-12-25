@@ -810,6 +810,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED: which M19 cases to authorise; answers to S2-15 C1 to C14 (at least C2, C3, C4, C5, C10, C12).
 - **Next recommended task:** the M19 script-hardening PR (critical, owner merges); S2-15a and S2-15b after the spec is approved.
 - **Update, 24 Dec 2026 (owner: refresh #206 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; the only conflict was this register, resolved keeping every entry. The two specifications and the M19 package are unchanged; the probe script `spikes/m19/` has not changed since they were written, so the package's section 12 still applies. Nothing here authorises a testnet order.
+- **Update, 25 Dec 2026:** two wording faults in CO-8a corrected, found by the review of #343: AC1 now says P0 to P2 (there is no P3) and points to section 13; hardening fix 4 now names the documented T4, T6 and T8 refusals. The cases, figures and section 14 authorisation wording are unchanged, and the probe is still not authorised.
 
 ## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
 - **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).

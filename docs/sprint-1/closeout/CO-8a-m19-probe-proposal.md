@@ -20,7 +20,7 @@
 **Acceptance criteria** (all must hold; any failure is recorded, not hidden):
 | # | Criterion | Checked by |
 |---|---|---|
-| AC1 | Preconditions P0 to P3 pass before any order | Section 5 output |
+| AC1 | Preconditions P0 to P2 pass before any order | Section 13 output |
 | AC2 | T1 market buy ends `FILLED`; the fee and fee asset are recorded | T1 response |
 | AC3 | T4 is refused with HTTP 400 and no order is created | T4 response, then `openOrders` |
 | AC4 | T2 rests with `status=NEW`, `type=STOP_LOSS_LIMIT`, and echoes `stopPrice` and `price` | T2 response |
@@ -132,7 +132,7 @@ The current `probe` must not run. Required changes, each unit-tested with a mock
 1. Unique client IDs `m19-<run>-<case>` (current: fixed `m19-buy`, `m19-stop-below`, which collide on a second run).
 2. Sell back the free-BTC delta, not `executedQty` (current code fails if the fee is taken in BTC).
 3. `finally` cleanup and `openOrders` verification (CO-8 says the script cleans up; the current code does not).
-4. Stop on any unexpected error; the expected T4 refusal is the only tolerated error.
+4. Stop on any unexpected error. The only tolerated refusals are the ones section 6 documents, each matched on HTTP 400, code **and** message: T4 (`-2010`, "Stop price would trigger immediately."), the repeat cancel in T6 (`-2011`, "Unknown order sent.") and optional T8 (`-2010`, "Duplicate order sent."). The same code with another message (for example insufficient balance), a 429, a 5xx or any other answer is not tolerated. A refused T2 follows its row in section 10.
 5. `probe --case T1,T4,T2,T3,T6,T7`: unknown IDs refused; dependent cases refuse to run without T1; a `check` subcommand (read-only).
 6. Host constant asserted against the allowlist; production hosts refused.
 7. No redirects followed.
