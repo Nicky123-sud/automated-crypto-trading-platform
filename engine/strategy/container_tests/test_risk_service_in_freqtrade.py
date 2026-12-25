@@ -13,10 +13,11 @@ import hashlib
 import hmac
 import json
 import os
+import tempfile
 import threading
 import unittest
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
@@ -24,6 +25,7 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from freqtrade.enums import RunMode
+from freqtrade.persistence import KeyValueStore, Order, Trade, enable_database_use, init_db
 from pandas import DataFrame
 
 from engine.strategy import base as base_module
@@ -109,6 +111,8 @@ class RiskServiceTests(unittest.TestCase):
         Service.answers = {"/v1/approvals": APPROVE, "/v1/halt-check": CLEAR}
         Service.seen = []
         Service.sign_answers = True
+        enable_database_use()  # the backtest tests switch it off for the whole process
+        init_db("sqlite://")  # the bot's own database, where an approval is kept (TD-42)
         port = self.server.server_address[1]
         self.env = mock.patch.dict(
             os.environ,
@@ -315,6 +319,48 @@ class RiskServiceTests(unittest.TestCase):
         self.assertEqual((sent[0]["quantity"], sent[0]["price"]), ("0.01230000", "100.10000000"))
         self.assertEqual(trade.data["practice_reported"], ["e1", "x1"])
 
+    def test_a_stop_replaced_before_it_was_listed_is_reported_with_the_exit(self) -> None:
+        """TD-51: placed and cancelled within one loop, so no list of open orders holds it."""
+        fills, closed = "/v1/practice/fills", "/v1/practice/closed-orders"
+        Service.answers[fills] = (200, {"recorded": True, "result": "recorded"})
+        Service.answers[closed] = (503, {"recorded": False, "reasons": ["x"]})
+        instance = self.strategy()
+        trade = self.trade(
+            self.order("e1"),
+            self.order("e2", safe_filled=0.0),  # an unfilled entry is not reported
+            self.order("s1", "sell", ft_order_side="stoploss", safe_filled=0.0),
+            self.order("x1", "sell", order_type="market"),
+        )
+        instance.order_filled("BTC/USDT", trade, trade.orders[-1], START)  # type: ignore[arg-type]
+        self.assertEqual(self.stake(instance), 0.0)  # as with an undelivered fill
+        Service.answers[closed] = (200, {"recorded": True, "result": "recorded"})
+        with self.trades(trade):
+            instance.bot_loop_start(START)
+            instance.bot_loop_start(START)
+        self.assertGreater(self.stake(instance), 0)
+        sent = [s["order"] for path, _, s in Service.seen if path == closed]
+        self.assertEqual([(o["order_ref"], o["order_type"]) for o in sent], [("s1", "stop")] * 2)
+        self.assertEqual([r["order"]["order_ref"] for r in self.reports()], ["e1", "x1"])
+        self.assertEqual(trade.data["practice_reported"], ["e1", "x1"])
+        self.assertEqual(trade.data["practice_closed"], ["s1"])
+
+    def test_a_refused_stop_never_holds_back_the_sale_that_replaced_it(self) -> None:
+        """TD-45 (L-2, L-3): fills go first, and an order reported as unfilled may still fill."""
+        fills, closed = "/v1/practice/fills", "/v1/practice/closed-orders"
+        Service.answers[fills] = (200, {"recorded": True, "result": "recorded"})
+        Service.answers[closed] = (409, {"recorded": False, "reasons": ["conflict"]})
+        instance = self.strategy()
+        stop = self.order("s1", "sell", ft_order_side="stoploss", safe_filled=0.0)
+        trade = self.trade(self.order("e1"), stop, self.order("x1", "sell", order_type="market"))
+        instance.order_filled("BTC/USDT", trade, trade.orders[-1], START)  # type: ignore[arg-type]
+        self.assertEqual([r["order"]["order_ref"] for r in self.reports()], ["e1", "x1"])
+        Service.answers[closed] = (200, {"recorded": True, "result": "recorded"})
+        with self.trades(trade):
+            instance.bot_loop_start(START)
+            stop.safe_filled = 0.0123
+            instance.order_filled("BTC/USDT", trade, stop, START)  # type: ignore[arg-type]
+        self.assertEqual([r["order"]["order_ref"] for r in self.reports()], ["e1", "x1", "s1"])
+
     def test_an_undelivered_fill_stops_entries_until_the_next_loop_delivers_it(self) -> None:
         Service.answers["/v1/practice/fills"] = (503, {"recorded": False, "reasons": ["x"]})
         instance = self.strategy()
@@ -363,7 +409,7 @@ class RiskServiceTests(unittest.TestCase):
         trade = self.trade(self.order("e1", ft_is_open=True), stop, exit_order)
         with self.trades(trade):
             instance.bot_loop_start(START)
-            Service.answers["/v1/practice/orders"] = (200, {"recorded": True})
+            Service.answers["/v1/practice/orders"] = (200, {"recorded": True, "result": "recorded"})
             instance.bot_loop_start(START)  # not delivered before: sent again
             instance.bot_loop_start(START)  # unchanged: not sent
         with self.trades():
@@ -383,7 +429,7 @@ class RiskServiceTests(unittest.TestCase):
         )
 
     def test_an_open_entry_keeps_its_approval_across_a_restart(self) -> None:
-        Service.answers["/v1/practice/orders"] = (200, {"recorded": True})
+        Service.answers["/v1/practice/orders"] = (200, {"recorded": True, "result": "recorded"})
         instance = self.strategy()
         self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
         trade = self.trade(self.order("e1", ft_is_open=True))
@@ -393,6 +439,89 @@ class RiskServiceTests(unittest.TestCase):
             self.assertEqual(trade.data["client_order_id"], CLIENT_ID)
             self.assertEqual(trade.data["stop_price"], "98.0")
             self.assertEqual(self.open_reports()[0][0]["client_order_id"], CLIENT_ID)
+
+    def test_an_ignored_list_is_sent_again_until_it_is_taken(self) -> None:
+        """TD-45: the bot's clock stepped back, so the books hold a newer list."""
+        path = "/v1/practice/orders"
+        Service.answers[path] = (200, {"recorded": True, "result": "duplicate"})
+        instance = self.strategy()
+        with (
+            self.trades(self.trade(self.order("e1", ft_is_open=True))),
+            self.assertLogs(base_module.log, "WARNING") as logs,
+        ):
+            for _ in range(3):
+                instance.bot_loop_start(START)
+            Service.answers[path] = (200, {"recorded": True, "result": "recorded"})
+            instance.bot_loop_start(START)
+            instance.bot_loop_start(START)
+        sent = [s for p, _, s in Service.seen if p == path]
+        self.assertEqual([len(s["open_orders"]) for s in sent], [1] * 4)
+        self.assertEqual(len({s["listed_at"] for s in sent}), 4)  # each with a new time
+        self.assertEqual(len(logs.output), 1)
+
+    # TD-42: a restart at any moment of an entry, with the bot's real database ------------
+
+    def place(self, placed: datetime | None = None, *, is_open: bool = True) -> None:
+        """What Freqtrade stores right after ``confirm_trade_entry`` and before any callback."""
+        at = placed or datetime.now(UTC)
+        order = Order(
+            order_id="e1", ft_pair="BTC/USDT", ft_order_side="buy", side="buy", symbol="BTC/USDT",
+            ft_amount=0.4, ft_price=100.0, amount=0.4, price=100.0, order_type="limit",
+            ft_is_open=is_open, status="open" if is_open else "closed",
+            filled=0.0 if is_open else 0.4, average=100.0, order_date=at, order_filled_date=at,
+        )  # fmt: skip
+        trade = Trade(
+            pair="BTC/USDT", stake_amount=40.0, amount=0.4, open_rate=100.0, open_date=at,
+            fee_open=0.001, fee_close=0.001, is_open=True, exchange="binance",
+        )  # fmt: skip
+        trade.orders.append(order)
+        Trade.session.add(trade)
+        Trade.commit()
+
+    def restarted(self, url: str) -> SignalWithStop:
+        Trade.session.remove()
+        init_db(url)
+        instance = self.strategy()
+        del instance._fills_reported
+        return instance
+
+    def test_a_restart_right_after_the_order_keeps_the_approval_and_the_stop(self) -> None:
+        for path in ("/v1/practice/orders", "/v1/practice/fills"):
+            Service.answers[path] = (200, {"recorded": True, "result": "recorded"})
+        for is_open in (True, False):  # still open, or filled before any callback ran
+            with self.subTest(is_open=is_open), tempfile.TemporaryDirectory() as folder:
+                Service.seen = []
+                url = f"sqlite:///{folder}/bot.sqlite"
+                init_db(url)
+                instance = self.strategy()
+                self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+                self.place(is_open=is_open)
+                instance = self.restarted(url)
+                instance.bot_loop_start(START)
+                sent = self.open_reports()[0][0] if is_open else self.reports()[0]["order"]
+                self.assertEqual((sent["order_ref"], sent["client_order_id"]), ("e1", CLIENT_ID))
+                trade = Trade.get_open_trades()[0]
+                self.assertEqual(trade.get_custom_data("approval_id"), APPROVAL_ID)
+                self.assertEqual(instance._stored_stop(trade), Decimal(98))
+                self.assertIsNone(instance.custom_exit("BTC/USDT", trade, START, 100.0, 0.0))
+                instance.bot_loop_start(START)
+                self.assertEqual(len(self.reports()), 0 if is_open else 1)
+
+    def test_a_saved_approval_is_never_given_to_an_older_order(self) -> None:
+        Service.answers["/v1/practice/orders"] = (200, {"recorded": True, "result": "recorded"})
+        instance = self.strategy()
+        self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+        self.place(datetime.now(UTC) - timedelta(minutes=5))
+        instance = self.strategy()  # nothing in memory, as after a restart
+        instance.bot_loop_start(START)
+        self.assertIsNone(self.open_reports()[0][0]["client_order_id"])
+        self.assertIsNone(Trade.get_open_trades()[0].get_custom_data("stop_price"))
+
+    def test_no_entry_if_its_approval_cannot_be_saved(self) -> None:
+        instance = self.strategy()
+        amount = self.stake(instance) / 100
+        with mock.patch.object(KeyValueStore, "store_value", side_effect=RuntimeError("db")):
+            self.assertIs(self.confirm(instance, amount), False)
 
     def test_a_halt_cancels_an_unfilled_entry_and_nothing_else(self) -> None:
         def cancels(instance: SignalWithStop, side: str) -> bool:

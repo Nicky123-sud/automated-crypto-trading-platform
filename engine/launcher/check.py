@@ -3,10 +3,10 @@
     python -m engine.launcher.check <private directory>
 
 Loads the strategy as Freqtrade will, from the files ``engine.launcher.plan.render`` wrote, and
-compares its parameters with the approved ones. Freqtrade itself accepts a file that names an
-unknown parameter, leaves one out (the default then runs) or is out of the declared range. It rounds
-a value with too many decimals, and keeps a fraction where a whole number is declared. Each of
-those is refused here.
+compares its candle size and its parameters with the approved ones. Freqtrade
+itself accepts a file that names an unknown parameter, leaves one out (the default then runs) or is
+out of the declared range. It rounds a value with too many
+decimals, and keeps a fraction where a whole number is declared. Each of those is refused here.
 
 Exit code 0: they match. 1: they do not, or the strategy does not load. One fixed word goes to
 standard error, never a value (A32). Runs only inside the pinned Freqtrade image.
@@ -23,8 +23,10 @@ from typing import Any
 from engine.launcher.plan import APPROVED_FILE, CONFIG_FILE
 
 
-def difference(strategy: Any, approved: dict[str, str]) -> str | None:
+def difference(strategy: Any, approved: dict[str, str], timeframe: str) -> str | None:
     """Why the loaded ``strategy`` is not the approved one; ``None`` when it is."""
+    if strategy.timeframe != timeframe:
+        return "candle_size_differs"
     held = dict(strategy.enumerate_parameters())
     if set(held) != set(approved):
         return "parameter_names_differ"
@@ -46,10 +48,11 @@ def main(argv: list[str]) -> int:
     try:
         config = json.loads((work / CONFIG_FILE).read_text(encoding="utf-8"))
         approved = json.loads((work / APPROVED_FILE).read_text(encoding="utf-8"))
+        timeframe = config["timeframe"]
         config |= {"strategy_path": work / "strategies", "user_data_dir": work}
         strategy = StrategyResolver.load_strategy(config)
         strategy.ft_load_hyper_params()
-        problem = difference(strategy, approved)
+        problem = difference(strategy, approved, timeframe)
     except Exception as exc:
         problem = f"strategy_not_loaded ({type(exc).__name__})"
     if problem is not None:

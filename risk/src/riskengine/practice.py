@@ -5,6 +5,7 @@ fill the bot reported and the database accepted (``practice_fills``, migration 0
 database is never read (ADR-011 R3). Only an account whose capital row is labelled ``simulated``
 has these books; the database refuses any other.
 
+- :func:`read_balances`: the balances alone, for the practice feed (its role reads no approval).
 - :func:`read_books`: balances and pending entries. A **pending entry** is an approval not older
   than :data:`RESERVATION` whose quantity is not all filled yet; it counts as exposure until it
   fills, its order is known to have closed (S4-22) or the time passes. Freqtrade cancels an
@@ -13,7 +14,8 @@ has these books; the database refuses any other.
 - :func:`exposure`: holdings at the best bid plus pending entries at their approved price, per
   pair. A held pair without a fresh mark makes exposure unknown (``None``), which refuses.
 - :func:`record_fill`: one reported fill, then a reconciliation of the books. The fee is ours (the
-  0.1% floor), never the reporter's.
+  0.1% floor), never the reporter's. The database refuses a price far from the latest bid (TD-42).
+- A fill's or closed order's report also makes every order list from before it old (TD-45).
 - :func:`record_orders`: every order the bot has open now (S4-22, migration 0026). One that is no
   longer in the list has closed: filled if the books hold its whole quantity, else cancelled.
 - :func:`filters_from_env`: the exchange filters practice orders must meet, from a committed file.
@@ -35,7 +37,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from riskengine.checks import MIN_FEE_RATE, Exposure
-from riskengine.contracts import PAIRS, PracticeFill, PracticeOrder, PracticeOrders
+from riskengine.contracts import (
+    PAIRS,
+    PracticeClosedOrder,
+    PracticeFill,
+    PracticeOrder,
+    PracticeOrders,
+)
 from riskengine.equity import BASES, MARK_MAX_AGE, Balance, Mark, utc
 from tradecore.money import MoneyError, SymbolRules
 
@@ -49,6 +57,7 @@ __all__ = [
     "filters_from_env",
     "load_filters",
     "lock",
+    "read_balances",
     "read_books",
     "read_marks",
     "reconcile",
@@ -84,14 +93,19 @@ async def lock(conn: AsyncConnection, account_id: UUID) -> None:
     await conn.execute(text("SELECT practice_lock(:a)"), {"a": account_id})
 
 
-async def read_books(conn: AsyncConnection, account_id: UUID) -> Books:
-    """The account's balances and pending entries. The database refuses a non-practice account."""
+async def read_balances(conn: AsyncConnection, account_id: UUID) -> tuple[Balance, ...]:
+    """The account's balances. The database refuses a non-practice account."""
     await _account(conn, account_id)
     rows = await conn.execute(
         text("SELECT asset, total FROM practice_balances(:a)"), {"a": account_id}
     )
     # A negative total (the books' own check halts on it) is refused by Balance: unknown.
-    balances = tuple(Balance(r.asset, Decimal(r.total), Decimal(0)) for r in rows)
+    return tuple(Balance(r.asset, Decimal(r.total), Decimal(0)) for r in rows)
+
+
+async def read_books(conn: AsyncConnection, account_id: UUID) -> Books:
+    """The account's balances and pending entries. The database refuses a non-practice account."""
+    balances = await read_balances(conn, account_id)
     waiting = await conn.execute(
         text(
             "SELECT a.symbol, sum((a.quantity - coalesce(f.filled, 0)) * a.entry_price) AS notional"
@@ -152,6 +166,13 @@ async def reconcile(conn: AsyncConnection, account_id: UUID, trigger: str) -> st
     return str(result.scalar_one())
 
 
+async def _seen(conn: AsyncConnection, account_id: UUID, reported_at: datetime) -> None:
+    """TD-45: an order list the bot made before this report changes nothing if it arrives late."""
+    await conn.execute(
+        text("SELECT practice_report_seen(:a, :at)"), {"a": account_id, "at": reported_at}
+    )
+
+
 async def _record_order(
     conn: AsyncConnection, account_id: UUID, order: PracticeOrder, *, is_open: bool
 ) -> str:
@@ -197,11 +218,20 @@ async def record_orders(conn: AsyncConnection, report: PracticeOrders) -> str:
     return refused[0] if refused else "recorded"
 
 
+async def record_closed_order(conn: AsyncConnection, report: PracticeClosedOrder) -> str:
+    """Record an exit order that closed without a fill (TD-51): ``recorded`` or ``duplicate``, or
+    why it was refused (the account is then halted at L2 by the database)."""
+    await _account(conn, report.account_id)
+    await _seen(conn, report.account_id, report.reported_at)
+    return await _record_order(conn, report.account_id, report.order, is_open=False)
+
+
 async def record_fill(conn: AsyncConnection, fill: PracticeFill) -> str:
     """Record one reported fill and its order: ``recorded``, ``duplicate``, or why the books
     refused either (the account is then halted at L2 by the database)."""
     order = fill.order
     await _account(conn, fill.account_id)
+    await _seen(conn, fill.account_id, fill.reported_at)
     quantity, price = Decimal(fill.quantity), Decimal(fill.price)
     result = await conn.execute(
         text("SELECT practice_fill_record(:a, :ref, :cid, :s, :side, :q, :p, :fee, :at)"),
