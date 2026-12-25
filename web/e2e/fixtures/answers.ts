@@ -174,7 +174,7 @@ const notTrading: NotTrading = {
   items: [{ strategy: "example_strategy", pair: "BTC/USDT", reasons: ["strategy_no_g2_pass", "spread_too_wide"], as_of: T }],
 };
 
-const config = { strategy: "example_strategy", pairs: ["BTC/USDT", "ETH/USDT"], allocation: "0.10", params: { example_setting: "1" }, config_hash: "d".repeat(64), created_at: T, cancelled_at: null, superseded_at: null, superseded_by: null };
+const config = { strategy: "example_strategy", pairs: ["BTC/USDT", "ETH/USDT"], timeframe: "1h", allocation: "0.10", params: { example_setting: "1" }, config_hash: "d".repeat(64), created_at: T, cancelled_at: null, superseded_at: null, superseded_by: null };
 const strategies: StrategyConfigs = {
   configs: [
     { ...config, config_id: "c2", version: 2, risk_increasing: true, state: "proposed", approved_at: null, effective_at: null },
