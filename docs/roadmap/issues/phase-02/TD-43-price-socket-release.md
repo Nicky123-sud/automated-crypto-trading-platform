@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-43 |
 | Phase | 2: Backend and dashboard |
-| State | **SPEC**, filed 24 Dec 2026 from the browser tests of PR #181. Not READY |
+| State | **IN REVIEW**: named READY for the 25 Dec 2026 run (lane 3, S2) |
 | GitHub | #347 |
 | Labels | `priority:low`, `type:bug`, `area:backend` |
 | Depends on | S2-07 (#41) |
@@ -36,8 +36,8 @@ The per-session limit stops one session from holding many connections; it must s
 - No Redis subscription is left after a disconnect.
 
 ## Acceptance criteria
-- [ ] Ten quick reloads never get a 403.
-- [ ] The limit test of S2-07 passes unchanged.
+- [x] Ten quick reloads never get a 403. `api/tests/market/test_ws_prices_release.py` (real server) and `web/e2e/price-connection.spec.ts` (browser)
+- [x] The limit test of S2-07 passes unchanged.
 
 ## Definition of done
 The general definition of done (`docs/quality/DEFINITION_OF_DONE.md`).

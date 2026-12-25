@@ -12,6 +12,10 @@ with its own reason, applied to the S3-04 runner's report at the cost level the 
 5. **100 or more trades** (``x1``).
 6. **The full metric set** is reported at both levels (win rate is never shown alone).
 
+And one integrity rule: an order left out because its fill could not be charged (``no_data``, for
+example a missing 1-minute candle) fails the verdict, with the count. The metrics are then those of
+the trades that are left, and a stop-loss is the likeliest to be missing (TD-46).
+
 ``pass`` needs every criterion; anything else is ``fail`` with the reasons, and a fail is a valid
 result. A value that cannot be computed (no losing trade for the profit factor, a missing
 metric) fails its criterion with "not reported", never passes by default. The reasons name
@@ -57,6 +61,7 @@ __all__ = [
     "g1",
     "sideways_runs",
     "summary",
+    "uncharged",
     "within_sideways_band",
 ]
 
@@ -77,6 +82,7 @@ CRITERIA: Final = (
     "max_drawdown",
     "trade_count",
     "full_metric_set",
+    "every_order_charged",
 )
 _ONE: Final = Decimal(1)
 
@@ -192,6 +198,22 @@ def _metrics(report: Mapping[str, Any], level: str) -> Mapping[str, Any] | None:
     return metrics
 
 
+def uncharged(report: Mapping[str, Any]) -> list[str]:
+    """Why some order may be left out of the metrics (``no_data`` at either cost level), if any."""
+    costs = report.get("costs")
+    counts = []
+    for level in ("x1", "x2"):
+        data = costs.get(level) if isinstance(costs, Mapping) else None
+        statuses = data.get("fills_by_status") if isinstance(data, Mapping) else None
+        lost = statuses.get("no_data", 0) if isinstance(statuses, Mapping) else None
+        if not isinstance(lost, int) or isinstance(lost, bool):
+            return ["orders: the fills by status are not reported at both cost levels"]
+        counts.append(lost)
+    if not any(counts):
+        return []
+    return [f"orders: {max(counts)} left out because the inputs of their costs are missing"]
+
+
 def _date(text: object) -> date | None:
     if not isinstance(text, str):
         return None
@@ -259,6 +281,10 @@ def g1(
         reasons.append("trades: trade count not reported")
     elif not checks["trade_count"]:
         reasons.append(f"trades: {count} trades; G1 needs at least {MIN_TRADES}")
+
+    left_out = uncharged(report)
+    checks["every_order_charged"] = not left_out
+    reasons.extend(left_out)
 
     return {
         "verdict": "pass" if all(checks.get(c, False) for c in CRITERIA) else "fail",
