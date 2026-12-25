@@ -19,7 +19,15 @@ from engine.execution.client import ExchangeFill, OrderRequest
 from engine.execution.hosts import VENUE
 from engine.execution.states import State
 
-__all__ = ["LIVE_STATES", "StoredOrder", "create", "live_orders", "record_fill", "transition"]
+__all__ = [
+    "LIVE_STATES",
+    "StoredOrder",
+    "create",
+    "live_orders",
+    "record_fill",
+    "state_of",
+    "transition",
+]
 
 LIVE_STATES = (State.NEW, State.SUBMITTED, State.PARTIALLY_FILLED)
 
@@ -47,6 +55,15 @@ class StoredOrder:
             client_order_id=self.client_order_id,
             price=self.price,
         )
+
+
+def state_of(conn: Connection, client_order_id: str) -> State | None:
+    """The state of the session account's order with this client id; ``None`` if not recorded."""
+    found = conn.execute(
+        text("SELECT state FROM orders WHERE venue = :venue AND client_order_id = :cid"),
+        {"venue": VENUE, "cid": client_order_id},
+    ).scalar_one_or_none()
+    return None if found is None else State(found)
 
 
 def create(

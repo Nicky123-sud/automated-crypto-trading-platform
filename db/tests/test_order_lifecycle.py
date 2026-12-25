@@ -87,7 +87,7 @@ def test_a_submitted_order_is_recorded_with_its_exchange_id(conn: Connection) ->
     )
     (stored,) = store.live_orders(conn)
     assert stored.id == order_id and stored.state == State.SUBMITTED
-    assert stored.exchange_order_id == seen.exchange_order_id
+    assert seen is not None and stored.exchange_order_id == seen.exchange_order_id
 
 
 def test_a_duplicate_request_makes_one_exchange_order_and_one_row(conn: Connection) -> None:
@@ -97,10 +97,10 @@ def test_a_duplicate_request_makes_one_exchange_order_and_one_row(conn: Connecti
     first, _ = lifecycle.submit(
         conn, account, c, request(), source="platform", source_id="ladder-7", commit=noop
     )
-    second, _ = lifecycle.submit(
+    second, seen = lifecycle.submit(
         conn, account, c, request(), source="platform", source_id="ladder-7", commit=noop
     )
-    assert first == second
+    assert first == second and seen is None
     assert exchange.sends() == 1 and len(exchange.orders) == 1
     assert count_orders(conn) == 1
 
@@ -151,6 +151,45 @@ def test_td50_an_order_absent_too_soon_after_its_send_is_kept_until_it_shows_up(
     assert result.applied == 1
     (stored,) = store.live_orders(conn)
     assert stored.state == State.SUBMITTED
+
+
+def test_td50_a_second_submit_never_sends_an_order_whose_first_send_is_unanswered(
+    conn: Connection,
+) -> None:
+    """The first send may still arrive: a second one would be a second order."""
+    account = as_engine(conn)
+    exchange = FakeExchange(script=["ok", "timeout"])
+    for _ in range(2):
+        with pytest.raises(OutcomeUnknownError):
+            lifecycle.submit(
+                conn,
+                account,
+                client(exchange),
+                request(),
+                source="platform",
+                source_id="l",
+                commit=noop,
+            )
+    assert exchange.sends() == 1 and count_orders(conn) == 1
+    (stored,) = store.live_orders(conn)
+    assert stored.state == State.NEW
+
+
+def test_td50_a_second_submit_never_sends_an_order_already_expired(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Sending it would put an order on the exchange that the final row cannot follow."""
+    account = as_engine(conn)
+    exchange = FakeExchange()
+    recorded = store.create(conn, account, request(), source="platform", source_id="l")
+    monkeypatch.setattr(follow, "UNPLACED_AFTER", timedelta(0))
+    lifecycle.reconcile(conn, account, client(exchange), commit=noop, rollback=noop)
+    again, seen = lifecycle.submit(
+        conn, account, client(exchange), request(), source="platform", source_id="l", commit=noop
+    )
+    assert (again, seen) == (recorded, None)
+    assert exchange.sends() == 0 and exchange.orders == {}
+    assert store.state_of(conn, request().client_order_id) == State.EXPIRED
 
 
 def test_r1_reconcile_never_places_a_recorded_order_that_never_reached_the_exchange(
@@ -406,7 +445,7 @@ def test_r5_a_reconcile_during_an_in_flight_send_waits_and_then_applies_the_send
     engine = create_engine(URL)
     exchange = HeldSend()
     order = request(f"r5-{uuid.uuid4().hex[:8]}")
-    submitted: list[tuple[object, ExchangeOrder]] = []
+    submitted: list[tuple[object, ExchangeOrder | None]] = []
     reconciled: list[lifecycle.Reconciled] = []
     sender, reconciler = engine_session(engine, account), engine_session(engine, account)
     try:
@@ -440,7 +479,8 @@ def test_r5_a_reconcile_during_an_in_flight_send_waits_and_then_applies_the_send
         exchange.release.set()
         sender.close()
         reconciler.close()
-    assert submitted[0][1].state == State.SUBMITTED
+    sent = submitted[0][1]
+    assert sent is not None and sent.state == State.SUBMITTED
     assert stored_state(engine, account) == ["submitted"]  # the send's result was applied
     (result,) = reconciled
     assert (result.applied, result.expired_unplaced, result.missing, result.unknown) == (1, 0, 0, 0)
