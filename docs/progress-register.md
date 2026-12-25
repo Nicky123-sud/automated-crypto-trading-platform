@@ -114,9 +114,20 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** `web/src/lib/brand.ts`, `web/src/components/Wordmark.tsx`, page titles in `web/src/app/`, `web/src/features/shell/Shell.tsx`, ticket file, this register.
 - **Tests executed (VERIFIED, local):** web suite 495 passed, every earlier test unchanged; lint, types and production build passed; titles read from the running pages; sign-in seen in Chromium at 1440 and 375 px in both themes.
 - **Security findings:** none. `web/src/features/auth/` is unchanged.
-- **Known limitations:** the authenticator app and the API document still say "Trading platform" (`auth/totp.py`, `settings.py`, `app.py`): backend files, outside this ticket. The logo waits for the owner's artwork sign-off (#281).
+- **Known limitations:** the authenticator app and the API document still say "Trading platform" (`auth/totp.py`, `settings.py`, `app.py`): backend files, outside this ticket. The logo follows in the next entry (#281).
 - **Outstanding dependencies:** #282, #283.
-- **Next recommended task:** #281 once signed off, then S2-18 (#291).
+- **Next recommended task:** S2-18 (#291).
+
+## 2026-12-25 S2-15a (#281): the AfrikaFX logo and icons (Claude Code, cloud session)
+- **Objective:** the approved artwork is in the application, safe to serve and registered.
+- **Owner's sign-off (25 Dec 2026, 13:13 UTC):** chose "Logo approved" on "Approve the final AfrikaFX logo artwork?".
+- **Implementation completed:** 13 SVG and 5 PNG files in `web/public/branding/`. Sign-in and sign-out show the stacked logo, the menu shows the symbol beside the name, and the browser tab has its icon. The pages import the files instead of using `app/icon.svg`, because the sign-in gate redirects that path before sign-in and `web/src/proxy.ts` may not change.
+- **Files changed:** `web/public/branding/`, `web/src/components/Logo.tsx`, `web/src/app/{layout.tsx,globals.css,login,logout}`, `web/src/features/shell/`, `web/src/branding.test.ts`, `docs/brand/`, ticket file, this register.
+- **Tests executed (VERIFIED, local):** web suite 552 passed; lint, types and production build passed. Signed out, the logo and both icons answer 200 from the running build; seen in Chromium at 375 and 1440 px in both themes, no console error.
+- **Security findings:** none. The test refuses scripts, images, links, filters, gradients and embedded data in any SVG.
+- **Known limitations:** no trademark search or legal review has been made (C1); internal use only.
+- **Outstanding dependencies:** #284.
+- **Next recommended task:** S2-18 (#291).
 
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).

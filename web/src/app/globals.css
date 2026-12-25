@@ -114,12 +114,16 @@ button:disabled {
   padding: 0 1rem;
 }
 
-.login-brand .brand {
-  font-size: 2rem;
+.logo-stacked {
+  display: block;
+  width: 15rem;
+  height: auto;
+  margin: 0 auto;
 }
 
 .login-brand p {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-3) 0 0;
+  text-align: center;
 }
 
 .login-brand + .login {
