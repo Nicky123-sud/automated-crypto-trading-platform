@@ -55,6 +55,7 @@ __all__ = [
     "ExchangeOrder",
     "ExchangeTrade",
     "KeyRefusedError",
+    "NotOnExchangeError",
     "OrderRequest",
     "OutcomeUnknownError",
     "ProtectiveStopError",
@@ -120,6 +121,10 @@ class ExchangeError(RuntimeError):
     def __init__(self, status: int, code: int | None, message: str) -> None:
         super().__init__(f"exchange refused ({status}, code {code}): {message}")
         self.status, self.code, self.message = status, code, message
+
+
+class NotOnExchangeError(ExchangeError):
+    """A cancel's first lookup: the exchange confirms it has no such order. No DELETE was sent."""
 
 
 class OutcomeUnknownError(RuntimeError):
@@ -494,7 +499,7 @@ class TestnetClient:
         """
         found = self.lookup(pair, client_order_id, bypass_breaker=True)
         if found is None:
-            raise ExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
+            raise NotOnExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
         require_cancellable(found)
         for attempt in range(self.max_attempts):
             if attempt:

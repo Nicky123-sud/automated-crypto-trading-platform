@@ -459,7 +459,7 @@ def test_h3_a_submitted_order_absent_on_the_exchange_is_still_a_failure(conn: Co
     del exchange.orders["ENTRYONE"]  # we recorded it as on the exchange; now it is not
     assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, failed=1)
     assert (state(conn, gone), state(conn, healthy)) == ("submitted", "cancelled")
-    assert events(conn, account) == [("halt_cancel_failed", "critical", "ExchangeError")]
+    assert events(conn, account) == [("halt_cancel_failed", "critical", "NotOnExchangeError")]
 
 
 def test_h3_a_never_sent_order_the_exchange_does_show_is_cancelled(conn: Connection) -> None:
@@ -482,3 +482,45 @@ def test_h3_a_never_sent_order_the_exchange_does_show_is_cancelled(conn: Connect
     halt(conn, account)
     assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1)
     assert state(conn, unsent) == "cancelled"
+
+
+def test_an_order_answer_of_the_wrong_shape_does_not_stop_the_pass(conn: Connection) -> None:
+    class Odd(FakeExchange):
+        def _order_json(self, order: dict[str, Any]) -> bytes:
+            return b"[]" if order["clientOrderId"] == "ENTRYONE" else super()._order_json(order)
+
+    account, exchange = an_account(conn), Odd()
+    clear(conn, account)
+    odd = order(conn, exchange, account, "ENTRYONE", 101)
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    halt(conn, account)
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, failed=1)
+    assert (state(conn, odd), state(conn, healthy)) == ("submitted", "cancelled")
+    assert events(conn, account) == [("halt_cancel_failed", "critical", "AttributeError")]
+
+
+def test_h3_a_new_order_seen_open_and_then_gone_is_still_a_failure(conn: Connection) -> None:
+    """The first lookup showed it open, so it was sent: its absence afterwards is no comfort."""
+
+    class Vanishes(FakeExchange):
+        def _handle(self, method: str, path: str, params: dict[str, str]) -> Response:
+            if method == "DELETE" and params["origClientOrderId"] == "ENTRYNEW":
+                del self.orders["ENTRYNEW"]
+            return super()._handle(method, path, params)
+
+    account, exchange = an_account(conn), Vanishes()
+    clear(conn, account)
+    act_as(conn, account)
+    (row,) = one(
+        conn,
+        "SELECT order_create(CAST(:a AS uuid), :v, 'ENTRYNEW', 'freqtrade', 'ENTRYNEW',"
+        " 'BTC/USDT', 'buy', 'limit', 0.001, 1.00)",
+        a=account,
+        v=VENUE,
+    )
+    healthy = order(conn, exchange, account, "ENTRYTWO", 102)
+    exchange.orders["ENTRYNEW"] = {**exchange.orders["ENTRYTWO"], "clientOrderId": "ENTRYNEW"}
+    halt(conn, account)
+    assert run(conn, account, exchange) == halt_cancel.Cancelled(cancelled=1, failed=1)
+    assert (state(conn, str(row)), state(conn, healthy)) == ("new", "cancelled")
+    assert events(conn, account) == [("halt_cancel_failed", "critical", "ExchangeError")]

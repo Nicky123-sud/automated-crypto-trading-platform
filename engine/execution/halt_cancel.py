@@ -41,9 +41,9 @@ from sqlalchemy.exc import DBAPIError
 
 from engine.execution import follow, store
 from engine.execution.client import (
-    ORDER_DOES_NOT_EXIST,
     ExchangeError,
     ExchangeOrder,
+    NotOnExchangeError,
     OutcomeUnknownError,
     ProtectiveStopError,
     TestnetClient,
@@ -57,6 +57,7 @@ CANCEL_LEVELS: Final = frozenset({"L2", "L3"})
 Source = Literal["testnet", "simulated"]
 # No answer, a refusal, or an answer that cannot be read: this order fails, the pass goes on.
 # ArithmeticError (H-4): decimal.InvalidOperation for a number that is not a number.
+# AttributeError: an answer of the wrong shape (a list where an object belongs).
 _UNREADABLE: Final = (
     OutcomeUnknownError,
     ExchangeError,
@@ -64,6 +65,7 @@ _UNREADABLE: Final = (
     TypeError,
     ValueError,
     ArithmeticError,
+    AttributeError,
     OSError,
 )
 
@@ -183,12 +185,9 @@ def _record(
 
 def _never_sent(order: store.StoredOrder, error: BaseException) -> bool:
     """H-3: our row is still ``new`` (never acknowledged) and the exchange answered that no such
-    order exists. Any other state, or any other error, is a failure."""
-    return (
-        order.state == State.NEW
-        and isinstance(error, ExchangeError)
-        and error.code == ORDER_DOES_NOT_EXIST
-    )
+    order exists on the first look. Any other state or error is a failure, and so is an order seen
+    open that is gone after the cancel attempts."""
+    return order.state == State.NEW and isinstance(error, NotOnExchangeError)
 
 
 def cancel_entries_on_halt(
