@@ -275,6 +275,22 @@ def _json(response: Response) -> Any:
         raise ExchangeError(response.status, None, "unreadable answer") from None
 
 
+# What reading an answer of the wrong form raises (:func:`_json`, :func:`_order`).
+_UNREADABLE: Final = (
+    ExchangeError,
+    KeyError,
+    TypeError,
+    ValueError,
+    ArithmeticError,
+    AttributeError,
+)
+
+
+def _refused(error: BaseException) -> bool:
+    """The exchange clearly refused: an error answer with its own code."""
+    return isinstance(error, ExchangeError) and error.code is not None
+
+
 def _refusal(response: Response) -> ExchangeError:
     body = _json(response)
     if isinstance(body, dict):
@@ -440,8 +456,10 @@ class TestnetClient:
         R2: once a send went out without a definitive answer, the order may exist. A later
         definitive refusal (other than "does not exist" on the lookup) then raises
         :class:`OutcomeUnknownError`, never :class:`ExchangeError`, so the caller leaves the
-        order ``new`` for reconcile and never records it as rejected. R4: an open circuit
-        breaker also raises :class:`OutcomeUnknownError`.
+        order ``new`` for reconcile and never records it as rejected. TD-47: an answer that is
+        neither a readable order nor a refusal with the exchange's own code is no answer, on the
+        send and on the lookup: the order is looked up again, never taken as refused. R4: an open
+        circuit breaker also raises :class:`OutcomeUnknownError`.
         """
         self._uncertain = False  # set once a send goes out and its outcome is unknown
         try:
@@ -465,6 +483,11 @@ class TestnetClient:
             except _UnansweredError as unanswered:
                 last = unanswered
                 continue  # no confirmed absence: never send
+            except _UNREADABLE as unreadable:
+                if _refused(unreadable):
+                    raise
+                last = None
+                continue  # something answered, perhaps our order: never send
             if found is not None:
                 return found
             params = {
@@ -478,18 +501,22 @@ class TestnetClient:
             if request.price is not None:
                 params |= {"price": _text(request.price), "timeInForce": "GTC"}
             self.sends += 1
+            earlier, self._uncertain = self._uncertain, True  # until this send is clearly refused
             try:
                 response = self._call("POST", "/api/v3/order", params)
+                if response.status == 200:
+                    return _order(_json(response))
+                refusal = _refusal(response)
             except _UnansweredError as unanswered:
                 last = unanswered
-                self._uncertain = True
                 continue  # the next attempt looks the order up before anything else
-            if response.status == 200:
-                return _order(_json(response))
-            refusal = _refusal(response)
-            if refusal.message == DUPLICATE_ORDER_MESSAGE:
+            except _UNREADABLE:
                 last = None
-                continue  # it exists after all: the next lookup returns it
+                continue  # the same: it may have been accepted
+            last = None
+            if refusal.code is None or refusal.message == DUPLICATE_ORDER_MESSAGE:
+                continue  # no clear refusal, or it exists after all: the next lookup says which
+            self._uncertain = earlier
             raise refusal
         raise OutcomeUnknownError("no definitive answer after every attempt; reconcile later")
 
