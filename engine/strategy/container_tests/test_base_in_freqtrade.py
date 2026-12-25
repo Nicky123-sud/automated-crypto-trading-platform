@@ -26,7 +26,7 @@ from typing import Any
 from unittest import mock
 
 from freqtrade.configuration import Configuration
-from freqtrade.enums import RunMode
+from freqtrade.enums import ExitType, RunMode
 from freqtrade.optimize.backtesting import Backtesting
 from freqtrade.persistence import LocalTrade
 from pandas import DataFrame
@@ -355,6 +355,34 @@ class StopTests(unittest.TestCase):
         stop = instance.custom_stoploss("BTC/USDT", trade, START, 100.0, 0.0, False)
         # Freqtrade 2026.11 takes the stop as a positive distance from the current rate.
         self.assertAlmostEqual(stop, 0.02, places=6)  # 98 is 2% below 100
+
+    def test_a_price_already_below_the_stop_closes_the_trade_at_once(self) -> None:
+        """TD-44, through Freqtrade's own stop code: the entry filled at 100 with a stop at 98, and
+        the first price seen afterwards is already below it."""
+        for rate in (98.0, 97.95, 91.0):
+            with self.subTest(rate=rate):
+                instance = strategy()
+                instance.config.update(dry_run=True)
+                instance._ft_stop_uses_after_fill = True  # as Freqtrade's resolver sets it
+                trade = LocalTrade(
+                    pair="BTC/USDT",
+                    stake_amount=100.0,
+                    amount=1.0,
+                    open_rate=100.0,
+                    open_date=START,
+                    fee_open=0.001,
+                    fee_close=0.001,
+                    is_open=True,
+                    price_precision=0.01,
+                    precision_mode_price=4,
+                )
+                with mock.patch.object(LocalTrade, "get_custom_data", lambda _s, key: "98"):
+                    profit = trade.calc_profit_ratio(rate)
+                    instance.ft_stoploss_adjust(rate, trade, START, profit, 0, after_fill=True)
+                    self.assertEqual(trade.stop_loss, rate)
+                    found = instance.ft_stoploss_reached(rate, trade, START, profit, 0)
+                self.assertEqual(found.exit_type, ExitType.STOP_LOSS)
+        self.assertEqual(instance.order_types["stoploss"], "market")
 
     def test_an_exit_fill_does_not_store_a_stop(self) -> None:
         instance = strategy()
