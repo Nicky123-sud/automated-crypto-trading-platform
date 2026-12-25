@@ -67,6 +67,7 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+<<<<<<< HEAD
 ## 2026-12-25 TD-48 (#360) and TD-49 (#361): withdraw a configuration, approve its candle size (Claude Web, cloud session)
 - **Objective:** the owner can take a strategy configuration out of force, and the bot trades only on the candle size that was approved.
 - **Implementation completed (amends ADR-018, Provisional until merged):** `POST /api/v1/configs/{config_id}/withdraw` (account owner, step-up `strategy_config.withdraw`, audited) ends the configuration in force at once, also while halted. The strategy is then in cash: nothing older returns, a pending approval is cancelled with it, and the same content needs a new approval that waits 24 hours. A proposal must name one of 5m, 15m, 1h, 4h, 1d; the size is in the content hash, another size is a risk increase, the launcher sets it and its check compares it with what Freqtrade loaded. An approval from before names no size: it is read as 5m and its hash stays valid (**for the owner to confirm in the PR**).
@@ -77,6 +78,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #358 merges first; independent review; the owner's "merge N" (critical: grants, risk engine).
 - **Next recommended task:** #344 with #351.
 
+=======
+>>>>>>> origin/main
 ## 2026-12-25 S4-23 (#328): the bot runs only the approved strategy configuration (Claude Web, cloud session)
 - **Objective:** the strategy, pairs, allocation and parameters the bot uses are exactly the approved configuration in force; with none it stays in cash and says so.
 - **Implementation completed (ADR-018, Provisional until merged):** the risk service hands the bot the configuration in force over the signed connection (`POST /v1/strategy-configurations`); `engine/launcher` starts the bot with exactly that, in cash when anything is unclear, and restarts it when the approval changes, keeping positions and stops. The gate compares strategy, version and pair of every request with the configuration in force. The approved allocation can only lower the A72 caps. The bot now runs as soon as its container starts: the owner's approval with the hardware key is the deliberate step.

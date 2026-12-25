@@ -24,15 +24,22 @@
 **Consequences.**
 - `risk_app` may read `strategy_configs` and `config_approvals` of its session account (migration 0027), and nothing else new.
 - After a change of strategy, the old strategy's own exit signals no longer run. Its positions keep their protective stops, and the new strategy's exit rules apply to them.
+<<<<<<< HEAD
+=======
+- A configuration in force cannot be withdrawn yet, only replaced or halted (a follow-up ticket).
+>>>>>>> origin/main
 - With the one shared service key, the route answers for any account named in the request, private parameters included, as approvals do. Per-account keys (TD-33) are therefore required before a second account trades.
 - While the bot restarts (seconds), nobody watches the simulated stops. The new settings are prepared after the old bot has stopped; preparing them first would shorten this.
 - Practice mode only. Testnet needs its own decision (S4-24, #329), which must also answer what happens when a restart falls between sending an order and storing it.
 - An approval does not name the version of the strategy's code. That code changes only through a merge by the owner.
 - The gate still refuses every ordinary entry: its thresholds (#64), the stop-distance limits and the G2 result have no approved source. This record approves none of them.
 
+<<<<<<< HEAD
 **Amendment (TD-48, #360; TD-49, #361). Provisional until the owner merges the pull request that carries it.**
 - **Withdrawal.** The account owner can end the configuration in force with a hardware key. It takes effect at once, because it only lowers risk, and is possible while halted. The strategy is then in cash: no earlier approval returns, and one still pending is cancelled. The same content needs a new approval, which waits 24 hours. With two strategies in force, withdrawing one lets the bot run the other.
 - **Candle size.** A configuration names one of the five researched sizes (5m, 15m, 1h, 4h, 1d). The size is part of the content hash, a different one is a risk increase, the launcher sets it, and its check compares it with what Freqtrade loaded.
 - **Approvals from before.** One that names no size is read as 5m, the size both strategies had in code, and its hash stays valid. Adding a size to such a row afterwards makes it invalid.
 
+=======
+>>>>>>> origin/main
 **Evidence.** `risk/tests/test_configuration*.py`, `engine/tests/test_launcher.py`, `engine/strategy/container_tests/test_approved_configuration.py`, and `risk/e2e/practice_run.py`, which starts with nothing approved, waits out the delay, trades version 1, changes to version 2 with two positions open, and searches every log for the private parameter.

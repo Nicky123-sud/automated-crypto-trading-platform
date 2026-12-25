@@ -38,11 +38,16 @@ from riskengine.equity import utc
 
 __all__ = ["Configuration", "InForce", "applied", "config_hash", "in_force"]
 
+<<<<<<< HEAD
 TIMEFRAMES: Final = ("5m", "15m", "1h", "4h", "1d")
 UNNAMED_TIMEFRAME: Final = "5m"
 _QUERY: Final = text(
     "SELECT c.strategy, c.version, c.pairs, c.allocation, c.params, c.timeframe,"
     " c.config_hash"
+=======
+_QUERY: Final = text(
+    "SELECT c.strategy, c.version, c.pairs, c.allocation, c.params, c.config_hash"
+>>>>>>> origin/main
     " FROM strategy_configs c JOIN config_approvals a ON a.config_id = c.id"
     " WHERE c.account_id = :account"
     " AND c.id = strategy_config_in_force(:account, c.strategy, :now)"
@@ -57,12 +62,15 @@ class Configuration:
     pairs: tuple[str, ...]
     allocation: Decimal  # the largest share of equity the strategy may use
     params: Mapping[str, Decimal]
+<<<<<<< HEAD
     timeframe: str | None = None  # None only for one proposed before TD-49
 
     @property
     def candle_size(self) -> str:
         """What the bot runs on; one that names no size is read as 5m (migration 0028)."""
         return self.timeframe or UNNAMED_TIMEFRAME
+=======
+>>>>>>> origin/main
 
 
 @dataclass(frozen=True)
@@ -86,8 +94,11 @@ def config_hash(found: Configuration) -> str:
         "allocation": _plain(found.allocation),
         "params": {name: _plain(value) for name, value in sorted(found.params.items())},
     }
+<<<<<<< HEAD
     if found.timeframe is not None:
         canonical["timeframe"] = found.timeframe
+=======
+>>>>>>> origin/main
     data = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(data).hexdigest()
 
@@ -97,8 +108,11 @@ def _parse(row: Any) -> Configuration | None:
     params = dict(row.params)
     if not row.pairs or not set(row.pairs) <= set(PAIRS):
         return None
+<<<<<<< HEAD
     if row.timeframe is not None and row.timeframe not in TIMEFRAMES:
         return None
+=======
+>>>>>>> origin/main
     if not all(isinstance(value, str) for value in params.values()):
         return None
     try:
@@ -108,7 +122,10 @@ def _parse(row: Any) -> Configuration | None:
             pairs=tuple(sorted(row.pairs)),
             allocation=Decimal(row.allocation),
             params={name: Decimal(value) for name, value in params.items()},
+<<<<<<< HEAD
             timeframe=row.timeframe,
+=======
+>>>>>>> origin/main
         )
     except InvalidOperation:
         return None

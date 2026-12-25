@@ -31,7 +31,10 @@ __all__ = [
 ]
 
 CASH_STRATEGY: Final = "no_signal_strategy"
+<<<<<<< HEAD
 TIMEFRAMES: Final = ("5m", "15m", "1h", "4h", "1d")  # the sizes an approval may name (TD-49)
+=======
+>>>>>>> origin/main
 CASH_VERSION: Final = "none"  # never the version of an approved configuration (those are numbers)
 CONFIG_FILE: Final = "config.json"
 APPROVED_FILE: Final = "approved.json"  # what engine.launcher.check compares the strategy with
@@ -50,7 +53,10 @@ class Approved:
     pairs: tuple[str, ...]
     allocation: Decimal
     params: Mapping[str, Decimal]
+<<<<<<< HEAD
     timeframe: str  # the candle size
+=======
+>>>>>>> origin/main
 
 
 @dataclass(frozen=True)
@@ -91,10 +97,14 @@ def _approved(raw: Mapping[str, Any]) -> Approved:
         pairs=tuple(str(pair) for pair in raw["pairs"]),
         allocation=Decimal(raw["allocation"]),
         params=params,
+<<<<<<< HEAD
         timeframe=str(raw["timeframe"]),
     )
     if found.timeframe not in TIMEFRAMES:
         raise ValueError("unknown candle size")
+=======
+    )
+>>>>>>> origin/main
     if not found.pairs or not 0 < found.allocation <= 1:
         raise ValueError("pairs or allocation out of range")
     return found
@@ -122,7 +132,11 @@ def plan_of(answer: Mapping[str, Any], strategies: Path) -> Plan:
 def render(plan: Plan, base: Mapping[str, Any], strategies: Path, work: Path) -> Path:
     """Write the bot's settings for ``plan`` into ``work`` (private to the bot's user) and return
     the configuration file. ``base`` is the committed dry-run configuration; only the strategy, its
+<<<<<<< HEAD
     pairs, its candle size, its share of the balance and the initial state change.
+=======
+    pairs, its share of the balance and the initial state change.
+>>>>>>> origin/main
 
     Freqtrade reads numbers as floats, so this is where the Decimals become JSON numbers;
     ``engine.launcher.check`` then proves that Freqtrade holds exactly the approved values."""
@@ -137,7 +151,10 @@ def render(plan: Plan, base: Mapping[str, Any], strategies: Path, work: Path) ->
         "initial_state": "running",
     }
     if plan.approved is not None:
+<<<<<<< HEAD
         config["timeframe"] = plan.approved.timeframe  # overrides the strategy's own
+=======
+>>>>>>> origin/main
         config["tradable_balance_ratio"] = float(plan.approved.allocation)
         config["exchange"] = {**base["exchange"], "pair_whitelist": list(plan.approved.pairs)}
         params = plan.approved.params
