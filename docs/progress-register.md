@@ -82,7 +82,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** the `images` job builds and scans `api`, `web`, `risk`, `marketfeed` and `practicefeed` with the same flags; the third-party Freqtrade image is counted for information and never blocks. Trivy reads a `docker save` copy, so no scanner holds the Docker socket. The `dast` job adds a second passive scan with the session of a throwaway CI user: a hook adds the cookie, opens 6 pages and 11 account reads, and checks the session before and after. The scan fails if any read is not answered 200, or if the cookie or a login secret is found in a report or the output (that file is deleted before upload).
 - **Files changed:** `.github/workflows/ci.yml`, `.github/scripts/zap_login.py`, `.github/scripts/zap_session.py`, `.github/zap/signed_in_hook.py`, `engine/tests/test_ci_scan_coverage.py`; ticket, backlog and tooling inventory.
 - **Tests executed (VERIFIED, local):** `test_ci_scan_coverage.py` 22 passed (one test fails when a Dockerfile is not in the scan list); `test_ci_scan_gates.py` unchanged and passing; sign-in and all 18 reads answered 200 against a local stack. The scans themselves run only in CI (see the PR).
-- **Security findings:** see the PR's CI evidence.
+- **CI (VERIFIED, `c4a4620`):** Trivy found 0 fixable CRITICAL or HIGH in each of the five images. The signed-in ZAP scan made 19 reads, every one answered 200, with 0 High alerts (1 Medium, 5 Low).
+- **Security findings:** 13 fixable CRITICAL or HIGH in the third-party Freqtrade image (information only; we pin its digest, so moving to a newer build is a separate change).
 - **Known limitations:** #363 was filed as TD-50, which #364 also uses; it is now TD-52. #184 stays open for item 4 (the owner's testnet key check).
 - **Outstanding dependencies:** the owner's "merge N" (critical: CI and security workflow).
 - **Next recommended task:** TD-43 (#347).

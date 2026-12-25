@@ -17,9 +17,9 @@ Four independent layers (blueprint A4); none relies only on the AI that wrote th
 | pip-audit | Known vulnerabilities in locked deps | CI `security` | **Active** |
 | Dependabot alerts and security updates | Dependency advisories | GitHub | **Enabled 3 Dec 2026** |
 | Checkov 3.4.14 | Terraform misconfiguration | CI `terraform` | **Active** (38 passed, 0 failed) |
-| Trivy 0.77.0 | Container images (`api`, `web`) | CI `images` | **Active** (S2-11, 25 Dec 2026): fails on CRITICAL or HIGH with a fix available. 0 found after the base images moved to rebuilt digests (TD-16, #188). Nothing is suppressed. The `risk`, `marketfeed` and `practicefeed` images are not scanned yet (TD-50, #363) |
+| Trivy 0.77.0 | Container images (`api`, `web`, `risk`, `marketfeed`, `practicefeed`) | CI `images` | **Active** (S2-11, 25 Dec 2026): fails on CRITICAL or HIGH with a fix available. 0 found after the base images moved to rebuilt digests (TD-16, #188). Nothing is suppressed. It reads saved image copies and has no Docker socket (TD-52 #363, TD-15 #184). Freqtrade's own image is counted for information only |
 | pnpm audit | Web dependencies | CI `web` | **Active** (S2-11): fails on HIGH or CRITICAL |
-| OWASP ZAP baseline 2.17.1 | Dashboard DAST | CI `dast` | **Active** (S2-11): passive, signed out, fails on any High alert |
+| OWASP ZAP baseline 2.17.1 | Dashboard DAST | CI `dast` | **Active** (S2-11, TD-15 #184): passive, one scan signed out and one signed in as a throwaway user; fails on any High alert, or if the signed-in scan was not signed in throughout |
 
 The S1-03 canary PR #15 proved that the pipeline fails on vulnerable code: Ruff and Bandit caught it. gitleaks did **not** flag a generic fake key; Ruff S105 and the governance check did.
 
