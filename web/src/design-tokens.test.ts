@@ -136,8 +136,10 @@ describe("theme and motion", () => {
   });
 
   it.each([".tile .value", ".metrics dd", ".data-table .num", ".facts dd"])("%s uses tabular figures", (selector) => {
-    const at = ALL_CSS.indexOf(`${selector} {`);
-    const body = at < 0 ? "" : ALL_CSS.slice(at, ALL_CSS.indexOf("}", at));
-    expect(body).toContain("font-variant-numeric: tabular-nums");
+    const own = ALL_CSS.split("}").filter((rule) => {
+      const names = rule.split("{").at(-2)?.split(",") ?? [];
+      return names.some((name) => name.trim() === selector);
+    });
+    expect(own.join("")).toContain("font-variant-numeric: tabular-nums");
   });
 });
