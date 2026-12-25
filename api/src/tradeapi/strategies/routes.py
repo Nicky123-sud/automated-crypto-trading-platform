@@ -6,11 +6,13 @@ rate limit and, on every write, the CSRF check:
 - ``GET strategies`` (``account_viewer``): every configuration of the account with its approval
   state, and the one in force per strategy. States: ``proposed``, ``pending`` (approved, not yet in
   force), ``effective`` (in force), ``superseded`` (a newer approval was made while it was pending;
-  it never takes effect), ``cancelled``, ``inactive`` (no longer, or never, in force: replaced, or
-  void at expiry because what it was compared with is no longer in force) and ``invalid`` (in
-  force by the database but failing today's validation: treated as cash, fail closed).
+  it never takes effect), ``cancelled``, ``withdrawn``, ``inactive`` (no longer, or
+  never, in force: replaced, or void at expiry because what it was compared with is no longer in
+  force) and ``invalid`` (in force by the database but failing today's validation: treated
+  as cash, fail closed).
 - ``POST strategies/{strategy}/configs`` (``account_owner``): propose ``{pairs, allocation,
-  params}``. The server validates it (A30 pairs only, Decimal strings, no risk limits), computes
+  params, timeframe}``. The server validates it (A30 pairs only, Decimal strings, no risk limits,
+  one of the five candle sizes), computes
   ``risk_increasing`` against the configuration in force (a client flag is refused) and the
   canonical ``config_hash``.
 - ``POST configs/{config_id}/approve`` (``account_owner``, step-up ``strategy_config.approve``
@@ -25,6 +27,10 @@ rate limit and, on every write, the CSRF check:
   increase. "In force" has one definition, the database's ``strategy_config_in_force``.
 - ``POST configs/{config_id}/cancel`` (``account_owner``): cancels an approval that is not yet in
   force; once in force, a new decreasing configuration replaces it at once.
+- ``POST configs/{config_id}/withdraw`` (``account_owner``, step-up ``strategy_config.withdraw``
+  bound to ``{config_id}``; TD-48): ends the configuration in force at once, also while halted,
+  because it only lowers risk. The strategy is then in cash: no earlier configuration comes back,
+  and an approval still pending is cancelled with it.
 
 Every action and every refusal is audited (``account.strategy_config.*``, the audit row last,
 TD-06). Nothing here starts trading: the engine loader runs only configurations in force, and
@@ -92,6 +98,10 @@ NOT_CANCELLABLE: Final = ApiError(
     "Only an approval that is not yet in force can be cancelled",
 )
 
+NOT_IN_FORCE: Final = ApiError(
+    HTTPStatus.CONFLICT, "not_in_force", "Only the configuration in force can be withdrawn"
+)
+
 
 class _Body(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -103,6 +113,11 @@ class ProposeIn(_Body):
     pairs: list[str] = Field(min_length=1, max_length=3)
     allocation: str = Field(max_length=40)
     params: dict[str, str] = Field(default_factory=dict)
+    timeframe: str = Field(max_length=10)
+
+
+class WithdrawPayload(_Body):
+    config_id: UUID
 
 
 class ApprovePayload(_Body):
@@ -117,10 +132,18 @@ class ConfigOut(BaseModel):
     pairs: list[str]
     allocation: str
     params: dict[str, str]
+    timeframe: str  # read as 5m when proposed before TD-49
     risk_increasing: bool
     config_hash: str
     state: Literal[
-        "proposed", "pending", "effective", "superseded", "cancelled", "inactive", "invalid"
+        "proposed",
+        "pending",
+        "effective",
+        "superseded",
+        "cancelled",
+        "withdrawn",
+        "inactive",
+        "invalid",
     ]
     created_at: datetime
     approved_at: datetime | None
@@ -128,6 +151,7 @@ class ConfigOut(BaseModel):
     cancelled_at: datetime | None
     superseded_at: datetime | None
     superseded_by: UUID | None
+    withdrawn_at: datetime | None
 
 
 class ListOut(BaseModel):
@@ -155,6 +179,12 @@ class CancelledOut(BaseModel):
     result: Literal["cancelled"]
 
 
+class WithdrawnOut(BaseModel):
+    config_id: UUID
+    withdrawn_at: datetime
+    cancelled: list[UUID]  # approvals that were still pending
+
+
 def _text(value: Any) -> str:
     return format(value.normalize(), "f")
 
@@ -173,6 +203,7 @@ def _revalidate(row: store.ConfigRow) -> None:
         list(row.pairs),
         format(row.allocation, "f"),
         {key: format(value, "f") for key, value in row.params.items()},
+        row.timeframe,
     )
 
 
@@ -203,6 +234,8 @@ def _state(  # noqa: PLR0911 - one return per state
         return "cancelled"
     if row.superseded_at is not None:
         return "superseded"
+    if row.withdrawn_at is not None:
+        return "withdrawn"
     if in_force.get(row.strategy) == row.id:
         return "effective"
     if row.id in db_in_force:
@@ -220,6 +253,7 @@ def _out(row: store.ConfigRow, state: str) -> ConfigOut:
         pairs=list(row.pairs),
         allocation=_text(row.allocation),
         params={k: _text(v) for k, v in row.params.items()},
+        timeframe=row.content.candle_size,
         risk_increasing=row.risk_increasing,
         config_hash=row.config_hash,
         state=state,  # type: ignore[arg-type]
@@ -229,6 +263,7 @@ def _out(row: store.ConfigRow, state: str) -> ConfigOut:
         cancelled_at=row.cancelled_at,
         superseded_at=row.superseded_at,
         superseded_by=row.superseded_by,
+        withdrawn_at=row.withdrawn_at,
     )
 
 
@@ -270,7 +305,7 @@ async def propose(strategy: str, request: Request) -> JSONResponse:
         if not _STRATEGY_RE.match(strategy):
             raise ConfigError("strategy must be snake_case")
         body = ProposeIn.model_validate(await request.json())
-        proposed = content(body.pairs, body.allocation, body.params)
+        proposed = content(body.pairs, body.allocation, body.params, body.timeframe)
     except (ConfigError, ValidationError, ValueError) as exc:
         reason = str(exc) if isinstance(exc, ConfigError) else "invalid_payload"
         async with account_tx(auth_service(request).engine, authz) as conn:
@@ -419,4 +454,50 @@ async def cancel(config_id: UUID, request: Request) -> JSONResponse:
     if result != "cancelled":
         raise NOT_CANCELLABLE
     out = CancelledOut(config_id=config_id, result="cancelled")
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+@router.post("/configs/{config_id}/withdraw", response_model=WithdrawnOut, dependencies=OWNER_WRITE)
+async def withdraw(config_id: UUID, body: StepUpBody, request: Request) -> JSONResponse:
+    try:
+        payload = WithdrawPayload.model_validate(body.payload)
+    except ValidationError:
+        raise INVALID_PAYLOAD from None
+    if payload.config_id != config_id:
+        raise INVALID_PAYLOAD
+    step = await verify_step_up(request, "strategy_config.withdraw", body.payload, body.step_up)
+    authz = authz_of(request)
+    actor = user_of(authz)
+    account = _account_of(authz)
+    async with account_tx(auth_service(request).engine, authz) as conn:
+        done = await store.withdraw(
+            conn, actor, account, config_id, assertion=step.payload_hash.hex()
+        )
+        for pending in done.cancelled:
+            await admin_store.record_admin(
+                conn,
+                "account.strategy_config.cancelled",
+                actor,
+                account,
+                config=str(pending),
+                result="withdrawn_with",
+                withdrawn=str(config_id),
+            )
+        await admin_store.record_admin(
+            conn,
+            "account.strategy_config.withdrawn"
+            if done.result == "withdrawn"
+            else "account.strategy_config.refused",
+            actor,
+            account,
+            config=str(config_id),
+            result=done.result,
+        )
+    if done.result == "not_found":
+        raise NOT_FOUND
+    if done.result != "withdrawn" or done.withdrawn_at is None:
+        raise NOT_IN_FORCE
+    out = WithdrawnOut(
+        config_id=config_id, withdrawn_at=done.withdrawn_at, cancelled=list(done.cancelled)
+    )
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
