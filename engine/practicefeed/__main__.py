@@ -11,11 +11,12 @@ Every :data:`TICK_SECONDS` it
    after 90 seconds and every entry is refused;
 3. on start and every minute, checks the books and records the run (ADR-011 R4, R7).
 
-Freqtrade's database is never read. The process holds no exchange key, places no order and serves
+Freqtrade's database is never read. The process holds no exchange key and places no order. Its
+database role (``feed_app``, TD-42) cannot read or write an approval, an order or a fill. It serves
 one account, which must be labelled ``simulated``. A failure is logged and retried on the next
 tick; an old value is never written as new.
 
-    DATABASE_URL (risk_login), TRADEPLAT_ACCOUNT_ID
+    DATABASE_URL (feed_login), TRADEPLAT_ACCOUNT_ID
     python -m engine.practicefeed
 """
 
@@ -154,9 +155,9 @@ class Feed:
         async with self.engine.begin() as conn:
             await practice.lock(conn, self.account_id)  # no fill lands between books and snapshot
             await practice.write_marks(conn, marks)
-            books = await practice.read_books(conn, self.account_id)
+            balances = await practice.read_balances(conn, self.account_id)
             snapshot = await take_snapshot(
-                conn, self.account_id, books.balances, marks, now, source="simulated"
+                conn, self.account_id, balances, marks, now, source="simulated"
             )
         return Tick(None if snapshot is None else snapshot.equity, checked)
 

@@ -25,7 +25,12 @@ from tradeapi.strategies import classify
 D = Decimal
 PATH = "/v1/strategy-configurations"
 FOUND = Configuration(
-    "trend_ema_rsi", 3, ("BTC/USDT", "ETH/USDT"), D("0.5"), {"ema_fast": D(12), "atr_mult": D("2")}
+    "trend_ema_rsi",
+    3,
+    ("BTC/USDT", "ETH/USDT"),
+    D("0.5"),
+    {"ema_fast": D(12), "atr_mult": D("2")},
+    "1h",
 )
 CAPS = PreTrade(caps=ExposureCaps(D("0.30"), D("0.60")))
 
@@ -52,12 +57,14 @@ numbers = st.decimals("-1000000", "1000000", places=6)
     allocation=st.decimals("0.0001", "1", places=4),
     params=st.dictionaries(st.from_regex(r"[a-z][a-z0-9]{0,5}", fullmatch=True), numbers),
     pairs=st.lists(st.sampled_from(classify.PAIRS), min_size=1, unique=True),
+    timeframe=st.none() | st.sampled_from(classify.TIMEFRAMES),
 )
 def test_the_hash_is_the_one_the_owner_approved(
-    allocation: Decimal, params: dict[str, Decimal], pairs: list[str]
+    allocation: Decimal, params: dict[str, Decimal], pairs: list[str], timeframe: str | None
 ) -> None:
-    proposed = classify.ConfigContent(tuple(sorted(pairs)), allocation, params)
-    found = Configuration("trend_ema_rsi", 1, tuple(pairs), allocation, params)
+    proposed = classify.ConfigContent(tuple(sorted(pairs)), allocation, params, timeframe)
+    found = Configuration("trend_ema_rsi", 1, tuple(pairs), allocation, params, timeframe)
+    assert found.candle_size == proposed.candle_size
     assert config_hash(found) == classify.config_hash("trend_ema_rsi", proposed)
 
 
@@ -68,6 +75,7 @@ def row(**changes: Any) -> Any:
         "pairs": list(FOUND.pairs),
         "allocation": FOUND.allocation,
         "params": {k: str(v) for k, v in FOUND.params.items()},
+        "timeframe": FOUND.timeframe,
         "config_hash": config_hash(FOUND),
     }
     return SimpleNamespace(**(fields | changes))
@@ -75,6 +83,15 @@ def row(**changes: Any) -> Any:
 
 def test_a_row_is_read_exactly() -> None:
     assert _parse(row()) == FOUND
+
+
+def test_an_approval_from_before_candle_sizes_is_read_as_5m() -> None:
+    old = replace(FOUND, timeframe=None)
+    found = _parse(row(timeframe=None, config_hash=config_hash(old)))
+    assert found == old and found.candle_size == "5m"
+    # Naming the size afterwards, or taking it away, is not what was approved.
+    assert _parse(row(timeframe="5m", config_hash=config_hash(old))) is None
+    assert _parse(row(timeframe=None)) is None
 
 
 @pytest.mark.parametrize(
@@ -87,6 +104,8 @@ def test_a_row_is_read_exactly() -> None:
         {"params": {"ema_fast": 12, "atr_mult": "2"}},
         {"params": {"ema_fast": "twelve", "atr_mult": "2"}},
         {"params": {"ema_fast": "NaN", "atr_mult": "2"}},
+        {"timeframe": "4h"},
+        {"timeframe": "1m", "config_hash": config_hash(replace(FOUND, timeframe="1m"))},
         {"config_hash": "0" * 64},
     ],
 )
