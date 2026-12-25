@@ -1,7 +1,7 @@
 // The shell around every signed-in page (S2-15j, #283): menu, phone drawer and halt banner.
 import { expect, test, type Page } from "@playwright/test";
 
-import { stateFile } from "./session";
+import { authRoom, stateFile } from "./session";
 
 test.use({ storageState: stateFile({ label: "A" }) });
 
@@ -23,6 +23,7 @@ test("halt: the banner is on the other pages too", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   const menu = page.getByRole("navigation", { name: "Main" });
+  await authRoom(page, 3); // orders, fills and the "not trading" reasons
   for (const name of ["Orders", "Not trading because"]) {
     await menu.getByRole("link", { name }).click();
     await expect(menu.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
