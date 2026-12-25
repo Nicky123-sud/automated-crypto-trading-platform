@@ -1,21 +1,6 @@
-:root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --fg: #16181d;
-  --muted: #5b6270;
-  --line: #d9dce3;
-  --accent: #1f5fbf;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111317;
-    --fg: #e8eaee;
-    --muted: #9aa1ad;
-    --line: #2a2e36;
-    --accent: #7aa7ec;
-  }
-}
+@import "./tokens.css";
+@import "../components/components.css";
+@import "../features/shell/shell.css";
 
 * {
   box-sizing: border-box;
@@ -24,16 +9,41 @@
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--fg);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  font: var(--type-body);
+}
+
+h1,
+h2,
+h3 {
+  font: var(--type-section);
+}
+
+h1 {
+  font: var(--type-page-title);
 }
 
 a {
-  color: var(--accent);
+  color: var(--info-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .login {
@@ -53,32 +63,42 @@ select,
 button {
   font: inherit;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
 }
 
 button {
   cursor: pointer;
 }
 
-.shell header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--line);
+button:hover:enabled {
+  background: var(--surface-hover);
 }
 
-.shell header a {
-  margin-left: auto;
+button[type="submit"] {
+  border-color: var(--btn-primary);
+  background: var(--btn-primary);
+  color: var(--on-btn-primary);
+  font-weight: 600;
+}
+
+button[type="submit"]:hover:enabled {
+  background: var(--btn-primary);
+  text-decoration: underline;
+}
+
+button:disabled {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-disabled);
+  cursor: not-allowed;
 }
 
 .shell main {
   padding: 1rem;
-  max-width: 60rem;
+  max-width: 88rem;
 }
 
 /* TD-24: wide screens use the width for the chart and the tiles, not for longer text lines. */
@@ -95,9 +115,9 @@ button {
 .badge {
   font-size: 0.85rem;
   padding: 0.1rem 0.5rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 /* S2-10: Overview, phone-first. At 375 x 812 the halt state, prices, portfolio value and the
@@ -110,13 +130,12 @@ button {
 
 .overview h1 {
   margin: 0;
-  font-size: 1.1rem;
 }
 
 .halt {
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   font-size: 0.9rem;
 }
 
@@ -125,14 +144,14 @@ button {
 }
 
 .halt-on {
-  border-color: #c62828;
-  background: color-mix(in srgb, #c62828 12%, var(--bg));
+  border-color: var(--negative-text);
+  background: var(--danger-tint);
   font-weight: 600;
 }
 
 .halt-unknown {
-  border-color: #b26a00;
-  background: color-mix(in srgb, #b26a00 10%, var(--bg));
+  border-color: var(--warning-text);
+  background: var(--warning-tint);
 }
 
 /* #228 review: a tile is at least 12rem wide, so its one-line market-data badge always fits:
@@ -145,8 +164,10 @@ button {
 
 .tile,
 .card {
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   padding: 0.5rem 0.6rem;
   min-width: 0;
 }
@@ -159,7 +180,7 @@ button {
   justify-content: space-between;
   gap: 0.25rem;
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .tile .value,
@@ -177,27 +198,28 @@ button {
 .tile .sub,
 .card .sub {
   margin: 0;
+  font-variant-numeric: tabular-nums;
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .tile-stale .value {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .tile .stale {
   margin: 0;
   font-size: 0.75rem;
-  color: #b26a00;
+  color: var(--warning-text);
 }
 
 .source {
-  font-size: 0.65rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   padding: 0 0.35rem;
   border-radius: 4px;
-  border: 1px solid currentColor;
+  border: 1px dashed currentColor;
   /* TD-23: a badge wraps between its words only ("LIVE MARKET / DATA"), never mid-word. */
   overflow-wrap: normal;
   word-break: keep-all;
@@ -217,20 +239,16 @@ button {
   letter-spacing: 0;
 }
 
-.source-live {
-  color: #c62828;
-}
-
-.source-testnet {
-  color: #6a1b9a;
-}
-
+/* A40 labels say where a value comes from. They share one neutral dashed style, so none of them
+   looks like a risk state (LIVE used to be the same red as a halt); the word carries the meaning. */
+.source-live,
+.source-testnet,
 .source-simulated {
-  color: #1565c0;
+  color: var(--text-secondary);
 }
 
 .source-unavailable {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .cards {
@@ -254,8 +272,8 @@ button {
 }
 
 .metrics dt {
-  font-size: 0.7rem;
-  color: var(--muted);
+  font-size: 0.75rem;
+  color: var(--text-muted);
 }
 
 .metrics dd {
@@ -282,8 +300,8 @@ button {
 }
 
 .timeframes button[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--info-text);
+  color: var(--info-text);
 }
 
 .chart {
@@ -298,7 +316,7 @@ button {
 
 .notice {
   margin: 0.4rem 0 0;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 @media (max-width: 420px) {
@@ -329,11 +347,6 @@ button {
 }
 
 /* S3-11 Part B: backtest pages (research results, simulated). */
-.page {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
 
 .crumbs {
   margin-bottom: 0.75rem;
@@ -341,8 +354,10 @@ button {
 }
 
 .panel {
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   padding: 0.75rem 1rem;
   margin-bottom: 0.75rem;
 }
@@ -359,6 +374,7 @@ button {
 table.runs {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
   font-size: 0.9rem;
 }
 
@@ -366,7 +382,7 @@ table.runs th,
 table.runs td {
   text-align: left;
   padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
 
@@ -379,11 +395,12 @@ table.runs td {
 
 .facts dt {
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .facts dd {
   margin: 0;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
@@ -392,16 +409,16 @@ table.runs td {
 }
 
 .verdict-pass {
-  color: #2e7d32;
+  color: var(--positive-text);
 }
 
 .verdict-fail {
-  color: #c62828;
+  color: var(--negative-text);
 }
 
 .verdict-inconclusive,
 .verdict-not-evaluated {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 
 .criteria {
@@ -428,8 +445,9 @@ ul.cards {
   gap: 0.35rem;
   margin: 0 0 0.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   font-size: 0.9rem;
 }
 
@@ -458,17 +476,17 @@ ul.cards {
 
 .service {
   padding-left: 0.5rem;
-  border-left: 3px solid var(--muted);
+  border-left: 3px solid var(--text-muted);
 }
 
 .service-good {
-  border-left-color: #1a7f4b;
+  border-left-color: var(--positive-text);
 }
 
 .service-warn {
-  border-left-color: #b7791f;
+  border-left-color: var(--warning-text);
 }
 
 .service-bad {
-  border-left-color: #c53030;
+  border-left-color: var(--negative-text);
 }

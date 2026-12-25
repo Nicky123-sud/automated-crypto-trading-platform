@@ -50,14 +50,14 @@ Until the owner authorises testnet order runs (M19 cases, S4-10 and S4-07b runs)
 
 ## 4. Walkthrough
 
-1. Start the dashboard (opt-in profile): `docker compose -f infra/compose/compose.yaml --profile web up -d --build --wait web`. **VERIFIED (11 Dec 2026)**: `/` redirects to `/login` (307) when signed out, `/login` answers 200. Then sign in (password and TOTP): **NOT VERIFIED** (the owner's credentials). Hardware-key screens are not available yet (S2-05b, #221).
+1. Start the dashboard (opt-in profile): `docker compose -f infra/compose/compose.yaml --profile web up -d --build --wait web`. **VERIFIED (11 Dec 2026)**: `/` redirects to `/login` (307) when signed out, `/login` answers 200. Then sign in (password and TOTP): **NOT VERIFIED** (the owner's credentials). Security keys are at `/security-keys` (S2-05b, #221).
 2. Overview (S2-10, phone-first): price tiles with `LIVE MARKET DATA`; the portfolio card labelled `TESTNET` or `UNAVAILABLE`; key metrics labelled `SIMULATED`; the HALTED banner whenever a halt is set. Point at the labels; do not read numbers as results. **NOT VERIFIED.**
 3. Explain the order path in words, without showing an order: a strategy only emits a signal; the risk service decides every entry (halt, daily loss, capital floor, then the pre-trade checks); with no owner-approved exposure caps, every entry is refused today. **No order is placed in this demo.**
 
 ## 5. Halt drill (owner only)
 
 1. Show the platform halted: every row in `halt_state` starts **halted** on a fresh volume (section 3.5), and the Overview shows the HALTED banner. Rows halted: **VERIFIED (11 Dec 2026)**. Banner on screen: **NOT VERIFIED** (needs sign-in).
-2. The emergency stop and clear through the API (`POST /api/v1/halt/stop`, `/platform/stop`, `/clear`) need the owner's hardware-key step-up, and the screens for them are **not available yet** (S2-05b, #221). Do not demonstrate them by hand-written requests.
+2. The emergency stop and clear through the API (`POST /api/v1/halt/stop`, `/platform/stop`, `/clear`) need the owner's hardware-key step-up, and there is **no screen for them yet** (S2-05b, #221, added only the keys and the confirmation dialog). Do not demonstrate them by hand-written requests.
 3. Local development clear, owner role only (LOCAL_STACK_RUNBOOK, "Clear the halt"). Only `trading_owner` can clear; `trading_app`, `api_app` and `api_login` are refused by the `halt_state_guard` trigger. **NOT VERIFIED**: clearing a halt is the owner's action, so Claude Code did not run it:
 
    ```sh
@@ -85,6 +85,6 @@ docker compose -f infra/compose/compose.yaml down        # keep data
 | Exposure caps and approvals of real entries | S4-04 Part B (#62) |
 | Reconciliation | S4-12 (#70) |
 | Backtest pages and gate reports | S3-11 (#57) |
-| Hardware-key screens, emergency stop button | S2-05b (#221) |
+| Emergency stop button | S6-05 (#87) |
 | Profit split and ledger | S4-13 (#71) |
 | Hosted demo | S6-01 to S6-04 |
