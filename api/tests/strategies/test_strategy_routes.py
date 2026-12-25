@@ -18,7 +18,13 @@ from ..owner.conftest import KeyClient
 require_services()
 
 APPROVE = "strategy_config.approve"
-CONFIG = {"pairs": ["BTC/USDT"], "allocation": "0.25", "params": {"stop_distance": "0.02"}}
+WITHDRAW = "strategy_config.withdraw"
+CONFIG = {
+    "pairs": ["BTC/USDT"],
+    "allocation": "0.25",
+    "params": {"stop_distance": "0.02"},
+    "timeframe": "1h",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -165,11 +171,13 @@ def test_the_client_cannot_set_the_risk_flag_or_bad_values(
         {**CONFIG, "pairs": ["DOGE/USDT"]},
         {**CONFIG, "allocation": 0.25},  # a JSON number
         {**CONFIG, "params": {"risk_per_trade": "0.01"}},  # risk limits are not configured here
+        {**CONFIG, "timeframe": "1m"},  # recorded, but not a size a strategy may trade on
+        {k: v for k, v in CONFIG.items() if k != "timeframe"},
     ):
         response = propose(alice, body)
         assert response.status_code == 422, body
     assert propose(alice, CONFIG, strategy="Bad-Name").status_code == 422
-    assert audit(services, alice.user.accounts[0]).count("account.strategy_config.refused") == 5
+    assert audit(services, alice.user.accounts[0]).count("account.strategy_config.refused") == 7
 
 
 def test_another_accounts_configuration_is_not_found(make_keys: Any, services: Services) -> None:
@@ -341,3 +349,82 @@ def test_a_configuration_in_force_that_no_longer_validates_counts_as_cash(
     assert states == {first["config_id"]: "inactive", cut["config_id"]: "invalid"}
     smaller = propose(alice, {**CONFIG, "allocation": "0.1"}).json()
     assert smaller["risk_increasing"] is True  # nothing valid in force: cash to trading
+
+
+# TD-48 (#360): withdrawing, and TD-49 (#361): the candle size
+
+
+def withdraw(client: KeyClient, config: str) -> httpx.Response:
+    payload = {"config_id": config}
+    proof = client.proof("k1", WITHDRAW, payload)
+    return client.post(f"/configs/{config}/withdraw", {"payload": payload, "step_up": proof})
+
+
+def _states(client: KeyClient) -> dict[str, str]:
+    return {c["config_id"]: c["state"] for c in client.get("/strategies").json()["configs"]}
+
+
+def test_a_withdrawal_means_cash_at_once_and_a_new_approval_waits_again(
+    make_keys: Any, services: Services
+) -> None:
+    alice = owner_client(make_keys, services)
+    account = alice.user.accounts[0]
+    first = propose(alice, CONFIG).json()["config_id"], propose(alice, CONFIG).json()
+    assert approve(alice, first[1]).status_code == 200
+    _backdate(services, account, first[1]["config_id"])
+    config = first[1]["config_id"]
+    larger = propose(alice, {**CONFIG, "allocation": "0.5"}).json()
+    assert approve(alice, larger).status_code == 200  # pending, compared with the one in force
+    assert withdraw(alice, first[0]).json()["code"] == "not_in_force"  # never approved
+    set_account_halt(services, account, halted=True)  # it only lowers risk
+    done = withdraw(alice, config)
+    assert done.status_code == 200, done.text
+    assert done.json()["cancelled"] == [larger["config_id"]]
+    set_account_halt(services, account, halted=False)
+    assert alice.get("/strategies").json()["in_force"] == {}
+    states = _states(alice)
+    assert (states[config], states[larger["config_id"]]) == ("withdrawn", "cancelled")
+    assert audit(services, account)[-2:] == [
+        "account.strategy_config.cancelled",
+        "account.strategy_config.withdrawn",
+    ]
+    again = withdraw(alice, config)
+    assert again.status_code == 409 and again.json()["code"] == "not_in_force"
+    assert audit(services, account)[-1] == "account.strategy_config.refused"
+    assert approve(alice, first[1]).status_code == 409  # the same row is never approved again
+    same = propose(alice, CONFIG).json()
+    assert same["risk_increasing"] is True
+    assert _delay(approve(alice, same)) == timedelta(hours=24)
+
+
+def test_a_withdrawal_needs_its_own_step_up_and_the_accounts_owner(
+    make_keys: Any, services: Services
+) -> None:
+    alice, bob = owner_client(make_keys, services), owner_client(make_keys, services)
+    proposed = propose(alice, CONFIG).json()
+    config = proposed["config_id"]
+    assert approve(alice, proposed).status_code == 200
+    _backdate(services, alice.user.accounts[0], config)
+    path = f"/configs/{config}/withdraw"
+    payload = {"config_id": config}
+    assert alice.post(path, {"payload": payload}).status_code == 403
+    wrong = alice.proof("k1", APPROVE, payload)
+    assert alice.post(path, {"payload": payload, "step_up": wrong}).status_code == 403
+    for bad in ({}, {"config_id": "00000000-0000-0000-0000-000000000000"}):
+        assert alice.post(path, {"payload": bad}).status_code == 422
+    assert withdraw(bob, config).status_code == 404
+    assert _states(alice)[config] == "effective"
+
+
+def test_another_candle_size_waits_24_hours(make_keys: Any, services: Services) -> None:
+    alice = owner_client(make_keys, services)
+    account = alice.user.accounts[0]
+    first = propose(alice, CONFIG).json()
+    assert approve(alice, first).status_code == 200
+    _backdate(services, account, first["config_id"])
+    listed = alice.get("/strategies").json()["configs"][0]
+    assert listed["timeframe"] == "1h" and listed["state"] == "effective"
+    changed = propose(alice, {**CONFIG, "timeframe": "4h", "allocation": "0.10"}).json()
+    assert changed["risk_increasing"] is True  # although the allocation is smaller
+    assert _delay(approve(alice, changed)) == timedelta(hours=24)
+    assert alice.get("/strategies").json()["in_force"]["ema_rsi_trend"] == first["config_id"]

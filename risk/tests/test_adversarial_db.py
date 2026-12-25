@@ -54,7 +54,7 @@ PATH = "/v1/approvals"
 
 # The refusal of the last merged step, which every request that passes halt, day and floor reaches.
 # S4-06 Part A: the last step any request reaches is the gate, refusing with every reason.
-LAST = evaluate_gate(GateConfig(), GateInputs())
+LAST = evaluate_gate(GateConfig(), GateInputs(config_effective=False))
 LAST_STEP = "<the gate refusal>"
 
 
