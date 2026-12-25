@@ -15,6 +15,8 @@ export interface Column<Row> {
 
 interface Props<Row> {
   caption: string;
+  /** For a table under its own heading: the caption is then read, not shown. */
+  hideCaption?: boolean;
   columns: readonly Column<Row>[];
   rowKey: (row: Row) => string;
   state: DataState<readonly Row[]>;
@@ -24,14 +26,14 @@ function classes(column: { numeric?: boolean; secondary?: boolean }): string | u
   return [column.numeric ? "num" : "", column.secondary ? "secondary" : ""].filter(Boolean).join(" ") || undefined;
 }
 
-export function DataTable<Row>({ caption, columns, rowKey, state }: Props<Row>) {
+export function DataTable<Row>({ caption, hideCaption = false, columns, rowKey, state }: Props<Row>) {
   const secondary = columns.filter((c) => c.secondary);
   return (
     <DataView name={caption} state={state}>
       {(rows) => (
         <div className="table-scroll">
           <table className="data-table">
-            <caption>{caption}</caption>
+            <caption className={hideCaption ? "visually-hidden" : undefined}>{caption}</caption>
             <thead>
               <tr>
                 {columns.map((c) => (
