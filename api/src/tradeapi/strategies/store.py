@@ -24,12 +24,14 @@ from tradeapi.strategies.classify import ConfigContent
 __all__ = [
     "Approval",
     "ConfigRow",
+    "Withdrawal",
     "approve",
     "by_id",
     "cancel",
     "effective",
     "list_configs",
     "propose",
+    "withdraw",
 ]
 
 INSUFFICIENT_PRIVILEGE: Final = "42501"
@@ -51,10 +53,12 @@ class ConfigRow:
     cancelled_at: datetime | None
     superseded_at: datetime | None
     superseded_by: UUID | None
+    timeframe: str | None
+    withdrawn_at: datetime | None
 
     @property
     def content(self) -> ConfigContent:
-        return ConfigContent(self.pairs, self.allocation, self.params)
+        return ConfigContent(self.pairs, self.allocation, self.params, self.timeframe)
 
 
 # Each statement is one complete constant literal (no string building), so no value can reach
@@ -62,14 +66,14 @@ class ConfigRow:
 _SELECT_ALL: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
     " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
-    " a.superseded_at, a.superseded_by"
+    " a.superseded_at, a.superseded_by, c.timeframe, a.withdrawn_at"
     " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
     " ORDER BY c.strategy, c.version"
 )
 _SELECT_EFFECTIVE: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
     " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
-    " a.superseded_at, a.superseded_by"
+    " a.superseded_at, a.superseded_by, c.timeframe, a.withdrawn_at"
     " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
     # The one definition of "in force" (migration 0014): never "the latest effective_at wins".
     " WHERE c.id = strategy_config_in_force(app_account_id(), :s, now())"
@@ -77,7 +81,7 @@ _SELECT_EFFECTIVE: Final = (
 _SELECT_BY_ID: Final = (
     "SELECT c.id, c.strategy, c.version, c.pairs, c.allocation, c.params, c.risk_increasing,"
     " c.config_hash, c.created_at, a.approved_at, a.effective_at, a.cancelled_at,"
-    " a.superseded_at, a.superseded_by"
+    " a.superseded_at, a.superseded_by, c.timeframe, a.withdrawn_at"
     " FROM strategy_configs c LEFT JOIN config_approvals a ON a.config_id = c.id"
     " WHERE c.id = :c"
 )
@@ -100,6 +104,8 @@ def _row(r: Any) -> ConfigRow:
         cancelled_at=r[11],
         superseded_at=r[12],
         superseded_by=r[13],
+        timeframe=r[14],
+        withdrawn_at=r[15],
     )
 
 
@@ -160,7 +166,7 @@ async def propose(  # noqa: PLR0913 - the actor, the account and the configurati
     result = await _call(
         conn,
         "SELECT config_id, version FROM strategy_config_propose(:u, :a, :s, CAST(:p AS jsonb),"
-        " :pairs, :alloc, :inc, :h)",
+        " :pairs, :alloc, :inc, :h, :tf)",
         {
             "u": actor,
             "a": account,
@@ -170,6 +176,7 @@ async def propose(  # noqa: PLR0913 - the actor, the account and the configurati
             "alloc": config.allocation,
             "inc": increasing,
             "h": digest,
+            "tf": config.timeframe,
         },
     )
     row = result.one()
@@ -202,3 +209,22 @@ async def cancel(conn: AsyncConnection, actor: UUID, account: UUID, config: UUID
         {"u": actor, "a": account, "c": config},
     )
     return str(result.scalar_one())
+
+
+@dataclass(frozen=True)
+class Withdrawal:
+    result: str  # withdrawn | not_found | not_in_force | already_withdrawn
+    withdrawn_at: datetime | None
+    cancelled: tuple[UUID, ...]  # approvals still pending, cancelled with it
+
+
+async def withdraw(
+    conn: AsyncConnection, actor: UUID, account: UUID, config: UUID, *, assertion: str
+) -> Withdrawal:
+    result = await _call(
+        conn,
+        "SELECT result, withdrawn_at, cancelled FROM strategy_config_withdraw(:u, :a, :c, :x)",
+        {"u": actor, "a": account, "c": config, "x": assertion},
+    )
+    row = result.one()
+    return Withdrawal(str(row[0]), row[1], tuple(row[2] or ()))
