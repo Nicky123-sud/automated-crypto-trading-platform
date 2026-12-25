@@ -136,6 +136,9 @@ RISK_CONFIGURATION = BASELINE.with_name("0027_risk_reads_configuration.py")
 # TD-31: 0030 (TD-32) is frozen too now that 0031 builds on it.
 SESSION_LIFETIME_SHA256 = "a223eb7846d36824d19683520089781aaa3da68a9af5c68522fe7604f05f6d39"
 SESSION_LIFETIME = BASELINE.with_name("0030_session_lifetime.py")
+# TD-54: 0031 (TD-31) is frozen too now that 0032 builds on it.
+CREDENTIAL_CHANGE_SHA256 = "541028902d79b445b6b427875aa4816c31108b76c83e5998c22ad31f36ef084d"
+CREDENTIAL_CHANGE = BASELINE.with_name("0031_password_change.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -674,6 +677,25 @@ def test_risk_configuration_migration_is_unchanged() -> None:
 def test_session_lifetime_migration_is_unchanged() -> None:
     content = SESSION_LIFETIME.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == SESSION_LIFETIME_SHA256
+
+
+def test_password_change_migration_is_unchanged() -> None:
+    content = CREDENTIAL_CHANGE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CREDENTIAL_CHANGE_SHA256
+
+
+def test_downgrade_of_the_password_reset_link_restores_the_previous_shape_exactly() -> None:
+    """TD-54: 0032's downgrade drops its table, trigger and functions."""
+    previous = "0031"  # TD-31
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_password_change_restores_the_previous_shape_exactly() -> None:

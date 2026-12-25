@@ -21,7 +21,7 @@ export const SESSION_COOKIE = "__Host-session";
  * from every bundle of the installed library, so an upgrade that changes it fails the build.
  */
 export const CHART_STYLE_HASH = "sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY=";
-const PUBLIC_PAGES = new Set(["/login", "/logout", "/invite"]);
+const PUBLIC_PAGES = new Set(["/login", "/logout", "/invite", "/reset"]);
 
 export function securityHeaders(nonce: string, env: string | undefined): Record<string, string> {
   const dev = env === "development";

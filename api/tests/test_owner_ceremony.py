@@ -170,6 +170,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "platform.invite",
         "platform.user.disable",
         "platform.user.enable",
+        "platform.user.password_reset",  # TD-54
         "platform.account.disable",
         "platform.account.enable",
         "account.viewer.grant",

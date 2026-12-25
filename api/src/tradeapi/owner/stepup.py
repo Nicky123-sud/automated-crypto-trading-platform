@@ -76,6 +76,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "platform.invite": ActionSpec("INVITE", "user"),
     "platform.user.disable": ActionSpec("DISABLE USER", "user"),
     "platform.user.enable": ActionSpec("ENABLE USER", "user"),
+    # TD-54: a one-time link for a forgotten password (bound to the user id)
+    "platform.user.password_reset": ActionSpec("RESET PASSWORD", "user"),
     "platform.account.disable": ActionSpec("DISABLE ACCOUNT", "user"),
     "platform.account.enable": ActionSpec("ENABLE ACCOUNT", "user"),
     # ... and the account owner, bound to the session's active account.

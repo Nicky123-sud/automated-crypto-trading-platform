@@ -15,6 +15,7 @@ export type RegisteredKey = Schemas["RegisteredOut"];
 export type PlatformUser = Schemas["UserOut"];
 export type Invitation = Schemas["InvitationOut"];
 export type UserStatus = Schemas["UserStatusOut"];
+export type ResetLink = Schemas["ResetLinkOut"];
 export type Erased = Schemas["ErasedOut"];
 export type OwnSessions = Schemas["OwnSessionsOut"];
 export type OwnSession = Schemas["OwnSessionOut"];
@@ -114,6 +115,13 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
     setUserStatus: (userId: string, payload: Payload, proof: StepUpProof) =>
       send<UserStatus>("PATCH", "/api/v1/platform/users/{user_id}", { payload, step_up: proof }, { user_id: userId }),
     /** `key` stays the same for every try of one erasure, so a lost answer is never a second one. */
+    passwordReset: (userId: string, payload: Payload, proof: StepUpProof) =>
+      send<ResetLink>(
+        "POST",
+        "/api/v1/platform/users/{user_id}/password-reset",
+        { payload, step_up: proof },
+        { user_id: userId },
+      ),
     eraseUser: (userId: string, payload: Payload, key: string, proof: StepUpProof) =>
       send<Erased>(
         "POST",

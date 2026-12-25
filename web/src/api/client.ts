@@ -150,6 +150,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     switchView: (body: Schemas["ContextIn"]) => post<Session>("/api/v1/auth/context", body),
     /** S2-13b: public. The answer holds the authenticator secret, once. */
     acceptInvitation: (body: Schemas["AcceptIn"]) => post<Accepted>("/api/v1/auth/accept-invitation", body),
+    /** TD-54: public. A link from the platform owner, and the person's own authenticator code. */
+    resetPassword: (body: Schemas["ResetIn"]) => post<Schemas["ResetOut"]>("/api/v1/auth/reset-password", body),
     /** TD-31: the signed-in user's own password; every other session of theirs ends. */
     changePassword: (body: Schemas["PasswordIn"]) => post<Schemas["PasswordOut"]>("/api/v1/auth/password", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),

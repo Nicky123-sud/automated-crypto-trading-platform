@@ -318,7 +318,7 @@ def _seconds_until(expires_at: datetime, now: datetime) -> int:
 TotpResult = Literal["ok", "bad", "error"]
 
 
-async def _check_totp(
+async def check_totp(
     conn: AsyncConnection, service: AuthService, user: store.UserRow, code: str
 ) -> TotpResult:
     row = await store.totp_secret(conn, user.id)
@@ -522,7 +522,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, service.redis, client, user.id, "totp")
         if failure is None:
-            result = await _check_totp(conn, service, user, body.code)
+            result = await check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
             elif result == "bad":
@@ -622,7 +622,7 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, service.redis, client, user.id, "context")
         if failure is None:
-            result = await _check_totp(conn, service, user, body.code)
+            result = await check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
             elif result == "bad":
@@ -690,7 +690,7 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
         stage = "password"
         if verified:
             stage = "totp"
-            verified = await _check_totp(conn, service, user, body.code) == "ok"
+            verified = await check_totp(conn, service, user, body.code) == "ok"
         if stored is None or not verified:
             await record_attempt(conn, client, success=False)
             await audit.record(conn, "auth.password.change_failed", user.id, stage=stage)

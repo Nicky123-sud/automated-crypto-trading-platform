@@ -45,10 +45,12 @@ __all__ = [
     "LoginUser",
     "Membership",
     "OwnSession",
+    "ResetLink",
     "SessionLimits",
     "SessionRow",
     "TotpRow",
     "UserRow",
+    "act_as",
     "change_password",
     "claim_totp_step",
     "create_session",
@@ -58,6 +60,9 @@ __all__ = [
     "member_roles",
     "memberships",
     "own_sessions",
+    "password_reset_failed",
+    "password_reset_user",
+    "reset_password",
     "revoke_session",
     "totp_secret",
     "touch_session",
@@ -143,6 +148,14 @@ class OwnSession:
 
 
 @dataclass(frozen=True)
+class ResetLink:
+    """TD-54. ``result``: ok, unknown, expired, email_mismatch or not_allowed (audit only)."""
+
+    result: str
+    user_id: UUID | None  # set only when ok
+
+
+@dataclass(frozen=True)
 class Membership:
     account_id: UUID
     display_name: str
@@ -188,6 +201,46 @@ async def change_password(
         await conn.execute(
             text("SELECT auth_change_password(:u, :o, :n)"),
             {"u": user_id, "o": old_hash, "n": new_hash},
+        )
+    ).scalar_one()
+    return ended
+
+
+async def act_as(conn: AsyncConnection, user_id: UUID) -> None:
+    """Read this user's rows for the rest of the transaction. The id must come from the database
+    (a session or a reset link), never from the request."""
+    await _set(conn, "app.user_id", str(user_id))
+
+
+async def password_reset_user(conn: AsyncConnection, token_hash: str, email_hash: str) -> ResetLink:
+    """TD-54: whose open link this is, if the email is that user's."""
+    row = (
+        await conn.execute(
+            text("SELECT result, user_id FROM auth_password_reset_user(:t, :e)"),
+            {"t": token_hash, "e": email_hash},
+        )
+    ).one()
+    return ResetLink(str(row[0]), row[1])
+
+
+async def password_reset_failed(conn: AsyncConnection, token_hash: str) -> bool:
+    """Count a wrong code against the link; True if that ended it."""
+    ended: bool = (
+        await conn.execute(text("SELECT auth_password_reset_failed(:t)"), {"t": token_hash})
+    ).scalar_one()
+    return ended
+
+
+async def reset_password(
+    conn: AsyncConnection, token_hash: str, email_hash: str, new_hash: str
+) -> int | None:
+    """Use the link: the new hash is stored, and every session, device and the link end.
+
+    Returns how many signed-in sessions ended, or None if the link is not good any more."""
+    ended: int | None = (
+        await conn.execute(
+            text("SELECT auth_reset_password(:t, :e, :n)"),
+            {"t": token_hash, "e": email_hash, "n": new_hash},
         )
     ).scalar_one()
     return ended
