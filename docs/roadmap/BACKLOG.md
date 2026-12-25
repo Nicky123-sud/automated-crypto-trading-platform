@@ -207,6 +207,7 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [TD-47](issues/phase-04/TD-47-unreadable-order-answer.md) ⚠ #359 | An accepted order whose answer cannot be read is unknown, not rejected. **SPEC** (filed 25 Dec 2026) | critical | S4-10 (#68), TD-39 (#319) | ADR-011, NFR-05 |
 | [TD-48](issues/phase-04/TD-48-withdraw-configuration.md) ⚠ #360 | Withdraw an approved strategy configuration. **SPEC** (filed 25 Dec 2026) | high | S4-23 (#328), S3-09 (#55) | FR-11, FR-32, A15 |
 | [TD-49](issues/phase-04/TD-49-approve-candle-size.md) ⚠ #361 | Name the candle size in a strategy approval. **SPEC** (filed 25 Dec 2026) | medium | S4-23 (#328), TD-46 (#353), S3-14 (#323) | FR-11, A15 |
+| [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **SPEC** (filed 25 Dec 2026) | critical | TD-47 (#359) | ADR-011, NFR-05 |
 
 ### Phase 5: Machine learning (conditional)
 

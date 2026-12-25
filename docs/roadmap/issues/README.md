@@ -110,6 +110,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [TD-47](phase-04/TD-47-unreadable-order-answer.md) | An accepted order whose answer cannot be read is unknown, not rejected | critical |
 | [TD-48](phase-04/TD-48-withdraw-configuration.md) | Withdraw an approved strategy configuration | high |
 | [TD-49](phase-04/TD-49-approve-candle-size.md) | Name the candle size in a strategy approval | medium |
+| [TD-50](phase-04/TD-50-resend-after-timeout.md) | Never send an order twice after a timeout | critical |
 
 ## Phase 5: Machine learning, conditional (9)
 | ID | Title | Priority |
