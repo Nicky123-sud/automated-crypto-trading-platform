@@ -77,6 +77,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #345 is merged; the owner's "merge N" (critical: CI workflow, new dependency, base images).
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
+## 2026-12-25 TD-43 (#347): a closed page's live-price connection is freed at once (Claude Code, cloud session)
+- **Objective:** reloading or leaving a dashboard page gives its live-price connection back immediately, so quick reloads keep live prices.
+- **Implementation completed:** `WS /api/v1/ws/prices` listens for the browser's close while it relays. When it arrives, the relay is cancelled, its Redis subscription is closed, and then the session's place is freed. The limit of 5, the session check, the origin check and the message format are unchanged.
+- **Files changed:** `api/src/tradeapi/market/ws.py`, `api/tests/market/test_ws_prices_release.py`, `web/e2e/price-connection.spec.ts`; ticket and backlog.
+- **Tests executed (VERIFIED, local):** 3 new tests against a real server: ten quick reloads, a page that vanishes without a close message, and a sixth connection that is really open (still refused). All 3 fail on the old code. The new browser test failed on the sixth open against the old API, and passed 3 times out of 3 against the new one. The S2-07 tests pass unchanged.
+- **Security findings:** none. What a browser sends on this connection is read and ignored.
+- **Known limitations:** none known.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S2-05b (#221).
+
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
 - **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.
