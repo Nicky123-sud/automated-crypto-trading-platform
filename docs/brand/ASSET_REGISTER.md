@@ -2,7 +2,7 @@
 
 Every logo, icon and font file in this repository has a row here with its origin, author, version and licence. A file without a row may not be merged.
 
-**State on 25 Dec 2026: no brand file is in the repository yet.** Everything below is planned. The PR that adds a file fills in its final path, version and SHA-256.
+**State on 25 Dec 2026:** the two font files are in the repository. The logo and icons are still planned; the PR that adds a file fills in its final path, version and SHA-256.
 
 ## What the owner allowed (D3) and what it does not cover
 Owner, 15 Dec 2026, 15:14 UTC: "approve D3" ([decision register](../decision-register.md), A74).
@@ -48,10 +48,13 @@ Draft files, so that a later change to the artwork is visible. The hashes will c
 | `afrikafx-logo-primary-1700.png` | PNG | `f6c3f8c3c7c74e7e38d493f9ee7a127bde6c0fedc08fab76057331d6a3e4d67c` |
 | `afrikafx-symbol-512.png` | PNG | `725c99d03595caf765fa6ef07a6aa64d656330c1d3500ac720a23b2f61298dbb` |
 
-## Fonts (planned, S2-15b-2 #280)
-| Family | Use | Source | Version | Licence | Planned path |
+## Fonts (S2-15b-2 #280)
+| Family | Use | File in this repository | Version | SHA-256 | Source |
 |---|---|---|---|---|---|
-| Inter | Interface text, tables, figures | The original project's release (github.com/rsms/inter) | Recorded with the file | SIL OFL 1.1 | `web/src/app/fonts/` |
-| Space Grotesk | Page titles and section headings | The original project's release (github.com/floriankarsten/space-grotesk) | Recorded with the file | SIL OFL 1.1 | `web/src/app/fonts/` |
+| Inter | Interface text, tables, figures | `web/src/app/fonts/inter/InterVariable.woff2` | 4.1 (name table: 4.001) | `693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3` | Release v4.1 of github.com/rsms/inter, `Inter-4.1.zip` (`9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e`), `web/InterVariable.woff2` |
+| Space Grotesk | Page titles and section headings | `web/src/app/fonts/space-grotesk/SpaceGrotesk-Variable.woff2` | 2.0.0 (name table: 2.000) | `8e085aa438094f11487a836652edd5c054fa6a96f63fc7c282105ee3a4b08c07` | Release 2.0.0 of github.com/floriankarsten/space-grotesk, `SpaceGrotesk-2.0.0.zip` (`53b415577d4139248555300710bea0d268c7a5be67b93de53b716a9736cabffd`), `woff2/SpaceGrotesk[wght].woff2` (renamed, bytes unchanged) |
 
-Before a font file is merged: take the WOFF2 from the original release, record its version and SHA-256 here, keep the family's own `OFL.txt` beside it, check that licence for a Reserved Font Name before any subsetting, and add the entries to `web/NOTICE` and [tooling-inventory.md](../tooling-inventory.md). Fonts are served by the application itself; no font is loaded from another host.
+- **Licence:** both SIL Open Font License 1.1. Each family's own licence file is beside it as `OFL.txt`. Copyright 2016 The Inter Project Authors; Copyright 2020 The Space Grotesk Project Authors.
+- **Reserved Font Name:** neither licence file declares one (checked 25 Dec 2026). The files are not subset or changed in any way.
+- **Tabular figures:** both files contain the `tnum` feature.
+- Fonts are served by the application itself; no font is loaded from another host. `web/src/fonts.test.ts` checks the hashes above, the licences and the security policy.

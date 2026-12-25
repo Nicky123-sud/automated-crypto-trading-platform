@@ -84,7 +84,7 @@ Spacing 4 px base (4, 8, 12, 16, 24, 32, 48, 64). Radius 4 (badges, inputs), 6 (
 | Badge | Inter | 0.6875 / 1 | 700, tracking +6%, uppercase words |
 | Large financial figure | Inter | 1.5 / 1.25 | 600, `tnum` |
 
-Fallback `Inter, system-ui, -apple-system, "Segoe UI", sans-serif` until S2-15b-2 (#280) adds the font files.
+Both fonts are served by the application ([ASSET_REGISTER.md](ASSET_REGISTER.md)); the fallback is `system-ui, -apple-system, "Segoe UI", sans-serif`.
 
 **Numbers:** `tabular-nums` everywhere; right-aligned numeric columns; `,` thousands, `.` decimal; prices at the pair's tick precision from the backend; quote amounts 2 dp with unit after (`12,450.20 USDT`); percentages 2 dp with sign and true minus (`+0.42%`, `−1.10%`); P&L with sign, ▲/▼ and its kind (realised, unrealised, estimated, pending or settled); times `2026-12-15 14:02:05 UTC`; missing values are the word UNAVAILABLE (or an em dash in a table cell with the reason in accessible text). Built on `lib/money.ts` with no floats.
 
