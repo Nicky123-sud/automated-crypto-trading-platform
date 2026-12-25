@@ -661,6 +661,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's screenshot review and "merge N" (non-critical, UI).
 - **Next recommended task:** C2, TD-27.
 - **Update, 24 Dec 2026 (owner: refresh #228 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in. Conflicts in this register and `globals.css` resolved keeping both sides. The merge exposed one failing test: "no value or badge may break inside a word" searched the whole stylesheet, and the orders and backtest pages merged since then use `overflow-wrap: anywhere` in `.facts dd` for long ids. The test now checks the Overview's own rules and requires `overflow-wrap: normal` on `.metrics dd` and `.source`; no style changed. VERIFIED locally: 17 files, 242 tests passed; lint and typecheck clean. Mutations: `.metrics dd` set to `anywhere` (1 fails), `.source` set to `break-all` (1 fails).
+- **Update, 25 Dec 2026:** `main` (`a1e4459`) merged in. #342 added the 15m and 4h buttons, so the test that lists every control on the page now expects six timeframe buttons instead of four; nothing else changed.
 
 ## 2026-12-10 TD-27 (#222): Bandit scans all of the platform's Python code (Claude Code)
 - **Objective:** extend CI's Bandit step to `engine`, `risk/src` and `backtest/src` (tests excluded) and fix every finding (batch 9, Track C2).

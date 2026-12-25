@@ -199,7 +199,7 @@ describe("TD-26: HALTED is always visible", () => {
 
   it("the page has no control except the pair and timeframe choices", () => {
     const page = render({ ...nothing, halt: halted });
-    expect(page.match(/<button/g)?.length).toBe(4); // 1m, 5m, 1h, 1d
+    expect(page.match(/<button/g)?.length).toBe(6); // 1m, 5m, 15m, 1h, 4h, 1d
     expect(page.match(/<select/g)?.length).toBe(1); // the pair
     expect(page).not.toMatch(/<form|<input/);
   });
