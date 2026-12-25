@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import PAPER, TEST_KEY, paper, signing_client
 from riskengine import app as service
 from riskengine import pipeline
 from riskengine.capital import CapitalState
@@ -104,7 +104,13 @@ def decide(pre: PreTrade | None, equity: Decimal | None = EQUITY, **overrides: A
     request = ApprovalRequest.model_validate(body(**overrides))
     start = EQUITY if equity is None else equity
     return pipeline.decide_safely(
-        request, NOT_HALTED, good_day(start), capital(equity), pre, reconciliation=RECONCILED
+        request,
+        NOT_HALTED,
+        good_day(start),
+        capital(equity),
+        pre,
+        environment=PAPER,
+        reconciliation=RECONCILED,
     )
 
 
@@ -145,7 +151,7 @@ def test_the_service_never_enables_the_gate_stub_whatever_the_environment(
     monkeypatch.setattr(service, "_reconciliation_of", reconciled)
     monkeypatch.setattr(service, "_daily_of", day)
     monkeypatch.setattr(service, "_capital_of", money)
-    client = signing_client(service.create_app(None, TEST_KEY))
+    client = signing_client(service.create_app(None, TEST_KEY, environment=paper))
     response = client.post("/v1/approvals", json=body())
     assert response.json()["decision"] == "refuse"
     assert response.json()["reasons"][: len(GATE_REFUSES)] == list(GATE_REFUSES)
@@ -396,6 +402,12 @@ def test_no_approval_when_equity_floor_day_or_caps_refuse(
     else:
         pre = ready(caps=None, stop_bounds=StopBounds(D("0.009"), D("0.051")))
     decision = pipeline.decide_safely(
-        request, NOT_HALTED, day, money, pre, reconciliation=RECONCILED
+        request,
+        NOT_HALTED,
+        day,
+        money,
+        pre,
+        environment=PAPER,
+        reconciliation=RECONCILED,
     )
     assert decision.decision == "refuse" and decision.quantity is None

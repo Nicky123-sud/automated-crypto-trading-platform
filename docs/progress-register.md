@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 S2-16 Part B (#277): no new risk while the environment is unverified (Claude Web, cloud session)
+- **Objective:** the bot takes no new risk when the platform cannot prove which environment it is in, and can always reduce risk.
+- **Implementation completed:** the risk service checks the environment on every decision, right after the halt, with the same reader the API uses. Unverified refuses the entry with `environment_unverified` and the reasons. A table says which actions add risk; the order-path tickets reuse it, and the rules for cancelling and reducing are now acceptance criteria of S4-08, S4-10, S4-11, S4-15 and S6-05.
+- **Files changed:** `libs/tradecore/src/tradecore/environment_source.py`, `risk/src/riskengine/{environment,pipeline,app}.py`, `api/src/tradeapi/environment.py`, `risk/Dockerfile`, `infra/compose/compose.yaml`, `risk/e2e/`, tests, docs.
+- **Tests executed (VERIFIED, cloud session):** see the PR.
+- **Security findings:** none. The check can only refuse. No limit, halt or exit changed.
+- **Known limitations:** entries are the only exposure-increasing action the service decides today. A refusal's row holds the environment's reasons; for any other decision the environment is in the log line only, because `risk_approvals` has no column for it.
+- **Outstanding dependencies:** Part A (#372) and #367 first; independent review; the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** S2-15d, the environment indicator (dashboard lane).
+
 ## 2026-12-25 S4-23 (#328): the bot runs only the approved strategy configuration (Claude Web, cloud session)
 - **Objective:** the strategy, pairs, allocation and parameters the bot uses are exactly the approved configuration in force; with none it stays in cash and says so.
 - **Implementation completed (ADR-018, Provisional until merged):** the risk service hands the bot the configuration in force over the signed connection (`POST /v1/strategy-configurations`); `engine/launcher` starts the bot with exactly that, in cash when anything is unclear, and restarts it when the approval changes, keeping positions and stops. The gate compares strategy, version and pair of every request with the configuration in force. The approved allocation can only lower the A72 caps. The bot now runs as soon as its container starts: the owner's approval with the hardware key is the deliberate step.

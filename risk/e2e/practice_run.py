@@ -347,7 +347,16 @@ class Run:
             RISK_SERVICE_KEY=self.key,
             TRADEPLAT_RISK_CONFIG=str(ROOT / "config" / "risk.toml"),
             TRADEPLAT_PRACTICE_FILTERS=str(ROOT / "config" / "practice_filters.toml"),
+            TRADING_MODE="paper",
+            TRADEPLAT_ENGINE_CONFIG=str(self.engine_config()),
         )
+
+    def engine_config(self, **changes: object) -> Path:
+        """The bot's configuration as the risk service reads it: a copy the run can change."""
+        config = json.loads((ROOT / "engine" / "config" / "config.dry-run.json").read_text())
+        path = self.work / "engine-config.json"
+        path.write_text(json.dumps(config | changes))
+        return path
 
     def practice_feed(self) -> None:
         # The first tick as of just after midnight, as for a feed that was running then.
@@ -593,8 +602,19 @@ class Run:
         self.agree("after the outage")
 
         # Two more losing trades of about 0.75% each pass the 2% daily loss.
+        self.engine_config(dry_run=False)  # only the risk service's copy: the bot stays dry-run
+        self.check(
+            "an unverified environment refuses an entry",
+            (why := self.direct("BNB/USDT", "500", "484.5"))
+            == "environment_unverified,environment:engine_config_refused",
+            why,
+        )
         market.prices["ETHUSDT"] = D("1945")
-        self.wait("a fall closes ETH and reaches the books", lambda: len(self.fills()) == 4)
+        self.wait(
+            "a fall closes ETH and reaches the books, environment unverified or not",
+            lambda: len(self.fills()) == 4,
+        )
+        self.engine_config()
         market.signals.add("BNBUSDT")
         self.wait("below 2% a third trade is still approved", lambda: self.open_buys() == 1, 90)
         self.halted_entry()

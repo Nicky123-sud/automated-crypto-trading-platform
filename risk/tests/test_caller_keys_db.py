@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from risk_signing import paper
 from riskengine import auth
 from riskengine.app import create_app
 from sqlalchemy import Engine, create_engine, text
@@ -49,7 +50,9 @@ def ask(url: str, path: str, account_id: uuid.UUID) -> tuple[int, dict[str, Any]
     )
     raw = json.dumps(body).encode()
     headers = auth.signed_headers(key.encode(), "POST", path, raw, key_id="bot-a")
-    app = create_app(create_async_engine(url, poolclass=NullPool), SHARED, key_map=keys)
+    app = create_app(
+        create_async_engine(url, poolclass=NullPool), SHARED, environment=paper, key_map=keys
+    )
     with TestClient(app, backend_options=BACKEND) as client:
         answer = client.post(path, content=raw, headers=headers)
     return answer.status_code, answer.json()
