@@ -66,8 +66,8 @@ export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 export const CSRF_HEADER = "X-CSRF-Token";
-/** Refusals whose reason the user needs, and which the API words without any submitted value. */
-const EXPLAINED = ["key_refused"];
+/** Refusals whose reason the user needs, and which the API words without any secret. */
+const EXPLAINED = ["key_refused", "invalid_config"];
 const UNAVAILABLE: ApiFailure = { ok: false, status: 0, code: "unavailable" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

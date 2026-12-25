@@ -45,7 +45,7 @@
 | Live prices through the web server (TD-11) | Completed | #178 | |
 | Overview screens (S2-10) | Completed; follow-ups TD-23 to TD-26 wait for the owner's screenshot review | #170, #228 | Vitest in CI |
 | CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
-| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | S2-05b and S2-14b in review; S2-13b not started | | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | S2-05b, S2-14b and S3-09b in review; S2-13b not started | | |
 
 ### 4. Security and infrastructure
 
@@ -97,6 +97,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** NOT VERIFIED with a real testnet key: only the owner types one in. The browser test answers the save and delete itself (no testnet call in CI, A46). No menu link yet (#283).
 - **Outstanding dependencies:** #221 (PR #375) first; then the owner's "merge N" (critical: key handling).
 - **Next recommended task:** S3-09b (#55), the strategy approval form.
+
+## 2026-12-25 S3-09b (#55): the strategy approval form (Claude Code, cloud session)
+- **Objective:** the owner proposes, approves with a security key and cancels a strategy configuration in the dashboard.
+- **Implementation completed:** page `/strategies` on the merged S3-09a API, which is unchanged. It lists every configuration with its state, says when nothing is in force (the bot stays in cash), and shows every value again in the confirmation. The browser recomputes the fingerprint of the values on screen and refuses to ask for approval if it differs.
+- **Files changed:** `web/src/features/strategy-approval/`, `web/src/app/strategies/page.tsx`, `web/src/api/`, `web/src/features/security-keys/` (the action, two styles), `web/e2e/strategies.keys.spec.ts`; documents.
+- **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium against the running API: a risk limit refused, a proposal, a changed list refused, and an approval refused because a new account starts stopped. The answers after that (approved, waiting 24 hours, cancelled) are given by the test; the API's own tests cover them.
+- **Security findings:** none. The risk classification and the delay stay in the API and the database.
+- **Known limitations:** no menu link yet (#283). The parameter names are typed by hand, because the API does not list what a strategy accepts.
+- **Outstanding dependencies:** #221 (PR #375) and #111 first (shared dialog and test key); then the owner's "merge N" (critical: configuration that feeds orders).
+- **Next recommended task:** S2-21 (#294), the activity log page.
 
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
 - **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).

@@ -17,6 +17,17 @@ export type StepUpProof = Schemas["StepUpIn"];
 export type ExchangeKeyStatus = Schemas["KeyStatusOut"];
 export type ExchangeKeyStored = Schemas["KeyStoredOut"];
 export type ExchangeKeyDeleted = Schemas["KeyDeletedOut"];
+// S3-09b: strategy configurations; every amount is a Decimal string.
+export type StrategyConfig = Schemas["ConfigOut"];
+export type StrategyList = Schemas["ListOut"];
+/** Written here because the API reads this body itself (`ProposeIn`), so the schema has no type. */
+export interface Proposal {
+  pairs: string[];
+  allocation: string;
+  params: Record<string, string>;
+}
+export type Proposed = Schemas["ProposedOut"];
+export type Approved = Schemas["ApprovedOut"];
 export type Payload = Record<string, unknown>;
 
 export interface Challenge {
@@ -125,6 +136,18 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         { payload, step_up: proof },
         { account_id: accountId },
       ),
+    strategies: () => call<StrategyList>(fetcher, "/api/v1/strategies", { method: "GET" }),
+    proposeConfig: (strategy: string, proposal: Proposal) =>
+      send<Proposed>("POST", "/api/v1/strategies/{strategy}/configs", proposal, { strategy }),
+    approveConfig: (configId: string, payload: Payload, proof: StepUpProof) =>
+      send<Approved>(
+        "POST",
+        "/api/v1/configs/{config_id}/approve",
+        { payload, step_up: proof },
+        { config_id: configId },
+      ),
+    cancelConfig: (configId: string) =>
+      send<Schemas["CancelledOut"]>("POST", "/api/v1/configs/{config_id}/cancel", {}, { config_id: configId }),
   };
 }
 

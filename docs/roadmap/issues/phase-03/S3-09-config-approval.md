@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-09 |
 | Phase | 3: Trading research and backtesting |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | S3-09a **DONE** (PR #197, `ac77dd7`). S3-09b **IN REVIEW** (25 Dec 2026), see Evidence |
 | GitHub | #55 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:backend`, `area:trading` |
 | Depends on | S2-05, S2-06 (DONE), S3-01 (DONE). Split: S3-09a (database, API, engine loader) now; S3-09b (dashboard form) after S2-05b |
@@ -93,3 +93,16 @@ Branch `feat/<issue>-config-approval`; security-critical.
 
 ## Risks and rollback
 The classification may miss a risk-increasing field. Default to "risk-increasing" for any unknown field. Downgrade migration tested.
+
+## Evidence for S3-09b (25 Dec 2026)
+
+The form is `/strategies`. The API is unchanged.
+
+| Criterion | Where |
+|---|---|
+| An unapproved change has no effect | `api/tests/` and `engine/tests/` (S3-09a); on screen in `web/e2e/strategies.keys.spec.ts`: after a proposal nothing is in force and the bot stays in cash |
+| A risk increase is delayed 24 hours | Frozen clock in S3-09a's tests; the screen shows the time the API decided, and the change can be cancelled until then |
+| A decrease is immediate | S3-09a's tests; the text is tested in `web/src/features/strategy-approval/Strategies.test.tsx` |
+| What is shown is what is approved | The browser computes the configuration's fingerprint again from the values on screen; if it differs from the one the approval binds, nothing can be confirmed (unit and browser test) |
+
+**NOT VERIFIED:** a real strategy's parameters. They are private (A32) and only the owner types them in.
