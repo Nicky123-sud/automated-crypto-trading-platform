@@ -72,6 +72,9 @@ EXPECTED_ROUTES = {
     "GET /api/v1/halt": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/portfolio": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/metrics": Declaration.ACCOUNT_VIEWER,
+    # S2-17: component health and the bot's state, read only
+    "GET /api/v1/system/health": Declaration.SESSION,
+    "GET /api/v1/bot": Declaration.ACCOUNT_VIEWER,
 }
 
 
