@@ -32,7 +32,7 @@ def _write(tmp_path: Path, data: object) -> str:
 
 def _zap(*riskcodes: str) -> dict[str, object]:
     alerts = [{"name": f"alert {i}", "riskcode": code} for i, code in enumerate(riskcodes)]
-    return {"site": [{"alerts": alerts}]}
+    return {"site": [{"@name": "http://localhost:3000", "alerts": alerts}]}
 
 
 def test_zap_passes_without_a_high_alert(
@@ -57,6 +57,15 @@ def test_zap_refuses_a_report_that_is_not_zap(tmp_path: Path, data: object) -> N
         zap_gate.main(_write(tmp_path, data))
 
 
+@pytest.mark.parametrize(
+    "sites",
+    [[], [{}], [{"@name": "http://localhost:3000"}], [{"alerts": []}], ["x"]],
+)
+def test_zap_refuses_a_report_that_scanned_nothing(tmp_path: Path, sites: object) -> None:
+    with pytest.raises(ValueError, match="no scanned site"):
+        zap_gate.main(_write(tmp_path, {"site": sites}))
+
+
 def test_zap_refuses_a_missing_report(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         zap_gate.main(str(tmp_path / "missing.json"))
@@ -66,6 +75,7 @@ def test_trivy_counts_every_vulnerability(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     report = {
+        "ArtifactName": "img",
         "Results": [
             {
                 "Target": "a",
@@ -73,25 +83,40 @@ def test_trivy_counts_every_vulnerability(
             },
             {"Target": "b", "Vulnerabilities": None},
             {"Target": "c"},
-        ]
+        ],
     }
     assert trivy_count.main(_write(tmp_path, report)) == 0
     assert capsys.readouterr().out.strip() == "2"
 
 
 def test_trivy_clean_report_counts_zero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    trivy_count.main(_write(tmp_path, {"Results": []}))
+    report = {"ArtifactName": "img", "Results": [{"Target": "img (debian 13)"}]}
+    trivy_count.main(_write(tmp_path, report))
     assert capsys.readouterr().out.strip() == "0"
 
 
-@pytest.mark.parametrize("data", [[], {"Results": "x"}])
+@pytest.mark.parametrize("data", [[], {}, {"ArtifactName": "img"}, {"Results": "x"}])
 def test_trivy_refuses_a_malformed_report(tmp_path: Path, data: object) -> None:
     with pytest.raises(ValueError, match="unexpected Trivy report shape"):
         trivy_count.main(_write(tmp_path, data))
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"ArtifactName": "img", "Results": []},
+        {"ArtifactName": "img", "Results": [{}]},
+        {"Results": [{"Target": "img (debian 13)"}]},
+    ],
+)
+def test_trivy_refuses_a_report_that_scanned_nothing(tmp_path: Path, data: object) -> None:
+    with pytest.raises(ValueError, match="names no image or scanned nothing"):
+        trivy_count.main(_write(tmp_path, data))
+
+
 def test_trivy_table_lists_each_finding(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     report = {
+        "ArtifactName": "img",
         "Results": [
             {
                 "Target": "img (debian 13)",
@@ -105,7 +130,7 @@ def test_trivy_table_lists_each_finding(tmp_path: Path, capsys: pytest.CaptureFi
                     }
                 ],
             }
-        ]
+        ],
     }
     trivy_count.main(_write(tmp_path, report), "--table")
     out = capsys.readouterr().out.splitlines()

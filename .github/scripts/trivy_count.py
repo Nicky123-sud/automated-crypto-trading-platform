@@ -1,7 +1,8 @@
 """S2-11: the number of vulnerabilities in a Trivy JSON report (stdlib only).
 
 The scan already keeps only CRITICAL and HIGH with a fix available (``--ignore-unfixed``), so any
-count above zero fails the ``images`` job. A missing or unreadable report is an error, never 0.
+count above zero fails the ``images`` job. A missing, unreadable or empty report (no image name
+or nothing scanned) is an error, never 0.
 With ``--table`` it prints one Markdown row per finding (target, package, installed and fixed
 versions, severity, ID) instead, for the job summary: public advisory data, no secrets.
 """
@@ -13,9 +14,13 @@ import sys
 
 
 def _vulnerabilities(report: dict[str, object]) -> list[tuple[str, dict[str, object]]]:
-    results = report.get("Results") or []
+    results = report.get("Results")
     if not isinstance(results, list):
         raise ValueError("unexpected Trivy report shape")
+    if not report.get("ArtifactName") or not any(
+        isinstance(r, dict) and r.get("Target") for r in results
+    ):
+        raise ValueError("the Trivy report names no image or scanned nothing")
     found: list[tuple[str, dict[str, object]]] = []
     for result in results:
         if isinstance(result, dict):

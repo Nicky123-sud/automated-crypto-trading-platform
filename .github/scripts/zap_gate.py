@@ -1,7 +1,8 @@
 """S2-11: fail the ``dast`` job on any High alert in a ZAP baseline JSON report (stdlib only).
 
 Prints the number of alerts per risk level and the High ones by name. Exit 1 on any High
-(riskcode 3) alert, or if the report is missing or not a ZAP report (never a silent pass).
+(riskcode 3) alert, or if the report is missing, not a ZAP report, or lists no
+scanned site (never a silent pass).
 Exceptions, if ever needed, go in ``.zap/rules.tsv`` with a reason and an expiry date.
 """
 
@@ -18,6 +19,13 @@ def alerts(report: dict[str, object]) -> list[dict[str, object]]:
     sites = report.get("site")
     if not isinstance(sites, list):
         raise ValueError("not a ZAP JSON report")
+    scanned = [
+        s
+        for s in sites
+        if isinstance(s, dict) and s.get("@name") and isinstance(s.get("alerts"), list)
+    ]
+    if not scanned:
+        raise ValueError("the ZAP report lists no scanned site")
     found: list[dict[str, object]] = []
     for site in sites:
         if isinstance(site, dict) and isinstance(site.get("alerts"), list):
