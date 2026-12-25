@@ -66,7 +66,7 @@ Method: STRIDE over the three trust zones in [SYSTEM_ARCHITECTURE.md](../archite
 
 ## 5. API and tenant isolation (S2-12 Part A, 14 Dec 2026)
 
-Scope: the backend surface merged on `main` at `1eddd46`. Part B (not yet) covers the dashboard screens (S2-05b, S2-13b, S2-14b, after #181), their headers and CSP, and the package for the external reviewer (O7). Each row names its control, the test that proves it (`file::test`), and the residual risk. A row with no test on `main` links the issue or PR that adds one. The internal review against OWASP ASVS L2 is [phase-02-review.md](../reports/SECURITY_REPORTS/phase-02-review.md).
+Scope: the backend surface merged on `main` at `1eddd46`. Part B (section 6) covers the dashboard screens, their headers and CSP, and the API routes added since. Each row names its control, the test that proves it (`file::test`), and the residual risk. A row with no test on `main` links the issue or PR that adds one. The internal review against OWASP ASVS L2 is [phase-02-review.md](../reports/SECURITY_REPORTS/phase-02-review.md).
 
 | # | Surface | STRIDE threat | Control | Test (file::test) | Residual risk |
 |---|---|---|---|---|---|
@@ -102,3 +102,76 @@ Scope: the backend surface merged on `main` at `1eddd46`. Part B (not yet) cover
 | A-30 | Approval contract | Repudiation or tampering: replays, smuggled sizing, out-of-contract values | One decision per (account, request id); only documented fields and notations; no approval while halted, or when the halt cannot be read | `risk/tests/test_adversarial_db.py::test_a_burst_of_replays_records_one_decision`, `::test_a_request_id_used_by_another_account_does_not_return_its_decision`, `::test_sizing_or_a_decision_smuggled_into_the_request_is_refused`, `::test_non_ascii_digits_never_lead_to_an_approval`, `::test_once_a_halt_is_seen_it_is_never_unseen`; `risk/tests/test_risk_contract.py::test_a_halt_that_could_not_be_read_refuses`, `::test_without_a_database_the_answer_is_503_refuse` | The strict notations are TD-30 (#246, unmerged); a halt set after an approval and before the send is TD-21 (#217, in S4-09) |
 
 **Findings of this review** (described by class; nothing is fixed here): #254 (ASVS V2 credential-lifecycle gaps) and #255 (ASVS V3 session lifetime and session listing).
+
+## 6. Dashboard screens, response headers and newer routes (S2-12 Part B, 25 Dec 2026)
+
+Scope: the screens of S2-05b (#221), S2-13b (#110), S2-14b (#111), TD-32 (#255), TD-31 Part A and S2-23 (#254, #380), TD-41 (#322) and TD-54 (#381), the web server's headers, and every API route added after Part A. Browser tests are in `web/e2e/`; they use made-up users and a software key that signs for real. The review against ASVS is in [phase-02-review.md](../reports/SECURITY_REPORTS/phase-02-review.md).
+
+### 6.1 Screens and headers
+
+| # | Surface | STRIDE threat | Control | Test (file::test) | Residual risk |
+|---|---|---|---|---|---|
+| B-1 | Every page | Tampering or information disclosure: injected script (XSS) | A CSP with a new nonce per request, `strict-dynamic`, no inline script, no outside origin; lint rules forbid raw HTML; React escapes every value | `web/src/proxy.test.ts::never allows inline scripts, in any environment`, `::uses a fresh nonce for every request and passes it to the renderer`; `web/src/lint.test.ts` | A script the site itself serves would be trusted; dependencies are pinned and scanned |
+| B-2 | Every page | Tampering: clickjacking an owner action | `frame-ancestors 'none'` and `X-Frame-Options: DENY`; `form-action 'self'` | `web/src/proxy.test.ts` (headers on every page) | None known |
+| B-3 | Every page | Information disclosure: a page kept in a cache or browser storage after sign-out | Pages are `no-store`; no use of browser storage; the session cookie is not readable by scripts; sign-out ends the session on the server | `web/src/no-browser-storage.test.ts`; `web/e2e/auth.spec.ts::the session survives a reload and is hidden from page scripts`; `web/e2e/logout.spec.ts::signing out ends the session on the server, not only in the browser` | Some API answers carry no caching rule, and API answers and static files lack two headers that the pages have (TD-55, #382) |
+| B-4 | Every page | Elevation: a page shown to someone who may not see it | The API decides on every request; a page without a session goes to sign-in; hiding a menu entry is never the control | `web/e2e/smoke.spec.ts::account data is refused without a session`; `web/e2e/auth.spec.ts::a normal user cannot open owner and admin pages or reads` | None known |
+| B-5 | Account switch | Information disclosure: values of the previous account stay on screen | Every value belongs to the account it was read for; late answers are dropped | `web/e2e/account-switch.spec.ts::a switch to a halted account keeps nothing of the running one, not even a late answer` | None known |
+| B-6 | Confirmation dialog (step-up) | Tampering: the person confirms something other than what is shown | The dialog opens only if the API's challenge names the same action and the same payload hash, computed again in the browser; every bound value is shown; the phrase is typed | `web/src/features/security-keys/stepup.test.tsx::accepts the same action and payload`, `::shows the exact action, every bound value, whom it applies to and the API's phrase`; `web/e2e/security.keys.spec.ts` | A fully compromised browser can show anything; the phrase and the key touch are then the only brake. Not tried with a physical key (S6-02) |
+| B-7 | Security-key page | Denial of service: the person locks themself out | A warning while there is one key; the last key cannot be revoked | `web/src/features/security-keys/SecurityKeys.test.tsx::one active key: warns about the missing backup and offers no revoke`; `api/tests/owner/test_revoke_and_recovery.py::test_revoke_the_backup_then_the_last_key_stays` | Loss of every key needs the recovery command (RUNBOOK) |
+| B-8 | Invitation page `/invite` | Information disclosure: the token in a log, a `Referer` or the history | The token follows the `#`, leaves the address at once and stays in memory; `Referrer-Policy: no-referrer` | `web/src/features/invitations/invitations.test.tsx::reads the token from the part of the address that no server sees`; `web/e2e/invitations.keys.spec.ts` | Whoever has both the link and the email can use it for 72 h (A-12) |
+| B-9 | Invitation page | Information disclosure: the authenticator key shown to the new person | Shown once, never stored; the page says so | `web/src/features/invitations/invitations.test.tsx::shows the authenticator key once, in groups to type, and says so` | Someone looking over their shoulder |
+| B-10 | Users page | Elevation: someone else disables or erases a user, or the owner picks the wrong one | Listed in the admin view only; the API needs the platform owner and a step-up bound to the user id; the dialog shows email and id | `web/e2e/invitations.keys.spec.ts::sees none of the owner's actions, and the API refuses the list`; `web/src/features/invitations/invitations.test.tsx::binds exactly the payload the API expects` | Disabling a user does not stop their account's bot (the dialog says so) |
+| B-11 | Forgotten password (TD-54) | Spoofing: taking over a login with a reset link | The link is made by the platform owner with a security key; one use, 24 h, stored as an HMAC; the email and a fresh authenticator code are needed too; the fifth wrong code ends the link; every refusal is the same | `api/tests/admin/test_password_reset.py::test_every_refusal_is_the_same_and_changes_nothing`, `::test_a_wrong_code_leaves_the_link_and_the_fifth_ends_it`, `::test_only_the_platform_owner_with_a_key_can_make_a_link`; `web/e2e/password-reset.keys.spec.ts` | The platform owner must check by hand that the request is genuine; the person is not told by the system (#254 Part C) |
+| B-12 | Change password (TD-31 Part A) | Spoofing: a stolen open session is used to take the login | The current password and a fresh code are needed, under the sign-in throttle; every other session ends | `api/tests/auth/test_password_change.py::test_guessing_the_current_password_is_slowed_like_a_sign_in`, `::test_every_other_session_ends_and_this_browser_stays_signed_in`; `web/e2e/password.spec.ts` | Common passwords are not screened (#254 Part B) |
+| B-13 | Your sessions (TD-32) | Information disclosure: another person's sessions, or a token, in the list | Own rows only; a public id, two words for the browser, no address, token or hash | `api/tests/auth/test_session_lifetime.py::test_the_list_shows_every_own_session_and_nothing_secret`, `::test_another_users_session_is_not_found`; `web/e2e/sessions.spec.ts` | The browser names are the browser's own claim |
+| B-14 | Admin view switch (TD-41) | Elevation: the control offered to, or used by, an account-only user | The API checks the role and a fresh code; the page learns only whether the caller may switch | `web/e2e/admin-view.spec.ts::is not offered the admin view, and the API refuses it`; `api/tests/auth/test_current_session.py::test_only_a_platform_role_is_offered_the_admin_view` | None known |
+| B-15 | Exchange-key page (S2-14b) | Information disclosure: the key or secret kept in the page, an address, a log or an error | Sent once in the request body; the fields are cleared; answers hold the status only; testnet only | `web/e2e/exchange.keys.spec.ts`, `web/src/features/exchange-key/ExchangeKey.test.tsx::sends the secret once, in the body and nowhere else` (on the branch of #111) | The person's clipboard and password manager are outside the platform |
+
+### 6.2 API routes added since Part A
+
+| # | Surface | STRIDE threat | Control | Test (file::test) | Residual risk |
+|---|---|---|---|---|---|
+| B-16 | Orders and fills | Information disclosure: another account's orders | The path must name the session's account; RLS | `api/tests/orders/test_orders_routes.py::test_another_accounts_rows_are_never_shown`, `::test_a_viewer_reads_the_account_and_an_anonymous_caller_is_refused` | None known |
+| B-17 | Orders and fills | Tampering: practice orders shown as real | Every row carries a label that is never "live" | `api/tests/orders/test_orders_routes.py::test_the_source_label_is_never_live`, `::test_practice_orders_and_fills_are_served_as_simulated` | None known |
+| B-18 | Backtest results | Information disclosure: research read by account users | Platform owner and admin only | `api/tests/backtests/test_backtests.py::test_only_the_platform_owner_and_admin_may_read` | None known |
+| B-19 | Not trading because | Information disclosure: another account's refusals | A function filtered by the session's account; no right on `risk_events` | `api/tests/gate/test_not_trading_routes.py::test_another_accounts_reasons_are_never_shown` | None known |
+| B-20 | Emergency stop | Denial of service or elevation: stopping another account | Account owner for their own account, platform owner for the platform, each with a step-up | `api/tests/halt/test_halt_routes.py::test_a_stop_naming_another_account_is_refused`, `::test_an_account_owner_cannot_stop_the_platform`, `::test_a_stop_needs_the_step_up` | None known |
+| B-21 | Clearing a halt | Elevation: trading resumes without the owner | Platform owner only, step-up, an incident report; refusals are audited | `api/tests/halt/test_halt_routes.py::test_nobody_but_the_platform_owner_clears`, `::test_a_clear_without_a_valid_report_changes_nothing_and_is_audited` | None known |
+| B-22 | Starting capital and ratchet | Tampering: raising capital or lowering the floor | Platform owner with a step-up bound to the values; set once; the floor only rises | `api/tests/capital/test_capital_routes.py::test_the_platform_owner_sets_c0_once`, `::test_the_ratchet_is_set_and_never_lowers_the_floor`, `::test_an_account_owner_cannot_set_capital` | None known |
+| B-23 | Profit sweeps | Tampering or repudiation: confirming another amount or account | Account owner, step-up bound to the amount, latest instruction only, once | `api/tests/capital/test_sweep_routes.py::test_the_step_up_is_bound_to_the_amount`, `::test_another_accounts_sweep_is_invisible`, `::test_a_viewer_reads_but_cannot_confirm` | The platform cannot see the transfer itself; reconciliation shows a difference |
+| B-24 | Strategy configurations | Elevation: a riskier configuration without the owner's approval or delay | Step-up bound to the hash; the server decides what is riskier; 24 h delay; refused while halted | `api/tests/strategies/test_strategy_routes.py::test_the_approval_is_bound_to_the_hash`, `::test_the_client_cannot_set_the_risk_flag_or_bad_values`, `::test_a_risk_increase_is_refused_while_the_account_is_halted`, `::test_another_accounts_configuration_is_not_found` | None known |
+| B-25 | Service health and the bot's state | Information disclosure: inner addresses, or another account's bot | Fixed states without detail; the bot's state only for the account it is bound to | `api/tests/test_system_unit.py::test_another_account_never_learns_the_bots_state`, `::test_unexpected_answers_are_unknown` | None known |
+| B-26 | Activity log (S2-21) | Information disclosure: another account's events, or an address or hash | Own account's events only; a fixed list of details per event; read only | `api/tests/audit/test_activity_routes.py::test_an_account_sees_only_its_own_events`, `::test_nothing_identifying_is_ever_served`, `::test_there_is_no_route_that_changes_an_event` (on the branch of #294) | None known |
+
+### 6.3 Every route and its rows
+
+A-23 (one declaration per route, the permission matrix over all of them) and A-10 (CSRF on every write) apply to each route below.
+
+| Routes under `/api/v1` | Rows |
+|---|---|
+| `auth/csrf`, `auth/login` | A-1 to A-4, A-10 |
+| `auth/totp` | A-5, A-6 |
+| `auth/session`, `auth/account`, `auth/context`, `auth/logout` | A-9, A-11, A-24, B-14 |
+| `auth/sessions`, `auth/sessions/{id}` | B-13 |
+| `auth/password` | B-12 |
+| `auth/reset-password`, `platform/users/{id}/password-reset` | B-11 |
+| `auth/accept-invitation`, `platform/invitations` | A-12 to A-14, B-8, B-9 |
+| `platform/users`, `platform/users/{id}`, `platform/accounts/{id}` | A-11, B-10 |
+| `admin/users/{id}/erase` | A-19, A-20, B-10 |
+| `accounts/{id}/viewers` | A-14 |
+| `accounts/{id}/exchange-key` | A-15 to A-17, B-15 |
+| `accounts/{id}/orders`, `accounts/{id}/fills` | B-16, B-17 |
+| `webauthn/credentials`, `.../revoke`, `webauthn/register/options`, `.../verify` | A-7, B-7 |
+| `owner/challenge` | A-7, A-8, B-6 |
+| `halt`, `halt/stop`, `halt/platform/stop`, `halt/clear` | A-22, A-28, B-20, B-21 |
+| `capital/starting`, `capital/ratchet` | B-22 |
+| `capital/sweeps`, `capital/sweeps/confirm` | B-23 |
+| `strategies`, `strategies/{name}/configs`, `configs/{id}/approve`, `configs/{id}/cancel` | B-24 |
+| `backtests`, `backtests/{id}` | B-18 |
+| `not-trading-because` | B-19 |
+| `portfolio`, `metrics` | A-28 |
+| `prices`, `candles`, the price WebSocket | A-25 to A-27 |
+| `bot`, `system/health` | B-25 |
+| `health`, `ready` | Public by design: a status word per dependency, no address or version (`api/tests/test_api_health.py`) |
+
+**Findings of Part B** (described by class; nothing is fixed here): TD-55 (#382), headers on API answers and static files, and help in the password fields. Two findings of Part A are now fixed in part or whole: #255, and 2.1.5 and 2.1.6 of #254.

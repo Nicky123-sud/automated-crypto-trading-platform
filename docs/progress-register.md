@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 S2-12 Part B (#46): threat model of the screens, header review and the package for O7 (Claude Code, cloud session)
+- **Objective:** every Phase 2 screen and API route is in the threat model, and the external review can start as soon as a reviewer is named.
+- **Implementation completed:** THREAT_MODEL section 6 (26 rows, and a map of every route), Part B of the Phase 2 review, and `external-review-package.md`. Documents only.
+- **Files changed:** `docs/security/THREAT_MODEL.md`, `docs/reports/SECURITY_REPORTS/`, the S2-12 and TD-55 tickets, `BACKLOG.md`.
+- **Tests executed (VERIFIED, local):** 321 cited tests and files looked up by script, 0 missing (three are on the branches of #111 and #294). Headers measured on a production build on one computer; NOT VERIFIED behind TLS.
+- **Security findings:** one, by class: TD-55 (#382). Not fixed here.
+- **Known limitations:** an internal review by the same AI that wrote the code. **O7 is not named**, so the package is prepared, not sent.
+- **Outstanding dependencies:** #221, #255, #254, #322, #110, #381, #111, #294. OWNER DECISION REQUIRED: who the external reviewer is.
+- **Next recommended task:** TD-55 (#382).
+
 ## 2026-12-25 TD-54 (#381): a one-time link for a forgotten password (Claude Code, cloud session)
 - **Objective:** a person who forgot their password gets back in, with a link the platform owner makes (the owner's choice, 25 Dec 2026).
 - **Implementation completed:** two routes, migration 0032 (table `password_resets`), "Reset password" on the Users page, the public page `/reset`, a hint on the sign-in page. Details in SECURITY_CONTROLS 5.4.

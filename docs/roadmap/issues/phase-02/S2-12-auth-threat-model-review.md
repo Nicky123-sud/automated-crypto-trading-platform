@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-12 |
 | Phase | 2: Backend and owner dashboard |
-| State | Part A **DONE** (PR #256, `9f4c60e`); Part B after #181. #46 stays open |
+| State | Part A **DONE** (PR #256, `9f4c60e`); Part B **IN REVIEW** (25 Dec 2026) |
 | GitHub | #46 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:security`, `type:documentation` |
 | Depends on | S2-01..S2-11 |
@@ -28,6 +28,9 @@
 
 | Item | Value |
 |---|---|
+| Deliverables (25 Dec 2026) | `docs/security/THREAT_MODEL.md` section 6 (B-1 to B-26, and every API route mapped to its rows); `phase-02-review.md` Part B (16 ASVS rows on screens and headers, three password-field items); `docs/reports/SECURITY_REPORTS/external-review-package.md` |
+| O7 | **Not named.** The package is prepared, not sent |
+| Finding | #382 (TD-55); nothing fixed here |
 | Start when | #181 (S2-11) merged and the screens S2-05b, S2-13b and S2-14b exist; not in batch 11e |
 | Scope | STRIDE rows and ASVS items for the dashboard screens; a review of the response headers and the CSP as deployed by the web server; the package handed to the external reviewer (O7): scope, threat model, review, open findings, how to run the tests |
 | Owner approvals | Naming O7 (the external reviewer) before the package is sent |
