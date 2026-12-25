@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 TD-56 (#383): the one-command start runs the practice account's service (Claude Code, cloud session)
+- **Objective:** `afrikafx start` starts and checks the service that records the practice account's prices and balance.
+- **Implementation completed:** when the owner's account has a `simulated` starting balance equal to the bot's `dry_run_wallet`, the tool gives that account to the bot and the service and starts the service; otherwise it starts neither with the account and says what is missing. `status`, `stop` and `logs practicefeed` cover it.
+- **Technical decisions:** bot and books get the same account or none, so they cannot disagree. The tool only reads the balance: it never sets one, approves a strategy or clears a halt.
+- **Files changed:** `scripts/afrikafx.py`, `engine/tests/test_local_stack_tool.py`, `.github/scripts/local_start_check.py`, `.github/workflows/ci.yml` (log and clean-up commands), guides, ticket.
+- **Tests executed:** `test_local_stack_tool.py` 60 passed, ruff and mypy clean (VERIFIED, local). The real start is proven by the CI job `local-start`; result in the PR.
+- **Security findings:** none.
+- **Known limitations:** no dashboard screen sets the starting balance yet. Entries stay refused: no approved strategy or gate thresholds (#64). NOT VERIFIED on the owner's Windows laptop.
+- **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A, browser tests of a practice trade, after #373.
+
 ## 2026-12-25 TD-42 (#344) and TD-45 (#351): the practice books survive a restart and refuse impossible prices (Claude Web, cloud session)
 - **Objective:** a practice account keeps trading after the bot restarts at any moment of an entry; a faulty bot cannot book an impossible price; the bot's order list always arrives.
 - **Implementation completed (amends ADR-017, Provisional until merged):** the strategy base saves the approved stop and the approval's ids in Freqtrade's database before the order is placed, and places none if it cannot; `practice_fill_record` refuses `price_far_from_market`; the practice feed has its own database role `feed_app` and login `feed_login`; an ignored list of open orders is sent again on every loop, with one warning. From the review of #367: a list from before a report changes nothing (L-1), fills are reported before unfilled exits (L-2), and an exit reported unfilled can still be reported filled (L-3).

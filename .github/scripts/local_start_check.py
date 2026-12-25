@@ -10,8 +10,10 @@ It drives ``scripts/afrikafx.py`` exactly as the owner does and proves, in the r
 2. Before the owner exists the simulated balance belongs to nobody (``unavailable``, no number).
 3. After ``start`` again, the owner's dashboard reads the practice bot's balance as ``simulated``;
    security-key registration is configured.
-4. ``stop`` then ``start`` keeps the data: the same session still works.
-5. No secret from ``.env`` appears in anything the tool prints.
+4. Once the account has a practice starting balance, ``start`` also runs the practice price and
+   balance service: it records the balance, and the bot serves the same account (TD-56).
+5. ``stop`` then ``start`` keeps the data: the same session still works.
+6. No secret from ``.env`` appears in anything the tool prints.
 
 It prints statuses, source labels and the tool's own report: never a password, code or cookie.
 """
@@ -86,6 +88,39 @@ def portfolio(client: Client, expected: str) -> None:
     check("portfolio has a value", body.get("total_in_stake") is not None, expected == "simulated")
 
 
+def sql(statement: str) -> str:
+    compose = ("docker", "compose", "-f", "infra/compose/compose.yaml")
+    psql = ("psql", "-U", "trading_owner", "-d", "trading", "-qtAc", statement)
+    done = subprocess.run(  # nosec B603
+        [*compose, "exec", "-T", "db", *psql], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    return done.stdout.strip()
+
+
+# In use the owner sets this once through the API with a security key; CI has none.
+PRACTICE_BALANCE = """
+INSERT INTO capital_floor_state
+       (account_id, starting_capital, label, floor, high_water_equity, set_by)
+SELECT m.account_id, 1000, 'simulated', 900, 1000, u.id
+  FROM users u JOIN account_memberships m ON m.user_id = u.id AND m.role = 'account_owner'
+ WHERE u.platform_role = 'owner'
+"""
+
+
+def practice_account() -> None:
+    before = tool("status")
+    check("no practice balance is said", "practice starting balance first" in before, True)
+    sql(PRACTICE_BALANCE)
+    tool("start", "--no-browser")
+    # Prices come from Binance's public host. Without them an account that holds no coin still has
+    # a known balance, so this does not depend on that host.
+    check("practice balance recorded", sql("SELECT count(*) > 0 FROM equity_snapshots"), "t")
+    halted = sql("SELECT bool_and(halted) FROM halt_state")
+    check("every halt is still in place", halted, "t")
+    log = tool("logs", "freqtrade")
+    check("the bot asked for this account's configuration", "no_approved_configuration" in log, True)
+
+
 def main() -> int:
     if ENV_FILE.exists():
         raise SystemExit("infra/compose/.env exists: this check only runs on a clean machine")
@@ -110,6 +145,8 @@ def main() -> int:
         {"payload": {"label": "ci"}, "code": "000000"},
     )
     check("security keys are configured (a wrong code is refused, not 503)", status != 503, True)
+
+    practice_account()
 
     tool("stop")
     tool("status", expect=1)
