@@ -823,6 +823,55 @@
         "title": "DeleteKeyIn",
         "type": "object"
       },
+      "EnvironmentOut": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exchange"
+          },
+          "mode": {
+            "enum": [
+              "development",
+              "testnet",
+              "paper",
+              "unverified"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "verified",
+          "exchange",
+          "checked_at",
+          "reasons"
+        ],
+        "title": "EnvironmentOut",
+        "type": "object"
+      },
       "ErasedOut": {
         "properties": {
           "erased_at": {
@@ -4112,6 +4161,27 @@
         "summary": "Withdraw",
         "tags": [
           "strategies"
+        ]
+      }
+    },
+    "/api/v1/environment": {
+      "get": {
+        "operationId": "environment_api_v1_environment_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Environment",
+        "tags": [
+          "system"
         ]
       }
     },
