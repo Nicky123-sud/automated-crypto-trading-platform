@@ -49,8 +49,11 @@ def report(
             "end": datetime.combine(end, datetime.min.time(), UTC).isoformat(),
         },
         "costs": {
-            "x1": {"metrics": x1 if x1 is not None else metrics()},
-            "x2": {"metrics": x2 if x2 is not None else metrics(net_pnl="10")},
+            "x1": {"fills_by_status": {}, "metrics": x1 if x1 is not None else metrics()},
+            "x2": {
+                "fills_by_status": {"filled": 120},
+                "metrics": x2 if x2 is not None else metrics(net_pnl="10"),
+            },
         },
     }
 
@@ -60,6 +63,24 @@ def test_every_criterion_met_passes() -> None:
     assert verdict["verdict"] == "pass", verdict["reasons"]
     assert verdict["reasons"] == []
     assert set(verdict["criteria"]) == set(g1.CRITERIA) and all(verdict["criteria"].values())
+
+
+@pytest.mark.parametrize("level", ["x1", "x2"])
+def test_an_order_that_could_not_be_charged_fails_the_verdict(level: str) -> None:
+    missing = report()
+    missing["costs"][level]["fills_by_status"] = {"filled": 119, "no_data": 3}
+    verdict = g1.g1(missing, closes())
+    assert verdict["verdict"] == "fail"
+    assert [k for k, met in verdict["criteria"].items() if not met] == ["every_order_charged"]
+    assert verdict["reasons"] == [
+        "orders: 3 left out because the inputs of their costs are missing"
+    ]
+
+    del missing["costs"][level]["fills_by_status"]
+    verdict = g1.g1(missing, closes())
+    assert verdict["reasons"] == [
+        "orders: the fills by status are not reported at both cost levels"
+    ]
 
 
 @pytest.mark.parametrize(("factor", "passed"), [("1.2", False), ("1.19", False), ("1.21", True)])

@@ -24,7 +24,7 @@ from backtest.freqtrade_source import FreqtradeSource, parameter_file
 from backtest.run import Seams
 from backtest.store import LocalStore
 from backtest.store.catalog import Run
-from backtest_synthetic import START, STEP, calibration_toml, candles, export, trade
+from backtest_synthetic import START, STEP, calibration_toml, candles, export, minutes_of, trade
 
 STRATEGY = "TrendEmaRsi"
 DAYS = 8
@@ -108,6 +108,7 @@ def seams(files: dict[str, Path], fake: FakeFreqtrade, recorded: Recorded) -> Se
 
     return Seams(
         load=load,
+        minutes=lambda pairs, start, end: minutes_of({p: data[p] for p in pairs}),
         backtest=fake,
         record=recorded,
         store=lambda env: LocalStore(files["store"]),
@@ -196,7 +197,7 @@ def test_the_command_runs_the_walk_forward_and_records_a_private_report(
     assert wfr.main(argv(files), ENV, s) == 0
     report_json, report_md, row, commit = recorded.calls[0]
     report = json.loads(report_json)
-    assert report["report_version"] == "s3-05/v1"
+    assert report["report_version"] == "s3-05/v2"
     assert report["trials"] == 10  # 2 variants in each of 5 windows
     assert len(report["windows"]) == 5
     assert report["verdict"]["verdict"] in {"pass", "fail"}

@@ -59,8 +59,8 @@ class FillContext:
     price: Decimal
     quantity: Decimal
     at: datetime
-    volume: Decimal | None  # the fill candle's traded volume (base asset)
-    atr: Decimal | None  # average true range at the fill candle (quote per unit)
+    volume: Decimal | None  # base asset traded in the fill's **minute** (TD-46)
+    atr: Decimal | None  # 14-minute average true range at that minute (quote per unit)
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,7 +236,7 @@ class RealisticCosts:
         atr: Decimal,
     ) -> CostBreakdown | None:
         """Entry plus exit at the same size, both charged as taker (the conservative case),
-        for the permission gate (S4-06)."""
+        for the permission gate (S4-06). ``volume`` and ``atr`` are 1-minute values (TD-46)."""
         legs = [
             self.costs(FillContext(symbol, side, "market", price, size, at, volume, atr))
             for side in ("buy", "sell")
