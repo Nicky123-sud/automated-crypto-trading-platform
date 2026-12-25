@@ -34,7 +34,6 @@ ELIGIBLE_DIRS = (
     "docs/evidence/",
     "docs/research/",
     "docs/roadmap/issues/",
-    "docs/sprint-1/",
     "web/e2e/",
     "web/src/app/backtests/",
     "web/src/app/not-trading/",
@@ -62,6 +61,8 @@ SENSITIVE_WEB = re.compile(
     re.IGNORECASE,
 )
 TESTNET = re.compile(r"testnet|m19", re.IGNORECASE)
+# Tickets about going live: a change to one is a change to what the owner will be asked to approve.
+OWNER_TICKETS = ("docs/roadmap/issues/phase-08/", "docs/roadmap/issues/phase-09/")
 HOLD_LABELS = {
     "governance",
     "needs:owner-decision",
@@ -75,10 +76,12 @@ GOVERNANCE_NEEDS = re.compile(r"^  governance-checks:\n(?:.*\n)*?    needs: \[([
 
 def path_is_eligible(path: str, status: str) -> bool:
     """True when a change to ``path`` needs no owner decision. Unknown paths are not eligible."""
+    if TESTNET.search(path) or path.startswith(OWNER_TICKETS):
+        return False
     if path.startswith(TEST_DIRS):
         name = PurePosixPath(path).name
         new_test = name.startswith("test_") and name.endswith(".py")
-        return status == "added" and new_test and not TESTNET.search(path)
+        return status == "added" and new_test
     if path not in ELIGIBLE_FILES and not path.startswith(ELIGIBLE_DIRS):
         return False
     return not (path.startswith("web/") and SENSITIVE_WEB.search(path))
