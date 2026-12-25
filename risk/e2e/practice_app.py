@@ -22,8 +22,10 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 
 def _open_gate(pre: PreTrade) -> PreTrade:
+    """Everything but the approved configuration (S4-23): a request that does not name the one in
+    force meets the closed gate, as in production."""
     bounds = StopBounds(Decimal("0.01"), Decimal("0.05"))
-    return replace(pre, gate_stub_pass=True, stop_bounds=bounds)
+    return replace(pre, gate_stub_pass=pre.gate_inputs.config_effective is True, stop_bounds=bounds)
 
 
 def create() -> FastAPI:
