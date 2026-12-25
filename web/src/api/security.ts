@@ -16,6 +16,8 @@ export type PlatformUser = Schemas["UserOut"];
 export type Invitation = Schemas["InvitationOut"];
 export type UserStatus = Schemas["UserStatusOut"];
 export type Erased = Schemas["ErasedOut"];
+export type OwnSessions = Schemas["OwnSessionsOut"];
+export type OwnSession = Schemas["OwnSessionOut"];
 export type StepUpProof = Schemas["StepUpIn"];
 export type Payload = Record<string, unknown>;
 
@@ -55,7 +57,7 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
   async function send<T>(
     method: "POST" | "PUT" | "PATCH" | "DELETE",
     path: keyof paths,
-    body: object,
+    body?: object,
     params?: Record<string, string>,
     headers?: Record<string, string>,
   ): Promise<ApiResult<T>> {
@@ -69,7 +71,7 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
       {
         method,
         headers: { "Content-Type": "application/json", [CSRF_HEADER]: token.data, ...headers },
-        body: JSON.stringify(body),
+        body: body === undefined ? undefined : JSON.stringify(body),
       },
       undefined,
       params,
@@ -77,6 +79,11 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
   }
 
   return {
+    sessions: () => call<OwnSessions>(fetcher, "/api/v1/auth/sessions", { method: "GET" }),
+    endSession: (id: string) =>
+      send<Schemas["SessionEndedOut"]>("DELETE", "/api/v1/auth/sessions/{session_id}", undefined, {
+        session_id: id,
+      }),
     keys: () => call<SecurityKey[]>(fetcher, "/api/v1/webauthn/credentials", { method: "GET" }),
     /** A challenge bound by the API to this session, the action and the payload's hash. */
     challenge: (action: string, payload: Payload) =>

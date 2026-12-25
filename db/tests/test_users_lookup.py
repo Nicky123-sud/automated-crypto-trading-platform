@@ -27,7 +27,11 @@ if not URL:
     pytest.skip("DATABASE_URL not set; database tests run in CI", allow_module_level=True)
 
 DENIED = "permission denied"
-FUNCTIONS = ("auth_user_by_email_hash(text)", "auth_user_by_id(uuid)")
+FUNCTIONS = (
+    "auth_user_by_email_hash(text)",
+    "auth_user_by_id(uuid)",
+    "auth_change_password(uuid, text, text)",  # 0031
+)
 
 
 @dataclass(frozen=True)
@@ -268,3 +272,48 @@ def test_an_erased_user_is_not_found_by_the_blind_index(conn: Connection) -> Non
     )
     act_as(conn, "api_app")
     assert rows(conn, "SELECT * FROM auth_user_by_email_hash(:e)", e=email_hash) == []
+
+
+# 0031 (TD-31): changing one's own password -------------------------------------------------------
+
+CHANGE = "SELECT auth_change_password(:u, :o, 'new-hash')"
+
+
+def stored_hash(conn: Connection, user_id: str) -> object:
+    return rows(conn, "SELECT password_hash FROM users WHERE id = :u", u=user_id)[0][0]
+
+
+def test_the_signed_in_user_changes_their_own_hash_and_ends_only_their_sessions(
+    conn: Connection, users: Users
+) -> None:
+    for user_id in (users.a, users.a, users.b):
+        act_as(conn, "api_app", user_id)
+        conn.execute(
+            text(
+                "INSERT INTO sessions (id_hash, user_id, role_context, expires_at)"
+                " VALUES (:h, :u, 'viewer', now() + interval '1 hour')"
+            ),
+            {"h": secrets.token_hex(32), "u": user_id},
+        )
+    act_as(conn, "api_app", users.a)
+    assert rows(conn, CHANGE, u=users.a, o="not-a-real-hash") == [(2,)]
+    live = "SELECT count(*) FROM sessions WHERE revoked_at IS NULL"
+    assert rows(conn, live) == [(0,)]
+    act_as(conn, "api_app", users.b)
+    assert rows(conn, live) == [(1,)]
+    conn.execute(text("RESET ROLE"))
+    assert stored_hash(conn, users.a) == "new-hash"
+    assert stored_hash(conn, users.b) == "not-a-real-hash"
+
+
+@pytest.mark.parametrize("case", ["another user", "nobody", "an old hash", "disabled"])
+def test_a_password_change_is_refused_and_changes_nothing(
+    conn: Connection, users: Users, case: str
+) -> None:
+    target = users.disabled if case == "disabled" else users.a
+    me = {"another user": users.b, "nobody": ""}.get(case, target)
+    act_as(conn, "api_app", me)
+    old = "stale" if case == "an old hash" else "not-a-real-hash"
+    assert rows(conn, CHANGE, u=target, o=old) == [(None,)]
+    conn.execute(text("RESET ROLE"))
+    assert stored_hash(conn, target) == "not-a-real-hash"
