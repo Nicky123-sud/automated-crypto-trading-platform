@@ -40,7 +40,7 @@ export async function authRoom(page: Page, requests: number): Promise<void> {
 }
 
 /** The API accepts each authenticator code once, so a second sign-in waits for the next code. */
-async function freshCode(page: Page, user: SeededUser): Promise<string> {
+export async function freshCode(page: Page, user: SeededUser): Promise<string> {
   const used = path.join(folder, `e2e-last-step-${user.label}`);
   const last = existsSync(used) ? Number(readFileSync(used, "utf8")) : 0;
   while (Math.floor(Date.now() / STEP_MS) <= last) await page.waitForTimeout(500);
