@@ -439,7 +439,9 @@ def test_admin_context_needs_a_fresh_code_and_rotates(auth: AuthClient, services
     assert switched.json() == {"active_account_id": str(admin.accounts[0]), "context": "admin"}
     assert auth.last[SESSION_COOKIE] != before
     (header,) = set_cookie_headers(switched, SESSION_COOKIE)
-    assert f"max-age={12 * 3600}" in cookie_attributes(header)
+    # What is left of the sign-in's 12 hours (A67), not a new 12 hours.
+    (left,) = (a for a in cookie_attributes(header) if a.startswith("max-age="))
+    assert 12 * 3600 - 60 < int(left.removeprefix("max-age=")) <= 12 * 3600
     rows = sessions_of(services, admin)
     assert rows[-1] == ("admin", admin.accounts[0], False, timedelta(hours=12))
     assert rows[-2][2] is True  # the viewer session was revoked

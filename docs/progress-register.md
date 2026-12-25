@@ -104,7 +104,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Objective:** a sign-in ends after 12 hours, or after 30 minutes without use (A67), and a user can see and end their own sessions.
 - **Implementation completed:** migration 0030; both limits at every session lookup; `GET` and `DELETE /api/v1/auth/sessions`; page `/sessions`. A page's own refresh does not count as use. The confirmation dialog now reads the active account after the API bound the challenge (review note on #375).
 - **Files changed:** `api/src/tradeapi/auth/`, `rbac/deps.py`, `settings.py`, `web/src/api/activity.ts`, `web/src/features/sessions/`, `web/e2e/sessions.spec.ts`, API schema; documents.
-- **Tests executed (VERIFIED, local):** database and API suites, 308 web unit tests, types and lint pass. The browser test passed in Chromium: ending another session signs that browser out.
+- **Tests executed (VERIFIED, local):** database and API suites, 309 web unit tests, types and lint pass. The browser test passed in Chromium: ending another session signs that browser out.
+- **Independent review (`de8ac9e`, 25 Dec 2026):** changes required, all three fixed: a change made after an idle spell counted as background, so an active user could be signed out; a new session could be dated in the future (database only); a view switch started a new 12 hours.
 - **Security findings:** closes the ASVS 3.3.2 and 3.3.4 failures of the phase 2 review.
 - **Known limitations:** an open price connection (public prices only) is not closed when its session ends. Everyone who signed in more than 12 hours before the update signs in again.
 - **Outstanding dependencies:** the owner's "merge N" (critical: sign-in and a migration). Built on S2-05b (#221).

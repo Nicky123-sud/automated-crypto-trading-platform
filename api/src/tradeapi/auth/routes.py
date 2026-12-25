@@ -611,13 +611,14 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
                 await record_attempt(conn, client, success=True)
                 await store.revoke_session(conn, old_token)
                 now = await store.db_now(conn)
-                expires = now + service.limits.absolute
+                # The 12 hours run from the sign-in (A67): changing the view never extends them.
+                expires = session.expires_at
                 token = await store.create_session(
                     conn,
                     user.id,
                     body.context,
                     expires,
-                    store.Details(session.active_account_id, _agent(request)),
+                    store.Details(session.active_account_id, _agent(request), session.created_at),
                 )
                 await audit.record(
                     conn,

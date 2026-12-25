@@ -750,6 +750,30 @@ def test_the_last_use_is_always_the_databases_own_time(
     assert list(seen) == [True]
 
 
+def test_a_new_session_cannot_start_in_the_future(conn: Connection, world: World) -> None:
+    """TD-32: a later start or last use would move both limits."""
+    session = secrets.token_hex(32)
+    lookup_as(conn, "api_app", session, user_id=world.user_a)
+    times = conn.execute(
+        text(
+            "INSERT INTO sessions (id_hash, user_id, role_context, expires_at, created_at,"
+            " last_seen_at) VALUES (:h, :u, 'viewer', now() + interval '1 hour',"
+            " now() + interval '1 year', now() + interval '1 year')"
+            " RETURNING created_at = now(), last_seen_at = now()"
+        ),
+        {"h": session, "u": world.user_a},
+    ).one()
+    assert tuple(times) == (True, True)
+    raises(
+        conn,
+        "sessions_at_most_12_hours",
+        "INSERT INTO sessions (id_hash, user_id, role_context, expires_at, created_at)"
+        " VALUES (:h, :u, 'viewer', now() + interval '1 year', now() + interval '1 year')",
+        h=secrets.token_hex(32),
+        u=world.user_a,
+    )
+
+
 def test_no_session_can_last_longer_than_twelve_hours(conn: Connection, world: World) -> None:
     raises(
         conn,

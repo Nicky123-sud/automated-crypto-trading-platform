@@ -80,6 +80,19 @@ def end(auth: AuthClient, session_id: str) -> Any:
 # The two limits ----------------------------------------------------------------------------------
 
 
+def test_changing_the_view_does_not_extend_the_twelve_hours(
+    auth: AuthClient, services: Services
+) -> None:
+    user = seed_user(services, platform_role="admin")
+    auth.sign_in(user)
+    age(services, user, created_at="5 hours", expires_at="5 hours")
+    before = auth.client.get(SESSION).json()["expires_at"]
+    for context in ("admin", "viewer"):
+        auth.clock.now += 30
+        assert auth.post("/context", {"context": context, "code": auth.code(user)}).is_success
+        assert auth.client.get(SESSION).json()["expires_at"] == before
+
+
 @pytest.mark.parametrize("context", ["viewer", "admin"])
 def test_a_session_lasts_twelve_hours_at_most(
     auth: AuthClient, services: Services, context: str

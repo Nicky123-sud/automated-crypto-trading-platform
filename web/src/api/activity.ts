@@ -25,9 +25,14 @@ function listen(): void {
   }
 }
 
-/** The header for the next request: none if the user acted since the last one. */
-export function activityHeaders(): Record<string, string> {
+/**
+ * The header for the next request: none if the user acted since the last one. A change is always
+ * the user's own (pages refresh themselves with reads only), so it never says background. Fetching
+ * the token for a change does not reach the session, so it must not use up the action.
+ */
+export function activityHeaders(method = "GET", path = ""): Record<string, string> {
   listen();
+  if (method !== "GET" || path === "/api/v1/auth/csrf") return {};
   const used = active;
   active = false;
   return used ? {} : { "X-Background": "1" };

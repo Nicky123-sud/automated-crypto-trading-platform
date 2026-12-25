@@ -4,8 +4,10 @@
   live account-view session with the old 7-day limit is shortened to its first 12 hours, so one
   that is already older ends now.
 - ``sessions.last_seen_at``: when the user last did something. ``api_app`` may write it, but a
-  trigger always stores the database's own time, so no caller can place it in the future and
-  outlive the idle limit. The limit itself (at most 30 minutes) is checked at every session lookup.
+  trigger always stores the database's own time, on insert too, so no caller can place it in the
+  future and outlive the idle limit. A new session's ``created_at`` cannot be in the future either:
+  the 12 hours are counted from it. The idle limit itself (at most 30 minutes) is checked at every
+  session lookup.
 - ``sessions.public_id``: names a session in the user's own list. The token's hash never leaves
   the database.
 - ``sessions.agent``: browser and system as two words from a fixed list, never the raw header.
@@ -13,7 +15,7 @@
 Row-level security is unchanged: a user sees and ends their own sessions only.
 
 Revision ID: 0030
-Revises: 0025 (S3-14)
+Revises: 0027 (S4-23)
 Create Date: 2026-12-25
 """
 
@@ -22,7 +24,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0030"
-down_revision = "0025"
+down_revision = "0027"
 branch_labels = None
 depends_on = None
 
@@ -47,10 +49,13 @@ CREATE FUNCTION session_seen_now() RETURNS trigger
     LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
     NEW.last_seen_at := now();
+    IF TG_OP = 'INSERT' THEN
+        NEW.created_at := least(NEW.created_at, now());
+    END IF;
     RETURN NEW;
 END
 $$;
-CREATE TRIGGER session_seen_now BEFORE UPDATE OF last_seen_at ON sessions
+CREATE TRIGGER session_seen_now BEFORE INSERT OR UPDATE OF last_seen_at ON sessions
     FOR EACH ROW EXECUTE FUNCTION session_seen_now();
 
 GRANT UPDATE (last_seen_at) ON sessions TO api_app;

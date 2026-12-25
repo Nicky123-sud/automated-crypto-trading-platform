@@ -121,7 +121,7 @@ class SessionRow:
 @dataclass(frozen=True)
 class Details:
     """The rest of a new session. ``signed_in_at`` carries the start of the session it replaces
-    (an account switch is not a new sign-in); None: it starts now."""
+    (changing the account or the view is not a new sign-in); None: it starts now."""
 
     active_account_id: UUID | None = None
     agent: str | None = None

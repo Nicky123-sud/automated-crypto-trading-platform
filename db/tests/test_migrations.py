@@ -127,9 +127,12 @@ PRACTICE_ACCOUNT = BASELINE.with_name("0024_practice_account.py")
 # S3-14: 0026 (S4-22) is frozen too now that 0025 builds on it (0025 was merged after it).
 PRACTICE_ORDERS_SHA256 = "5f153303d004d3b6b37492e04326b924ac78295686ef582d5be7131786661516"
 PRACTICE_ORDERS = BASELINE.with_name("0026_practice_orders.py")
-# TD-32: 0025 (S3-14) is frozen too now that 0030 builds on it.
+# S4-23: 0025 (S3-14) is frozen too now that 0027 builds on it.
 CANDLE_TIMEFRAMES_SHA256 = "6be85c28d7faa18cc58d1b66d7d88009689147500031dd3d015951cf3a2e9965"
 CANDLE_TIMEFRAMES = BASELINE.with_name("0025_candle_timeframes.py")
+# TD-32: 0027 (S4-23) is frozen too now that 0030 builds on it.
+RISK_CONFIGURATION_SHA256 = "615773558f027de726bc828a21e16ad1e066675edcb8127903896ee425f27d0f"
+RISK_CONFIGURATION = BASELINE.with_name("0027_risk_reads_configuration.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -660,9 +663,14 @@ def test_candle_timeframes_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == CANDLE_TIMEFRAMES_SHA256
 
 
+def test_risk_configuration_migration_is_unchanged() -> None:
+    content = RISK_CONFIGURATION.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RISK_CONFIGURATION_SHA256
+
+
 def test_downgrade_of_the_session_lifetime_restores_the_previous_shape_exactly() -> None:
     """TD-32: 0030's downgrade drops its three columns, trigger and grant."""
-    previous = "0025"  # S3-14
+    previous = "0027"  # S4-23
     command.downgrade(alembic_config(), previous)
     try:
         before = schema_shape()
@@ -676,7 +684,7 @@ def test_downgrade_of_the_session_lifetime_restores_the_previous_shape_exactly()
 
 def test_a_seven_day_session_is_cut_to_twelve_hours_by_the_migration() -> None:
     """TD-32 (A67): sessions from before 0030 get the new limit too."""
-    command.downgrade(alembic_config(), "0025")
+    command.downgrade(alembic_config(), "0027")
     try:
         owner_execute(
             "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"

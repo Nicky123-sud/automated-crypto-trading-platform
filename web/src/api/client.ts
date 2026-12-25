@@ -112,7 +112,10 @@ export async function call<T>(
 }
 
 export const browserFetch: Fetcher = (input, init) =>
-  fetch(input, { ...init, headers: { ...(init.headers as Record<string, string>), ...activityHeaders() } });
+  fetch(input, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string>), ...activityHeaders(init.method, input) },
+  });
 
 export async function csrfToken(fetcher: Fetcher): Promise<ApiResult<string>> {
   const result = await call<Schemas["CsrfOut"]>(fetcher, "/api/v1/auth/csrf", { method: "GET" });
