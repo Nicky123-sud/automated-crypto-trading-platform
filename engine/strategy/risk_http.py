@@ -424,22 +424,21 @@ class HttpRiskClient:
                 "quantity": _plain(fill.quantity),
                 "price": _plain(fill.price),
                 "filled_at": fill.filled_at.astimezone(UTC).isoformat(),
+                "reported_at": datetime.now(UTC).isoformat(),
             },
         )
 
     def report_open_orders(self, orders: Sequence[PlacedOrder], listed_at: datetime) -> bool:
-        """Report **every** order open at ``listed_at``; one left out has closed (S4-22)."""
+        """Report **every** order open at ``listed_at``; one left out has closed (S4-22). False
+        if the books ignored the list because they hold a newer one (TD-45)."""
         return self._report(
             PRACTICE_ORDERS_PATH,
             lambda: {
                 "listed_at": listed_at.astimezone(UTC).isoformat(),
                 "open_orders": [_order_body(o) for o in orders],
             },
+            results=frozenset({"recorded"}),
         )
-
-    def report_closed_order(self, order: PlacedOrder) -> bool:
-        """Report an exit order that closed without a fill (TD-51); a repeat is safe."""
-        return self._report(PRACTICE_CLOSED_ORDERS_PATH, lambda: {"order": _order_body(order)})
 
     def configurations(self) -> dict[str, Any] | None:
         """S4-23: the approved configurations in force, as the service answers them; ``None``
@@ -459,8 +458,21 @@ class HttpRiskClient:
             return None
         return parsed
 
-    def _report(self, path: str, content: Callable[[], dict[str, Any]]) -> bool:
-        """True only for a verified 200 that says ``recorded``; never raises."""
+    def report_closed_order(self, order: PlacedOrder) -> bool:
+        """Report an exit order that closed without a fill (TD-51); a repeat is safe."""
+        return self._report(
+            PRACTICE_CLOSED_ORDERS_PATH,
+            lambda: {"order": _order_body(order), "reported_at": datetime.now(UTC).isoformat()},
+        )
+
+    def _report(
+        self,
+        path: str,
+        content: Callable[[], dict[str, Any]],
+        results: frozenset[str] = frozenset({"recorded", "duplicate"}),
+    ) -> bool:
+        """True only for a verified 200 that says ``recorded`` with one of ``results``; never
+        raises."""
         try:
             body = json.dumps(
                 {"account_id": self._account_id, **content()}, separators=(",", ":")
@@ -471,7 +483,11 @@ class HttpRiskClient:
             parsed = json.loads(answer[1])
         except Exception:
             return False
-        return isinstance(parsed, dict) and parsed.get("recorded") is True
+        return (
+            isinstance(parsed, dict)
+            and parsed.get("recorded") is True
+            and parsed.get("result") in results
+        )
 
     def halt_reason(self) -> str | None:
         """None only for a verified 200 that says the account and platform are not halted; an

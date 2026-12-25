@@ -74,8 +74,29 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, cloud session):** see the PR.
 - **Security findings:** none. The check can only refuse. No limit, halt or exit changed.
 - **Known limitations:** entries are the only exposure-increasing action the service decides today. A refusal's row holds the environment's reasons; for any other decision the environment is in the log line only, because `risk_approvals` has no column for it.
-- **Outstanding dependencies:** Part A (#372) and #367 first; independent review; the owner's "merge N" (critical: risk engine).
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk engine).
 - **Next recommended task:** S2-15d, the environment indicator (dashboard lane).
+
+## 2026-12-25 TD-42 (#344) and TD-45 (#351): the practice books survive a restart and refuse impossible prices (Claude Web, cloud session)
+- **Objective:** a practice account keeps trading after the bot restarts at any moment of an entry; a faulty bot cannot book an impossible price; the bot's order list always arrives.
+- **Implementation completed (amends ADR-017, Provisional until merged):** the strategy base saves the approved stop and the approval's ids in Freqtrade's database before the order is placed, and places none if it cannot; `practice_fill_record` refuses `price_far_from_market`; the practice feed has its own database role `feed_app` and login `feed_login`; an ignored list of open orders is sent again on every loop, with one warning. From the review of #367: a list from before a report changes nothing (L-1), fills are reported before unfilled exits (L-2), and an exit reported unfilled can still be reported filled (L-3).
+- **Technical decisions, OWNER DECISION REQUIRED with "merge N":** the price limits: half to twice the latest bid, a tenth to ten times if bid and fill are over 60 seconds apart. A tighter limit could refuse the real exit of a bot that was off overnight, and the books cannot be corrected afterwards.
+- **Files changed:** migration 0029; `db/roles.py`; `risk/src/riskengine/{contracts,practice}.py`; `engine/strategy/{base,guards,risk_http}.py`; `engine/practicefeed/`; `infra/compose/`; `scripts/afrikafx.py`; `risk/e2e/practice_run.py`; tests; ADR-017 and four other documents.
+- **Tests executed (VERIFIED, cloud session):** `risk/tests` on a real TimescaleDB 745 passed, coverage 99%; `db/tests` 848 passed and one grants list updated and re-run; `engine/tests` 1,052 passed, 4 skipped (testnet key); in the pinned Freqtrade 103 tests ran, where 17 backtest cases need Binance and run in CI. `risk/e2e/practice_run.py`: every check passed. ruff, mypy (388 files) and governance clean.
+- **Security findings:** none. The feed can no longer write an approval, and the risk service no longer writes prices.
+- **Known limitations:** the price check stops impossible prices, not optimistic ones. `afrikafx start` provisions the feed's login but does not start the feed yet. The bot and the risk service must be updated together.
+- **Outstanding dependencies:** #367 and #376 merge first; independent review; the owner's "merge N" (critical: risk engine, grants).
+- **Next recommended task:** #268.
+
+## 2026-12-25 TD-48 (#360) and TD-49 (#361): withdraw a configuration, approve its candle size (Claude Web, cloud session)
+- **Objective:** the owner can take a strategy configuration out of force, and the bot trades only on the candle size that was approved.
+- **Implementation completed (amends ADR-018, Provisional until merged):** `POST /api/v1/configs/{config_id}/withdraw` (account owner, step-up `strategy_config.withdraw`, audited) ends the configuration in force at once, also while halted. The strategy is then in cash: nothing older returns, a pending approval is cancelled with it, and the same content needs a new approval that waits 24 hours. A proposal must name one of 5m, 15m, 1h, 4h, 1d; the size is in the content hash, another size is a risk increase, the launcher sets it and its check compares it with what Freqtrade loaded. An approval from before names no size: it is read as 5m and its hash stays valid (**for the owner to confirm in the PR**).
+- **Files changed:** migration 0028; `api/src/tradeapi/strategies/`, `owner/stepup.py`, `admin/store.py`; `risk/src/riskengine/{app,configuration}.py`; `engine/launcher/`; `risk/e2e/`; tests; generated API schema; ADR-018 and four other documents.
+- **Tests executed (VERIFIED, cloud session):** see the PR. The end-to-end run with the real Freqtrade: the approved 5m is used although the strategy says 1d and the settings say 1m; a withdrawal with a position open puts the bot in cash, its stop still closes the position, and a new approval waits 24 hours.
+- **Security findings:** none. Withdrawing needs the hardware key and the account's owner; another account's configuration is not found. `risk_app` and `trading_app` get no new right.
+- **Known limitations:** no screen yet (S3-09b). The bot changes over within about a minute; from the withdrawal on, the risk service refuses its entries. The downgrade of 0028 refuses once a configuration is withdrawn or names a size.
+- **Outstanding dependencies:** #358 merges first; independent review; the owner's "merge N" (critical: grants, risk engine).
+- **Next recommended task:** #344 with #351.
 
 ## 2026-12-25 S4-23 (#328): the bot runs only the approved strategy configuration (Claude Web, cloud session)
 - **Objective:** the strategy, pairs, allocation and parameters the bot uses are exactly the approved configuration in force; with none it stays in cash and says so.
@@ -130,6 +151,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the answer describes the configuration file; an override in the bot's own environment is not seen, although its command line also forces dry-run. No testnet mode of the bot exists yet, so `testnet` cannot verify today.
 - **Outstanding dependencies:** Part B (#277 stays open), an independent review and the owner's "merge N".
 - **Next recommended task:** #360 with #361.
+
+## 2026-12-25 TD-43 (#347): a closed page's live-price connection is freed at once (Claude Code, cloud session)
+- **Objective:** reloading or leaving a dashboard page gives its live-price connection back immediately, so quick reloads keep live prices.
+- **Implementation completed:** `WS /api/v1/ws/prices` listens for the browser's close while it relays. When it arrives, the relay is cancelled, its Redis subscription is closed, and then the session's place is freed. The limit of 5, the session check, the origin check and the message format are unchanged.
+- **Files changed:** `api/src/tradeapi/market/ws.py`, `api/tests/market/test_ws_prices_release.py`, `web/e2e/price-connection.spec.ts`; ticket and backlog.
+- **Tests executed (VERIFIED, local):** 3 new tests against a real server: ten quick reloads, a page that vanishes without a close message, and a sixth connection that is really open (still refused). All 3 fail on the old code. The new browser test failed on the sixth open against the old API, and passed 3 times out of 3 against the new one. The S2-07 tests pass unchanged.
+- **Security findings:** none. What a browser sends on this connection is read and ignored.
+- **Known limitations:** none known.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S2-05b (#221).
 
 ## 2026-12-25 TD-51: a stop placed and replaced within one loop reaches the record (#366) (Claude Web, cloud session)
 - **Objective:** every order the practice bot places is on our record, however short its life; and the `practice end-to-end` check no longer fails by chance.

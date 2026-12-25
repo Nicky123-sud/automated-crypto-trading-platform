@@ -188,6 +188,7 @@ class PracticeFill(BaseModel):
     quantity: DecimalString
     price: DecimalString
     filled_at: IsoTimestamp
+    reported_at: IsoTimestamp  # when the bot reported it, the same clock as a list's listed_at
 
 
 class PracticeClosedOrder(BaseModel):
@@ -198,6 +199,7 @@ class PracticeClosedOrder(BaseModel):
 
     account_id: CanonicalUUID
     order: PracticeOrder
+    reported_at: IsoTimestamp  # as PracticeFill
 
     @model_validator(mode="after")
     def _exit(self) -> Self:

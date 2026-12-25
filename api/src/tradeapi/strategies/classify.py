@@ -7,6 +7,7 @@ effective now (no effective configuration: going from cash to trading is an incr
 - a pair that the effective configuration does not trade;
 - a larger allocation;
 - a wider stop (``stop_distance`` larger);
+- another candle size (TD-49);
 - any other parameter added, removed or changed (an unknown field counts as an increase).
 
 Risk limits are never configured here (they stay in ``config/risk.toml`` under the approved
@@ -27,6 +28,7 @@ __all__ = [
     "MAX_PARAMS",
     "PAIRS",
     "RISK_LIMIT_KEYS",
+    "TIMEFRAMES",
     "ConfigContent",
     "ConfigError",
     "config_hash",
@@ -35,6 +37,8 @@ __all__ = [
 ]
 
 PAIRS: Final = ("BTC/USDT", "ETH/USDT", "BNB/USDT")  # A30, ADR-013
+TIMEFRAMES: Final = ("5m", "15m", "1h", "4h", "1d")  # the researched candle sizes (S3-14)
+UNNAMED_TIMEFRAME: Final = "5m"  # how a configuration from before TD-49 is read
 MAX_PARAMS: Final = 40
 # Risk limits are not editable here (decision 3): their names are refused as parameters.
 RISK_LIMIT_KEYS: Final = frozenset(
@@ -63,6 +67,11 @@ class ConfigContent:
     pairs: tuple[str, ...]  # sorted, unique
     allocation: Decimal
     params: Mapping[str, Decimal]
+    timeframe: str | None = None  # None only for one proposed before TD-49
+
+    @property
+    def candle_size(self) -> str:
+        return self.timeframe or UNNAMED_TIMEFRAME
 
 
 def _decimal(name: str, value: object) -> Decimal:
@@ -75,9 +84,14 @@ def _decimal(name: str, value: object) -> Decimal:
 
 
 def content(
-    pairs: Sequence[str], allocation: object, params: Mapping[str, object]
+    pairs: Sequence[str],
+    allocation: object,
+    params: Mapping[str, object],
+    timeframe: str | None = None,
 ) -> ConfigContent:
     """Validate a proposal; raise :class:`ConfigError` naming the first problem."""
+    if timeframe is not None and timeframe not in TIMEFRAMES:
+        raise ConfigError(f"timeframe must be one of {list(TIMEFRAMES)}")
     if not pairs:
         raise ConfigError("name at least one pair")
     unknown = sorted(set(pairs) - set(PAIRS))
@@ -99,7 +113,7 @@ def content(
         values[key] = _decimal(key, value)
     if "stop_distance" in values and values["stop_distance"] <= 0:
         raise ConfigError("stop_distance must be above 0")
-    return ConfigContent(tuple(sorted(pairs)), share, dict(sorted(values.items())))
+    return ConfigContent(tuple(sorted(pairs)), share, dict(sorted(values.items())), timeframe)
 
 
 def _text(value: Decimal) -> str:
@@ -115,6 +129,8 @@ def config_hash(strategy: str, config: ConfigContent) -> str:
         "allocation": _text(config.allocation),
         "params": {k: _text(v) for k, v in sorted(config.params.items())},
     }
+    if config.timeframe is not None:  # absent before TD-49, so those hashes stay what they were
+        canonical["timeframe"] = config.timeframe
     data = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(data).hexdigest()
 
@@ -126,6 +142,7 @@ def risk_increasing(proposed: ConfigContent, effective: ConfigContent | None) ->
     new_pair = bool(set(proposed.pairs) - set(effective.pairs))
     return (
         new_pair
+        or proposed.candle_size != effective.candle_size
         or proposed.allocation > effective.allocation
         or any(
             _param_increases(key, proposed.params.get(key), effective.params.get(key))
