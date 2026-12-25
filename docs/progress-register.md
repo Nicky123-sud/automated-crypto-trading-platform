@@ -74,7 +74,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Security findings:** none new. Trivy finds no fixable HIGH or CRITICAL in the rebuilt api and web images.
 - **Update after the independent review of `0bf77cb` (25 Dec 2026):** changes were required, both made. (R-1) The auto-merge policy (A73) allowed any change under `web/e2e/`, so once `e2e` is required a PR could have deleted the tests that guard it and merged by itself; now only a new `*.spec.ts` file is eligible. (R-2) The ZAP and Trivy gates refuse a report that scanned nothing. Follow-up: only the api and web images are scanned (R-3, TD-52, #363).
 - **Known limitations:** quick page reloads can be refused a live-price connection for about 10 seconds (TD-43, #347); the dashboard polls meanwhile. WebKit needs HTTPS. Signals, risk decisions, orders, reconciliation and halt controls have no browser test, because their screens or data do not exist yet.
-- **Outstanding dependencies:** #345 is merged; the owner's "merge N" (critical: CI workflow, new dependency, base images).
+- **Outstanding dependencies:** none. Merged as `e07614d` on 25 Dec 2026 on the owner's decision ("Merge 181"), after a second independent review of `c115411`: PASS.
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
 ## 2026-12-25 TD-52 (#363) and TD-15 items 2 and 3 (#184): every image scanned, no Docker socket, a signed-in ZAP scan (Claude Code, cloud session)
@@ -849,6 +849,38 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** #66's title differs from its refined spec; left unchanged (the owner decides whether to rename it).
 - **Outstanding dependencies:** the owner's "merge N" (A47). After the merge: Phase 4 dry run, then `--apply` for TD-18 to TD-21, with the numbers recorded in a docs PR.
 - **Next recommended task:** S4-05 (#63), stacked on #200.
+
+## 2026-12-10 S2-15 and S2-16 updated with the owner's 18:47 UTC decisions (Claude Code, docs only)
+- **Objective:** record the owner's decisions on C1 (provisional internal name; KIPI, WIPO, class, company-name, domain and legal checks before launch; no clearance claims), C9 (local assets with source, version, licence and attribution recorded), C10 (Inter and Space Grotesk approved) and C5 refined (ENVIRONMENT UNVERIFIED blocks exposure-increasing actions only; no automatic cancel of confirmed stops; backend-enforced and audited).
+- **Implementation completed:** S2-15 section 4, sub-tickets, file structure (`docs/brand/ASSET_REGISTER.md`), acceptance criteria 2a and 2b, sequence and risks; S2-16 objective, requirement 4, tests, acceptance criteria 4, 4a, 4b and risks.
+- **Conflict (OWNER DECISION REQUIRED, recorded):** C9 assumes a private repository; the repository is public (A24; GitHub API `visibility: public`, 10 Dec 2026). The owner answered "not right now" to making it private (18:48 UTC), so logo and font files are deferred until it is private or public assets are separately approved.
+- **Tests executed:** governance check (see the PR). **Results:** docs only, no code, no orders (VERIFIED). **Security findings:** none.
+- **Outstanding dependencies:** implementation authorisation; recording the 10 Dec brand decisions in the decision register (governance document, separate critical PR); optional C12 and C13.
+- **Next recommended task:** on authorisation, S2-16a, then S2-15b without font files.
+
+## 2026-12-10 S2-15 finalised with the owner's C2 to C5 decisions; S2-16 environment ticket (Claude Code, docs only)
+- **Objective:** apply the owner's decisions of 10 Dec 2026, 14:50 UTC (C2 contrast, C3 amber warning, C4 no PROTECTED label, C5 backend-authoritative environment) to the S2-15 spec, and specify the backend environment ticket first.
+- **Implementation completed:** S2-15 section 4 marks each conflict Decided, Resolved or Owner; colour tokens with text, UI-boundary, amber and tint variants (brand hex values unchanged); seven status labels (STOPS CONFIRMED, UNVERIFIED, STALE DATA, WARNING, HALTED, REQUIRES OWNER ACTION, ENVIRONMENT UNVERIFIED); environment indicator moved to S2-15d after S2-16a; acceptance criteria 4, 6, 6a, 6b, tests, screenshots, sequence and risks updated. New `docs/roadmap/issues/phase-02/S2-16-trading-environment-source.md` (S2-16a read endpoint, S2-16b risk-service refusal, critical).
+- **Files changed:** S2-15 and S2-16 specs, `docs/roadmap/issues/README.md`, this file.
+- **Tests executed:** governance check (see the PR); contrast ratios recomputed with the WCAG formula (VERIFIED by script).
+- **Results:** no code changed, no order placed (VERIFIED: docs-only diff).
+- **Security findings:** none.
+- **Known limitations:** S2-16 file paths are hypotheses; S2-16b's "exits stay possible" follows the constitution and should be confirmed by the owner against "fail closed for trading actions".
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: implementation authorisation; C1 (legal view and trademark search), C9 (assets in the public repo), C10 (font assets); optional C12 and C13.
+- **Next recommended task:** on the owner's authorisation, S2-16a (backend) with S2-15a and S2-15b (frontend).
+
+## 2026-12-10 M19 authorisation package (CO-8a, #12) and AfrikaFX brand spec (S2-15) (Claude Code, docs only)
+- **Objective:** A59 item 4 and the owner's two follow-up instructions of 10 Dec 2026: the 11-point M19 Binance Spot Testnet authorisation package, and the AfrikaFX branding specification from the owner's brand direction.
+- **Implementation completed:** `docs/sprint-1/closeout/CO-8a-m19-probe-proposal.md` (objective and AC1 to AC9; BTCUSDT, MARKET and STOP_LOSS_LIMIT; 20 USDT; testnet-only host, key and redirect controls; expected responses and lifecycle per case T1 to T9; cancellation and open-order proof; cleanup and reconciliation R1 to R5; exposure cap; failure handling; no-withdrawal evidence; 11 required script fixes; exact PowerShell procedure; authorisation wording). `docs/roadmap/issues/phase-02/S2-15-afrikafx-branding.md` (frontend assessment, 14 conflicts C1 to C14, logo construction, colour tokens with measured contrast, typography, components, risk-state design, chart theming, sub-tickets S2-15a to S2-15g, file structure, acceptance criteria, test plan, sequence, risks). Link from CO-8; row in the issues README.
+- **Files changed:** the two files above, `docs/sprint-1/closeout/CO-8-m19-probe.md`, `docs/roadmap/issues/README.md`, this file.
+- **Tests executed:** `python3 .github/scripts/governance_check.py` (see the PR); contrast ratios computed with the WCAG relative-luminance formula (VERIFIED by script).
+- **Results:** no order placed, no key used, no code changed (VERIFIED: docs-only diff).
+- **Security findings:** the current `spikes/m19/stop_orders.py probe` has fixed client IDs, sells back `executedQty`, has no cleanup on failure (CO-8 says it does) and follows HTTP redirects with a signed request. Recorded as required fixes in CO-8a section 12; the probe must not run before they merge (INFERRED from the code, not run). The proposed brand colours fail WCAG AA as text (S2-15 C2); text variants proposed.
+- **Known limitations:** the T4, T6 and T8 error codes and `cancelReplace` behaviour come from Binance's public documentation, not a testnet run (NOT VERIFIED). The logo is not drawn yet (S2-15a). S2-15 is not published as a GitHub issue.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: which M19 cases to authorise; answers to S2-15 C1 to C14 (at least C2, C3, C4, C5, C10, C12).
+- **Next recommended task:** the M19 script-hardening PR (critical, owner merges); S2-15a and S2-15b after the spec is approved.
+- **Update, 24 Dec 2026 (owner: refresh #206 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; the only conflict was this register, resolved keeping every entry. The two specifications and the M19 package are unchanged; the probe script `spikes/m19/` has not changed since they were written, so the package's section 12 still applies. Nothing here authorises a testnet order.
+- **Update, 25 Dec 2026:** two wording faults in CO-8a corrected, found by the review of #343: AC1 now says P0 to P2 (there is no P3) and points to section 13; hardening fix 4 now names the documented T4, T6 and T8 refusals. The cases, figures and section 14 authorisation wording are unchanged, and the probe is still not authorised.
 
 ## 2026-12-10 S4-03 (#61): equity, start-of-day snapshot and capital floor (Claude Code)
 - **Objective:** compute equity in Decimal, snapshot it at the 00:00 UTC reset (A44), and derive the capital floor from C0 with the upward-only ratchet (A45, off by default).
