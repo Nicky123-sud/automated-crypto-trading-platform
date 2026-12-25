@@ -66,6 +66,7 @@ class Market:
     def __init__(self) -> None:
         self.prices = {"BTCUSDT": D("50000"), "ETHUSDT": D("2000"), "BNBUSDT": D("500")}
         self.signals: set[str] = set()
+        self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
         self.info = info.read_bytes()
 
@@ -84,6 +85,7 @@ class Market:
             tick = D("0.01")
             bids = [[f"{price - tick * i}", "1000"] for i in range(20)]
             asks = [[f"{price + tick * (i + 1)}", "1000"] for i in range(20)]
+            self.prices[symbol] = self.falls.pop(symbol, price)
             return {"lastUpdateId": now, "bids": bids, "asks": asks}
         if name == "klines":
             limit = int(query.get("limit", ["500"])[0])
@@ -192,6 +194,15 @@ class Run:
             " ORDER BY placed_at, id"
         )
         return [(r[0], r[1], r[2]) for r in found]
+
+    def replaced_stops(self) -> int:
+        """Stops the bot itself cancelled, unfilled."""
+        with sqlite3.connect(f"file:{self.work / 'bot.sqlite'}?mode=ro", uri=True) as conn:
+            found = conn.execute(
+                "SELECT count(*) FROM orders WHERE ft_order_side = 'stoploss'"
+                " AND status = 'canceled' AND NOT coalesce(filled, 0)"
+            )
+            return int(found.fetchone()[0])
 
     def orders_agree(self) -> bool:
         """Every order the bot still knows is on record once, in the same state, and the others
@@ -471,10 +482,15 @@ class Run:
     def losses(self) -> None:
         market = self.market
         # An exit while the risk service is down: the bot exits, the report arrives later.
+        # The bot restarts, so it places a new stop. The price falls the moment after, and in the
+        # same loop the bot replaces that stop by a market exit (TD-51).
         self.stop("risk")
-        market.prices["BTCUSDT"] = D("48620")  # just above the stop's limit: any exit fills here
+        docker("stop", "-t", "20", BOT)
+        market.falls["BTCUSDT"] = D("48620")
+        docker("start", BOT)
         sold = lambda: self.bot_money()[1]["BTC"] == 0  # noqa: E731
-        self.wait("the stop closes BTC while the risk service is down", sold)
+        self.wait("the bot closes BTC while the risk service is down", sold)
+        self.check("its stop was replaced in the same loop", self.replaced_stops() == 1)
         self.check("the books do not know yet", self.balances()["BTC"] > 0)
         self.risk_service()
         self.wait(

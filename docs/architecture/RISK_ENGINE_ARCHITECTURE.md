@@ -74,7 +74,7 @@ A run that cannot read the exchange is `stale` (R5c). The first run confirms bal
 - Until the S4-06 thresholds are approved, the real service still refuses every entry (each gate check's own reason), so no dry-run entry is made.
 
 ### 2.2 The practice account's books (S4-21, ADR-017)
-For an account labelled `simulated`, `riskengine.practice` supplies balances, exposure and prices. The bot reports each fill to `POST /v1/practice/fills` and its complete list of open orders to `POST /v1/practice/orders` (S4-22); `engine/practicefeed` writes prices, equity snapshots and a reconciliation run. Nothing here reads Freqtrade's database. Run the whole loop with `risk/e2e/practice_run.py`.
+For an account labelled `simulated`, `riskengine.practice` supplies balances, exposure and prices. The bot reports each fill to `POST /v1/practice/fills` and its complete list of open orders to `POST /v1/practice/orders` (S4-22), and each exit order that closed unfilled to `POST /v1/practice/closed-orders` (TD-51); `engine/practicefeed` writes prices, equity snapshots and a reconciliation run. Nothing here reads Freqtrade's database. Run the whole loop with `risk/e2e/practice_run.py`.
 
 The strategy base rounds a stop down to the pair's price tick before it asks. Without that, the exchange-filter check refused almost every computed stop as `price_off_tick`.
 

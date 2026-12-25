@@ -17,7 +17,9 @@ imports neither Freqtrade nor pandas, so it is tested on the host too.
 - :meth:`HttpRiskClient.report_fill` (ADR-017): one filled simulated order to the practice
   account's own books, ``POST /v1/practice/fills``. True only for a verified 200 that says
   ``recorded``. It never approves anything. :meth:`HttpRiskClient.report_open_orders` (S4-22)
-  does the same for the complete list of open orders, ``POST /v1/practice/orders``.
+  does the same for the complete list of open orders, ``POST /v1/practice/orders``, and
+  :meth:`HttpRiskClient.report_closed_order` (TD-51) for an exit order that closed without a
+  fill, ``POST /v1/practice/closed-orders``.
 
 Every failure is a refusal with a fixed reason, never an exception: a timeout (1 s), a refused
 connection, an answer whose ``X-Risk-Response-Signature`` is missing or wrong (F1: unsigned, another
@@ -71,6 +73,7 @@ APPROVALS_PATH: Final = "/v1/approvals"
 HALT_CHECK_PATH: Final = "/v1/halt-check"
 PRACTICE_FILLS_PATH: Final = "/v1/practice/fills"
 PRACTICE_ORDERS_PATH: Final = "/v1/practice/orders"
+PRACTICE_CLOSED_ORDERS_PATH: Final = "/v1/practice/closed-orders"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
 SIGNATURE_HEADER: Final = "X-Risk-Signature"
 KEY_ID_HEADER: Final = "X-Risk-Key-Id"  # TD-33: the caller's own key, covered by the signature
@@ -430,6 +433,10 @@ class HttpRiskClient:
                 "open_orders": [_order_body(o) for o in orders],
             },
         )
+
+    def report_closed_order(self, order: PlacedOrder) -> bool:
+        """Report an exit order that closed without a fill (TD-51); a repeat is safe."""
+        return self._report(PRACTICE_CLOSED_ORDERS_PATH, lambda: {"order": _order_body(order)})
 
     def _report(self, path: str, content: Callable[[], dict[str, Any]]) -> bool:
         """True only for a verified 200 that says ``recorded``; never raises."""

@@ -32,6 +32,8 @@
   as above, always ``recorded: false``. It can never approve an entry.
 - ``POST /v1/practice/orders`` (S4-22): the bot's complete list of open simulated orders, with the
   same rules and answers. An order missing from the list has closed.
+- ``POST /v1/practice/closed-orders`` (TD-51): one exit order that closed without a fill, with the
+  same rules and answers. It may have come and gone between two lists.
 
 S4-09 F1: every answer of every endpoint, refusals and errors included, carries
 ``X-Risk-Response-Signature`` (:func:`riskengine.auth.response_signature`, current key, bound to
@@ -94,6 +96,7 @@ from riskengine.contracts import (
     PAIRS,
     ApprovalRequest,
     ApprovalResponse,
+    PracticeClosedOrder,
     PracticeFill,
     PracticeOrders,
     canonical_uuid,
@@ -302,6 +305,13 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
         )
         return _signed(answer, request, key)
 
+    @app.post("/v1/practice/closed-orders")
+    async def practice_closed_orders(request: Request) -> JSONResponse:
+        answer = await _practice_report(
+            request, app.state, keys, engine, PracticeClosedOrder, practice.record_closed_order
+        )
+        return _signed(answer, request, key)
+
     return app
 
 
@@ -435,7 +445,7 @@ def _report_answer(reasons: list[str], *, status: int) -> JSONResponse:
     return JSONResponse({"recorded": False, "reasons": reasons}, status_code=status)
 
 
-async def _practice_report[Report: (PracticeFill, PracticeOrders)](  # noqa: PLR0911, PLR0913, PLR0917 - one answer per refusal kind
+async def _practice_report[Report: (PracticeFill, PracticeOrders, PracticeClosedOrder)](  # noqa: PLR0911, PLR0913, PLR0917 - one answer per refusal kind
     request: Request,
     state: Any,
     keys: _Keys,

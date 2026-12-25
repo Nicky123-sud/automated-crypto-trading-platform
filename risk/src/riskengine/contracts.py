@@ -57,6 +57,7 @@ __all__ = [
     "CanonicalUUID",
     "DecimalString",
     "IsoTimestamp",
+    "PracticeClosedOrder",
     "PracticeFill",
     "PracticeOrder",
     "PracticeOrders",
@@ -187,6 +188,22 @@ class PracticeFill(BaseModel):
     quantity: DecimalString
     price: DecimalString
     filled_at: IsoTimestamp
+
+
+class PracticeClosedOrder(BaseModel):
+    """``POST /v1/practice/closed-orders`` (TD-51): an exit order that closed without a fill. A
+    filled order arrives with its fill; Freqtrade deletes an entry that never filled."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    account_id: CanonicalUUID
+    order: PracticeOrder
+
+    @model_validator(mode="after")
+    def _exit(self) -> Self:
+        if self.order.side != "sell":
+            raise ValueError("only an exit order is reported without a fill")
+        return self
 
 
 def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
