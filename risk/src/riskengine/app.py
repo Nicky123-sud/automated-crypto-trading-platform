@@ -30,6 +30,8 @@
   409 ``{"recorded": false, "reasons": ["<why>"]}`` when the books refuse it (the account is then
   halted at L2); 403 ``not_a_practice_account`` for any other account; 400, 401, 403, 413 and 503
   as above, always ``recorded: false``. It can never approve an entry.
+- ``POST /v1/practice/orders`` (S4-22): the bot's complete list of open simulated orders, with the
+  same rules and answers. An order missing from the list has closed.
 
 S4-09 F1: every answer of every endpoint, refusals and errors included, carries
 ``X-Risk-Response-Signature`` (:func:`riskengine.auth.response_signature`, current key, bound to
@@ -72,7 +74,7 @@ import sys
 import time
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -93,6 +95,7 @@ from riskengine.contracts import (
     ApprovalRequest,
     ApprovalResponse,
     PracticeFill,
+    PracticeOrders,
     canonical_uuid,
     unique_keys,
 )
@@ -287,7 +290,16 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
 
     @app.post("/v1/practice/fills")
     async def practice_fills(request: Request) -> JSONResponse:
-        answer = await _practice_fill(request, app.state, keys, engine)
+        answer = await _practice_report(
+            request, app.state, keys, engine, PracticeFill, practice.record_fill
+        )
+        return _signed(answer, request, key)
+
+    @app.post("/v1/practice/orders")
+    async def practice_orders(request: Request) -> JSONResponse:
+        answer = await _practice_report(
+            request, app.state, keys, engine, PracticeOrders, practice.record_orders
+        )
         return _signed(answer, request, key)
 
     return app
@@ -419,55 +431,60 @@ async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kin
         return _halt_answer([HALT_UNKNOWN], status=503)
 
 
-def _fill_answer(reasons: list[str], *, status: int) -> JSONResponse:
+def _report_answer(reasons: list[str], *, status: int) -> JSONResponse:
     return JSONResponse({"recorded": False, "reasons": reasons}, status_code=status)
 
 
-async def _practice_fill(  # noqa: PLR0911 - one answer per refusal kind
-    request: Request, state: Any, keys: _Keys, engine: AsyncEngine | None
+async def _practice_report[Report: (PracticeFill, PracticeOrders)](  # noqa: PLR0911, PLR0913, PLR0917 - one answer per refusal kind
+    request: Request,
+    state: Any,
+    keys: _Keys,
+    engine: AsyncEngine | None,
+    contract: type[Report],
+    record: Callable[[AsyncConnection, Report], Awaitable[str]],
 ) -> JSONResponse:
-    """``POST /v1/practice/fills``: the body limit, the signature, the body, then the books."""
+    """A practice account's report (fills, open orders): the body limit, the signature, the body,
+    then the books."""
     try:
         body = await _bounded_body(request, MAX_BODY_BYTES)
         if body is None:
             state.too_large += 1
-            return _fill_answer([BODY_TOO_LARGE], status=413)
+            return _report_answer([BODY_TOO_LARGE], status=413)
         incoming = auth.Incoming(request.method, request.url.path, request.headers, body)
         failure, used_previous = _authenticate(keys, incoming, request)
         if used_previous:
             state.previous_key_uses += 1
         if failure is not None:
             state.auth_failures[failure] += 1
-            log.warning("practice_fill_unauthenticated", reason=failure)
-            return _fill_answer([UNAUTHENTICATED], status=401)
+            log.warning("practice_report_unauthenticated", reason=failure)
+            return _report_answer([UNAUTHENTICATED], status=401)
         try:
-            fill = PracticeFill.model_validate(json.loads(body, object_pairs_hook=unique_keys))
+            report = contract.model_validate(json.loads(body, object_pairs_hook=unique_keys))
         except (ValueError, RecursionError):  # pydantic's ValidationError is a ValueError
-            return _fill_answer([INVALID_REQUEST], status=400)
+            return _report_answer([INVALID_REQUEST], status=400)
         caller = _caller(request)
-        if caller is not None and caller.account_id != fill.account_id:  # TD-33
+        if caller is not None and caller.account_id != report.account_id:  # TD-33
             state.auth_failures[ACCOUNT_MISMATCH] += 1
-            return _fill_answer([ACCOUNT_MISMATCH], status=403)
+            return _report_answer([ACCOUNT_MISMATCH], status=403)
         if engine is None:
             raise RuntimeError("no database configured")
         async with engine.begin() as conn:
-            capital = await read_capital(conn, fill.account_id)
+            capital = await read_capital(conn, report.account_id)
             if capital is None or capital.label != practice.LABEL:
-                return _fill_answer([NOT_PRACTICE], status=403)
-            outcome = await practice.record_fill(conn, fill)
+                return _report_answer([NOT_PRACTICE], status=403)
+            outcome = await record(conn, report)
     except Exception as exc:
-        log.error("practice_fill_error", error_type=type(exc).__name__)
-        return _fill_answer([INTERNAL_ERROR], status=503)
+        log.error("practice_report_error", error_type=type(exc).__name__)
+        return _report_answer([INTERNAL_ERROR], status=503)
     accepted = outcome in practice.ACCEPTED
     (log.info if accepted else log.error)(
-        "practice_fill",
-        account_id=str(fill.account_id),
-        pair=fill.symbol,
-        side=fill.side,
+        "practice_report",
+        account_id=str(report.account_id),
+        kind=contract.__name__,
         result=outcome,
     )
     if not accepted:
-        return _fill_answer([outcome], status=409)
+        return _report_answer([outcome], status=409)
     return JSONResponse({"recorded": True, "result": outcome})
 
 

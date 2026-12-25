@@ -118,6 +118,14 @@ NOT_TRADING = BASELINE.with_name("0021_not_trading_because.py")
 # S4-13 Part A: 0022 (TD-33) is frozen too now that 0023 builds on it.
 RISK_ACCOUNT_SHA256 = "c183913242caf13fc24696ddccd1b81205d1f3c1417fabbb2ab369f6f68d6b6f"
 RISK_ACCOUNT = BASELINE.with_name("0022_risk_account_active.py")
+# S4-22: 0023 (S4-13 Part A) and 0024 (S4-20, S4-21, merged as 2e81675) are frozen too.
+LEDGER_SHA256 = "51c2cc8c7a9f73106f7234966fd70d2fcf9cdc36b7075219e5d2e238c87c5ad7"
+LEDGER = BASELINE.with_name("0023_capital_ledger_sweep.py")
+PRACTICE_ACCOUNT_SHA256 = "d4bb2123223fd44b9f224f4eea1eee47bed36054d4472b3b4da0a572534c47cc"
+PRACTICE_ACCOUNT = BASELINE.with_name("0024_practice_account.py")
+# S3-14: 0026 (S4-22) is frozen too now that 0025 builds on it (0025 was merged after it).
+PRACTICE_ORDERS_SHA256 = "5f153303d004d3b6b37492e04326b924ac78295686ef582d5be7131786661516"
+PRACTICE_ORDERS = BASELINE.with_name("0026_practice_orders.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -626,6 +634,71 @@ def test_not_trading_because_migration_is_unchanged() -> None:
 def test_risk_account_active_migration_is_unchanged() -> None:
     content = RISK_ACCOUNT.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == RISK_ACCOUNT_SHA256
+
+
+def test_ledger_migration_is_unchanged() -> None:
+    content = LEDGER.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LEDGER_SHA256
+
+
+def test_practice_account_migration_is_unchanged() -> None:
+    content = PRACTICE_ACCOUNT.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == PRACTICE_ACCOUNT_SHA256
+
+
+def test_practice_orders_migration_is_unchanged() -> None:
+    content = PRACTICE_ORDERS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == PRACTICE_ORDERS_SHA256
+
+
+def test_downgrade_of_the_candle_timeframes_restores_the_previous_shape_exactly() -> None:
+    """S3-14: 0025's downgrade puts the four-timeframe check back."""
+    previous = "0026"  # S4-22
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+@pytest.mark.parametrize("timeframe", ["15m", "4h"])
+def test_the_candle_downgrade_refuses_to_drop_rows(timeframe: str) -> None:
+    row = (
+        "INSERT INTO candles (exchange, symbol, timeframe, open_time, open, high, low, close,"
+        " volume) VALUES ('test-0025', 'BTC/USDT', :tf, '2026-01-01T00:00Z', 1, 1, 1, 1, 0)"
+    )
+    engine = create_engine(str(URL))
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(row), {"tf": timeframe})
+        with pytest.raises(DBAPIError, match="15m or 4h rows"):
+            command.downgrade(alembic_config(), "0026")
+        with engine.begin() as conn:
+            gone = conn.execute(text("DELETE FROM candles WHERE exchange = 'test-0025'"))
+            assert gone.rowcount == 1  # still there: nothing was deleted by the refusal
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM candles WHERE exchange = 'test-0025'"))
+        engine.dispose()
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_practice_orders_restores_the_previous_shape_exactly() -> None:
+    """S4-22: 0026's downgrade drops its table, functions and the API's grants."""
+    previous = "0024"  # S4-20, S4-21
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_sweep_ledger_restores_the_previous_shape_exactly() -> None:

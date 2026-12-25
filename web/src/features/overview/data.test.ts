@@ -91,6 +91,7 @@ describe("chart bars", () => {
   it("asks for 300 bars, well under the API's 5,000-row page", () => {
     const now = new Date("2026-12-08T12:00:00Z");
     expect(candleRange("1h", now)).toEqual({ from: "2026-11-26T00:00:00.000Z", to: "2026-12-08T12:00:00.000Z" });
+    expect(candleRange("4h", now).from).toBe("2026-10-19T12:00:00.000Z"); // 300 bars of 4 hours
     for (const ms of Object.values(LOOKBACK_MS)) {
       expect(ms % 300).toBe(0);
     }

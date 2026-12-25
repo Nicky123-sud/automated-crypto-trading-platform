@@ -89,6 +89,8 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("practice_marks", "SELECT"),
         ("practice_marks", "UPDATE"),
         ("practice_fills", "SELECT"),
+        # 0026 (S4-22): orders are written only through practice_order_record and _close.
+        ("practice_orders", "SELECT"),
     }
     columns = {
         column

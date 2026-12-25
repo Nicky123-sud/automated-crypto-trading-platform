@@ -61,7 +61,9 @@ export function toChartBars(rows: readonly Candle[]): ChartBar[] {
 export const LOOKBACK_MS: Record<Timeframe, number> = {
   "1m": 300 * 60_000,
   "5m": 300 * 5 * 60_000,
+  "15m": 300 * 15 * 60_000,
   "1h": 300 * 3_600_000,
+  "4h": 300 * 4 * 3_600_000,
   "1d": 300 * 86_400_000,
 };
 
