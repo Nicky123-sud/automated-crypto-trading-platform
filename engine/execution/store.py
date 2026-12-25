@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -18,7 +19,15 @@ from engine.execution.client import ExchangeFill, OrderRequest
 from engine.execution.hosts import VENUE
 from engine.execution.states import State
 
-__all__ = ["LIVE_STATES", "StoredOrder", "create", "live_orders", "record_fill", "transition"]
+__all__ = [
+    "LIVE_STATES",
+    "StoredOrder",
+    "create",
+    "live_orders",
+    "record_fill",
+    "state_of",
+    "transition",
+]
 
 LIVE_STATES = (State.NEW, State.SUBMITTED, State.PARTIALLY_FILLED)
 
@@ -35,6 +44,7 @@ class StoredOrder:
     state: State
     exchange_order_id: str | None
     filled_quantity: Decimal
+    age: timedelta = timedelta(0)  # since it was recorded; 0 when not read
 
     def request(self) -> OrderRequest:
         return OrderRequest(
@@ -45,6 +55,15 @@ class StoredOrder:
             client_order_id=self.client_order_id,
             price=self.price,
         )
+
+
+def state_of(conn: Connection, client_order_id: str) -> State | None:
+    """The state of the session account's order with this client id; ``None`` if not recorded."""
+    found = conn.execute(
+        text("SELECT state FROM orders WHERE venue = :venue AND client_order_id = :cid"),
+        {"venue": VENUE, "cid": client_order_id},
+    ).scalar_one_or_none()
+    return None if found is None else State(found)
 
 
 def create(
@@ -123,7 +142,7 @@ def live_orders(conn: Connection) -> Sequence[StoredOrder]:
     rows = conn.execute(
         text(
             "SELECT id, client_order_id, pair, side, order_type, quantity, price, state,"
-            " exchange_order_id, filled_quantity FROM orders"
+            " exchange_order_id, filled_quantity, clock_timestamp() - created_at AS age FROM orders"
             " WHERE venue = :venue AND state = ANY(:states) ORDER BY created_at, id"
         ),
         {"venue": VENUE, "states": [str(s) for s in LIVE_STATES]},
@@ -140,6 +159,7 @@ def live_orders(conn: Connection) -> Sequence[StoredOrder]:
             state=State(r.state),
             exchange_order_id=r.exchange_order_id,
             filled_quantity=Decimal(r.filled_quantity),
+            age=r.age,
         )
         for r in rows
     ]

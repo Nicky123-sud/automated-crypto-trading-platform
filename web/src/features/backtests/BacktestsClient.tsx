@@ -47,12 +47,9 @@ const loadList = async (client: ReturnType<typeof createClient>): Promise<ListVi
 export function BacktestListClient() {
   const view = useGated<ListView>(loadList);
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <BacktestList view={view} />
-    </main>
+    </div>
   );
 }
 
@@ -64,11 +61,11 @@ export function BacktestDetailClient({ runId }: { runId: string }) {
   );
   const view = useGated<DetailView>(load);
   return (
-    <main className="page">
+    <div className="page">
       <nav className="crumbs">
         <Link href="/backtests">All backtest runs</Link>
       </nav>
       <BacktestDetail view={view} />
-    </main>
+    </div>
   );
 }
