@@ -17,6 +17,7 @@ import threading
 import uuid
 from collections.abc import Iterator
 from decimal import Decimal
+from typing import Any
 
 import pytest
 from engine.execution import lifecycle, order_ids, ratelimit, store
@@ -270,6 +271,29 @@ def test_a_definitive_refusal_with_no_earlier_send_is_recorded_as_rejected(
         )
     state = conn.execute(text("SELECT state FROM orders")).scalar_one()
     assert state == "rejected" and store.live_orders(conn) == []
+
+
+def test_td47_an_accepted_order_with_an_unreadable_answer_stays_new(conn: Connection) -> None:
+    """The exchange took the order; its answer, and the lookups after it, cannot be read."""
+
+    class Garbled(FakeExchange):
+        readable = False
+
+        def _order_json(self, order: dict[str, Any]) -> bytes:
+            return super()._order_json(order) if self.readable else b"<html>"
+
+    account, exchange = as_engine(conn), Garbled()
+    c = client(exchange)
+    with pytest.raises(OutcomeUnknownError):
+        lifecycle.submit(
+            conn, account, c, request(), source="platform", source_id="ladder-7", commit=noop
+        )
+    (stored,) = store.live_orders(conn)
+    assert stored.state == State.NEW and exchange.sends() == 1
+    exchange.readable = True
+    lifecycle.reconcile(conn, account, c, commit=noop, rollback=noop)
+    (stored,) = store.live_orders(conn)
+    assert stored.state == State.SUBMITTED and exchange.sends() == 1
 
 
 def test_an_order_the_exchange_reports_rejected_is_recorded_as_rejected(conn: Connection) -> None:

@@ -78,6 +78,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: entry path).
 - **Next recommended task:** #277 Part B.
 
+## 2026-12-25 TD-47 (#359): an accepted order with an unreadable answer is never recorded as rejected (Claude Web, cloud session)
+- **Objective:** an order the exchange accepted never gets a final state from an answer that could not be read (review of #354).
+- **Implementation completed:** `TestnetClient.place` takes an answer as a refusal only when its code is on a fixed list of clear refusals (Binance `errors.md`, read 25 Dec 2026; -1006 and -1007 mean "execution status unknown" and are not on it). An answer that is neither that nor our own order (id and pair compared) proves nothing: on the lookup nothing is sent; on the send the order is only looked up from then on, never sent again, because it may have been taken and the exchange's reads can lag. When the attempts run out `OutcomeUnknownError` leaves the row `new` for the reconciler. `cancel` and the amend are unchanged.
+- **Files changed:** `engine/execution/client.py`, `engine/tests/test_execution.py`, `db/tests/test_order_lifecycle.py`, this file.
+- **Tests executed (VERIFIED, cloud session):** 21 odd answers on the mocked exchange, each on the send, on the send and every lookup, on the send with the order then absent, and on the first lookup; six clear refusals; one database test. `engine/tests` 1,015 passed, 4 skipped (owner-only testnet tests); order lifecycle and halt tests passed on a fresh TimescaleDB. Ruff, mypy, no-float and Bandit clean.
+- **Security findings:** none. No answer body reaches a message or a log.
+- **Known limitations:** after a timeout or a 5xx a second send still follows a confirmed absence (rule R2 of #219, unchanged).
+- **Outstanding dependencies:** #354 merges first (same file); independent review; the owner's "merge N" (critical: order placement).
+- **Next recommended task:** the testnet worker of S4-22 (#327).
+
+
 ## 2026-12-25 TD-42 (#344) and TD-45 (#351): the practice books survive a restart and refuse impossible prices (Claude Web, cloud session)
 - **Objective:** a practice account keeps trading after the bot restarts at any moment of an entry; a faulty bot cannot book an impossible price; the bot's order list always arrives.
 - **Implementation completed (amends ADR-017, Provisional until merged):** the strategy base saves the approved stop and the approval's ids in Freqtrade's database before the order is placed, and places none if it cannot; `practice_fill_record` refuses `price_far_from_market`; the practice feed has its own database role `feed_app` and login `feed_login`; an ignored list of open orders is sent again on every loop, with one warning. From the review of #367: a list from before a report changes nothing (L-1), fills are reported before unfilled exits (L-2), and an exit reported unfilled can still be reported filled (L-3).
@@ -121,6 +132,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** CI, Claude Web's review, the owner's "merge N" (critical: order cancel path).
 - **Next recommended task:** TD-38 (#318), caller keys K-3 to K-5.
 
+
 ## 2026-12-25 TD-46: the same backtest slippage on every candle size (#353) (Claude Web, cloud session)
 - **Objective:** the same order in the same market costs the same in a backtest on any timeframe.
 - **Implementation completed:** `backtest.minutes` gives the cost model the 1-minute volume and ATR at each fill, the inputs the calibration is fitted on; before, a 4h backtest used the 4h candle's. The runner and the walk-forward read 1m candles as well, refuse a pair without any, count the missing ones in the report and put a digest of them in the inputs hash. A calibration file names its timeframe; another one, or none, is refused. The buy-and-hold baseline uses the same rule. Report versions are now `s3-04/v2` and `s3-05/v2`, and the paper comparison refuses the old one.
@@ -141,6 +153,27 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** quick page reloads can be refused a live-price connection for about 10 seconds (TD-43, #347); the dashboard polls meanwhile. WebKit needs HTTPS. Signals, risk decisions, orders, reconciliation and halt controls have no browser test, because their screens or data do not exist yet.
 - **Outstanding dependencies:** none. Merged as `e07614d` on 25 Dec 2026 on the owner's decision ("Merge 181"), after a second independent review of `c115411`: PASS.
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
+
+## 2026-12-25 S2-16 Part A: which environment this is, verified by the server (#277) (Claude Web, cloud session)
+- **Objective:** one server-side answer to "is this development, testnet or paper trading?", so the dashboard never guesses.
+- **Implementation completed:** `tradecore.environment.verify` (one pure function, for the risk service to share in Part B) and `GET /api/v1/environment` for any signed-in user. The declared `TRADING_MODE` is checked against the bot's configuration with the bot's own start guard. Anything unset, unknown, unreadable or inconsistent, and any production host anywhere in the exchange settings, is `unverified` with fixed reasons. The API logs the answer at start.
+- **Technical decisions:** the API image carries `engine/guard`, and compose mounts `engine/config` read-only, so the check uses the bot's own rules and file. Compose declares `paper`, because it starts the bot in dry-run only. A configuration without a market-data host is unverified, because Freqtrade would then use the production host. The exchange-key check is left out: its testnet host is fixed in code, not configured.
+- **Files changed:** `libs/tradecore/src/tradecore/environment.py`, `api/src/tradeapi/{environment,app,settings}.py`, `api/Dockerfile`, `infra/compose/compose.yaml`, `api/openapi.json`, `web/src/api/schema.ts`, tests, SYSTEM_ARCHITECTURE, LOCAL_STACK_RUNBOOK.
+- **Tests executed (local, VERIFIED):** the library, API and engine suites 2,843 passed, 24 skipped (they need a database or a testnet key); both new modules 100% covered. The guard was loaded from the image's folder layout. The image and the full stack are checked in CI. ruff and mypy clean.
+- **Security findings:** none. No host, URL, path or key in an answer or a log line (tested).
+- **Known limitations:** the answer describes the configuration file; an override in the bot's own environment is not seen, although its command line also forces dry-run. No testnet mode of the bot exists yet, so `testnet` cannot verify today.
+- **Outstanding dependencies:** Part B (#277 stays open), an independent review and the owner's "merge N".
+- **Next recommended task:** #360 with #361.
+
+## 2026-12-25 TD-43 (#347): a closed page's live-price connection is freed at once (Claude Code, cloud session)
+- **Objective:** reloading or leaving a dashboard page gives its live-price connection back immediately, so quick reloads keep live prices.
+- **Implementation completed:** `WS /api/v1/ws/prices` listens for the browser's close while it relays. When it arrives, the relay is cancelled, its Redis subscription is closed, and then the session's place is freed. The limit of 5, the session check, the origin check and the message format are unchanged.
+- **Files changed:** `api/src/tradeapi/market/ws.py`, `api/tests/market/test_ws_prices_release.py`, `web/e2e/price-connection.spec.ts`; ticket and backlog.
+- **Tests executed (VERIFIED, local):** 3 new tests against a real server: ten quick reloads, a page that vanishes without a close message, and a sixth connection that is really open (still refused). All 3 fail on the old code. The new browser test failed on the sixth open against the old API, and passed 3 times out of 3 against the new one. The S2-07 tests pass unchanged.
+- **Security findings:** none. What a browser sends on this connection is read and ignored.
+- **Known limitations:** none known.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S2-05b (#221).
 
 ## 2026-12-25 TD-51: a stop placed and replaced within one loop reaches the record (#366) (Claude Web, cloud session)
 - **Objective:** every order the practice bot places is on our record, however short its life; and the `practice end-to-end` check no longer fails by chance.
