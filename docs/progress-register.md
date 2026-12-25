@@ -69,11 +69,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 ## 2026-12-25 TD-47 (#359): an accepted order with an unreadable answer is never recorded as rejected (Claude Web, cloud session)
 - **Objective:** an order the exchange accepted never gets a final state from an answer that could not be read (review of #354).
-- **Implementation completed:** `TestnetClient.place` takes an answer as a refusal only when it carries the exchange's own error code. Anything else, on the send or on the lookup, is no answer: the order is looked up again, nothing is sent until its absence is confirmed, and when the attempts run out `OutcomeUnknownError` leaves the row `new` for the reconciler. `cancel` and the amend are unchanged: an unreadable answer there never sets a state, and a halt tries again.
+- **Implementation completed:** `TestnetClient.place` takes an answer as a refusal only when its code is on a fixed list of clear refusals (Binance `errors.md`, read 25 Dec 2026; -1006 and -1007 mean "execution status unknown" and are not on it). An answer that is neither that nor our own order (id and pair compared) proves nothing: on the lookup nothing is sent; on the send the order is only looked up from then on, never sent again, because it may have been taken and the exchange's reads can lag. When the attempts run out `OutcomeUnknownError` leaves the row `new` for the reconciler. `cancel` and the amend are unchanged.
 - **Files changed:** `engine/execution/client.py`, `engine/tests/test_execution.py`, `db/tests/test_order_lifecycle.py`, this file.
-- **Tests executed (VERIFIED, cloud session):** 43 new cases on the mocked exchange (14 odd answers, each on the send, on the send and every lookup, and on the first lookup) and one on the database: 42 of the 43 fail without the change (the other guards an ordinary refusal). `engine/tests` 968 passed, 4 skipped (owner-only testnet tests); order lifecycle and halt tests on a fresh TimescaleDB 43 passed. Ruff, mypy, no-float and Bandit clean.
+- **Tests executed (VERIFIED, cloud session):** 21 odd answers on the mocked exchange, each on the send, on the send and every lookup, on the send with the order then absent, and on the first lookup; six clear refusals; one database test. `engine/tests` 1,015 passed, 4 skipped (owner-only testnet tests); order lifecycle and halt tests passed on a fresh TimescaleDB. Ruff, mypy, no-float and Bandit clean.
 - **Security findings:** none. No answer body reaches a message or a log.
-- **Known limitations:** an answer with a code that the exchange sends for an order it did accept would still be a refusal; none is known.
+- **Known limitations:** after a timeout or a 5xx a second send still follows a confirmed absence (rule R2 of #219, unchanged).
 - **Outstanding dependencies:** #354 merges first (same file); independent review; the owner's "merge N" (critical: order placement).
 - **Next recommended task:** the testnet worker of S4-22 (#327).
 
