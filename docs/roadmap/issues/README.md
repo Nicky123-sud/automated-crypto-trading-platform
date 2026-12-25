@@ -33,6 +33,26 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [TD-02](phase-02/TD-02-free-text-log-redaction.md) | Log redaction: name=value secrets in free text | high |
 | [S2-14](phase-02/S2-14-user-exchange-key-storage.md) | Per-user exchange key storage with permission check | critical |
 | [S2-12](phase-02/S2-12-auth-threat-model-review.md) | Auth threat-model update and phase security review | high |
+| S2-15 (spec in PR #206) | AfrikaFX brand identity and design system (epic; spec in open PR #206, superseded in palette and logo by the 15 Dec pack) | medium |
+| S2-16 (spec in PR #206) | Authoritative trading environment and mode, verified server-side (spec in open PR #206) | high |
+| [S2-15h](phase-02/S2-15h-brand-design-system-docs.md) | AfrikaFX brand guidelines, design-system and asset-register documents | high |
+| [S2-15b](phase-02/S2-15b-design-tokens-themes.md) | Design tokens, dark and light themes, typography scale | high |
+| [S2-15b-2](phase-02/S2-15b-2-brand-fonts.md) | Inter and Space Grotesk fonts (OFL) served locally | medium |
+| [S2-15a](phase-02/S2-15a-logo-assets.md) | AfrikaFX logo, favicon and app-icon assets | medium |
+| [S2-15i](phase-02/S2-15i-shared-components.md) | Shared dashboard components with all data states | high |
+| [S2-15j](phase-02/S2-15j-app-shell-sidebar.md) | App shell: sidebar, top bar and global halt banner | high |
+| [S2-15c](phase-02/S2-15c-sign-in-naming.md) | Sign-in, sign-out and product naming | medium |
+| [S2-15e](phase-02/S2-15e-overview-theming.md) | Overview KPI cards and chart theming | medium |
+| [S2-15k](phase-02/S2-15k-orders-research-screens.md) | Orders and Research screens on the design system | medium |
+| [S2-15d](phase-02/S2-15d-environment-pill.md) | Environment indicator pill in the top bar | high |
+| [S2-15f](phase-02/S2-15f-accessibility-visual-regression.md) | Accessibility checks and visual-regression screenshots | high |
+| [S2-15g](phase-02/S2-15g-authenticator-labels.md) | Authenticator labels: TOTP issuer and passkey display name | low |
+| [S2-17](phase-02/S2-17-system-health-bot-state.md) | System health and bot-state reads, and the System Health page | high |
+| [S2-18](phase-02/S2-18-markets-page.md) | Markets page (BTC, ETH and BNB prices and charts) | medium |
+| [S2-19](phase-02/S2-19-performance-page.md) | Performance page from served metrics | medium |
+| [S2-20](phase-02/S2-20-strategies-page.md) | Strategies page: configuration versions and state (read-only) | medium |
+| [S2-21](phase-02/S2-21-activity-log-read.md) | Activity log: audit read API and Activity Logs page | high |
+| [S2-22](phase-02/S2-22-phase-2-completion-report.md) | Phase 2 completion report | high |
 
 ## Phase 3: Trading research and backtesting (11)
 | ID | Title | Priority |
@@ -49,6 +69,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S3-10](phase-03/S3-10-private-results-storage.md) | Private storage for results and parameters | high |
 | [S3-11](phase-03/S3-11-backtest-ui-gate-report.md) | Backtest pages and G1/G2 gate report | medium |
 | [TD-01](phase-03/TD-01-downloader-cli-tests.md) | Unit tests for the candle downloader CLI and store (debt from the baseline audit) | medium |
+| [S3-13](phase-03/S3-13-phase-3-completion-g1-g2.md) | Phase 3 completion report with the G1 and G2 assessment | high |
 
 ## Phase 4: Risk and execution (15)
 | ID | Title | Priority |
@@ -68,6 +89,9 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S4-13](phase-04/S4-13-capital-ledger-split.md) | Capital ledger and profit-split instruction | high |
 | [S4-14](phase-04/S4-14-adversarial-suite.md) | Adversarial test suite | critical |
 | [S4-15](phase-04/S4-15-kill-switch-drill.md) | Kill-switch drill on testnet | critical |
+| [S4-17](phase-04/S4-17-risk-status-read.md) | Risk status and stop-verification reads, and the Risk Management page | high |
+| [S4-18](phase-04/S4-18-positions-page.md) | Positions page from the reconciled positions read | medium |
+| [S4-19](phase-04/S4-19-phase-4-completion-report.md) | Phase 4 completion report with the kill-switch drill assessment | high |
 
 ## Phase 5: Machine learning, conditional (9)
 | ID | Title | Priority |
@@ -81,6 +105,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S5-07](phase-05/S5-07-filter-integration.md) | Signal filter integration (veto only) | critical |
 | [S5-08](phase-05/S5-08-drift-monitoring.md) | Drift monitoring feeding the permission gate | high |
 | [S5-09](phase-05/S5-09-regime-detector.md) | Regime detector (FR-12) | high |
+| [S5-10](phase-05/S5-10-phase-5-completion-ship-or-drop.md) | Phase 5 completion report: ship-or-drop decision for the ML filter | high |
 
 ## Phase 6: Paper trading and operational monitoring (10)
 | ID | Title | Priority |
@@ -95,6 +120,9 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S6-08](phase-06/S6-08-watchdog-drills.md) | Watchdog drills | critical |
 | [S6-09](phase-06/S6-09-paper-trading-run.md) | Paper trading run and calibration capture | high |
 | [S6-10](phase-06/S6-10-operational-runbooks.md) | Operational runbooks | high |
+| [S6-11](phase-06/S6-11-observability-logs-dashboard.md) | Centralised logs, metrics, retention and an operations dashboard | high |
+| [S6-12](phase-06/S6-12-notifications-page.md) | Alert history read API and the Notifications page | medium |
+| [S6-13](phase-06/S6-13-phase-6-completion-report.md) | Phase 6 completion report with the watchdog and restore drill assessment | high |
 
 ## Phase 7: System validation (8)
 | ID | Title | Priority |
@@ -115,6 +143,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S8-02](phase-08/S8-02-live-key-ceremony.md) | Production key ceremony runbook (owner executes) | critical |
 | [S8-03](phase-08/S8-03-live-approval-mechanism.md) | Live-start approval record and guard (owner merges) | critical |
 | [S8-04](phase-08/S8-04-small-live-review.md) | Small-live daily review procedure and G4 report | high |
+| [S8-05](phase-08/S8-05-multi-user-data-protection.md) | Multi-user data protection, user terms and risk disclosure (O22) | critical |
+| [S8-06](phase-08/S8-06-go-live-cutover-runbook.md) | Go-live cutover, first-day checks and rollback to dry-run (runbook and testnet rehearsal) | critical |
 
 ## Phase 9: Controlled operation, separate owner decision (3)
 | ID | Title | Priority |

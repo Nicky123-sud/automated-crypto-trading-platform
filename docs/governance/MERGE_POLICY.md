@@ -10,7 +10,7 @@ In force once the owner has merged the PR that adds this section and both settin
 
 `.github/scripts/automerge_policy.py` holds the list, and it is the only list. Today it allows:
 
-- progress and ticket documents: the progress register, backlog, traceability matrix, ticket files, evidence, research notes, local setup and local runbooks;
+- progress and ticket documents: the progress register, backlog, traceability matrix, ticket files (not those for Phases 8 and 9, and nothing named for the testnet or M19), evidence, research notes, local setup and local runbooks;
 - dashboard screens that only read: overview, orders, backtests, not-trading and the page shell, plus browser tests, but only once CI requires the Playwright job (`e2e`);
 - new Python test files (not changes to existing ones, not `conftest.py`, nothing for the testnet).
 
