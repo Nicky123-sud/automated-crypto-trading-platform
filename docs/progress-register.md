@@ -45,7 +45,7 @@
 | Live prices through the web server (TD-11) | Completed | #178 | |
 | Overview screens (S2-10) | Completed; follow-ups TD-23 to TD-26 wait for the owner's screenshot review | #170, #228 | Vitest in CI |
 | CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
-| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | Not started | | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | S2-05b in review; the others not started | | |
 
 ### 4. Security and infrastructure
 
@@ -77,6 +77,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Independent review (6d2882c, 25 Dec 2026):** changes required, one point, now fixed: a stop-loss whose 1-minute data was missing dropped out of the result, and the verdicts did not notice. An order that cannot be charged now makes the runner's verdict `inconclusive` and fails G1 and G2 with the count, the in-sample choice of variant included. Also: one database snapshot per run, and a lost connection is a failure, not a missing minute. Re-review of 1478ea2: one more path, also fixed: the paper comparison now refuses a backtest report that left an order out, and the sideways study refuses a report of the old version.
 - **Outstanding dependencies:** the re-review, then the owner's "merge N" (critical: a financial calculation).
 - **Next recommended task:** S4-23 (#328).
+
+## 2026-12-25 S2-05b (#221): security-key screens and the confirmation dialog (Claude Code, cloud session)
+- **Objective:** each user registers, names, lists and revokes their own security keys, and confirms an important action with a key touch and a typed phrase.
+- **Implementation completed:** page `/security-keys`; a reusable confirmation dialog for the later screens. The dialog opens only when the API's challenge is for the same action and payload. No API change, no library, no browser storage.
+- **Files changed:** `web/src/features/security-keys/`, `web/src/app/security-keys/page.tsx`, `web/src/api/security.ts`, `web/src/api/client.ts` (its request helper is now shared), `web/e2e/`, the `e2e` job's throwaway settings in `ci.yml`; documents.
+- **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium against the running API with real signatures: two keys, a wrong phrase (page and API), a revoked key, the last key. Screens looked at in 390 and 1440 pixels.
+- **Security findings:** none. The page's checks help the user; every decision stays in the API.
+- **Known limitations:** NOT VERIFIED with a physical key (A39). No link in the page header yet: the header belongs to the dashboard work (#283). One key change uses up to 7 of the 20 requests a minute the API allows an address.
+- **Outstanding dependencies:** the owner's "merge N" (critical: sign-in screens and a CI workflow).
+- **Next recommended task:** #255 (session lifetime and the list of your sessions).
 
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
 - **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).

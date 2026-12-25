@@ -639,6 +639,10 @@ jobs:
           # live-price connection.
           echo "API_ENV=local" >> infra/compose/.env
           echo "WEB_ORIGINS=http://localhost:3000" >> infra/compose/.env
+          # S2-05b: hardware keys for this origin only (the browser tests use software keys).
+          echo "WEBAUTHN_RP_ID=localhost" >> infra/compose/.env
+          echo "WEBAUTHN_RP_NAME=AfrikaFX" >> infra/compose/.env
+          echo "WEBAUTHN_ORIGINS=http://localhost:3000" >> infra/compose/.env
       - name: Start db, redis and api (no exchange feed, no bot)
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
       - name: Migrate, provision api_login, seed two users (credentials stay in RUNNER_TEMP)
