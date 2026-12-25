@@ -34,6 +34,8 @@ test("a switch to a halted account keeps nothing of the running one, not even a 
     active = 1;
     return route.fulfill({ json: { context: "viewer", active_account_id: ACCOUNTS[1]!.account_id } });
   });
+  // Orders and fills are not part of this test, and real reads would use up the login limit.
+  await page.route("**/api/v1/accounts/**", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
   for (const [path, answer] of [
     ["halt", (a: number) => ({ account: a === 0 ? RUNNING : HALTED, platform: RUNNING, as_of: T })],
     [
