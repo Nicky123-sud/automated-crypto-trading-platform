@@ -8,10 +8,10 @@
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; not in force until its ruleset step is done |
-| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/71; P3 11/19; P4 15/41; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and TD-42 #344) |
+| Issues closed per phase (GitHub milestones, 25 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 31/71; P3 11/20; P4 16/43; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and the follow-up tickets filed since) |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0022 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341) |
-| CI on `main` | Every merge up to `d77d42f` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
+| Migrations on `main` | 0001 to 0026 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341; 0025 candle timeframes, #342; 0026 practice orders, #346) |
+| CI on `main` | Every merge up to `f2821a7` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
 | Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
-| Database and migrations | Completed to 0024, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Database and migrations | Completed to 0026, RLS forced on every per-account table | | Database suite in CI (`database` job) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
 | Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
 | Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until the S4-06 thresholds and stop-distance limits have approved values | #200, #203, #246, #219, #263 | Risk and database suites in CI |
@@ -62,7 +62,7 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
-| Awaiting the owner's merge | #270 (this sync), #306, #206, #228, #337, #340, #342, #343, #345, each on its own "merge N". #181 is held |
+| Awaiting the owner's merge | #306, #206, #228, #337, #343, #354, #355, #356, #357, each on its own "merge N" (or A73 where it applies). #181 is held |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
@@ -280,6 +280,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no rule changed: `SIDEWAYS_DAYS`, `SIDEWAYS_BAND` and the "proposed" status are untouched (owner deferred, 15 Dec 2026).
 - **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
 - **Next recommended task:** side scope S1 (#223 comparative study) when the research catalog's recorded runs are available locally.
+
+## 2026-12-15 Phase and issue sync to GitHub, A62 (#275) (Claude Code, project thread)
+
+- **Objective:** on the owner's validation and approval of all phases needed for deployment (15 Dec 2026, 15:17 and 15:18 UTC), confirm every phase, milestone and issue is on GitHub in sync with the Markdown specs; file what is missing; record A62.
+- **Implementation completed:** compared every spec file in `docs/sprint-1/issues/` and `docs/roadmap/issues/` with all 143 GitHub issues (REST, open and closed): every existing spec had an issue, no duplicate spec IDs (VERIFIED). Gaps were work implied but never ticketed. Filed 30 issues, none READY: S2-15 epic #276 and S2-16 #277 (specs in open PR #206, bodies copied with a sync note), S2-15a to S2-15k #278 to #289 (15 Dec AfrikaFX pack), S2-17 to S2-21 #290 to #294 (system health and bot state, Markets, Performance, Strategies, activity log), S2-22 #295, S3-13 #296, S4-17 #297 (risk status and stop verification reads), S4-18 #298, S4-19 #299, S5-10 #300, S6-11 #301 (logs, metrics, dashboard), S6-12 #302 (notifications), S6-13 #303, S8-05 #304 (O22 data protection), S8-06 #305 (go-live cutover runbook); tracking issue #275. Each is in its phase milestone. Milestones set on 23 issues that had none; stale `status:ready`/`status:blocked` labels removed from 7 closed issues (#42, #49, #58, #59, #135, #141, #142).
+- **Files changed:** 28 new spec files; BACKLOG, issue index and phase tables (2, 3, 4, 5, 6, 8); decision register (A62); this register.
+- **Tests executed:** none needed for docs; governance check run before the PR (result in the PR).
+- **Security findings:** none. No secrets, hosts or personal data in any spec.
+- **Known limitations:** S2-15 and S2-16 spec files stay in PR #206 until it merges. Phase 7 and 9 had no gaps (S7-06/S7-07 cover finding fixes; S9-03 covers maintenance). Issues #41 (S2-07) and #43 (S2-09) look done but are open: owner check (INFERRED).
+- **Outstanding dependencies:** OWNER DECISION REQUIRED for "merge N" of this PR (it edits the decision register); C12 (S2-15g); O22 (S8-05).
+- **Next recommended task:** Claude Web refines S2-15h and S2-16a for the frontend track.
+- **Update, 24 Dec 2026 (owner: refresh #306 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; the only conflict was this register, resolved keeping every entry. S2-15g (#289) moved to Phase 8 on the owner's decision of 24 Dec 2026 (15:56 UTC); C12 stays undecided. Milestone counts re-read from GitHub. A62's text is unchanged.
 
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.

@@ -98,6 +98,9 @@ All S6 issues closed with drill evidence; monthly cost within the approved budge
 | [S6-08](../issues/phase-06/S6-08-watchdog-drills.md) | Watchdog drills |
 | [S6-09](../issues/phase-06/S6-09-paper-trading-run.md) | Paper trading run and calibration capture |
 | [S6-10](../issues/phase-06/S6-10-operational-runbooks.md) | Operational runbooks |
+| [S6-11](../issues/phase-06/S6-11-observability-logs-dashboard.md) | Centralised logs, metrics, retention and an operations dashboard |
+| [S6-12](../issues/phase-06/S6-12-notifications-page.md) | Alert history read API and the Notifications page |
+| [S6-13](../issues/phase-06/S6-13-phase-6-completion-report.md) | Phase 6 completion report with the watchdog and restore drill assessment |
 
 ## 18. Risks and unresolved decisions
 - Cloud cost: P12 is $80 a month, Provisional.
