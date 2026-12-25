@@ -624,7 +624,7 @@ class Run:
         self.agree("after the outage")
 
         # Two more losing trades of about 0.75% each pass the 2% daily loss.
-        self.engine_config(force_entry_enable=True)  # the risk service's copy; the bot's is unchanged
+        self.engine_config(force_entry_enable=True)  # the risk service's copy only
         self.check(
             "an unverified environment refuses an entry",
             (why := self.direct("BNB/USDT", "500", "484.5"))
