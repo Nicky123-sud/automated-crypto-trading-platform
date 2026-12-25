@@ -79,6 +79,9 @@ Compose passes these to the `api` service only; empty means the feature is off. 
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` | `localhost`, `http://localhost:3000` | Security-key routes answer 503 |
 | `FREQTRADE_DRYRUN_ACCOUNT_ID` | The owner's account id | Portfolio and metrics are `unavailable` for everyone |
 | `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD` | From `.env`, the bot's own values | Compose refuses to start |
+| `TRADING_MODE` | `paper` (compose's own default) | The dashboard shows an unverified environment |
+
+`TRADING_MODE` is only a declaration: `development`, `testnet` or `paper`. `GET /api/v1/environment` checks it against the bot's configuration and answers `unverified` with reasons if they disagree. No value turns on live trading. The API's log line `trading_environment` shows the same answer at start.
 
 ## Troubleshooting
 

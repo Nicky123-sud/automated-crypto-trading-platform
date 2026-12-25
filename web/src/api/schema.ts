@@ -404,6 +404,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Environment */
+        get: operations["environment_api_v1_environment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt": {
         parameters: {
             query?: never;
@@ -1104,6 +1121,22 @@ export interface components {
                 [key: string]: unknown;
             };
             step_up?: components["schemas"]["StepUpIn"] | null;
+        };
+        /** EnvironmentOut */
+        EnvironmentOut: {
+            /** Checked At */
+            checked_at: string;
+            /** Exchange */
+            exchange: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "development" | "testnet" | "paper" | "unverified";
+            /** Reasons */
+            reasons: string[];
+            /** Verified */
+            verified: boolean;
         };
         /** ErasedOut */
         ErasedOut: {
@@ -2674,6 +2707,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    environment_api_v1_environment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentOut"];
                 };
             };
         };

@@ -122,6 +122,12 @@ services:
       RISK_HEALTH_URL: http://risk:8100/health
       FREQTRADE_API_USERNAME: ${FREQTRADE_API_USERNAME:?set in .env}
       FREQTRADE_API_PASSWORD: ${FREQTRADE_API_PASSWORD:?set in .env}
+      # S2-16: this file starts the bot in paper trading (dry-run) only. The API does not trust the
+      # word: it checks the bot's configuration and answers "unverified" if they disagree.
+      TRADING_MODE: ${TRADING_MODE-paper}
+      TRADEPLAT_ENGINE_CONFIG: /opt/engine-config/config.dry-run.json
+    volumes:
+      - ../../engine/config:/opt/engine-config:ro
     read_only: true
     tmpfs:
       - /tmp
