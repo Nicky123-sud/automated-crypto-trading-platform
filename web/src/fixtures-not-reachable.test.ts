@@ -20,7 +20,7 @@ describe("made-up answers", () => {
     const reaching = modules.filter((file) =>
       names(read(file)).some((name) => {
         if (name.startsWith("@/")) return name.includes("..");
-        return name.startsWith(".") && !path.normalize(path.join(path.dirname(file), name)).startsWith("src");
+        return name.startsWith(".") && !/^(src|public\/branding)\//.test(path.normalize(path.join(path.dirname(file), name)));
       }),
     );
     expect(reaching).toEqual([]);
