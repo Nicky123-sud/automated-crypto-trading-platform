@@ -1,4 +1,4 @@
-import { Wordmark } from "@/components/Wordmark";
+import { StackedLogo } from "@/components/Logo";
 import { LoginForm } from "@/features/auth/LoginForm";
 import { BRAND } from "@/lib/brand";
 
@@ -8,9 +8,8 @@ export default function LoginPage() {
   return (
     <>
       <header className="login-brand">
-        <Wordmark />
+        <StackedLogo />
         <p>{BRAND.productLine}</p>
-        <p className="muted">{BRAND.tagline}</p>
       </header>
       <LoginForm />
     </>
