@@ -79,7 +79,7 @@ In a trace, the **Network** tab settles it: a red `/api/...` request is the back
 
 ## What is covered, and what is not yet
 
-Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, a failing backend, and security keys (register, confirm, revoke, and each refusal), and the exchange-key screen (refused, saved, deleted; the save and delete are answered by the test, never by the testnet), and strategy approval (propose, approve with a key, the 24-hour delay, cancel).
+Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, a failing backend, the list of your sessions, security keys (register, confirm, revoke, and each refusal), the exchange-key screen (refused, saved, deleted; the save and delete are answered by the test, never by the testnet), and strategy approval (propose, approve with a key, the 24-hour delay, cancel, withdraw).
 
 Tests named `*.keys.spec.ts` use a software key that only Chromium offers, so they do not run in Firefox. Each takes about four minutes, because it waits for new authenticator codes and for the API's own request limit.
 

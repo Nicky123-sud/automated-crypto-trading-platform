@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { type ApiFailure, createClient } from "@/api/client";
-import { type Approved, createSecurityClient, type StepUpProof, type StrategyConfig } from "@/api/security";
+import { createSecurityClient, type StepUpProof, type StrategyConfig } from "@/api/security";
 import { activeAccount } from "@/features/security-keys/account";
 import type { StepUpRequest } from "@/features/security-keys/stepup";
 import { StepUpDialog } from "@/features/security-keys/StepUpDialog";
@@ -21,22 +21,29 @@ import {
   strategiesView,
   type StrategiesView,
   timingText,
+  withdrawnText,
+  withdrawRequest,
 } from "./view";
 
-/** Propose, approve (security key) and cancel, for the active account. The API decides everything. */
+interface Confirming {
+  request: StepUpRequest;
+  id: string;
+}
+
+/** Propose, approve and withdraw (security key) and cancel, for the active account. The API decides everything. */
 export function StrategiesClient() {
   const router = useRouter();
   const client = useMemo(() => createClient(), []);
   const security = useMemo(() => createSecurityClient(), []);
   const [view, setView] = useState<StrategiesView>({ kind: "checking" });
-  const [confirming, setConfirming] = useState<{ request: StepUpRequest; id: string } | null>(null);
+  const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [draft, setDraft] = useState<{ number: number; values: Draft | null }>({ number: 0, values: null });
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const form = useRef<HTMLDivElement>(null);
-  const approved = useRef<Approved | null>(null);
+  const done = useRef<string | undefined>(undefined);
 
   const load = useCallback(async (): Promise<StrategiesView> => {
     const account = activeAccount(await client.session());
@@ -102,10 +109,23 @@ export function StrategiesClient() {
     }
   }
 
+  function withdraw(config: StrategyConfig) {
+    say({});
+    if (view.kind !== "ready") return;
+    setConfirming({ request: withdrawRequest(config, view.current), id: config.config_id });
+  }
+
   async function perform(proof: StepUpProof) {
     if (!confirming) throw new Error("nothing to confirm");
-    const result = await security.approveConfig(confirming.id, confirming.request.payload, proof);
-    approved.current = result.ok ? result.data : null;
+    const { id, request } = confirming;
+    done.current = undefined;
+    if (request.action === "strategy_config.withdraw") {
+      const result = await security.withdrawConfig(id, request.payload, proof);
+      if (result.ok) done.current = withdrawnText(result.data);
+      return result;
+    }
+    const result = await security.approveConfig(id, request.payload, proof);
+    if (result.ok) done.current = approvedText(result.data);
     return result;
   }
 
@@ -122,9 +142,10 @@ export function StrategiesClient() {
     finish(result.ok ? { notice: "Cancelled. The change will not take effect." } : { error: failureText(result) });
   }
 
-  function copy({ strategy, pairs, allocation, params }: StrategyConfig) {
+  function copy({ strategy, pairs, allocation, params, timeframe }: StrategyConfig) {
     say({});
-    setDraft(({ number }) => ({ number: number + 1, values: { strategy, proposal: { pairs, allocation, params } } }));
+    const values = { strategy, proposal: { pairs, allocation, params, timeframe } };
+    setDraft(({ number }) => ({ number: number + 1, values }));
     form.current?.scrollIntoView({ block: "start" });
   }
 
@@ -144,6 +165,7 @@ export function StrategiesClient() {
         view={view}
         onApprove={(config) => void approve(config)}
         onCancel={(config) => void cancel(config)}
+        onWithdraw={withdraw}
         onCopy={copy}
       />
       {view.kind === "ready" && view.account.owner ? (
@@ -161,7 +183,7 @@ export function StrategiesClient() {
         <StepUpDialog
           request={confirming.request}
           perform={perform}
-          onDone={() => finish({ notice: approved.current ? approvedText(approved.current) : undefined })}
+          onDone={() => finish({ notice: done.current })}
           onRefused={refused}
           onCancel={() => finish({})}
         />

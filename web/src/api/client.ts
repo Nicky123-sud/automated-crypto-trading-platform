@@ -8,6 +8,7 @@
  * unreadable body is a failure result: no cached or sample value is ever returned.
  */
 
+import { activityHeaders } from "./activity";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
@@ -118,7 +119,11 @@ export async function call<T>(
   return { ok: true, data: body as T };
 }
 
-export const browserFetch: Fetcher = (input, init) => fetch(input, init);
+export const browserFetch: Fetcher = (input, init) =>
+  fetch(input, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string>), ...activityHeaders(init.method, input) },
+  });
 
 export async function csrfToken(fetcher: Fetcher): Promise<ApiResult<string>> {
   const result = await call<Schemas["CsrfOut"]>(fetcher, "/api/v1/auth/csrf", { method: "GET" });

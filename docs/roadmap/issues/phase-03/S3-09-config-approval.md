@@ -103,6 +103,7 @@ The form is `/strategies`. The API is unchanged.
 | An unapproved change has no effect | `api/tests/` and `engine/tests/` (S3-09a); on screen in `web/e2e/strategies.keys.spec.ts`: after a proposal nothing is in force and the bot stays in cash |
 | A risk increase is delayed 24 hours | Frozen clock in S3-09a's tests; the screen shows the time the API decided, and the change can be cancelled until then |
 | A decrease is immediate | S3-09a's tests; the text is tested in `web/src/features/strategy-approval/Strategies.test.tsx` |
-| What is shown is what is approved | The browser computes the configuration's fingerprint again from the values on screen; if it differs from the one the approval binds, nothing can be confirmed (unit and browser test) |
+| What is shown is what is approved | The browser computes the configuration's fingerprint again from the values on screen, the candle size included; if it differs from the one the approval binds, nothing can be confirmed (unit and browser test) |
+| The one in force can be withdrawn (TD-48) | With its own security-key confirmation, which says what the bot does next, that open positions keep their stops, and which waiting change ends with it (unit and browser test) |
 
 **NOT VERIFIED:** a real strategy's parameters. They are private (A32) and only the owner types them in.

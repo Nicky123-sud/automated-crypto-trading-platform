@@ -24,6 +24,8 @@ EXPECTED_ROUTES = {
     "POST /api/v1/auth/context": Declaration.SESSION,
     "POST /api/v1/auth/logout": Declaration.PUBLIC,
     "GET /api/v1/auth/session": Declaration.SESSION,  # TD-10
+    "GET /api/v1/auth/sessions": Declaration.SESSION,  # TD-32: the caller's own sessions
+    "DELETE /api/v1/auth/sessions/{session_id}": Declaration.SESSION,
     # S2-05: hardware keys and step-up (owner/ping: local and test only)
     "POST /api/v1/webauthn/register/options": Declaration.SESSION,
     "POST /api/v1/webauthn/register/verify": Declaration.SESSION,
@@ -52,6 +54,7 @@ EXPECTED_ROUTES = {
     "POST /api/v1/strategies/{strategy}/configs": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/configs/{config_id}/approve": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/configs/{config_id}/cancel": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/configs/{config_id}/withdraw": Declaration.ACCOUNT_OWNER,
     # S4-07a: the persistent halt
     "POST /api/v1/halt/stop": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/halt/platform/stop": Declaration.PLATFORM_OWNER,

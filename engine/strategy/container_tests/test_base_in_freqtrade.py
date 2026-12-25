@@ -107,6 +107,7 @@ INSTANCE_STATE = (
     "_approval_ids",
     "_fills_reported",
     "_orders_reported",
+    "_orders_waiting",
 )
 
 
