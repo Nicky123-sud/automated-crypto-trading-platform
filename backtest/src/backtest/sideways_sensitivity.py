@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from backtest import g1, regime
+from backtest.report import REPORT_VERSION  # v1 charged slippage by candle size (TD-46)
 
 __all__ = [
     "BAND_GRID",
@@ -218,6 +219,8 @@ def _comparative(
     by_day = {d: label for (d, _), label in zip(reference, labels, strict=True)}
     out: dict[str, Any] = {}
     for candidate in candidates:
+        if candidate["report"].get("report_version") != REPORT_VERSION:
+            raise ValueError(f"--candidates: a report must be {REPORT_VERSION}; run it again")
         verdict = g1.g1(candidate["report"], reference, days=at.days, band=at.band)
         out[str(candidate["name"])] = {
             "g1_verdict": verdict["verdict"],

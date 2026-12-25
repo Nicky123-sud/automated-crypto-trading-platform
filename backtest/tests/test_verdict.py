@@ -22,7 +22,7 @@ def drawdowns(value: str) -> montecarlo.Drawdowns:
     return montecarlo.Drawdowns(D("0.95"), D(value), D(value), D(0), 10_000, 40, 1)
 
 
-def window(index: int, *, lookahead: bool = False) -> WindowResult:
+def window(index: int, *, lookahead: bool = False, lost: int = 0) -> WindowResult:
     w = Window(
         index,
         T0 + index * DAY,
@@ -30,7 +30,7 @@ def window(index: int, *, lookahead: bool = False) -> WindowResult:
         T0 + (index + 3) * DAY,
         T0 + (index + 4) * DAY,
     )
-    return WindowResult(w, {"lookback": 2}, D(1), 3, {}, lookahead)
+    return WindowResult(w, {"lookback": 2}, D(1), 3, {}, lookahead, lost)
 
 
 def result(  # noqa: PLR0913 - one argument per criterion
@@ -135,6 +135,16 @@ def test_a_lookahead_window_fails_the_verdict() -> None:
     assert g2["verdict"] == "fail"
     assert g2["criteria"]["x1"]["no_lookahead"] is False
     assert any("looked ahead in 1 out-of-sample window(s)" in r for r in g2["reasons"])
+
+
+def test_an_order_that_could_not_be_charged_fails_the_verdict() -> None:
+    good = result()
+    g2 = verdict.g2(
+        replace(good, windows=(*good.windows[:3], window(3, lost=2), window(4, lost=1)))
+    )
+    assert g2["verdict"] == "fail"
+    assert g2["criteria"]["x1"]["every_order_charged"] is False
+    assert [r for r in g2["reasons"] if r.startswith("3 order(s) in 2 window(s) left out")]
 
 
 def test_the_reasons_carry_no_metric_or_balance() -> None:
