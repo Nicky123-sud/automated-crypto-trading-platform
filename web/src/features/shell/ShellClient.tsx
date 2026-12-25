@@ -1,22 +1,23 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/api/client";
-import { OverviewClient } from "@/features/overview/OverviewClient";
-import { SystemStatusClient } from "@/features/system/SystemStatusClient";
 
+import { ActiveAccountContext } from "./active-account";
 import { Shell, type ShellView } from "./Shell";
+import { GlobalHaltClient, StatusBarClient } from "./StatusBarClient";
 import { viewForSession } from "./session";
 
-export function ShellClient() {
+export function ShellClient({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const path = usePathname();
   const client = useMemo(() => createClient(), []);
   const [view, setView] = useState<ShellView>({ kind: "checking" });
 
-  // TD-10: the shell renders only what GET /api/v1/auth/session returns, read on every load and
-  // after every switch; nothing is read from or written to browser storage.
+  // TD-10: the shell renders only what GET /api/v1/auth/session returns, read on every load,
+  // on every page change and after every switch; nothing is read from or written to browser storage.
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -33,7 +34,7 @@ export function ShellClient() {
     return () => {
       live = false;
     };
-  }, [client, router]);
+  }, [client, router, path]);
 
   const onSwitch = useCallback(
     (accountId: string) => {
@@ -60,18 +61,18 @@ export function ShellClient() {
 
   const active =
     view.kind === "ready" ? view.accounts.find((a) => a.account_id === view.activeAccountId) : undefined;
+  // The halt endpoint answers in the account view only (the API refuses it to the admin view).
+  const halt = view.kind !== "ready" || path === "/" ? null : view.context === "viewer" ? (
+    <GlobalHaltClient />
+  ) : (
+    <p className="muted">Halt state is shown in the account view.</p>
+  );
   return (
-    <Shell view={view} onSwitch={onSwitch}>
-      {view.kind === "ready" ? (
-        // Keyed by account: a switch remounts it, so no card ever shows the previous account's data.
-        <Fragment key={active?.account_id ?? "none"}>
-          <SystemStatusClient />
-          <OverviewClient
-            accountName={active?.display_name ?? null}
-            hasActiveAccount={active !== undefined}
-          />
-        </Fragment>
-      ) : null}
+    <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient />} halt={halt}>
+      {/* Keyed by account: a switch remounts it, so no page ever shows the previous account's data. */}
+      <Fragment key={active?.account_id ?? "none"}>
+        <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
+      </Fragment>
     </Shell>
   );
 }
