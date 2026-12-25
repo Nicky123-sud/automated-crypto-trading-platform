@@ -342,6 +342,10 @@ class Run:
         config["exchange"]["enable_ws"] = False
         (self.work / "config.json").write_text(json.dumps(config))
         self.work.chmod(0o777)  # the container's user writes its own database here
+        # This script reads that database under another user. SQLite gives its two shared files the
+        # database's own mode, so whichever user creates them, the bot can always write.
+        (self.work / "bot.sqlite").touch()
+        (self.work / "bot.sqlite").chmod(0o666)
         mounts = {
             self.work: "/work",
             ROOT / "engine" / "guard": "/guard:ro",
@@ -488,8 +492,6 @@ class Run:
         docker("stop", "-t", "20", BOT)
         market.falls["BTCUSDT"] = D("48620")
         docker("start", BOT)
-        # Its database is read only once the bot has it open: SQLite's shared files would otherwise
-        # belong to this script's user, and the bot could not write.
         up = lambda: docker("logs", BOT).count("Changing state to: RUNNING") > 2  # noqa: E731
         self.wait("the bot starts again while the risk service is down", up)
         sold = lambda: self.bot_money()[1]["BTC"] == 0  # noqa: E731
