@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 S2-21 Part A (#294): the activity log's API (Claude Code, cloud session)
+- **Objective:** users can read who did what and when in their own account.
+- **Implementation completed:** two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
+- **Files changed:** `api/src/tradeapi/audit/`, `api/tests/audit/`, API schema; documents.
+- **Tests executed (VERIFIED, local):** cross-account, platform-only, forbidden fields, paging, filters, and no write possible; the RBAC matrix; types and lint.
+- **Security findings:** none.
+- **Known limitations:** no page yet (Part B, after #283). A user's own sign-ins are platform events and are not in the account's log. No index by account: reading slows down when the log holds very many rows.
+- **Outstanding dependencies:** the owner's "merge N"; #294 stays open for Part B.
+- **Next recommended task:** Part B on the shared table.
+
 ## 2026-12-25 TD-39 (#319), Phase 4 run 5 backend 2: cancel on halt, findings H-3, H-4 and H-5 (Claude Code)
 - **Objective:** close the three findings of Claude Web's review of #316 in `cancel_entries_on_halt` before the halt watcher (S4-12 Part B) calls it.
 - **Implementation completed:** H-4: `ArithmeticError` (so `decimal.InvalidOperation`) joins the unreadable answers, so a number that is not a number fails only that order. H-5: inside the recording savepoint the stored `filled_quantity` is read back after `follow.sync`; below the exchange's `executedQty` it raises `FillsMissingError`, the savepoint rolls back and the order is `unrecorded` with its warning event; the next pass records it once the trades appear. This also covers a partial fill cancelled before its trades are visible, which would otherwise go `cancelled` with the fill lost. H-3: a local `new` order the exchange confirms absent (`-2013`) is counted `not_sent` with an info event (`halt_cancel_not_sent`), never a critical one; its row is unchanged and nothing expires or re-sends it here. A `submitted` order that is absent stays a critical failure. The audit row gains the `not_sent` count.
