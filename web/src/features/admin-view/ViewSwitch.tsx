@@ -21,14 +21,15 @@ export const SWITCH: Record<Context, { to: Context; label: string; explain: stri
   },
 };
 
-/** A short, fixed message for a refused switch. Nothing has changed when one is shown. */
+/** A short, fixed message for a switch that did not succeed. */
 export function switchMessage(failure: ApiFailure): string {
   if (failure.code === "invalid_code") return "That code is not valid. Wait for a new code and try again.";
   if (failure.code === "validation_error") return "Enter the 6 numbers of the code.";
   if (failure.status === 429) return "Too many attempts. Wait and try again.";
   if (failure.status === 401) return "Your session has ended. Sign in again.";
   if (failure.status === 403) return "You are not allowed to open this view.";
-  return "The view could not be changed. Try again later.";
+  // The API may have switched, and ended this session, before its answer was lost.
+  return "No clear answer arrived, so the view may have changed. Reload the page to see which one is open.";
 }
 
 interface FormProps {
