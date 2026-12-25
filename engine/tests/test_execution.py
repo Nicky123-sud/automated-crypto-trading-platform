@@ -24,6 +24,7 @@ import pytest
 
 from engine.execution import hosts, order_ids, ratelimit, states
 from engine.execution.client import (
+    SEND_WITHIN_MS,
     ExchangeError,
     KeyRefusedError,
     OrderRequest,
@@ -387,15 +388,49 @@ def test_a_timeout_after_send_leads_to_a_lookup_that_finds_it_so_no_resend() -> 
     assert exchange.requests[-1] == ("GET", "/api/v3/order")
 
 
-def test_a_5xx_or_429_after_send_never_resends_without_a_confirmed_absence() -> None:
-    for failure in ("5xx", "429"):
-        exchange = FakeExchange(script=["ok", failure])
-        placed = client(exchange).place(LIMIT)
-        assert placed is not None
-        # The failed send did not create the order, so the lookup confirmed it absent and the
-        # order was sent again: still exactly one order on the exchange.
-        assert len(exchange.orders) == 1
-        assert exchange.sends() == 2
+@pytest.mark.parametrize("failure", ["timeout", "5xx", "429"])
+def test_td50_a_send_that_never_arrived_is_not_repeated(failure: str) -> None:
+    exchange = FakeExchange(script=["ok", failure])
+    with pytest.raises(OutcomeUnknownError):
+        client(exchange).place(LIMIT)
+    assert exchange.sends() == 1 and exchange.orders == {}
+
+
+class TakesItLate(FakeExchange):
+    """The send gets no answer; the exchange takes it after the next lookup said "absent"."""
+
+    def __call__(self, method: str, url: str, headers: Mapping[str, str], timeout: int) -> Response:
+        if method == "POST" and self.sends() == 0:
+            self.requests.append((method, urlsplit(url).path))
+            self.late = url
+            raise TransportError("TimeoutError")
+        answer = super().__call__(method, url, headers, timeout)
+        if method == "GET" and self.sends() and (late := self.__dict__.pop("late", None)):
+            self._handle("POST", "/api/v3/order", dict(parse_qsl(urlsplit(late).query)))
+        return answer
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [LIMIT, OrderRequest("BTC/USDT", "buy", "market", D("0.001"), CID)],
+    ids=["limit", "market"],
+)
+def test_td50_a_send_taken_after_an_absent_lookup_makes_one_order(request_: OrderRequest) -> None:
+    exchange = TakesItLate(fill_on_create="FILLED", executed="0.001")  # its id is free again
+    placed = client(exchange).place(request_)
+    assert placed.state == State.FILLED and exchange.sends() == 1
+    assert exchange.next_id == 1001  # exactly one order was ever created
+
+
+def test_td50_a_call_that_waited_too_long_sends_nothing() -> None:
+    now = [0]
+    exchange = FakeExchange(script=["429"])
+    c = client(exchange)
+    c.clock_ms = lambda: now[0]
+    c.sleep_ms = lambda ms: now.__setitem__(0, now[0] + SEND_WITHIN_MS + 1)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert exchange.sends() == 0
 
 
 def test_a_lookup_that_never_answers_means_nothing_is_sent() -> None:
@@ -773,18 +808,8 @@ def test_r2_a_refusal_after_an_unanswered_send_is_outcome_unknown_not_rejected()
     assert len(exchange.orders) == 1  # it does exist: recording it as rejected would be wrong
 
 
-def test_r2_a_post_refusal_after_an_unanswered_send_is_outcome_unknown() -> None:
-    class RefusesSecondPost(FakeExchange):
-        posts = 0
-
-        def _handle(self, method: str, path: str, params: dict[str, str]) -> Response:
-            if method == "POST":
-                self.posts += 1
-                if self.posts == 1:  # the 5xx was answered before this fake handled a POST
-                    return Response(400, {}, b'{"code":-1013,"msg":"Filter failure"}')
-            return super()._handle(method, path, params)
-
-    exchange = RefusesSecondPost(script=["ok", "5xx"])  # the first send is unanswered (5xx)
+def test_r2_a_lookup_refusal_after_an_unanswered_send_is_outcome_unknown() -> None:
+    exchange = FakeExchange(script=["ok", "5xx", "-1021"])  # the send is unanswered (5xx)
     with pytest.raises(OutcomeUnknownError):
         client(exchange).place(LIMIT)
 
