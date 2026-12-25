@@ -91,6 +91,9 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("practice_fills", "SELECT"),
         # 0026 (S4-22): orders are written only through practice_order_record and _close.
         ("practice_orders", "SELECT"),
+        # 0027 (S4-23): the approved configuration is read, to judge entries and to hand to the bot.
+        ("config_approvals", "SELECT"),
+        ("strategy_configs", "SELECT"),
     }
     columns = {
         column

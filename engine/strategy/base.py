@@ -24,6 +24,8 @@ Everything that turns a signal into an order belongs to this class:
   too), and until all have arrived no new entry is asked for (``fills_unreported``).
   S4-22: it also stores the approval on an entry that is still open, and reports the bot's open
   orders whenever they change, so the dashboard shows each order once.
+- ``version`` (S4-23) reports the approved configuration the launcher (``engine.launcher``) started,
+  or why the bot stays in cash.
 - ``check_entry_timeout`` (S4-22) cancels an entry that has not filled when the account or the
   platform is halted, or the halt cannot be read. It is asked for entries only: exits and stops
   stay.
@@ -73,6 +75,9 @@ if TYPE_CHECKING:
 __all__ = ["DEFAULT_FEE_RATE", "EXIT_STOP_MISSING", "RISK_CONFIG_ENV", "TradeSignalStrategy"]
 
 log = logging.getLogger(__name__)
+# S4-23: Freqtrade logs every strategy parameter with its value here. Approved values are private
+# (A32), so only its warnings are kept.
+logging.getLogger("freqtrade.strategy.hyper").setLevel(logging.WARNING)
 
 RISK_CONFIG_ENV: Final = "TRADEPLAT_RISK_CONFIG"
 # S4-09: the risk service for dry-run entries. Any of them missing means no entry at all.
@@ -81,6 +86,7 @@ RISK_KEY_ENV: Final = "RISK_SERVICE_KEY"
 RISK_KEY_ID_ENV: Final = "RISK_SERVICE_KEY_ID"  # TD-33: set with a per-account key
 ACCOUNT_ENV: Final = "TRADEPLAT_ACCOUNT_ID"
 CONFIG_VERSION_ENV: Final = "TRADEPLAT_CONFIG_VERSION"
+CONFIG_STATUS_ENV: Final = "TRADEPLAT_CONFIG_STATUS"  # S4-23: what the launcher started, in words
 MIN_KEY_LENGTH: Final = 32  # as riskengine.auth
 DEFAULT_RISK_CONFIG: Final = "/opt/config/risk.toml"
 # Binance spot taker fee without discounts. A higher configured fee is used if set; a lower one
@@ -130,6 +136,12 @@ class TradeSignalStrategy(IStrategy):
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         check_strategy_class(cls, TradeSignalStrategy)
+
+    @final
+    def version(self) -> str | None:
+        """S4-23: the approved configuration this bot runs, or why it stays in cash. Freqtrade
+        shows it as ``strategy_version`` in ``show_config`` and in its log."""
+        return os.environ.get(CONFIG_STATUS_ENV) or None
 
     # Internal helpers (forbidden to subclasses; see engine.strategy.guards) ----------------------
 
