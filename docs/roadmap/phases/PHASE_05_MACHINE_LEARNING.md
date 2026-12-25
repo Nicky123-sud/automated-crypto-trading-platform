@@ -86,6 +86,7 @@ All S5 issues closed. The ship-or-drop decision is recorded in the decision regi
 | [S5-07](../issues/phase-05/S5-07-filter-integration.md) | Signal filter integration (veto only) |
 | [S5-08](../issues/phase-05/S5-08-drift-monitoring.md) | Drift monitoring feeding the permission gate |
 | [S5-09](../issues/phase-05/S5-09-regime-detector.md) | Regime detector (FR-12) |
+| [S5-10](../issues/phase-05/S5-10-phase-5-completion-ship-or-drop.md) | Phase 5 completion report: ship-or-drop decision for the ML filter |
 
 ## 18. Risks and unresolved decisions
 - Leakage and overfitting are the main risks; mitigated by point-in-time tests, walk-forward and the deflated Sharpe ratio.
