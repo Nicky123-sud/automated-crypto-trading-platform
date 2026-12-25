@@ -208,7 +208,7 @@ class Run:
 
     def replaced_stops(self) -> int:
         """Stops the bot itself cancelled, unfilled."""
-        with sqlite3.connect(f"file:{self.work / 'bot.sqlite'}?mode=ro", uri=True) as conn:
+        with sqlite3.connect(f"file:{self.bot_db}?mode=ro", uri=True) as conn:
             found = conn.execute(
                 "SELECT count(*) FROM orders WHERE ft_order_side = 'stoploss'"
                 " AND status = 'canceled' AND NOT coalesce(filled, 0)"
