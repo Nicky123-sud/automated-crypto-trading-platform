@@ -9,13 +9,14 @@ import { haltView } from "@/features/overview/view";
 import { usePolled } from "@/lib/usePolled";
 
 import { EnvironmentPill } from "./EnvironmentPill";
-import { botStatus, priceFreshness } from "./top-bar";
+import { botNote, botStatus, priceFreshness } from "./top-bar";
 
 /** The environment, the bot and the age of the prices, on every signed-in page. */
 export function StatusBarClient() {
   const client = useMemo(() => createClient(), []);
   const bot = usePolled<Bot>(client.bot);
   const prices = usePolled<Prices>(client.prices);
+  const note = botNote(bot);
   const freshness = priceFreshness(prices);
   return (
     <div className="status-bar" role="group" aria-label="Current state">
@@ -23,6 +24,7 @@ export function StatusBarClient() {
       <span>
         <span aria-hidden="true">Bot </span>
         <StatusBadge status={botStatus(bot)} about="Bot" />
+        {note ? ` ${note}` : null}
       </span>
       <span>
         {freshness.status ? <StatusBadge status={freshness.status} /> : null} {freshness.text}
