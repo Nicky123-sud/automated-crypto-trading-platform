@@ -108,6 +108,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** A73 is not in force: the ruleset does not require `automerge-policy` and `CodeQL` yet.
 - **Outstanding dependencies:** the owner's "merge N" (critical: merge rules).
 - **Next recommended task:** the ruleset step, then one trial PR.
+- **Update, 25 Dec 2026:** #348 merged (`23f0743`). The owner added `automerge-policy` and `CodeQL` to the required checks at 08:32 UTC (VERIFIED by reading ruleset 28615675: active, no bypass, branch must be current), so **A73 is in force**. This line is the trial: a documents-only PR merged by GitHub auto-merge.
 
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
