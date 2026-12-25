@@ -30,6 +30,7 @@ DENIED = "permission denied"
 FUNCTIONS = (
     "auth_user_by_email_hash(text)",
     "auth_user_by_id(uuid)",
+    "auth_lock_user(uuid, text)",  # 0030
     "auth_change_password(uuid, text, text)",  # 0031
 )
 
@@ -272,6 +273,19 @@ def test_an_erased_user_is_not_found_by_the_blind_index(conn: Connection) -> Non
     )
     act_as(conn, "api_app")
     assert rows(conn, "SELECT * FROM auth_user_by_email_hash(:e)", e=email_hash) == []
+
+
+# 0030 (TD-32): one change of a user's sign-in at a time ------------------------------------------
+
+
+def test_the_sign_in_lock_says_whether_the_user_may_sign_in(conn: Connection, users: Users) -> None:
+    act_as(conn, "api_app")
+    lock = "SELECT auth_lock_user(:u, :h)"
+    assert rows(conn, lock, u=users.a, h=None) == [(True,)]
+    assert rows(conn, lock, u=users.a, h="not-a-real-hash") == [(True,)]
+    assert rows(conn, lock, u=users.a, h="an older hash") == [(False,)]
+    assert rows(conn, lock, u=users.disabled, h=None) == [(False,)]
+    assert rows(conn, lock, u=str(uuid.uuid4()), h=None) == [(False,)]
 
 
 # 0031 (TD-31): changing one's own password -------------------------------------------------------

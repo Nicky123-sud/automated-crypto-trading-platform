@@ -59,10 +59,30 @@ CREATE TRIGGER session_seen_now BEFORE INSERT OR UPDATE OF last_seen_at ON sessi
     FOR EACH ROW EXECUTE FUNCTION session_seen_now();
 
 GRANT UPDATE (last_seen_at) ON sessions TO api_app;
+
+-- One change of a user's sign-in at a time. Whoever replaces a session or a password takes this
+-- lock first, so a session made at the same moment is always seen by whatever ends them all. True
+-- while the user may sign in and, if a hash is given, while it is still the stored one.
+CREATE FUNCTION auth_lock_user(user_id uuid, password_hash text DEFAULT NULL) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+    PERFORM 1 FROM public.users u
+     WHERE u.id = auth_lock_user.user_id
+       AND u.disabled_at IS NULL
+       AND u.erased_at IS NULL
+       AND (auth_lock_user.password_hash IS NULL
+            OR u.password_hash = auth_lock_user.password_hash)
+       FOR NO KEY UPDATE;
+    RETURN FOUND;
+END
+$$;
+REVOKE ALL ON FUNCTION auth_lock_user(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION auth_lock_user(uuid, text) TO api_app;
 """
 
 # The shortened expiry times are not put back: a session only ever ends earlier.
 DOWNGRADE = r"""
+DROP FUNCTION auth_lock_user(uuid, text);
 REVOKE UPDATE (last_seen_at) ON sessions FROM api_app;
 DROP TRIGGER session_seen_now ON sessions;
 DROP FUNCTION session_seen_now();
