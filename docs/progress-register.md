@@ -83,9 +83,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Difference from the ticket:** it puts any API change out of scope, but the browser had no way to know who holds a platform role. `GET /api/v1/auth/session` gains one read-only field, `admin_view_available` (true or false, about the caller only). No route, role or permission changed.
 - **Files changed:** `web/src/features/{admin-view,shell}/`, `web/src/api/`, `api/src/tradeapi/auth/routes.py`, `api/openapi.json`, `.github/scripts/e2e_seed.py` (a third throwaway user, the platform owner), tests, `SECURITY_CONTROLS.md` 5.2, `BROWSER_TESTS.md`.
 - **Tests executed (VERIFIED, local):** web suite 501 passed, with lint and types; sign-in and permission suites of the API 965 passed on a fresh database; browser test passed: a wrong code changes nothing, then into the admin view, Backtests, and back.
+- **Update on `main` at `b95e3f6`:** 1,651 API and 538 web tests, lint and types pass; the admin-view and menu browser tests pass in Chromium.
 - **Security findings:** none. An account-only user is not offered the control and the API answers 403.
-- **Known limitations:** the owner's admin view has no account data by design. CI has not run on this branch yet.
-- **Outstanding dependencies:** #283 (the page shell, PR #373).
+- **Known limitations:** the owner's admin view has no account data by design.
+- **Outstanding dependencies:** the owner's "merge N" (critical: sign-in code and a CI workflow line).
 - **Next recommended task:** S2-13b (#110).
 
 ## 2026-12-25 S4-14 Part C (#72), Phase 4 run 5 backend 4: adversarial tests for caller keys, halt answers, cancel on halt and the ledger (Claude Code)
