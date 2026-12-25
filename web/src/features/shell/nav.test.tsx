@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ApiResult, Bot, Prices } from "@/api/client";
 
-import { entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
+import { ADMIN_NAV, entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
 import { Shell, type ShellView } from "./Shell";
 import { botNote, botStatus, priceFreshness } from "./top-bar";
 
@@ -30,13 +30,13 @@ describe("sidebar", () => {
     expect(NAV.filter((e) => e.href === null)).toHaveLength(10);
     for (const context of ["viewer", "admin"] as const) {
       const html = sidebar(context);
-      expect(html.match(/<li>/g)).toHaveLength(NAV.length + HELP_NAV.length);
+      expect(html.match(/<li>/g)).toHaveLength(NAV.length + HELP_NAV.length + (context === "admin" ? ADMIN_NAV.length : 0));
       expect(html.match(/, planned, unavailable/g)).toHaveLength(10);
     }
   });
 
   it("links only to pages that exist", () => {
-    for (const { href } of [...NAV, ...HELP_NAV]) {
+    for (const { href } of [...NAV, ...HELP_NAV, ...ADMIN_NAV]) {
       if (href !== null) expect(existsSync(join(PAGES, href, "page.tsx")), href).toBe(true);
     }
   });
@@ -47,6 +47,11 @@ describe("sidebar", () => {
     expect(sidebar("admin")).toContain('href="/backtests"');
     expect(sidebar("admin")).not.toContain('href="/orders"');
     expect(entriesFor(NAV, "admin").find((e) => e.label === "Orders")?.otherView).toBe("Account view");
+  });
+
+  it("lists the practice balance in the admin view only", () => {
+    expect(sidebar("admin")).toContain('href="/practice-balance"');
+    expect(sidebar("viewer")).not.toContain("Practice balance");
   });
 
   it("marks the current page once, for a page below it too", () => {

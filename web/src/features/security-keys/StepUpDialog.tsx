@@ -6,7 +6,7 @@ import { type ApiFailure, type ApiResult, createClient } from "@/api/client";
 import { createSecurityClient, type StepUpProof } from "@/api/security";
 
 import styles from "./security.module.css";
-import { ACTIONS, type Prepared, prepare, proofOf, type StepUpRequest, stepUpMessage } from "./stepup";
+import { ACTIONS, appliesTo, type Prepared, prepare, proofOf, type StepUpRequest, stepUpMessage } from "./stepup";
 import { KEY_FAILURE_TEXT, touchKey } from "./webauthn";
 
 export type Phase =
@@ -40,7 +40,7 @@ export function StepUpView({ request, phase, error, onSubmit, onRetry, onCancel 
         </dd>
         <dt>Applies to</dt>
         <dd>
-          {scope === "user" ? "Your sign-in, not an account" : (prepared?.account ?? "Checking the account…")}
+          {scope === "user" ? appliesTo(request) : (prepared?.account ?? "Checking the account…")}
         </dd>
         {request.summary.map((item) => (
           <div key={item.name} className={styles.fact}>
