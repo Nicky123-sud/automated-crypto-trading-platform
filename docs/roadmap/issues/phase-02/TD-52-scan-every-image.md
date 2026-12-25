@@ -1,10 +1,10 @@
-# [TD-50] Scan the risk, marketfeed and practicefeed images as well
+# [TD-52] Scan the risk, marketfeed and practicefeed images as well
 
 | Field | Value |
 |---|---|
-| ID | TD-50 |
+| ID | TD-52 (filed as TD-50 on 25 Dec 2026; renumbered the same day because #364 has that ID) |
 | Phase | 2: Backend and dashboard |
-| State | **SPEC**, filed 25 Dec 2026 from the independent review of PR #181 (R-3). Not READY |
+| State | **IN REVIEW**: named READY for the 25 Dec 2026 run (lane 3, S1) |
 | GitHub | #363 |
 | Labels | `priority:medium`, `type:security`, `area:infra` |
 | Depends on | S2-11 (#45, PR #181) |

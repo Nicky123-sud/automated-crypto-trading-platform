@@ -109,3 +109,13 @@ export function formatDecimal(
   const isZero = /^[0,.]*$/.test(body);
   return negative && !isZero ? `-${body}` : body;
 }
+
+/** A fraction as a percentage with two decimals, on strings: "0.0523" -> "5.23%". */
+export function formatPercent(fraction: string | null | undefined): string | null {
+  const plain = formatDecimal(fraction);
+  if (plain === null) {
+    return null;
+  }
+  const shifted = formatDecimal(`${plain.replace(/,/g, "")}E2`, { places: 2 });
+  return shifted === null ? null : `${shifted}%`;
+}
