@@ -29,55 +29,57 @@ export function DataTable<Row>({ caption, columns, rowKey, state }: Props<Row>) 
   return (
     <DataView name={caption} state={state}>
       {(rows) => (
-        <table className="data-table">
-          <caption>{caption}</caption>
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c.key} scope="col" className={classes(c)}>
-                  {c.header}
-                </th>
-              ))}
-              {secondary.length > 0 ? (
-                <th scope="col" className="details-cell">
-                  More
-                </th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={rowKey(row)}>
-                {columns.map((c, i) =>
-                  i === 0 ? (
-                    <th key={c.key} scope="row" className={classes(c)}>
-                      {c.cell(row)}
-                    </th>
-                  ) : (
-                    <td key={c.key} className={classes(c)}>
-                      {c.cell(row)}
-                    </td>
-                  ),
-                )}
+        <div className="table-scroll">
+          <table className="data-table">
+            <caption>{caption}</caption>
+            <thead>
+              <tr>
+                {columns.map((c) => (
+                  <th key={c.key} scope="col" className={classes(c)}>
+                    {c.header}
+                  </th>
+                ))}
                 {secondary.length > 0 ? (
-                  <td className="details-cell">
-                    <details>
-                      <summary>Details</summary>
-                      <dl>
-                        {secondary.map((c) => (
-                          <div key={c.key}>
-                            <dt>{c.header}</dt>
-                            <dd>{c.cell(row)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                  </td>
+                  <th scope="col" className="details-cell">
+                    More
+                  </th>
                 ) : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={rowKey(row)}>
+                  {columns.map((c, i) =>
+                    i === 0 ? (
+                      <th key={c.key} scope="row" className={classes(c)}>
+                        {c.cell(row)}
+                      </th>
+                    ) : (
+                      <td key={c.key} className={classes(c)}>
+                        {c.cell(row)}
+                      </td>
+                    ),
+                  )}
+                  {secondary.length > 0 ? (
+                    <td className="details-cell">
+                      <details>
+                        <summary>Details</summary>
+                        <dl>
+                          {secondary.map((c) => (
+                            <div key={c.key}>
+                              <dt>{c.header}</dt>
+                              <dd>{c.cell(row)}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </DataView>
   );
