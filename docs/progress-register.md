@@ -78,6 +78,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** a backend slot (free: #317 holds one), CI, Claude Web's review, the owner's "merge N" (critical: exchange integration). Then the owner's written authorisation of named cases (CO-8a section 14) and the run on the owner's laptop.
 - **Next recommended task:** TD-39 (#319), cancel on halt H-3 to H-5.
 
+## 2026-12-24 TD-44: a trade whose price has already passed its stop closes at once (#349) (Claude Web, cloud session)
+- **Objective:** no open trade is left with only the 10% backstop when an approved stop exists.
+- **Implementation completed:** if the price is at or below the approved stop when Freqtrade asks for it, the strategy base sets the stop at the price itself, so Freqtrade closes the trade at market. Before, it answered 0, which Freqtrade ignores.
+- **How it was found:** CI's `practice end-to-end` job failed at random on #340 and #346, at "its stop closes it at a loss". The independent review of #346 confirmed the cause in the pinned Freqtrade: entry 500, stop 491.01, first price 486.20, no exit until 449.
+- **Files changed:** `engine/strategy/base.py`, its container test, `risk/e2e/practice_run.py` (one price move now fills the entry and passes its stop, so the case is hit every time), the TD-44 spec.
+- **Tests executed (local, VERIFIED):** end to end 30 of 30 with the fix; the same step failed without it. In the pinned Freqtrade 89 tests ran: 72 pass and 17 backtest cases need Binance and run in CI. `engine/tests` 852 passed, 4 skipped. ruff, mypy and governance clean.
+- **Security findings:** none. No limit changed.
+- **Known limitations:** backtests do not have the gap, by reading the pinned source, not by a run. On a real exchange the stop order would be refused as triggering at once, and Freqtrade then exits at market (INFERRED; testnet runs are not authorised).
+- **Outstanding dependencies:** none. Independent review of `beedee5`: PASS. The owner approved the merge on 25 Dec 2026 ("merge 350").
+- **Next recommended task:** #346.
+
 ## 2026-12-24 TD-40 (#321): one-command local start and stop, and the API's local settings (Claude Code, cloud session)
 - **Objective:** the owner starts the whole practice-mode stack with one PowerShell command, sees the dashboard in the browser, and stops it with one command (owner's directive, 24 Dec 2026).
 - **Implementation completed:** `afrikafx.cmd` and `scripts/afrikafx.py` (start, status, owner, logs, stop; standard library only); compose passes the WebAuthn, origin and dry-run-bot settings to `api` only; the API treats an empty setting as unset (`env_ignore_empty`), and an empty required secret still stops it. **Defect fixed:** `engine/marketfeed/Dockerfile` did not copy the `backtest` and `risk` workspace members, so the live-price image could not be built from `main`; no CI job built it.
@@ -87,6 +98,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no strategy trades yet (#325 to #331); a failed service is not restarted (#332); the start command does not start `practicefeed` (#341) yet. NOT VERIFIED on the owner's Windows computer.
 - **Outstanding dependencies:** the owner's "merge N" (critical: auth settings and a CI workflow).
 - **Next recommended task:** service health and practice-mode indicators on the dashboard (#290), then the browser tests of #181.
+
+## 2026-12-24 Governance: A73 list tightened (#307) (Claude Web, cloud session)
+- **Objective:** close a gap found by running the merged policy (`d77d42f`) against every open PR: #206, the M19 testnet order authorisation package, was held only for being a draft.
+- **Implementation completed:** nothing named for the testnet or M19 can auto-merge, nor Phase 8 and 9 tickets, nor `docs/sprint-1/`. #206 carries `needs:owner-decision` until this merges.
+- **Known limitations:** A73 is not in force: the ruleset does not require `automerge-policy` and `CodeQL` yet.
+- **Outstanding dependencies:** the owner's "merge N" (critical: merge rules).
+- **Next recommended task:** the ruleset step, then one trial PR.
 
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
