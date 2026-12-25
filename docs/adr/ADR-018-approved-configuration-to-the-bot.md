@@ -25,7 +25,10 @@
 - `risk_app` may read `strategy_configs` and `config_approvals` of its session account (migration 0027), and nothing else new.
 - After a change of strategy, the old strategy's own exit signals no longer run. Its positions keep their protective stops, and the new strategy's exit rules apply to them.
 - A configuration in force cannot be withdrawn yet, only replaced or halted (a follow-up ticket).
-- Practice mode only. Testnet needs its own decision (S4-24, #329).
+- With the one shared service key, the route answers for any account named in the request, private parameters included, as approvals do. Per-account keys (TD-33) are therefore required before a second account trades.
+- While the bot restarts (seconds), nobody watches the simulated stops. The new settings are prepared after the old bot has stopped; preparing them first would shorten this.
+- Practice mode only. Testnet needs its own decision (S4-24, #329), which must also answer what happens when a restart falls between sending an order and storing it.
+- An approval does not name the version of the strategy's code. That code changes only through a merge by the owner.
 - The gate still refuses every ordinary entry: its thresholds (#64), the stop-distance limits and the G2 result have no approved source. This record approves none of them.
 
 **Evidence.** `risk/tests/test_configuration*.py`, `engine/tests/test_launcher.py`, `engine/strategy/container_tests/test_approved_configuration.py`, and `risk/e2e/practice_run.py`, which starts with nothing approved, waits out the delay, trades version 1, changes to version 2 with two positions open, and searches every log for the private parameter.

@@ -280,7 +280,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 engine,
                 latency,
                 started,
-                utc(now()),
+                lambda: utc(now()),
                 caller=_caller(request),
                 inputs=_Inputs(limits, practice_filters or {}, adjust),
             )
@@ -706,7 +706,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     engine: AsyncEngine | None,
     latency: Latency,
     started: int,
-    now: datetime,
+    clock: Callable[[], datetime],
     *,
     caller: auth.CallerKey | None = None,
     inputs: _Inputs,
@@ -738,6 +738,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         decision = Decision("refuse", tuple(_reasons(error)))
         fields = _safe_fields(raw)
     else:
+        now = clock()
         halt = await _halt_of(engine, valid.account_id)
         reconciled = await _reconciliation_of(engine, valid.account_id)
         daily = await _daily_of(engine, valid.account_id, now)
@@ -765,7 +766,8 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         async with engine.begin() as conn:
             if again is not None and asked is not None:
                 await practice.lock(conn, account_id)
-                decision = again(await inputs.pre_trade(conn, asked, capital, now))
+                # The time after the wait for the lock: what took effect since then counts (S4-23).
+                decision = again(await inputs.pre_trade(conn, asked, capital, clock()))
             recorded = await record(conn, account_id, request_id, fields, decision)
     except Exception as exc:
         log.error("approval_unrecorded", reason="database", error_type=type(exc).__name__)

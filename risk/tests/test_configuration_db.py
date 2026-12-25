@@ -7,7 +7,8 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterator, Mapping
-from datetime import datetime, timedelta
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -20,6 +21,8 @@ from riskengine.checks import PreTrade
 from sqlalchemy import Engine, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
+from test_practice_db import FILTERS, LIMITS, Practice
+from test_pre_trade import BOUNDS
 from test_risk_service_db import (  # noqa: F401 - fixtures and helpers of the service DB tests
     BACKEND,
     NOW,
@@ -41,9 +44,9 @@ SECOND = timedelta(seconds=1)
 class Account:
     """An account with an owner who proposes and approves through the real functions."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(self, engine: Engine, account: uuid.UUID | None = None) -> None:
         self.engine = engine
-        self.id = new_account(engine)
+        self.id = account or new_account(engine)
         with engine.begin() as conn:
             self.user = conn.execute(
                 text(
@@ -116,6 +119,12 @@ class Account:
             " effective_at = approved_at - interval '2 days' WHERE config_id = :c",
             c=proposed[0],
         )
+        return proposed[0]
+
+    def approve_now(self, allocation: str) -> uuid.UUID:
+        """A reduction: in force at once."""
+        proposed = self.propose(allocation, increasing=False)
+        self.approve(proposed)
         return proposed[0]
 
 
@@ -223,6 +232,42 @@ def test_a_row_that_is_not_what_was_approved_is_never_used(
     config = account.in_force()
     account.run(f"UPDATE strategy_configs SET {tampering} WHERE id = :c", c=config)  # noqa: S608
     assert ask(service(), account.id) == {"configurations": [], "invalid": 1}
+
+
+def test_a_changed_newest_row_never_brings_the_older_one_back(
+    service: Any, account: Account
+) -> None:
+    account.in_force()
+    newest = account.approve_now("0.2")
+    assert versions(service(datetime.now(UTC) + SECOND), account.id) == [2]
+    account.run("UPDATE strategy_configs SET allocation = 0.9 WHERE id = :c", c=newest)
+    found = ask(service(datetime.now(UTC) + SECOND), account.id)
+    assert found == {"configurations": [], "invalid": 1}
+
+
+def test_a_change_during_the_decision_counts(owner: Engine, risk_url: str) -> None:  # noqa: F811
+    """Version 1 passes the first decision; a reduction is approved before the one under the
+    lock. The entry names a configuration that is no longer in force, so it is refused."""
+    desk = Practice(owner, risk_url).start()
+    account = Account(owner, desk.account)
+    account.in_force()
+    decided: list[bool | None] = []
+
+    def adjust(pre: PreTrade) -> PreTrade:
+        effective = pre.gate_inputs.config_effective
+        decided.append(effective)
+        if len(decided) == 1:
+            account.approve_now("0.2")
+        return replace(pre, gate_stub_pass=effective is True, stop_bounds=BOUNDS)
+
+    engine = create_async_engine(risk_url, poolclass=NullPool)
+    app = create_app(engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=adjust)
+    desk.client = signing_client(app)
+    answer = desk.ask(strategy=STRATEGY, config_version="1")
+    assert decided == [True, False]
+    assert answer["decision"] == "refuse"
+    assert "strategy_config_not_effective" in answer["reasons"]
+    assert desk.ask(strategy=STRATEGY, config_version="2")["decision"] == "approve"
 
 
 def test_another_accounts_configuration_is_never_seen(
