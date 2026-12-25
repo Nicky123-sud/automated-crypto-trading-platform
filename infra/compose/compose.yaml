@@ -203,7 +203,10 @@ services:
     restart: unless-stopped
 
   # S4-21 (ADR-017): the practice account's prices, equity and book check. Opt-in profile:
-  # `docker compose --profile practice up -d`. It reads public prices, connects as risk_login, holds no exchange key and serves the one account the bot trades.
+  # `docker compose --profile practice up -d`. It reads public prices, connects as feed_login (which cannot
+  # write an approval, an order or a fill), holds no exchange key and serves the bot's one account.
+  # Before the first start: `uv run python -m db.roles provision-feed-login`. Without its password it
+  # cannot connect; the other services do not need it.
   practicefeed:
     profiles: ["practice"]
     build:
@@ -214,7 +217,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://risk_login:${RISK_DB_PASSWORD:?set RISK_DB_PASSWORD in infra/compose/.env}@db:5432/trading
+      DATABASE_URL: postgresql+psycopg://feed_login:${FEED_DB_PASSWORD:-}@db:5432/trading
       TRADEPLAT_ACCOUNT_ID: ${TRADEPLAT_ACCOUNT_ID:-}
     # Healthy while a tick succeeded in the last 45 seconds (one runs every 10).
     healthcheck:

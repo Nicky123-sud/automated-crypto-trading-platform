@@ -631,6 +631,7 @@
               "effective",
               "superseded",
               "cancelled",
+              "withdrawn",
               "inactive",
               "invalid"
             ],
@@ -665,9 +666,25 @@
             ],
             "title": "Superseded By"
           },
+          "timeframe": {
+            "title": "Timeframe",
+            "type": "string"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
           }
         },
         "required": [
@@ -677,6 +694,7 @@
           "pairs",
           "allocation",
           "params",
+          "timeframe",
           "risk_increasing",
           "config_hash",
           "state",
@@ -685,7 +703,8 @@
           "effective_at",
           "cancelled_at",
           "superseded_at",
-          "superseded_by"
+          "superseded_by",
+          "withdrawn_at"
         ],
         "title": "ConfigOut",
         "type": "object"
@@ -2978,6 +2997,35 @@
         ],
         "title": "ViewerOut",
         "type": "object"
+      },
+      "WithdrawnOut": {
+        "properties": {
+          "cancelled": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Cancelled",
+            "type": "array"
+          },
+          "config_id": {
+            "format": "uuid",
+            "title": "Config Id",
+            "type": "string"
+          },
+          "withdrawn_at": {
+            "format": "date-time",
+            "title": "Withdrawn At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "config_id",
+          "withdrawn_at",
+          "cancelled"
+        ],
+        "title": "WithdrawnOut",
+        "type": "object"
       }
     }
   },
@@ -4190,6 +4238,59 @@
           }
         },
         "summary": "Cancel",
+        "tags": [
+          "strategies"
+        ]
+      }
+    },
+    "/api/v1/configs/{config_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_api_v1_configs__config_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "config_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Config Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawnOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw",
         "tags": [
           "strategies"
         ]

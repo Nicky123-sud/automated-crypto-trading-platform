@@ -11,7 +11,7 @@ the check that the bot runs the approved strategy configuration (S4-23). Nothing
 reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
-users. About six minutes; exit code 0 only if every check passed.
+users. About eight minutes; exit code 0 only if every check passed.
 """
 
 from __future__ import annotations
@@ -60,9 +60,11 @@ CAPITAL: Final = 10_000
 CAPS: Final = (D("0.30"), D("0.60"))
 RISK_PORT, MARKET_PORT = 18100, 18200
 BOT: Final = "practice-e2e-bot"
+PAIRS: Final = ("BNB/USDT", "BTC/USDT", "ETH/USDT")
 STRATEGY: Final = "practice_loop"
 TRADED: Final = ROOT / "risk" / "e2e" / "strategies" / f"{STRATEGY}.py"
 CASH: Final = ROOT / "engine" / "user_data" / "strategies" / "no_signal_strategy.py"
+CANDLES: Final = "5m"  # the approved size; the strategy's code says 1d, the settings 1m
 SIGNAL_VOLUME: Final = "137.2468"  # the approved parameter: private, so it may be in no log
 
 
@@ -72,6 +74,8 @@ class Market:
     def __init__(self) -> None:
         self.prices = {"BTCUSDT": D("50000"), "ETHUSDT": D("2000"), "BNBUSDT": D("500")}
         self.signals: set[str] = set()
+        self.candle_size = ""  # of the last candles asked for
+        self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
         self.info = info.read_bytes()
 
@@ -90,18 +94,19 @@ class Market:
             tick = D("0.01")
             bids = [[f"{price - tick * i}", "1000"] for i in range(20)]
             asks = [[f"{price + tick * (i + 1)}", "1000"] for i in range(20)]
+            self.prices[symbol] = self.falls.pop(symbol, price)
             return {"lastUpdateId": now, "bids": bids, "asks": asks}
         if name == "klines":
+            self.candle_size = query["interval"][0]
             limit = int(query.get("limit", ["500"])[0])
-            minute = 60_000
-            last = now // minute * minute
-            first = int(query.get("startTime", [last - (limit - 1) * minute])[0])
-            first = max(-(-first // minute) * minute, last - (limit - 1) * minute)
+            step = {"1m": 60_000, "5m": 300_000}[self.candle_size]
+            last = now // step * step
+            first = int(query.get("startTime", [last - (limit - 1) * step])[0])
+            first = max(-(-first // step) * step, last - (limit - 1) * step)
             at = str(self.prices[symbol])
-            volume = "1000" if symbol in self.signals else "1"
             return [
-                [t, at, at, at, at, volume, t + minute - 1, "1", 1, "1", "1", "0"]
-                for t in range(first, last + 1, minute)
+                [t, at, at, at, at, "1", t + step - 1, "1", 1, "1", "1", "0"]
+                for t in range(first, last + 1, step)
             ]
         rows = [
             {
@@ -113,7 +118,7 @@ class Market:
                 "askPrice": str(p + D("0.01")),
                 "askQty": "1000",
                 "quoteVolume": "1000000",
-                "volume": "1000",
+                "volume": "1000" if s in self.signals else "1",  # what the test strategy reads
                 "closeTime": now,
             }
             for s, p in self.prices.items()
@@ -201,6 +206,15 @@ class Run:
         )
         return [(r[0], r[1], r[2]) for r in found]
 
+    def replaced_stops(self) -> int:
+        """Stops the bot itself cancelled, unfilled."""
+        with sqlite3.connect(f"file:{self.bot_db}?mode=ro", uri=True) as conn:
+            found = conn.execute(
+                "SELECT count(*) FROM orders WHERE ft_order_side = 'stoploss'"
+                " AND status = 'canceled' AND NOT coalesce(filled, 0)"
+            )
+            return int(found.fetchone()[0])
+
     def orders_agree(self) -> bool:
         """Every order the bot still knows is on record once, in the same state, and the others
         are the entries it cancelled unfilled (Freqtrade deletes those)."""
@@ -233,17 +247,20 @@ class Run:
         )
         return {r[0] for r in found}
 
+    def login(self, cur: psycopg.Cursor[Any], command_name: str) -> str:
+        """The connection of one service, as its own login role."""
+        spec, password = roles.LOGINS[command_name], secrets.token_urlsafe(24)
+        roles.provision_login(cur, password, spec)
+        url = make_url(self.owner_url).set(username=spec.login, password=password)
+        return url.render_as_string(hide_password=False)
+
     def setup(self) -> None:
         command.upgrade(Config(str(ROOT / "db" / "alembic.ini")), "head")
-        password = secrets.token_urlsafe(24)
         plain = self.owner_url.replace("postgresql+psycopg://", "postgresql://", 1)
         with psycopg.connect(plain) as raw, raw.cursor() as cur:
-            roles.provision_login(cur, password, roles.LOGINS["provision-risk-login"])
-        self.risk_url = (
-            make_url(self.owner_url)
-            .set(username="risk_login", password=password)
-            .render_as_string(hide_password=False)
-        )
+            self.risk_url, self.feed_url = (
+                self.login(cur, name) for name in ("provision-risk-login", "provision-feed-login")
+            )
         with self.db.begin() as conn:
             if conn.execute(text("SELECT count(*) FROM users")).scalar_one():
                 raise SystemExit("this database has users: use an empty throwaway database")
@@ -282,12 +299,11 @@ class Run:
                 {"a": self.account, "u": user},
             )
 
-    def approve(self, allocation: str) -> uuid.UUID:
+    def approve(self, allocation: str) -> None:
         """Propose and approve a configuration through the database's own functions (in use the
         owner does it through the API with a hardware key)."""
-        pairs = ("BNB/USDT", "BTC/USDT", "ETH/USDT")
         content = Configuration(
-            STRATEGY, 0, pairs, D(allocation), {"signal_volume": D(SIGNAL_VOLUME)}
+            STRATEGY, 0, PAIRS, D(allocation), {"signal_volume": D(SIGNAL_VOLUME)}, CANDLES
         )
         digest = config_hash(content)
         with self.db.begin() as conn:
@@ -298,20 +314,20 @@ class Run:
                 ),
                 {"a": str(self.account), "u": str(self.user)},
             )
-            config: uuid.UUID
             config, self.version = conn.execute(
                 text(
                     "SELECT * FROM strategy_config_propose(:u, :a, :s, CAST(:p AS jsonb), :pairs,"
-                    " CAST(:q AS numeric), false, :h)"
+                    " CAST(:q AS numeric), false, :h, :t)"
                 ),
                 {
                     "u": self.user,
                     "a": self.account,
                     "s": STRATEGY,
                     "p": json.dumps({"signal_volume": SIGNAL_VOLUME}),
-                    "pairs": list(pairs),
+                    "pairs": list(PAIRS),
                     "q": allocation,
                     "h": digest,
+                    "t": CANDLES,
                 },
             ).one()
             result = conn.execute(
@@ -320,7 +336,27 @@ class Run:
             ).scalar_one()
         if result != "approved":
             raise SystemExit(f"the configuration was not approved: {result}")
-        return config
+
+    def withdraw(self) -> None:
+        """End the configuration in force (in use through the API with a hardware key)."""
+        with self.db.begin() as conn:
+            conn.execute(
+                text(
+                    "SELECT set_config('app.user_id', :u, true),"
+                    " set_config('app.account_id', :a, true)"
+                ),
+                {"a": str(self.account), "u": str(self.user)},
+            )
+            result = conn.execute(
+                text(
+                    "SELECT w.result FROM strategy_configs c, LATERAL"
+                    " strategy_config_withdraw(:u, :a, c.id, repeat('0', 64)) w"
+                    " WHERE c.account_id = :a AND c.version = :v"
+                ),
+                {"u": self.user, "a": self.account, "v": self.version},
+            ).scalar_one()
+        if result != "withdrawn":
+            raise SystemExit(f"the configuration was not withdrawn: {result}")
 
     # The processes --------------------------------------------------------------------------
 
@@ -352,7 +388,7 @@ class Run:
     def practice_feed(self) -> None:
         # The first tick as of just after midnight, as for a feed that was running then.
         async def midnight() -> None:
-            engine = create_async_engine(self.risk_url)
+            engine = create_async_engine(self.feed_url)
             at = datetime.now(UTC).replace(hour=0, minute=0, second=1, microsecond=0)
 
             async def no_prices() -> dict[str, Mark]:
@@ -365,6 +401,7 @@ class Run:
         self.spawn(
             "feed",
             "risk.e2e.practice_feed",
+            DATABASE_URL=self.feed_url,
             MARKET_PORT=str(MARKET_PORT),
             TRADEPLAT_ACCOUNT_ID=str(self.account),
         )
@@ -384,6 +421,10 @@ class Run:
         (self.work / "config.json").write_text(json.dumps(config))
         self.bot_db.parent.mkdir()
         self.bot_db.parent.chmod(0o777)  # the container's user writes its own database here
+        # This script reads that database under another user. SQLite gives its two shared files the
+        # database's own mode, so whichever user creates them, the bot can always write.
+        self.bot_db.touch()
+        self.bot_db.chmod(0o666)
         self.work.chmod(0o755)
         mounts = {
             self.work / "config.json": "/config.json:ro",
@@ -496,6 +537,8 @@ class Run:
             market.prices[symbol] -= D("0.01")
         self.wait("both fill and reach the books", lambda: len(self.fills()) == 2)
         self.agree("after two entries")
+        size = market.candle_size
+        self.check("the bot runs on the approved candle size", size == CANDLES, size)
 
         # Both positions fall 1%, above their stops: equity must show it while they are open.
         market.prices |= {"BTCUSDT": D("49500"), "ETHUSDT": D("1980")}
@@ -547,7 +590,7 @@ class Run:
             "with nothing approved the bot runs in cash and says so",
             lambda: any(cash in line for line in self.beats()),
         )
-        config = self.approve("1")
+        self.approve("1")
         answer = self.client().configurations()
         self.check(
             "a new approval is not handed over during its 24 hours",
@@ -555,12 +598,34 @@ class Run:
         )
         time.sleep(20)  # longer than the launcher waits between two questions
         self.check("the bot is still in cash, whatever the signals", self.bot_orders() == 0)
-        self.rows(  # two days pass
-            "UPDATE config_approvals SET approved_at = approved_at - interval '2 days',"
-            " effective_at = approved_at - interval '2 days' WHERE config_id = :c",
-            c=config,
-        )
+        self.two_days_pass()
         self.wait("in force, the bot reports the approved version", lambda: self.reports(1))
+
+    def two_days_pass(self) -> None:
+        """For the approvals: every one of them moves back."""
+        self.rows(
+            "UPDATE config_approvals SET approved_at = approved_at - interval '2 days',"
+            " effective_at = effective_at - interval '2 days',"
+            " withdrawn_at = withdrawn_at - interval '2 days' WHERE account_id = :a"
+        )
+
+    def withdrawn(self) -> None:
+        """TD-48: with a position open the owner withdraws the configuration. The bot goes to cash,
+        and the stop still closes the position. The same content then waits 24 hours again."""
+        self.withdraw()
+        cash = "cash: no_approved_configuration"
+        self.wait("a withdrawal puts the bot in cash", lambda: cash in self.beats()[-1])
+        self.check("the open position is kept", self.bot_money()[1]["ETH"] > 0)
+        self.market.prices["ETHUSDT"] = D("1945")
+        self.wait("a fall still closes ETH and reaches the books", lambda: len(self.fills()) == 4)
+        self.approve("0.9")
+        answer = self.client().configurations()
+        self.check(
+            "approving the same again waits 24 hours, and nothing older returns",
+            answer is not None and answer["configurations"] == [],
+        )
+        self.two_days_pass()
+        self.wait("then the bot runs version 3", lambda: self.reports(3))
 
     def beats(self) -> list[str]:
         return [line for line in docker("logs", BOT).splitlines() if "Bot heartbeat" in line]
@@ -581,10 +646,17 @@ class Run:
     def losses(self) -> None:
         market = self.market
         # An exit while the risk service is down: the bot exits, the report arrives later.
+        # The bot restarts, so it places a new stop. The price falls the moment after, and in the
+        # same loop the bot replaces that stop by a market exit (TD-51).
         self.stop("risk")
-        market.prices["BTCUSDT"] = D("48620")  # just above the stop's limit: any exit fills here
+        docker("stop", "-t", "20", BOT)
+        market.falls["BTCUSDT"] = D("48620")
+        docker("start", BOT)
+        up = lambda: docker("logs", BOT).count("Changing state to: RUNNING") > 2  # noqa: E731
+        self.wait("the bot starts again while the risk service is down", up)
         sold = lambda: self.bot_money()[1]["BTC"] == 0  # noqa: E731
-        self.wait("the stop closes BTC while the risk service is down", sold)
+        self.wait("the bot closes BTC while the risk service is down", sold)
+        self.check("its stop was replaced in the same loop", self.replaced_stops() == 1)
         self.check("the books do not know yet", self.balances()["BTC"] > 0)
         self.risk_service()
         self.wait(
@@ -593,8 +665,7 @@ class Run:
         self.agree("after the outage")
 
         # Two more losing trades of about 0.75% each pass the 2% daily loss.
-        market.prices["ETHUSDT"] = D("1945")
-        self.wait("a fall closes ETH and reaches the books", lambda: len(self.fills()) == 4)
+        self.withdrawn()
         market.signals.add("BNBUSDT")
         self.wait("below 2% a third trade is still approved", lambda: self.open_buys() == 1, 90)
         self.halted_entry()
@@ -603,12 +674,13 @@ class Run:
         self.wait("it fills and reaches the books", lambda: len(self.fills()) >= 5)
         self.wait("it is closed at once, not at the 10% backstop", lambda: len(self.fills()) == 6)
         self.agree("after three exits")
+        market.signals |= {"BTCUSDT", "ETHUSDT"}  # whichever pair Freqtrade unlocks first
         cash = self.balances()["USDT"]
         self.check("the day has lost more than 2%", cash < CAPITAL * D("0.98"), f"{cash:.2f}")
         self.wait(
             "the bot's next entry is refused by the 2% daily loss limit",
-            lambda: "daily_loss_limit" in self.refusals("BNB/USDT"),
-            150,
+            lambda: any("daily_loss_limit" in self.refusals(p) for p in PAIRS),
+            330,  # Freqtrade leaves a pair alone until the candle after its exit
         )
         # Unknown equity refuses with the same reason, so the recorded cause is checked too.
         pauses = [
