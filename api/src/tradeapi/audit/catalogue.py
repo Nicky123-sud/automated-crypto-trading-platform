@@ -77,6 +77,9 @@ EVENTS: Final[dict[str, Event]] = {
     "account.strategy_config.cancelled": Event(
         "strategy", "info", "A strategy configuration was cancelled", _CONFIG
     ),
+    "account.strategy_config.withdrawn": Event(
+        "strategy", "warning", "A strategy configuration was withdrawn", _CONFIG
+    ),
     "account.strategy_config.superseded": Event(
         "strategy", "info", "A strategy configuration was replaced by a newer one", _CONFIG
     ),

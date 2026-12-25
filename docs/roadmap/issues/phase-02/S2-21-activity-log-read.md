@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-21 |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **IN PROGRESS** (25 Dec 2026): the API is built (Part A); the page (Part B) follows S2-15j |
+| State | **IN REVIEW** (25 Dec 2026): the API (Part A) and the page (Part B) |
 | GitHub | #294 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-06 (audit hash chain, DONE); S2-15j for the page |
@@ -71,10 +71,11 @@ Critical if a grant or view is added: owner's individual "merge N". Filing this 
 4. **Sign-in events belong to no account,** so they are platform events and only the platform owner sees them. A user's own sign-ins are on the list of their sessions (TD-32).
 5. The reference is the event's number in the log. It rises with every event on the platform, so two references hint at how much happened in between, and nothing else.
 
-## Evidence for Part A (25 Dec 2026)
+## Evidence (25 Dec 2026)
 
 | Criterion | Where |
 |---|---|
 | Own events only; platform events for the platform owner alone | `api/tests/audit/test_activity_routes.py::test_an_account_sees_only_its_own_events`, `::test_only_the_platform_owner_sees_platform_events`, RBAC matrix |
 | No secret, IP or hash | `::test_nothing_identifying_is_ever_served`, `api/tests/audit/test_catalogue.py` |
 | Append-only | `::test_the_api_cannot_write_the_audit_log`, `::test_there_is_no_route_that_changes_an_event`, `db/tests/test_audit_chain.py` |
+| Activity Logs page on the shared table | `web/src/features/activity/Activity.test.tsx`, `web/e2e/activity.spec.ts` |

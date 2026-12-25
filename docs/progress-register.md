@@ -67,15 +67,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
-## 2026-12-25 S2-21 Part A (#294): the activity log's API (Claude Code, cloud session)
+## 2026-12-25 S2-21 (#294): the activity log (Claude Code, cloud session)
 - **Objective:** users can read who did what and when in their own account.
-- **Implementation completed:** two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
-- **Files changed:** `api/src/tradeapi/audit/`, `api/tests/audit/`, API schema; documents.
-- **Tests executed (VERIFIED, local):** cross-account, platform-only, forbidden fields, paging, filters, and no write possible; the RBAC matrix; types and lint.
+- **Implementation completed:** page `/activity` (menu item Activity Logs) on the shared table, with type and date filters kept in the address and "Show older"; two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
+- **Files changed:** `web/src/features/activity/`, its page and menu entry, `web/e2e/activity.spec.ts`, `api/src/tradeapi/audit/`, `api/tests/audit/`, API schema; documents.
+- **Tests executed (VERIFIED, local):** cross-account, platform-only, forbidden fields, paging, filters, and no write possible; the RBAC matrix; types and lint; 547 web unit tests. The browser test passed in Chromium against the running API; the events in it are given by the test.
 - **Security findings:** none.
-- **Known limitations:** no page yet (Part B, after #283). A user's own sign-ins are platform events and are not in the account's log. No index by account: reading slows down when the log holds very many rows.
-- **Outstanding dependencies:** the owner's "merge N"; #294 stays open for Part B.
-- **Next recommended task:** Part B on the shared table.
+- **Known limitations:** a user's own sign-ins are platform events and are not in the account's log. No index by account: reading slows down when the log holds very many rows.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S2-12 Part B (#46).
 
 ## 2026-12-25 S4-14 Part C (#72), Phase 4 run 5 backend 4: adversarial tests for caller keys, halt answers, cancel on halt and the ledger (Claude Code)
 - **Objective:** attack the work merged since Part B, from an attacker's point of view; tests only.

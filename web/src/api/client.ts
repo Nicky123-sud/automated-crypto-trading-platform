@@ -42,6 +42,17 @@ export type GateReasons = Schemas["GateReasons"];
 // S2-17: component health and the state of the account's practice bot.
 export type SystemHealth = Schemas["SystemHealthOut"];
 export type Bot = Schemas["BotOut"];
+// S2-21: what happened, in words. The platform's own events are for the platform owner only.
+export type ActivityPage = Schemas["ActivityPage"];
+export type PlatformActivityPage = Schemas["PlatformActivityPage"];
+export type ActivityType = Schemas["ActivityOut"]["type"];
+export interface ActivityQuery {
+  type?: ActivityType;
+  /** ISO 8601 with a time zone; `until` itself is not included. */
+  since?: string;
+  until?: string;
+  cursor?: string;
+}
 export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
 export type Timeframe = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
 export interface CandleQuery {
@@ -184,6 +195,12 @@ export function createClient(fetcher: Fetcher = browserFetch) {
         cursor ? { cursor } : undefined,
         { account_id: accountId },
       ),
+    activity: (accountId: string, q: ActivityQuery = {}) =>
+      call<ActivityPage>(fetcher, "/api/v1/accounts/{account_id}/activity", { method: "GET" }, { ...q }, {
+        account_id: accountId,
+      }),
+    platformActivity: (q: ActivityQuery = {}) =>
+      call<PlatformActivityPage>(fetcher, "/api/v1/platform/activity", { method: "GET" }, { ...q }),
     backtest: (runId: string) =>
       call<BacktestRun>(fetcher, "/api/v1/backtests/{run_id}", { method: "GET" }, undefined, {
         run_id: runId,
