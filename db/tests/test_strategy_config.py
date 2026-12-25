@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from tradeapi.strategies.classify import ConfigError, content
+from tradeapi.strategies.classify import TIMEFRAMES, ConfigError, content
 
 from .test_invitations import add_account, add_user
 
@@ -32,15 +32,17 @@ HASH = "a" * 64
 ASSERTION = "b" * 64
 PROPOSE = (
     "SELECT config_id, version FROM strategy_config_propose(:u, :a, 'ema_rsi_trend',"
-    " CAST(:p AS jsonb), ARRAY['BTC/USDT'], 0.25, :inc, :h)"
+    " CAST(:p AS jsonb), ARRAY['BTC/USDT'], 0.25, :inc, :h, '5m')"
 )
 APPROVE = (
     "SELECT result, approved_at, effective_at FROM strategy_config_approve(:u, :a, :c, :h, :x)"
 )
+WITHDRAW = "SELECT result, cancelled FROM strategy_config_withdraw(:u, :a, :c, :x)"
 CANCEL = "SELECT strategy_config_cancel(:u, :a, :c)"
 GRANTED = (
-    "strategy_config_propose(uuid, uuid, text, jsonb, text[], numeric, boolean, text)",
+    "strategy_config_propose(uuid, uuid, text, jsonb, text[], numeric, boolean, text, text)",
     "strategy_config_approve(uuid, uuid, uuid, text, text)",
+    "strategy_config_withdraw(uuid, uuid, uuid, text)",
     "strategy_config_cancel(uuid, uuid, uuid)",
 )
 INTERNAL = "strategy_config_require_owner(uuid, uuid)"
@@ -128,12 +130,13 @@ def propose_config(  # noqa: PLR0913 - one argument per configuration field
     pairs: tuple[str, ...] = ("BTC/USDT",),
     params: str = '{"stop_distance": "0.02"}',
     increasing: bool = False,
+    timeframe: str | None = "5m",
 ) -> str:
     act_as(conn, "api_app", world.alice, world.account_a)
     row = one(
         conn,
         "SELECT config_id FROM strategy_config_propose(:u, :a, 'ema_rsi_trend',"
-        " CAST(:p AS jsonb), CAST(:pairs AS text[]), CAST(:al AS numeric), :inc, :h)",
+        " CAST(:p AS jsonb), CAST(:pairs AS text[]), CAST(:al AS numeric), :inc, :h, :tf)",
         u=world.alice,
         a=world.account_a,
         p=params,
@@ -141,6 +144,7 @@ def propose_config(  # noqa: PLR0913 - one argument per configuration field
         al=allocation,
         inc=increasing,
         h=HASH,
+        tf=timeframe,
     )
     return str(row[0])
 
@@ -383,7 +387,7 @@ def test_the_table_refuses_bad_pairs_and_allocations(
     sql = (  # pairs is one of the fixed array literals in the parametrize list above
         "SELECT config_id FROM strategy_config_propose(:u, :a, 'probe', '{}', "  # noqa: S608
         + pairs
-        + ", CAST(:al AS numeric), TRUE, :h)"
+        + ", CAST(:al AS numeric), TRUE, :h, '5m')"
     )
     with pytest.raises(DBAPIError, match="check constraint"), conn.begin_nested():
         conn.execute(
@@ -750,3 +754,139 @@ def test_the_database_validates_like_the_api(
         j=json.dumps(params),
     )
     assert valid is expected
+
+
+# Withdrawal (TD-48) and the candle size (TD-49), migration 0028 ----------------------------------
+
+
+def withdraw(conn: Connection, world: World, config: str) -> tuple[object, ...]:
+    act_as(conn, "api_app", world.alice, world.account_a)
+    return one(conn, WITHDRAW, u=world.alice, a=world.account_a, c=config, x=ASSERTION)
+
+
+def later(conn: Connection, world: World, hours: int = 0) -> str | None:
+    """What is in force ``hours`` from now, by a clock that a withdrawal in this transaction (its
+    own clock has moved on) is behind."""
+    act_as(conn, "api_app", world.alice, world.account_a)
+    (found,) = one(
+        conn,
+        "SELECT strategy_config_in_force(:a, 'ema_rsi_trend',"
+        " clock_timestamp() + make_interval(hours => :h))",
+        a=world.account_a,
+        h=hours,
+    )
+    return None if found is None else str(found)
+
+
+def test_a_withdrawn_configuration_leaves_cash_and_nothing_older_returns(
+    conn: Connection, world: World
+) -> None:
+    older = propose_config(conn, world, allocation="0.5")
+    in_force(conn, world, older)
+    newer = propose_config(conn, world, allocation="0.2")
+    decide(conn, world, newer)  # a reduction: in force at once
+    assert later(conn, world) == newer
+    assert withdraw(conn, world, older) == ("not_in_force", None)
+    assert withdraw(conn, world, newer) == ("withdrawn", [])
+    assert [later(conn, world, h) for h in (0, 25, 24 * 365)] == [None] * 3
+    assert withdraw(conn, world, newer) == ("already_withdrawn", None)
+    assert decide(conn, world, newer)[0] == "already_approved"
+    # What was in force before the withdrawal is still answered for that moment.
+    (before,) = one(
+        conn,
+        "SELECT strategy_config_in_force(:a, 'ema_rsi_trend', now())",
+        a=world.account_a,
+    )
+    assert str(before) == newer
+
+
+def test_a_withdrawal_cancels_the_pending_increase(conn: Connection, world: World) -> None:
+    current = propose_config(conn, world)
+    in_force(conn, world, current)
+    pending = propose_config(conn, world, allocation="0.9", increasing=True)
+    assert decide(conn, world, pending) == ("approved", DAY, True)
+    assert withdraw(conn, world, pending) == ("not_in_force", None)  # cancel is for that
+    result, cancelled = withdraw(conn, world, current)
+    assert (result, [str(c) for c in cancelled]) == ("withdrawn", [pending])  # type: ignore[attr-defined]
+    assert later(conn, world, 25) is None
+
+
+def test_the_same_content_after_a_withdrawal_waits_24_hours(conn: Connection, world: World) -> None:
+    config = propose_config(conn, world)
+    in_force(conn, world, config)
+    # Another day: the withdrawal is in the past when the new approval is made.
+    withdraw(conn, world, config)
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", world.account_a)
+    conn.execute(
+        text(
+            "UPDATE config_approvals SET approved_at = approved_at - interval '25 hours',"
+            " effective_at = effective_at - interval '25 hours',"
+            " withdrawn_at = withdrawn_at - interval '25 hours' WHERE config_id = :c"
+        ),
+        {"c": config},
+    )
+    again = propose_config(conn, world, increasing=False)
+    assert decide(conn, world, again) == ("approved", DAY, True)
+    assert later(conn, world) is None and later(conn, world, 25) == again
+
+
+def test_a_withdrawal_is_possible_while_halted(conn: Connection, world: World) -> None:
+    config = propose_config(conn, world)
+    in_force(conn, world, config)
+    set_halt(conn, world_account=world.account_a, account=True, platform=True)
+    assert withdraw(conn, world, config)[0] == "withdrawn"
+
+
+def test_only_the_accounts_owner_withdraws(conn: Connection, world: World) -> None:
+    config = propose_config(conn, world)
+    in_force(conn, world, config)
+    for user in (world.viewer, world.owner, world.carol):
+        act_as(conn, "api_app", user, world.account_a)
+        with pytest.raises(DBAPIError, match="account owner only"), conn.begin_nested():
+            one(conn, WITHDRAW, u=user, a=world.account_a, c=config, x=ASSERTION)
+    act_as(conn, "api_app", world.carol, world.account_b)
+    assert one(conn, WITHDRAW, u=world.carol, a=world.account_b, c=config, x=ASSERTION) == (
+        "not_found",
+        None,
+    )
+    assert later(conn, world) == config
+
+
+@pytest.mark.parametrize(
+    ("stored", "proposed", "increasing"),
+    [
+        ("5m", "5m", False),
+        ("5m", "1h", True),
+        ("1d", "4h", True),
+        (None, "5m", False),
+        (None, "1h", True),
+    ],
+)
+def test_another_candle_size_is_a_risk_increase(
+    conn: Connection, world: World, stored: str | None, proposed: str, increasing: bool
+) -> None:
+    """``None``: a configuration from before 0028, read as 5m."""
+    config = propose_config(conn, world, timeframe=stored or "5m")
+    in_force(conn, world, config)
+    if stored is None:
+        conn.execute(text("RESET ROLE"))
+        set_local(conn, "app.account_id", world.account_a)
+        conn.execute(
+            text("UPDATE strategy_configs SET timeframe = NULL WHERE id = :c"), {"c": config}
+        )
+    change = propose_config(conn, world, allocation="0.1", timeframe=proposed)
+    expected = ("approved", DAY, True) if increasing else ("approved", AT_ONCE, False)
+    assert decide(conn, world, change) == expected
+
+
+@pytest.mark.parametrize(
+    ("timeframe", "error"), [("1m", "check constraint"), (None, "name the candle size")]
+)
+def test_a_proposal_names_one_of_the_five_candle_sizes(
+    conn: Connection, world: World, timeframe: str | None, error: str
+) -> None:
+    for size in TIMEFRAMES:
+        assert propose_config(conn, world, timeframe=size)
+    with pytest.raises(DBAPIError, match=error), conn.begin_nested():
+        propose_config(conn, world, timeframe=timeframe)
