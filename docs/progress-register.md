@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 TD-46: the same backtest slippage on every candle size (#353) (Claude Web, cloud session)
+- **Objective:** the same order in the same market costs the same in a backtest on any timeframe.
+- **Implementation completed:** `backtest.minutes` gives the cost model the 1-minute volume and ATR at each fill, the inputs the calibration is fitted on; before, a 4h backtest used the 4h candle's. The runner and the walk-forward read 1m candles as well, refuse a pair without any, count the missing ones in the report and put a digest of them in the inputs hash. A calibration file names its timeframe; another one, or none, is refused. The buy-and-hold baseline uses the same rule. Report versions are now `s3-04/v2` and `s3-05/v2`, and the paper comparison refuses the old one.
+- **Files changed:** `backtest/src/backtest/` (`minutes.py` new; `fills`, `calibrate`, `report`, `run`, `walkforward`, `walkforward_run`, `paper_compare`, `costs`), tests, ADR-005 (an implementation note; the decision is unchanged).
+- **Tests executed (local, VERIFIED):** `backtest/tests` on a real TimescaleDB all 548 tests pass, coverage 98.5%. One order costs exactly the same on 1m, 5m, 15m, 1h, 4h and 1d candles for alpha 0.3, 0.7 and 1.0, and for a limit and a stop reached inside the candle. Control: with the old rule put back, 12 of the 14 new tests in `test_minutes.py` fail. ruff, mypy, no-float, Bandit and governance clean.
+- **Security findings:** none. No calibrated value or result is in the repository (A32).
+- **Known limitations:** a backtest now needs 1m candles for its whole period, so the download is larger. NOT VERIFIED: the running time on years of real data. A calibration file written before this change must be made again (none is known to exist).
+- **Independent review (6d2882c, 25 Dec 2026):** changes required, one point, now fixed: a stop-loss whose 1-minute data was missing dropped out of the result, and the verdicts did not notice. An order that cannot be charged now makes the runner's verdict `inconclusive` and fails G1 and G2 with the count, the in-sample choice of variant included. Also: one database snapshot per run, and a lost connection is a failure, not a missing minute. Re-review of 1478ea2: one more path, also fixed: the paper comparison now refuses a backtest report that left an order out, and the sideways study refuses a report of the old version.
+- **Outstanding dependencies:** the re-review, then the owner's "merge N" (critical: a financial calculation).
+- **Next recommended task:** S4-23 (#328).
+
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
 - **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).
 - **Implementation completed:** builds on PR #181. New: sign-in once per user with saved sessions, wrong credentials, sessions, sign-out, restricted pages, service health, mode, halt banner, stale prices, empty states, failing backend; Firefox beside Chromium; video on failure; a `smoke` suite that is safe on the owner's own system; `docs/development/BROWSER_TESTS.md`. Base images moved to the 19 Dec 2026 builds, which hold the Debian fixes behind the 16 Trivy findings of 15 Dec.

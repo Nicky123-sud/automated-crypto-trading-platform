@@ -89,7 +89,7 @@ def test_the_cli_writes_a_private_versioned_file(
     (written,) = list(out.glob("costs_*.toml"))
     text = written.read_text(encoding="utf-8")
     assert 'version = "calibration_' in text and f'since = "{SINCE.isoformat()}"' in text
-    assert f"trades = {MIN_TRADES + 5}" in text
+    assert f"trades = {MIN_TRADES + 5}" in text and 'timeframe = "1m"' in text
     slippage, spreads = load_calibration(written, "BTC/USDT")
     assert abs(slippage.k - D("0.8")) / D("0.8") < D("0.05")
     assert spreads.fraction("ETH/USDT", SINCE.replace(hour=5)) == D("0.0006")
@@ -145,7 +145,7 @@ def test_an_unfittable_symbol_writes_nothing(tmp_path: Path) -> None:
 
 def test_a_broken_calibration_file_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "bad.toml"
-    path.write_text('version = "x"\n', encoding="utf-8")
+    path.write_text('version = "x"\ntimeframe = "1m"\n', encoding="utf-8")
     with pytest.raises(MoneyError, match="missing"):
         load_calibration(path, "BTC/USDT")
 
@@ -153,3 +153,12 @@ def test_a_broken_calibration_file_is_refused(tmp_path: Path) -> None:
 def test_the_private_directory_is_git_ignored() -> None:
     ignore = (Path(__file__).resolve().parents[2] / ".gitignore").read_text(encoding="utf-8")
     assert "backtest/.private/" in ignore
+
+
+@pytest.mark.parametrize("line", ["", 'timeframe = "5m"\n', "timeframe = 1\n"])
+def test_a_calibration_of_another_timeframe_is_refused(tmp_path: Path, line: str) -> None:
+    """TD-46: ``k`` and ``alpha`` are only right for the volume and ATR they were fitted on."""
+    path = tmp_path / "other.toml"
+    path.write_text(f'version = "x"\n{line}', encoding="utf-8")
+    with pytest.raises(MoneyError, match=r"run backtest\.calibrate again"):
+        load_calibration(path, "BTC/USDT")

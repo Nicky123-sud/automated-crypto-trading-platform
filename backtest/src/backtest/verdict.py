@@ -11,8 +11,10 @@ criterion):
 5. the Monte Carlo 95th-percentile drawdown is within the limit: below the approved 10% maximum
    drawdown (CLAUDE.md, approved risk limits). No out-of-sample trade means no estimate: fail.
 
-And one integrity rule: a window whose source looked ahead fails the verdict, since every other
-number from it is meaningless.
+And an integrity rule: a window whose source looked ahead fails the verdict, since every other
+number from it is meaningless. And a second one: an order left out because its fill could not be
+charged (``no_data``, for example a missing 1-minute candle), out of sample or while the in-sample
+winner was chosen, fails it too, with the count (TD-46).
 
 ``pass`` needs every criterion at both levels; anything else is ``fail`` with the reasons. A fail
 is a valid result (ticket decision 5). The reasons name criteria and window counts only, never a
@@ -37,6 +39,7 @@ CRITERIA: Final = (
     "deflated_sharpe_reported",
     "monte_carlo_drawdown",
     "no_lookahead",
+    "every_order_charged",
 )
 
 
@@ -72,6 +75,7 @@ def g2(result: WalkForward) -> dict[str, Any]:
         "windows": len(result.windows) >= MIN_WINDOWS,
         "stable_parameters": not result.jumps,
         "no_lookahead": not any(r.lookahead for r in result.windows),
+        "every_order_charged": not any(r.lost for r in result.windows),
     }
     if not shared["windows"]:
         reasons.append(f"{len(result.windows)} windows; G2 needs at least {MIN_WINDOWS}")
@@ -86,6 +90,12 @@ def g2(result: WalkForward) -> dict[str, Any]:
         reasons.append(
             f"the strategy looked ahead in {flagged} out-of-sample window(s): its entries"
             " changed when later candles were removed"
+        )
+    if not shared["every_order_charged"]:
+        lost = [r.lost for r in result.windows if r.lost]
+        reasons.append(
+            f"{sum(lost)} order(s) in {len(lost)} window(s) left out because the inputs of their"
+            " costs are missing (every variant and cost level counted)"
         )
     criteria: dict[str, dict[str, bool]] = {}
     for multiplier in COST_LEVELS:
