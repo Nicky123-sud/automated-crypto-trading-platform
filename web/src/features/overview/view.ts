@@ -4,7 +4,9 @@
  * - Real data only (owner rule, 7 Dec 2026, A40): a value the API did not send is `null` and the
  *   card says "unavailable" (or "no data"); nothing is ever shown as zero or as a sample.
  * - Every value carries its source label: LIVE, TESTNET, SIMULATED (dry-run) or UNAVAILABLE.
- *   An unknown source is treated as UNAVAILABLE.
+ *   An unknown source is treated as UNAVAILABLE. Market data (prices, candles) shows the label as
+ *   `LIVE MARKET DATA` or `MARKET DATA UNAVAILABLE` (TD-25), never the bare `LIVE`, so it is not
+ *   read as the trading environment or the execution state.
  * - Every number shown goes through `formatDecimal` (string operations only, NEW-6).
  * - A price is fresh only while the API says so and messages keep arriving; otherwise it is
  *   "stale since <time>", never the last price as if it were current.
