@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/api/client";
 import { OverviewClient } from "@/features/overview/OverviewClient";
+import { SystemStatusClient } from "@/features/system/SystemStatusClient";
 
 import { Shell, type ShellView } from "./Shell";
 import { viewForSession } from "./session";
@@ -63,11 +64,13 @@ export function ShellClient() {
     <Shell view={view} onSwitch={onSwitch}>
       {view.kind === "ready" ? (
         // Keyed by account: a switch remounts it, so no card ever shows the previous account's data.
-        <OverviewClient
-          key={active?.account_id ?? "none"}
-          accountName={active?.display_name ?? null}
-          hasActiveAccount={active !== undefined}
-        />
+        <Fragment key={active?.account_id ?? "none"}>
+          <SystemStatusClient />
+          <OverviewClient
+            accountName={active?.display_name ?? null}
+            hasActiveAccount={active !== undefined}
+          />
+        </Fragment>
       ) : null}
     </Shell>
   );

@@ -69,6 +69,13 @@ FORBIDDEN_OVERRIDES: Final = (
     "_report_trade",
     "_remember_entry",
     "_fills_reported",
+    # S4-22: the open orders reported, and the cancel of an unfilled entry while halted. A
+    # subclass could otherwise keep such an entry, or cancel exits on every loop.
+    "check_entry_timeout",
+    "check_exit_timeout",
+    "_report_open_orders",
+    "_placed",
+    "_orders_reported",
     # Instance state the base caches; a class attribute of the same name would pre-empt it.
     "_selected_client",
     "_approved_stops",

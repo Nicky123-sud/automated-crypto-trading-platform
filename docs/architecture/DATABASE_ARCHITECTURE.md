@@ -6,7 +6,7 @@ Engine: PostgreSQL 16 with TimescaleDB 2.32.2 (image pinned by digest in `infra/
 
 | Table | Kind | Key | Notes |
 |---|---|---|---|
-| `candles` | Hypertable (30-day chunks) | (exchange, symbol, timeframe, open_time) | Timeframes 1m, 5m, 1h, 1d. NUMERIC(38,18) OHLCV with sanity CHECKs. 3,737,396 rows loaded in CI evidence (S1-08). Shared market data: no `account_id` (ADR-012) |
+| `candles` | Hypertable (30-day chunks) | (exchange, symbol, timeframe, open_time) | Timeframes 1m, 5m, 15m, 1h, 4h, 1d (15m and 4h since 0025). NUMERIC(38,18) OHLCV with sanity CHECKs. 3,737,396 rows loaded in CI evidence (S1-08). Shared market data: no `account_id` (ADR-012) |
 | `orderbook_snapshots` | Hypertable (1-day) | (exchange, symbol, exchange_ts, last_update_id) | Bids and asks as JSONB; `last_update_id` orders snapshots exactly. Shared |
 | `public_trades` | Hypertable (1-day) | (exchange, symbol, trade_id, exchange_ts) | Public trades for slippage calibration. Shared |
 | `accounts` | Tenancy unit (0002) | UUID | `display_name`, `status` active or disabled. Migration 0002 creates one account named `owner`. Trigger `account_halt_row` gives every new account a halted row in `halt_state` |
@@ -119,6 +119,8 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 | 0022 | TD-33 (revises 0021) | `risk_account_active(account)` (SECURITY DEFINER, the session account only): whether the account is active; `risk_app` may execute it and still cannot read `accounts` |
 | 0023 | S4-13 Part A (revises 0022) | No new table. `capital_ledger`: one row per account, type and reference (unique partial index, so a rerun posts nothing twice), and a restrictive policy so `trading_app` can never insert `sweep_confirmed`. `sweep_confirm()` (SECURITY DEFINER: the session's user, account owner only, latest instruction only, once, audited) and `sweep_instructions()` (the session account only); `api_app` may execute both and still cannot read `capital_ledger` |
 | 0024 | S4-20, S4-21 (revises 0023) | `practice_fills` (append-only, forced RLS, written only by `practice_fill_record`) and `practice_marks` (last bid per pair), with `practice_balances` and `practice_reconcile`; `risk_app` only, practice accounts only (ADR-017). Also corrects the 0011 check that refused every approval row without reasons |
+| 0026 | S4-22 (revises 0024) | `practice_orders` (forced RLS, written only by `practice_order_record` and `practice_orders_close`): the simulated orders, each once; `practice_order_lists` (the time of the bot's last list); and a trigger on `practice_fills` that halts the account when an entry recorded cancelled fills after all. `risk_app` reads it; `api_app` reads named columns of it and of `practice_fills`, never an approval id |
+| 0025 | S3-14 (revises 0026) | `candles.timeframe` also allows `15m` and `4h`. The downgrade refuses while such rows exist |
 | 0005 | S4-04..S4-12 | `risk_approvals` (0011), `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
 | 0006 | S5-05, S5-09 | `models`, `model_promotions`, `regime_labels` |
 | 0007 | S6-04 | `heartbeats`, `alerts`, `backup_runs` |
