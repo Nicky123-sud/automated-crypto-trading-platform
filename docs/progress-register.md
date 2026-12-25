@@ -78,6 +78,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #367 and #376 merge first; independent review; the owner's "merge N" (critical: risk engine, grants).
 - **Next recommended task:** #268.
 
+## 2026-12-25 TD-58 (#387): the quality check's tests run side by side (Claude Code, cloud session)
+- **Objective:** the required checks finish well inside their limits, so merges do not wait for repeated runs.
+- **Implementation completed:** the API suite moved to a new job `quality-api`, the backtest and risk service suites to `quality-services`; `governance-checks` needs both. `quality` keeps its name and everything else.
+- **Files changed:** `.github/workflows/ci.yml`, `CI_CD_STRATEGY.md`, `DEFINITION_OF_DONE.md`, backlog, ticket.
+- **Tests executed (VERIFIED, local):** a script compared both workflow files: the 13 steps of the old job (names, commands, environment) are the same set in the three jobs, and every other job is unchanged. Test counts and times: in the PR's CI run.
+- **Security findings:** none. No new permission, secret, image or action.
+- **Known limitations:** two more jobs per run; one may queue when the account's machines are busy.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A, after #373.
+
 ## 2026-12-25 TD-48 (#360) and TD-49 (#361): withdraw a configuration, approve its candle size (Claude Web, cloud session)
 - **Objective:** the owner can take a strategy configuration out of force, and the bot trades only on the candle size that was approved.
 - **Implementation completed (amends ADR-018, Provisional until merged):** `POST /api/v1/configs/{config_id}/withdraw` (account owner, step-up `strategy_config.withdraw`, audited) ends the configuration in force at once, also while halted. The strategy is then in cash: nothing older returns, a pending approval is cancelled with it, and the same content needs a new approval that waits 24 hours. A proposal must name one of 5m, 15m, 1h, 4h, 1d; the size is in the content hash, another size is a risk increase, the launcher sets it and its check compares it with what Freqtrade loaded. An approval from before names no size: it is read as 5m and its hash stays valid (**for the owner to confirm in the PR**).
