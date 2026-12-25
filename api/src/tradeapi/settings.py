@@ -138,6 +138,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix=ENV_PREFIX,
         env_file=None,
+        # TD-40: compose passes an unset optional value as an empty string. Empty means "not set":
+        # an optional feature stays off, and an empty required secret is still a missing setting.
+        env_ignore_empty=True,
         case_sensitive=False,
         extra="ignore",
         frozen=True,

@@ -18,6 +18,10 @@ WORKDIR /src
 COPY pyproject.toml uv.lock ./
 COPY libs/tradecore libs/tradecore
 COPY api api
+# Workspace members since S3-02 and S4-02: `uv sync --locked` needs every member to verify the lock
+# file. Without them this image does not build (found by the first full local start, #321).
+COPY backtest backtest
+COPY risk risk
 RUN uv sync --locked --no-dev --no-install-project
 
 FROM ${PYTHON_IMAGE} AS runtime
