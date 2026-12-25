@@ -7,12 +7,16 @@ time out *after* accepting an order, answer 5xx, rate-limit with Retry-After, or
 
 from __future__ import annotations
 
+import http.client
+import io
 import json
 import random
 import re
+import urllib.error
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
+from email.message import Message
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -586,10 +590,6 @@ def test_a_transport_error_never_carries_the_signed_url() -> None:
 def test_the_urllib_transport_maps_answers_and_hides_the_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import io  # noqa: PLC0415
-    import urllib.error  # noqa: PLC0415
-    from email.message import Message  # noqa: PLC0415
-
     from engine.execution import client as client_module  # noqa: PLC0415
 
     url = "https://testnet.binance.vision/api/v3/order?signature=abc"
@@ -620,6 +620,40 @@ def test_the_urllib_transport_maps_answers_and_hides_the_url(
     with pytest.raises(TransportError) as failed:
         urllib_transport("GET", url, {}, 1)
     assert "signature" not in str(failed.value)
+
+
+@pytest.mark.parametrize("cut", [http.client.IncompleteRead(b"{"), http.client.BadStatusLine("x")])
+@pytest.mark.parametrize("status", [200, 400])
+def test_an_answer_cut_short_is_no_answer(
+    monkeypatch: pytest.MonkeyPatch, cut: http.client.HTTPException, status: int
+) -> None:
+    from engine.execution import client as client_module  # noqa: PLC0415
+
+    class Cut(io.BytesIO):
+        headers = Message()
+
+        def read(self, size: int | None = -1) -> bytes:
+            raise cut
+
+    Cut.status = status  # type: ignore[attr-defined]
+    url = "https://testnet.binance.vision/api/v3/order?signature=abc"
+
+    def answer(request: object, timeout: int) -> Cut:
+        if status == 200:
+            return Cut()
+        raise urllib.error.HTTPError(url, status, "bad", Message(), Cut())
+
+    monkeypatch.setattr(client_module._OPENER, "open", answer)
+    with pytest.raises(TransportError) as failed:
+        urllib_transport("GET", url, {}, 1)
+    assert str(failed.value) == type(cut).__name__
+
+
+def test_an_absurdly_nested_answer_is_unreadable() -> None:
+    from engine.execution import client as client_module  # noqa: PLC0415
+
+    with pytest.raises(ExchangeError, match="unreadable answer"):
+        client_module._json(Response(200, {}, b"[" * 200_000))
 
 
 class Scripted:
@@ -769,7 +803,6 @@ def test_r3_a_redirect_answer_is_a_definitive_refusal() -> None:
 
 def test_r3_the_opener_never_follows_a_redirect_or_sends_the_key_elsewhere() -> None:
     import threading  # noqa: PLC0415
-    import urllib.error  # noqa: PLC0415
     import urllib.request  # noqa: PLC0415
     from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: PLC0415
 

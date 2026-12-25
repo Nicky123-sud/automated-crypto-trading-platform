@@ -13,6 +13,8 @@ Each rule is its own function, and each is never better for the trader than the 
 - Quantities round **down** to the step; prices round against the trader (up for buys, down for
   sells); an intent below the minimum quantity or notional is rejected and reported.
 - A missing candle is ``no_data``: nothing is ever filled at a guessed price.
+- Slippage is charged on the 1-minute volume and ATR at the fill (``backtest.minutes``, TD-46),
+  whatever the candles' timeframe; without them a realistic cost model refuses the fill.
 
 All arithmetic is Decimal (``tradecore.money``); the functions are pure and deterministic, so the
 same inputs give byte-identical ``to_json`` output.
@@ -25,11 +27,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Final, Literal
+from typing import TYPE_CHECKING, Final, Literal
 
 from backtest.costs import NO_COSTS, CostBreakdown, CostModel, FillContext, OrderKind, Side
 from backtest.intents import Intent
 from tradecore.money import MoneyError, SymbolRules, to_decimal
+
+if TYPE_CHECKING:
+    from backtest.minutes import Liquidity, Minutes
 
 __all__ = [
     "Candle",
@@ -177,7 +182,7 @@ def _exit(
     return "open_at_end"  # pragma: no cover - the loop returns before
 
 
-def _atr(
+def atr_at(
     by_time: Mapping[datetime, Candle], candle: Candle, timeframe: timedelta
 ) -> Decimal | None:
     """Average true range over the ATR_PERIOD candles ending at ``candle``; None without history."""
@@ -198,11 +203,24 @@ def _atr(
     return sum(ranges, ZERO) / ATR_PERIOD
 
 
-def atr_at(
-    by_time: Mapping[datetime, Candle], candle: Candle, timeframe: timedelta
-) -> Decimal | None:
-    """The ATR the cost model sees at ``candle`` (S3-04 baselines use the same rule)."""
-    return _atr(by_time, candle, timeframe)
+def _met(  # noqa: PLR0913, PLR0917 - the order, its candle and its price
+    minutes: Minutes | None,
+    pair: str,
+    side: Side,
+    kind: OrderKind,
+    candle: Candle,
+    timeframe: timedelta,
+    trigger: Decimal,
+) -> Liquidity | None:
+    """The minute this order fills in (TD-46); ``trigger`` is the price the market must reach."""
+    if minutes is None:
+        return None
+    start = candle.open_time
+    if kind == "market":
+        return minutes.opening(pair, start)
+    if side == "buy" or kind == "stop":  # both fill on the way down
+        return minutes.falls_to(pair, start, start + timeframe, trigger)
+    return minutes.rises_to(pair, start, start + timeframe, trigger)
 
 
 def _charge(  # noqa: PLR0913 - one argument per input of the cost context
@@ -214,8 +232,7 @@ def _charge(  # noqa: PLR0913 - one argument per input of the cost context
     price: Decimal,
     quantity: Decimal,
     candle: Candle,
-    by_time: Mapping[datetime, Candle],
-    timeframe: timedelta,
+    met: Liquidity | None,
 ) -> CostBreakdown | None:
     return cost_model.costs(
         FillContext(
@@ -224,9 +241,9 @@ def _charge(  # noqa: PLR0913 - one argument per input of the cost context
             kind=kind,
             price=price,
             quantity=quantity,
-            at=candle.open_time,
-            volume=candle.volume,
-            atr=_atr(by_time, candle, timeframe),
+            at=candle.open_time if met is None else met.at,
+            volume=None if met is None else met.volume,
+            atr=None if met is None else met.atr,
         )
     )
 
@@ -238,6 +255,7 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
     cost_model: CostModel,
     timeframe: timedelta,
     entry_window: int,
+    minutes: Minutes | None,
 ) -> Fill:
     quantity = rules.round_quantity(intent.quantity)
     if not rules.meets_minimums(quantity, intent.entry_price):
@@ -254,8 +272,15 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
         price=entry_price,
         quantity=quantity,
         candle=entry_candle,
-        by_time=series.by_time,
-        timeframe=timeframe,
+        met=_met(
+            minutes,
+            intent.pair,
+            "buy",
+            intent.entry_type,
+            entry_candle,
+            timeframe,
+            entry_price - rules.tick_size,
+        ),
     )
     if entry_costs is None:  # missing volume, ATR or spread: never charged as zero
         return replace(
@@ -279,6 +304,9 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
         return replace(base, status=exited, reason=reason)
     exit_candle, exit_price, kind = exited
     exit_kind: OrderKind = "stop" if kind == "stop" else ("market" if kind == "market" else "limit")
+    trigger = exit_price + rules.tick_size
+    if kind == "stop" and intent.stop is not None:
+        trigger = intent.stop
     exit_costs = _charge(
         cost_model,
         intent=intent,
@@ -287,8 +315,7 @@ def _simulate_one(  # noqa: PLR0913, PLR0917 - one argument per input of the sim
         price=exit_price,
         quantity=quantity,
         candle=exit_candle,
-        by_time=series.by_time,
-        timeframe=timeframe,
+        met=_met(minutes, intent.pair, "sell", exit_kind, exit_candle, timeframe, trigger),
     )
     if exit_costs is None:
         return replace(base, status="no_data", reason="cost inputs missing at exit")
@@ -309,8 +336,12 @@ def simulate(  # noqa: PLR0913 - every input is explicit; nothing is read from a
     *,
     timeframe: timedelta,
     entry_window: int = 1,
+    minutes: Minutes | None = None,
 ) -> list[Fill]:
-    """Re-fill every intent with the pessimistic rules; one ``Fill`` per intent, in input order."""
+    """Re-fill every intent with the pessimistic rules; one ``Fill`` per intent, in input order.
+
+    ``minutes`` holds the 1-minute candles slippage is charged on. Without it only ``NoCost`` (and
+    a model with no slippage) fills anything; ``RealisticCosts`` refuses every fill."""
     if entry_window < 1:
         raise ValueError("entry_window must be at least one candle")
     indexed = {pair: _Series.of(series) for pair, series in candles.items()}
@@ -321,7 +352,9 @@ def simulate(  # noqa: PLR0913 - every input is explicit; nothing is read from a
             fills.append(_not_done(intent, "no_data", "no candles or rules for the pair", ZERO))
             continue
         fills.append(
-            _simulate_one(intent, series, rules[intent.pair], cost_model, timeframe, entry_window)
+            _simulate_one(
+                intent, series, rules[intent.pair], cost_model, timeframe, entry_window, minutes
+            )
         )
     return fills
 
