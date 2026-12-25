@@ -1644,7 +1644,8 @@
           "type": {
             "enum": [
               "limit",
-              "market"
+              "market",
+              "stop"
             ],
             "title": "Type",
             "type": "string"
