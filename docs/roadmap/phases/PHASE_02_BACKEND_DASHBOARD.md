@@ -92,6 +92,25 @@ All S2 issues closed with evidence; ZAP and Trivy clean; owner has logged in on 
 | [S2-13](../issues/phase-02/S2-13-invitations-user-admin.md) | Invitations and user administration (multi-user, ADR-012) |
 | [S2-14](../issues/phase-02/S2-14-user-exchange-key-storage.md) | Per-user exchange key storage with permission check |
 | [S2-12](../issues/phase-02/S2-12-auth-threat-model-review.md) | Auth threat-model update and phase security review |
+| S2-15 (spec in PR #206, issue #276) | AfrikaFX brand identity and design system (epic; spec in open PR #206, superseded in palette and logo by the 15 Dec pack) |
+| S2-16 (spec in PR #206, issue #277) | Authoritative trading environment and mode, verified server-side (spec in open PR #206) |
+| [S2-15h](../issues/phase-02/S2-15h-brand-design-system-docs.md) | AfrikaFX brand guidelines, design-system and asset-register documents |
+| [S2-15b](../issues/phase-02/S2-15b-design-tokens-themes.md) | Design tokens, dark and light themes, typography scale |
+| [S2-15b-2](../issues/phase-02/S2-15b-2-brand-fonts.md) | Inter and Space Grotesk fonts (OFL) served locally |
+| [S2-15a](../issues/phase-02/S2-15a-logo-assets.md) | AfrikaFX logo, favicon and app-icon assets |
+| [S2-15i](../issues/phase-02/S2-15i-shared-components.md) | Shared dashboard components with all data states |
+| [S2-15j](../issues/phase-02/S2-15j-app-shell-sidebar.md) | App shell: sidebar, top bar and global halt banner |
+| [S2-15c](../issues/phase-02/S2-15c-sign-in-naming.md) | Sign-in, sign-out and product naming |
+| [S2-15e](../issues/phase-02/S2-15e-overview-theming.md) | Overview KPI cards and chart theming |
+| [S2-15k](../issues/phase-02/S2-15k-orders-research-screens.md) | Orders and Research screens on the design system |
+| [S2-15d](../issues/phase-02/S2-15d-environment-pill.md) | Environment indicator pill in the top bar |
+| [S2-15f](../issues/phase-02/S2-15f-accessibility-visual-regression.md) | Accessibility checks and visual-regression screenshots |
+| [S2-17](../issues/phase-02/S2-17-system-health-bot-state.md) | System health and bot-state reads, and the System Health page |
+| [S2-18](../issues/phase-02/S2-18-markets-page.md) | Markets page (BTC, ETH and BNB prices and charts) |
+| [S2-19](../issues/phase-02/S2-19-performance-page.md) | Performance page from served metrics |
+| [S2-20](../issues/phase-02/S2-20-strategies-page.md) | Strategies page: configuration versions and state (read-only) |
+| [S2-21](../issues/phase-02/S2-21-activity-log-read.md) | Activity log: audit read API and Activity Logs page |
+| [S2-22](../issues/phase-02/S2-22-phase-2-completion-report.md) | Phase 2 completion report |
 
 ## 18. Risks and unresolved decisions
 - The owner cannot approve their own PRs (O14), and auth code is security-critical: the external reviewer (O7) must be named by phase exit.

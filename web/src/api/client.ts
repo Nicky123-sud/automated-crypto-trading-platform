@@ -39,8 +39,11 @@ export type FillItem = Schemas["FillOut"];
 // S4-06 Part A: the permission gate's latest reasons per strategy and pair (own account only).
 export type NotTrading = Schemas["NotTradingOut"];
 export type GateReasons = Schemas["GateReasons"];
+// S2-17: component health and the state of the account's practice bot.
+export type SystemHealth = Schemas["SystemHealthOut"];
+export type Bot = Schemas["BotOut"];
 export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
-export type Timeframe = "1m" | "5m" | "1h" | "1d";
+export type Timeframe = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
 export interface CandleQuery {
   symbol: Pair;
   timeframe: Timeframe;
@@ -146,6 +149,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     candles: (q: CandleQuery) =>
       call<Candles>(fetcher, "/api/v1/candles", { method: "GET" }, { ...q }),
     portfolio: () => call<Portfolio>(fetcher, "/api/v1/portfolio", { method: "GET" }),
+    systemHealth: () => call<SystemHealth>(fetcher, "/api/v1/system/health", { method: "GET" }),
+    bot: () => call<Bot>(fetcher, "/api/v1/bot", { method: "GET" }),
     halt: () => call<Halt>(fetcher, "/api/v1/halt", { method: "GET" }),
     metrics: () =>
       call<Metrics>(fetcher, "/api/v1/metrics", { method: "GET" }, { scope: "simulated" }),

@@ -239,6 +239,82 @@
         "title": "Balance",
         "type": "object"
       },
+      "BotOut": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "last_heartbeat": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Heartbeat"
+          },
+          "mode": {
+            "enum": [
+              "practice",
+              "unverified"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "placeholder_strategy": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder Strategy"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "paused",
+              "stopped",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "checked_at",
+          "state",
+          "mode"
+        ],
+        "title": "BotOut",
+        "type": "object"
+      },
       "CancelledOut": {
         "properties": {
           "config_id": {
@@ -431,6 +507,47 @@
           "code"
         ],
         "title": "CodeIn",
+        "type": "object"
+      },
+      "Component": {
+        "properties": {
+          "name": {
+            "enum": [
+              "database",
+              "redis",
+              "migrations",
+              "risk_service",
+              "bot"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "healthy",
+              "unavailable",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "Component",
         "type": "object"
       },
       "ConfigOut": {
@@ -1644,7 +1761,8 @@
           "type": {
             "enum": [
               "limit",
-              "market"
+              "market",
+              "stop"
             ],
             "title": "Type",
             "type": "string"
@@ -2513,6 +2631,27 @@
           "items"
         ],
         "title": "SweepsOut",
+        "type": "object"
+      },
+      "SystemHealthOut": {
+        "properties": {
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            },
+            "title": "Components",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked_at",
+          "components"
+        ],
+        "title": "SystemHealthOut",
         "type": "object"
       },
       "UserOut": {
@@ -3530,6 +3669,27 @@
         ]
       }
     },
+    "/api/v1/bot": {
+      "get": {
+        "operationId": "bot_api_v1_bot_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bot",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v1/candles": {
       "get": {
         "operationId": "candles_api_v1_candles_get",
@@ -3556,7 +3716,9 @@
               "enum": [
                 "1m",
                 "5m",
+                "15m",
                 "1h",
+                "4h",
                 "1d"
               ],
               "title": "Timeframe",
@@ -4426,6 +4588,27 @@
         "summary": "Propose",
         "tags": [
           "strategies"
+        ]
+      }
+    },
+    "/api/v1/system/health": {
+      "get": {
+        "operationId": "system_health_api_v1_system_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "System Health",
+        "tags": [
+          "system"
         ]
       }
     },

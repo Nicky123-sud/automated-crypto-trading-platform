@@ -68,6 +68,9 @@ The owner signs G4, or stops.
 | [S8-02](../issues/phase-08/S8-02-live-key-ceremony.md) | Production key ceremony runbook (owner executes) |
 | [S8-03](../issues/phase-08/S8-03-live-approval-mechanism.md) | Live-start approval record and guard (owner merges) |
 | [S8-04](../issues/phase-08/S8-04-small-live-review.md) | Small-live daily review procedure and G4 report |
+| [S8-05](../issues/phase-08/S8-05-multi-user-data-protection.md) | Multi-user data protection, user terms and risk disclosure (O22) |
+| [S8-06](../issues/phase-08/S8-06-go-live-cutover-runbook.md) | Go-live cutover, first-day checks and rollback to dry-run (runbook and testnet rehearsal) |
+| [S2-15g](../issues/phase-02/S2-15g-authenticator-labels.md) | Authenticator labels: TOTP issuer and passkey display name (moved from Phase 2 by the owner, 24 Dec 2026) |
 
 ## 18. Risks and unresolved decisions
 Real capital can be lost, including beyond the floor in a fast market. O3, O5 and O9 are Open. The system is not a guarantee of profit.

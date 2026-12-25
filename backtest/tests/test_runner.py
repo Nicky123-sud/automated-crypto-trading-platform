@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from backtest import g1, run
 from backtest import report as rpt
-from backtest.candles import Gap, GapError, check_period, gaps, load_candles
+from backtest.candles import TIMEFRAMES, Gap, GapError, check_period, gaps, load_candles
 from backtest.costs import NoCost
 from backtest.fills import Candle
 from backtest.freqtrade_job import MARKETS, rules_from_snapshot
@@ -330,12 +330,21 @@ def test_gaps_are_grouped_into_ranges() -> None:
     assert gaps({"BTC/USDT": data}, "5m", START, at(20)) == []
 
 
+@pytest.mark.parametrize("timeframe", ["15m", "1h", "4h", "1d"])
+def test_gaps_are_found_at_every_research_timeframe(timeframe: str) -> None:
+    step = TIMEFRAMES[timeframe]
+    one = Decimal(1)
+    data = [Candle(START + i * step, one, one, one, one, one) for i in range(6) if i != 3]
+    found = gaps({"BTC/USDT": data}, timeframe, START, START + 6 * step)
+    assert [(g.start, g.end, g.missing) for g in found] == [(START + 3 * step, START + 3 * step, 1)]
+
+
 @pytest.mark.parametrize(
     ("pairs", "timeframe", "start", "end", "message"),
     [
         ([], "5m", START, END, "at least one"),
         (["BTC/USDT", "BTC/USDT"], "5m", START, END, "twice"),
-        (["BTC/USDT"], "1h", START, END, "timeframe"),
+        (["BTC/USDT"], "2h", START, END, "timeframe"),
         (["BTC/USDT"], "5m", START.replace(tzinfo=None), END, "timezone"),
         (["BTC/USDT"], "5m", END, START, "end after"),
     ],
