@@ -20,7 +20,9 @@ It prints statuses, source labels and the tool's own report: never a password, c
 
 from __future__ import annotations
 
+import base64
 import http.client
+import json
 import os
 import secrets
 import subprocess  # nosec B404
@@ -97,6 +99,17 @@ def sql(statement: str) -> str:
     return done.stdout.strip()
 
 
+def bot_version() -> object:
+    values = env_values()
+    login = f"{values['FREQTRADE_API_USERNAME']}:{values['FREQTRADE_API_PASSWORD']}"
+    headers = {"Authorization": "Basic " + base64.b64encode(login.encode()).decode()}
+    connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=10)
+    connection.request("GET", "/api/v1/show_config", headers=headers)
+    config = json.loads(connection.getresponse().read())
+    connection.close()
+    return config.get("strategy_version")
+
+
 # In use the owner sets this once through the API with a security key; CI has none.
 PRACTICE_BALANCE = """
 INSERT INTO capital_floor_state
@@ -117,9 +130,11 @@ def practice_account() -> None:
     check("practice balance recorded", sql("SELECT count(*) > 0 FROM equity_snapshots"), "t")
     halted = sql("SELECT bool_and(halted) FROM halt_state")
     check("every halt is still in place", halted, "t")
-    log = tool("logs", "freqtrade")
+    # Not from its log: the line scrolls away behind Freqtrade's own messages.
     check(
-        "the bot asked for this account's configuration", "no_approved_configuration" in log, True
+        "the bot asked for this account's strategy",
+        bot_version(),
+        "cash: no_approved_configuration",
     )
 
 
