@@ -31,6 +31,7 @@ export const NAV: readonly Page[] = [
 export const HELP_NAV: readonly Page[] = [
   { label: "Not trading because", icon: "help", href: "/not-trading", only: "viewer" },
   { label: "Security keys", icon: "risk", href: "/security-keys" },
+  { label: "Your sessions", icon: "activity", href: "/sessions" },
 ];
 
 /** Listed in the admin view only: an account-only user never sees them (S2-13b). */
