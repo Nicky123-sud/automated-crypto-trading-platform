@@ -48,6 +48,13 @@ def test_only_listed_fields_are_shown() -> None:
     assert event_of("something.new") == OTHER
 
 
+def test_a_failed_cancel_is_not_described_as_done() -> None:
+    """The row is written for failed and unrecorded orders too, so it names the attempt."""
+    assert "tried to cancel" in event_of("halt.cancel_entries").description
+    details = {"cancelled": 0, "failed": 2, "not_sent": 1}
+    assert set(shown("halt.cancel_entries", details)) == set(details)
+
+
 @pytest.mark.parametrize("action", ["account.viewer.granted", "account.viewer.revoked"])
 def test_the_outcome_of_a_viewer_request_is_never_shown(action: str) -> None:
     """S2-13a: the account owner must not learn whether an email is registered."""

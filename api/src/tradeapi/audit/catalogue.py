@@ -42,7 +42,7 @@ EVENTS: Final[dict[str, Event]] = {
     "halt.cancel_entries": Event(
         "trading",
         "warning",
-        "Waiting entry orders were cancelled because trading is stopped",
+        "Trading is stopped: the bot tried to cancel waiting entry orders",
         ("cancelled", "kept", "failed", "unrecorded", "not_sent", "source"),
     ),
     "risk.daily_loss.paused": Event(
