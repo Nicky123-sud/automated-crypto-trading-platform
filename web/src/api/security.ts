@@ -114,7 +114,7 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
       send<Invitation>("POST", "/api/v1/platform/invitations", { payload, step_up: proof }),
     setUserStatus: (userId: string, payload: Payload, proof: StepUpProof) =>
       send<UserStatus>("PATCH", "/api/v1/platform/users/{user_id}", { payload, step_up: proof }, { user_id: userId }),
-    /** `key` stays the same for every try of one erasure, so a lost answer is never a second one. */
+    /** TD-54: a one-time link; the answer holds its token once. */
     passwordReset: (userId: string, payload: Payload, proof: StepUpProof) =>
       send<ResetLink>(
         "POST",
@@ -122,6 +122,7 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         { payload, step_up: proof },
         { user_id: userId },
       ),
+    /** `key` stays the same for every try of one erasure, so a lost answer is never a second one. */
     eraseUser: (userId: string, payload: Payload, key: string, proof: StepUpProof) =>
       send<Erased>(
         "POST",
