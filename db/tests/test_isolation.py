@@ -119,6 +119,12 @@ PER_ACCOUNT = {
         " started_at) VALUES (:a, 'start', 'testnet', 'stale', '[{\"kind\": \"stale\"}]', now())",
         "outcome = outcome",
     ),
+    # ADR-017 (0024): the practice account's fills (written through practice_fill_record in use).
+    "practice_fills": (
+        "INSERT INTO practice_fills (account_id, fill_ref, symbol, side, quantity, price, fee,"
+        " filled_at) VALUES (:a, 'probe', 'BTC/USDT', 'sell', 1, 1, 0.001, now())",
+        "symbol = symbol",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",
@@ -288,7 +294,8 @@ def test_cannot_move_a_row_to_another_account(conn: Connection, world: World, ta
     act_as(conn, world.probe, account_id=world.a)
     move = on(table, "UPDATE {table} SET account_id = :b WHERE account_id = :a")
     # S4-10, S4-12: append-only tables; their trigger refuses the update before RLS does.
-    expected = "append-only" if table in {"order_transitions", "reconciliation_runs"} else RLS_ERROR
+    append_only = {"order_transitions", "reconciliation_runs", "practice_fills"}
+    expected = "append-only" if table in append_only else RLS_ERROR
     raises(conn, expected, move, a=world.a, b=world.b)
 
 
