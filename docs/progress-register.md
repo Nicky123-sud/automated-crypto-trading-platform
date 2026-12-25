@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
+- **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
+- **Implementation completed:** an approval's answer carries `entry_price`, the price it was sized at. The bot's risk client refuses an entry at any higher price (`rate_above_approved_price`), with no tolerance, and an answer without a readable price (`approval_incomplete`). The approval is then spent; the next loop asks again.
+- **Owner's decision:** #268 no longer waits for A61 (25 Dec 2026, 10:49 UTC).
+- **Files changed:** `risk/src/riskengine/{app,contracts}.py`, `engine/strategy/risk_http.py`, tests, RISK_ENGINE_ARCHITECTURE.
+- **Tests executed (VERIFIED, cloud session):** see the PR.
+- **Security findings:** none. No limit, sizing or exit changed. The answer stays signed.
+- **Known limitations:** the bot and the risk service must be updated together: an older risk service sends no price, so every entry is refused (fail closed).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: entry path).
+- **Next recommended task:** #277 Part B.
+
 ## 2026-12-25 S4-23 (#328): the bot runs only the approved strategy configuration (Claude Web, cloud session)
 - **Objective:** the strategy, pairs, allocation and parameters the bot uses are exactly the approved configuration in force; with none it stays in cash and says so.
 - **Implementation completed (ADR-018, Provisional until merged):** the risk service hands the bot the configuration in force over the signed connection (`POST /v1/strategy-configurations`); `engine/launcher` starts the bot with exactly that, in cash when anything is unclear, and restarts it when the approval changes, keeping positions and stops. The gate compares strategy, version and pair of every request with the configuration in force. The approved allocation can only lower the A72 caps. The bot now runs as soon as its container starts: the owner's approval with the hardware key is the deliberate step.

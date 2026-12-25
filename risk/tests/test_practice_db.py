@@ -425,6 +425,7 @@ def test_an_approval_never_risks_more_than_half_a_percent(desk: Practice) -> Non
     quantity = D(approved["quantity"])
     at_stop = quantity * (entry - stop) + quantity * (entry + stop) * D("0.001")
     assert D(approved["risk_amount"]) == at_stop <= D(50)
+    assert D(approved["entry_price"]) == entry  # TD-37: the bot may not enter above it
     assert at_stop > D("49.5")  # and it is not simply tiny
 
 

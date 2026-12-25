@@ -212,6 +212,7 @@ def test_an_unexpected_error_is_503_refuse(
         "quantity": None,
         "client_order_id": None,
         "risk_amount": None,
+        "entry_price": None,
         "approval_id": None,
     }
 
