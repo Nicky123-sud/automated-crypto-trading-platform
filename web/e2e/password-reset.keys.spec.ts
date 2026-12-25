@@ -16,7 +16,7 @@ async function makeLink(page: Page): Promise<string> {
   await authRoom(page, 6);
   await page.getByRole("button", { name: `Reset password of ${user.email}` }).click();
   await confirm(page, "platform.user.password_reset", "RESET PASSWORD");
-  const url = await page.getByLabel("Password-reset link").inputValue();
+  const url = await page.getByLabel("Password-reset link", { exact: true }).inputValue();
   await page.getByRole("button", { name: "I have copied it" }).click();
   return url;
 }
@@ -34,7 +34,7 @@ async function useLink(page: Page, url: string, password: string, code: string):
 }
 
 test("a forgotten password: the owner's link and the person's own code set a new one", async ({ page, browser }) => {
-  test.setTimeout(240_000); // five authenticator codes, each usable once
+  test.setTimeout(420_000); // measured at 4.5 minutes: five authenticator codes, each usable once
   const next = randomBytes(12).toString("hex");
   const dialog = page.getByRole("dialog");
   await signIn(page, owner);
