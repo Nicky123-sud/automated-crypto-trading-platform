@@ -25,7 +25,7 @@ from typing import Any, ClassVar
 from unittest import mock
 
 from freqtrade.enums import RunMode
-from freqtrade.persistence import KeyValueStore, Order, Trade, init_db
+from freqtrade.persistence import KeyValueStore, Order, Trade, enable_database_use, init_db
 from pandas import DataFrame
 
 from engine.strategy import base as base_module
@@ -110,6 +110,7 @@ class RiskServiceTests(unittest.TestCase):
         Service.answers = {"/v1/approvals": APPROVE, "/v1/halt-check": CLEAR}
         Service.seen = []
         Service.sign_answers = True
+        enable_database_use()  # the backtest tests switch it off for the whole process
         init_db("sqlite://")  # the bot's own database, where an approval is kept (TD-42)
         port = self.server.server_address[1]
         self.env = mock.patch.dict(
