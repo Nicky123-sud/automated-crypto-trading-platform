@@ -63,14 +63,15 @@ export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 
 export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
-const CSRF_HEADER = "X-CSRF-Token";
+export const CSRF_HEADER = "X-CSRF-Token";
 const UNAVAILABLE: ApiFailure = { ok: false, status: 0, code: "unavailable" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-async function call<T>(
+/** Exported for `security.ts` only: one place decides what counts as a failure. */
+export async function call<T>(
   fetcher: Fetcher,
   path: keyof paths,
   init: RequestInit,
@@ -109,21 +110,21 @@ async function call<T>(
   return { ok: true, data: body as T };
 }
 
-const browserFetch: Fetcher = (input, init) => fetch(input, init);
+export const browserFetch: Fetcher = (input, init) => fetch(input, init);
+
+export async function csrfToken(fetcher: Fetcher): Promise<ApiResult<string>> {
+  const result = await call<Schemas["CsrfOut"]>(fetcher, "/api/v1/auth/csrf", { method: "GET" });
+  if (!result.ok) {
+    return result;
+  }
+  return typeof result.data.csrf === "string" && result.data.csrf
+    ? { ok: true, data: result.data.csrf }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
 
 export function createClient(fetcher: Fetcher = browserFetch) {
-  async function csrf(): Promise<ApiResult<string>> {
-    const result = await call<Schemas["CsrfOut"]>(fetcher, "/api/v1/auth/csrf", { method: "GET" });
-    if (!result.ok) {
-      return result;
-    }
-    return typeof result.data.csrf === "string" && result.data.csrf
-      ? { ok: true, data: result.data.csrf }
-      : { ok: false, status: 200, code: "invalid_response" };
-  }
-
   async function post<T>(path: keyof paths, body?: object): Promise<ApiResult<T>> {
-    const token = await csrf();
+    const token = await csrfToken(fetcher);
     if (!token.ok) {
       return token;
     }
