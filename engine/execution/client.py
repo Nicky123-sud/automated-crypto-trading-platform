@@ -275,6 +275,40 @@ def _json(response: Response) -> Any:
         raise ExchangeError(response.status, None, "unreadable answer") from None
 
 
+# What reading an answer of the wrong form raises (:func:`_json`, :func:`_order`).
+_UNREADABLE: Final = (
+    ExchangeError,
+    KeyError,
+    TypeError,
+    ValueError,
+    ArithmeticError,
+    AttributeError,
+)
+
+
+# The codes that say the order was not taken (Binance errors.md, read 25 Dec 2026). Any other code
+# is not proof: -1006 and -1007 mean "execution status unknown", and a code we do not know may too.
+_CLEAR_REFUSALS: Final = frozenset(
+    {-1002, -1013, -1014, -1015, -1018, -1020, -1021, -1022, *range(-1199, -1099)}
+    | {-2010, -2014, -2015, -2016, -2039}
+)
+
+
+def _refused(error: BaseException) -> bool:
+    """The exchange clearly refused the request."""
+    return (
+        isinstance(error, ExchangeError)
+        and error.code in _CLEAR_REFUSALS
+        and error.message != DUPLICATE_ORDER_MESSAGE  # -2010, but the order exists
+    )
+
+
+def _ours(order: ExchangeOrder, request: OrderRequest) -> ExchangeOrder:
+    if (order.client_order_id, order.pair) != (request.client_order_id, request.pair):
+        raise ValueError("the answer names another order")
+    return order
+
+
 def _refusal(response: Response) -> ExchangeError:
     body = _json(response)
     if isinstance(body, dict):
@@ -440,7 +474,10 @@ class TestnetClient:
         R2: once a send went out without a definitive answer, the order may exist. A later
         definitive refusal (other than "does not exist" on the lookup) then raises
         :class:`OutcomeUnknownError`, never :class:`ExchangeError`, so the caller leaves the
-        order ``new`` for reconcile and never records it as rejected. R4: an open circuit
+        order ``new`` for reconcile and never records it as rejected. TD-47: an answer that is
+        neither our order nor a clear refusal (:data:`_CLEAR_REFUSALS`) says nothing: on the
+        lookup nothing is sent; on the send the order may have been taken and the exchange's reads
+        can lag, so it is only looked up from then on, never sent again. R4: an open circuit
         breaker also raises :class:`OutcomeUnknownError`.
         """
         self._uncertain = False  # set once a send goes out and its outcome is unknown
@@ -457,16 +494,25 @@ class TestnetClient:
 
     def _place(self, request: OrderRequest) -> ExchangeOrder:
         last: _UnansweredError | None = None
+        only_look_up = False  # the send got an answer that proves nothing
         for attempt in range(self.max_attempts):
             if attempt:
                 self._wait(attempt, last)
             try:
                 found = self.get(request.pair, request.client_order_id)
+                if found is not None:
+                    return _ours(found, request)
             except _UnansweredError as unanswered:
                 last = unanswered
                 continue  # no confirmed absence: never send
-            if found is not None:
-                return found
+            except _UNREADABLE as unreadable:
+                if _refused(unreadable):
+                    raise
+                last = None
+                continue  # something answered, perhaps our order: never send
+            if only_look_up:
+                last = None
+                continue
             params = {
                 "symbol": PAIRS[request.pair],
                 "side": request.side.upper(),
@@ -478,19 +524,19 @@ class TestnetClient:
             if request.price is not None:
                 params |= {"price": _text(request.price), "timeInForce": "GTC"}
             self.sends += 1
+            earlier, self._uncertain = self._uncertain, True  # until this send is clearly refused
             try:
                 response = self._call("POST", "/api/v3/order", params)
+                if response.status == 200:
+                    return _ours(_order(_json(response)), request)
+                raise _refusal(response)
             except _UnansweredError as unanswered:
-                last = unanswered
-                self._uncertain = True
-                continue  # the next attempt looks the order up before anything else
-            if response.status == 200:
-                return _order(_json(response))
-            refusal = _refusal(response)
-            if refusal.message == DUPLICATE_ORDER_MESSAGE:
-                last = None
-                continue  # it exists after all: the next lookup returns it
-            raise refusal
+                last = unanswered  # the next attempt looks the order up before anything else
+            except _UNREADABLE as unreadable:
+                if _refused(unreadable):
+                    self._uncertain = earlier
+                    raise
+                last, only_look_up = None, True
         raise OutcomeUnknownError("no definitive answer after every attempt; reconcile later")
 
     def cancel(self, pair: str, client_order_id: str) -> ExchangeOrder:

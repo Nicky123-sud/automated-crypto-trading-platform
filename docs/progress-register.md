@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 TD-47 (#359): an accepted order with an unreadable answer is never recorded as rejected (Claude Web, cloud session)
+- **Objective:** an order the exchange accepted never gets a final state from an answer that could not be read (review of #354).
+- **Implementation completed:** `TestnetClient.place` takes an answer as a refusal only when its code is on a fixed list of clear refusals (Binance `errors.md`, read 25 Dec 2026; -1006 and -1007 mean "execution status unknown" and are not on it). An answer that is neither that nor our own order (id and pair compared) proves nothing: on the lookup nothing is sent; on the send the order is only looked up from then on, never sent again, because it may have been taken and the exchange's reads can lag. When the attempts run out `OutcomeUnknownError` leaves the row `new` for the reconciler. `cancel` and the amend are unchanged.
+- **Files changed:** `engine/execution/client.py`, `engine/tests/test_execution.py`, `db/tests/test_order_lifecycle.py`, this file.
+- **Tests executed (VERIFIED, cloud session):** 21 odd answers on the mocked exchange, each on the send, on the send and every lookup, on the send with the order then absent, and on the first lookup; six clear refusals; one database test. `engine/tests` 1,015 passed, 4 skipped (owner-only testnet tests); order lifecycle and halt tests passed on a fresh TimescaleDB. Ruff, mypy, no-float and Bandit clean.
+- **Security findings:** none. No answer body reaches a message or a log.
+- **Known limitations:** after a timeout or a 5xx a second send still follows a confirmed absence (rule R2 of #219, unchanged).
+- **Outstanding dependencies:** #354 merges first (same file); independent review; the owner's "merge N" (critical: order placement).
+- **Next recommended task:** the testnet worker of S4-22 (#327).
+
+
 ## 2026-12-25 TD-42 (#344) and TD-45 (#351): the practice books survive a restart and refuse impossible prices (Claude Web, cloud session)
 - **Objective:** a practice account keeps trading after the bot restarts at any moment of an entry; a faulty bot cannot book an impossible price; the bot's order list always arrives.
 - **Implementation completed (amends ADR-017, Provisional until merged):** the strategy base saves the approved stop and the approval's ids in Freqtrade's database before the order is placed, and places none if it cannot; `practice_fill_record` refuses `price_far_from_market`; the practice feed has its own database role `feed_app` and login `feed_login`; an ignored list of open orders is sent again on every loop, with one warning. From the review of #367: a list from before a report changes nothing (L-1), fills are reported before unfilled exits (L-2), and an exit reported unfilled can still be reported filled (L-3).
@@ -109,6 +120,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** one info event per pass for each never-sent order while the halt lasts (accurate, not critical; the reconciler expires it under R1).
 - **Outstanding dependencies:** CI, Claude Web's review, the owner's "merge N" (critical: order cancel path).
 - **Next recommended task:** TD-38 (#318), caller keys K-3 to K-5.
+
 
 ## 2026-12-25 TD-46: the same backtest slippage on every candle size (#353) (Claude Web, cloud session)
 - **Objective:** the same order in the same market costs the same in a backtest on any timeframe.

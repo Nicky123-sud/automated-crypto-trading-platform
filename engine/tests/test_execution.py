@@ -796,6 +796,80 @@ def test_r2_a_refusal_with_no_earlier_send_stays_a_refusal() -> None:
     assert refused.value.code == -1021 and exchange.sends() == 0
 
 
+# TD-47: an answer that is neither an order nor a coded refusal is no answer -----------------------
+
+ODD_ANSWERS = [
+    (200, b"<html>"),
+    (200, b""),
+    (200, b"[]"),
+    (200, b"7"),
+    (200, b"{}"),
+    (200, b'{"code":-1,"msg":"x"}'),
+    (200, ORDER.replace(b'"0.001"', b'"NaN"')),
+    (200, ORDER.replace(b'"0.001"', b'"x"')),
+    (200, ORDER.replace(b'"NEW"', b'"WEIRD"')),
+    (202, ORDER),
+    (302, b""),
+    (403, b"<html>"),
+    (400, b"[]"),
+    (400, b'{"msg":"no code"}'),
+    (400, b'{"code":-1000,"msg":"An unknown error occurred."}'),
+    (400, b'{"code":-1001,"msg":"Internal error."}'),
+    (400, b'{"code":-1006,"msg":"Execution status unknown."}'),
+    (408, b'{"code":-1007,"msg":"Send status unknown; execution status unknown."}'),
+    (400, b'{"code":-9999,"msg":"A code we do not know"}'),
+    (200, ORDER.replace(CID.encode(), b"another-order")),
+    (200, ORDER.replace(b"BTCUSDT", b"ETHUSDT")),
+]
+ABSENT = (400, b'{"code":-2013,"msg":"Order does not exist."}')
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_an_odd_answer_to_a_send_is_looked_up_and_never_sent_twice(
+    odd: tuple[int, bytes],
+) -> None:
+    c = scripted(ABSENT, odd, (200, ORDER))
+    assert c.place(LIMIT).client_order_id == CID
+    assert c.sends == 1
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_an_odd_answer_that_stays_unexplained_is_outcome_unknown(
+    odd: tuple[int, bytes],
+) -> None:
+    c = scripted(ABSENT, odd, odd, max_attempts=2)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert c.sends == 1
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_an_absent_order_is_not_sent_again_after_an_odd_answer(
+    odd: tuple[int, bytes],
+) -> None:
+    """The exchange may have taken the first one, and its reads can lag."""
+    c = scripted(ABSENT, odd, ABSENT, ABSENT, max_attempts=3)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert c.sends == 1
+
+
+@pytest.mark.parametrize("odd", ODD_ANSWERS)
+def test_td47_nothing_is_sent_while_the_lookup_is_odd(odd: tuple[int, bytes]) -> None:
+    c = scripted(odd, odd, max_attempts=2)
+    with pytest.raises(OutcomeUnknownError):
+        c.place(LIMIT)
+    assert c.sends == 0
+
+
+@pytest.mark.parametrize("code", [-1013, -1021, -1100, -1199, -2010, -2015])
+def test_td47_a_clear_refusal_of_the_first_send_is_still_a_refusal(code: int) -> None:
+    c = scripted(ABSENT, (400, json.dumps({"code": code, "msg": "refused"}).encode()))
+    with pytest.raises(ExchangeError) as refused:
+        c.place(LIMIT)
+    assert refused.value.code == code and c.sends == 1
+
+
 def test_r3_a_redirect_answer_is_a_definitive_refusal() -> None:
     with pytest.raises(ExchangeError, match="redirect refused"):
         scripted((302, b"")).get("BTC/USDT", CID)
