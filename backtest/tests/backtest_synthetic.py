@@ -4,12 +4,14 @@ export. Every value is generated here (Decimal, no float); nothing comes from a 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 
 from backtest.fills import Candle
+from backtest.minutes import MINUTE, Minutes
 
 START: Final = datetime(2026, 1, 1, tzinfo=UTC)
 STEP: Final = timedelta(minutes=5)
@@ -40,8 +42,22 @@ def candles(pair: str, count: int, *, start: datetime = START) -> list[Candle]:
     return out
 
 
+def minutes_of(series: Mapping[str, Sequence[Candle]], step: timedelta = STEP) -> Minutes:
+    """1-minute candles for every candle of ``series``: the same prices, an even volume."""
+    count = step // MINUTE
+    split = {
+        pair: [
+            replace(c, open_time=c.open_time + i * MINUTE, volume=(c.volume or Decimal(0)) / count)
+            for c in candles_
+            for i in range(count)
+        ]
+        for pair, candles_ in series.items()
+    }
+    return Minutes.of(split)
+
+
 def calibration_toml(pairs: Sequence[str] = tuple(BASE)) -> str:
-    lines = ['version = "calibration_test"', ""]
+    lines = ['version = "calibration_test"', 'timeframe = "1m"', ""]
     for pair in pairs:
         lines += [
             f'[slippage."{pair}"]',

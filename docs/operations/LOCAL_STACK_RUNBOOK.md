@@ -18,7 +18,7 @@ uv run alembic -c db/alembic.ini upgrade head              # with DATABASE_URL f
 uv run python -m db.roles provision-api-login              # needs API_DB_PASSWORD from infra/compose/.env
 ```
 
-Freqtrade's entrypoint runs `engine/guard/validate_config.py` first. If it prints a refusal, the configuration tried something forbidden (live mode, force entry, position adjustment, a non-spot market, credentials, or a pair other than BTC/USDT or ETH/USDT). Fix the config. **Never** bypass the guard.
+The launcher (below) runs `engine/guard/validate_config.py` last, right before Freqtrade starts. If it prints a refusal, the configuration tried something forbidden (live mode, force entry, position adjustment, a non-spot market, credentials, or a pair other than BTC/USDT or ETH/USDT). Fix the config. **Never** bypass the guard.
 
 ## Inspect the halt
 
@@ -37,17 +37,39 @@ docker compose -f infra/compose/compose.yaml exec db psql -U trading_owner -d tr
   "UPDATE halt_state SET halted = FALSE, level = NULL, reason = 'local dev clear', set_by = 'owner (local)', set_at = now() WHERE account_id IS NULL;"
 ```
 
-## The practice account (ADR-017)
+## Which strategy the bot runs (ADR-018)
 
-The practice account's balance is ours, in PostgreSQL, not the bot's. The bot reports every simulated fill to the risk service, and the `practicefeed` service records prices and equity:
+The bot runs the strategy configuration you approved, and nothing else. There is no start button: it starts with the stack, and with nothing approved it stays in cash. Ask it what it runs:
 
 ```sh
+docker compose -f infra/compose/compose.yaml logs freqtrade | grep -E "launcher:|heartbeat" | tail -n 2
+```
+
+| It says | Meaning | What to do |
+|---|---|---|
+| `trend_ema_rsi version 3 (approved)` | It runs version 3 | Nothing |
+| `cash: no_approved_configuration` | None is in force. A new approval that raises risk waits 24 hours | Approve one, or wait |
+| `cash: risk_service_not_configured` | `TRADEPLAT_ACCOUNT_ID` is empty or wrong | Set it in `infra/compose/.env`, then `up -d` |
+| `cash: risk_service_unavailable` | The risk service did not answer at the start | Check that `risk` is healthy. The bot changes by itself once it answers |
+| `cash: several_strategies_in_force` | Two strategies are approved; one bot runs one | Withdraw the one you do not want (`POST /api/v1/configs/{config_id}/withdraw`, with your hardware key). The screen for it comes with S3-09b |
+| `cash: strategy_not_available` | The approved strategy has no file in this version of the platform | Approve one that exists |
+| `cash: configuration_invalid` | A stored configuration does not match its approved content | Treat it as a security incident: keep the database and find out what changed the row |
+| `cash: parameters_refused` | The strategy did not load with exactly the approved parameters and candle size. The line before gives the reason | Propose and approve a corrected version |
+
+An approved change takes effect within about a minute: the bot restarts by itself, and open positions keep their stops. Withdrawing the approved configuration has the same delay: the risk service refuses its entries at once, and the bot then restarts in cash with its positions and stops. The same strategy then needs a new approval, which waits 24 hours. To stop entries at once, use the emergency stop (a halt), not `docker stop`: a stopped bot no longer watches its positions.
+
+## The practice account (ADR-017)
+
+The practice account's balance is ours, in PostgreSQL, not the bot's. The bot reports every simulated fill to the risk service, and the `practicefeed` service records prices and equity. The service has its own database login, so put a random `FEED_DB_PASSWORD` in `infra/compose/.env` and provision it once after the migrations (`afrikafx start` does both):
+
+```sh
+uv run --locked python -m db.roles provision-feed-login
 docker compose -f infra/compose/compose.yaml --profile practice up -d --build
 ```
 
 It needs `TRADEPLAT_ACCOUNT_ID` in `infra/compose/.env`, starting capital set with the label `simulated`, and the bot's `dry_run_wallet` equal to that capital. **Entries are still refused**: the permission gate has no approved thresholds (#64) and the stop-distance limits have no approved values.
 
-To watch the whole loop work on a throwaway database, with a fake market and no internet (about three minutes):
+To watch the whole loop work on a throwaway database, with a fake market and no internet (about four minutes):
 
 ```sh
 DATABASE_URL=<owner url of an empty throwaway database> \
@@ -58,7 +80,9 @@ The bot's orders and fills appear on the dashboard's orders page, labelled SIMUL
 
 The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
 
-If the account halts with "a reported order was refused" and the order is still open, the halt itself makes the bot cancel it: check that it is gone from the orders page, find out why it had no approval, then clear the halt.
+If the account halts with "a reported order was refused" and the order is still open, the halt itself makes the bot cancel it: check that it is gone from the orders page, find out why it had no approval, then clear the halt. If the reason is `filled_after_close`, an entry filled after it was recorded cancelled. The fill is already in the books, so clearing the halt works.
+
+The bot repeats its list of open orders until the books take it, for example after the computer's clock stepped back. It logs `open_orders_unreported` once.
 
 If the account halts with "a reported fill was refused", clearing the halt does not help: the bot repeats the report and it halts again. Create a new practice account, set its id in `infra/compose/.env`, and empty the `freqtrade-state` volume. If prices are missing for more than 90 seconds, entries stop until 00:00 UTC.
 

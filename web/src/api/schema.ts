@@ -404,6 +404,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/configs/{config_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_api_v1_configs__config_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt": {
         parameters: {
             query?: never;
@@ -1046,15 +1063,19 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "inactive" | "invalid";
+            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "withdrawn" | "inactive" | "invalid";
             /** Strategy */
             strategy: string;
             /** Superseded At */
             superseded_at: string | null;
             /** Superseded By */
             superseded_by: string | null;
+            /** Timeframe */
+            timeframe: string;
             /** Version */
             version: number;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
         };
         /** ContextIn */
         ContextIn: {
@@ -1900,6 +1921,21 @@ export interface components {
              */
             status: "request_recorded";
         };
+        /** WithdrawnOut */
+        WithdrawnOut: {
+            /** Cancelled */
+            cancelled: string[];
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /**
+             * Withdrawn At
+             * Format: date-time
+             */
+            withdrawn_at: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2665,6 +2701,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CancelledOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_configs__config_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawnOut"];
                 };
             };
             /** @description Validation Error */

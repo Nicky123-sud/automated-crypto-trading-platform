@@ -95,4 +95,6 @@ def test_documented_forms_still_reach_the_pipeline(
         out = client.post(PATH, json=request(account_id) | overrides).json()
         assert_refusal(out)
         # past every merged check, as before TD-30 (S4-04 Part A ends at the permission gate)
-        assert out["reasons"] == list(evaluate_gate(GateConfig(), GateInputs()))
+        assert out["reasons"] == list(
+            evaluate_gate(GateConfig(), GateInputs(config_effective=False))
+        )
