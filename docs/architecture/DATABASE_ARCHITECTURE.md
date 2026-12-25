@@ -124,6 +124,7 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 | 0027 | S4-23 (revises 0025) | Grants only: `risk_app` may SELECT `strategy_configs` and `config_approvals` (row-level security keeps it to its session account) and EXECUTE `strategy_config_valid` and `strategy_config_in_force`, so the risk service can hand the bot its approved configuration (ADR-018) |
 | 0030 | TD-32 (revises 0027) | `sessions` gains `last_seen_at`, `public_id` and `agent` (a browser and system class, never the raw header); `last_seen_at` is written with the database clock only. No new table |
 | 0031 | TD-31 Part A (revises 0030) | One function, `auth_change_password` (SECURITY DEFINER, the session user only): replaces the password hash and revokes every session and remembered device of that user. No table change |
+| 0032 | TD-54 (revises 0031) | `password_resets`: at most one open reset link per user, only the HMAC of its token (forced RLS, platform rows, no grant to any service). `api_app` may execute four functions that make, look up, count a wrong code against, and use a link. A trigger on `users` ends the link when the password changes or the user is disabled or erased |
 | 0005 | S4-04..S4-12 | `risk_approvals` (0011), `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
 | 0006 | S5-05, S5-09 | `models`, `model_promotions`, `regime_labels` |
 | 0007 | S6-04 | `heartbeats`, `alerts`, `backup_runs` |

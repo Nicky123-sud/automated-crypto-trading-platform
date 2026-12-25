@@ -44,7 +44,7 @@ const LINK_WORDS = {
     warning: "Anyone who has both the link and the email address can use it, so send it in a private message.",
   },
   reset: {
-    region: "New password-reset link",
+    region: "New link for a forgotten password",
     label: "Password-reset link",
     warning: "Be sure it is really them who asked, and send it in a private message. They also need their authenticator code.",
   },

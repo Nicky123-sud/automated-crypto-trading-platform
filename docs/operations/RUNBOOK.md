@@ -170,11 +170,13 @@ Through the API, as the platform owner in the admin context (`POST /api/v1/auth/
 | Invite | `POST /api/v1/platform/invitations` `{"payload": {"email", "account_display_name"}, "step_up": ...}` | `platform.invite`, `INVITE` |
 | List users (status only) | `GET /api/v1/platform/users` | none |
 | Disable or enable a user | `PATCH /api/v1/platform/users/{id}` `{"payload": {"user_id", "disabled"}}` | `platform.user.disable` / `.enable`, `DISABLE USER` / `ENABLE USER` |
+| Password-reset link | `POST /api/v1/platform/users/{id}/password-reset` `{"payload": {"user_id"}}` | `platform.user.password_reset`, `RESET PASSWORD` |
 | Disable or enable an account | `PATCH /api/v1/platform/accounts/{id}` `{"payload": {"account_id", "status"}}` | `platform.account.disable` / `.enable`, `DISABLE ACCOUNT` / `ENABLE ACCOUNT` |
 
 - The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, invite again; the old link stays usable until it expires (no revoke call yet).
 - The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
 - Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
+- **Forgotten password:** first make sure the request is really from that person (call them). Then **Users and invitations**, **Reset password** beside the user. Copy the link and send it privately. It works once, for 24 hours, and only with their email and their own authenticator code. A person who also lost their authenticator cannot use it. Your own password is reset with `bootstrap_owner --reset` instead.
 - Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
 
 ### 8.3 Erase a user's personal data (Current, TD-07)
