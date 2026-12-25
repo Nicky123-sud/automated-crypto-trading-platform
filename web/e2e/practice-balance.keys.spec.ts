@@ -30,6 +30,7 @@ test("the platform owner sets a practice balance once, and a second attempt chan
     await page.getByLabel("Practice account").selectOption({ label: owner.account_name });
     await page.getByRole("button", { name: "Set 1,000.00 USDT (SIMULATED)" }).click();
     await expect(dialog.getByText(owner.account_id, { exact: true })).toBeVisible();
+    await expect(dialog.getByText("900.00 USDT", { exact: true })).toBeVisible();
     await confirm(page, "capital.starting.set", "SET STARTING CAPITAL");
   };
   await authRoom(page, 8);

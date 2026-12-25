@@ -10,7 +10,7 @@ import { createSecurityClient } from "@/api/security";
 import { appliesTo } from "@/features/security-keys/stepup";
 
 import { BalanceForm } from "./PracticeBalance";
-import { balanceRefusal, balanceRequest, doneText, practiceView, PRACTICE_WALLET } from "./view";
+import { balanceRefusal, balanceRequest, doneText, PRACTICE_FLOOR, PRACTICE_WALLET, practiceView } from "./view";
 
 const ACCOUNT = { id: "a-1", name: "Main" };
 const session = (change: Partial<CurrentSession> = {}): ApiResult<CurrentSession> => ({
@@ -33,6 +33,9 @@ describe("the amount", () => {
     const path = fileURLToPath(new URL("../../../../engine/config/config.dry-run.json", import.meta.url));
     const wallet = /"dry_run_wallet":\s*([0-9.]+)/.exec(readFileSync(path, "utf8"))?.[1];
     expect(wallet).toBe(PRACTICE_WALLET);
+  });
+  it("has a floor of 90%", () => {
+    expect(BigInt(PRACTICE_FLOOR) * 100n).toBe(BigInt(PRACTICE_WALLET) * 90n);
   });
   it("cannot be typed", () => expect(html(session())).not.toContain("<input"));
 });
@@ -59,7 +62,7 @@ describe("the confirmation", () => {
     expect(action).toBe("capital.starting.set");
     expect(payload).toEqual({ account_id: "a-1", starting_capital: PRACTICE_WALLET, label: "simulated" });
     const shown = summary.map(({ name, value }) => `${name}: ${value}`).join("\n");
-    for (const part of ["Account: Main", "Account ID: a-1", "1,000.00 USDT", "SIMULATED", "set once"]) {
+    for (const part of ["Account: Main", "Account ID: a-1", "1,000.00 USDT", "falls to: 900.00 USDT", "SIMULATED", "set once"]) {
       expect(shown).toContain(part);
     }
   });

@@ -2,7 +2,7 @@
 
 import type { ApiFailure, ApiResult, CurrentSession } from "@/api/client";
 import type { StartingBalance } from "@/api/security";
-import { stepUpMessage, type StepUpRequest } from "@/features/security-keys/stepup";
+import type { StepUpRequest } from "@/features/security-keys/stepup";
 import { formatDecimal } from "@/lib/money";
 
 /**
@@ -11,6 +11,8 @@ import { formatDecimal } from "@/lib/money";
  * so this is the only amount the page offers.
  */
 export const PRACTICE_WALLET = "1000";
+/** 90% of it (maximum drawdown 10%), shown before confirming. The API works out the real one. */
+export const PRACTICE_FLOOR = "900";
 
 export interface OwnAccount {
   id: string;
@@ -49,6 +51,7 @@ export function balanceRequest(account: OwnAccount): StepUpRequest {
       { name: "Account", value: account.name },
       { name: "Account ID", value: account.id },
       { name: "Starting balance", value: usdt(PRACTICE_WALLET) },
+      { name: "The account is halted if its equity falls to", value: usdt(PRACTICE_FLOOR) },
       { name: "Kind of money", value: "SIMULATED: pretend money, never real" },
       { name: "Can it be changed later?", value: "No. It is set once for this account" },
     ],
@@ -68,9 +71,4 @@ export function balanceRefusal(failure: ApiFailure): string | null {
     forbidden: "Only the platform owner can set a starting balance, in the admin view.",
   };
   return known[failure.code] ?? null;
-}
-
-/** For a refusal outside the dialog, and for an answer that never arrived. */
-export function failureText(failure: ApiFailure): string {
-  return balanceRefusal(failure) ?? stepUpMessage(failure);
 }
