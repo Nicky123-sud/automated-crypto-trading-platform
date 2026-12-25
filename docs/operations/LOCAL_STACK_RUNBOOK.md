@@ -60,9 +60,10 @@ An approved change takes effect within about a minute: the bot restarts by itsel
 
 ## The practice account (ADR-017)
 
-The practice account's balance is ours, in PostgreSQL, not the bot's. The bot reports every simulated fill to the risk service, and the `practicefeed` service records prices and equity:
+The practice account's balance is ours, in PostgreSQL, not the bot's. The bot reports every simulated fill to the risk service, and the `practicefeed` service records prices and equity. The service has its own database login, so put a random `FEED_DB_PASSWORD` in `infra/compose/.env` and provision it once after the migrations (`afrikafx start` does both):
 
 ```sh
+uv run --locked python -m db.roles provision-feed-login
 docker compose -f infra/compose/compose.yaml --profile practice up -d --build
 ```
 
@@ -79,7 +80,9 @@ The bot's orders and fills appear on the dashboard's orders page, labelled SIMUL
 
 The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
 
-If the account halts with "a reported order was refused" and the order is still open, the halt itself makes the bot cancel it: check that it is gone from the orders page, find out why it had no approval, then clear the halt.
+If the account halts with "a reported order was refused" and the order is still open, the halt itself makes the bot cancel it: check that it is gone from the orders page, find out why it had no approval, then clear the halt. If the reason is `filled_after_close`, an entry filled after it was recorded cancelled. The fill is already in the books, so clearing the halt works.
+
+The bot repeats its list of open orders until the books take it, for example after the computer's clock stepped back. It logs `open_orders_unreported` once.
 
 If the account halts with "a reported fill was refused", clearing the halt does not help: the bot repeats the report and it halts again. Create a new practice account, set its id in `infra/compose/.env`, and empty the `freqtrade-state` volume. If prices are missing for more than 90 seconds, entries stop until 00:00 UTC.
 

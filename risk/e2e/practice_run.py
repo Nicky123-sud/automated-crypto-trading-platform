@@ -247,17 +247,20 @@ class Run:
         )
         return {r[0] for r in found}
 
+    def login(self, cur: psycopg.Cursor[Any], command_name: str) -> str:
+        """The connection of one service, as its own login role."""
+        spec, password = roles.LOGINS[command_name], secrets.token_urlsafe(24)
+        roles.provision_login(cur, password, spec)
+        url = make_url(self.owner_url).set(username=spec.login, password=password)
+        return url.render_as_string(hide_password=False)
+
     def setup(self) -> None:
         command.upgrade(Config(str(ROOT / "db" / "alembic.ini")), "head")
-        password = secrets.token_urlsafe(24)
         plain = self.owner_url.replace("postgresql+psycopg://", "postgresql://", 1)
         with psycopg.connect(plain) as raw, raw.cursor() as cur:
-            roles.provision_login(cur, password, roles.LOGINS["provision-risk-login"])
-        self.risk_url = (
-            make_url(self.owner_url)
-            .set(username="risk_login", password=password)
-            .render_as_string(hide_password=False)
-        )
+            self.risk_url, self.feed_url = (
+                self.login(cur, name) for name in ("provision-risk-login", "provision-feed-login")
+            )
         with self.db.begin() as conn:
             if conn.execute(text("SELECT count(*) FROM users")).scalar_one():
                 raise SystemExit("this database has users: use an empty throwaway database")
@@ -385,7 +388,7 @@ class Run:
     def practice_feed(self) -> None:
         # The first tick as of just after midnight, as for a feed that was running then.
         async def midnight() -> None:
-            engine = create_async_engine(self.risk_url)
+            engine = create_async_engine(self.feed_url)
             at = datetime.now(UTC).replace(hour=0, minute=0, second=1, microsecond=0)
 
             async def no_prices() -> dict[str, Mark]:
@@ -398,6 +401,7 @@ class Run:
         self.spawn(
             "feed",
             "risk.e2e.practice_feed",
+            DATABASE_URL=self.feed_url,
             MARKET_PORT=str(MARKET_PORT),
             TRADEPLAT_ACCOUNT_ID=str(self.account),
         )
