@@ -12,6 +12,7 @@ import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
 export type AccountSummary = Schemas["AccountOut"];
+export type Accepted = Schemas["AcceptedOut"];
 export type SignedIn = Schemas["SignedInOut"];
 export type Session = Schemas["SessionOut"];
 export type CurrentSession = Schemas["CurrentSessionOut"];
@@ -142,6 +143,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
     /** TD-41: into the admin view or back; the code is a fresh one from the authenticator app. */
     switchView: (body: Schemas["ContextIn"]) => post<Session>("/api/v1/auth/context", body),
+    /** S2-13b: public. The answer holds the authenticator secret, once. */
+    acceptInvitation: (body: Schemas["AcceptIn"]) => post<Accepted>("/api/v1/auth/accept-invitation", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),
     /**
      * The current session as the server sees it now (TD-10): context, active account and the

@@ -160,8 +160,10 @@ DATABASE_URL=postgresql+psycopg://<owner>:<password>@<host>:5432/<db>     uv run
 
 Limit: a superuser who rewrites the whole chain and the head is not detected until the head hash is anchored outside the database (S7-04).
 
-### 8.2 Invite a user, disable a user or an account (Current, API only, S2-13a)
-The screens arrive with S2-13b. Until then, as the platform owner in the admin context (`POST /api/v1/auth/context` with a TOTP code), with a registered hardware key; every call below needs a step-up (`POST /api/v1/owner/challenge` with the same `action` and `payload`, then the typed phrase):
+### 8.2 Invite a user, disable a user or an account (Current, S2-13)
+
+In the dashboard: **Open admin view** (authenticator code), then **Users and invitations**. Create the link, copy it before you leave the page, and send it yourself. The same page disables, enables and erases a user. Each change needs your security key and its typed phrase. Disabling an account and granting a viewer have no screen yet; use the API below.
+Through the API, as the platform owner in the admin context (`POST /api/v1/auth/context` with a TOTP code), with a registered hardware key; every call below needs a step-up (`POST /api/v1/owner/challenge` with the same `action` and `payload`, then the typed phrase):
 
 | Task | Call | Step-up action and phrase |
 |---|---|---|
@@ -175,8 +177,8 @@ The screens arrive with S2-13b. Until then, as the platform owner in the admin c
 - Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
 - Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
 
-### 8.3 Erase a user's personal data (Current, API only, TD-07)
-As the platform owner in the admin context, with a registered hardware key:
+### 8.3 Erase a user's personal data (Current, TD-07)
+In the dashboard: **Users and invitations**, then **Erase** beside the user. The page shows the reference once; record it as in step 3. Through the API, as the platform owner in the admin context, with a registered hardware key:
 
 1. Ask for a step-up challenge: `POST /api/v1/owner/challenge` with `{"action": "user.erase", "payload": {"user_id": "<id>"}}`; the phrase is `ERASE USER`.
 2. `POST /api/v1/admin/users/<id>/erase` with `{"payload": {"user_id": "<id>"}, "step_up": {...}}` and an `Idempotency-Key: <new UUID>` header. Keep the UUID: sending the same request again returns the same `erasure_ref`.

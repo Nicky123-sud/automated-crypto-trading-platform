@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 S2-13b (#110): invitation, joining and user screens (Claude Code, cloud session)
+- **Objective:** the platform owner invites, disables, enables and erases a person from the dashboard, and an invited person creates their own login in the browser.
+- **Implementation completed:** `/users` in the admin view (invitation form, link shown once, users list by status only) and the public page `/invite`. Every owner action uses the step-up dialog; erasing states what is destroyed and what is kept (A48). The security-key page moved into the page shell and has a menu entry. No API change.
+- **Files changed:** `web/src/features/{invitations,security-keys,shell}/`, `web/src/api/`, `web/src/proxy.ts` (`/invite` opens without a session), pages, tests, `SECURITY_CONTROLS.md` 5.4, `RUNBOOK.md` 8.2, `BROWSER_TESTS.md`.
+- **Tests executed (VERIFIED, local):** web suite 559 passed, with lint and types; browser test passed in Chromium with real signatures: invite, join, sign in, a reused link refused, disable (next request 401), erase, and the refusals. Screens checked at 390 and 1440 px.
+- **Security findings:** none. The token never reaches a server log or the page's address after opening; an account-only user sees no owner action and gets 403.
+- **Known limitations:** the authenticator key is typed by hand or opened on the phone; a QR picture would need a new package. No screen yet for viewer grants or for disabling an account (not in S2-13b's scope). NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** #221 (PR #375), #283 (PR #373), #322.
+- **Next recommended task:** S2-12 Part B (#46).
+
 ## 2026-12-25 TD-41 (#322): enter and leave the admin view in the dashboard (Claude Code, cloud session)
 - **Objective:** the platform owner opens the admin view and Backtests from the dashboard, with a fresh authenticator code, and returns.
 - **Implementation completed:** a control in the account menu, drawn only for a platform role, with a code dialog for `POST /api/v1/auth/context`. A switch loads the dashboard again, so nothing of the previous view stays in the page.

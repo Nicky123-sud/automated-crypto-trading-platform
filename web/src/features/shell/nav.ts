@@ -30,6 +30,12 @@ export const NAV: readonly Page[] = [
 /** Pages that are reached from the sidebar but are not one of its 13 items. */
 export const HELP_NAV: readonly Page[] = [
   { label: "Not trading because", icon: "help", href: "/not-trading", only: "viewer" },
+  { label: "Security keys", icon: "risk", href: "/security-keys" },
+];
+
+/** Listed in the admin view only: an account-only user never sees them (S2-13b). */
+export const ADMIN_NAV: readonly Page[] = [
+  { label: "Users and invitations", icon: "settings", href: "/users", only: "admin" },
 ];
 
 const VIEW_NAMES: Record<Context, string> = { viewer: "Account view", admin: "Admin view" };
@@ -47,6 +53,6 @@ export function isActive(href: string | null, path: string): boolean {
 }
 
 export function pageTitle(path: string): string {
-  const page = [...NAV, ...HELP_NAV].find((entry) => isActive(entry.href, path));
+  const page = [...NAV, ...HELP_NAV, ...ADMIN_NAV].find((entry) => isActive(entry.href, path));
   return page?.label ?? "Page not found";
 }
