@@ -1,0 +1,46 @@
+// Opens a page with made-up answers instead of the backend (S2-15f): no login, no data, no request
+// to the API. Used only by the checks in this folder.
+import { expect, type Page } from "@playwright/test";
+
+import { answer, type FixtureState, NOW, RUN_ID, type View } from "../fixtures/answers";
+
+export interface Screen {
+  name: string;
+  path: string;
+  view: View;
+  heading: RegExp;
+}
+
+export const SCREENS: readonly Screen[] = [
+  { name: "overview", path: "/", view: "viewer", heading: /^Overview/ },
+  { name: "orders", path: "/orders", view: "viewer", heading: /^Orders/ },
+  { name: "backtests", path: "/backtests", view: "admin", heading: /backtests/i },
+  { name: "backtest", path: `/backtests/${RUN_ID}`, view: "admin", heading: /./ },
+];
+export const OTHER_SCREENS: readonly Screen[] = [
+  { name: "markets", path: "/markets", view: "viewer", heading: /^Markets/ },
+  { name: "strategies", path: "/strategies", view: "viewer", heading: /^Strategies/ },
+  { name: "performance", path: "/performance", view: "viewer", heading: /^Performance/ },
+  { name: "system-health", path: "/system-health", view: "viewer", heading: /^System/ },
+  { name: "not-trading", path: "/not-trading", view: "viewer", heading: /trading/i },
+];
+
+export async function openScreen(page: Page, screen: Screen, state: FixtureState): Promise<void> {
+  await page.clock.setFixedTime(NOW);
+  await page.context().addCookies([
+    { name: "__Host-session", value: "made-up", domain: "localhost", path: "/", secure: true },
+  ]);
+  await page.routeWebSocket(/.*/, () => undefined); // connects and stays silent
+  await page.route("**/api/v1/**", async (route) => {
+    const body = answer(new URL(route.request().url()), state, screen.view);
+    await (body ? route.fulfill({ json: body }) : route.fulfill({ status: 503, json: { code: "unavailable" } }));
+  });
+  await page.goto(screen.path, { waitUntil: "networkidle" });
+  await expect(page.getByRole("main").getByRole("heading", { level: 1, name: screen.heading })).toBeVisible();
+  await expect(page.getByText(/^(Loading|Checking)/)).toHaveCount(0);
+}
+
+export async function openLogin(page: Page): Promise<void> {
+  await page.goto("/login", { waitUntil: "networkidle" });
+  await expect(page.getByLabel("Email")).toBeVisible();
+}

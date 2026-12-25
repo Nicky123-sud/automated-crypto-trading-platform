@@ -1,0 +1,210 @@
+/**
+ * Made-up API answers for the screenshot and accessibility checks (S2-15f). Everything that carries
+ * a source says `simulated`, and no application code may import this file
+ * (`src/fixtures-not-reachable.test.ts`). The times are fixed, so a screenshot is the same every run.
+ */
+import type {
+  BacktestPage,
+  BacktestRun,
+  Bot,
+  Candles,
+  CurrentSession,
+  FillPage,
+  Halt,
+  Metrics,
+  NotTrading,
+  OrderPage,
+  Portfolio,
+  Prices,
+  SystemHealth,
+} from "../../src/api/client";
+import type { StrategyConfigs } from "../../src/api/reads";
+
+export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
+export type FixtureState = (typeof STATES)[number];
+export type View = "viewer" | "admin";
+
+export const NOW = new Date("2026-01-15T12:00:00Z");
+export const RUN_ID = "00000000-0000-4000-8000-000000000001";
+const ACCOUNT_ID = "00000000-0000-4000-8000-00000000000a";
+const T = NOW.toISOString();
+const source = "simulated" as const;
+const HOUR_MS = 3_600_000;
+
+const session = (view: View): CurrentSession => ({
+  context: view,
+  accounts: [{ account_id: ACCOUNT_ID, display_name: "Example account", role: "account_owner" }],
+  active_account_id: ACCOUNT_ID,
+  as_of: T,
+  expires_at: "2026-01-15T18:00:00.000Z",
+});
+
+function halt(state: FixtureState): Halt {
+  const clear = { halted: false, level: null, reason: null, set_at: null, source };
+  const account =
+    state === "halted" ? { ...clear, halted: true, level: "L2", reason: "daily loss limit reached", set_at: T } : clear;
+  return { account, platform: clear, as_of: T };
+}
+
+const prices = (state: FixtureState): Prices => ({
+  as_of: T,
+  prices: [
+    { symbol: "BTC/USDT", last: "50000.00" },
+    { symbol: "ETH/USDT", last: "2500.00" },
+    { symbol: "BNB/USDT", last: "400.00" },
+  ].map(({ symbol, last }) => ({
+    symbol,
+    last,
+    bid: last,
+    ask: last,
+    exchange_ts: state === "stale" ? "2026-01-15T11:40:00.000Z" : T,
+    stale: state === "stale",
+    source,
+    reason: null,
+  })),
+});
+
+/** A plain up-and-down shape in whole numbers, so that nobody takes it for a market. */
+function candles(symbol: string, timeframe: string): Candles {
+  const count = 60;
+  const wave = [0, 60, 100, 60, 0, -60, -100, -60];
+  const level = (i: number) => 50_000 + (wave[i % wave.length] ?? 0);
+  return {
+    as_of: T,
+    next_from: null,
+    source,
+    symbol,
+    timeframe,
+    rows: Array.from({ length: count }, (_, i) => {
+      const [open, close] = [level(i), level(i + 1)];
+      return {
+        open_time: new Date(NOW.getTime() - (count - i) * HOUR_MS).toISOString(),
+        open: `${open}.00`,
+        close: `${close}.00`,
+        high: `${Math.max(open, close) + 40}.00`,
+        low: `${Math.min(open, close) - 40}.00`,
+        volume: "10.00",
+      };
+    }),
+  };
+}
+
+const portfolio: Portfolio = {
+  as_of: T,
+  source,
+  stake_currency: "USDT",
+  total_in_stake: "1000.00",
+  balances: [{ asset: "USDT", free: "900.00", used: "100.00", total: "1000.00" }],
+  reason: null,
+};
+
+const metrics: Metrics = {
+  as_of: T,
+  source,
+  scope: "simulated",
+  basis: "closed trades",
+  net_pnl: "10.00",
+  max_drawdown: "0.0100",
+  profit_factor: "1.00",
+  sharpe: "0.00",
+  total_fees: "1.00",
+  trade_count: 10,
+  win_rate: "0.5000",
+  reason: null,
+};
+
+const bot = (state: FixtureState): Bot => ({
+  mode: "practice",
+  state: state === "halted" ? "paused" : "running",
+  source,
+  checked_at: T,
+  last_heartbeat: T,
+  placeholder_strategy: true,
+  reason: null,
+});
+
+const health: SystemHealth = {
+  checked_at: T,
+  components: [
+    { name: "database", state: "healthy", reason: null },
+    { name: "redis", state: "healthy", reason: null },
+    { name: "migrations", state: "healthy", reason: null },
+    { name: "risk_service", state: "healthy", reason: null },
+    { name: "bot", state: "unavailable", reason: "no answer" },
+  ],
+};
+
+const orders: OrderPage = {
+  as_of: T,
+  next_cursor: "next",
+  items: [
+    { id: "o1", pair: "BTC/USDT", side: "buy", type: "limit", quantity: "0.0100", price: "50000.00", state: "filled", filled_quantity: "0.0100", source, created_at: T, updated_at: T },
+    { id: "o2", pair: "ETH/USDT", side: "sell", type: "market", quantity: "0.1000", price: null, state: "partially_filled", filled_quantity: "0.0500", source, created_at: T, updated_at: T },
+  ],
+};
+
+const fills: FillPage = {
+  as_of: T,
+  next_cursor: null,
+  items: [{ order_id: "o1", quantity: "0.0100", price: "50000.00", fee: "0.50", fee_asset: "USDT", filled_at: T, source }],
+};
+
+const said = <V>(value: V) => ({ value, label: source });
+const notServed = { value: null, label: "unavailable" as const };
+const run: BacktestRun = {
+  id: RUN_ID,
+  strategy: said("example_strategy"),
+  run_kind: said("backtest"),
+  period_start: said("2024-01-01T00:00:00Z"),
+  period_end: said("2025-01-01T00:00:00Z"),
+  pairs: said(["BTC/USDT", "ETH/USDT"]),
+  config_hash: said("a".repeat(64)),
+  inputs_hash: said("b".repeat(64)),
+  code_commit: said("c".repeat(40)),
+  created_at: said(T),
+  artifact: { sha256: notServed, kind: notServed, size_bytes: notServed },
+  verdict: { status: "fail", label: source, criteria: { data_coverage: true, trade_count: false }, provisional: true, provisional_reason: null },
+  metrics: { net_pnl: said("-10.00"), trade_count: said("10") },
+  report_body: { ...notServed, reason: "Report bodies are not served." },
+  charts: { ...notServed, reason: "Charts need the report body." },
+};
+const runs: BacktestPage = { items: [run], total: 1, limit: 50, offset: 0 };
+
+const notTrading: NotTrading = {
+  items: [{ strategy: "example_strategy", pair: "BTC/USDT", reasons: ["strategy_no_g2_pass", "spread_too_wide"], as_of: T }],
+};
+
+const config = { strategy: "example_strategy", pairs: ["BTC/USDT", "ETH/USDT"], allocation: "0.10", params: { example_setting: "1" }, config_hash: "d".repeat(64), created_at: T, cancelled_at: null, superseded_at: null, superseded_by: null };
+const strategies: StrategyConfigs = {
+  configs: [
+    { ...config, config_id: "c2", version: 2, risk_increasing: true, state: "proposed", approved_at: null, effective_at: null },
+    { ...config, config_id: "c1", version: 1, risk_increasing: false, state: "effective", approved_at: T, effective_at: T },
+  ],
+  in_force: { example_strategy: "c1" },
+};
+
+/** The answer for one read, or `null` for "service unavailable". */
+export function answer(url: URL, state: FixtureState, view: View): object | null {
+  const path = url.pathname.replace("/api/v1", "");
+  if (path === "/auth/session") return session(view);
+  if (state === "unavailable") return null;
+  if (path === "/candles") {
+    return candles(url.searchParams.get("symbol") ?? "", url.searchParams.get("timeframe") ?? "");
+  }
+  const answers: Record<string, object> = {
+    "/halt": halt(state),
+    "/prices": prices(state),
+    "/portfolio": portfolio,
+    "/metrics": metrics,
+    "/bot": bot(state),
+    "/system/health": health,
+    "/environment": { mode: "paper", verified: true, exchange: null, checked_at: T, reasons: [] },
+    "/orders": orders,
+    "/fills": fills,
+    "/backtests": runs,
+    [`/backtests/${RUN_ID}`]: run,
+    "/not-trading-because": notTrading,
+    "/strategies": strategies,
+  };
+  return answers[path] ?? null;
+}

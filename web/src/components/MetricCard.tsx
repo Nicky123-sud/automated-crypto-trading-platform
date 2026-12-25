@@ -18,7 +18,7 @@ export interface Metric {
 export function MetricCard({ label, state }: { label: string; state: DataState<Metric> }) {
   return (
     <article className="metric-card" aria-label={label}>
-      <h3>{label}</h3>
+      <h2>{label}</h2>
       <DataView name={label} state={state}>
         {(m) => (
           <>

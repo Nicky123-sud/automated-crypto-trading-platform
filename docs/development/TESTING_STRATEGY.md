@@ -14,6 +14,7 @@
 | Stack | Compose health, halt persistence, guard refuses live, M18 trace | docker compose | `ci.yml` `stack` | CI |
 | Contract | API schemas, the risk approval contract | pytest, OpenAPI snapshot | `api/`, `risk/` | CI (Phase 2+) |
 | End-to-end | Owner flows in the browser | Playwright | `web/` | CI `e2e` (Phase 2+) |
+| Look and accessibility | Every page, with made-up answers: screenshots of login, Overview, Orders and backtests (both themes, four widths, four states; at most 0.1% of the pixels may differ), axe, the keyboard alone, 320 px | Playwright, `@axe-core/playwright` | `web/e2e/matrix/`; people check the rest with [ACCESSIBILITY_CHECKLIST.md](ACCESSIBILITY_CHECKLIST.md) | CI `e2e` |
 | Testnet integration | Partial fills, duplicates, restart mid-order, stops | pytest plus harness | Owner's machine (HTTP 451 to CI) | Per issue, evidence recorded |
 | Adversarial | Attacker goals fail | pytest | Part A (S4-14): `risk/tests/test_adversarial_*.py`; Part B: `tests/adversarial` | CI (Phase 4+; Part A in the risk-service step) |
 | Chaos | Failure injection, recovery | scripts | `tests/chaos` | Phase 7 |

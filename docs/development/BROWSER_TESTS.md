@@ -6,6 +6,7 @@ Playwright opens a real browser, uses AfrikaFX like a person, and reports what w
 |---|---|---|---|
 | `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
 | Full suite, in Chromium and Firefox | A throwaway system with two made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`) |
+| `matrix`: screenshots and accessibility | The dashboard with made-up answers; nothing is asked of the API | Docker | CI, as part of the full suite; or by hand, below |
 
 The full suite cannot run on your computer: its made-up users and prices may be written only inside GitHub Actions, so they can never mix with your data. No test places an order on any exchange.
 
@@ -48,6 +49,17 @@ pnpm --filter web e2e --headed
 ## Run from VS Code
 
 Open the project folder. VS Code offers the recommended extension **Playwright Test for VSCode**; accept it. Open the **Testing** view (the flask icon) and press the play button. Tick **Show browser** to watch.
+
+## Screenshots and accessibility (`matrix`)
+
+These compare each page with a saved picture in `web/e2e/matrix/screens/`. Pictures differ slightly between computers, so they are made and compared only on Ubuntu 24.04 with the pinned browser: in GitHub Actions, or in this image with the built dashboard running on port 3000 (Linux, from the repository's folder):
+
+```bash
+docker run --rm --network host --ipc=host -v "$PWD:$PWD" -w "$PWD/web" -e E2E_MATRIX=1 \
+  mcr.microsoft.com/playwright:v1.65.2-noble node node_modules/@playwright/test/cli.js test
+```
+
+When a page is changed on purpose, add `--update-snapshots`, look at every changed picture, and commit the pictures alone, in a commit that the pull request lists. Never update them only to make a check pass.
 
 ## See the results
 

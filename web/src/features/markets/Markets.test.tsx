@@ -109,6 +109,7 @@ describe("candles", () => {
     expect(candleState(result).kind).toBe(kind);
     const { html, chart } = page([price("BTC/USDT")], result);
     expect(html).not.toContain('role="img"');
+    expect(html).not.toContain('class="chart"');
     expect(chart).toContain("MARKET DATA UNAVAILABLE");
   });
 });

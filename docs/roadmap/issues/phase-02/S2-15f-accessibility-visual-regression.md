@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-15f |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | **IN PROGRESS** (25 Dec 2026), started on the owner's 47-issue push of 25 Dec 2026; the manual checklist needs a person |
 | GitHub | #288 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:testing`, `area:frontend`, `accessibility` |
 | Depends on | S2-11 (#45, PR #181: Playwright in CI), S2-15e, S2-15k |
