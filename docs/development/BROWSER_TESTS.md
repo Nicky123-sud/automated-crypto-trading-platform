@@ -5,7 +5,7 @@ Playwright opens a real browser, uses AfrikaFX like a person, and reports what w
 | Suite | Runs against | What it needs | Where |
 |---|---|---|---|
 | `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
-| Full suite, in Chromium and Firefox | A throwaway system with two made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`) |
+| Full suite, in Chromium and Firefox | A throwaway system with three made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`) |
 
 The full suite cannot run on your computer: its made-up users and prices may be written only inside GitHub Actions, so they can never mix with your data. No test places an order on any exchange.
 
@@ -79,7 +79,7 @@ In a trace, the **Network** tab settles it: a red `/api/...` request is the back
 
 ## What is covered, and what is not yet
 
-Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, a failing backend, the list of your sessions, and security keys (register, confirm, revoke, and each refusal).
+Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, a failing backend, the list of your sessions, changing a password, and security keys (register, confirm, revoke, and each refusal).
 
 The security-key test uses a software key that only Chromium offers, so it does not run in Firefox. It takes about four minutes, because it waits for new authenticator codes and for the API's own request limit.
 
