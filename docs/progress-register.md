@@ -131,6 +131,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none. Merged as `e07614d` on 25 Dec 2026 on the owner's decision ("Merge 181"), after a second independent review of `c115411`: PASS.
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
+## 2026-12-25 TD-43 (#347): a closed page's live-price connection is freed at once (Claude Code, cloud session)
+- **Objective:** reloading or leaving a dashboard page gives its live-price connection back immediately, so quick reloads keep live prices.
+- **Implementation completed:** `WS /api/v1/ws/prices` listens for the browser's close while it relays. When it arrives, the relay is cancelled, its Redis subscription is closed, and then the session's place is freed. The limit of 5, the session check, the origin check and the message format are unchanged.
+- **Files changed:** `api/src/tradeapi/market/ws.py`, `api/tests/market/test_ws_prices_release.py`, `web/e2e/price-connection.spec.ts`; ticket and backlog.
+- **Tests executed (VERIFIED, local):** 3 new tests against a real server: ten quick reloads, a page that vanishes without a close message, and a sixth connection that is really open (still refused). All 3 fail on the old code. The new browser test failed on the sixth open against the old API, and passed 3 times out of 3 against the new one. The S2-07 tests pass unchanged.
+- **Security findings:** none. What a browser sends on this connection is read and ignored.
+- **Known limitations:** none known.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S2-05b (#221).
+
 ## 2026-12-25 TD-51: a stop placed and replaced within one loop reaches the record (#366) (Claude Web, cloud session)
 - **Objective:** every order the practice bot places is on our record, however short its life; and the `practice end-to-end` check no longer fails by chance.
 - **How it was found:** the check failed on #357, which does not touch this code, at "every order of the bot is on record once". Reproduced on purpose (VERIFIED): the price falls in the moment after the bot places a stop, so in the same loop it cancels the stop and sells at market. No list of open orders ever held that stop. #346 named this as a known limitation.
