@@ -6,8 +6,9 @@
 - :func:`sync`: applies one exchange view of an order and its trades. A fill recorded twice is a
   no-op, so it can run on every fill event, every minute and at start.
 - :func:`reconcile`: at start, every live order (``new``, ``submitted``, partial) is looked up by
-  its client id. Found: its state and fills are applied. Not found and still ``new``: it was
-  never placed, and it is **not** placed now (R1, #219). It moves to ``expired`` ("not placed
+  its client id. Found: its state and fills are applied. Not found and still ``new`` after
+  ``follow.UNPLACED_AFTER`` (TD-50; until then it is left alone): it was never placed, and it is
+  **not** placed now (R1, #219). It moves to ``expired`` ("not placed
   before restart; not re-sent") and is counted as ``expired_unplaced``. The caller decides again
   through the risk service, so an old intent can never bypass a halt set during an outage. Not
   found but once submitted: it is reported, never re-sent. **reconcile never places an order.**
@@ -78,6 +79,7 @@ def submit(  # noqa: PLR0913 - the session, the client, the order and its source
     """
     commit = commit or conn.commit
     with account_lock(conn, account, commit):  # R5: reconcile waits until the send is settled
+        commit()  # the wait for the lock must not count in the row's age (its transaction's start)
         order_id = store.create(conn, account, request, source=source, source_id=source_id)
         commit()  # the row exists before the send: a crash now is reconciled, not lost
         try:

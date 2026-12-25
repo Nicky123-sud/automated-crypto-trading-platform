@@ -77,6 +77,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #354 merges first (same file); independent review; the owner's "merge N" (critical: order placement).
 - **Next recommended task:** the testnet worker of S4-22 (#327).
 
+## 2026-12-25 TD-50: an order is never sent twice after a timeout (#364) (Claude Web, cloud session)
+- **Objective:** a send that got no answer never leads to a second order.
+- **Implementation completed:** one call of `TestnetClient.place` sends at most once; after a send without a clear refusal it only looks up. It sends nothing once it has waited 60 seconds. The reconciler expires a `new` row that the exchange does not know only after 2 minutes (the last send, its timeout, the 5-second receive window, 45 seconds for lagging reads and clocks); until then the run is stale and looks again.
+- **Technical decisions:** the ticket's first option (never send again) is simpler than trusting an absence after a wait. It also covers a rate-limit answer to the send, so such an entry is missed rather than repeated.
+- **Files changed:** `engine/execution/{client,follow,lifecycle,store}.py`, tests.
+- **Tests executed (local, VERIFIED; mocked exchange, no order sent):** `engine/tests` 1,020 passed, 4 skipped (testnet key); lifecycle, halt cancel and reconciliation on a real TimescaleDB 69 passed. The tests in which the exchange takes the first send late fail without the change. ruff and mypy clean.
+- **Security findings:** none.
+- **Known limitations:** an order that never arrived is not repeated, so an entry can be missed. That is the safe failure.
+- **Outstanding dependencies:** #362 merges first; an independent review and the owner's "merge N" (critical: order placement).
+- **Next recommended task:** #277 Part A.
+
 ## 2026-12-25 TD-39 (#319), Phase 4 run 5 backend 2: cancel on halt, findings H-3, H-4 and H-5 (Claude Code)
 - **Objective:** close the three findings of Claude Web's review of #316 in `cancel_entries_on_halt` before the halt watcher (S4-12 Part B) calls it.
 - **Implementation completed:** H-4: `ArithmeticError` (so `decimal.InvalidOperation`) joins the unreadable answers, so a number that is not a number fails only that order. H-5: inside the recording savepoint the stored `filled_quantity` is read back after `follow.sync`; below the exchange's `executedQty` it raises `FillsMissingError`, the savepoint rolls back and the order is `unrecorded` with its warning event; the next pass records it once the trades appear. This also covers a partial fill cancelled before its trades are visible, which would otherwise go `cancelled` with the fill lost. H-3: a local `new` order the exchange confirms absent (`-2013`) is counted `not_sent` with an info event (`halt_cancel_not_sent`), never a critical one; its row is unchanged and nothing expires or re-sends it here. A `submitted` order that is absent stays a critical failure. The audit row gains the `not_sent` count.

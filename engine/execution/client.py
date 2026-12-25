@@ -5,11 +5,13 @@ needs five endpoints, and owning the transport lets the retry rules below be exa
 
 **Lookup before every send.** :meth:`TestnetClient.place` asks the exchange for the client order
 id first (``GET /api/v3/order?origClientOrderId=``) and sends only when the order is confirmed
-absent. A send whose outcome is unknown (timeout, connection error, 5xx, 429/418) is never
-repeated blindly: the next attempt looks the order up again, and if that lookup cannot answer
-either, nothing is sent. So a retry, a duplicate request or a restart re-finds the order instead
-of placing a second one. When the attempts run out, :class:`OutcomeUnknownError` tells the caller
-to reconcile later; it never guesses.
+absent. **One call sends at most once** (TD-50). After a send whose outcome is unknown (timeout,
+connection error, 5xx, 429/418, an unreadable answer) the order is only looked up: the exchange may
+still take the request for ``recvWindow``, and its reads can lag, so "absent" is no proof. A retry,
+a duplicate request or a restart re-finds the order instead of placing a second one. When the
+attempts run out, :class:`OutcomeUnknownError` tells the caller to reconcile later; it never
+guesses. No send starts later than :data:`SEND_WITHIN_MS` after the call began, so whoever finds
+the order absent :data:`TAKEN_BY_MS` after that knows that it will never exist.
 
 **Safety.** The base URL is fixed to the testnet and re-checked on every request
 (``hosts.require_allowed``); there is no way to point this at production. Keys come from the
@@ -80,6 +82,10 @@ CANCELLABLE_TYPES: Final = frozenset({"LIMIT", "LIMIT_MAKER", "MARKET"})
 NOT_IN_A_LIST: Final = -1
 TIMEOUT_SECONDS: Final = 10
 RECV_WINDOW_MS: Final = 5000
+SEND_WITHIN_MS: Final = 60_000  # a call that has waited longer (rate limits) sends nothing
+# When an order is certain to have been taken or not, from the start of its call: the last send,
+# the request's timeout, the receive window, and 45 s for lagging reads and clocks.
+TAKEN_BY_MS: Final = SEND_WITHIN_MS + TIMEOUT_SECONDS * 1000 + RECV_WINDOW_MS + 45_000
 
 Side = Literal["buy", "sell"]
 OrderType = Literal["limit", "market"]
@@ -469,16 +475,16 @@ class TestnetClient:
         raise OutcomeUnknownError("the order could not be looked up; reconcile later")
 
     def place(self, request: OrderRequest) -> ExchangeOrder:
-        """Place ``request`` at most once: look up, send only if confirmed absent, repeat.
+        """Send ``request`` at most once: look up, send only if confirmed absent, then look up.
 
         R2: once a send went out without a definitive answer, the order may exist. A later
         definitive refusal (other than "does not exist" on the lookup) then raises
         :class:`OutcomeUnknownError`, never :class:`ExchangeError`, so the caller leaves the
         order ``new`` for reconcile and never records it as rejected. TD-47: an answer that is
         neither our order nor a clear refusal (:data:`_CLEAR_REFUSALS`) says nothing: on the
-        lookup nothing is sent; on the send the order may have been taken and the exchange's reads
-        can lag, so it is only looked up from then on, never sent again. R4: an open circuit
-        breaker also raises :class:`OutcomeUnknownError`.
+        lookup nothing is sent; on the send the order may have been taken. TD-50: after any send
+        without a clear refusal the order is only looked up, never sent again. R4: an open
+        circuit breaker also raises :class:`OutcomeUnknownError`.
         """
         self._uncertain = False  # set once a send goes out and its outcome is unknown
         try:
@@ -494,7 +500,8 @@ class TestnetClient:
 
     def _place(self, request: OrderRequest) -> ExchangeOrder:
         last: _UnansweredError | None = None
-        only_look_up = False  # the send got an answer that proves nothing
+        sent = False
+        began = self.clock_ms()
         for attempt in range(self.max_attempts):
             if attempt:
                 self._wait(attempt, last)
@@ -510,7 +517,7 @@ class TestnetClient:
                     raise
                 last = None
                 continue  # something answered, perhaps our order: never send
-            if only_look_up:
+            if sent or self.clock_ms() - began > SEND_WITHIN_MS:
                 last = None
                 continue
             params = {
@@ -524,19 +531,19 @@ class TestnetClient:
             if request.price is not None:
                 params |= {"price": _text(request.price), "timeInForce": "GTC"}
             self.sends += 1
-            earlier, self._uncertain = self._uncertain, True  # until this send is clearly refused
+            sent = self._uncertain = True  # until this send is clearly refused
             try:
                 response = self._call("POST", "/api/v3/order", params)
                 if response.status == 200:
                     return _ours(_order(_json(response)), request)
                 raise _refusal(response)
             except _UnansweredError as unanswered:
-                last = unanswered  # the next attempt looks the order up before anything else
+                last = unanswered
             except _UNREADABLE as unreadable:
                 if _refused(unreadable):
-                    self._uncertain = earlier
+                    self._uncertain = False
                     raise
-                last, only_look_up = None, True
+                last = None
         raise OutcomeUnknownError("no definitive answer after every attempt; reconcile later")
 
     def cancel(self, pair: str, client_order_id: str) -> ExchangeOrder:

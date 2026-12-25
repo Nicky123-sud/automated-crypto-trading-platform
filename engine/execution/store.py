@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -35,6 +36,7 @@ class StoredOrder:
     state: State
     exchange_order_id: str | None
     filled_quantity: Decimal
+    age: timedelta = timedelta(0)  # since it was recorded; 0 when not read
 
     def request(self) -> OrderRequest:
         return OrderRequest(
@@ -123,7 +125,7 @@ def live_orders(conn: Connection) -> Sequence[StoredOrder]:
     rows = conn.execute(
         text(
             "SELECT id, client_order_id, pair, side, order_type, quantity, price, state,"
-            " exchange_order_id, filled_quantity FROM orders"
+            " exchange_order_id, filled_quantity, clock_timestamp() - created_at AS age FROM orders"
             " WHERE venue = :venue AND state = ANY(:states) ORDER BY created_at, id"
         ),
         {"venue": VENUE, "states": [str(s) for s in LIVE_STATES]},
@@ -140,6 +142,7 @@ def live_orders(conn: Connection) -> Sequence[StoredOrder]:
             state=State(r.state),
             exchange_order_id=r.exchange_order_id,
             filled_quantity=Decimal(r.filled_quantity),
+            age=r.age,
         )
         for r in rows
     ]

@@ -16,11 +16,12 @@ import os
 import threading
 import uuid
 from collections.abc import Iterator
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
 import pytest
-from engine.execution import lifecycle, order_ids, ratelimit, store
+from engine.execution import follow, lifecycle, order_ids, ratelimit, store
 from engine.execution.client import ExchangeOrder, OrderRequest, OutcomeUnknownError, Response
 from engine.execution.states import State
 from engine.tests.test_execution import FakeExchange, client
@@ -125,14 +126,42 @@ def test_a_restart_mid_order_reconciles_to_exactly_one(conn: Connection) -> None
     assert stored.state == State.SUBMITTED
 
 
-def test_r1_reconcile_never_places_a_recorded_order_that_never_reached_the_exchange(
+def test_td50_an_order_absent_too_soon_after_its_send_is_kept_until_it_shows_up(
     conn: Connection,
+) -> None:
+    """The send is still on its way: expiring the row now would lose sight of the order."""
+    account = as_engine(conn)
+    exchange = FakeExchange(script=["ok", "timeout"])
+    with pytest.raises(OutcomeUnknownError):
+        lifecycle.submit(
+            conn,
+            account,
+            client(exchange),
+            request(),
+            source="platform",
+            source_id="l",
+            commit=noop,
+        )
+    result = lifecycle.reconcile(conn, account, client(exchange), commit=noop, rollback=noop)
+    assert (result.expired_unplaced, result.unknown) == (0, 1)
+    (stored,) = store.live_orders(conn)
+    assert stored.state == State.NEW and exchange.sends() == 1
+    client(exchange).place(request())  # now the exchange has it
+    result = lifecycle.reconcile(conn, account, client(exchange), commit=noop, rollback=noop)
+    assert result.applied == 1
+    (stored,) = store.live_orders(conn)
+    assert stored.state == State.SUBMITTED
+
+
+def test_r1_reconcile_never_places_a_recorded_order_that_never_reached_the_exchange(
+    conn: Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """R1 (#219): still new and confirmed absent at start means expired, never sent now. The
     caller decides again through the risk service (a halt set during an outage must hold)."""
     account = as_engine(conn)
     order_id = store.create(conn, account, request(), source="platform", source_id="ladder-7")
     exchange = FakeExchange()
+    monkeypatch.setattr(follow, "UNPLACED_AFTER", timedelta(0))  # TD-50: old enough
     result = lifecycle.reconcile(conn, account, client(exchange), commit=noop, rollback=noop)
     assert (result.applied, result.expired_unplaced, result.missing, result.unknown) == (0, 1, 0, 0)
     assert exchange.sends() == 0 and exchange.orders == {}
