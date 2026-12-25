@@ -84,6 +84,8 @@ test("security keys: register, back up, confirm, and every refusal", async ({ pa
   await addKey(page, "Third key");
   await confirm(page, "webauthn.register", "ADD KEY");
   await expect(dialog.getByText("The confirmation was refused")).toBeVisible();
+  // A refusal asks for a new challenge: let that request finish before its route goes away.
+  await expect(dialog.getByText("ADD KEY", { exact: true })).toBeVisible();
   await page.unroute(CHALLENGE);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
