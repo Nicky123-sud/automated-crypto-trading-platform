@@ -122,10 +122,7 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 | 0026 | S4-22 (revises 0024) | `practice_orders` (forced RLS, written only by `practice_order_record` and `practice_orders_close`): the simulated orders, each once; `practice_order_lists` (the time of the bot's last list); and a trigger on `practice_fills` that halts the account when an entry recorded cancelled fills after all. `risk_app` reads it; `api_app` reads named columns of it and of `practice_fills`, never an approval id |
 | 0025 | S3-14 (revises 0026) | `candles.timeframe` also allows `15m` and `4h`. The downgrade refuses while such rows exist |
 | 0027 | S4-23 (revises 0025) | Grants only: `risk_app` may SELECT `strategy_configs` and `config_approvals` (row-level security keeps it to its session account) and EXECUTE `strategy_config_valid` and `strategy_config_in_force`, so the risk service can hand the bot its approved configuration (ADR-018) |
-<<<<<<< HEAD
 | 0028 | TD-48, TD-49 (revises 0027) | `config_approvals`: `withdrawn_at`, `withdrawn_by`, `withdrawal_assertion_hash`; `strategy_config_withdraw` (`api_app`, account owner only): ends the configuration in force at once, cancels a pending approval of the strategy, writes a `risk_events` row. `strategy_config_in_force` then answers cash; nothing older returns. `strategy_configs.timeframe`: one of 5m, 15m, 1h, 4h, 1d, required by the new `strategy_config_propose`; NULL only for rows from before, read as 5m (`strategy_config_timeframe`). A different size is a risk increase at approval. The downgrade refuses while a configuration is withdrawn or names a size |
-=======
->>>>>>> origin/main
 | 0005 | S4-04..S4-12 | `risk_approvals` (0011), `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
 | 0006 | S5-05, S5-09 | `models`, `model_promotions`, `regime_labels` |
 | 0007 | S6-04 | `heartbeats`, `alerts`, `backup_runs` |

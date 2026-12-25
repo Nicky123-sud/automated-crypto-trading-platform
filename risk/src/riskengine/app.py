@@ -39,14 +39,9 @@ the request's own ``X-Risk-Signature``). Contract v1, additive header.
 - ``POST /v1/strategy-configurations`` (S4-23, ADR-018): the owner-approved strategy configurations
   in force for the account (:mod:`riskengine.configuration`), so the bot runs exactly those. The
   body, signature and refusals are the halt check's. 200 ``{"request_id": "<the same id>",
-<<<<<<< HEAD
   "configurations": [{"strategy", "version", "pairs", "allocation", "params", "timeframe"}],
   "invalid": 0}``, numbers as Decimal strings; any other status carries only ``reasons``. Read-only,
   never logged.
-=======
-  "configurations": [{"strategy", "version", "pairs", "allocation", "params"}], "invalid": 0}``,
-  numbers as Decimal strings; any other status carries only ``reasons``. Read-only, never logged.
->>>>>>> origin/main
 - ``GET /health``: the process is up (the compose health check). ``GET /ready``: the database
   answers.
 
@@ -507,10 +502,7 @@ async def _configurations(  # noqa: PLR0911 - one answer per refusal kind
                     "pairs": list(c.pairs),
                     "allocation": format(c.allocation, "f"),
                     "params": {name: format(value, "f") for name, value in c.params.items()},
-<<<<<<< HEAD
                     "timeframe": c.candle_size,
-=======
->>>>>>> origin/main
                 }
                 for c in found.configurations
             ],

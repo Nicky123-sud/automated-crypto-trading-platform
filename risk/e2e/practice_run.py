@@ -11,11 +11,7 @@ the check that the bot runs the approved strategy configuration (S4-23). Nothing
 reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
-<<<<<<< HEAD
 users. About eight minutes; exit code 0 only if every check passed.
-=======
-users. About six minutes; exit code 0 only if every check passed.
->>>>>>> origin/main
 """
 
 from __future__ import annotations
@@ -64,17 +60,11 @@ CAPITAL: Final = 10_000
 CAPS: Final = (D("0.30"), D("0.60"))
 RISK_PORT, MARKET_PORT = 18100, 18200
 BOT: Final = "practice-e2e-bot"
-<<<<<<< HEAD
 PAIRS: Final = ("BNB/USDT", "BTC/USDT", "ETH/USDT")
 STRATEGY: Final = "practice_loop"
 TRADED: Final = ROOT / "risk" / "e2e" / "strategies" / f"{STRATEGY}.py"
 CASH: Final = ROOT / "engine" / "user_data" / "strategies" / "no_signal_strategy.py"
 CANDLES: Final = "5m"  # the approved size; the strategy's code says 1d, the settings 1m
-=======
-STRATEGY: Final = "practice_loop"
-TRADED: Final = ROOT / "risk" / "e2e" / "strategies" / f"{STRATEGY}.py"
-CASH: Final = ROOT / "engine" / "user_data" / "strategies" / "no_signal_strategy.py"
->>>>>>> origin/main
 SIGNAL_VOLUME: Final = "137.2468"  # the approved parameter: private, so it may be in no log
 
 
@@ -295,20 +285,11 @@ class Run:
                 {"a": self.account, "u": user},
             )
 
-<<<<<<< HEAD
     def approve(self, allocation: str) -> None:
         """Propose and approve a configuration through the database's own functions (in use the
         owner does it through the API with a hardware key)."""
         content = Configuration(
             STRATEGY, 0, PAIRS, D(allocation), {"signal_volume": D(SIGNAL_VOLUME)}, CANDLES
-=======
-    def approve(self, allocation: str) -> uuid.UUID:
-        """Propose and approve a configuration through the database's own functions (in use the
-        owner does it through the API with a hardware key)."""
-        pairs = ("BNB/USDT", "BTC/USDT", "ETH/USDT")
-        content = Configuration(
-            STRATEGY, 0, pairs, D(allocation), {"signal_volume": D(SIGNAL_VOLUME)}
->>>>>>> origin/main
         )
         digest = config_hash(content)
         with self.db.begin() as conn:
@@ -319,34 +300,20 @@ class Run:
                 ),
                 {"a": str(self.account), "u": str(self.user)},
             )
-<<<<<<< HEAD
             config, self.version = conn.execute(
                 text(
                     "SELECT * FROM strategy_config_propose(:u, :a, :s, CAST(:p AS jsonb), :pairs,"
                     " CAST(:q AS numeric), false, :h, :t)"
-=======
-            config: uuid.UUID
-            config, self.version = conn.execute(
-                text(
-                    "SELECT * FROM strategy_config_propose(:u, :a, :s, CAST(:p AS jsonb), :pairs,"
-                    " CAST(:q AS numeric), false, :h)"
->>>>>>> origin/main
                 ),
                 {
                     "u": self.user,
                     "a": self.account,
                     "s": STRATEGY,
                     "p": json.dumps({"signal_volume": SIGNAL_VOLUME}),
-<<<<<<< HEAD
                     "pairs": list(PAIRS),
                     "q": allocation,
                     "h": digest,
                     "t": CANDLES,
-=======
-                    "pairs": list(pairs),
-                    "q": allocation,
-                    "h": digest,
->>>>>>> origin/main
                 },
             ).one()
             result = conn.execute(
@@ -355,7 +322,6 @@ class Run:
             ).scalar_one()
         if result != "approved":
             raise SystemExit(f"the configuration was not approved: {result}")
-<<<<<<< HEAD
 
     def withdraw(self) -> None:
         """End the configuration in force (in use through the API with a hardware key)."""
@@ -377,9 +343,6 @@ class Run:
             ).scalar_one()
         if result != "withdrawn":
             raise SystemExit(f"the configuration was not withdrawn: {result}")
-=======
-        return config
->>>>>>> origin/main
 
     # The processes --------------------------------------------------------------------------
 
@@ -608,11 +571,7 @@ class Run:
             "with nothing approved the bot runs in cash and says so",
             lambda: any(cash in line for line in self.beats()),
         )
-<<<<<<< HEAD
         self.approve("1")
-=======
-        config = self.approve("1")
->>>>>>> origin/main
         answer = self.client().configurations()
         self.check(
             "a new approval is not handed over during its 24 hours",
@@ -620,7 +579,6 @@ class Run:
         )
         time.sleep(20)  # longer than the launcher waits between two questions
         self.check("the bot is still in cash, whatever the signals", self.bot_orders() == 0)
-<<<<<<< HEAD
         self.two_days_pass()
         self.wait("in force, the bot reports the approved version", lambda: self.reports(1))
 
@@ -649,14 +607,6 @@ class Run:
         )
         self.two_days_pass()
         self.wait("then the bot runs version 3", lambda: self.reports(3))
-=======
-        self.rows(  # two days pass
-            "UPDATE config_approvals SET approved_at = approved_at - interval '2 days',"
-            " effective_at = approved_at - interval '2 days' WHERE config_id = :c",
-            c=config,
-        )
-        self.wait("in force, the bot reports the approved version", lambda: self.reports(1))
->>>>>>> origin/main
 
     def beats(self) -> list[str]:
         return [line for line in docker("logs", BOT).splitlines() if "Bot heartbeat" in line]
