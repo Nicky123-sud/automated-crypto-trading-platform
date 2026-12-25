@@ -32,7 +32,9 @@ Command line (output only under ``backtest/.private/``, git-ignored, A32)::
         --tol-expectancy 0.30 --tol-win-rate 0.30 --tol-slippage-ratio 2
 
 ``--paper`` is a summary file (:data:`SUMMARY_VERSION`, the fields of :class:`Summary` as strings);
-``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v2``) or a summary file.
+``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v2``) or a summary file. A report with
+an order left out because it could not be charged (``no_data``) is refused, with the count. A
+summary file has no such count: whoever writes one from a backtest must have checked it.
 """
 
 from __future__ import annotations
@@ -48,6 +50,8 @@ from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from backtest.g1 import uncharged
+from backtest.report import REPORT_VERSION  # v1 charged slippage by candle size: refused
 from tradecore.metrics import Metrics
 from tradecore.money import MoneyError, to_decimal
 
@@ -71,7 +75,6 @@ __all__ = [
 
 COMPARISON_VERSION: Final = "s7-01a/v1"
 SUMMARY_VERSION: Final = "result-summary/v1"
-REPORT_VERSION: Final = "s3-04/v2"  # v1 charged slippage by candle size (TD-46): refused
 LABEL: Final = "simulated"  # both sides are simulated (A40): a backtest and a dry-run paper run
 PRIVATE_DIR: Final = Path(__file__).resolve().parents[2] / ".private"
 PRECISION: Final = 34
@@ -181,6 +184,8 @@ class Summary:
         """From an S3-04 report's metrics at 1x costs (the backtest side)."""
         if report.get("report_version") != REPORT_VERSION:
             raise ComparisonError("not an S3-04 report (report_version)")
+        if left_out := uncharged(report):
+            raise ComparisonError("; ".join(left_out))
         try:
             metrics = report["costs"]["x1"]["metrics"]
             return cls(

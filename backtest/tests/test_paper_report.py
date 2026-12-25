@@ -341,15 +341,17 @@ def test_cli_passes_both_slippages_to_the_comparison(tmp_path: Path) -> None:
                 "period": {"start": START.isoformat(), "end": END.isoformat()},
                 "start_balance": {"value": "1000", "label": "simulated"},
                 "costs": {
+                    "x2": {"fills_by_status": {"filled": 3}, "metrics": {}},
                     "x1": {
+                        "fills_by_status": {"filled": 3},
                         "metrics": {
                             "net_pnl": "7",
                             "trade_count": 3,
                             "total_fees": "0.4",
                             "expectancy": "2.5",
                             "win_rate": "0.5",
-                        }
-                    }
+                        },
+                    },
                 },
             }
         ),

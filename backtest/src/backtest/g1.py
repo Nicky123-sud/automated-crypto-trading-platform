@@ -61,6 +61,7 @@ __all__ = [
     "g1",
     "sideways_runs",
     "summary",
+    "uncharged",
     "within_sideways_band",
 ]
 
@@ -197,7 +198,7 @@ def _metrics(report: Mapping[str, Any], level: str) -> Mapping[str, Any] | None:
     return metrics
 
 
-def _charged(report: Mapping[str, Any]) -> list[str]:
+def uncharged(report: Mapping[str, Any]) -> list[str]:
     """Why some order may be left out of the metrics (``no_data`` at either cost level), if any."""
     costs = report.get("costs")
     counts = []
@@ -281,9 +282,9 @@ def g1(
     elif not checks["trade_count"]:
         reasons.append(f"trades: {count} trades; G1 needs at least {MIN_TRADES}")
 
-    uncharged = _charged(report)
-    checks["every_order_charged"] = not uncharged
-    reasons.extend(uncharged)
+    left_out = uncharged(report)
+    checks["every_order_charged"] = not left_out
+    reasons.extend(left_out)
 
     return {
         "verdict": "pass" if all(checks.get(c, False) for c in CRITERIA) else "fail",

@@ -218,7 +218,10 @@ def report(**metric_overrides: Any) -> dict[str, Any]:
         "report_version": "s3-04/v2",
         "period": {"start": START.isoformat(), "end": END.isoformat()},
         "start_balance": {"value": "1000", "label": "simulated (dry-run); not a real balance"},
-        "costs": {"x1": {"metrics": metrics}, "x2": {"metrics": {}}},
+        "costs": {
+            "x1": {"fills_by_status": {"filled": 10}, "metrics": metrics},
+            "x2": {"fills_by_status": {"filled": 10}, "metrics": {}},
+        },
     }
 
 
@@ -239,6 +242,17 @@ def test_the_backtest_side_reads_an_s3_04_report_at_1x() -> None:
 )
 def test_a_bad_report_is_refused(data: dict[str, Any], match: str) -> None:
     with pytest.raises(ComparisonError, match=match):
+        Summary.from_report(data, slippage=None)
+
+
+@pytest.mark.parametrize("level", ["x1", "x2"])
+def test_a_report_with_an_order_left_out_is_refused(level: str) -> None:
+    data = report()
+    data["costs"][level]["fills_by_status"] = {"filled": 10, "no_data": 7}
+    with pytest.raises(ComparisonError, match="7 left out because the inputs of their costs"):
+        Summary.from_report(data, slippage=None)
+    del data["costs"][level]["fills_by_status"]
+    with pytest.raises(ComparisonError, match="fills by status are not reported"):
         Summary.from_report(data, slippage=None)
 
 
