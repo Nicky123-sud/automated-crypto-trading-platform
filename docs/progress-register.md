@@ -88,6 +88,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #354 merges first (same file); independent review; the owner's "merge N" (critical: order placement).
 - **Next recommended task:** the testnet worker of S4-22 (#327).
 
+## 2026-12-25 TD-50: an order is never sent twice after a timeout (#364) (Claude Web, cloud session)
+- **Objective:** a send that got no answer never leads to a second order.
+- **Implementation completed:** one call of `TestnetClient.place` sends at most once; after a send without a clear refusal it only looks up. It sends nothing once it has waited 60 seconds. The reconciler expires a `new` row that the exchange does not know only after 2 minutes (the last send, its timeout, the 5-second receive window, 45 seconds for lagging reads and clocks); until then the run is stale and looks again.
+- **Technical decisions:** the ticket's first option (never send again) is simpler than trusting an absence after a wait. It also covers a rate-limit answer to the send, so such an entry is missed rather than repeated.
+- **Files changed:** `engine/execution/{client,follow,lifecycle,store}.py`, tests.
+- **Tests executed (local, VERIFIED; mocked exchange, no order sent):** `engine/tests` 1,020 passed, 4 skipped (testnet key); lifecycle, halt cancel and reconciliation on a real TimescaleDB 69 passed. The tests in which the exchange takes the first send late fail without the change. ruff and mypy clean.
+- **Security findings:** none.
+- **Known limitations:** an order that never arrived is not repeated, so an entry can be missed. That is the safe failure.
+- **Outstanding dependencies:** #362 merges first; an independent review and the owner's "merge N" (critical: order placement).
+- **Next recommended task:** #277 Part A.
 
 ## 2026-12-25 TD-42 (#344) and TD-45 (#351): the practice books survive a restart and refuse impossible prices (Claude Web, cloud session)
 - **Objective:** a practice account keeps trading after the bot restarts at any moment of an entry; a faulty bot cannot book an impossible price; the bot's order list always arrives.
@@ -131,7 +141,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** one info event per pass for each never-sent order while the halt lasts (accurate, not critical; the reconciler expires it under R1).
 - **Outstanding dependencies:** CI, Claude Web's review, the owner's "merge N" (critical: order cancel path).
 - **Next recommended task:** TD-38 (#318), caller keys K-3 to K-5.
-
 
 ## 2026-12-25 TD-46: the same backtest slippage on every candle size (#353) (Claude Web, cloud session)
 - **Objective:** the same order in the same market costs the same in a backtest on any timeframe.
@@ -464,7 +473,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the three "probably resolved" items need the owner's confirmation. The A61 recording PR (after the owner's approval) will close #204 and supersede #205.
 - **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
 - **Next recommended task:** batch 13 steps 1 to 4.
-
 
 ## 2026-12-15 S3-12 Part C (#223), batch 13 step 2: sideways-rule sensitivity study (Claude Code)
 - **Objective:** evidence for the owner's #223 decision. No rule changed: `SIDEWAYS_DAYS` 60, `SIDEWAYS_BAND` 0.20 and the "proposed" status stay; every G1 verdict stays provisional.
