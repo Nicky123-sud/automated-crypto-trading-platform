@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -51,7 +52,7 @@ def as_a(path: str, body: bytes) -> dict[str, str]:
 
 # GOAL: act for another account by writing its id differently -----------------------------------
 
-NOTATIONS = {
+NOTATIONS: dict[str, Callable[[str], object]] = {
     "upper case": str.upper,
     "no dashes": lambda a: a.replace("-", ""),
     "braces": lambda a: "{" + a + "}",
