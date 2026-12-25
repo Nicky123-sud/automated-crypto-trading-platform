@@ -7,7 +7,7 @@ import nextTs from "eslint-config-next/typescript";
 const NO_FLOAT_MESSAGE = "Money is a Decimal string: never parse it into a float (NEW-6).";
 
 export const noFloat = {
-  files: ["src/lib/money.ts", "src/features/**/*.{ts,tsx}"],
+  files: ["src/lib/money.ts", "src/components/**/*.{ts,tsx}", "src/features/**/*.{ts,tsx}"],
   rules: {
     "no-restricted-globals": [
       "error",
