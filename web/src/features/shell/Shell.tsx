@@ -7,6 +7,7 @@ import type { AccountSummary } from "@/api/client";
 import { IconButton } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
 import { NavItem } from "@/components/NavItem";
+import { ViewSwitch } from "@/features/admin-view/ViewSwitch";
 
 import { entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
 
@@ -25,6 +26,8 @@ export type ShellView =
       /** The caller's own accounts, from `GET /api/v1/auth/session` (TD-10). */
       accounts: AccountSummary[];
       activeAccountId: string | null;
+      /** The API says this person may open the admin view (TD-41). */
+      adminView?: boolean;
       switchError: string | null;
     };
 
@@ -133,7 +136,10 @@ export function Shell({ view, onSwitch, path = "/", status, halt, children }: Pr
             {ready ? (
               <>
                 <ActiveAccount view={ready} />
-                <span className="badge">{ready.context === "admin" ? "Platform admin view" : "Account view"}</span>
+                <span className={ready.adminView ? "badge view-name" : "badge"}>
+                  {ready.context === "admin" ? "Platform admin view" : "Account view"}
+                </span>
+                {ready.adminView || ready.context === "admin" ? <ViewSwitch context={ready.context} /> : null}
               </>
             ) : null}
             <Link href="/logout">Sign out</Link>

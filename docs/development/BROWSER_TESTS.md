@@ -5,7 +5,7 @@ Playwright opens a real browser, uses AfrikaFX like a person, and reports what w
 | Suite | Runs against | What it needs | Where |
 |---|---|---|---|
 | `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
-| Full suite, in Chromium and Firefox | A throwaway system with two made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`) |
+| Full suite, in Chromium and Firefox | A throwaway system with three made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`) |
 
 The full suite cannot run on your computer: its made-up users and prices may be written only inside GitHub Actions, so they can never mix with your data. No test places an order on any exchange.
 
@@ -79,6 +79,6 @@ In a trace, the **Network** tab settles it: a red `/api/...` request is the back
 
 ## What is covered, and what is not yet
 
-Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, and a failing backend.
+Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, the platform owner entering and leaving the admin view, service health, trading mode, halt banner, the three pairs, stale prices, empty states, and a failing backend.
 
 **Not covered, because the feature does not exist yet:** strategy signals (#331), risk decisions and the 0.5%, 2% and 10% limits as seen in the browser, practice orders, partial fills and cancellations, reconciliation, halt controls and strategy approval (#221), the activity log (#294), and the full signal-to-dashboard run (#335). AfrikaFX is not fully tested until those pass. The limits themselves are tested in the risk service's own suite.

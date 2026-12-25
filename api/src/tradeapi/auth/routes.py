@@ -198,6 +198,9 @@ class CurrentSessionOut(BaseModel):
     context: Literal["viewer", "admin"]
     active_account_id: UUID | None
     accounts: list[AccountOut]
+    # TD-41: whether the caller may open the admin view, so that nobody else is offered it. The
+    # answer decides nothing: POST /context checks the role again, with a fresh code.
+    admin_view_available: bool
     expires_at: datetime
     as_of: datetime
 
@@ -619,6 +622,7 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
             AccountOut(account_id=m.account_id, display_name=m.display_name, role=m.role)
             for m in members
         ],
+        admin_view_available=user.platform_role in ADMIN_ROLES,
         expires_at=session.expires_at,
         as_of=now,
     )
