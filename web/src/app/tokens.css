@@ -1,0 +1,126 @@
+/* AfrikaFX design tokens (S2-15b, #279). The only file in web/src that may hold a colour value;
+   the reference is docs/brand/DESIGN_SYSTEM.md, and design-tokens.test.ts keeps the two equal.
+   Dark is the default theme (A74); light follows the operating-system setting. */
+
+:root {
+  color-scheme: dark;
+
+  /* Brand (same in both themes) */
+  --brand-deep-navy: #102b49;
+  --brand-dark-navy: #0b1b30;
+  --brand-teal: #10a99a;
+  --brand-gold: #e5ad35;
+  --white: #ffffff;
+  --soft-white: #f5f8fa;
+
+  /* Status fills (same in both themes). Never text: use the -text tokens. */
+  --positive: #16a58f;
+  --negative: #e46d70;
+  --warning: #e5ad35;
+  --info: #69a9e8;
+
+  /* Surfaces and text */
+  --bg: #0b1420;
+  --sidebar: #102238;
+  --surface: #14283b;
+  --surface-raised: #1b344a;
+  --surface-hover: #244158;
+  --border: #30475b;
+  --border-strong: #6f87a0;
+  --text: #f5f8fc;
+  --text-secondary: #b8c6d4;
+  --text-muted: #8fa2b5; /* not on --surface-hover: 4.06:1 */
+  --text-muted-raised: #9db0c2;
+  --text-disabled: #5e7389;
+  --focus: #e5ad35;
+  --btn-primary: #e5ad35;
+  --on-btn-primary: #0b1b30;
+
+  /* Status text and tints */
+  --positive-text: #2cc4ab;
+  --negative-text: #f08c8e;
+  --warning-text: #f0be55;
+  --info-text: #8cc0f0;
+  --teal-text: #2cc4ab;
+  --gold-text: #e5ad35;
+  --positive-tint: #0f3533;
+  --danger-tint: #3a1d26;
+  --warning-tint: #33290f;
+  --info-tint: #16304a;
+
+  --overlay: rgb(4 9 15 / 72%);
+  --shadow-1: none;
+
+  /* Spacing, radius, control heights, motion */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --control-sm: 2rem;
+  --control-md: 2.5rem;
+  --control-touch: 2.75rem;
+  --motion-fast: 120ms;
+  --motion-slow: 200ms;
+
+  /* Type */
+  --font-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: var(--font-body);
+  --type-display: 600 2.25rem/1.15 var(--font-heading);
+  --type-page-title: 600 1.5rem/1.2 var(--font-heading);
+  --type-section: 500 1.125rem/1.3 var(--font-heading);
+  --type-label: 600 0.8125rem/1.4 var(--font-body);
+  --type-body: 400 0.9375rem/1.5 var(--font-body);
+  --type-table: 400 0.8125rem/1.4 var(--font-body);
+  --type-caption: 400 0.75rem/1.4 var(--font-body);
+  --type-badge: 700 0.6875rem/1 var(--font-body);
+  --type-figure: 600 1.5rem/1.25 var(--font-body);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+
+    --bg: #f5f8fa;
+    --sidebar: #ffffff;
+    --surface: #ffffff;
+    --surface-raised: #edf2f6;
+    --surface-hover: #e3eaf1;
+    --border: #d3dce5;
+    --border-strong: #7a8c9e;
+    --text: #0b1b30;
+    --text-secondary: #34475c;
+    --text-muted: #566a80;
+    --text-muted-raised: #4f6378;
+    --text-disabled: #7a8c9e;
+    --focus: #102b49;
+    --btn-primary: #102b49;
+    --on-btn-primary: #ffffff;
+
+    --positive-text: #0b7566;
+    --negative-text: #b3373c;
+    --warning-text: #875a00;
+    --info-text: #1f62a3;
+    --teal-text: #0b7566;
+    --gold-text: #80590c;
+    --positive-tint: #e6f5f2;
+    --danger-tint: #fbebeb;
+    --warning-tint: #fcf3e0;
+    --info-tint: #e8f1fb;
+
+    --shadow-1: 0 1px 2px rgb(11 27 48 / 8%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-slow: 0ms;
+  }
+}
