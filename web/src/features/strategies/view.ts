@@ -12,12 +12,13 @@ export interface VersionRow {
   /** The API's own word; the page never works a state out from the times. */
   state: string;
   pairs: string;
+  candleSize: string;
   allocation: string;
   riskIncreasing: string;
   created: string;
   approved: string;
   effective: string;
-  /** When it was cancelled or replaced. */
+  /** When it was withdrawn, cancelled or replaced. */
   ended: string;
   params: readonly (readonly [string, string])[];
 }
@@ -34,16 +35,19 @@ const UNKNOWN = "unavailable";
 const time = (iso: string | null | undefined, none: string) => (iso ? (utcSecond(iso) ?? UNKNOWN) : none);
 
 function version(c: StrategyConfig): VersionRow {
-  const ended = c.cancelled_at
-    ? `cancelled ${time(c.cancelled_at, "")}`
-    : c.superseded_at
-      ? `replaced ${time(c.superseded_at, "")}`
-      : "no";
+  const ends = [
+    ["withdrawn", c.withdrawn_at],
+    ["cancelled", c.cancelled_at],
+    ["replaced", c.superseded_at],
+  ] as const;
+  const end = ends.find(([, at]) => at);
+  const ended = end ? `${end[0]} ${time(end[1], "")}` : "no";
   return {
     id: c.config_id,
     version: `Version ${c.version}`,
     state: c.state || UNKNOWN,
     pairs: c.pairs.join(", ") || UNKNOWN,
+    candleSize: c.timeframe || UNKNOWN,
     allocation: c.allocation || UNKNOWN,
     riskIncreasing: c.risk_increasing ? "yes" : "no",
     created: time(c.created_at, UNKNOWN),
