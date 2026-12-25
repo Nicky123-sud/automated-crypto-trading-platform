@@ -43,7 +43,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 # S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
 # with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
 # gone.
-GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs())
+# S4-23: no configuration is approved for the accounts here, so the gate says that too.
+GATE_REFUSES = evaluate_gate(GateConfig(), GateInputs(config_effective=False))
 GATE = "<the production gate refusal>"
 
 
