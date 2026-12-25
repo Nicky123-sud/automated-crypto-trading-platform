@@ -41,6 +41,8 @@ export async function openScreen(page: Page, screen: Screen, state: FixtureState
 }
 
 export async function openLogin(page: Page): Promise<void> {
+  await page.route("**/api/v1/**", (route) => route.fulfill({ status: 401, json: { code: "unauthenticated" } }));
   await page.goto("/login", { waitUntil: "networkidle" });
   await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByText(/unavailable/i)).toHaveCount(0);
 }

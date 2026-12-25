@@ -54,10 +54,12 @@ for (const scheme of ["dark", "light"] as const) {
 
     for (const screen of ALL) {
       test(screen.name, async ({ page }) => {
-        for (const [state, width] of [["ready", 1440], ["ready", 375], ["unavailable", 375], ["halted", 1440]] as const) {
-          await page.setViewportSize({ width, height: 900 });
+        for (const [state, widths] of [["ready", [1440, 375]], ["unavailable", [375]], ["halted", [1440]]] as const) {
           await openScreen(page, screen, state);
-          await expectNoViolations(page);
+          for (const width of widths) {
+            await page.setViewportSize({ width, height: 900 });
+            await expectNoViolations(page);
+          }
         }
       });
     }

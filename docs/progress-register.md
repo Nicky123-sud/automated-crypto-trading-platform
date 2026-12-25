@@ -148,6 +148,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #282, #283.
 - **Next recommended task:** #281 once signed off, then S2-18 (#291).
 
+## 2026-12-25 S2-15f (#288): accessibility checks and screenshots of every page (Claude Code, cloud session)
+- **Objective:** a pull request that breaks how a page looks, reads or is reached by keyboard fails in CI.
+- **Implementation completed:** made-up answers (`web/e2e/fixtures/`, every source `simulated`; a test proves no application file imports them); 136 reference pictures (sign-in, Overview, Orders, backtest list and detail; both themes; 375, 768, 1024 and 1440 px; ready, unavailable, stale, halted; at most 0.1% may differ); axe on all ten pages; every control reached by keyboard with a visible focus; no sideways scrolling at 320 px. The axe check found three faults, now fixed: the chart was announced as a picture but holds a link, the metric cards skipped a heading level, and "Not trading because" had no main heading.
+- **Files changed:** `web/e2e/{fixtures,matrix}/`, `web/playwright.config.ts`, `web/src/fixtures-not-reachable.test.ts`, `web/package.json`, `pnpm-lock.yaml`, small fixes in `web/src/`, `docs/development/`, `docs/tooling-inventory.md`, ticket file, this register.
+- **Tests executed (VERIFIED, local, in the pinned Playwright image):** 65 of 65 passed, compared with pictures taken in an earlier run; web suite 610 passed; lint, types and production build passed. The same checks in GitHub's CI: NOT VERIFIED until the PR runs them.
+- **Security findings:** one new development-only package, `@axe-core/playwright` 4.14.1 with `axe-core` 4.14.1 (MPL-2.0; D7); `pnpm audit`: no known vulnerabilities.
+- **Known limitations:** the pictures add about 12 MB to the repository, and more each time they change. The checklist for a person (screen readers, zoom, high contrast) is not done, so #288 stays open.
+- **Outstanding dependencies:** #284 to #287, #290 to #293; a person for `docs/development/ACCESSIBILITY_CHECKLIST.md`.
+- **Next recommended task:** close the S2-15 epic (#276) when its criteria have evidence.
+
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
 - **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.
