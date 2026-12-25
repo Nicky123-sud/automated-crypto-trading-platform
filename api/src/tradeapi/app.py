@@ -42,6 +42,7 @@ from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
 from tradeapi.settings import Settings, load_settings
 from tradeapi.strategies.routes import router as strategies_router
+from tradeapi.system.routes import router as system_router
 
 log = get_logger("tradeapi.app")
 
@@ -183,6 +184,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.state.settings = settings
     app.include_router(market_router)
     app.include_router(account_router)
+    app.include_router(system_router)  # S2-17: component health and the bot's state, read only
     app.include_router(webauthn_router)
     app.include_router(owner_router)
     app.include_router(invite_router)  # S2-13a: invitations and user administration

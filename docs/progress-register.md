@@ -7,11 +7,11 @@
 | Item | State |
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
-| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; not in force until its ruleset step is done |
-| Issues closed per phase (GitHub milestones, 24 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 28/71; P3 11/19; P4 15/41; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and TD-42 #344) |
+| Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
+| Issues closed per phase (GitHub milestones, 25 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 31/71; P3 11/20; P4 16/43; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and the follow-up tickets filed since) |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0022 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341) |
-| CI on `main` | Every merge up to `d77d42f` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
+| Migrations on `main` | 0001 to 0026 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341; 0025 candle timeframes, #342; 0026 practice orders, #346) |
+| CI on `main` | Every merge up to `f2821a7` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
@@ -20,7 +20,7 @@
 |---|---|---|---|
 | API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
 | Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
-| Database and migrations | Completed to 0024, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Database and migrations | Completed to 0026, RLS forced on every per-account table | | Database suite in CI (`database` job) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
 | Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
 | Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until the S4-06 thresholds and stop-distance limits have approved values | #200, #203, #246, #219, #263 | Risk and database suites in CI |
@@ -62,7 +62,7 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
-| Awaiting the owner's merge | #270 (this sync), #306, #206, #228, #337, #340, #342, #343, #345, each on its own "merge N". #181 is held |
+| Awaiting the owner's merge | #306, #206, #228, #337, #343, #354, #355, #356, #357, each on its own "merge N" (or A73 where it applies). #181 is held |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
@@ -77,6 +77,25 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** (1) CO-8a names preconditions P0 to P3 but defines no P3; P0 and P2 are in the script, P1 is `engine.keycheck`. (2) Fix 4 says the T4 refusal is the only tolerated error, but section 6 also expects refusals from T8 (duplicate) and from T6's repeat cancel; each is tolerated only with its documented code and message (revised 25 Dec, below). A T2 refusal follows section 10: sell back (T7), then stop with exit 1. (3) R3 requires free BTC within one `stepSize` of P2. With the fee taken in BTC, T1 plus T9 can leave more dust than that and exit 2, so the owner checks rather than the script hiding it. (4) ADR-010 and CO-8 still show the old `probe` command; the AC9 docs PR after the run updates them. (5) Behaviour against the real testnet is NOT VERIFIED until the owner's authorised run.
 - **Outstanding dependencies:** a backend slot (free: #317 holds one), CI, Claude Web's review, the owner's "merge N" (critical: exchange integration). Then the owner's written authorisation of named cases (CO-8a section 14) and the run on the owner's laptop.
 - **Next recommended task:** TD-39 (#319), cancel on halt H-3 to H-5.
+
+## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
+- **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).
+- **Implementation completed:** builds on PR #181. New: sign-in once per user with saved sessions, wrong credentials, sessions, sign-out, restricted pages, service health, mode, halt banner, stale prices, empty states, failing backend; Firefox beside Chromium; video on failure; a `smoke` suite that is safe on the owner's own system; `docs/development/BROWSER_TESTS.md`. Base images moved to the 19 Dec 2026 builds, which hold the Debian fixes behind the 16 Trivy findings of 15 Dec.
+- **Tests executed (VERIFIED, local, Chromium, against the running stack):** `smoke` 7 passed; the full suite needs the CI job. **CI (VERIFIED, `5c0616d`): 45 of 45 passed in Chromium and Firefox; Trivy and ZAP passed.**
+- **Security findings:** none new. Trivy finds no fixable HIGH or CRITICAL in the rebuilt api and web images.
+- **Update after the independent review of `0bf77cb` (25 Dec 2026):** changes were required, both made. (R-1) The auto-merge policy (A73) allowed any change under `web/e2e/`, so once `e2e` is required a PR could have deleted the tests that guard it and merged by itself; now only a new `*.spec.ts` file is eligible. (R-2) The ZAP and Trivy gates refuse a report that scanned nothing. Follow-up: only the api and web images are scanned (R-3, TD-50, #363).
+- **Known limitations:** quick page reloads can be refused a live-price connection for about 10 seconds (TD-43, #347); the dashboard polls meanwhile. WebKit needs HTTPS. Signals, risk decisions, orders, reconciliation and halt controls have no browser test, because their screens or data do not exist yet.
+- **Outstanding dependencies:** #345 is merged; the owner's "merge N" (critical: CI workflow, new dependency, base images).
+- **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
+
+## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
+- **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
+- **Implementation completed:** `GET /api/v1/system/health` (signed in) and `GET /api/v1/bot` (the bound account only); a status strip on the Overview, refreshed every 15 s. "Practice" is shown only when the bot itself reports `dry_run: true`; a failed read is unknown, never healthy. `RISK_HEALTH_URL` gives the API the risk service's liveness URL, no key. Live-price health comes from `GET /api/v1/prices`, so TD-11's price-stream rule is unchanged.
+- **Tests executed (VERIFIED, local):** `api/tests/test_system_unit.py`, settings, route declarations, OpenAPI contract and price-stream tests 54 passed; web 247 passed; seen in Chromium against the running stack with the bot down (Binance is blocked in the cloud container).
+- **Security findings:** none. No answer carries a host, URL, key or account id (tested).
+- **Known limitations:** Part B: the separate System Health page, the top-bar pill on every page (after S2-15j) and last-success times. The verified environment is #277.
+- **Outstanding dependencies:** none. The owner approved the merge on 25 Dec 2026 ("merge 345"), after #348, #350, #346 and #342.
+- **Next recommended task:** the browser tests of #181.
 
 ## 2026-12-24 S3-14: 15m and 4h candles (#323) (Claude Web, cloud session)
 - **Objective:** store, check, serve and chart all five research timeframes named in the owner's directive (5m, 15m, 1h, 4h, 1d).
@@ -130,6 +149,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** A73 is not in force: the ruleset does not require `automerge-policy` and `CodeQL` yet.
 - **Outstanding dependencies:** the owner's "merge N" (critical: merge rules).
 - **Next recommended task:** the ruleset step, then one trial PR.
+- **Update, 25 Dec 2026:** #348 merged (`23f0743`). The owner added `automerge-policy` and `CodeQL` to the required checks at 08:32 UTC (VERIFIED by reading ruleset 28615675: active, no bypass, branch must be current), so **A73 is in force**. Trial on #355, part 1 (VERIFIED): with auto-merge on and the label `needs:owner-decision`, both `automerge-policy` and `governance-checks` turned red. Part 2 is this PR itself: a documents-only PR merged by GitHub auto-merge.
 
 ## 2026-12-24 S4-20 and S4-21 (practice part): the practice account's own books, joined to the dry-run bot (#325, #326) (Claude Web, cloud session)
 - **Objective:** the owner's decision A72: a reliable equity and balance source for practice mode that is not Freqtrade's database, with all five limits operating together.
@@ -283,6 +303,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
 - **Next recommended task:** side scope S1 (#223 comparative study) when the research catalog's recorded runs are available locally.
 
+## 2026-12-15 Phase and issue sync to GitHub, A62 (#275) (Claude Code, project thread)
+
+- **Objective:** on the owner's validation and approval of all phases needed for deployment (15 Dec 2026, 15:17 and 15:18 UTC), confirm every phase, milestone and issue is on GitHub in sync with the Markdown specs; file what is missing; record A62.
+- **Implementation completed:** compared every spec file in `docs/sprint-1/issues/` and `docs/roadmap/issues/` with all 143 GitHub issues (REST, open and closed): every existing spec had an issue, no duplicate spec IDs (VERIFIED). Gaps were work implied but never ticketed. Filed 30 issues, none READY: S2-15 epic #276 and S2-16 #277 (specs in open PR #206, bodies copied with a sync note), S2-15a to S2-15k #278 to #289 (15 Dec AfrikaFX pack), S2-17 to S2-21 #290 to #294 (system health and bot state, Markets, Performance, Strategies, activity log), S2-22 #295, S3-13 #296, S4-17 #297 (risk status and stop verification reads), S4-18 #298, S4-19 #299, S5-10 #300, S6-11 #301 (logs, metrics, dashboard), S6-12 #302 (notifications), S6-13 #303, S8-05 #304 (O22 data protection), S8-06 #305 (go-live cutover runbook); tracking issue #275. Each is in its phase milestone. Milestones set on 23 issues that had none; stale `status:ready`/`status:blocked` labels removed from 7 closed issues (#42, #49, #58, #59, #135, #141, #142).
+- **Files changed:** 28 new spec files; BACKLOG, issue index and phase tables (2, 3, 4, 5, 6, 8); decision register (A62); this register.
+- **Tests executed:** none needed for docs; governance check run before the PR (result in the PR).
+- **Security findings:** none. No secrets, hosts or personal data in any spec.
+- **Known limitations:** S2-15 and S2-16 spec files stay in PR #206 until it merges. Phase 7 and 9 had no gaps (S7-06/S7-07 cover finding fixes; S9-03 covers maintenance). Issues #41 (S2-07) and #43 (S2-09) look done but are open: owner check (INFERRED).
+- **Outstanding dependencies:** OWNER DECISION REQUIRED for "merge N" of this PR (it edits the decision register); C12 (S2-15g); O22 (S8-05).
+- **Next recommended task:** Claude Web refines S2-15h and S2-16a for the frontend track.
+- **Update, 24 Dec 2026 (owner: refresh #306 for review; Claude Web, cloud session):** `main` (`5f3eab6`) merged in; the only conflict was this register, resolved keeping every entry. S2-15g (#289) moved to Phase 8 on the owner's decision of 24 Dec 2026 (15:56 UTC); C12 stays undecided. Milestone counts re-read from GitHub. A62's text is unchanged.
+
 ## 2026-12-15 S4-16 (#234), batch 14 F3: "Show older" cannot append a page twice (Claude Code)
 - **Objective:** Claude Web's review of #271: a double tap on "Show older" could request and append the same page twice.
 - **Implementation completed:** `singleFlight(flag, run, onBusy)` in `web/src/features/orders/view.ts`: one request at a time per list, the flag set synchronously before any re-render and cleared when the call settles (success or failure). `OrdersClient` keeps one flag per list (`useRef`) and a loading state; the button is `disabled` and `aria-busy` while a page loads and reads "Loading older…". No new dependency.
@@ -292,6 +324,26 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no browser-level tap test (the web package has no DOM test environment; adding one is a new dependency). BACKLOG's S4-16 row is updated by the sync PR #270, not here, to avoid a conflict.
 - **Outstanding dependencies:** CI; the owner's "merge N" (non-critical).
 - **Next recommended task:** batch 14 step G after #270 merges; steps 1 and 6.
+## 2026-12-15 S2-11 (#45), batch 14 F2: the e2e seed runs only in GitHub Actions CI (Claude Code)
+- **Objective:** the owner accepted `.github/scripts/e2e_seed.py` on the TD-11 price-writer allow-list (15 Dec 2026) only with a CI-only guard proven by tests.
+- **Implementation completed:** `require_ci()` runs first in `main()`, on both paths (users and `--prices-only`): unless `GITHUB_ACTIONS` and `CI` are both exactly `"true"` it exits 1 with "refused", before any key is read, any connection is opened or any file is written. The workflow passes both variables into the api container for the prices path (`exec -T -e GITHUB_ACTIONS -e CI api`). Positive Playwright account-name assertions use `{ exact: true }`; the negative `toHaveCount(0)` checks stay substring matches (stricter). `main` merged in.
+- **Files changed:** `.github/scripts/e2e_seed.py`, `.github/workflows/ci.yml` (one line), `engine/tests/test_e2e_seed_ci_only.py` (new), `api/tests/test_price_stream_display_only.py`, `web/e2e/overview.spec.ts`, this file.
+- **Tests executed (VERIFIED, local):** the new file and the TD-11 and scan-gate tests: 59 passed. Refusal: 15 variable cases (each variable missing, empty, `false`, `True `, `TRUE`, `1`, `yes`, and both missing) on both paths, with `create_engine` and `redis.Redis.from_url` patched to fail the test if called, and the users file checked unwritten. Allowed only with both exactly `"true"` (both paths). The allow-list holds `.github/scripts/e2e_seed.py` as the only entry outside the code trees, no pattern; the import check still catches `redis`, `redis.asyncio`, `tradeapi.market`, `engine.marketfeed` and `websockets` in a synthetic module. No Dockerfile copies the build context root or `.github`, and compose mounts nothing from `.github`. Every price written is `simulated`. Mutation: with `require_ci()` removed, 30 refusal tests fail (30 failed, 4 passed); restored, 34 passed. `engine/tests`: 695 passed, 4 skipped. `ruff`, `ruff format`, `mypy` (330 files), `bandit` on the seed: clean. Governance check: 0 problems.
+- **Security findings:** the Debian base-image findings stay (A56; see the PR for the table). No `.trivyignore`, no apt pins.
+- **Known limitations:** the e2e job itself runs only in CI (the browsers are not run on the owner's machine).
+- **Outstanding dependencies:** CI on the new head; TD-16 (#188) for `images`; the owner's "merge N" (critical).
+- **Next recommended task:** batch 14 F3.
+
+## 2026-12-08 S2-11 (#45): CI web checks, Playwright, Trivy and ZAP (Claude Code)
+- **Objective:** test and scan the dashboard, its end-to-end flows and the container images on every PR (A43), and make `governance-checks` require the new jobs.
+- **Implementation completed:** `web` job: `pnpm audit --audit-level high`. New jobs: `e2e` (compose db, redis, api and web; two seeded users with their own accounts; a recorded price fixture labelled `simulated`; Playwright in Chromium), `images` (api and web images; Trivy fails on CRITICAL/HIGH with a fix available), `dast` (ZAP baseline against the dashboard; fails on High). Reports kept as artifacts for 30 days. `governance-checks` needs all three. Trivy and ZAP run as images pinned by digest; actions pinned by SHA; `contents: read`; no secrets (every value generated per run).
+- **Files changed:** `.github/workflows/ci.yml`, `.github/scripts/{ci_random_env.sh,e2e_seed.py,trivy_count.py,zap_gate.py}`, `web/playwright.config.ts`, `web/e2e/`, `web/package.json`, `pnpm-lock.yaml`, `.gitignore`, `engine/tests/test_ci_scan_gates.py`, `docs/tooling-inventory.md`, this register.
+- **Tests executed:** ruff, mypy, `pytest engine/tests/test_ci_scan_gates.py` (11 passed); web typecheck and lint; `pnpm audit --audit-level high` ("No known vulnerabilities found").
+- **Results:** the new jobs run only in CI (the e2e stack and the browsers are not run on the owner's machine, which is low on memory). See the PR.
+- **Security findings:** see the PR and the scan reports.
+- **Known limitations:** stacked on S2-10 (#170), which is held for the owner's screenshot review. The canary PR (vulnerable dependency plus an XSS sink) is opened after this PR's own run is green, then closed unmerged.
+- **Outstanding dependencies:** #170 merge; the owner's "merge N".
+- **Next recommended task:** S2-05b (step-up screens), after S2-11.
 
 ## 2026-12-15 Docs: batch 14 F1 on the sync PR (#231, PR #270) (Claude Code)
 - **Objective:** batch 14 F1. Bring PR #270 up to date with the merges of #269, #271, #272 and #273 and apply Claude Web's R1.
