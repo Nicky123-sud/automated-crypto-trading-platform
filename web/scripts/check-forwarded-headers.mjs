@@ -15,14 +15,14 @@
  * upstream (101, an echoed frame, the real peer as X-Forwarded-For, the session cookie and Origin
  * unchanged) and an upgrade for any other path must get 404 without reaching it.
  *
- * TD-55: with the preload it also reads the final headers of a page, a prefetched page, redirects,
+ * TD-55: with the preload it also reads the final headers of every page, a prefetched page, redirects,
  * an API answer, a static file and errors: `X-Content-Type-Options` and HSTS exactly once each, the
  * API's and the static file's own caching rule kept, and 405 to methods no page uses.
  */
 
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cpSync, readdirSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
@@ -132,6 +132,14 @@ function staticFile() {
   return `/_next/static/${file.replaceAll("\\", "/")}`;
 }
 
+/** Every page of the build, so that a new one is checked without being named here. */
+function pages() {
+  const routes = JSON.parse(readFileSync(join(WEB, ".next", "app-path-routes-manifest.json"), "utf8"));
+  return Object.entries(routes)
+    .filter(([file, route]) => file.endsWith("/page") && !route.startsWith("/_"))
+    .map(([, route]) => route.replace(/\[[^\]]+\]/g, "1"));
+}
+
 /** TD-55: what is wrong with the final headers and refused methods; empty when nothing is. */
 async function checkAnswers(port) {
   const immutable = "public, max-age=31536000, immutable";
@@ -147,6 +155,7 @@ async function checkAnswers(port) {
     ["GET", "/_next/static/none.js", 404],
     ...["TRACE", "PUT", "PATCH", "DELETE", "OPTIONS"].map((m) => [m, "/login", 405]),
     ["TRACE", staticFile(), 405],
+    ...pages().map((path) => ["GET", path, 200, { headers: { Cookie: "__Host-session=check" } }]),
   ];
   const problems = [];
   for (const [method, path, status, { headers, cache } = {}] of cases) {
