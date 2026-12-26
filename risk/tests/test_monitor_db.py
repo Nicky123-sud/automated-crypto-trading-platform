@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import TEST_KEY, paper, signing_client
 from riskengine import monitor, snapshots
 from riskengine.app import create_app
 from riskengine.monitor import Machine, Monitor
@@ -173,7 +173,13 @@ def test_the_five_minutes_let_no_entry_through(watch: Watch) -> None:
     assert watch.alerts() == {}
     engine = create_async_engine(watch.desk.url, poolclass=NullPool)
     restarted = create_app(
-        engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=open_gate, since=now
+        engine,
+        TEST_KEY,
+        environment=paper,
+        limits=LIMITS,
+        practice_filters=FILTERS,
+        adjust=open_gate,
+        since=now,
     )
     watch.desk.client = signing_client(restarted)
     assert watch.desk.ask()["reasons"] == ["reconciliation_pending"]

@@ -525,6 +525,7 @@ def test_after_the_service_starts_only_a_later_check_lets_an_entry_through(desk:
     restarted = create_app(
         engine,
         TEST_KEY,
+        environment=paper,
         limits=LIMITS,
         practice_filters=FILTERS,
         adjust=open_gate,
