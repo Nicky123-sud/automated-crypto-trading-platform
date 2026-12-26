@@ -44,8 +44,19 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from sqlalchemy import Connection, create_engine, make_url, text
+from sqlalchemy import (
+    Connection,
+    create_engine,
+    func,
+    literal_column,
+    make_url,
+    null,
+    select,
+    table,
+    text,
+)
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.sql.elements import ColumnElement, quoted_name
 
 from tradeapi.audit.anchor import inside_git_work_tree
 from tradeapi.audit.verify import Broken, verify
@@ -66,6 +77,9 @@ MAINTENANCE: Final = "postgres"
 SCRATCH_WAIT_SECONDS: Final = 60
 # Public market data, millions of rows: compared by count. Every other table is compared by content.
 COUNTED_ONLY: Final = frozenset({"candles"})
+CONTENT_HASH: Final[ColumnElement[Any]] = literal_column(
+    "md5(coalesce(string_agg(md5(t::text), '' ORDER BY md5(t::text)), ''))"
+)
 
 
 class BackupError(Exception):
@@ -252,11 +266,9 @@ def facts_of(conn: Connection) -> dict[str, Any]:
         )
     )
     for name in names.scalars().all():
-        quoted = '"' + name.replace('"', '""') + '"'
-        content = "NULL"
-        if name not in COUNTED_ONLY:
-            content = "md5(coalesce(string_agg(md5(t::text), '' ORDER BY md5(t::text)), ''))"
-        row = conn.execute(text(f"SELECT count(*), {content} FROM {quoted} t")).one()  # noqa: S608 # nosec B608
+        content = null() if name in COUNTED_ONLY else CONTENT_HASH
+        rows_of = table(quoted_name(name, quote=True)).alias("t")
+        row = conn.execute(select(func.count(), content).select_from(rows_of)).one()
         tables[name] = [row[0], row[1]]
     head = conn.execute(text("SELECT seq, encode(hash, 'hex') FROM audit_chain_head")).one()
     return {
@@ -342,18 +354,21 @@ def take(database: Database, folder: Path, key: bytes) -> Path:
     return path
 
 
+GOOD_RUN: Final = """
+INSERT INTO backup_runs (id, finished_at, ok, last_good_at)
+VALUES (1, clock_timestamp(), true, clock_timestamp())
+ON CONFLICT (id) DO UPDATE SET finished_at = excluded.finished_at, ok = true,
+  last_good_at = excluded.last_good_at"""
+FAILED_RUN: Final = """
+INSERT INTO backup_runs (id, finished_at, ok) VALUES (1, clock_timestamp(), false)
+ON CONFLICT (id) DO UPDATE SET finished_at = excluded.finished_at, ok = false"""
+
+
 def _tell(database: Database, *, ok: bool) -> None:
     """Tell the running system (S6-16), which raises an alert. The log above stays the record: the
     database may be down, or older than this table."""
-    good = "clock_timestamp()" if ok else "NULL"
     with contextlib.suppress(BackupError, OSError):
-        database.sql(
-            DATABASE,
-            "INSERT INTO backup_runs AS b (id, finished_at, ok, last_good_at)"  # noqa: S608 # nosec B608
-            f" VALUES (1, clock_timestamp(), {ok}, {good}) ON CONFLICT (id) DO UPDATE SET"
-            " finished_at = excluded.finished_at, ok = excluded.ok,"
-            " last_good_at = coalesce(excluded.last_good_at, b.last_good_at)",
-        )
+        database.sql(DATABASE, GOOD_RUN if ok else FAILED_RUN)
 
 
 def _take(database: Database, folder: Path, key: bytes) -> Path:
@@ -600,10 +615,8 @@ def _nothing_runs(conn: Connection) -> str:
         ).scalar_one()
         for account in scopes.scalars().all()
     ]
-    for table in ("sessions", "login_devices"):
-        conn.execute(
-            text(f"UPDATE {table} SET revoked_at = now() WHERE revoked_at IS NULL")  # noqa: S608 # nosec B608
-        )
+    conn.execute(text("UPDATE sessions SET revoked_at = now() WHERE revoked_at IS NULL"))
+    conn.execute(text("UPDATE login_devices SET revoked_at = now() WHERE revoked_at IS NULL"))
     return (
         f"Halts: everything is halted ({raised.count('set')} raised by this restore)."
         " Every session is ended"
