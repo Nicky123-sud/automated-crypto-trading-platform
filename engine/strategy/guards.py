@@ -80,6 +80,18 @@ FORBIDDEN_OVERRIDES: Final = (
     # TD-42: the approval of an entry, kept in the bot's database until its trade holds it.
     "_save_entry",
     "_recover_entry",
+    # S4-26: the record of every entry signal and what became of it.
+    "_answered",
+    "_record_signals",
+    "_collect_signals",
+    "_unasked",
+    "_send_signals",
+    "_signal_answers",
+    "_signals_known",
+    "_signals_waiting",
+    "_signals_failed",
+    "_signals_late",
+    "_signals_at_exit",
     # S4-23: the approved configuration the bot reports.
     "version",
     # Instance state the base caches; a class attribute of the same name would pre-empt it.
