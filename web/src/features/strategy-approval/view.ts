@@ -1,7 +1,8 @@
 /** What the Strategies page shows and sends (S3-09b, FR-11, FR-32). Amounts stay strings. */
 
 import type { ApiFailure, ApiResult } from "@/api/client";
-import type { Approved, Proposal, StrategyConfig, StrategyList, Withdrawn } from "@/api/security";
+import type { StrategyConfigs } from "@/api/reads";
+import type { Approved, Proposal, StrategyConfig, Withdrawn } from "@/api/security";
 import { percent } from "@/features/overview/view";
 import type { Account, AccountGate } from "@/features/security-keys/account";
 import { when } from "@/features/security-keys/keys";
@@ -24,10 +25,9 @@ export type StrategiesView =
 
 const CURRENT: StrategyConfig["state"][] = ["effective", "invalid", "pending", "proposed"];
 
-export function strategiesView(account: Account, result: ApiResult<StrategyList>): StrategiesView {
+export function strategiesView(account: Account, result: ApiResult<StrategyConfigs>): StrategiesView {
   if (!result.ok) return { kind: result.status === 401 ? "signin" : "unavailable" };
   const { configs } = result.data;
-  if (!Array.isArray(configs)) return { kind: "unavailable" };
   return {
     kind: "ready",
     account,

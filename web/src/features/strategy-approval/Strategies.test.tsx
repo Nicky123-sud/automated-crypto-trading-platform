@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { StrategyConfig, StrategyList } from "@/api/security";
+import type { StrategyConfigs } from "@/api/reads";
+import type { StrategyConfig } from "@/api/security";
 import { createSecurityClient } from "@/api/security";
 
 import { StrategyLists } from "./Strategies";
@@ -44,7 +45,7 @@ const CONFIG: StrategyConfig = {
 };
 const config = (change: Partial<StrategyConfig>): StrategyConfig => ({ ...CONFIG, ...change });
 const listed = (...configs: StrategyConfig[]) =>
-  strategiesView(OWNER, { ok: true, data: { configs, in_force: {} } as StrategyList });
+  strategiesView(OWNER, { ok: true, data: { configs, in_force: {} } as StrategyConfigs });
 const text = (view: StrategiesView) =>
   renderToStaticMarkup(<StrategyLists view={view} />)
     .replace(/<[^>]*>/g, " ")

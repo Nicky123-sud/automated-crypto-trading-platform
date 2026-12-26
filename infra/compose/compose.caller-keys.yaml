@@ -1,0 +1,31 @@
+# TD-38 (#318) K-3: per-account caller keys (TD-33) for the local stack. Single-key mode, the
+# default, needs nothing from this file. To switch per-account keys on, add it after the main file:
+#
+#   docker compose -f infra/compose/compose.yaml -f infra/compose/compose.caller-keys.yaml up -d
+#
+# and set three names in infra/compose/.env (gitignored; values never in Git or a log):
+#   RISK_SERVICE_KEYS_FILE  path on this computer to the key map (JSON, docs/security/
+#                           SECRETS_MANAGEMENT.md section 6.2), kept outside the repository
+#   RISK_BOT_KEY            the bot's own key: the "key" of its entry in that map
+#   RISK_BOT_KEY_ID         that entry's key id
+#
+# The map reaches the risk service only, as a read-only secret file; no other container mounts
+# it. The bot then holds its own key alone: its RISK_SERVICE_KEY is replaced by RISK_BOT_KEY, so it
+# never receives the shared key in this mode. A missing name stops `docker compose` before
+# anything starts. A wrong key fails closed: the service answers 401 and the bot refuses entries.
+
+services:
+  risk:
+    environment:
+      RISK_SERVICE_KEYS_FILE: /run/secrets/risk_service_keys
+    secrets:
+      - risk_service_keys
+
+  freqtrade:
+    environment:
+      RISK_SERVICE_KEY: ${RISK_BOT_KEY:?set RISK_BOT_KEY (the bot's own key) in infra/compose/.env}
+      RISK_SERVICE_KEY_ID: ${RISK_BOT_KEY_ID:?set RISK_BOT_KEY_ID in infra/compose/.env}
+
+secrets:
+  risk_service_keys:
+    file: ${RISK_SERVICE_KEYS_FILE:?set RISK_SERVICE_KEYS_FILE to the key map file in infra/compose/.env}

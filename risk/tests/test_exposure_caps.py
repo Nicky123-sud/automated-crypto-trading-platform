@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import PAPER, TEST_KEY, paper, signing_client
 from riskengine import app as service
 from riskengine import limits as limits_module
 from riskengine import pipeline
@@ -112,7 +112,15 @@ def decide(
     capital = Capital(state(), D(now))
     pre = opened(pre_trade(approved(), state()), exposure)
     day = good_day(D(start))
-    return pipeline.decide_safely(request, NOT_HALTED, day, capital, pre, reconciliation=RECONCILED)
+    return pipeline.decide_safely(
+        request,
+        NOT_HALTED,
+        day,
+        capital,
+        pre,
+        environment=PAPER,
+        reconciliation=RECONCILED,
+    )
 
 
 def test_each_limit_refuses_on_its_own_with_every_other_one_satisfied() -> None:
@@ -158,6 +166,7 @@ def test_no_approval_ever_exceeds_a_cap_or_the_risk_per_trade(
         good_day(equity),
         capital,
         opened(pre_trade(approved(), capital.state), exposure),
+        environment=PAPER,
         reconciliation=RECONCILED,
     )
     if decision.decision == "approve":
@@ -189,15 +198,21 @@ def test_the_service_passes_the_limits_and_still_refuses_at_the_gate(
     async def money(*_: object) -> Capital:
         return Capital(state(), EQUITY)
 
+    async def active(*_: object) -> bool:
+        return True
+
     for name, fake in {
         "_halt_of": halt,
         "_reconciliation_of": reconciled,
         "_daily_of": day,
         "_capital_of": money,
+        "_account_active": active,  # TD-38 K-4: read in single-key mode too
     }.items():
         monkeypatch.setattr(service, name, fake)
     moment = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
-    app = service.create_app(None, TEST_KEY, limits=approved(), adjust=note, now=lambda: moment)
+    app = service.create_app(
+        None, TEST_KEY, environment=paper, limits=approved(), adjust=note, now=lambda: moment
+    )
     answer = signing_client(app).post("/v1/approvals", json=body(account_id=str(uuid.uuid4())))
     assert seen[0].caps == ExposureCaps(D("0.30"), D("0.60"))
     assert answer.json()["decision"] == "refuse"
@@ -212,4 +227,4 @@ def test_the_environment_factory_never_adjusts_the_inputs() -> None:
     )
     calls = [n for n in ast.walk(factory) if isinstance(n, ast.Call)]
     passed = {k.arg for c in calls if getattr(c.func, "id", "") == "create_app" for k in c.keywords}
-    assert passed == {"previous_key", "key_map", "limits", "practice_filters"}
+    assert passed == {"previous_key", "key_map", "limits", "practice_filters", "environment"}
