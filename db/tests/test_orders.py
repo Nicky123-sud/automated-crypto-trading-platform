@@ -277,6 +277,29 @@ def test_api_app_reads_practice_orders_and_fills_by_column_and_writes_nothing(
             assert runs is False, (role, signature)
 
 
+def test_no_service_touches_the_signals_table_and_each_runs_only_its_own_function(
+    conn: Connection,
+) -> None:
+    """S4-26 (0033): the risk service records, the API reads a page, nobody else does either."""
+    record = (
+        "trading_signal_record(uuid, text, text, text, text, timestamptz, numeric, numeric, text,"
+        " text, uuid)"
+    )
+    page = "trading_signal_page(uuid, timestamptz, uuid, integer)"
+    allowed = {("risk_app", record), ("api_app", page)}
+    for role in ("api_app", "risk_app", "feed_app", "trading_app", "research_app"):
+        for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+            sql = "SELECT has_any_column_privilege(:r, 'trading_signals', :p)"
+            if privilege == "DELETE":
+                sql = "SELECT has_table_privilege(:r, 'trading_signals', :p)"
+            assert one(conn, sql, r=role, p=privilege) == (False,), (role, privilege)
+        for signature in (record, page):
+            runs = one(
+                conn, "SELECT has_function_privilege(:r, :s, 'EXECUTE')", r=role, s=signature
+            )
+            assert runs == ((role, signature) in allowed,), (role, signature)
+
+
 # order_create ------------------------------------------------------------------------------------
 
 
