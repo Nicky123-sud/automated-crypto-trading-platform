@@ -350,9 +350,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** `web/src/features/strategy-approval/`, `web/src/app/(app)/strategies/page.tsx`, `web/src/api/`, `web/src/features/security-keys/` (the action, two styles), `web/e2e/strategies.keys.spec.ts`; documents.
 - **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium against the running API: a risk limit refused, a proposal, a changed list refused, and an approval refused because a new account starts stopped. The answers after that (approved, waiting 24 hours, cancelled, in force, withdrawn) are given by the test; the API's own tests cover them.
 - **Combined with the read-only Strategies page (#293):** one page at `/strategies`. The owner's lists and form come first, then every version with its times and why it is not trading. All parts come from one reading, which is repeated after every action. The page is no longer read-only, so #293's browser test now expects the "Propose" button. 836 web tests, types, lint and the build pass; both `strategies` browser tests passed in Chromium.
+- **Update on `main` at `6b69db2`:** 836 web tests, lint, types and the build pass.
 - **Security findings:** none. The risk classification and the delay stay in the API and the database.
 - **Known limitations:** the parameter names are typed by hand, because the API does not list what a strategy accepts.
-- **Outstanding dependencies:** #111 first (shared dialog and test key); then the owner's "merge N" (critical: configuration that feeds orders).
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 409" on 26 Dec 2026.
 - **Next recommended task:** S2-21 (#294), the activity log page.
 
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
