@@ -300,6 +300,38 @@ def test_no_service_touches_the_signals_table_and_each_runs_only_its_own_functio
             assert runs == ((role, signature) in allowed,), (role, signature)
 
 
+def test_the_monitor_functions_belong_to_one_service_each(conn: Connection) -> None:
+    """S6-16 (0034): the risk service raises, the API reads and marks as seen, nobody else."""
+    owners = {
+        "bot_heartbeat_record(uuid)": "risk_app",
+        "monitor_accounts()": "risk_app",
+        "monitor_round_done()": "risk_app",
+        "alert_raise(uuid, text, text, text)": "risk_app",
+        "alert_resolve(uuid, text)": "risk_app",
+        "monitor_last_round()": "api_app",
+        "alert_acknowledge(uuid, uuid, uuid)": "api_app",
+    }
+    for role in ("api_app", "risk_app", "feed_app", "trading_app", "research_app"):
+        for signature, only in owners.items():
+            runs = one(
+                conn, "SELECT has_function_privilege(:r, :s, 'EXECUTE')", r=role, s=signature
+            )
+            assert runs == (role == only,), (role, signature)
+        for table in ("bot_heartbeats", "monitor_rounds", "alerts"):
+            for privilege in ("INSERT", "UPDATE", "SELECT"):
+                may = one(
+                    conn,
+                    "SELECT has_any_column_privilege(:r, :t, :p)",
+                    r=role,
+                    t=table,
+                    p=privilege,
+                )
+                reads = (role, table, privilege) == ("api_app", "alerts", "SELECT")
+                assert may == (reads,), (role, table, privilege)
+    who = "SELECT has_column_privilege('api_app', 'alerts', 'acknowledged_by', 'SELECT')"
+    assert one(conn, who) == (False,)
+
+
 # order_create ------------------------------------------------------------------------------------
 
 

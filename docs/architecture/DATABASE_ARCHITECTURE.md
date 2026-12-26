@@ -128,9 +128,10 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 | 0029 | TD-42, TD-45 (revises 0028) | `practice_fill_record` also refuses `price_far_from_market` (`practice_price_plausible`: half to twice the latest bid; a tenth to ten times if bid and fill are over 60 seconds apart); `practice_report_seen` (`risk_app`): a list from before a report changes nothing; role `feed_app`; `risk_app` loses INSERT and UPDATE on `practice_marks` |
 | 0030 | TD-32 (revises 0029) | `sessions` gains `last_seen_at`, `public_id` and `agent` (a browser and system class, never the raw header); `last_seen_at` is written with the database clock only. `auth_lock_user` (SECURITY DEFINER, `api_app` only) takes the one lock per user that every change of a sign-in takes first. No new table |
 | 0033 | S4-26 (revises 0030; 0031 and 0032 are reserved by other branches) | `trading_signals` (forced RLS, no table grant to any service): each entry signal of a practice account's bot once per configuration version, pair and candle, with what became of it. Written only by `trading_signal_record` (`risk_app`); read only through `trading_signal_page` (`api_app`), which returns no request id, approval id or order reference |
+| 0034 | S6-16 Part A (revises 0033) | `bot_heartbeats` (one row per practice account: when its bot was last heard), `monitor_rounds` (one row: the last complete round of the risk service's monitor) and `alerts` (forced RLS; one live row per account and kind, fixed words only). Written only through functions: `bot_heartbeat_record`, `monitor_round_done`, `alert_raise`, `alert_resolve` (`risk_app`) and `alert_acknowledge` (`api_app`, account owner only, audited). `monitor_accounts` gives the risk service the ids of the heard practice accounts, nothing else. `api_app` reads `alerts` without `acknowledged_by` |
 | 0005 | S4-04..S4-12 | `risk_approvals` (0011), `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
 | 0006 | S5-05, S5-09 | `models`, `model_promotions`, `regime_labels` |
-| 0007 | S6-04 | `heartbeats`, `alerts`, `backup_runs` |
+| 0007 | S6-04 | `backup_runs`, and the service heartbeats beyond S6-16 |
 | later | S8-03 | `live_approvals` (owner-merged only) |
 
 Numbers are provisional; the actual order follows merge order.

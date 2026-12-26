@@ -754,6 +754,10 @@ class Run:
         self.wait("a halt cancels the entry that has not filled", lambda: self.open_buys() == 0, 30)
         cancelled = lambda: ("BNB/USDT", "buy", "cancelled") in self.orders()  # noqa: E731
         self.wait("the record shows it cancelled", cancelled, 30)
+        self.clear_halt()
+        self.wait("once cleared, the entry is approved again", lambda: self.open_buys() == 1, 150)
+
+    def clear_halt(self) -> None:
         with self.db.begin() as conn:  # in use the owner clears it with a hardware key
             conn.execute(
                 text(
@@ -766,7 +770,24 @@ class Run:
                 text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = :a"),
                 {"a": self.account},
             )
-        self.wait("once cleared, the entry is approved again", lambda: self.open_buys() == 1, 150)
+
+    def alerts(self) -> set[tuple[str, str]]:
+        """What is wrong now, as the dashboard would show it."""
+        live = "SELECT kind, severity FROM alerts WHERE account_id = :a AND resolved_at IS NULL"
+        return {(kind, severity) for kind, severity in self.rows(live)}
+
+    def silent_bot(self) -> None:
+        """S6-16: the bot dies, and nobody but the risk service is there to notice."""
+        silences = "SELECT count(*) FROM alerts WHERE account_id = :a AND kind = 'bot_silent'"
+        self.check("the running bot was never called silent", self.rows(silences)[0][0] == 0)
+        docker("kill", BOT)
+        self.clear_halt()
+        halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
+        by_the_service = lambda: [tuple(r) for r in self.rows(halted)] == [("risk service",)]  # noqa: E731
+        self.wait(
+            "a killed bot halts its account within two and a half minutes", by_the_service, 150
+        )
+        self.wait("with a critical alert", lambda: ("bot_silent", "critical") in self.alerts(), 20)
 
     def main(self) -> int:
         try:
@@ -777,6 +798,7 @@ class Run:
             self.practice_feed()
             self.bot()
             self.scenario()
+            self.silent_bot()
         finally:
             logs = docker("logs", BOT, check=False)
             (self.work / "bot.log").write_text(logs)

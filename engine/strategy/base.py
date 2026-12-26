@@ -60,6 +60,7 @@ import atexit
 import json
 import logging
 import os
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -122,6 +123,7 @@ STOP_AT_PRICE: Final = 1e-9
 APPROVED: Final = "approved"
 REFUSED: Final = "refused"
 NOT_ASKED: Final = "not_asked"
+HEARTBEAT_SECONDS: Final = 15.0  # S6-16
 MAX_SIGNALS_WAITING: Final = 200  # unsent records kept while the risk service is away
 
 
@@ -375,6 +377,7 @@ class TradeSignalStrategy(IStrategy):
         report failed. Never raises."""
         if not self._reports_fills():
             return
+        self._say_alive()
         try:
             from freqtrade.persistence import Trade as Trades  # noqa: PLC0415
 
@@ -387,6 +390,19 @@ class TradeSignalStrategy(IStrategy):
         except Exception as exc:
             log.warning("fills_unreadable error=%s", type(exc).__name__)
         self._record_signals()
+
+    @final
+    def _say_alive(self) -> None:
+        """S6-16: tell the risk service, at most every 15 seconds, that this loop runs. If it hears
+        nothing for two minutes it halts the account. A failure is said once."""
+        now = time.monotonic()
+        if now - getattr(self, "_alive_at", -HEARTBEAT_SECONDS) < HEARTBEAT_SECONDS:
+            return
+        self._alive_at = now
+        heard = self._risk_client().heartbeat()  # type: ignore[attr-defined]
+        if not heard and not getattr(self, "_unheard", False):
+            log.warning("heartbeat_unanswered")
+        self._unheard = not heard
 
     @final
     def _answered(

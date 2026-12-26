@@ -38,4 +38,5 @@ def create() -> FastAPI:
         limits=limits_from_env(os.environ),
         practice_filters=practice.filters_from_env(os.environ),
         adjust=_open_gate,
+        watch=True,
     )

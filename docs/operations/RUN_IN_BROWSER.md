@@ -97,6 +97,8 @@ Every service comes back by itself after a crash, and when Docker Desktop starts
 
 `status` has a `Restarts` line. It names every service that failed and came back since the last start, and how often. The count begins again when Docker or the service is started.
 
+`status` also has an `Alerts` line. It says what is wrong now, for example that the trading bot is silent. If it says that nobody is watching the bot, look at `logs risk`: until the risk service runs again no new alert can appear. [Monitoring and alerting](MONITORING_AND_ALERTING.md) explains each alert.
+
 A restart never clears a halt. Nobody can trade while a part is missing: with no risk service, no database or no fresh balance, every new entry is refused.
 
 What a laptop cannot give: while it sleeps, has no power or has no internet, the bot does not run and **does not watch its open practice positions**. In Windows, set **Settings > System > Power** to never sleep when plugged in.

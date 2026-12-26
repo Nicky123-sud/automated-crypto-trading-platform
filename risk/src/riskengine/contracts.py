@@ -59,6 +59,7 @@ __all__ = [
     "IsoTimestamp",
     "PracticeClosedOrder",
     "PracticeFill",
+    "PracticeHeartbeat",
     "PracticeOrder",
     "PracticeOrders",
     "PracticeReport",
@@ -169,6 +170,10 @@ class PracticeReport(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     account_id: CanonicalUUID
+
+
+class PracticeHeartbeat(PracticeReport):
+    """``POST /v1/practice/heartbeat`` (S6-16): the bot's trading loop is running."""
 
 
 class PracticeOrders(PracticeReport):

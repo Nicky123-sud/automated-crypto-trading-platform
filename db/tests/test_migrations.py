@@ -141,6 +141,9 @@ PRACTICE_BOOKS = BASELINE.with_name("0029_practice_books_recovery.py")
 # S4-26: 0030 (TD-32) is frozen too now that 0033 builds on it.
 SESSION_LIFETIME_SHA256 = "a8fd6c84710c34f7391d1cf4e415f41880014875b5be1bf73dcda826983a78e4"
 SESSION_LIFETIME = BASELINE.with_name("0030_session_lifetime.py")
+# S6-16: 0033 (S4-26) is frozen too now that 0034 builds on it.
+TRADING_SIGNALS_SHA256 = "c9fda9505572aeba27f03474694df4d5d54ef2dfba41a0092b9502d808e6c60c"
+TRADING_SIGNALS = BASELINE.with_name("0033_trading_signals.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -707,8 +710,26 @@ def test_session_lifetime_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == SESSION_LIFETIME_SHA256
 
 
+def test_trading_signals_migration_is_unchanged() -> None:
+    content = TRADING_SIGNALS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == TRADING_SIGNALS_SHA256
+
+
+def test_downgrade_of_the_alerts_restores_the_previous_shape_exactly() -> None:
+    """S6-16: 0034's downgrade drops its three tables and seven functions."""
+    command.downgrade(alembic_config(), "0033")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0033")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
 def test_downgrade_of_the_trading_signals_restores_the_previous_shape_exactly() -> None:
-    """S4-26: 0033's downgrade drops its table and two functions."""
+    """S4-26: 0033's downgrade drops its table and two functions (and 0034's, above it)."""
     previous = "0030"  # TD-32
     command.downgrade(alembic_config(), previous)
     try:

@@ -107,7 +107,12 @@ class RiskServiceTests(unittest.TestCase):
         cls.server.shutdown()
 
     def setUp(self) -> None:
-        Service.answers = {"/v1/approvals": APPROVE, "/v1/halt-check": CLEAR}
+        heard = (200, {"recorded": True, "result": "recorded"})
+        Service.answers = {
+            "/v1/approvals": APPROVE,
+            "/v1/halt-check": CLEAR,
+            "/v1/practice/heartbeat": heard,
+        }
         Service.seen = []
         Service.sign_answers = True
         enable_database_use()  # the backtest tests switch it off for the whole process
@@ -379,6 +384,25 @@ class RiskServiceTests(unittest.TestCase):
         with self.trades():
             instance.bot_loop_start(START)
         self.assertGreater(self.stake(instance), 0)
+
+    # S6-16: the sign of life ------------------------------------------------------------
+
+    def test_the_loop_says_it_is_alive_at_most_every_15_seconds(self) -> None:
+        path = "/v1/practice/heartbeat"
+        sent = lambda: [body for p, _, body in Service.seen if p == path]  # noqa: E731
+        Service.answers[path] = (503, {"recorded": False, "reasons": ["x"]})
+        instance = self.strategy()
+        with (
+            self.trades(),
+            mock.patch("engine.strategy.base.time.monotonic") as clock,
+            self.assertLogs("engine.strategy", "WARNING") as logs,
+        ):
+            for at, times in ((100.0, 1), (114.9, 1), (115.0, 2), (130.0, 3)):
+                clock.return_value = at
+                instance.bot_loop_start(START)
+                self.assertEqual(len(sent()), times, at)
+        self.assertEqual(sum("heartbeat_unanswered" in line for line in logs.output), 1)
+        self.assertEqual(set(sent()[0]), {"account_id"})
 
     # S4-22: the bot's open orders -------------------------------------------------------
 

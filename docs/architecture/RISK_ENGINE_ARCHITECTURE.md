@@ -78,6 +78,8 @@ A run that cannot read the exchange is `stale` (R5c). The first run confirms bal
 ### 2.2 The practice account's books (S4-21, ADR-017)
 For an account labelled `simulated`, `riskengine.practice` supplies balances, exposure and prices. The bot reports each fill to `POST /v1/practice/fills` and its complete list of open orders to `POST /v1/practice/orders` (S4-22), and each exit order that closed unfilled to `POST /v1/practice/closed-orders` (TD-51). It also records each entry signal and what became of it at `POST /v1/practice/signals` (S4-26); that record decides nothing, never halts, and if it fails the bot counts the failure, keeps the record and sends it again on the next loop. `engine/practicefeed` writes prices, equity snapshots and a reconciliation run, as its own database role `feed_app` (TD-42). Nothing here reads Freqtrade's database. Run the whole loop with `risk/e2e/practice_run.py`.
 
+**The monitor (S6-16).** `riskengine.monitor` runs inside the risk service and looks at every heard practice account every 15 seconds. The bot reports each 15 seconds to `POST /v1/practice/heartbeat`. Two minutes of silence with an approved configuration or an open position raise an account L2 halt (reason `bot_silent`); a bot in cash raises an alert only. The monitor can raise a halt and never clear one. It decides no entry: every entry check works without it. Times, limits and cases: `docs/operations/MONITORING_AND_ALERTING.md`.
+
 The strategy base rounds a stop down to the pair's price tick before it asks. Without that, the exchange-filter check refused almost every computed stop as `price_off_tick`.
 
 ## 3. Pipeline order inside the risk service

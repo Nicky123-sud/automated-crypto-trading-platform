@@ -340,6 +340,28 @@ def test_services_that_came_back_by_themselves_are_counted() -> None:
     assert not tool.restart_line(tool.Stack(FakeRun(ps=(1, "no")), {}).restarts()).ok
 
 
+@pytest.mark.parametrize(
+    ("rows", "ok", "essential", "words"),
+    [
+        (["12::"], True, True, "nothing is wrong"),
+        (["60::"], True, True, "nothing is wrong"),
+        (["61::"], False, True, "nobody is watching the bot"),
+        (["999999:0:balance_unknown"], False, True, "nobody is watching the bot"),
+        (["12:1:bot_silent,halted"], False, True, "silent. See: logs freqtrade; the system halted"),
+        (["12:1:stop_missing"], False, True, "no protective stop"),
+        (["12:0:balance_unknown"], False, False, "the balance is unknown"),
+        ([], False, True, "cannot be read"),
+        (["ERROR"], False, True, "cannot be read"),
+    ],
+)
+def test_the_alerts_line_never_takes_a_silent_watcher_for_no_alerts(
+    rows: list[str], ok: bool, essential: bool, words: str
+) -> None:
+    line = tool.watch_line(rows)
+    assert (line.ok, line.essential) == (ok, essential)
+    assert words in line.detail
+
+
 def test_every_service_restarts_is_limited_and_keeps_a_small_log() -> None:
     text = (ROOT / "infra" / "compose" / "compose.yaml").read_text(encoding="utf-8")
     services = text.split("\nservices:\n")[1].split("\nnetworks:\n")[0]

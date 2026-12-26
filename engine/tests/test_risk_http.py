@@ -28,6 +28,7 @@ from riskengine.contracts import (
     ApprovalResponse,
     PracticeClosedOrder,
     PracticeFill,
+    PracticeHeartbeat,
     PracticeOrders,
     PracticeSignal,
 )
@@ -721,6 +722,7 @@ def reporter(answer: Any, signer: Signer | None = None) -> tuple[HttpRiskClient,
     fake.answers["/v1/practice/orders"] = answer
     fake.answers["/v1/practice/closed-orders"] = answer
     fake.answers["/v1/practice/signals"] = answer
+    fake.answers["/v1/practice/heartbeat"] = answer
     client = HttpRiskClient(
         "http://risk:8100",
         KEY,
@@ -785,6 +787,15 @@ def test_anything_but_recorded_is_not_delivered(answer: Any) -> None:
     assert client.report_open_orders([PLACED], SIGNAL) is False
     assert client.report_closed_order(PLACED) is False
     assert client.report_signal(SEEN) is False
+    assert client.heartbeat() is False
+
+
+def test_the_sign_of_life_carries_the_account_only() -> None:
+    client, fake = reporter((200, b'{"recorded": true, "result": "recorded"}'))
+    assert client.heartbeat() is True
+    assert fake.paths() == ["/v1/practice/heartbeat"]
+    PracticeHeartbeat.model_validate_json(fake.sent[0][1])
+    assert json.loads(fake.sent[0][1]) == {"account_id": ACCOUNT}
 
 
 def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:

@@ -143,6 +143,15 @@ PER_ACCOUNT = {
         " now(), 1, 'refused', 'probe')",
         "symbol = symbol",
     ),
+    # S6-16 (0034): the bot's sign of life and the account's alerts (functions write them in use).
+    "bot_heartbeats": (
+        "INSERT INTO bot_heartbeats (account_id, heard_at) VALUES (:a, now())",
+        "heard_at = heard_at",
+    ),
+    "alerts": (
+        "INSERT INTO alerts (account_id, kind, severity) VALUES (:a, 'halted', 'warning')",
+        "kind = kind",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",

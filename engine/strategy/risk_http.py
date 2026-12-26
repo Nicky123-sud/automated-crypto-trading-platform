@@ -80,6 +80,7 @@ PRACTICE_FILLS_PATH: Final = "/v1/practice/fills"
 PRACTICE_ORDERS_PATH: Final = "/v1/practice/orders"
 PRACTICE_CLOSED_ORDERS_PATH: Final = "/v1/practice/closed-orders"
 PRACTICE_SIGNALS_PATH: Final = "/v1/practice/signals"
+PRACTICE_HEARTBEAT_PATH: Final = "/v1/practice/heartbeat"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
 SIGNATURE_HEADER: Final = "X-Risk-Signature"
 KEY_ID_HEADER: Final = "X-Risk-Key-Id"  # TD-33: the caller's own key, covered by the signature
@@ -483,6 +484,10 @@ class HttpRiskClient:
             PRACTICE_CLOSED_ORDERS_PATH,
             lambda: {"order": _order_body(order), "reported_at": datetime.now(UTC).isoformat()},
         )
+
+    def heartbeat(self) -> bool:
+        """The trading loop is running (S6-16)."""
+        return self._report(PRACTICE_HEARTBEAT_PATH, dict)
 
     def report_signal(self, signal: Signal) -> bool:
         """Record one entry signal and what became of it (S4-26); a repeat is safe."""
