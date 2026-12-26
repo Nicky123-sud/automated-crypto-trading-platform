@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from tradeapi.auth import audit, audit_cap, devices, throttle
 from tradeapi.auth import sessions as store
+from tradeapi.auth.agents import agent_class
 from tradeapi.auth.cookies import PENDING_COOKIE, SESSION_COOKIE
 from tradeapi.auth.crypto import (
     DecryptionError,
@@ -81,6 +82,8 @@ class AuthService:
     clock: Callable[[], float] = time.time
     # TD-03: proxies whose X-Forwarded-For is believed (settings TRUSTED_PROXIES; empty: none).
     trusted_proxies: tuple[Network, ...] = ()
+    # TD-32 (A67): at most 12 hours, and at most 30 minutes idle.
+    limits: store.SessionLimits = field(default_factory=store.SessionLimits)
     limiter: RateLimiter = field(init=False)
 
     def __post_init__(self) -> None:
@@ -130,6 +133,7 @@ def throttled(retry_after: int) -> ApiError:
 RATE_LIMITED = ApiError(HTTPStatus.TOO_MANY_REQUESTS, "rate_limited", "Too many requests")
 CSRF_FAILED = ApiError(HTTPStatus.FORBIDDEN, "csrf_failed", "CSRF token missing or invalid")
 FORBIDDEN = ApiError(HTTPStatus.FORBIDDEN, "forbidden", "Not permitted")
+NOT_FOUND = ApiError(HTTPStatus.NOT_FOUND, "not_found", "Not found")
 UNAVAILABLE = ApiError(
     HTTPStatus.SERVICE_UNAVAILABLE, "service_unavailable", "Authentication is unavailable"
 )
@@ -200,6 +204,34 @@ class CurrentSessionOut(BaseModel):
     accounts: list[AccountOut]
     expires_at: datetime
     as_of: datetime
+
+
+class OwnSessionOut(BaseModel):
+    """TD-32: one of the caller's own sign-ins. ``browser`` and ``system`` are guesses from the
+    browser's own claim, for recognising a session; no token, hash or address is ever sent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    context: Literal["viewer", "admin"]
+    created_at: datetime
+    last_seen_at: datetime
+    expires_at: datetime
+    browser: Literal["chrome", "edge", "firefox", "safari", "other"]
+    system: Literal["windows", "macos", "linux", "android", "ios", "other"]
+    current: bool
+
+
+class OwnSessionsOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sessions: list[OwnSessionOut]
+    idle_minutes: int
+    as_of: datetime
+
+
+class SessionEndedOut(BaseModel):
+    status: Literal["ended"]
 
 
 # Dependencies (run before any database work) -----------------------------------------------------
@@ -386,17 +418,28 @@ async def _totp_failed(
     await audit.record(conn, "auth.totp.failure", user.id, stage=stage)
 
 
+def _agent(request: Request) -> str:
+    return agent_class(request.headers.get("user-agent"))
+
+
 async def _signed_in(
-    conn: AsyncConnection, token: str | None
+    conn: AsyncConnection, service: AuthService, request: Request
 ) -> tuple[str, store.SessionRow, store.UserRow]:
     """The token, live viewer/admin session and enabled user, or 401."""
+    token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise NOT_SIGNED_IN
-    session = await store.find_session(conn, token)
+    session = await store.find_session(conn, token, service.limits)
     user = await store.user_by_id(conn, session.user_id) if session else None
     if session is None or user is None or user.disabled:
         raise NOT_SIGNED_IN
     return token, session, user
+
+
+async def _replace_session(conn: AsyncConnection, token: str) -> None:
+    """End the session that is about to be replaced; 401 if something ended it meanwhile."""
+    if await store.revoke_session(conn, token) is None:
+        raise NOT_SIGNED_IN  # the transaction is rolled back whole
 
 
 # Routes ------------------------------------------------------------------------------------------
@@ -429,13 +472,16 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
     ok = verified and user is not None and not user.disabled
 
     async with service.engine.begin() as conn:
+        # The password may have been changed while it was being checked.
+        if user is not None and ok:
+            ok = await store.lock_user(conn, user.id, user.password_hash)
         if user is None or not ok:
             await record_attempt(conn, client, success=False)
             await audit.record(conn, "auth.login.failure", user_id, stage="password")
             token = None
         else:
             now = await store.db_now(conn)
-            expires = now + store.LIFETIMES["pending_totp"]
+            expires = now + store.PENDING_LIFETIME
             token = await store.create_session(conn, user.id, "pending_totp", expires)
             await audit.record(conn, "auth.login.password_ok", user.id)
     if token is None:
@@ -457,13 +503,15 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
     device_token: str | None = None
 
     async with service.engine.begin() as conn:
-        pending = await store.find_session(conn, pending_token, ("pending_totp",))
+        pending = await store.find_session(conn, pending_token, service.limits, ("pending_totp",))
         user = await store.user_by_id(conn, pending.user_id) if pending else None
         if pending is None or user is None or user.disabled:
             raise NOT_SIGNED_IN  # nothing was written; the rollback is harmless
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, service.redis, client, user.id, "totp")
         if failure is None:
+            if not await store.lock_user(conn, user.id):
+                raise NOT_SIGNED_IN
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
@@ -472,7 +520,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
                 # TD-12: the fifth wrong code from this pair ends the pending session; the next
                 # request sees it exactly as an expired one (401 unauthorized) and the password
                 # is needed again. The audit row stays last (TD-06).
-                started = pending.expires_at - store.LIFETIMES["pending_totp"]
+                started = pending.expires_at - store.PENDING_LIFETIME
                 failures = await throttle.pair_failures_since(
                     conn, client.email_h, client.ip_h, client.device_h, started
                 )
@@ -489,12 +537,14 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
                 failure = INVALID_CODE
             else:
                 await record_attempt(conn, client, success=True)
-                await store.revoke_session(conn, pending_token)
+                await _replace_session(conn, pending_token)
                 members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
                 active = members[0].account_id if len(members) == 1 else None
                 now = await store.db_now(conn)
-                expires = now + store.LIFETIMES["viewer"]
-                token = await store.create_session(conn, user.id, "viewer", expires, active)
+                expires = now + service.limits.absolute
+                token = await store.create_session(
+                    conn, user.id, "viewer", expires, store.Details(active, _agent(request))
+                )
                 if client.device_h is None:  # a full login: this browser becomes a known device
                     device_token = await devices.issue(
                         conn, service.secrets.auth_hmac_key_bytes, user.id, now
@@ -525,14 +575,20 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
 )
 async def account(body: AccountIn, request: Request, service: Service) -> JSONResponse:
     async with service.engine.begin() as conn:
-        old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
+        old_token, session, user = await _signed_in(conn, service, request)
         roles = await store.member_roles(conn, user.id)
         if body.account_id not in roles:
             raise FORBIDDEN  # the session is unchanged
-        await store.revoke_session(conn, old_token)
+        if not await store.lock_user(conn, user.id):
+            raise NOT_SIGNED_IN
+        await _replace_session(conn, old_token)
         # Rotation keeps the absolute expiry: switching accounts never extends a session.
         token = await store.create_session(
-            conn, user.id, session.role_context, session.expires_at, body.account_id
+            conn,
+            user.id,
+            session.role_context,
+            session.expires_at,
+            store.Details(body.account_id, _agent(request), session.created_at),
         )
         now = await store.db_now(conn)
         await audit.record(conn, "auth.account.switch", user.id, account_id=str(body.account_id))
@@ -552,12 +608,14 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
     failure: ApiError | None = None
 
     async with service.engine.begin() as conn:
-        old_token, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
+        old_token, session, user = await _signed_in(conn, service, request)
         if body.context == "admin" and user.platform_role not in ADMIN_ROLES:
             raise FORBIDDEN  # before the code is checked, so no time step is used up
         client = await client_of(conn, service, request, user.email_hash or "", user.id)
         failure = await check_throttle(conn, service.redis, client, user.id, "context")
         if failure is None:
+            if not await store.lock_user(conn, user.id):
+                raise NOT_SIGNED_IN
             result = await _check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
@@ -566,11 +624,16 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
                 failure = INVALID_CODE
             else:
                 await record_attempt(conn, client, success=True)
-                await store.revoke_session(conn, old_token)
+                await _replace_session(conn, old_token)
                 now = await store.db_now(conn)
-                expires = now + store.LIFETIMES[body.context]
+                # The 12 hours run from the sign-in (A67): changing the view never extends them.
+                expires = session.expires_at
                 token = await store.create_session(
-                    conn, user.id, body.context, expires, session.active_account_id
+                    conn,
+                    user.id,
+                    body.context,
+                    expires,
+                    store.Details(session.active_account_id, _agent(request), session.created_at),
                 )
                 await audit.record(
                     conn,
@@ -603,7 +666,7 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
     """
     try:
         async with service.engine.begin() as conn:
-            _, session, user = await _signed_in(conn, request.cookies.get(SESSION_COOKIE))
+            _, session, user = await _signed_in(conn, service, request)
             members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
             now = await store.db_now(conn)
     except (SQLAlchemyError, OSError) as exc:  # fail closed, never the last known accounts
@@ -623,6 +686,61 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
         as_of=now,
     )
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+@session_router.get(
+    "/sessions", response_model=OwnSessionsOut, dependencies=[requires(Declaration.SESSION)]
+)
+async def own_sessions(request: Request, service: Service) -> JSONResponse:
+    """Where the caller is signed in now (TD-32): their own live sessions only."""
+    try:
+        async with service.engine.begin() as conn:
+            token, _, user = await _signed_in(conn, service, request)
+            found = await store.own_sessions(conn, user.id, token, service.limits)
+            now = await store.db_now(conn)
+    except (SQLAlchemyError, OSError) as exc:
+        log.warning("sessions_read_unavailable", error_type=type(exc).__name__)
+        raise UNAVAILABLE from None
+    rows = []
+    for row in found:
+        browser, system = (row.agent or "other other").split(" ")
+        rows.append(
+            OwnSessionOut.model_validate(
+                {
+                    "id": row.id,
+                    "context": row.context,
+                    "created_at": row.created_at,
+                    "last_seen_at": row.last_seen_at,
+                    "expires_at": row.expires_at,
+                    "browser": browser,
+                    "system": system,
+                    "current": row.current,
+                }
+            )
+        )
+    idle = int(service.limits.idle.total_seconds()) // 60
+    out = OwnSessionsOut(sessions=rows, idle_minutes=idle, as_of=now)
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    response_model=SessionEndedOut,
+    dependencies=[*CSRF, requires(Declaration.SESSION)],
+)
+async def end_session(session_id: UUID, request: Request, service: Service) -> JSONResponse:
+    """End one of the caller's own sessions. Another user's session is "not found", like one that
+    does not exist or has already ended."""
+    async with service.engine.begin() as conn:
+        token, _, user = await _signed_in(conn, service, request)
+        current = await store.end_own_session(conn, user.id, session_id, token, service.limits)
+        if current is None:
+            raise NOT_FOUND
+        await audit.record(conn, "auth.session.ended", user.id, current=current)
+    response = JSONResponse(SessionEndedOut(status="ended").model_dump(), headers=NO_STORE)
+    if current:
+        _clear_cookie(response, SESSION_COOKIE)
+    return response
 
 
 @router.post(
