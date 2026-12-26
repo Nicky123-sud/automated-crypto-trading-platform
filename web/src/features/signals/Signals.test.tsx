@@ -97,6 +97,7 @@ describe("reason words", () => {
       "not_ordered", "stake_out_of_range", "entry_error", "halted_before_send", "halt_unknown", "risk_unreachable",
       "risk_status_not_200", "risk_answer_malformed", "risk_answer_unverified", "risk_refused", "platform_halt:L1",
       "account_halt:unknown", "equity_unknown", "exposure_cap_total", "stop_bounds_not_configured", "data_stale",
+      "rate_above_approved_price", "environment_unverified", "environment:mode_unset", "environment:engine_config_refused",
     ];
     for (const code of codes) expect(why(code)).not.toMatch(/_|:\S/);
   });
