@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
+- **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
+- **Implementation completed:** an approval's answer carries `entry_price`, the price it was sized at. The bot's risk client refuses an entry at any higher price (`rate_above_approved_price`), with no tolerance, and an answer without a readable price (`approval_incomplete`). The approval is then spent; the next loop asks again.
+- **Owner's decision:** #268 no longer waits for A61 (25 Dec 2026, 10:49 UTC).
+- **Files changed:** `risk/src/riskengine/{app,contracts}.py`, `engine/strategy/risk_http.py`, tests, RISK_ENGINE_ARCHITECTURE.
+- **Tests executed (VERIFIED, cloud session):** see the PR.
+- **Security findings:** none. No limit, sizing or exit changed. The answer stays signed.
+- **Known limitations:** the bot and the risk service must be updated together: an older risk service sends no price, so every entry is refused (fail closed).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: entry path).
+- **Next recommended task:** #277 Part B.
+
 ## 2026-12-26 S6-15 (#333): encrypted local backups, and a restore that is proven (Claude Web, cloud session)
 - **Objective:** one wrong command or a failed disk no longer loses all state.
 - **Implementation completed:** `afrikafx backup` (encrypted while it is dumped, read back, 14 kept, logged), `backup --nightly` (Windows Task Scheduler), `restore-check` (the drill, in a temporary database server), `restore` (fills an empty database only; everything comes back halted and signed out), a `Backups` line in `status`, and a backup before `start` updates the tables.
