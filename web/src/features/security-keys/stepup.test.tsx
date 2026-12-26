@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiResult, CurrentSession } from "@/api/client";
 import type { Challenge } from "@/api/security";
@@ -85,23 +85,45 @@ describe("prepare shows only what the API bound", () => {
     expect(result).toEqual({ ok: false, message: expect.stringContaining("Nothing was confirmed") });
   });
 
-  it("never asks for a challenge when an account action has no active account", async () => {
-    const session = vi.fn().mockResolvedValue({
-      ok: true,
-      data: { active_account_id: null, accounts: [] } as unknown as CurrentSession,
-    });
-    const ask = vi.fn();
+  describe("for an account action", () => {
     const saved = ACTIONS["webauthn.revoke"];
-    ACTIONS["webauthn.revoke"] = { ...saved, scope: "account" };
-    try {
-      expect(await prepare({ challenge: ask }, { session }, REQUEST)).toEqual({
+    beforeEach(() => {
+      ACTIONS["webauthn.revoke"] = { ...saved, scope: "account" };
+    });
+    afterEach(() => {
+      ACTIONS["webauthn.revoke"] = saved;
+    });
+    const sessionOn = (active: string | null) => ({
+      session: vi.fn().mockResolvedValue({
+        ok: true,
+        data: {
+          active_account_id: active,
+          accounts: [
+            { account_id: "a", display_name: "Account A", role: "account_owner" },
+            { account_id: "b", display_name: "Account B", role: "account_owner" },
+          ],
+        } as unknown as CurrentSession,
+      }),
+    });
+
+    it("names the active account, read only after the API bound the challenge", async () => {
+      const client = sessionOn("b");
+      const ask = vi.fn(() => {
+        expect(client.session).not.toHaveBeenCalled();
+        return challenge();
+      });
+      expect(await prepare({ challenge: ask }, client, REQUEST)).toMatchObject({
+        ok: true,
+        account: "Account B",
+      });
+    });
+
+    it("confirms nothing without an active account", async () => {
+      expect(await prepare({ challenge: () => challenge() }, sessionOn(null), REQUEST)).toEqual({
         ok: false,
         message: "Select an account first.",
       });
-      expect(ask).not.toHaveBeenCalled();
-    } finally {
-      ACTIONS["webauthn.revoke"] = saved;
-    }
+    });
   });
 });
 
