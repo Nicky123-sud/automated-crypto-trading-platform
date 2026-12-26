@@ -71,6 +71,7 @@ export function PasswordForm({ busy, error, notice, onSubmit }: FormProps) {
 export const SETTINGS_PAGES = [
   { href: "/security-keys", label: "Security keys", about: "Add, name and revoke the keys that confirm important actions." },
   { href: "/sessions", label: "Your sessions", about: "See where you are signed in, and end a session." },
+  { href: "/exchange-key", label: "Exchange key", about: "Save, check or delete the testnet key of your account." },
 ] as const;
 
 export function SettingsLinks() {

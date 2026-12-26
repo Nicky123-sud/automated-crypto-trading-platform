@@ -9,7 +9,8 @@ tests import ``lifecycle``). ``lifecycle`` re-exports every name here.
 - :func:`sync`: applies one exchange view of an order and its trades (a fill recorded twice is a
   no-op).
 - :func:`reconcile`: looks up every live order and applies what the exchange shows. **It never
-  places an order**: a ``new`` order confirmed absent is expired, never re-sent (R1, #219).
+  places an order**: a ``new`` order confirmed absent is expired, never re-sent (R1, #219), once
+  it is too old for a send still to arrive (TD-50); until then it counts as unknown.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ import hashlib
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Final
 from uuid import UUID
 
@@ -25,11 +27,17 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import DBAPIError
 
 from engine.execution import store
-from engine.execution.client import ExchangeOrder, OutcomeUnknownError, TestnetClient
+from engine.execution.client import (
+    TAKEN_BY_MS,
+    ExchangeOrder,
+    OutcomeUnknownError,
+    TestnetClient,
+)
 from engine.execution.states import State
 
 __all__ = ["LOCK_NAMESPACE", "Reconciled", "account_lock", "lock_key", "reconcile", "sync"]
 
+UNPLACED_AFTER: Final = timedelta(milliseconds=TAKEN_BY_MS)
 LOCK_NAMESPACE: Final = 5410  # first key of the two-key advisory lock: the S4-10 lifecycle
 
 
@@ -111,7 +119,7 @@ class Reconciled:
     applied: int = 0  # found on the exchange; state and fills applied
     expired_unplaced: int = 0  # still new and confirmed absent: expired, never placed (R1)
     missing: int = 0  # once submitted, now absent: reported, never re-sent
-    unknown: int = 0  # the exchange did not answer: left for the next run
+    unknown: int = 0  # no answer, or absent too soon to prove it: left for the next run
 
 
 def reconcile(
@@ -129,6 +137,9 @@ def reconcile(
         for order in store.live_orders(conn):
             try:
                 seen = client.lookup(order.pair, order.client_order_id)
+                if seen is None and order.state == State.NEW and order.age < UNPLACED_AFTER:
+                    result.unknown += 1  # TD-50: its send may still arrive
+                    continue
                 if seen is None and order.state == State.NEW:
                     store.transition(
                         conn,

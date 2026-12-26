@@ -73,7 +73,7 @@ class Account:
             result = conn.execute(text(sql), {"a": self.id, "u": self.user, **params})
             return list(result.all()) if result.returns_rows else []
 
-    def propose(
+    def propose(  # noqa: PLR0913 - one argument per configuration field
         self,
         allocation: str = "0.25",
         *,
@@ -81,21 +81,23 @@ class Account:
         pairs: tuple[str, ...] = ("BTC/USDT",),
         params: Mapping[str, str] = PARAMS,
         increasing: bool = True,
+        timeframe: str = "5m",
     ) -> tuple[uuid.UUID, str]:
         digest = configuration.config_hash(
             configuration.Configuration(
-                strategy, 0, pairs, D(allocation), {k: D(v) for k, v in params.items()}
+                strategy, 0, pairs, D(allocation), {k: D(v) for k, v in params.items()}, timeframe
             )
         )
         ((config, _version),) = self.run(
             "SELECT * FROM strategy_config_propose(:u, :a, :s, CAST(:p AS jsonb), :pairs,"
-            " CAST(:q AS numeric), :i, :h)",
+            " CAST(:q AS numeric), :i, :h, :t)",
             s=strategy,
             p=json.dumps(dict(params)),
             pairs=list(pairs),
             q=allocation,
             i=increasing,
             h=digest,
+            t=timeframe,
         )
         return config, digest
 
@@ -174,6 +176,7 @@ def test_the_approved_configuration_is_handed_to_the_bot(service: Any, account: 
                 "pairs": ["BTC/USDT", "ETH/USDT"],
                 "allocation": "0.25",
                 "params": PARAMS,
+                "timeframe": "5m",
             }
         ],
         "invalid": 0,
@@ -204,6 +207,31 @@ def test_a_cancelled_increase_never_takes_effect(service: Any, account: Account)
     assert versions(service(effective + timedelta(days=30)), account.id) == [1]
 
 
+@pytest.mark.parametrize("size", configuration.TIMEFRAMES)
+def test_the_approved_candle_size_is_handed_over(service: Any, account: Account, size: str) -> None:
+    account.in_force(timeframe=size)
+    (found,) = ask(service(), account.id)["configurations"]
+    assert found["timeframe"] == size
+
+
+def test_a_withdrawn_configuration_is_no_longer_handed_over(service: Any, account: Account) -> None:
+    """TD-48: cash at once and for good; with two strategies in force the other one stays."""
+    account.in_force("0.5")
+    current = account.approve_now("0.25")
+    account.in_force(strategy="range_mean_reversion")
+    clock = datetime.now(UTC) + SECOND
+    before = ask(service(clock), account.id)["configurations"]
+    assert [c["strategy"] for c in before] == [STRATEGY, "range_mean_reversion"]
+    ((result,),) = account.run(
+        "SELECT result FROM strategy_config_withdraw(:u, :a, :c, :x)", c=current, x="b" * 64
+    )
+    assert result == "withdrawn"
+    for moment in (clock + SECOND * 5, clock + timedelta(days=30)):
+        after = ask(service(moment), account.id)
+        assert [c["strategy"] for c in after["configurations"]] == ["range_mean_reversion"]
+        assert after["invalid"] == 0
+
+
 def test_an_older_pending_increase_never_replaces_a_newer_reduction(
     service: Any, account: Account
 ) -> None:
@@ -224,6 +252,8 @@ def test_an_older_pending_increase_never_replaces_a_newer_reduction(
         'params = \'{"stop_distance": "wide", "lookback": "14"}\'',
         "pairs = ARRAY['BNB/USDT']",
         "strategy = 'another'",
+        "timeframe = '1h'",
+        "timeframe = NULL",
     ],
 )
 def test_a_row_that_is_not_what_was_approved_is_never_used(
@@ -300,6 +330,7 @@ def test_the_risk_service_cannot_change_a_configuration(risk_url: str, account: 
         "UPDATE strategy_configs SET allocation = 1 WHERE id = %s",
         "DELETE FROM config_approvals WHERE config_id = %s",
         "SELECT strategy_config_cancel(%s, NULL, NULL)",
+        "SELECT strategy_config_withdraw(%s, NULL, NULL, NULL)",
     ):
         with (
             psycopg.connect(plain) as conn,

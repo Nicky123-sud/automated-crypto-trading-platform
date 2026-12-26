@@ -14,14 +14,14 @@ interface Page extends Omit<NavEntry, "otherView"> {
 export const NAV: readonly Page[] = [
   { label: "Overview", icon: "overview", href: "/" },
   { label: "Markets", icon: "markets", href: null },
-  { label: "Strategies", icon: "strategies", href: null },
+  { label: "Strategies", icon: "strategies", href: "/strategies" },
   { label: "Research & backtests", icon: "research", href: "/backtests", only: "admin", child: true },
   { label: "Orders", icon: "orders", href: "/orders", only: "viewer" },
   { label: "Positions", icon: "positions", href: null },
   { label: "Performance", icon: "performance", href: null },
   { label: "Risk Management", icon: "risk", href: null },
   { label: "Capital Management", icon: "capital", href: null },
-  { label: "Activity Logs", icon: "activity", href: null },
+  { label: "Activity Logs", icon: "activity", href: "/activity" },
   { label: "Notifications", icon: "notifications", href: null },
   { label: "System Health", icon: "health", href: null },
   { label: "Settings", icon: "settings", href: "/settings" },
@@ -31,12 +31,14 @@ export const NAV: readonly Page[] = [
 export const HELP_NAV: readonly Page[] = [
   { label: "Not trading because", icon: "help", href: "/not-trading", only: "viewer" },
   { label: "Security keys", icon: "risk", href: "/security-keys" },
+  { label: "Exchange key", icon: "settings", href: "/exchange-key", only: "viewer" },
   { label: "Your sessions", icon: "activity", href: "/sessions" },
 ];
 
 /** Listed in the admin view only: an account-only user never sees them (S2-13b). */
 export const ADMIN_NAV: readonly Page[] = [
   { label: "Users and invitations", icon: "settings", href: "/users", only: "admin" },
+  { label: "Practice balance", icon: "capital", href: "/practice-balance", only: "admin" },
 ];
 
 const VIEW_NAMES: Record<Context, string> = { viewer: "Account view", admin: "Admin view" };

@@ -22,16 +22,16 @@ function sidebar(context: "viewer" | "admin", path = "/"): string {
 }
 
 describe("sidebar", () => {
-  it("has the owner's 13 items in order, 9 of them planned", () => {
+  it("has the owner's 13 items in order, 7 of them planned", () => {
     expect(NAV.map((e) => e.label)).toEqual([
       "Overview", "Markets", "Strategies", "Research & backtests", "Orders", "Positions", "Performance",
       "Risk Management", "Capital Management", "Activity Logs", "Notifications", "System Health", "Settings",
     ]);
-    expect(NAV.filter((e) => e.href === null)).toHaveLength(9);
+    expect(NAV.filter((e) => e.href === null)).toHaveLength(7);
     for (const context of ["viewer", "admin"] as const) {
       const html = sidebar(context);
       expect(html.match(/<li>/g)).toHaveLength(NAV.length + HELP_NAV.length + (context === "admin" ? ADMIN_NAV.length : 0));
-      expect(html.match(/, planned, unavailable/g)).toHaveLength(9);
+      expect(html.match(/, planned, unavailable/g)).toHaveLength(7);
     }
   });
 
@@ -52,6 +52,11 @@ describe("sidebar", () => {
   it("lists Users in the admin view only", () => {
     expect(sidebar("admin")).toContain('href="/users"');
     expect(sidebar("viewer")).not.toContain("Users and invitations");
+  });
+
+  it("lists the practice balance in the admin view only", () => {
+    expect(sidebar("admin")).toContain('href="/practice-balance"');
+    expect(sidebar("viewer")).not.toContain("Practice balance");
   });
 
   it("marks the current page once, for a page below it too", () => {

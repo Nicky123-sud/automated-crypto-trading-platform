@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/accounts/{account_id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Account Activity */
+        get: operations["account_activity_api_v1_accounts__account_id__activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/exchange-key": {
         parameters: {
             query?: never;
@@ -486,6 +503,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/configs/{config_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_api_v1_configs__config_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Environment */
+        get: operations["environment_api_v1_environment_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt": {
         parameters: {
             query?: never;
@@ -637,6 +688,23 @@ export interface paths {
         head?: never;
         /** Account Status */
         patch: operations["account_status_api_v1_platform_accounts__account_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/platform/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform Activity */
+        get: operations["platform_activity_api_v1_platform_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/platform/invitations": {
@@ -950,6 +1018,52 @@ export interface components {
              */
             status: "active" | "disabled";
         };
+        /**
+         * ActivityOut
+         * @description One event. ``reference`` is what a user quotes when they ask about it.
+         */
+        ActivityOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "you" | "another user" | "platform owner" | "risk service" | "bot" | "system";
+            /** Description */
+            description: string;
+            /** Details */
+            details: {
+                [key: string]: string;
+            };
+            /** Reference */
+            reference: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "security" | "access" | "strategy" | "risk" | "capital" | "trading" | "system";
+        };
+        /** ActivityPage */
+        ActivityPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["ActivityOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** ApprovedOut */
         ApprovedOut: {
             /**
@@ -1145,15 +1259,19 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "inactive" | "invalid";
+            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "withdrawn" | "inactive" | "invalid";
             /** Strategy */
             strategy: string;
             /** Superseded At */
             superseded_at: string | null;
             /** Superseded By */
             superseded_by: string | null;
+            /** Timeframe */
+            timeframe: string;
             /** Version */
             version: number;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
         };
         /** ContextIn */
         ContextIn: {
@@ -1205,6 +1323,22 @@ export interface components {
                 [key: string]: unknown;
             };
             step_up?: components["schemas"]["StepUpIn"] | null;
+        };
+        /** EnvironmentOut */
+        EnvironmentOut: {
+            /** Checked At */
+            checked_at: string;
+            /** Exchange */
+            exchange: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "development" | "testnet" | "paper" | "unverified";
+            /** Reasons */
+            reasons: string[];
+            /** Verified */
+            verified: boolean;
         };
         /** ErasedOut */
         ErasedOut: {
@@ -1677,6 +1811,51 @@ export interface components {
              */
             status: "changed";
         };
+        /** PlatformActivityOut */
+        PlatformActivityOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "you" | "another user" | "platform owner" | "risk service" | "bot" | "system";
+            /** Description */
+            description: string;
+            /** Details */
+            details: {
+                [key: string]: string;
+            };
+            /** Reference */
+            reference: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "security" | "access" | "strategy" | "risk" | "capital" | "trading" | "system";
+            /** User Id */
+            user_id: string | null;
+        };
+        /** PlatformActivityPage */
+        PlatformActivityPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["PlatformActivityOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** PortfolioOut */
         PortfolioOut: {
             /** As Of */
@@ -2125,6 +2304,21 @@ export interface components {
              */
             status: "request_recorded";
         };
+        /** WithdrawnOut */
+        WithdrawnOut: {
+            /** Cancelled */
+            cancelled: string[];
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /**
+             * Withdrawn At
+             * Format: date-time
+             */
+            withdrawn_at: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2134,6 +2328,43 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    account_activity_api_v1_accounts__account_id__activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                type?: ("security" | "access" | "strategy" | "risk" | "capital" | "trading" | "system") | null;
+                since?: string | null;
+                until?: string | null;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     key_status_api_v1_accounts__account_id__exchange_key_get: {
         parameters: {
             query?: never;
@@ -3020,6 +3251,61 @@ export interface operations {
             };
         };
     };
+    withdraw_api_v1_configs__config_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    environment_api_v1_environment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentOut"];
+                };
+            };
+        };
+    };
     halt_api_v1_halt_get: {
         parameters: {
             query?: never;
@@ -3265,6 +3551,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    platform_activity_api_v1_platform_activity_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                type?: ("security" | "access" | "strategy" | "risk" | "capital" | "trading" | "system") | null;
+                since?: string | null;
+                until?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformActivityPage"];
                 };
             };
             /** @description Validation Error */

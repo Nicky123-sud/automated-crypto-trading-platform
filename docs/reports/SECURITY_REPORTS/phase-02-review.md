@@ -125,7 +125,7 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 
 ## Part B: the screens and the web server (25 Dec 2026)
 
-Scope: the dashboard screens and the headers of the built web server, measured on one computer (production build, no TLS). Rows B-1 to B-26 of [THREAT_MODEL.md](../../security/THREAT_MODEL.md) section 6. Items marked N/A in Part A because they are about forms are answered in the V2 table above.
+Scope: the dashboard screens and the headers of the built web server, measured on one computer (production build, no TLS). Rows B-1 to B-30 of [THREAT_MODEL.md](../../security/THREAT_MODEL.md) section 6. Items marked N/A in Part A because they are about forms are answered in the V2 table above.
 
 | ASVS | Requirement (short) | Result | Evidence |
 |---|---|---|---|

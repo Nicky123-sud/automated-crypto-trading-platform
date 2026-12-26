@@ -50,6 +50,9 @@ EXPECTED_ROUTES = {
     "DELETE /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/orders": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
+    # S2-21: the account's own audit events, and the platform's for the platform owner only
+    "GET /api/v1/accounts/{account_id}/activity": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/platform/activity": Declaration.PLATFORM_OWNER,
     # S4-06 Part A: the permission gate's latest reasons, the active account only
     "GET /api/v1/not-trading-because": Declaration.ACCOUNT_VIEWER,
     # S3-09a: strategy configurations
@@ -57,6 +60,7 @@ EXPECTED_ROUTES = {
     "POST /api/v1/strategies/{strategy}/configs": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/configs/{config_id}/approve": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/configs/{config_id}/cancel": Declaration.ACCOUNT_OWNER,
+    "POST /api/v1/configs/{config_id}/withdraw": Declaration.ACCOUNT_OWNER,
     # S4-07a: the persistent halt
     "POST /api/v1/halt/stop": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/halt/platform/stop": Declaration.PLATFORM_OWNER,
@@ -80,6 +84,7 @@ EXPECTED_ROUTES = {
     # S2-17: component health and the bot's state, read only
     "GET /api/v1/system/health": Declaration.SESSION,
     "GET /api/v1/bot": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/environment": Declaration.SESSION,
 }
 
 

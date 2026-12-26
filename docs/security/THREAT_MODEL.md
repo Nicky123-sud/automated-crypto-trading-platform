@@ -105,7 +105,7 @@ Scope: the backend surface merged on `main` at `1eddd46`. Part B (section 6) cov
 
 ## 6. Dashboard screens, response headers and newer routes (S2-12 Part B, 25 Dec 2026)
 
-Scope: the screens of S2-05b (#221), S2-13b (#110), S2-14b (#111), TD-32 (#255), TD-31 Part A and S2-23 (#254, #380), TD-41 (#322) and TD-54 (#381), the web server's headers, and every API route added after Part A. Browser tests are in `web/e2e/`; they use made-up users and a software key that signs for real. The review against ASVS is in [phase-02-review.md](../reports/SECURITY_REPORTS/phase-02-review.md).
+Scope: the screens of S2-05b (#221), S2-13b (#110), S2-14b (#111), TD-32 (#255), TD-31 Part A and S2-23 (#254, #380), TD-41 (#322), TD-54 (#381), TD-57 (#386), S3-09b (#55) and S2-21 (#294), the web server's headers, and every API route added after Part A. Browser tests are in `web/e2e/`; they use made-up users and a software key that signs for real. The review against ASVS is in [phase-02-review.md](../reports/SECURITY_REPORTS/phase-02-review.md).
 
 ### 6.1 Screens and headers
 
@@ -125,7 +125,7 @@ Scope: the screens of S2-05b (#221), S2-13b (#110), S2-14b (#111), TD-32 (#255),
 | B-12 | Change password (TD-31 Part A) | Spoofing: a stolen open session is used to take the login | The current password and a fresh code are needed, under the sign-in throttle; every other session ends, one being replaced at that moment included (one lock per user for every change of a sign-in) | `api/tests/auth/test_password_change.py::test_guessing_the_current_password_is_slowed_like_a_sign_in`, `::test_every_other_session_ends_and_this_browser_stays_signed_in`, `::test_a_session_being_replaced_does_not_outlive_the_change`; `web/e2e/password.spec.ts` | Common passwords are not screened (#254 Part B) |
 | B-13 | Your sessions (TD-32) | Information disclosure: another person's sessions, or a token, in the list | Own rows only; a public id, two words for the browser, no address, token or hash | `api/tests/auth/test_session_lifetime.py::test_the_list_shows_every_own_session_and_nothing_secret`, `::test_another_users_session_is_not_found`; `api/tests/auth/test_session_races.py::test_no_session_outlives_the_end_of_all_sessions`; `web/e2e/sessions.spec.ts` | The browser names are the browser's own claim |
 | B-14 | Admin view switch (TD-41) | Elevation: the control offered to, or used by, an account-only user | The API checks the role and a fresh code; the page learns only whether the caller may switch | `web/e2e/admin-view.spec.ts::is not offered the admin view, and the API refuses it`; `api/tests/auth/test_current_session.py::test_only_a_platform_role_is_offered_the_admin_view` | None known |
-| B-15 | Exchange-key page (S2-14b) | Information disclosure: the key or secret kept in the page, an address, a log or an error | Sent once in the request body; the fields are cleared; answers hold the status only; testnet only | `web/e2e/exchange.keys.spec.ts`, `web/src/features/exchange-key/ExchangeKey.test.tsx::sends the secret once, in the body and nowhere else` (on the branch of #111) | The person's clipboard and password manager are outside the platform |
+| B-15 | Exchange-key page (S2-14b) | Information disclosure: the key or secret kept in the page, an address, a log or an error | Sent once in the request body; the fields are cleared; answers hold the status only; testnet only | `web/e2e/exchange.keys.spec.ts`, `web/src/features/exchange-key/ExchangeKey.test.tsx::sends the secret once, in the body and nowhere else` | The person's clipboard and password manager are outside the platform |
 
 ### 6.2 API routes added since Part A
 
@@ -141,7 +141,11 @@ Scope: the screens of S2-05b (#221), S2-13b (#110), S2-14b (#111), TD-32 (#255),
 | B-23 | Profit sweeps | Tampering or repudiation: confirming another amount or account | Account owner, step-up bound to the amount, latest instruction only, once | `api/tests/capital/test_sweep_routes.py::test_the_step_up_is_bound_to_the_amount`, `::test_another_accounts_sweep_is_invisible`, `::test_a_viewer_reads_but_cannot_confirm` | The platform cannot see the transfer itself; reconciliation shows a difference |
 | B-24 | Strategy configurations | Elevation: a riskier configuration without the owner's approval or delay | Step-up bound to the hash; the server decides what is riskier; 24 h delay; refused while halted | `api/tests/strategies/test_strategy_routes.py::test_the_approval_is_bound_to_the_hash`, `::test_the_client_cannot_set_the_risk_flag_or_bad_values`, `::test_a_risk_increase_is_refused_while_the_account_is_halted`, `::test_another_accounts_configuration_is_not_found` | None known |
 | B-25 | Service health and the bot's state | Information disclosure: inner addresses, or another account's bot | Fixed states without detail; the bot's state only for the account it is bound to | `api/tests/test_system_unit.py::test_another_account_never_learns_the_bots_state`, `::test_unexpected_answers_are_unknown` | None known |
-| B-26 | Activity log (S2-21) | Information disclosure: another account's events, or an address or hash | Own account's events only; a fixed list of details per event; read only | `api/tests/audit/test_activity_routes.py::test_an_account_sees_only_its_own_events`, `::test_nothing_identifying_is_ever_served`, `::test_there_is_no_route_that_changes_an_event` (on the branch of #294) | None known |
+| B-26 | Activity log (S2-21) | Information disclosure: another account's events, or an address or hash | Own account's events only; a fixed list of details per event; read only | `api/tests/audit/test_activity_routes.py::test_an_account_sees_only_its_own_events`, `::test_nothing_identifying_is_ever_served`, `::test_there_is_no_route_that_changes_an_event` | None known |
+| B-27 | Practice balance page (TD-57) | Tampering: another amount than the practice bot's own, or a practice amount taken for real money | The amount cannot be typed; the step-up binds the account, the amount and the simulated label; the API accepts it once, from the platform owner only | `web/src/features/practice-balance/practice-balance.test.tsx::cannot be typed`, `::binds the account, the amount and the simulated label, and shows them`; `web/e2e/practice-balance.keys.spec.ts::the platform owner sets a practice balance once, and a second attempt changes nothing` | None known |
+| B-28 | Strategies page (S3-09b) | Tampering: the owner approves other values than the ones shown | The page works out the fingerprint of the values it shows and refuses to approve if it differs from the API's; every value is in the dialog | `web/src/features/strategy-approval/Strategies.test.tsx::binds the configuration and shows everything it contains`; `web/e2e/strategies.keys.spec.ts` | As B-6 |
+| B-29 | Withdrawing a configuration | Denial of service or elevation: someone else takes a strategy out of force, or trading resumes without a new approval | The account's owner with a step-up of its own; a new approval waits its full delay again | `api/tests/strategies/test_strategy_routes.py::test_a_withdrawal_needs_its_own_step_up_and_the_accounts_owner`, `::test_a_withdrawal_means_cash_at_once_and_a_new_approval_waits_again` | None known |
+| B-30 | Trading environment | Spoofing: practice trading shown as something else, or the reverse | The server compares the declared mode with the bot's own configuration; any doubt answers "unverified"; a live mode does not exist | `api/tests/test_environment_unit.py::test_a_live_mode_does_not_exist`, `::test_a_check_that_fails_answers_unverified`, `::test_signed_out_callers_get_401` | An override in the bot's own environment is not seen (#277 Part B) |
 
 ### 6.3 Every route and its rows
 
@@ -164,14 +168,16 @@ A-23 (one declaration per route, the permission matrix over all of them) and A-1
 | `webauthn/credentials`, `.../revoke`, `webauthn/register/options`, `.../verify` | A-7, B-7 |
 | `owner/challenge` | A-7, A-8, B-6 |
 | `halt`, `halt/stop`, `halt/platform/stop`, `halt/clear` | A-22, A-28, B-20, B-21 |
-| `capital/starting`, `capital/ratchet` | B-22 |
+| `capital/starting`, `capital/ratchet` | B-22, B-27 |
 | `capital/sweeps`, `capital/sweeps/confirm` | B-23 |
-| `strategies`, `strategies/{name}/configs`, `configs/{id}/approve`, `configs/{id}/cancel` | B-24 |
+| `strategies`, `strategies/{name}/configs`, `configs/{id}/approve`, `configs/{id}/cancel`, `configs/{id}/withdraw` | B-24, B-28, B-29 |
 | `backtests`, `backtests/{id}` | B-18 |
 | `not-trading-because` | B-19 |
 | `portfolio`, `metrics` | A-28 |
 | `prices`, `candles`, the price WebSocket | A-25 to A-27 |
 | `bot`, `system/health` | B-25 |
+| `environment` | B-30 |
+| `accounts/{id}/activity`, `platform/activity` | B-26 |
 | `health`, `ready` | Public by design: a status word per dependency, no address or version (`api/tests/test_api_health.py`) |
 
 **Findings of Part B** (described by class; nothing is fixed here): TD-55 (#382), headers on API answers and static files, and help in the password fields. Two findings of Part A are now fixed in part or whole: #255, and 2.1.5 and 2.1.6 of #254.

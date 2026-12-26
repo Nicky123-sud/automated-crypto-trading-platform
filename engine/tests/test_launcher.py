@@ -39,6 +39,7 @@ def approved(**changes: Any) -> dict[str, Any]:
         "pairs": ["BTC/USDT"],
         "allocation": "0.4",
         "params": {"ema_fast": "11", "ema_slow": "49", "atr_mult": "2.5"},
+        "timeframe": "1h",
     }
     return fields | changes
 
@@ -54,6 +55,7 @@ def test_the_one_approved_configuration_is_the_plan() -> None:
         ("BTC/USDT",),
         D("0.4"),
         {"ema_fast": D(11), "ema_slow": D(49), "atr_mult": D("2.5")},
+        "1h",
     )
     assert (plan.version, plan.status) == ("3", "trend_ema_rsi version 3 (approved)")
 
@@ -74,6 +76,8 @@ def test_the_one_approved_configuration_is_the_plan() -> None:
         (answer(approved(allocation="x")), "configuration_invalid"),
         (answer(approved(pairs=[])), "configuration_invalid"),
         (answer(approved(params=None)), "configuration_invalid"),
+        (answer(approved(timeframe="1m")), "configuration_invalid"),
+        (answer(approved(timeframe=None)), "configuration_invalid"),
         (answer({}), "configuration_invalid"),
         ({}, "configuration_invalid"),
     ],
@@ -100,7 +104,14 @@ def test_the_settings_carry_the_approval_and_change_nothing_else(tmp_path: Path)
         render(plan_of(answer(approved()), STRATEGIES), base, STRATEGIES, tmp_path).read_text()
     )
     changed = {k for k in config if config[k] != base.get(k)}
-    assert changed == {"strategy", "initial_state", "tradable_balance_ratio", "exchange"}
+    assert changed == {
+        "strategy",
+        "initial_state",
+        "tradable_balance_ratio",
+        "exchange",
+        "timeframe",
+    }
+    assert config["timeframe"] == "1h"
     assert (config["strategy"], config["initial_state"]) == ("TrendEmaRsi", "running")
     assert D(str(config["tradable_balance_ratio"])) == D("0.4")
     assert config["exchange"] == base["exchange"] | {"pair_whitelist": ["BTC/USDT"]}

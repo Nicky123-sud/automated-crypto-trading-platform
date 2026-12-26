@@ -44,6 +44,17 @@ export type GateReasons = Schemas["GateReasons"];
 // S2-17: component health and the state of the account's practice bot.
 export type SystemHealth = Schemas["SystemHealthOut"];
 export type Bot = Schemas["BotOut"];
+// S2-21: what happened, in words. The platform's own events are for the platform owner only.
+export type ActivityPage = Schemas["ActivityPage"];
+export type PlatformActivityPage = Schemas["PlatformActivityPage"];
+export type ActivityType = Schemas["ActivityOut"]["type"];
+export interface ActivityQuery {
+  type?: ActivityType;
+  /** ISO 8601 with a time zone; `until` itself is not included. */
+  since?: string;
+  until?: string;
+  cursor?: string;
+}
 export type Pair = "BTC/USDT" | "ETH/USDT" | "BNB/USDT";
 export type Timeframe = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
 export interface CandleQuery {
@@ -60,12 +71,16 @@ export interface ApiFailure {
   status: number;
   /** The API's error code, or `unavailable` / `invalid_response`. */
   code: string;
+  /** The API's own words, only for the codes in `EXPLAINED`; every other text stays unread. */
+  message?: string;
 }
 export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 
 export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 export const CSRF_HEADER = "X-CSRF-Token";
+/** Refusals whose reason the user needs, and which the API words without any secret. */
+const EXPLAINED = ["key_refused", "invalid_config"];
 const UNAVAILABLE: ApiFailure = { ok: false, status: 0, code: "unavailable" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -104,7 +119,11 @@ export async function call<T>(
   }
   if (!response.ok) {
     const code = isRecord(body) && typeof body.code === "string" ? body.code : "http_error";
-    return { ok: false, status: response.status, code };
+    const failure: ApiFailure = { ok: false, status: response.status, code };
+    if (EXPLAINED.includes(code) && isRecord(body) && typeof body.message === "string") {
+      failure.message = body.message;
+    }
+    return failure;
   }
   if (!isRecord(body)) {
     return { ok: false, status: response.status, code: "invalid_response" };
@@ -146,14 +165,14 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     login: (body: Schemas["LoginIn"]) => post<Schemas["NextOut"]>("/api/v1/auth/login", body),
     totp: (body: Schemas["CodeIn"]) => post<SignedIn>("/api/v1/auth/totp", body),
     switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
+    /** TD-31: the signed-in user's own password; every other session of theirs ends. */
+    changePassword: (body: Schemas["PasswordIn"]) => post<Schemas["PasswordOut"]>("/api/v1/auth/password", body),
     /** TD-41: into the admin view or back; the code is a fresh one from the authenticator app. */
     switchView: (body: Schemas["ContextIn"]) => post<Session>("/api/v1/auth/context", body),
     /** S2-13b: public. The answer holds the authenticator secret, once. */
     acceptInvitation: (body: Schemas["AcceptIn"]) => post<Accepted>("/api/v1/auth/accept-invitation", body),
     /** TD-54: public. A link from the platform owner, and the person's own authenticator code. */
     resetPassword: (body: Schemas["ResetIn"]) => post<Schemas["ResetOut"]>("/api/v1/auth/reset-password", body),
-    /** TD-31: the signed-in user's own password; every other session of theirs ends. */
-    changePassword: (body: Schemas["PasswordIn"]) => post<Schemas["PasswordOut"]>("/api/v1/auth/password", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),
     /**
      * The current session as the server sees it now (TD-10): context, active account and the
@@ -198,6 +217,12 @@ export function createClient(fetcher: Fetcher = browserFetch) {
         cursor ? { cursor } : undefined,
         { account_id: accountId },
       ),
+    activity: (accountId: string, q: ActivityQuery = {}) =>
+      call<ActivityPage>(fetcher, "/api/v1/accounts/{account_id}/activity", { method: "GET" }, { ...q }, {
+        account_id: accountId,
+      }),
+    platformActivity: (q: ActivityQuery = {}) =>
+      call<PlatformActivityPage>(fetcher, "/api/v1/platform/activity", { method: "GET" }, { ...q }),
     backtest: (runId: string) =>
       call<BacktestRun>(fetcher, "/api/v1/backtests/{run_id}", { method: "GET" }, undefined, {
         run_id: runId,

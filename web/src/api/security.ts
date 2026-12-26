@@ -12,14 +12,32 @@ import type { components, paths } from "./schema";
 type Schemas = components["schemas"];
 export type SecurityKey = Schemas["KeyOut"];
 export type RegisteredKey = Schemas["RegisteredOut"];
+export type OwnSessions = Schemas["OwnSessionsOut"];
+export type OwnSession = Schemas["OwnSessionOut"];
+export type StartingBalance = Schemas["StartingOut"];
 export type PlatformUser = Schemas["UserOut"];
 export type Invitation = Schemas["InvitationOut"];
 export type UserStatus = Schemas["UserStatusOut"];
 export type ResetLink = Schemas["ResetLinkOut"];
 export type Erased = Schemas["ErasedOut"];
-export type OwnSessions = Schemas["OwnSessionsOut"];
-export type OwnSession = Schemas["OwnSessionOut"];
 export type StepUpProof = Schemas["StepUpIn"];
+// S2-14b: the account's testnet key. The answers hold its status only, never the key or the secret.
+export type ExchangeKeyStatus = Schemas["KeyStatusOut"];
+export type ExchangeKeyStored = Schemas["KeyStoredOut"];
+export type ExchangeKeyDeleted = Schemas["KeyDeletedOut"];
+// S3-09b: strategy configurations; every amount is a Decimal string.
+export type StrategyConfig = Schemas["ConfigOut"];
+export type StrategyList = Schemas["ListOut"];
+/** Written here because the API reads this body itself (`ProposeIn`), so the schema has no type. */
+export interface Proposal {
+  pairs: string[];
+  allocation: string;
+  params: Record<string, string>;
+  timeframe: string;
+}
+export type Proposed = Schemas["ProposedOut"];
+export type Approved = Schemas["ApprovedOut"];
+export type Withdrawn = Schemas["WithdrawnOut"];
 export type Payload = Record<string, unknown>;
 
 export interface Challenge {
@@ -53,6 +71,8 @@ export type CreationOptionsJson = Omit<
   user: { id: string; name: string; displayName: string };
   excludeCredentials?: DescriptorJson[];
 };
+
+const EXCHANGE_KEY = "/api/v1/accounts/{account_id}/exchange-key";
 
 export function createSecurityClient(fetcher: Fetcher = browserFetch) {
   async function send<T>(
@@ -101,6 +121,9 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         payload: { label },
         credential,
       }),
+    /** Once per account; the payload names the account, the amount and the label (TD-57). */
+    setStartingBalance: (payload: Payload, proof: StepUpProof) =>
+      send<StartingBalance>("POST", "/api/v1/capital/starting", { payload, step_up: proof }),
     revokeKey: (credentialId: string, proof: StepUpProof) =>
       send<{ status: string; active_keys: number }>(
         "POST",
@@ -131,6 +154,49 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         { user_id: userId },
         { "Idempotency-Key": key },
       ),
+    exchangeKey: (accountId: string) =>
+      call<ExchangeKeyStatus>(fetcher, EXCHANGE_KEY, { method: "GET" }, undefined, {
+        account_id: accountId,
+      }),
+    /** The key and the secret travel once, in this body. `payload` is what the step-up bound. */
+    putExchangeKey: (
+      accountId: string,
+      payload: Payload,
+      key: { apiKey: string; secret: string },
+      proof: StepUpProof,
+    ) =>
+      send<ExchangeKeyStored>(
+        "PUT",
+        EXCHANGE_KEY,
+        { payload, step_up: proof, api_key: key.apiKey, secret: key.secret },
+        { account_id: accountId },
+      ),
+    deleteExchangeKey: (accountId: string, payload: Payload, proof: StepUpProof) =>
+      send<ExchangeKeyDeleted>(
+        "DELETE",
+        EXCHANGE_KEY,
+        { payload, step_up: proof },
+        { account_id: accountId },
+      ),
+    strategies: () => call<StrategyList>(fetcher, "/api/v1/strategies", { method: "GET" }),
+    proposeConfig: (strategy: string, proposal: Proposal) =>
+      send<Proposed>("POST", "/api/v1/strategies/{strategy}/configs", proposal, { strategy }),
+    approveConfig: (configId: string, payload: Payload, proof: StepUpProof) =>
+      send<Approved>(
+        "POST",
+        "/api/v1/configs/{config_id}/approve",
+        { payload, step_up: proof },
+        { config_id: configId },
+      ),
+    withdrawConfig: (configId: string, payload: Payload, proof: StepUpProof) =>
+      send<Withdrawn>(
+        "POST",
+        "/api/v1/configs/{config_id}/withdraw",
+        { payload, step_up: proof },
+        { config_id: configId },
+      ),
+    cancelConfig: (configId: string) =>
+      send<Schemas["CancelledOut"]>("POST", "/api/v1/configs/{config_id}/cancel", {}, { config_id: configId }),
   };
 }
 

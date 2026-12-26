@@ -92,6 +92,40 @@ def test_an_order_between_two_reports_is_known_from_its_fill(desk: Practice) -> 
     }
 
 
+def test_an_exit_no_list_ever_held_is_recorded_cancelled(desk: Practice) -> None:  # noqa: F811
+    """TD-51: a stop placed and replaced within one loop of the bot."""
+    bought = desk.buy()
+    stop = desk.order("s1", side="sell", order_type="stop", quantity=bought["quantity"])
+    assert desk.report_closed(stop) == OK
+    assert rows(desk)["s1"] == ("sell", "stop", "cancelled")
+    assert desk.report_closed(stop) == (200, {"recorded": True, "result": "duplicate"})
+    assert desk.report_closed(stop | {"quantity": "9"})[1]["reasons"] == ["conflict"]
+    assert desk.halt()[0] is True
+
+
+def test_a_closed_exit_that_was_listed_open_or_filled_ends_as_the_books_say(
+    desk: Practice,  # noqa: F811
+) -> None:
+    bought = desk.buy()
+    stop = desk.order("s1", side="sell", order_type="stop", quantity=bought["quantity"])
+    assert desk.report_open(stop) == OK
+    assert desk.report_closed(stop)[0] == 200
+    assert rows(desk)["s1"][2] == "cancelled"
+    sale = desk.order("x1", side="sell", quantity=bought["quantity"])
+    assert desk.report(quantity=bought["quantity"], fill_ref="x1")[0] == 200
+    assert desk.report_closed(sale)[0] == 200
+    assert rows(desk)["x1"][2] == "filled"  # never from filled to cancelled
+    assert desk.halt() == (False, None)
+
+
+def test_a_closed_entry_is_not_reported_this_way(desk: Practice) -> None:  # noqa: F811
+    assert desk.report_closed(entry(desk, "e1")) == (
+        400,
+        {"recorded": False, "reasons": ["invalid_request"]},
+    )
+    assert rows(desk) == {}
+
+
 # Review of #346, R2: a cancelled entry gives its room to others, so it must never fill unnoticed.
 
 
@@ -148,8 +182,8 @@ def test_a_late_list_changes_nothing(desk: Practice) -> None:  # noqa: F811
 
 
 def test_a_list_never_closes_an_order_placed_after_it(desk: Practice) -> None:  # noqa: F811
-    made = now()
     bought = desk.buy()
+    made = now()
     stop = desk.order("s1", side="sell", quantity=bought["quantity"], placed_at=from_now(seconds=1))
     assert desk.report_open(stop, at=made) == OK
     assert desk.report_open() == OK
@@ -299,3 +333,55 @@ def test_the_list_of_open_orders_must_be_complete(desk: Practice, refs: str) -> 
 
     with pytest.raises(DBAPIError, match="a list of order references is needed"):
         desk.run(close)
+
+
+# TD-45 (#351) and the review of #367, L-1 --------------------------------------------------------
+
+
+@pytest.mark.parametrize("filled", [False, True])
+def test_a_list_from_before_an_order_closed_never_opens_it_again(
+    desk: Practice,  # noqa: F811
+    filled: bool,
+) -> None:
+    """The list timed out at the bot and reached the service after the order's own report."""
+    if filled:  # part of an entry filled, the rest was cancelled
+        order = entry(desk, "o1")
+        before = now()
+        half = str(Decimal(order["quantity"]) / 2)
+        report = desk.report(**fill_of(order, quantity=half), order_quantity=order["quantity"])
+    else:
+        bought = desk.buy()
+        order = desk.order("o1", side="sell", order_type="stop", quantity=bought["quantity"])
+        before = now()
+        report = desk.report_closed(order)
+    assert report[0] == 200
+    assert desk.report_open(order, at=before) == (200, {"recorded": True, "result": "duplicate"})
+    assert rows(desk)["o1"][2] == "cancelled" and desk.halt() == (False, None)
+    assert desk.report_open(order)[1]["reasons"] == ["reopened"]  # a newer list still says so
+    assert desk.halt() == (True, "L2")
+
+
+def test_after_the_clock_stepped_back_an_unapproved_entry_halts_once_it_catches_up(
+    desk: Practice,  # noqa: F811
+) -> None:
+    """The bot repeats its list with a new time until the answer is ``recorded``."""
+    assert desk.report_open(at=from_now(seconds=1)) == OK
+    unapproved = desk.order("e1")
+    ignored = (200, {"recorded": True, "result": "duplicate"})
+    assert desk.report_open(unapproved, at=from_now(seconds=-30)) == ignored
+    assert desk.halt() == (False, None)
+    assert desk.report_open(unapproved, at=from_now(seconds=2))[1]["reasons"] == ["unapproved"]
+    assert desk.halt() == (True, "L2")
+
+
+def test_a_report_time_ahead_of_ours_does_not_make_later_lists_old(desk: Practice) -> None:  # noqa: F811
+    async def seen(conn: AsyncConnection) -> None:
+        await conn.execute(
+            text("SELECT set_config('app.account_id', :a, true)"), {"a": str(desk.account)}
+        )
+        await conn.execute(
+            text("SELECT practice_report_seen(:a, now() + interval '1 hour')"), {"a": desk.account}
+        )
+
+    desk.run(seen)
+    assert desk.report_open() == OK

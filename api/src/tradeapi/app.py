@@ -23,12 +23,15 @@ from tradeapi.admin.erase import admin_router
 from tradeapi.admin.password_reset import router as password_reset_router
 from tradeapi.admin.routes import accounts_router, invite_router, platform_router
 from tradeapi.admin.store import purge_invitation_names
+from tradeapi.audit.activity import router as activity_router
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
 from tradeapi.auth.routes import session_router as auth_session_router
 from tradeapi.backtests.routes import router as backtests_router
 from tradeapi.capital.routes import router as capital_router
+from tradeapi.environment import log_environment
+from tradeapi.environment import router as environment_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.gate.routes import router as gate_router
 from tradeapi.halt.routes import router as halt_router
@@ -127,6 +130,7 @@ def _lifespan(
             else None
         )
         log.info("api_started", env=settings.env)
+        log_environment(settings)
         purger = (
             asyncio.create_task(_purge_invitation_names(shared.engine))
             if shared is not None
@@ -187,6 +191,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(market_router)
     app.include_router(account_router)
     app.include_router(system_router)  # S2-17: component health and the bot's state, read only
+    app.include_router(environment_router)  # S2-16 Part A: which environment this is, verified
     app.include_router(webauthn_router)
     app.include_router(owner_router)
     app.include_router(invite_router)  # S2-13a: invitations and user administration
@@ -200,6 +205,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
+    app.include_router(activity_router)  # S2-21: the audit log, read only
     app.include_router(gate_router)  # S4-06 Part A: why the bot is not trading, read only
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
