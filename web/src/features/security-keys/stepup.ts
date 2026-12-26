@@ -23,7 +23,11 @@ export type Action =
   | "platform.user.disable"
   | "platform.user.enable"
   | "platform.user.password_reset"
-  | "user.erase";
+  | "user.erase"
+  | "account.exchange_key.put"
+  | "account.exchange_key.delete"
+  | "strategy_config.approve"
+  | "strategy_config.withdraw";
 export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" }> = {
   "webauthn.register": { title: "Add a security key", scope: "user" },
   "webauthn.revoke": { title: "Revoke a security key", scope: "user" },
@@ -33,6 +37,10 @@ export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" 
   "platform.user.enable": { title: "Enable a user", scope: "user" },
   "platform.user.password_reset": { title: "Make a password-reset link", scope: "user" },
   "user.erase": { title: "Erase a user's personal data", scope: "user" },
+  "account.exchange_key.put": { title: "Save a testnet exchange key", scope: "account" },
+  "account.exchange_key.delete": { title: "Delete the exchange key and stop the account", scope: "account" },
+  "strategy_config.approve": { title: "Approve a strategy configuration", scope: "account" },
+  "strategy_config.withdraw": { title: "Withdraw a strategy configuration", scope: "account" },
 };
 
 export interface StepUpRequest {

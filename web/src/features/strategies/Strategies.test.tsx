@@ -1,14 +1,11 @@
 /** S2-20 (#293): versions, states and times only as the API sent them, and no way to change them. */
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { ApiResult, NotTrading } from "@/api/client";
 import type { StrategyConfig, StrategyConfigs } from "@/api/reads";
 
-import { Strategies } from "./Strategies";
+import { StrategyVersions } from "./Strategies";
 import { strategiesState } from "./view";
 
 const T = "2026-12-20T10:00:00+00:00";
@@ -41,8 +38,8 @@ const reasons = (codes: string[]): ApiResult<NotTrading> => ({
   data: { as_of: T, source: "simulated", items: [{ strategy: "sample_strategy", pair: "BTC/USDT", reasons: codes, as_of: T }] } as NotTrading,
 });
 const failed = (status: number) => ({ ok: false as const, status, code: "x" });
-const html = (configs: ApiResult<StrategyConfigs> | null, why: ApiResult<NotTrading> | null = null, hasAccount = true) =>
-  renderToStaticMarkup(<Strategies accountName="Main" state={strategiesState(configs, why, hasAccount)} />);
+const html = (configs: ApiResult<StrategyConfigs> | null, why: ApiResult<NotTrading> | null = null) =>
+  renderToStaticMarkup(<StrategyVersions state={strategiesState(configs, why)} />);
 const words = (markup: string) => markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 describe("versions", () => {
@@ -95,22 +92,18 @@ describe("why it is not trading", () => {
 });
 
 describe("nothing is invented and nothing can be changed", () => {
-  it.each<[string, ApiResult<StrategyConfigs> | null, boolean, string]>([
-    ["read failed", failed(503), true, "UNAVAILABLE : service unavailable"],
-    ["refused", failed(403), true, "shown in the account view"],
-    ["no version", list([]), true, "No strategy configuration is recorded"],
-    ["no account", list([config()]), false, "no active account"],
-    ["not answered", null, true, "Loading"],
-  ])("%s", (_name, result, hasAccount, text) => {
-    const shown = words(html(result, null, hasAccount));
+  it.each<[string, ApiResult<StrategyConfigs> | null, string]>([
+    ["read failed", failed(503), "UNAVAILABLE : service unavailable"],
+    ["refused", failed(403), "shown in the account view"],
+    ["no version", list([]), "No strategy configuration is recorded"],
+    ["not answered", null, "Loading"],
+  ])("%s", (_name, result, text) => {
+    const shown = words(html(result));
     expect(shown).toContain(text);
     expect(shown).not.toMatch(/\d/);
   });
 
-  it("has no button, form or write call", () => {
+  it("has no button or form: the owner's actions are elsewhere on the page", () => {
     expect(html(list([config()]), reasons(["strategy_paused"]))).not.toMatch(/<button|<form|<input/);
-    const source = readFileSync(fileURLToPath(new URL("./StrategiesClient.tsx", import.meta.url)), "utf8");
-    expect(source.match(/client\.\w+/g)).toEqual(["client.notTrading"]);
-    expect(source.match(/import .*api\/reads/g)).toEqual(['import { readStrategies, type StrategyConfigs } from "@/api/reads']);
   });
 });

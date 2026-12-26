@@ -1,12 +1,10 @@
-import Link from "next/link";
-
 import { type Column, DataTable } from "@/components/DataTable";
 import { DataView } from "@/components/DataView";
 import type { DataState } from "@/components/state";
 
 import type { StrategyView, VersionRow } from "./view";
 
-/** The Strategies page (S2-20), read-only: approving and cancelling are separate owner actions. */
+/** Every version with its times, and why it is not trading (S2-20). Read-only: the owner's actions are in `strategy-approval`. */
 
 function Settings({ row }: { row: VersionRow }) {
   if (row.params.length === 0) return <>none</>;
@@ -58,32 +56,25 @@ function NotTrading({ reasons }: { reasons: string[] | null }) {
   );
 }
 
-export function Strategies({ accountName, state }: { accountName: string | null; state: DataState<readonly StrategyView[]> }) {
+export function StrategyVersions({ state }: { state: DataState<readonly StrategyView[]> }) {
   return (
-    <div className="page stack">
-      <h1>{accountName ? `Strategies: ${accountName}` : "Strategies: no active account"}</h1>
-      <p className="muted">
-        Recorded configurations, not results. A version in force does not mean the bot is trading: see{" "}
-        <Link href="/not-trading">Not trading because</Link>.
-      </p>
-      <DataView name="Strategies" state={state}>
-        {(strategies) =>
-          strategies.map((s) => (
-            <section key={s.name} className="panel" aria-label={s.name}>
-              <h2>{s.name}</h2>
-              <p>{s.inForce}</p>
-              <DataTable
-                caption={`Versions of ${s.name}, newest first`}
-                hideCaption
-                columns={COLUMNS}
-                rowKey={(r) => r.id}
-                state={{ kind: "ready", data: s.versions }}
-              />
-              <NotTrading reasons={s.notTrading} />
-            </section>
-          ))
-        }
-      </DataView>
-    </div>
+    <DataView name="Strategies" state={state}>
+      {(strategies) =>
+        strategies.map((s) => (
+          <section key={s.name} className="panel" aria-label={`Versions of ${s.name}`}>
+            <h2>All versions of {s.name}</h2>
+            <p>{s.inForce}</p>
+            <DataTable
+              caption={`Versions of ${s.name}, newest first`}
+              hideCaption
+              columns={COLUMNS}
+              rowKey={(r) => r.id}
+              state={{ kind: "ready", data: s.versions }}
+            />
+            <NotTrading reasons={s.notTrading} />
+          </section>
+        ))
+      }
+    </DataView>
   );
 }
