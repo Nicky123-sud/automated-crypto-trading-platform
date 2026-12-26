@@ -5,7 +5,7 @@ Playwright opens a real browser, uses AfrikaFX like a person, and reports what w
 | Suite | Runs against | What it needs | Where |
 |---|---|---|---|
 | `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
-| Full suite, in Chromium and Firefox | A throwaway system with three made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`, in parts) |
+| Full suite, in Chromium and Firefox | A throwaway system with four made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`, in parts) |
 
 In GitHub Actions the full suite runs as parts side by side, each with its own system and users: `chromium`, `firefox`, and three for the security-key tests (`chromium-keys-1-of-3` and so on). A new test joins a part by itself: name a file `*.keys.spec.ts` when it uses security keys. Those files are dealt out in turn and never split, so a key test may rely on earlier tests in its own file only. For a fourth part, change the names in `ci.yml` (`1-of-4` to `4-of-4`). `web/scripts/check-e2e-parts.mjs` lists the tests on every pull request and fails if one is in no part, or in two.
 
