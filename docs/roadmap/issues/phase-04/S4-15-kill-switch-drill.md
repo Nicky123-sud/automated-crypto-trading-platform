@@ -55,6 +55,7 @@ The drill itself; plus a dry harness test against the simulated exchange in CI.
 ## Acceptance criteria
 - Every criterion passes in all runs, or the failures are reported with their root cause and the issue stays open.
 - A "frozen exchange" scenario that the testnet cannot simulate is run against the simulated exchange and labelled as such.
+- **Environment unverified (S2-16, #277):** while the environment is `unverified` (`riskengine.environment`), the drill includes one run in this state: entries are refused with `environment_unverified`, the exits and stops of the drill still work, no confirmed stop is cancelled automatically, and each action is recorded with the environment.
 
 ## Definition of done
 Global definition of done; the report is reviewed by the owner.

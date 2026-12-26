@@ -165,13 +165,29 @@
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 1024px) {
   .metric-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.metric-grid-3 {
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .metric-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -185,6 +201,10 @@
 }
 
 /* Data table */
+.table-scroll {
+  overflow-x: auto;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -232,6 +252,11 @@
 @media (max-width: 767px) {
   .data-table .secondary {
     display: none;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.5rem 0.25rem;
   }
 }
 
@@ -478,4 +503,52 @@ a.nav-item:hover {
 
 .dialog-drawer .nav-child {
   margin-left: 0;
+}
+
+/* A page of separate blocks, and the controls above a chart. */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.stack > :is(h1, p) {
+  margin: 0;
+}
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+:is(.metric-note, .data-table) .source {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.as-of {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--text-secondary);
+  font: var(--type-caption);
+}
+
+.chart-card .as-of {
+  margin-top: var(--space-2);
+}
+
+.brand {
+  font: var(--type-section);
+  font-weight: 700;
+}
+
+.brand-accent {
+  color: var(--teal-text);
 }

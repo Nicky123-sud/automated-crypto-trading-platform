@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from risk_signing import paper
 from riskengine import auth
 from riskengine.app import create_app
 from sqlalchemy import Engine, create_engine, text
@@ -56,7 +57,10 @@ def ask(
     else:  # TD-38 K-4: single-key mode, today's default
         headers = auth.signed_headers(SHARED, "POST", path, raw)
     app = create_app(
-        create_async_engine(url, poolclass=NullPool), SHARED, key_map=keys if key_map else None
+        create_async_engine(url, poolclass=NullPool),
+        SHARED,
+        environment=paper,
+        key_map=keys if key_map else None,
     )
     with TestClient(app, backend_options=BACKEND) as client:
         answer = client.post(path, content=raw, headers=headers)
