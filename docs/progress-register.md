@@ -67,6 +67,20 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S6-15 (#333): encrypted local backups, and a restore that is proven (Claude Web, cloud session)
+- **Objective:** one wrong command or a failed disk no longer loses all state.
+- **Implementation completed:** `afrikafx backup` (encrypted while it is dumped, read back, 14 kept, logged), `backup --nightly` (Windows Task Scheduler), `restore-check` (the drill, in a temporary database server), `restore` (fills an empty database only; everything comes back halted and signed out), a `Backups` line in `status`, and a backup before `start` updates the tables.
+- **Technical decisions:** AES-256-GCM frames with a key per file (HKDF from the new `BACKUP_KEY`); the approved `cryptography` package, no new dependency. The check compares a hash of every table, not only ledger totals; market candles by count. The drill uses a new server from the same pinned image, so it also proves the roles and grants. Erasures made after the backup come from newer backups and the database in use.
+- **Review changes (Claude Web, 26 Dec 2026):** a restore halts every scope at L2 or keeps its higher level (audited), ends all sessions and remembered devices, works in a second database so that a failure can be repeated, and names every newer backup it could not read.
+- **Files changed:** `scripts/{afrikafx,afrikafx_backup}.py`, `.github/workflows/ci.yml` (the new tests also run on Windows), `.github/scripts/local_start_check.py`, `engine/tests/{test_backup_tool,test_local_stack_tool}.py`, `infra/compose/.env.example`, five documents, this file.
+- **Tests executed (local, VERIFIED):** 82 tool tests passed. A real drill in this session: 39 tables with 201,310 rows (1,000 ledger rows, 301 audit rows) restored identical in 6 seconds, one person erased again; a shortened file, a database in use and a stopped database were each refused. A restore that failed after the tables were in left the database empty, and the next one succeeded; it raised the cleared halt, kept two at L3 and left no session open. The CI `local-start` job now repeats this on the whole stack, deletes the database and brings it back; the owner then signs in again, because a restore ends every session.
+- **Security findings:** none open. The dump is never on disk in plain form; no key, password or row is printed or logged; the folder must be outside Git.
+- **Also fixed:** a random failure of the CI practice run (seen on #337). "Equity was known at that moment" compared the last recorded equity with prices up to ten seconds newer. It now checks that equity was known, then waits up to 20 seconds for the next round to match the books.
+- **Known limitations:** the Windows nightly task is tested as a command only, NOT VERIFIED on Windows. The practice bot's own trade list is not in the backup. An erasure made after the newest backup is unknown if the database is lost.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
+- **Next recommended task:** S6-14 (#332), the local stack runs unattended.
+
+
 ## 2026-12-25 TD-41 (#322): enter and leave the admin view in the dashboard (Claude Code, cloud session)
 - **Objective:** the platform owner opens the admin view and Backtests from the dashboard, with a fresh authenticator code, and returns.
 - **Implementation completed:** a control in the account menu, drawn only for a platform role, with a code dialog for `POST /api/v1/auth/context`. A switch loads the dashboard again, so nothing of the previous view stays in the page.
