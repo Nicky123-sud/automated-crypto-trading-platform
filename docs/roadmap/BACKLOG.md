@@ -6,13 +6,13 @@ Last updated: 24 Dec 2026 (owner's refresh of #270: DONE for #274 and #309 to #3
 
 ## Now
 
-State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
+State at `main` = `12d4fdf` (25 Dec 2026). A47 stands: every PR waits for the owner's "merge N". A59 caps apply: at most three unmerged PRs per track. Earlier batches are in the git history of this file. The order below is the proposed order of work; it marks nothing READY.
 
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
-| 1 | Backend | M19 probe script hardening (script and mocked tests only; the probe is not run) | #12 | Yes | In review (PR #343); its specification is in PR #206 |
-| 2 | Backend | TD-39 cancel-on-halt follow-ups | #319 | Yes | In review (PR #354) |
-| 3 | Backend | TD-38 caller-key wiring and account status | #318 | Yes | In review (PR #356) |
+| 1 | Backend | M19 probe script hardening (script and mocked tests only; the probe is not run) | #12 | Yes | **DONE** for the script (PR #343, `44f55ba`); the probe itself waits for the owner's authorisation |
+| 2 | Backend | TD-39 cancel-on-halt follow-ups | #319 | Yes | **DONE** (PR #354) |
+| 3 | Backend | TD-38 caller-key wiring and account status | #318 | Yes | **DONE** (PR #356, `c3a6334`) |
 | 4 | Backend | S4-14 Part C adversarial tests | #72 | No (tests) | After 3 |
 | 5 | Backend | TD-31 Part A, TD-32 and S7-02 Part A | #254, #255, #94 | Yes, except #94 | The owner's approvals are recorded (A66, A67 and A69, #320); each ticket is still to be refined and marked READY |
 | 1 | Docs | Record A59 and A61 | #204 | Yes (governance doc) | After this PR merges |
@@ -21,7 +21,8 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for the owner's own "merge N")** | #306 phase sync and A62 (governance doc); #206 M19 package and AfrikaFX specs; #228 Overview follow-ups (screenshot review); #337 specs of #321 to #336; #343 M19 script; #354 TD-39; #355 A73 trial; #356 TD-38; #357 TD-46 |
+| **IN REVIEW (each waits for the owner's own "merge N")** | #337 specs of the 24 and 25 Dec tickets; #389 TD-37; #390 S2-16 Part B |
+| **IN REVIEW (dashboard and security lanes)** | #391 S2-15c and S2-15a; #392 S2-17 Part B, S2-18 and S2-19; #393 S2-15e and S2-15k; #394 TD-41; #395 TD-57; #397 TD-59; #398 S7-09 Part A; #399 TD-55 |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #46 (Part B), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |
@@ -133,6 +134,8 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S2-20](issues/phase-02/S2-20-strategies-page.md) #293 | Strategies page: configuration versions and state (read-only). **SPEC** (filed 15 Dec 2026, #275) | medium | S2-15j; S3-09 (strategy configs, DONE on main); S4-06 (#64) for "not trading because" | Pack D.1 (Strategies); A40 (Research, Backtesting, Simulation, Dry-run, Testnet labels kept apart) |
 | [S2-21](issues/phase-02/S2-21-activity-log-read.md) #294 | Activity log: audit read API and Activity Logs page. **SPEC** (filed 15 Dec 2026, #275) | high | S2-06 (audit hash chain, DONE); S2-15j for the page | Pack D.1 (Activity Logs: audit chain is written but not readable); A27 (per-account isolation); FR-31 |
 | [S2-22](issues/phase-02/S2-22-phase-2-completion-report.md) #295 | Phase 2 completion report. **SPEC** (filed 15 Dec 2026, #275) | high | Every Phase 2 ticket closed or explicitly deferred by the owner | CLAUDE.md (phase completion report in `docs/reports/`); Operating Constitution (a phase is not done because its issues are closed) |
+| [TD-40](issues/phase-02/TD-40-local-stack-settings.md) ⚠ #321 | Local stack passes the security-key, bot-connection and origin settings to the API. **DONE** (PR #340, `d975315`) | high | S2-05 (#39, DONE), S2-08 (#42, DONE). Before S2-05b (#221) | A40, NFR-03 |
+| [TD-41](issues/phase-02/TD-41-dashboard-admin-view.md) ⚠ #322 | Switch to the platform admin view in the dashboard. **SPEC** (filed 24 Dec 2026) | medium | S2-04 (#38, DONE), S2-09 (#43), S2-11 (#45) for the browser test. Before the admin screens of S2-13 (#110) | ADR-012, FR-02 |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 
@@ -155,6 +158,9 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [TD-04](issues/phase-03/TD-04-strategy-exit-overrides.md) ⚠ #134 | Guard the exit path: forbid `confirm_trade_exit`, `custom_exit_price` and `order_types` overrides. **DONE** (PR #156, `6cf8279`) | high | #122; before S3-06 and S3-08 | ADR-009 |
 | [TD-05](issues/phase-03/TD-05-strategy-base-ci-coverage.md) ⚠ #135 | Measure and gate `engine/strategy/base.py` coverage in CI. **DONE** (PR #150, `6785d4b`) | medium | #122 | TESTING_STRATEGY |
 | [S3-13](issues/phase-03/S3-13-phase-3-completion-g1-g2.md) #296 | Phase 3 completion report with the G1 and G2 assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S3-11 (#57), S3-12 (#223), S3-06 (#52), S3-08 (#54); G1/G2 runs on the owner's machine (results stay outside the repository, A32) | Gates G1 and G2 (ACCEPTANCE_CRITERIA.md section 3); A32 |
+| [S3-14](issues/phase-03/S3-14-timeframes-15m-4h.md) ⚠ #323 | Add the 15m and 4h research timeframes end to end. **DONE in code** (PR #342, `2f755a6`, migration 0025); the real download is open | high | S1-08 (#9, DONE), TD-29 (#233, DONE) | FR-05, FR-06; owner directive, 24 Dec 2026 (section 2B) |
+| [S3-15](issues/phase-03/S3-15-market-data-service.md) ⚠ #324 | Supervised market-data service: scheduled candles, gap repair and the recorder. **SPEC** (filed 24 Dec 2026) | high | S3-14 (#323), S1-09 (#10, DONE), S2-07 (#41) | FR-05, NEW-2, NFR-01 |
+| [TD-46](issues/phase-03/TD-46-slippage-candle-size.md) ⚠ #353 | Charge the same slippage whatever the candle size. **IN REVIEW** (PR #357) | high | S3-14 (#323) for the 15m and 4h candles | Owner directive, 24 Dec 2026 (realistic fees and slippage); G1, #64 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
 
@@ -172,7 +178,7 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [TD-35](issues/phase-04/TD-35-orders-read-column-grant.md) #266 | Orders read API: column-level `SELECT` for `api_app` (withheld ids unreadable by the database, not only by the queries) and a bigint range check on the fills cursor (422, not 503). L2 (cursor range check) **DONE** in S4-16 Part B (PR #271, `8d8043a`); L1 (column grant) **DONE** (PR #310, `d9b9709`, migration 0020) | medium | S4-16 Part A | A27, ADR-012 |
 | [TD-36](issues/phase-04/TD-36-halt-check-request-nonce.md) #267 | Halt check: per-request `request_id` nonce, echoed in the signed answer, so a "not halted" answer cannot be replayed within the same second. **DONE** (PR #314, `619fba9`) | critical | S4-09, TD-17, TD-21 | ADR-003, A1.3 |
 | [TD-37](issues/phase-04/TD-37-confirm-rate-vs-approved-price.md) #268 | Refuse an entry whose confirm rate is above the entry price the approval was sized for (loss to stop could exceed 0.5%). **FILED**, held until A61 is in effect (its recording PR merged); #268's rule; before the first approved dry-run entry (S4-04 Part B) | critical | S4-09, S4-04 | risk limits, ADR-003 |
-| [TD-38](issues/phase-04/TD-38-caller-keys-compose-and-status.md) ⚠ #318 | Risk-service caller keys: compose wiring, account status in single-key mode, refusal counters (K-3 to K-5 of the #315 review). **SPEC** (filed 24 Dec 2026); K-4 before the first approved entry, K-3 before a second account trades | high | TD-33 (DONE) | NFR-03, ADR-012 |
+| [TD-38](issues/phase-04/TD-38-caller-keys-compose-and-status.md) ⚠ #318 | Risk-service caller keys: compose wiring, account status in single-key mode, refusal counters (K-3 to K-5 of the #315 review). **DONE** (PR #356, `c3a6334`); K-4 before the first approved entry, K-3 before a second account trades | high | TD-33 (DONE) | NFR-03, ADR-012 |
 | [TD-39](issues/phase-04/TD-39-halt-cancel-unreadable-answers.md) ⚠ #319 | Cancel on halt: unreadable numbers, a filled order with no trades, orders never sent (H-3 to H-5 of the #316 review). **SPEC** (filed 24 Dec 2026); before the halt watcher is wired (S4-12 Part B) | high | S4-07b (DONE) | FR-29, NEW-7 |
 | [TD-30](issues/phase-04/TD-30-approval-contract-notations.md) ⚠ | Approval contract accepts only its documented input notations (finding from S4-14 Part A). Issue #245. **DONE** (PR #246, `cfd4221`) | critical | S4-02 | NEW-6, ADR-003 |
 | [S4-03](issues/phase-04/S4-03-equity-capital-state.md) ⚠ #61 | Equity, start-of-day snapshot and capital floor. **DONE** (PR #200, `14058f8`) | critical | S4-02; owner decision O12 (daily reset time; default 00:00 UTC, Provisional) and O10 (floor ratchet; default off) | FR-22, FR-23, A4, A5 |
@@ -192,6 +198,20 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S4-17](issues/phase-04/S4-17-risk-status-read.md) #297 | Risk status and stop-verification reads, and the Risk Management page. **SPEC** (filed 15 Dec 2026, #275) | high | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page | Pack D.1 (Risk Management); approved limits 0.5% / 2% / 10% shown as platform maximums; A40 |
 | [S4-18](issues/phase-04/S4-18-positions-page.md) #298 | Positions page from the reconciled positions read. **SPEC** (filed 15 Dec 2026, #275) | medium | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j | Pack D.1 (Positions); ADR-011 (exchange is the source of truth); A40 |
 | [S4-19](issues/phase-04/S4-19-phase-4-completion-report.md) #299 | Phase 4 completion report with the kill-switch drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S4-01 to S4-16 closed or deferred by the owner; S4-15 (#73) drill run by the owner | Phase 4 exit gate (kill-switch drill); risk engine coverage >= 80%, financial >= 95% |
+| [S4-20](issues/phase-04/S4-20-dry-run-account-model.md) #325 | ADR: how equity, reconciliation and order records work for a dry-run account. **DONE for practice** (PR #341, `2e81675`; ADR-017) | critical | S4-01 (ADR-011), S4-09 (#67), S4-12 (#70) | ADR-011 R3 and R7, ADR-014, FR-18 |
+| [S4-21](issues/phase-04/S4-21-balance-equity-feed.md) ⚠ #326 | Balance and equity feed: write the snapshots the risk service needs. Practice part **DONE** (PR #341, `2e81675`); testnet part open | critical | S4-03 (#61, DONE), S4-20 (#325), S2-07 (#41), S2-14 (#111) | FR-22, FR-23, A5, A44, ADR-011 R1 |
+| [S4-22](issues/phase-04/S4-22-trading-worker-service.md) ⚠ #327 | Trading worker: run the reconciler, order recording, halt cancel and weekly ledger. Practice part **DONE** (PR #346, `a85b0fa`); testnet worker open | critical | S4-12 (#70), S4-07b (#235), TD-39 (#319), S4-10 (#68), S4-20 (#325), S4-21 (#326) | FR-09, FR-19, ADR-007, ADR-011 R4, ADR-014 |
+| [S4-23](issues/phase-04/S4-23-approved-config-to-bot.md) ⚠ #328 | The bot runs only the approved strategy configuration, and starts deliberately. **DONE** (PR #358, `12d4fdf`) | high | S3-09 (#55), S4-09 (#67), S4-06 (#64) | FR-11, FR-32, A15 |
+| [S4-24](issues/phase-04/S4-24-testnet-execution-mode.md) ⚠ #329 | Testnet execution mode for Freqtrade, behind the guard. **SPEC** (filed 24 Dec 2026) | critical | M19 result (#12), S4-11 (#69), S4-21 (#326), S4-22 (#327), S4-23 (#328), S4-04 Part B (#62), TD-37 (#268), S2-16 (#277), S2-14 (#111) | A46, ADR-001, ADR-010, ADR-014, FR-20 |
+| [S4-25](issues/phase-04/S4-25-bot-per-account.md) ⚠ #330 | One isolated bot, worker and key per account. **SPEC** (filed 24 Dec 2026) | medium | S4-22 (#327), S4-23 (#328), S4-24 (#329), TD-38 (#318) | ADR-012, ADR-014, A27 |
+| [S4-26](issues/phase-04/S4-26-signal-log-and-page.md) ⚠ #331 | Record every trading signal and show it. **READY** (Claude Web, 26 Dec 2026, practice accounts only) | medium | S4-09 (#67), S4-06 (#64), S4-22 (#327), S2-15j (#283) | NFR-06; owner directive, 24 Dec 2026 (section 2G) |
+| [TD-42](issues/phase-04/TD-42-practice-books-hardening.md) ⚠ #344 | Practice account books: recovery after a lost approval, price checks and a separate role. **DONE** (PR #379, `ce64b74`) | medium | S4-21 (#326, PR #341) | ADR-017, ADR-011 |
+| [TD-44](issues/phase-04/TD-44-stop-already-passed.md) ⚠ #349 | Close a trade at once when the price has already passed its approved stop. **DONE** (PR #350, `03deed0`) | critical | S3-01 (#121), S4-21 (#326) | A3, #122, ADR-009 |
+| [TD-45](issues/phase-04/TD-45-resend-ignored-order-list.md) ⚠ #351 | Send the practice bot's order list again when the books ignored it. **DONE** (PR #379, `ce64b74`) | medium | S4-22 (#327), PR #346 | ADR-017 |
+| [TD-47](issues/phase-04/TD-47-unreadable-order-answer.md) ⚠ #359 | An accepted order whose answer cannot be read is unknown, not rejected. **DONE** (PR #362, `a6dabc3`) | critical | S4-10 (#68), TD-39 (#319) | ADR-011, NFR-05 |
+| [TD-48](issues/phase-04/TD-48-withdraw-configuration.md) ⚠ #360 | Withdraw an approved strategy configuration. **DONE** (PR #376, `4b1097b`) | high | S4-23 (#328), S3-09 (#55) | FR-11, FR-32, A15 |
+| [TD-49](issues/phase-04/TD-49-approve-candle-size.md) ⚠ #361 | Name the candle size in a strategy approval. **DONE** (PR #376, `4b1097b`) | medium | S4-23 (#328), TD-46 (#353), S3-14 (#323) | FR-11, A15 |
+| [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **DONE** (PR #377, `cf91c44`) | critical | TD-47 (#359) | ADR-011, NFR-05 |
 | [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **SPEC** | medium | TD-52 (#363) | NFR-03, A43 |
 
 ### Phase 5: Machine learning (conditional)
@@ -226,6 +246,9 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S6-11](issues/phase-06/S6-11-observability-logs-dashboard.md) #301 | Centralised logs, metrics, retention and an operations dashboard. **SPEC** (filed 15 Dec 2026, #275) | high | S6-01 (spend approval, owner), S6-02 (#84) | NFR-01 (availability), NFR-07; constitution (security, least privilege); public-repository rules |
 | [S6-12](issues/phase-06/S6-12-notifications-page.md) #302 | Alert history read API and the Notifications page. **SPEC** (filed 15 Dec 2026, #275) | medium | S6-04 (#86, the `alerts` table and delivery); S2-15j | Pack D.1 (Notifications); ADR-007 escalation and acknowledgement |
 | [S6-13](issues/phase-06/S6-13-phase-6-completion-report.md) #303 | Phase 6 completion report with the watchdog and restore drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S6-01 to S6-12; S6-03 restore drill; S6-08 watchdog drills | Phase 6 exit gate (watchdog and restore drills) |
+| [S6-14](issues/phase-06/S6-14-local-unattended-operation.md) ⚠ #332 | Local stack runs unattended: restart rules, resource limits and safe start order. Part A **READY** (Claude Web, 26 Dec 2026); the 72-hour run needs the owner's computer | high | S1-04 (#5, DONE), S4-22 (#327), S2-17 (#290) | NFR-01; owner directive, 24 Dec 2026 (section 2J) |
+| [S6-15](issues/phase-06/S6-15-local-backup-restore.md) ⚠ #333 | Local encrypted database backup and a restore drill. **READY** (Claude Web, 26 Dec 2026, local only) | high | S6-14 (#332), TD-07 (#140, DONE) | NFR-07; owner directive, 24 Dec 2026 (sections 2I and 2J) |
+| [S6-16](issues/phase-06/S6-16-local-heartbeats-alerts.md) ⚠ #334 | Local heartbeats, alerts and searchable logs without cloud services. Part A **READY** (Claude Web, 26 Dec 2026) | high | S4-22 (#327), S2-17 (#290). S6-04 (#86) and S6-11 (#301) later reuse it | FR-28, ADR-007 (A53) |
 
 ### Phase 7: System validation Exit: G3 readiness report (owner signs G3).
 
@@ -239,6 +262,8 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S7-06](issues/phase-07/S7-06-external-code-review.md) #98 | External independent code review (O7) | critical | O7: owner names and engages an external reviewer | A7, A18, blueprint A4 (human review from outside) |
 | [S7-07](issues/phase-07/S7-07-penetration-test.md) #99 | External penetration test (O8) | critical | O8: owner names the provider and budget | A7, blueprint A4 / D8 |
 | [S7-08](issues/phase-07/S7-08-g3-readiness-report.md) #100 | Gate G3 readiness report | critical | S7-01..S7-07 | G3, A7, A18 |
+| [S7-09](issues/phase-07/S7-09-full-system-e2e.md) ⚠ #335 | Full-system end-to-end test: from signal to dashboard in one run. **SPEC** (filed 24 Dec 2026) | critical | TD-40 (#321), S4-21 (#326), S4-22 (#327), S4-23 (#328), S2-11 (#45). Testnet cases also S4-24 (#329) and S4-11 (#69) | Owner directive, 24 Dec 2026 (section 5) |
+| [S7-10](issues/phase-07/S7-10-completion-validation-report.md) #336 | Extended local validation and the AfrikaFX completion report. **SPEC** (filed 24 Dec 2026) | high | S7-09 (#335), S6-14 (#332) to S6-16 (#334), S4-15 (#73), S4-24 (#329), S3-13 (#296), S5-10 (#300) | Owner directive, 24 Dec 2026 (section 5); G3 inputs |
 
 ### Phase 8: Small-live readiness (separate owner decision) Exit: G4 if kept (O17).
 
