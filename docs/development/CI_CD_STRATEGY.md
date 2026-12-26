@@ -5,7 +5,9 @@ Triggered on pull requests and pushes to `main`.
 
 | Job | Steps | Notes |
 |---|---|---|
-| `quality` | `uv sync --locked`; ruff lint and format; mypy strict; no-float check; pytest with coverage gate (tradecore 95%); pnpm lock consistency | |
+| `quality` | `uv sync --locked`; ruff lint and format; mypy strict; no-float check; pytest with coverage gates (tradecore 95%, capital ledger 95%); pnpm lock consistency | |
+| `quality-services` | Backtest tests (95%) and risk service tests (80%) against TimescaleDB | Split from `quality` so they run beside it (TD-58) |
+| `quality-api` | API tests (90%) against TimescaleDB and Redis | As above |
 | `security` | gitleaks (SHA-pinned hook); Bandit over `libs`, `api`, `.github/scripts`, `engine`, `risk/src` and `backtest/src`, tests excluded (TD-27; any `# nosec` names its rule and gives a reason); pip-audit on locked deps; Semgrep CE (`p/python`, `p/secrets`, pinned, isolated) | Semgrep runs outside project deps because its own pins carry CVEs (S1-03) |
 | `database` | TimescaleDB service container; migrations up, down, up; grant and halt-guard tests | Throwaway credentials, job-scoped |
 | `stack` | Compose up with health checks; halt survives a database restart; guard refuses a live config through the real entrypoint; M18 entry-path trace in the pinned Freqtrade image | |
@@ -28,7 +30,7 @@ Other workflows:
 ## 3. Planned extensions
 | Phase | Job | Issue |
 |---|---|---|
-| 2 | `web`, `e2e`, `images` (Trivy), `dast` (ZAP) | S2-11: **active** since 25 Dec 2026 (PR #181) |
+| 2 | `web`, `e2e`, `images` (Trivy), `dast` (ZAP) | S2-11: **active** since 25 Dec 2026 (PR #181). `e2e` runs as parts side by side, each on its own stack: `chromium`, `firefox`, and three for the security-key tests (TD-59). The `web` job proves that together they hold every browser test once |
 | 2 | OpenAPI and web-client staleness checks | S2-08, S2-09 |
 | 4 | `adversarial`; risk-service coverage gate | S4-14, S4-02 |
 | 6 | `deploy` (manual, GitHub environment with the owner as required reviewer, OIDC to SSM; guard runs before start) | S6-02 |

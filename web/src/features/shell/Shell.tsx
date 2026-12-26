@@ -6,7 +6,9 @@ import { type ReactNode, useState } from "react";
 import type { AccountSummary } from "@/api/client";
 import { IconButton } from "@/components/Button";
 import { Dialog } from "@/components/Dialog";
+import { LogoSymbol } from "@/components/Logo";
 import { NavItem } from "@/components/NavItem";
+import { Wordmark } from "@/components/Wordmark";
 import { ViewSwitch } from "@/features/admin-view/ViewSwitch";
 
 import { ADMIN_NAV, entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
@@ -112,7 +114,10 @@ export function Shell({ view, onSwitch, path = "/", status, halt, children }: Pr
       </a>
       <aside className="sidebar">
         <div className="sidebar-head">
-          <span className="brand">Trading platform</span>
+          <span className="sidebar-brand">
+            <LogoSymbol />
+            <Wordmark />
+          </span>
           <IconButton
             icon={collapsed ? "expand" : "collapse"}
             label={collapsed ? "Expand the menu" : "Collapse the menu"}

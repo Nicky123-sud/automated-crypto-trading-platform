@@ -8,7 +8,10 @@ into a refusal.
 S4-07a: the **halt is checked first**. An account or platform halt refuses every entry with the
 halt's level; a halt that could not be read (``None``) refuses with ``halt_unknown``.
 
-S4-12 Part A: right after the halt, :func:`decide_safely` refuses unless the account is
+S2-16 Part B (#277): right after the halt, an environment that is not verified refuses with
+``environment_unverified`` and the reasons (``riskengine.environment``). This only adds refusals.
+
+S4-12 Part A: then :func:`decide_safely` refuses unless the account is
 reconciled (``riskengine.reconciliation``): a successful run since its latest start and within 120
 seconds, and a latest run that is not unexplained (ADR-011 R4, R5c). Unreadable state refuses with
 ``reconciliation_unknown``. This only adds refusals.
@@ -45,9 +48,11 @@ from riskengine.capital import CapitalState, effective_floor
 from riskengine.checks import PreTrade, steps
 from riskengine.contracts import ApprovalRequest
 from riskengine.daily_loss import DAILY_LOSS_LIMIT, Daily, Pause, daily_loss
+from riskengine.environment import refusal as environment_refusal
 from riskengine.halt import Halt
 from riskengine.reconciliation import Reconciliation
 from riskengine.reconciliation import refusal as reconciliation_refusal
+from tradecore.environment import Environment
 
 __all__ = [
     "CAPITAL_UNKNOWN",
@@ -208,21 +213,26 @@ def decide(
     return _pre_trade(request, equity, PreTrade() if pre is None else pre)
 
 
-def decide_safely(  # noqa: PLR0913 - the request, its four states and the test inputs
+def decide_safely(  # noqa: PLR0913 - the request, its five states and the test inputs
     request: ApprovalRequest,
     halt: Halt | None,
     daily: Daily | None,
     capital: Capital | None,
     pre: PreTrade | None = None,
     *,
+    environment: Environment,
     reconciliation: Reconciliation | None,
 ) -> Decision:
-    """The halt, then the reconciliation (S4-12), then :func:`decide`; any exception is a
-    refusal (fail closed). ``reconciliation`` is required: ``None`` means unreadable (refuse)."""
+    """The halt, then the environment (S2-16), then the reconciliation (S4-12), then :func:`decide`;
+    any exception is a refusal (fail closed). ``environment`` and ``reconciliation`` are required:
+    a ``None`` reconciliation means unreadable (refuse)."""
     try:
         halted = _halt_check(halt)
         if halted is not None:
             return halted
+        unverified = environment_refusal("entry", environment)
+        if unverified:
+            return Decision("refuse", unverified)
         unreconciled = reconciliation_refusal(reconciliation)
         if unreconciled is not None:
             return Decision("refuse", (unreconciled,))

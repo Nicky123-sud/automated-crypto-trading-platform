@@ -67,7 +67,7 @@ uv run --locked python -m db.roles provision-feed-login
 docker compose -f infra/compose/compose.yaml --profile practice up -d --build
 ```
 
-It needs `TRADEPLAT_ACCOUNT_ID` in `infra/compose/.env`, starting capital set with the label `simulated`, and the bot's `dry_run_wallet` equal to that capital. **Entries are still refused**: the permission gate has no approved thresholds (#64) and the stop-distance limits have no approved values.
+`afrikafx start` also starts the service and gives the account to the bot, once the balance below is set (TD-56). By hand it needs `TRADEPLAT_ACCOUNT_ID` in `infra/compose/.env`, starting capital set with the label `simulated`, and the bot's `dry_run_wallet` equal to that capital. **Entries are still refused**: the permission gate has no approved thresholds (#64) and the stop-distance limits have no approved values.
 
 To watch the whole loop work on a throwaway database, with a fake market and no internet (about four minutes):
 
@@ -103,9 +103,9 @@ Compose passes these to the `api` service only; empty means the feature is off. 
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` | `localhost`, `http://localhost:3000` | Security-key routes answer 503 |
 | `FREQTRADE_DRYRUN_ACCOUNT_ID` | The owner's account id | Portfolio and metrics are `unavailable` for everyone |
 | `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD` | From `.env`, the bot's own values | Compose refuses to start |
-| `TRADING_MODE` | `paper` (compose's own default) | The dashboard shows an unverified environment |
+| `TRADING_MODE` | `paper` (compose's own default) | The dashboard shows an unverified environment and the risk service refuses every entry |
 
-`TRADING_MODE` is only a declaration: `development`, `testnet` or `paper`. `GET /api/v1/environment` checks it against the bot's configuration and answers `unverified` with reasons if they disagree. No value turns on live trading. The API's log line `trading_environment` shows the same answer at start.
+`TRADING_MODE` is only a declaration: `development`, `testnet` or `paper`. `GET /api/v1/environment` checks it against the bot's configuration and answers `unverified` with reasons if they disagree. No value turns on live trading. The risk service makes the same check on every decision: while the answer is `unverified`, every entry is refused with `environment_unverified`, and exits and stops keep working. The log line `trading_environment` of the API and of the risk service shows the answer at start.
 
 ## Troubleshooting
 

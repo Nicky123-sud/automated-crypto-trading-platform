@@ -19,6 +19,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 ACCOUNT = "7f3c2b1a-0000-4000-8000-000000000001"
+OTHER = "7f3c2b1a-0000-4000-8000-000000000002"
+WALLET = json.loads((ROOT / "engine/config/config.dry-run.json").read_text())["dry_run_wallet"]
 
 
 def _load() -> ModuleType:
@@ -140,6 +142,48 @@ def test_compose_gets_the_local_settings_and_the_owners_account() -> None:
     assert env["FREQTRADE_DRYRUN_ACCOUNT_ID"] == ACCOUNT
 
 
+def books(*rows: str, account: str = "") -> Any:
+    """A stack whose owner has one account and whose capital table holds ``rows``."""
+
+    def runner(command: Sequence[str], _env: Mapping[str, str]) -> object:
+        if tool.PRACTICE_CAPITAL_SQL in command:
+            return tool.Result(0, "".join(f"{row}\n" for row in rows))
+        return tool.Result(0, f"{ACCOUNT}\n" if tool.OWNER_ACCOUNT_SQL in command else "")
+
+    stack = tool.Stack(runner, {"TRADEPLAT_ACCOUNT_ID": "from-the-shell"})
+    stack.values = full_env(TRADEPLAT_ACCOUNT_ID=account)
+    return stack
+
+
+def test_the_bot_and_the_books_get_the_account_once_its_balance_is_set() -> None:
+    stack = books(f"{ACCOUNT}:simulated:{WALLET}.00")
+    assert stack.practice_books().ready
+    assert stack.compose_env()["TRADEPLAT_ACCOUNT_ID"] == ACCOUNT
+
+
+@pytest.mark.parametrize(
+    ("rows", "words"),
+    [
+        ([], "starting balance first"),
+        ([f"{OTHER}:simulated:{WALLET}"], "starting balance first"),
+        ([f"{ACCOUNT}:testnet:{WALLET}"], "not a practice account"),
+        ([f"{ACCOUNT}:simulated:{WALLET}1"], "must be equal"),
+    ],
+)
+def test_without_a_matching_practice_balance_nothing_is_joined(rows: list[str], words: str) -> None:
+    stack = books(*rows)
+    found = stack.practice_books()
+    assert not found.ready
+    assert words in found.note
+    assert "TRADEPLAT_ACCOUNT_ID" not in stack.compose_env()
+
+
+def test_the_account_in_the_settings_file_wins() -> None:
+    stack = books(f"{ACCOUNT}:simulated:{WALLET}", account=OTHER)
+    assert not stack.practice_books().ready
+    assert stack.compose_env()["TRADEPLAT_ACCOUNT_ID"] == OTHER
+
+
 @pytest.mark.parametrize("answer", ["", f"{ACCOUNT}\n{ACCOUNT}\n", "not-a-uuid\n"])
 def test_without_exactly_one_owner_account_nobody_is_bound(answer: str) -> None:
     stack = tool.Stack(FakeRun(psql=(0, answer)), {})
@@ -228,6 +272,48 @@ def test_prices(state: str, log: str, ok: bool, words: str) -> None:
     assert line.ok is ok
     assert words in line.detail
     assert not line.essential
+
+
+GOOD = "[info] practice_tick    check=None equity_known=True\n"
+UNKNOWN = "[warning] practice_tick    check=None equity_known=False\n"
+NO_PRICES = "[warning] practice_prices_unavailable error_type=URLError\n"
+
+
+@pytest.mark.parametrize(
+    ("state", "log", "ok", "words"),
+    [
+        ("healthy", NO_PRICES + UNKNOWN + GOOD + GOOD, True, "every 10 seconds"),
+        ("healthy", GOOD + NO_PRICES + GOOD, False, "prices cannot be read"),
+        ("healthy", GOOD + UNKNOWN, False, "unknown"),
+        ("healthy", "", False, "unknown"),
+        ("unhealthy", GOOD, False, "logs practicefeed"),
+        ("starting", "", False, "still starting"),
+        ("stopped", GOOD, False, "Run start again"),
+        ("", "", False, "Run start again"),
+    ],
+)
+def test_the_practice_account(state: str, log: str, ok: bool, words: str) -> None:
+    line = tool.practice_line(tool.PracticeBooks(ACCOUNT, True), state, log)
+    assert line.ok is ok
+    assert words in line.detail
+    assert not line.essential
+
+
+def test_the_practice_service_is_started_only_when_it_can_run(
+    env_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_env(env_file, full_env())
+    monkeypatch.setattr(tool, "fetch", lambda *_: (200, "{}"))
+    monkeypatch.setattr(tool, "wait_for_dashboard", lambda: None)
+
+    def started(rows: str) -> bool:
+        fake = FakeRun(**{tool.PRACTICE_CAPITAL_SQL: (0, rows), "psql": (0, f"{ACCOUNT}\n")})
+        tool.main(["start", "--no-browser"], tool.Stack(fake, {}))
+        ups = [command for command in fake.commands() if " up -d" in command]
+        return any(command.endswith(" practicefeed") for command in ups)
+
+    assert started(f"{ACCOUNT}:simulated:{WALLET}\n")
+    assert not started("")
 
 
 def test_both_compose_ps_formats() -> None:

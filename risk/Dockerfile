@@ -28,6 +28,8 @@ FROM ${PYTHON_IMAGE} AS runtime
 RUN groupadd --system --gid 10002 risk \
     && useradd --system --uid 10002 --gid risk --no-create-home --shell /usr/sbin/nologin risk
 COPY --from=build /opt/venv /opt/venv
+# S2-16: the bot's own start guard, so the environment check applies exactly its rules.
+COPY engine/guard /app/engine/guard
 WORKDIR /app
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
