@@ -21,17 +21,17 @@ Status: approved direction (owner, 15 Dec 2026: D1 logo Concept 2, D2 palette, D
 - **Africa symbol.** Original vector outline drawn from about 100 hand-listed coastline coordinates (well-known coastal places, longitude and latitude), plotted with a plain longitude/latitude projection and smoothed with Catmull-Rom curves. **Not traced from the reference PNG** (the owner asked that the generated image not be used as production art). Madagascar is a separate shape; it is dropped in the small-size variant. Fill: Deep Navy `#102B49` on light, `#F5F8FC` on dark.
 - **Data bars.** Three vertical bars inside the continent on a common baseline (latitude 5° S), rising left to right: gold `#E5AD35` (short), gold (medium), teal `#10A99A` (tallest). Equal widths and equal gaps; flat ends, no gradient (the concept's gradients are removed). In single-colour versions the bars are separated from the silhouette by a 1.6-unit knock-out gap so they still read.
 - **Divider.** A 3-unit gold vertical rule between symbol and wordmark (horizontal lockup); a short gold horizontal rule in the stacked lockup.
-- **Wordmark.** "Afrika" in Deep Navy (`#F5F8FC` on dark) and "FX" in teal, set in **Space Grotesk Bold** and **converted to outlines** in the SVG, so no font file is needed to show the logo. Tracking −1%. Kerning is the font's default advance only; a final optical-kerning pass is part of S2-15a.
+- **Wordmark.** "Afrika" in Deep Navy (`#F5F8FC` on dark) and "FX" in teal, set in **Space Grotesk Bold** and **converted to outlines** in the SVG, so no font file is needed to show the logo. Tracking −1%. Optical kerning, in units of the 64-unit type size: A-f −1.66, k-a −0.64, a-F +1.4, F-X −0.8.
 - **Tagline.** "Trade with Clarity. Built with Discipline." in Inter Medium, outlined, Deep Navy (on dark `#B8C6D4`). Omitted when the lockup is under 240 px wide.
 - **No effects:** no glow, blur, shadow, gradient, embedded raster, `<script>`, `<style>`, external reference or font dependency. Each SVG has a `viewBox`, `role="img"` and a `<title>`.
 
 ## 3. Logo family
 | Variation (owner) | SVG file | PNG export |
 |---|---|---|
-| Primary horizontal, white background | `afrikafx-logo-primary.svg` (also `afrikafx-logo-light.svg`) | `afrikafx-logo-primary-1700.png` |
-| Primary horizontal, dark navy background | `afrikafx-logo-dark.svg` | `afrikafx-logo-dark-1700.png` |
+| Primary horizontal, white background | `afrikafx-logo-primary.svg` (also `afrikafx-logo-light.svg`) | n/a |
+| Primary horizontal, dark navy background | `afrikafx-logo-dark.svg` | n/a |
 | Stacked (extra, for login and loading) | `afrikafx-logo-stacked.svg`, `afrikafx-logo-stacked-dark.svg` | n/a |
-| Standalone Africa symbol | `afrikafx-symbol.svg`, `afrikafx-symbol-dark.svg` | `afrikafx-symbol-512.png` |
+| Standalone Africa symbol | `afrikafx-symbol.svg`, `afrikafx-symbol-dark.svg` | n/a |
 | Symbol for small sizes (24 px and below) | `afrikafx-symbol-small.svg` (no Madagascar, two bars) | n/a |
 | Compact application icon | `afrikafx-app-icon.svg` (symbol on Dark Navy rounded square) | `afrikafx-app-icon-180/192/512.png` |
 | Favicon | `afrikafx-favicon.svg` (icon with the small symbol) | `afrikafx-favicon-16/32.png` |
@@ -39,11 +39,11 @@ Status: approved direction (owner, 15 Dec 2026: D1 logo Concept 2, D2 palette, D
 | Monochrome white | `afrikafx-logo-mono-white.svg` | n/a |
 | Single colour (navy) | `afrikafx-logo-single-colour.svg` | n/a |
 
-**Repository location:** `web/public/branding/` with the filenames above, plus `web/src/app/icon.svg` and `apple-icon.png` (Next.js metadata convention) for the favicon and touch icon.
+**Repository location:** `web/public/branding/` with the filenames above. Pages import them, so the build serves them from `/_next/static`. They are never linked as `/branding/…` or placed as `app/icon.svg`: the sign-in gate redirects those paths, and the sign-in page would have no logo or tab icon.
 
-None of these files is in the repository yet. They arrive with S2-15a (#281), after the optical-kerning pass and the owner's sign-off on the artwork; see [ASSET_REGISTER.md](ASSET_REGISTER.md).
+Version 1.0, approved by the owner on 25 Dec 2026 (S2-15a, #281); hashes in [ASSET_REGISTER.md](ASSET_REGISTER.md).
 
-**Where the logo appears:** login and sign-out (stacked), loading screen (symbol), sidebar (horizontal without tagline, 32 px high; collapsed sidebar: symbol 28 px), browser tab (favicon), documentation (primary). Nowhere else.
+**Where the logo appears:** login and sign-out (stacked), sidebar (symbol 28 px beside the name as text; collapsed sidebar: symbol alone), browser tab (favicon), documentation (primary). Nowhere else.
 
 ## 4. Clear space, minimum size, misuse
 - **Clear space:** the width of the gold divider gap (the space between symbol and wordmark, about 15% of the symbol height) on all sides.
