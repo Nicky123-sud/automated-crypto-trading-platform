@@ -189,11 +189,15 @@ def test_the_service_passes_the_limits_and_still_refuses_at_the_gate(
     async def money(*_: object) -> Capital:
         return Capital(state(), EQUITY)
 
+    async def active(*_: object) -> bool:
+        return True
+
     for name, fake in {
         "_halt_of": halt,
         "_reconciliation_of": reconciled,
         "_daily_of": day,
         "_capital_of": money,
+        "_account_active": active,  # TD-38 K-4: read in single-key mode too
     }.items():
         monkeypatch.setattr(service, name, fake)
     moment = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
