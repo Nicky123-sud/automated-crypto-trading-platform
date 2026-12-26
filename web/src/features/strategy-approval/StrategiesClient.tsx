@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { type ApiFailure, createClient } from "@/api/client";
+import { type ApiFailure, type ApiResult, createClient, type NotTrading } from "@/api/client";
+import { readStrategies, type StrategyConfigs } from "@/api/reads";
 import { createSecurityClient, type StepUpProof, type StrategyConfig } from "@/api/security";
 import { activeAccount } from "@/features/security-keys/account";
 import type { StepUpRequest } from "@/features/security-keys/stepup";
 import { StepUpDialog } from "@/features/security-keys/StepUpDialog";
+import { StrategyVersions } from "@/features/strategies/Strategies";
+import { strategiesState } from "@/features/strategies/view";
 
 import { ProposeForm, StrategyLists } from "./Strategies";
 import {
@@ -24,6 +28,13 @@ import {
   withdrawRequest,
 } from "./view";
 
+/** One reading: the lists, the table of versions and the reasons always come from the same moment. */
+interface Page {
+  view: StrategiesView;
+  configs: ApiResult<StrategyConfigs> | null;
+  reasons: ApiResult<NotTrading> | null;
+}
+
 interface Confirming {
   request: StepUpRequest;
   id: string;
@@ -34,7 +45,7 @@ export function StrategiesClient() {
   const router = useRouter();
   const client = useMemo(() => createClient(), []);
   const security = useMemo(() => createSecurityClient(), []);
-  const [view, setView] = useState<StrategiesView>({ kind: "checking" });
+  const [{ view, configs, reasons }, setPage] = useState<Page>({ view: { kind: "checking" }, configs: null, reasons: null });
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [draft, setDraft] = useState<{ number: number; values: Draft | null }>({ number: 0, values: null });
   const [busy, setBusy] = useState(false);
@@ -44,16 +55,17 @@ export function StrategiesClient() {
   const form = useRef<HTMLDivElement>(null);
   const done = useRef<string | undefined>(undefined);
 
-  const load = useCallback(async (): Promise<StrategiesView> => {
+  const load = useCallback(async (): Promise<Page> => {
     const account = activeAccount(await client.session());
-    if ("kind" in account) return account;
-    return strategiesView(account, await security.strategies());
-  }, [client, security]);
+    if ("kind" in account) return { view: account, configs: null, reasons: null };
+    const [list, why] = await Promise.all([readStrategies(), client.notTrading()]);
+    return { view: strategiesView(account, list), configs: list, reasons: why };
+  }, [client]);
 
   useEffect(() => {
     let live = true;
     void load().then((next) => {
-      if (live) setView(next);
+      if (live) setPage(next);
     });
     return () => {
       live = false;
@@ -74,7 +86,7 @@ export function StrategiesClient() {
   function finish(outcome: { notice?: string; error?: string }) {
     setConfirming(null);
     say(outcome);
-    void load().then(setView);
+    void load().then(setPage);
   }
 
   async function propose(event: FormEvent<HTMLFormElement>) {
@@ -149,11 +161,12 @@ export function StrategiesClient() {
   }
 
   return (
-    <div className="page">
+    <div className="page stack">
       <h1>Strategies</h1>
       <p>
         The bot runs only a configuration you approved. Approving places no order: every trade still
-        needs the risk service&apos;s own approval.
+        needs the risk service&apos;s own approval. A version in force does not mean the bot is trading:
+        see <Link href="/not-trading">Not trading because</Link>.
       </p>
       {notice ? <p role="status">{notice}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
@@ -174,6 +187,9 @@ export function StrategiesClient() {
             onSubmit={(event) => void propose(event)}
           />
         </div>
+      ) : null}
+      {view.kind === "ready" && view.current.length + view.past.length > 0 ? (
+        <StrategyVersions state={strategiesState(configs, reasons)} />
       ) : null}
       {confirming ? (
         <StepUpDialog

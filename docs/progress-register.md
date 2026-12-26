@@ -311,6 +311,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** page `/strategies` on the merged S3-09a API, which is unchanged. It lists every configuration with its state, says when nothing is in force (the bot stays in cash), and shows every value again in the confirmation. The browser recomputes the fingerprint of the values on screen and refuses to ask for approval if it differs. The candle size (TD-49) is chosen, shown and covered by that check. Withdrawing the one in force (TD-48) names what the bot does next. With two strategies in force the page says that the bot runs none of them.
 - **Files changed:** `web/src/features/strategy-approval/`, `web/src/app/(app)/strategies/page.tsx`, `web/src/api/`, `web/src/features/security-keys/` (the action, two styles), `web/e2e/strategies.keys.spec.ts`; documents.
 - **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium against the running API: a risk limit refused, a proposal, a changed list refused, and an approval refused because a new account starts stopped. The answers after that (approved, waiting 24 hours, cancelled, in force, withdrawn) are given by the test; the API's own tests cover them.
+- **Combined with the read-only Strategies page (#293):** one page at `/strategies`. The owner's lists and form come first, then every version with its times and why it is not trading. All parts come from one reading, which is repeated after every action. The page is no longer read-only, so #293's browser test now expects the "Propose" button. 836 web tests, types, lint and the build pass; both `strategies` browser tests passed in Chromium.
 - **Security findings:** none. The risk classification and the delay stay in the API and the database.
 - **Known limitations:** the parameter names are typed by hand, because the API does not list what a strategy accepts.
 - **Outstanding dependencies:** #111 first (shared dialog and test key); then the owner's "merge N" (critical: configuration that feeds orders).
@@ -387,6 +388,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** USDT is written by the page for net P&L, because the metrics read names no currency and every approved pair is quoted in USDT (A30).
 - **Outstanding dependencies:** #290, #291, #292.
 - **Next recommended task:** S2-15d (#287) and S2-20 (#293).
+
+## 2026-12-25 S2-15d (#287) and S2-20 (#293): environment label and Strategies page (Claude Code, cloud session)
+- **Objective:** say which environment this is only when the backend verified it, and show which strategy configuration is in force and why the bot is not trading.
+- **Implementation completed:** the top-bar label names LOCAL DRY-RUN, PAPER TRADING or TESTNET only for a known mode that `GET /api/v1/environment` calls verified; an error, a ten-second timeout or anything else is ENVIRONMENT UNVERIFIED; it is read every 60 s. `/strategies` lists every version with the API's own state, pairs and times, its settings, and the gate's reasons. Read-only.
+- **Files changed:** `web/src/api/reads.ts` (GET only; `client.ts` unchanged as both tickets require), `web/src/features/{shell,strategies}/`, `web/src/app/(app)/strategies/`, `web/src/components/StatusBadge.tsx`, `web/src/lib/usePolled.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 594 passed; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error. The new browser test `web/e2e/strategies.spec.ts` runs in CI only: NOT VERIFIED until the PR runs it.
+- **Security findings:** none. No write path, no backend, session or client change; no package added.
+- **Known limitations:** approving and cancelling a configuration stay outside this page (#55). The label's answer is checked in code, because the generated API types gain this endpoint only with #277.
+- **Outstanding dependencies:** #277 on `main` (until then the label reads ENVIRONMENT UNVERIFIED); #282, #283.
+- **Next recommended task:** S2-15f (#288).
 
 ## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
 - **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.

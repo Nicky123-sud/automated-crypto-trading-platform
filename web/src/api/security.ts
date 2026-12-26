@@ -27,7 +27,6 @@ export type ExchangeKeyStored = Schemas["KeyStoredOut"];
 export type ExchangeKeyDeleted = Schemas["KeyDeletedOut"];
 // S3-09b: strategy configurations; every amount is a Decimal string.
 export type StrategyConfig = Schemas["ConfigOut"];
-export type StrategyList = Schemas["ListOut"];
 /** Written here because the API reads this body itself (`ProposeIn`), so the schema has no type. */
 export interface Proposal {
   pairs: string[];
@@ -178,7 +177,6 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         { payload, step_up: proof },
         { account_id: accountId },
       ),
-    strategies: () => call<StrategyList>(fetcher, "/api/v1/strategies", { method: "GET" }),
     proposeConfig: (strategy: string, proposal: Proposal) =>
       send<Proposed>("POST", "/api/v1/strategies/{strategy}/configs", proposal, { strategy }),
     approveConfig: (configId: string, payload: Payload, proof: StepUpProof) =>
