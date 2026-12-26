@@ -283,6 +283,9 @@ def test_matrix(
         assert caller.connect(path, caller.as_actor(actor, account)) == expected
         return
     response = caller.call(method.split(",")[0], path, caller.as_actor(actor, account))
+    # TD-55: refused or allowed, each header once.
+    assert response.headers.get_list("x-content-type-options") == ["nosniff"]
+    assert response.headers.get_list("cache-control") == ["no-store"]
     if expected == ALLOWED:
         assert response.status_code not in {401, 403}, response.text
         if path.startswith(PROBE):

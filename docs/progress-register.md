@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
+- **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
+- **Implementation completed:** the API's outermost middleware adds `nosniff`, and `no-store` unless a route sets its own caching rule. The web server's preload adds `nosniff` and, in production, HSTS to every HTTP answer, and answers 405 to methods other than GET, HEAD and POST outside `/api/`.
+- **Technical decisions:** the web part is in the preload, not in `next.config.ts` and `src/proxy.ts` as the ticket suggested: on the built server `TRACE` failed (500) before `src/proxy.ts` ran, and prefetched pages and Next.js's own redirects had no headers either.
+- **Files changed:** `api/src/tradeapi/errors.py`, `web/response-rules.mjs`, `web/forwarded-for.mjs`, `web/Dockerfile`, `web/scripts/check-forwarded-headers.mjs`, tests, ticket, SECURITY_CONTROLS, SYSTEM_ARCHITECTURE, backlog.
+- **Tests executed (VERIFIED, cloud session):** `api/tests/rbac/test_matrix.py` and `api/tests/test_api_errors.py` 749 passed (every route, refused and allowed); web 551 passed; the built server: 15 answers checked, each header once. ruff, mypy, ESLint and types clean. The whole API suite runs in CI.
+- **Security findings:** none new. The CSP is unchanged.
+- **Known limitations:** Node's own 400 to an unreadable request and a refused WebSocket upgrade carry no such headers; neither has a body. The ASVS rows of the screens (8.2.1, 14.4.4, 14.4.5, 14.5.1) are not in `phase-02-review.md` on `main` yet (S2-12 Part B); they are updated when Part B lands. Item 4 is open, so #382 stays open.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (critical: security headers).
+- **Next recommended task:** item 4 once the password forms are on `main`.
+
 ## 2026-12-25 TD-56 (#383): the one-command start runs the practice account's service (Claude Code, cloud session)
 - **Objective:** `afrikafx start` starts and checks the service that records the practice account's prices and balance.
 - **Implementation completed:** when the owner's account has a `simulated` starting balance equal to the bot's `dry_run_wallet`, the tool gives that account to the bot and the service and starts the service; otherwise it starts neither with the account and says what is missing. `status`, `stop` and `logs practicefeed` cover it.
