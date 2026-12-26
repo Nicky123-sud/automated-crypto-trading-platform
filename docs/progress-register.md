@@ -339,6 +339,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #290, #291, #292.
 - **Next recommended task:** S2-15d (#287) and S2-20 (#293).
 
+## 2026-12-25 S2-15d (#287) and S2-20 (#293): environment label and Strategies page (Claude Code, cloud session)
+- **Objective:** say which environment this is only when the backend verified it, and show which strategy configuration is in force and why the bot is not trading.
+- **Implementation completed:** the top-bar label names LOCAL DRY-RUN, PAPER TRADING or TESTNET only for a known mode that `GET /api/v1/environment` calls verified; an error, a ten-second timeout or anything else is ENVIRONMENT UNVERIFIED; it is read every 60 s. `/strategies` lists every version with the API's own state, pairs and times, its settings, and the gate's reasons. Read-only.
+- **Files changed:** `web/src/api/reads.ts` (GET only; `client.ts` unchanged as both tickets require), `web/src/features/{shell,strategies}/`, `web/src/app/(app)/strategies/`, `web/src/components/StatusBadge.tsx`, `web/src/lib/usePolled.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 594 passed; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error. The new browser test `web/e2e/strategies.spec.ts` runs in CI only: NOT VERIFIED until the PR runs it.
+- **Security findings:** none. No write path, no backend, session or client change; no package added.
+- **Known limitations:** approving and cancelling a configuration stay outside this page (#55). The label's answer is checked in code, because the generated API types gain this endpoint only with #277.
+- **Outstanding dependencies:** #277 on `main` (until then the label reads ENVIRONMENT UNVERIFIED); #282, #283.
+- **Next recommended task:** S2-15f (#288).
+
 ## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
 - **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.
 - **Implementation completed:** `web/src/lib/brand.ts` holds the name, product line and tagline. Titles read "Page · AfrikaFX"; the sidebar, sign-in and sign-out pages show the name as text.
