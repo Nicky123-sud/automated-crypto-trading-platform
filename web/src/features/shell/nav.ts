@@ -31,6 +31,7 @@ export const NAV: readonly Page[] = [
 export const HELP_NAV: readonly Page[] = [
   { label: "Not trading because", icon: "help", href: "/not-trading", only: "viewer" },
   { label: "Security keys", icon: "risk", href: "/security-keys" },
+  { label: "Exchange key", icon: "settings", href: "/exchange-key", only: "viewer" },
   { label: "Your sessions", icon: "activity", href: "/sessions" },
 ];
 
