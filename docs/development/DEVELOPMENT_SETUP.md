@@ -63,6 +63,8 @@ Since S2-03 the API also needs `TOTP_KEK` and `AUTH_HMAC_KEY`, and since TD-07 `
 
 Since S2-05 the hardware-key (WebAuthn) routes read `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` (comma-separated) and optionally `WEBAUTHN_RP_NAME`. Set both or neither; with neither, those routes answer 503. Outside production an origin may be `http://localhost:<port>` with `WEBAUTHN_RP_ID=localhost`; in production the API refuses to start with an `http://` origin, `localhost` as RP ID, or an origin that is not the RP ID or a subdomain of it. The compose file does not pass them yet (S2-05b adds the web origin).
 
+Since TD-32 `API_SESSION_ABSOLUTE_MINUTES` (default and maximum 720) and `API_SESSION_IDLE_MINUTES` (default and maximum 30) can shorten how long a sign-in lasts. A larger value stops the API at start. The compose file does not pass them; the defaults apply.
+
 **Windows:** async psycopg cannot run on Windows' default Proactor event loop, so the API's database calls fail when uvicorn runs natively on Windows. Use the compose stack (a Linux container) there. The tests handle this themselves (`api/tests/auth/conftest.py`).
 
 ### 3.2 Owner bootstrap and login (S2-03)
@@ -132,10 +134,11 @@ The Binance spot testnet blocks GitHub runners (HTTP 451), so these steps run lo
 ```sh
 python -m engine.keycheck                 # S1-10: prints only the verdict
 python spikes/m19/stop_orders.py info     # S1-11: public exchange info
-python spikes/m19/stop_orders.py probe    # S1-11: testnet stop-order behaviour (owner's key)
+python spikes/m19/stop_orders.py check    # S1-11: read-only balances and open orders (owner's key)
+python spikes/m19/stop_orders.py probe --case <IDs>   # S1-11: only the cases the owner authorised (CO-8a)
 ```
 
-Record the output in the issue (#11, #12) with no key material.
+`probe` runs only the case IDs given, in CO-8a's order, and only after the owner authorises them by ID; exit code 2 means `CLEANUP REQUIRED` (cancel and sell back in the testnet web UI). Record the output in the issue (#11, #12) with no key material.
 
 ## 7. Editor
 VS Code with the official Python, Ruff and Docker extensions only (tooling inventory). Every other extension, skill or MCP server needs the owner's approval.
