@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { haltView } from "@/features/overview/view";
 import { usePolled } from "@/lib/usePolled";
 
+import { EnvironmentPill } from "./EnvironmentPill";
 import { botNote, botStatus, priceFreshness } from "./top-bar";
 
 /** The environment, the bot and the age of the prices, on every signed-in page. */
@@ -19,8 +20,7 @@ export function StatusBarClient() {
   const freshness = priceFreshness(prices);
   return (
     <div className="status-bar" role="group" aria-label="Current state">
-      {/* S2-15d (#287) reads GET /api/v1/environment once S2-16a serves it. */}
-      <StatusBadge status="ENVIRONMENT UNVERIFIED" />
+      <EnvironmentPill />
       <span>
         <span aria-hidden="true">Bot </span>
         <StatusBadge status={botStatus(bot)} about="Bot" />

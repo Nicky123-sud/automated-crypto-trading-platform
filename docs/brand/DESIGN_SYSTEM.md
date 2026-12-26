@@ -222,7 +222,7 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 |---|---|---|
 | Overview | Live (`/`) | S2-15e #285 restyles it |
 | Markets | Live (`/markets`) | S2-18 #291 |
-| Strategies | PLANNED | S2-20 #293 (read-only) |
+| Strategies | Live (`/strategies`) | S2-20 #293 (read-only) |
 | Research & backtests (under Strategies) | Live (`/backtests`) | S2-15k #286 restyles it |
 | Orders | Live (`/orders`) | S2-15k #286 restyles it |
 | Positions | PLANNED | S4-18 #298 |
@@ -232,7 +232,7 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 | Activity Logs | PLANNED | S2-21 #294 |
 | Notifications | PLANNED | S6-12 #302 |
 | System Health | Live (`/system-health`) | S2-17 #290 |
-| Settings | PLANNED | S2-05b #221, TD-32 #255 |
+| Settings | Live (`/settings`) | S2-23 #380 |
 
 A PLANNED item shows a PLANNED tag, is not a link, and is announced as "Markets, planned, unavailable". It becomes a link only in the PR that ships its page with real backend data. No page exists only to show a placeholder. The "Why is the bot not trading?" page (`/not-trading`) is live and is reached from the link in the header today; S2-15j (#283) keeps it reachable.
 
@@ -253,7 +253,7 @@ A PLANNED item shows a PLANNED tag, is not a link, and is announced as "Markets,
 Dashboard sections without data (equity curve, recent activity beyond orders, open positions, risk status beyond halt, daily performance, alerts, system health summary) appear with their tickets. Bot status comes from `GET /api/v1/bot`; an error or a missing answer shows UNVERIFIED.
 
 ### Top bar
-Page title · **environment indicator** (highly visible pill: LOCAL DRY-RUN, PAPER TRADING, TESTNET, or LIVE only when `GET /api/v1/environment` confirms; until S2-16a (#277) is merged it reads ENVIRONMENT UNVERIFIED) · bot state (from `GET /api/v1/bot`; UNVERIFIED on an error or an unknown answer) · data freshness (from price `stale` and `exchange_ts`; STALE DATA or UNAVAILABLE) · notifications (PLANNED) · account menu (existing switcher, sign-out).
+Page title · **environment indicator** (S2-15d, #287: LOCAL DRY-RUN, PAPER TRADING or TESTNET, only when `GET /api/v1/environment` names that mode and calls it verified; read every 60 s; an error, a timeout or anything else is ENVIRONMENT UNVERIFIED; there is no LIVE label, because the backend cannot answer it) · bot state (from `GET /api/v1/bot`; UNVERIFIED on an error or an unknown answer) · data freshness (from price `stale` and `exchange_ts`; STALE DATA or UNAVAILABLE) · notifications (PLANNED) · account menu (existing switcher, sign-out).
 
 **Halt banner (S2-15j, #283).** On every signed-in page from `GET /api/v1/halt`, read every 15 s. The Overview always shows its own banner. The other pages show it when anything is halted or the state cannot be read. The API answers in the account view only, so the admin view says where the halt state is shown.
 

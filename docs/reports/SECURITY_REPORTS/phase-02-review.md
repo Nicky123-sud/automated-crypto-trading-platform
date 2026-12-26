@@ -31,8 +31,8 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 2.1.2 | Passwords of 64 or more characters allowed | pass | `MAX_PASSWORD_LENGTH = 1024` |
 | 2.1.3 | No truncation | pass | Argon2id over the full value; nothing truncates it (`api/tests/auth/test_passwords.py`) |
 | 2.1.4 | Any printable Unicode allowed | pass | No character-class restriction in the acceptance model |
-| 2.1.5 | Users can change their password | **fail** | No password-change route; #254 |
-| 2.1.6 | Change needs the current password | **fail** | Follows 2.1.5; #254 |
+| 2.1.5 | Users can change their password | **fail** | No password-change route; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_the_new_password_works_and_the_old_one_does_not` |
+| 2.1.6 | Change needs the current password | **fail** | Follows 2.1.5; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_a_wrong_password_and_a_wrong_code_get_one_answer_and_change_nothing` |
 | 2.1.7 | Checked against breached passwords | **fail** | Not screened; #254 |
 | 2.1.8 | Strength meter | N/A | No password form in Part A (screens are Part B) |
 | 2.1.9 | No composition rules | pass | Length only |
@@ -45,7 +45,7 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 2.3.1 | Initial passwords or codes random, short-lived | pass | Invitation tokens are 256-bit, stored as hashes and valid for 72 h; the user chooses the password at acceptance (`api/tests/admin/test_invitations.py::test_an_expired_token_is_refused_and_audited`) |
 | 2.4.1 | Passwords stored with an approved one-way function | pass | Argon2id profile (`ARGON2_PROFILE`), `api/tests/auth/test_passwords.py` |
 | 2.4.2 to 2.4.5 | Salt, iterations, pepper, PBKDF2 parameters | N/A | Argon2id with its own salt and cost parameters; PBKDF2 is not used |
-| 2.5.1 to 2.5.7 | Password recovery | N/A | No self-service recovery; recovery is the owner's offline procedure (`docs/operations/RUNBOOK.md`); TD-04 and S2-05 cover the owner's own recovery |
+| 2.5.1 to 2.5.7 | Password recovery | N/A | No self-service recovery; recovery is the owner's offline procedure (`docs/operations/RUNBOOK.md`); TD-04 and S2-05 cover the owner's own recovery. **Update, 25 Dec 2026 (TD-54, #381):** a link from the platform owner now exists. 2.5.2, 2.5.3, 2.5.4 and 2.5.6: **pass**, `api/tests/admin/test_password_reset.py`. 2.5.1: **pass with a condition**: the system sends nothing; the owner passes the link on privately, and it is useless without the authenticator code. 2.5.5 (the person is told of the change): **fail**, with 2.2.3 in #254 Part C. 2.5.7: N/A, a lost authenticator is not covered |
 | 2.7.x | Out-of-band verifiers | N/A | None used |
 | 2.8.1 | OTP has a defined lifetime | pass | 30 s step, one step either side: `api/tests/auth/test_totp.py::test_codes_within_one_step_are_accepted`, `::test_codes_outside_the_window_are_refused` |
 | 2.8.3 | Approved algorithms for OTP | pass | RFC 6238: `api/tests/auth/test_totp.py::test_rfc_6238_known_answers` |
@@ -72,7 +72,7 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 3.2.4 | Approved generation | pass | `secrets` module |
 | 3.3.1 | Logout invalidates the session | pass | `api/tests/auth/test_flow.py::test_logout_revokes_and_is_idempotent`; `api/tests/auth/test_current_session.py::test_a_logged_out_session_is_401` |
 | 3.3.2 | Re-authentication within 12 h or after 30 min idle (L2) | **fail** | Account-view sessions last 7 days with no idle timeout (admin 12 h, pending 5 min); #255. **Update, 25 Dec 2026 (TD-32): pass**, `api/tests/auth/test_session_lifetime.py` |
-| 3.3.3 | Other sessions ended after a password change | N/A | No password change (see 2.1.5, #254) |
+| 3.3.3 | Other sessions ended after a password change | N/A | No password change (see 2.1.5, #254). **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_every_other_session_ends_and_this_browser_stays_signed_in` |
 | 3.3.4 | Users can view and log out other sessions | **fail** | Not available; #255. **Update, 25 Dec 2026 (TD-32): pass**, same tests and `web/e2e/sessions.spec.ts` |
 | 3.4.1 | `Secure` attribute | pass | `api/tests/auth/test_flow.py::test_full_login_with_one_account` |
 | 3.4.2 | `HttpOnly` attribute | pass | Same test; the CSRF cookie alone is readable by design (`::test_csrf_cookie_is_readable_by_the_page`) |
@@ -125,7 +125,7 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 
 | Issue | Class | Items | State |
 |---|---|---|---|
-| #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | Open; not fixed here |
+| #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | 2.1.5 and 2.1.6 fixed by TD-31 Part A (25 Dec 2026); the rest open (Parts B and C) |
 | #255 | Session lifetime beyond the L2 re-authentication rule; no session listing | 3.3.2, 3.3.4 | Fixed by TD-32 (25 Dec 2026) |
 
 Also open and already tracked (not new findings): attempts that fail the step-up count toward the key-submission limit until #242 merges (TD-15 item 1, #184); the strict approval-contract notations are #246 (TD-30); external audit anchors are #249 (S7-04 Part A); the halt re-check before an entry is sent is TD-21 (#217, with S4-09).
