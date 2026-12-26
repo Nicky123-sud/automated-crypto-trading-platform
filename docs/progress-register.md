@@ -73,11 +73,21 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Difference from the ticket:** it puts any API change out of scope, but the browser had no way to know who holds a platform role. `GET /api/v1/auth/session` gains one read-only field, `admin_view_available` (true or false, about the caller only). No route, role or permission changed.
 - **Files changed:** `web/src/features/{admin-view,shell}/`, `web/src/api/`, `api/src/tradeapi/auth/routes.py`, `api/openapi.json`, `.github/scripts/e2e_seed.py` (a third throwaway user, the platform owner), tests, `SECURITY_CONTROLS.md` 5.2, `BROWSER_TESTS.md`.
 - **Tests executed (VERIFIED, local):** web suite 501 passed, with lint and types; sign-in and permission suites of the API 965 passed on a fresh database; browser test passed: a wrong code changes nothing, then into the admin view, Backtests, and back.
-- **Update on `main` at `b95e3f6`:** 1,651 API and 538 web tests, lint and types pass; the admin-view and menu browser tests pass in Chromium.
+- **Update on `main` at `d7ef79d`:** 1,051 sign-in and permission tests and 668 web tests, lint and types pass; the admin-view and menu browser tests pass in Chromium.
 - **Security findings:** none. An account-only user is not offered the control and the API answers 403.
 - **Known limitations:** the owner's admin view has no account data by design.
 - **Outstanding dependencies:** the owner's "merge N" (critical: sign-in code and a CI workflow line).
 - **Next recommended task:** S2-13b (#110).
+
+## 2026-12-25 S2-16 Part B (#277): no new risk while the environment is unverified (Claude Web, cloud session)
+- **Objective:** the bot takes no new risk when the platform cannot prove which environment it is in, and can always reduce risk.
+- **Implementation completed:** the risk service checks the environment on every decision, right after the halt, with the same reader the API uses. Unverified refuses the entry with `environment_unverified` and the reasons. A table says which actions add risk; the order-path tickets reuse it, and the rules for cancelling and reducing are now acceptance criteria of S4-08, S4-10, S4-11, S4-15 and S6-05.
+- **Files changed:** `libs/tradecore/src/tradecore/environment_source.py`, `risk/src/riskengine/{environment,pipeline,app}.py`, `api/src/tradeapi/environment.py`, `risk/Dockerfile`, `infra/compose/compose.yaml`, `risk/e2e/`, tests, docs.
+- **Tests executed (VERIFIED, cloud session):** see the PR.
+- **Security findings:** none. The check can only refuse. No limit, halt or exit changed.
+- **Known limitations:** entries are the only exposure-increasing action the service decides today. A refusal's row holds the environment's reasons; for any other decision the environment is in the log line only, because `risk_approvals` has no column for it.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** S2-15d, the environment indicator (dashboard lane).
 
 ## 2026-12-25 TD-38 (#318), Phase 4 run 5 backend 3: caller keys, compose wiring (K-3), account status in single-key mode (K-4), counters (K-5) (Claude Code)
 - **Objective:** make TD-33's per-account caller keys usable in the local stack, refuse a disabled account in single-key mode too, and count both 403 refusals on both endpoints.
@@ -155,6 +165,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the price check stops impossible prices, not optimistic ones. `afrikafx start` provisions the feed's login but does not start the feed yet. The bot and the risk service must be updated together.
 - **Outstanding dependencies:** #367 and #376 merge first; independent review; the owner's "merge N" (critical: risk engine, grants).
 - **Next recommended task:** #268.
+
+## 2026-12-25 TD-59 (#396): the browser check runs as parts side by side (Claude Code, cloud session)
+- **Objective:** the browser check finishes well inside its 30-minute limit, with every browser test it has.
+- **Implementation completed:** the `e2e` job is a matrix of five parts: `chromium`, `firefox`, and three that share out the security-key test files. Each has its own stack, users and report. `governance-checks` still needs `e2e`, so one failing part blocks the merge. A script in the `web` job lists the tests of the unsplit run and of the parts and fails when they differ.
+- **Files changed:** `.github/workflows/ci.yml`, `web/playwright.config.ts`, `web/scripts/check-e2e-parts.mjs` with its types and unit test, `BROWSER_TESTS.md`, `CI_CD_STRATEGY.md`, backlog, ticket.
+- **Tests executed (VERIFIED, local):** the unsplit list is the same 56 tests before and after; the parts hold the same 56 (27 in `chromium`, 26 in `firefox`, 1 with security keys, and the 2 sign-ins in each part); with the tests of the open #395 added, the same 63. The script's unit test fails it on a test in no part, in two parts, and on a part without its sign-in. Times: in the PR's CI run.
+- **Security findings:** none. No new permission, secret or action; the sign-in and request limits are unchanged.
+- **Known limitations:** four more jobs per run. Two of the security-key parts only sign in until #395 and the later key screens bring their tests.
+- **Outstanding dependencies:** #387 merges first (same workflow file); independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A.
 
 ## 2026-12-25 TD-58 (#387): the quality check's tests run side by side (Claude Code, cloud session)
 - **Objective:** the required checks finish well inside their limits, so merges do not wait for repeated runs.
@@ -284,6 +304,47 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #278, #279, #280.
 - **Next recommended task:** S2-15c (#284) and S2-15a (#281).
 
+
+## 2026-12-25 S2-18 (#291), S2-19 (#292), S2-17 Part B (#290): Markets, Performance and System Health pages (Claude Code, cloud session)
+- **Objective:** three more menu items open real pages fed by reads that already exist.
+- **Implementation completed:** Markets shows the three approved pairs with source, exchange time and freshness, and one candle chart with a text summary and a table. Performance shows the seven served metrics with basis, scope and time. System Health shows each service and the bot as reported, with the time of the check. The menu now has 6 live items and 7 PLANNED. Price and candle loading moved unchanged from the Overview into a shared file.
+- **Files changed:** `web/src/features/{markets,performance,system,overview,shell}/`, `web/src/app/(app)/`, `web/src/lib/`, `web/src/components/`, `web/e2e/market-pages.spec.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 516 passed; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling.
+- **Security findings:** none. No backend, session or client change; no package added.
+- **Known limitations:** 24 h change and volume are UNAVAILABLE and the equity, daily and per-pair views PLANNED, because no read serves them. For #290 the API reports three states and one shared check time: it never reports "degraded" or a last successful time, so #290 stays open until that criterion is decided.
+- **Outstanding dependencies:** #282, #283.
+- **Next recommended task:** S2-15e (#285) and S2-15k (#286).
+
+## 2026-12-25 S2-15e (#285) and S2-15k (#286): Overview, Orders and Research on the design system (Claude Code, cloud session)
+- **Objective:** the three first screens use the shared components, and no number stands without its unit, kind, source and time.
+- **Implementation completed:** the Overview adds available balance, closed trades and win rate from served data; prices, portfolio and metrics show unit and time; the chart has a text summary and a table, takes candle colours from tokens, and labels its source as served. Orders, fills and backtest runs use the shared table; on phones each row's details name the other values. Figures that no read serves are left out (D6).
+- **Files changed:** `web/src/features/{overview,orders,backtests,markets}/`, `web/src/components/`, `web/src/app/{tokens,globals}.css`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 532 passed, with the earlier Overview, paging and label tests unchanged; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling of the page.
+- **Security findings:** none. No backend, session or client change; no package added.
+- **Known limitations:** USDT is written by the page for net P&L, because the metrics read names no currency and every approved pair is quoted in USDT (A30).
+- **Outstanding dependencies:** #290, #291, #292.
+- **Next recommended task:** S2-15d (#287) and S2-20 (#293).
+
+## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
+- **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.
+- **Implementation completed:** `web/src/lib/brand.ts` holds the name, product line and tagline. Titles read "Page · AfrikaFX"; the sidebar, sign-in and sign-out pages show the name as text.
+- **Files changed:** `web/src/lib/brand.ts`, `web/src/components/Wordmark.tsx`, page titles in `web/src/app/`, `web/src/features/shell/Shell.tsx`, ticket file, this register.
+- **Tests executed (VERIFIED, local):** web suite 495 passed, every earlier test unchanged; lint, types and production build passed; titles read from the running pages; sign-in seen in Chromium at 1440 and 375 px in both themes.
+- **Security findings:** none. `web/src/features/auth/` is unchanged.
+- **Known limitations:** the authenticator app and the API document still say "Trading platform" (`auth/totp.py`, `settings.py`, `app.py`): backend files, outside this ticket. The logo follows in the next entry (#281).
+- **Outstanding dependencies:** #282, #283.
+- **Next recommended task:** S2-18 (#291).
+
+## 2026-12-25 S2-15a (#281): the AfrikaFX logo and icons (Claude Code, cloud session)
+- **Objective:** the approved artwork is in the application, safe to serve and registered.
+- **Owner's sign-off (25 Dec 2026, 13:13 UTC):** chose "Logo approved" on "Approve the final AfrikaFX logo artwork?".
+- **Implementation completed:** 13 SVG and 5 PNG files in `web/public/branding/`. Sign-in and sign-out show the stacked logo, the menu shows the symbol beside the name, and the browser tab has its icon. The pages import the files instead of using `app/icon.svg`, because the sign-in gate redirects that path before sign-in and `web/src/proxy.ts` may not change.
+- **Files changed:** `web/public/branding/`, `web/src/components/Logo.tsx`, `web/src/app/{layout.tsx,globals.css,login,logout}`, `web/src/features/shell/`, `web/src/branding.test.ts`, `docs/brand/`, ticket file, this register.
+- **Tests executed (VERIFIED, local):** web suite 552 passed; lint, types and production build passed. Signed out, the logo and both icons answer 200 from the running build; seen in Chromium at 375 and 1440 px in both themes, no console error.
+- **Security findings:** none. The test refuses scripts, images, links, filters, gradients and embedded data in any SVG.
+- **Known limitations:** no trademark search or legal review has been made (C1); internal use only.
+- **Outstanding dependencies:** #284.
+- **Next recommended task:** S2-18 (#291).
 
 ## 2026-12-25 S2-16 Part A: which environment this is, verified by the server (#277) (Claude Web, cloud session)
 - **Objective:** one server-side answer to "is this development, testnet or paper trading?", so the dashboard never guesses.
