@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Fetcher } from "./client";
 import { readEnvironment, readStrategies } from "./reads";
@@ -38,5 +41,34 @@ describe("the two reads", () => {
 
   it("strategies in an unknown shape are a failure", async () => {
     expect(await readStrategies(answers(200, "{}"))).toMatchObject({ ok: false, code: "invalid_response" });
+  });
+});
+
+describe("a page refreshing itself does not keep the session alive (A67)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it("a repeated read says that the user did nothing", async () => {
+    const sent = vi.fn(() => Promise.resolve(Response.json({})));
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("fetch", sent);
+    const reads = await import("./reads");
+    await reads.readEnvironment(); // the page was opened
+    await reads.readEnvironment();
+    await reads.readStrategies();
+    const background = (sent.mock.calls as unknown as [string, RequestInit][]).map(
+      ([, init]) => "X-Background" in (init.headers as Record<string, string>),
+    );
+    expect(background).toEqual([false, true, true]);
+  });
+
+  it("only client.ts calls fetch itself", () => {
+    const src = join(import.meta.dirname, "..");
+    const callers = (readdirSync(src, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !f.includes(".test."))
+      .filter((f) => /(?<![\w.])(?:(?:window|globalThis)\.)?fetch\(/.test(readFileSync(join(src, f), "utf8")));
+    expect(callers).toEqual([join("api", "client.ts")]);
   });
 });

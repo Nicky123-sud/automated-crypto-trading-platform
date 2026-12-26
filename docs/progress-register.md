@@ -287,7 +287,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the pictures add about 12 MB to the repository, and more each time they change. The checklist for a person (screen readers, zoom, high contrast) is not done, so #288 stays open.
 - **Outstanding dependencies:** #284 to #287, #290 to #293; a person for `docs/development/ACCESSIBILITY_CHECKLIST.md`.
 - **Next recommended task:** close the S2-15 epic (#276) when its criteria have evidence.
-
 ## 2026-12-25 S2-16 Part A: which environment this is, verified by the server (#277) (Claude Web, cloud session)
 - **Objective:** one server-side answer to "is this development, testnet or paper trading?", so the dashboard never guesses.
 - **Implementation completed:** `tradecore.environment.verify` (one pure function, for the risk service to share in Part B) and `GET /api/v1/environment` for any signed-in user. The declared `TRADING_MODE` is checked against the bot's configuration with the bot's own start guard. Anything unset, unknown, unreadable or inconsistent, and any production host anywhere in the exchange settings, is `unverified` with fixed reasons. The API logs the answer at start.

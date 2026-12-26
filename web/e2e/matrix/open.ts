@@ -23,6 +23,8 @@ export const OTHER_SCREENS: readonly Screen[] = [
   { name: "performance", path: "/performance", view: "viewer", heading: /^Performance/ },
   { name: "system-health", path: "/system-health", view: "viewer", heading: /^System/ },
   { name: "not-trading", path: "/not-trading", view: "viewer", heading: /trading/i },
+  { name: "security-keys", path: "/security-keys", view: "viewer", heading: /^Security keys/ },
+  { name: "sessions", path: "/sessions", view: "viewer", heading: /^Your sessions/ },
 ];
 
 export async function openScreen(page: Page, screen: Screen, state: FixtureState): Promise<void> {

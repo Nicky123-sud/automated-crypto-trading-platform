@@ -19,6 +19,7 @@ import type {
   SystemHealth,
 } from "../../src/api/client";
 import type { StrategyConfigs } from "../../src/api/reads";
+import type { OwnSessions, SecurityKey } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
 export type FixtureState = (typeof STATES)[number];
@@ -174,13 +175,25 @@ const notTrading: NotTrading = {
   items: [{ strategy: "example_strategy", pair: "BTC/USDT", reasons: ["strategy_no_g2_pass", "spread_too_wide"], as_of: T }],
 };
 
-const config = { strategy: "example_strategy", pairs: ["BTC/USDT", "ETH/USDT"], timeframe: "1h", allocation: "0.10", params: { example_setting: "1" }, config_hash: "d".repeat(64), created_at: T, cancelled_at: null, superseded_at: null, superseded_by: null };
+const config = { strategy: "example_strategy", pairs: ["BTC/USDT", "ETH/USDT"], timeframe: "1h", allocation: "0.10", params: { example_setting: "1" }, config_hash: "d".repeat(64), created_at: T, cancelled_at: null, withdrawn_at: null, superseded_at: null, superseded_by: null };
 const strategies: StrategyConfigs = {
   configs: [
     { ...config, config_id: "c2", version: 2, risk_increasing: true, state: "proposed", approved_at: null, effective_at: null },
     { ...config, config_id: "c1", version: 1, risk_increasing: false, state: "effective", approved_at: T, effective_at: T },
   ],
   in_force: { example_strategy: "c1" },
+};
+
+const keys: SecurityKey[] = [
+  { id: "k1", label: "Example key", aaguid: null, transports: ["usb"], backup_eligible: false, backup_state: false, created_at: T, last_used_at: null, revoked_at: null, revoked_reason: null },
+];
+const ownSessions: OwnSessions = {
+  sessions: [
+    { id: "00000000-0000-4000-8000-0000000000b1", browser: "chrome", system: "windows", context: "viewer", current: true, created_at: T, last_seen_at: T, expires_at: "2026-01-15T18:00:00.000Z" },
+    { id: "00000000-0000-4000-8000-0000000000b2", browser: "safari", system: "ios", context: "viewer", current: false, created_at: T, last_seen_at: T, expires_at: "2026-01-15T18:00:00.000Z" },
+  ],
+  idle_minutes: 30,
+  as_of: T,
 };
 
 /** The answer for one read, or `null` for "service unavailable". */
@@ -205,6 +218,8 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/backtests/${RUN_ID}`]: run,
     "/not-trading-because": notTrading,
     "/strategies": strategies,
+    "/webauthn/credentials": keys,
+    "/auth/sessions": ownSessions,
   };
   return answers[path] ?? null;
 }
