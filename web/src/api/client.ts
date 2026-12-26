@@ -60,12 +60,16 @@ export interface ApiFailure {
   status: number;
   /** The API's error code, or `unavailable` / `invalid_response`. */
   code: string;
+  /** The API's own words, only for the codes in `EXPLAINED`; every other text stays unread. */
+  message?: string;
 }
 export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 
 export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 export const CSRF_HEADER = "X-CSRF-Token";
+/** Refusals whose reason the user needs, and which the API words without any submitted value. */
+const EXPLAINED = ["key_refused"];
 const UNAVAILABLE: ApiFailure = { ok: false, status: 0, code: "unavailable" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -104,7 +108,11 @@ export async function call<T>(
   }
   if (!response.ok) {
     const code = isRecord(body) && typeof body.code === "string" ? body.code : "http_error";
-    return { ok: false, status: response.status, code };
+    const failure: ApiFailure = { ok: false, status: response.status, code };
+    if (EXPLAINED.includes(code) && isRecord(body) && typeof body.message === "string") {
+      failure.message = body.message;
+    }
+    return failure;
   }
   if (!isRecord(body)) {
     return { ok: false, status: response.status, code: "invalid_response" };
