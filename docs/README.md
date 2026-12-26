@@ -12,6 +12,8 @@ Start here. A new session or contributor should read in this order:
 
 AfrikaFX master specification (proposal, 10 Dec 2026): [product/afrikafx/README.md](product/afrikafx/README.md) (assessment, PRD, architecture, capability matrix, accounting and profit allocation, risk register, testing, roadmap, Claude Code batch 12, investor description).
 
+AfrikaFX brand and design system: [brand/BRAND_GUIDELINES.md](brand/BRAND_GUIDELINES.md) (name, logo, wording), [brand/DESIGN_SYSTEM.md](brand/DESIGN_SYSTEM.md) (colours, type, status words, components, accessibility) and [brand/ASSET_REGISTER.md](brand/ASSET_REGISTER.md) (every logo and font file with its licence).
+
 Latest audit: [reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md](reports/PROJECT_ALIGNMENT_REPORT_2026-12-05.md) (product alignment against the owner's 5 Dec directive). Earlier: [reports/BASELINE_AUDIT_2026-12-03.md](reports/BASELINE_AUDIT_2026-12-03.md).
 
 ## Map from the master project instructions (3 Dec 2026) to actual files

@@ -10,6 +10,7 @@ import base64
 import binascii
 import sys
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
@@ -18,6 +19,7 @@ from uuid import UUID
 from pydantic import Field, SecretStr, ValidationError, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from tradeapi.auth.sessions import SessionLimits
 from tradeapi.client_ip import Network, parse_networks
 
 ENV_PREFIX = "API_"
@@ -177,6 +179,10 @@ class Settings(BaseSettings):
     trusted_proxies: Annotated[tuple[Network, ...], NoDecode] = Field(
         default=(), validation_alias="TRUSTED_PROXIES"
     )
+    # TD-32 (A67): how long a sign-in lasts. The defaults are also the maximums: a deployment may
+    # only shorten them. (API_SESSION_ABSOLUTE_MINUTES, API_SESSION_IDLE_MINUTES)
+    session_absolute_minutes: int = Field(default=720, ge=5, le=720)
+    session_idle_minutes: int = Field(default=30, ge=5, le=30)
     # The one local dry-run Freqtrade bot (S2-08): bound to at most one account. Every other
     # account's portfolio and metrics are "unavailable", never zero. Unset: all unavailable.
     freqtrade_dryrun_account_id: UUID | None = Field(
@@ -195,6 +201,13 @@ class Settings(BaseSettings):
     # accepted here: an unknown or missing value answers "unverified", it never stops the API.
     trading_mode: str | None = Field(default=None, validation_alias="TRADING_MODE")
     engine_config: Path | None = Field(default=None, validation_alias="TRADEPLAT_ENGINE_CONFIG")
+
+    @property
+    def session_limits(self) -> SessionLimits:
+        return SessionLimits(
+            absolute=timedelta(minutes=self.session_absolute_minutes),
+            idle=timedelta(minutes=self.session_idle_minutes),
+        )
 
     @field_validator("database_url")
     @classmethod
