@@ -268,6 +268,21 @@ class Run:
                 missing.append((pair, version, at))
         return missing
 
+    def only_refused(self, reason: str) -> bool:
+        """Whether a pair was refused for ``reason`` under a version that never got an approval."""
+        asked = [
+            r
+            for r in self.rows(
+                "SELECT symbol, config_version, decision, reasons, stop_price"
+                " FROM risk_approvals WHERE account_id = :a"
+            )
+            if r.stop_price not in self.asked
+        ]
+        approved = {(r.symbol, r.config_version) for r in asked if r.decision == "approve"}
+        return any(
+            reason in r.reasons and (r.symbol, r.config_version) not in approved for r in asked
+        )
+
     def refusals(self, pair: str) -> set[str]:
         found = self.rows(
             "SELECT DISTINCT unnest(reasons) FROM risk_approvals WHERE account_id = :a"
@@ -745,7 +760,11 @@ class Run:
         filled = sum(found == ("approved", set(), "filled") for found in seen)
         self.check("three signals show their filled order", filled == 3, filled)
         refused = {word for outcome, words, _ in seen if outcome == "refused" for word in words}
-        limits = {"exposure_cap_total", "daily_loss_limit"}
+        # An approval earlier in the same candle stays on record, so the refusal for the day's loss
+        # is certain to show only for a pair that was never approved.
+        limits = {"exposure_cap_total"}
+        if self.only_refused("daily_loss_limit"):
+            limits.add("daily_loss_limit")
         self.check(
             "refused signals show the limit that refused them", refused >= limits, sorted(refused)
         )
