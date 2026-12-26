@@ -112,6 +112,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk service, strategy code, migration, access policy). Stacked on S4-26 Part A (#331) and S6-14 Part A (#332).
 - **Next recommended task:** S6-16 Part B: an outside channel behind an interface with repeats, alerts on disk, memory and backups, the dashboard page, and the drill on the owner's computer. #334 stays open.
 
+
 ## 2026-12-26 S6-14 Part A (#332): the local stack comes back by itself (Claude Web, cloud session)
 - **Objective:** a crash, a Docker restart or a reboot no longer needs a person, and changes no halt.
 - **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`; the risk service counts only a reconciliation that succeeded after it started itself.
@@ -159,6 +160,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0031 and 0032 are reserved by other branches: whichever merges second is re-pointed.
 - **Next recommended task:** S4-26 Part B, the Trading signals page.
+
 
 
 ## 2026-12-25 TD-54 (#381): a one-time link for a forgotten password (Claude Code, cloud session)
