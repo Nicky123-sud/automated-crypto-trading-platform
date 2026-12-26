@@ -43,7 +43,7 @@ const KNOWN: Record<string, string> = {
 
 /** A plain sentence for a reason code; unknown codes are shown as they are. */
 export function describe(code: string): string {
-  const known = KNOWN[code];
+  const known = Object.hasOwn(KNOWN, code) ? KNOWN[code] : undefined;
   if (known !== undefined) return known;
   if (code.endsWith("_not_configured")) {
     return `${code.slice(0, -"_not_configured".length).replace(/_/g, " ")}: no approved threshold yet`;

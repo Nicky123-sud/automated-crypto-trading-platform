@@ -125,6 +125,28 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #333 (this is stacked on it); independent review; the owner's "merge N" (critical).
 - **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
 
+## 2026-12-26 S4-26 Part B (#331): the Trading signals page (Claude Code, cloud session)
+- **Objective:** the owner sees each time the practice bot's strategy wanted to buy, and why it did or did not.
+- **Implementation completed:** `/signals` lists the recorded signals, newest candle first, with the outcome, the order's own state for an approved signal, every reason in plain words, prices, stop, strategy version and source. A menu link stands beside "Not trading because".
+- **Technical decisions:** "Approved" and the order's state are separate, because an approval is not a trade. An unknown reason or state is shown as it came. A failed or unreadable answer says so and is never an empty list. The read goes through the shared request wrapper, so the page does not hold off the idle sign-out.
+- **Files changed:** `web/src/features/signals/`, `web/src/app/(app)/signals/page.tsx`, `web/src/api/reads.ts`, `web/src/features/{orders/Orders.tsx,orders/view.ts,gate/view.ts,shell/nav.ts}`, tests, `web/e2e/signals.spec.ts`, this file.
+- **Tests executed (local, VERIFIED):** web suite 656 passed; lint, types and production build passed; seen in Chromium with made-up answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling. NOT VERIFIED until CI: `e2e/signals.spec.ts` against the seeded stack.
+- **Security findings:** none. No strategy parameter or indicator value is served or shown (A32); another account answers 404. No package added.
+- **Known limitations:** practice accounts only, as in Part A. The page is read once per visit and does not refresh itself.
+- **Outstanding dependencies:** Part A, #293 (the shared reads file), an independent review and the owner's "merge N".
+- **Next recommended task:** S2-15f (#288), the reference pictures.
+
+## 2026-12-26 S4-26 Part A (#331): every entry signal of the practice bot is recorded once, with what became of it (Claude Web, cloud session)
+- **Objective:** the owner can see what the bot wanted to do and why it did or did not trade. Part A is the record and its read; Part B is the page.
+- **Implementation completed:** migration 0033 (`trading_signals`, written only through `trading_signal_record`, read only through `trading_signal_page`); `POST /v1/practice/signals` on the risk service; the strategy base records each entry signal of a loop on the next one (approved, refused or not asked, with a fixed reason word); `GET /api/v1/accounts/{account_id}/signals`.
+- **Technical decisions:** one row for each strategy, configuration version, pair and candle. The link to the decision is the bot's own request id, never a match on price or time. "Not asked" never replaces an answer and a refusal never replaces an approval; a second approval in the same candle (the first entry was cancelled) replaces the first. A refusal shows the risk service's own reasons, those of the first refusal with that answer. The API reads through a function, so it still has no access to `risk_approvals`.
+- **Files changed:** `db/migrations/versions/0033_trading_signals.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_client,risk_http}.py`, `api/src/tradeapi/{app.py,orders/routes.py,orders/signals.py}`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, three architecture documents, this file.
+- **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
+- **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
+- **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0031 and 0032 are reserved by other branches: whichever merges second is re-pointed.
+- **Next recommended task:** S4-26 Part B, the Trading signals page.
+
 ## 2026-12-26 S6-15 (#333): encrypted local backups, and a restore that is proven (Claude Web, cloud session)
 - **Objective:** one wrong command or a failed disk no longer loses all state.
 - **Implementation completed:** `afrikafx backup` (encrypted while it is dumped, read back, 14 kept, logged), `backup --nightly` (Windows Task Scheduler), `restore-check` (the drill, in a temporary database server), `restore` (fills an empty database only; everything comes back halted and signed out), a `Backups` line in `status`, and a backup before `start` updates the tables.
@@ -407,6 +429,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** USDT is written by the page for net P&L, because the metrics read names no currency and every approved pair is quoted in USDT (A30).
 - **Outstanding dependencies:** #290, #291, #292.
 - **Next recommended task:** S2-15d (#287) and S2-20 (#293).
+
+## 2026-12-25 S2-15d (#287) and S2-20 (#293): environment label and Strategies page (Claude Code, cloud session)
+- **Objective:** say which environment this is only when the backend verified it, and show which strategy configuration is in force and why the bot is not trading.
+- **Implementation completed:** the top-bar label names LOCAL DRY-RUN, PAPER TRADING or TESTNET only for a known mode that `GET /api/v1/environment` calls verified; an error, a ten-second timeout or anything else is ENVIRONMENT UNVERIFIED; it is read every 60 s. `/strategies` lists every version with the API's own state, pairs and times, its settings, and the gate's reasons. Read-only.
+- **Files changed:** `web/src/api/reads.ts` (GET only; `client.ts` unchanged as both tickets require), `web/src/features/{shell,strategies}/`, `web/src/app/(app)/strategies/`, `web/src/components/StatusBadge.tsx`, `web/src/lib/usePolled.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 594 passed; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error. The new browser test `web/e2e/strategies.spec.ts` runs in CI only: NOT VERIFIED until the PR runs it.
+- **Security findings:** none. No write path, no backend, session or client change; no package added.
+- **Known limitations:** approving and cancelling a configuration stay outside this page (#55). The label's answer is checked in code, because the generated API types gain this endpoint only with #277.
+- **Outstanding dependencies:** #277 on `main` (until then the label reads ENVIRONMENT UNVERIFIED); #282, #283.
+- **Next recommended task:** S2-15f (#288).
 
 ## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
 - **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.

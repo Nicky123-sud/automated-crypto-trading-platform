@@ -62,14 +62,14 @@ export function gateForSession(
   return activeAccount ? null : { kind: "no_account" };
 }
 
-function gate(result: { status: number }): Gate {
+export function gate(result: { status: number }): Gate {
   if (result.status === 401) return { kind: "signin" };
   if (result.status === 403) return { kind: "forbidden" };
   if (result.status === 404) return { kind: "not_found" };
   return { kind: "unavailable" };
 }
 
-const text = (value: string | null | undefined): string =>
+export const text = (value: string | null | undefined): string =>
   typeof value === "string" && value.length > 0 ? value : "unavailable";
 
 function order(item: OrderItem, index: number): OrderRowView {
