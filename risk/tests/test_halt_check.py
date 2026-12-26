@@ -42,6 +42,11 @@ def post(raw: bytes, headers: dict[str, str] | None = None, *, at: int = NOW) ->
     return answer.status_code, answer.json()
 
 
+async def _active(*_: object) -> bool:
+    """TD-38 K-4: the account status is read in single-key mode too; active here."""
+    return True
+
+
 @pytest.fixture
 def halt_reads(monkeypatch: pytest.MonkeyPatch) -> list[object]:
     """Replaces the halt read; records the account each call asked about."""
@@ -53,6 +58,7 @@ def halt_reads(monkeypatch: pytest.MonkeyPatch) -> list[object]:
         return state["halt"]
 
     monkeypatch.setattr(risk_app, "_halt_of", fake)
+    monkeypatch.setattr(risk_app, "_account_active", _active)  # TD-38 K-4
     seen.append(state)  # the first element lets a test change the answer
     return seen
 

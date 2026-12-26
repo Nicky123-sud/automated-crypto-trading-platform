@@ -52,7 +52,15 @@ def headers_for(
     return auth.signed_headers(key, "POST", path, data, now=lambda: at)
 
 
-def test_a_signed_request_reaches_the_pipeline(client: TestClient) -> None:
+def test_a_signed_request_reaches_the_pipeline(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from riskengine import app as app_module  # noqa: PLC0415 - patched for this test only
+
+    async def active(*_: object) -> bool:  # TD-38 K-4: the status is read in this mode too
+        return True
+
+    monkeypatch.setattr(app_module, "_account_active", active)
     data = body()
     response = post(client, data, headers_for(data))
     # No database here: the signed request is decided (and refused) but cannot be recorded.

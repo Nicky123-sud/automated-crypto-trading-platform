@@ -52,12 +52,18 @@ def assert_signed_for(answer: Any, path: str, request_signature: str) -> None:
     )
 
 
+async def _active(*_: object) -> bool:
+    """TD-38 K-4: the account status is read in single-key mode too; active here."""
+    return True
+
+
 @pytest.fixture
 def clear_halt(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake(_engine: object, _account: object) -> Halt:
         return Halt(False, None, False, None)
 
     monkeypatch.setattr(risk_app, "_halt_of", fake)
+    monkeypatch.setattr(risk_app, "_account_active", _active)  # TD-38 K-4
 
 
 CASES = [

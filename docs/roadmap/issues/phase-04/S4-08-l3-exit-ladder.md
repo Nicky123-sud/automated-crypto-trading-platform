@@ -56,6 +56,8 @@ On equity at or below the floor (C0 x 0.90), or when the owner raises L3, protec
 ## Acceptance criteria
 All ten requirements proved by tests; no buy order and no automatic sell is producible; the floor trigger and owner raise both reach L3; every transition is audited; the report states that the floor is a trigger, not a guaranteed maximum loss.
 
+- **Environment unverified (S2-16, #277):** while the environment is `unverified` (`riskengine.environment`), closing and reducing positions, emergency reduction and the owner's L3 actions stay allowed; no confirmed protective stop is cancelled automatically, and a cancel first reads the order's current state and is refused or escalated if it would leave a position without its stop; every action is recorded with the environment and its reasons. Tested.
+
 ## Test commands
 ```sh
 uv run ruff check . && uv run ruff format --check . && uv run mypy

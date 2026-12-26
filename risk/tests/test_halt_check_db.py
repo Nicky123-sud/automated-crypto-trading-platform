@@ -78,7 +78,20 @@ def test_the_platform_halt_is_reported_for_every_account(
         )
 
 
-def test_an_unknown_account_is_halt_unknown(checker: TestClient) -> None:
+def test_an_unknown_account_is_refused_before_the_halt_is_read(checker: TestClient) -> None:
+    """TD-38 K-4: an account that does not exist is not active (0022), in single-key mode too."""
+    assert check(checker, uuid.uuid4()) == (403, {"halted": True, "reasons": ["account_disabled"]})
+
+
+def test_a_missing_halt_row_is_halt_unknown(
+    checker: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even if the status read said active, no halt row is never read as "not halted"."""
+
+    async def active(*_: object) -> bool:
+        return True
+
+    monkeypatch.setattr(risk_app, "_account_active", active)
     assert check(checker, uuid.uuid4()) == (503, {"halted": True, "reasons": ["halt_unknown"]})
 
 
