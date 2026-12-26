@@ -19,7 +19,7 @@ import type {
   SystemHealth,
 } from "../../src/api/client";
 import type { SignalPage, StrategyConfigs } from "../../src/api/reads";
-import type { OwnSessions, SecurityKey } from "../../src/api/security";
+import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
 export type FixtureState = (typeof STATES)[number];
@@ -207,6 +207,16 @@ const ownSessions: OwnSessions = {
   as_of: T,
 };
 
+// No key is stored: a made-up answer never calls itself testnet.
+const exchangeKey: ExchangeKeyStatus = { account_id: ACCOUNT_ID, present: false, source: "unavailable" };
+const user = { disabled: false, erased: false, created_at: T, platform_role: "user" };
+const users: PlatformUser[] = [
+  { ...user, id: "00000000-0000-4000-8000-0000000000c1", email: "owner@example.invalid", platform_role: "owner" },
+  { ...user, id: "00000000-0000-4000-8000-0000000000c2", email: "person@example.invalid" },
+  { ...user, id: "00000000-0000-4000-8000-0000000000c3", email: "stopped@example.invalid", disabled: true },
+  { ...user, id: "00000000-0000-4000-8000-0000000000c4", email: null, disabled: true, erased: true },
+];
+
 /** The answer for one read, or `null` for "service unavailable". */
 export function answer(url: URL, state: FixtureState, view: View): object | null {
   const path = url.pathname.replace("/api/v1", "");
@@ -230,6 +240,8 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     "/not-trading-because": notTrading,
     "/strategies": strategies,
     [`/accounts/${ACCOUNT_ID}/signals`]: signals,
+    [`/accounts/${ACCOUNT_ID}/exchange-key`]: exchangeKey,
+    "/platform/users": users,
     "/webauthn/credentials": keys,
     "/auth/sessions": ownSessions,
   };

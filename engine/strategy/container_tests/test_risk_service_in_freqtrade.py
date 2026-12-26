@@ -84,6 +84,7 @@ APPROVE = (
         "quantity": "0.5",
         "client_order_id": CLIENT_ID,
         "risk_amount": "1",
+        "entry_price": "100.00000000",
         "approval_id": APPROVAL_ID,
     },
 )
@@ -141,9 +142,9 @@ class RiskServiceTests(unittest.TestCase):
             "BTC/USDT", START, 100.0, 100.0, 5.0, 1e9, 1.0, None, "long"
         )
 
-    def confirm(self, instance: SignalWithStop, amount: float) -> bool:
+    def confirm(self, instance: SignalWithStop, amount: float, rate: float = 100.0) -> bool:
         return instance.confirm_trade_entry(
-            "BTC/USDT", "limit", amount, 100.0, "GTC", START, None, "long"
+            "BTC/USDT", "limit", amount, rate, "GTC", START, None, "long"
         )
 
     def test_dry_run_uses_the_risk_service_and_the_stake_is_the_approved_quantity(self) -> None:
@@ -226,6 +227,16 @@ class RiskServiceTests(unittest.TestCase):
         instance = self.strategy()
         self.stake(instance)
         self.assertIs(self.confirm(instance, 0.6), False)
+
+    def test_a_rate_above_the_approved_price_is_refused_and_logged(self) -> None:
+        """TD-37: equal passes, one tick above does not, and nothing is asked again."""
+        instance = self.strategy()
+        amount = self.stake(instance) / 100.0
+        with self.assertLogs(base_module.log, "INFO") as logs:
+            self.assertIs(self.confirm(instance, amount, 100.01), False)
+        self.assertIn("rate_above_approved_price", logs.output[-1])
+        self.stake(instance)
+        self.assertIs(self.confirm(instance, amount, 100.0), True)
 
     def test_exits_never_call_the_service_even_while_halted(self) -> None:
         Service.answers["/v1/halt-check"] = (200, {"halted": True, "reasons": ["account_halt:L2"]})

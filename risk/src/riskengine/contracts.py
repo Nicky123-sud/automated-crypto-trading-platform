@@ -139,6 +139,7 @@ class ApprovalResponse(BaseModel):
     quantity: str | None = None
     client_order_id: str | None = None
     risk_amount: str | None = None
+    entry_price: str | None = None  # TD-37: the price an approval was sized at; None on a refusal
     approval_id: UUID | None = None
 
 

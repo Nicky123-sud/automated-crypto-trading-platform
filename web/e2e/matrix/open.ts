@@ -26,6 +26,13 @@ export const OTHER_SCREENS: readonly Screen[] = [
   { name: "signals", path: "/signals", view: "viewer", heading: /^Trading signals/ },
   { name: "security-keys", path: "/security-keys", view: "viewer", heading: /^Security keys/ },
   { name: "sessions", path: "/sessions", view: "viewer", heading: /^Your sessions/ },
+  { name: "settings", path: "/settings", view: "viewer", heading: /^Settings/ },
+  { name: "exchange-key", path: "/exchange-key", view: "viewer", heading: /^Exchange key/ },
+  { name: "users", path: "/users", view: "admin", heading: /^Users and invitations/ },
+  { name: "practice-balance", path: "/practice-balance", view: "admin", heading: /^Practice balance/ },
+  // Made-up tokens: these two pages ask the API nothing before the form is sent.
+  { name: "invite", path: `/invite#token=${"x".repeat(43)}`, view: "viewer", heading: /^Join the platform/ },
+  { name: "reset", path: `/reset#token=${"x".repeat(43)}`, view: "viewer", heading: /^Choose a new password/ },
 ];
 
 export async function openScreen(page: Page, screen: Screen, state: FixtureState): Promise<void> {
