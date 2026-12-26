@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from risk_signing import PAPER
 from riskengine import capital, pipeline
 from riskengine.capital import CapitalError, CapitalState, base_floor, effective_floor, observe
 from riskengine.contracts import ApprovalRequest
@@ -318,7 +319,12 @@ def a_good_day(capital_view: Capital | None) -> Daily:
 
 def decide(capital_view: Capital | None, halt: Halt | None = NOT_HALTED) -> tuple[str, ...]:
     decision = pipeline.decide_safely(
-        REQUEST, halt, a_good_day(capital_view), capital_view, reconciliation=RECONCILED
+        REQUEST,
+        halt,
+        a_good_day(capital_view),
+        capital_view,
+        environment=PAPER,
+        reconciliation=RECONCILED,
     )
     assert decision.decision == "refuse" and decision.quantity is None
     return decision.reasons

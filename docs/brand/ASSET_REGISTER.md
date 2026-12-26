@@ -2,7 +2,7 @@
 
 Every logo, icon and font file in this repository has a row here with its origin, author, version and licence. A file without a row may not be merged.
 
-**State on 25 Dec 2026:** the two font files are in the repository. The logo and icons are still planned; the PR that adds a file fills in its final path, version and SHA-256.
+**State on 25 Dec 2026:** the two font files and the 18 logo and icon files are in the repository.
 
 ## What the owner allowed (D3) and what it does not cover
 Owner, 15 Dec 2026, 15:14 UTC: "approve D3" ([decision register](../decision-register.md), A74).
@@ -12,41 +12,40 @@ Owner, 15 Dec 2026, 15:14 UTC: "approve D3" ([decision register](../decision-reg
 
 Because the repository is public, anyone can copy these files. Publishing them here does not give anyone a licence to use the AfrikaFX name or logo.
 
-## Logo and icons (planned, S2-15a #281)
+## Logo and icons (S2-15a #281)
 | Field | Value |
 |---|---|
+| Folder | `web/public/branding/` |
 | Origin | Original vector artwork for logo Concept 2. The Africa outline is plotted from about 100 hand-listed coastline coordinates (public geographic facts), not traced from the reference image |
-| Author | Prepared by Claude for the owner, 15 Dec 2026 |
-| Version | Draft, revision 2 (15 Dec 2026). The final version follows the optical-kerning pass and the owner's words "logo approved" |
+| Author | Prepared by Claude for the owner, 15 and 25 Dec 2026 |
+| Version | 1.0 (25 Dec 2026): draft revision 2 after the optical-kerning pass, with the wordmark of the stacked logo centred |
+| Approval | The owner chose "Logo approved" on the question "Approve the final AfrikaFX logo artwork?", 25 Dec 2026, 13:13 UTC |
 | Fonts inside the artwork | Space Grotesk Bold 2.000 (wordmark) and Inter Medium 4.001 (tagline), both converted to outlines. The OFL allows this |
 | Licence | Owner's brand asset; no licence is granted to others |
-| Planned paths | `web/public/branding/`, `web/src/app/icon.svg`, `web/src/app/apple-icon.png` |
+| Provenance data | The review copies carried an embedded content-credentials block that names Claude as the provider. It is not in these files, because it is invalid once a file is edited; this table records the origin instead |
 
-Draft files, so that a later change to the artwork is visible. The hashes will change with the kerning pass:
+`web/src/branding.test.ts` checks each file against this table and refuses scripts, images, links, filters, gradients and embedded data.
 
-| File | Type | SHA-256 of the draft |
-|---|---|---|
-| `afrikafx-app-icon.svg` | SVG | `568cf6588b9f14f87ff56cbd6812b5b29b2f5afd06af9af1745c9cddd88fdaeb` |
-| `afrikafx-favicon.svg` | SVG | `e920e487b264a4ab26528fbd6119c8b7b81fba432ed09d2d07c4aabdfe2b05bc` |
-| `afrikafx-logo-dark.svg` | SVG | `0dd9dedf0f5aa3b26db60a8b7b3023528616241a05cdc0d9d5153d315ee1aa09` |
-| `afrikafx-logo-light.svg` | SVG | `674cf37e39cf5401ecb0417c393970690b9625daaaffbc3b5dd8188f8445281c` |
-| `afrikafx-logo-mono-black.svg` | SVG | `0441a5fb1600ecc51f1b3e7853aa598d50b2ed950f88343874c49c0d2c33ea29` |
-| `afrikafx-logo-mono-white.svg` | SVG | `f8f04e892c16d9bd4853fa4cfd20bf76e0a5e138415146e9985f91374b091b58` |
-| `afrikafx-logo-primary.svg` | SVG | `0aa307e90c9247655af15beaf2dd560b30713a12a21ecf8b47ba324bd21ff0dd` |
-| `afrikafx-logo-single-colour.svg` | SVG | `72d454f3f639eb678b48bd3d37a637503278831506cd304b7a05639e67a8cbe9` |
-| `afrikafx-logo-stacked-dark.svg` | SVG | `148bc03e08e495ddbfde1d5301bd6aedf136cb1a7d761c70057f59f5c1f50c60` |
-| `afrikafx-logo-stacked.svg` | SVG | `2fd56487c7e7cef63f42fc4822492ac4b47b3faac1786572351e5eb0cb35b9a7` |
-| `afrikafx-symbol-dark.svg` | SVG | `92863e52f6b4ab8397d90f143d3280796433b6bf086a3537d79580f7a1925130` |
-| `afrikafx-symbol-small.svg` | SVG | `98895b04f9b37da40911d41131144763b0749f594e3251d7f5f2edcfc2376e4c` |
-| `afrikafx-symbol.svg` | SVG | `356bf8f617e38884ec4c9c0b7ebb842d5a95d7c2086e2ff7362f08aaacef2dda` |
-| `afrikafx-app-icon-180.png` | PNG | `b0b04290b4723d55534eabf0b9cb218041cf70a39e173f5790661b050b0806a4` |
-| `afrikafx-app-icon-192.png` | PNG | `2c61e7dc8ee37e83e283f2264694a4700510256a58324be8dd5600584d7e49cf` |
-| `afrikafx-app-icon-512.png` | PNG | `8847f24faf129b5db14f9a0ca44ac8413690174dadc9facec3237debe0b5d430` |
-| `afrikafx-favicon-16.png` | PNG | `ac0bb7cf9bbe5549c26763db4d1de0a97c6f1a9ee2d2a1d2fbc64af9f4cbc4f8` |
-| `afrikafx-favicon-32.png` | PNG | `310b59fb3cabab17e3b96a1f08780ebf0085031bca264a4cf822291898e6bfcf` |
-| `afrikafx-logo-dark-1700.png` | PNG | `a81d54494686fffb3bdfc2b7096288529e13f5ef6f8807fce003d86f6b92c346` |
-| `afrikafx-logo-primary-1700.png` | PNG | `f6c3f8c3c7c74e7e38d493f9ee7a127bde6c0fedc08fab76057331d6a3e4d67c` |
-| `afrikafx-symbol-512.png` | PNG | `725c99d03595caf765fa6ef07a6aa64d656330c1d3500ac720a23b2f61298dbb` |
+| File | SHA-256 |
+|---|---|
+| `afrikafx-app-icon.svg` | `3d3c2e30aa7099de252cbdc50d6ab4bb223d706f6a11f73fc9c87ccc81c5f3db` |
+| `afrikafx-favicon.svg` | `f4025c40888f3cbcc01b417862af0b065103c34f135fec4629c176a5502526a4` |
+| `afrikafx-logo-dark.svg` | `4091cbd3567bb47a7f0c354ba447b61531d42883f7e55d2c886db62f6375d9b5` |
+| `afrikafx-logo-light.svg` | `0786aea2306c4b39835b1fa1989a81358039ddffd850a7eb10f02b72b37b3134` |
+| `afrikafx-logo-mono-black.svg` | `3d75657ba6e71250a7dcbd2e574f15ecbfe14ba0708ceabc306ce7ec180d9a7f` |
+| `afrikafx-logo-mono-white.svg` | `c96d1f31414fb3aa8df2349a4aad9894362e554f84229bf56035ee3107ae4f0a` |
+| `afrikafx-logo-primary.svg` | `308a8a2cd43d31d36c7f01148a1868df444cd7c807f501f434ea6abade70ee0f` |
+| `afrikafx-logo-single-colour.svg` | `e9981d6b85c3c8272d20b58dfdee72842cf13fe56c191aa88464efc92d579633` |
+| `afrikafx-logo-stacked-dark.svg` | `7a32b87c0492160b8fb2dad2d65f01af0858371b9a959cdb2d4d39eceb428424` |
+| `afrikafx-logo-stacked.svg` | `fe01173953468a38d00671f69f6587b27caacae4128cc92c6db6bb6dcd5e4926` |
+| `afrikafx-symbol-dark.svg` | `5bd50fe6d1a31d7f726a7e598494629e15b8d6ec9aa2ac8dbb579c81e0c5f83d` |
+| `afrikafx-symbol-small.svg` | `a508c57ed5a031c179f739681cbe494888ba902eb9e01523d1eb03c8dd4e6d0a` |
+| `afrikafx-symbol.svg` | `e81d6b2c7e3cdca25bfbc68bd1beaeac170f9d846cdeae072eaa823aaccbac39` |
+| `afrikafx-app-icon-180.png` | `cdae89dc0c3a488eef570fdd84e099cc249df32614974554f4d45f9e91ee4b4e` |
+| `afrikafx-app-icon-192.png` | `718bef49ec0bca920bcdee19d99f37d1109d5e41970e5536d501d56192abad94` |
+| `afrikafx-app-icon-512.png` | `ed137136462eedbf511c49a1a736776ed01ab4ac939df3a20725a26a32da38ac` |
+| `afrikafx-favicon-16.png` | `0e88adad5a5685b38657e765023bf5ad3d077966b1e1aaf6f911209ba3d2ca64` |
+| `afrikafx-favicon-32.png` | `b2e1ba9b4b7fb18575ebd7b2a4e8209d19240082b139097c5597ee7602db2b8f` |
 
 ## Fonts (S2-15b-2 #280)
 | Family | Use | File in this repository | Version | SHA-256 | Source |

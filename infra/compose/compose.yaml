@@ -209,7 +209,13 @@ services:
       TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
       # ADR-017: the exchange filters practice orders must meet.
       TRADEPLAT_PRACTICE_FILTERS: /opt/config/practice_filters.toml
+      # S2-16: the same declaration and bot configuration the API checks. Unless they verify, every
+      # entry is refused (environment_unverified); exits are never affected.
+      API_ENV: ${API_ENV:-production}
+      TRADING_MODE: ${TRADING_MODE-paper}
+      TRADEPLAT_ENGINE_CONFIG: /opt/engine-config/config.dry-run.json
     volumes:
+      - ../../engine/config:/opt/engine-config:ro
       - ../../config/risk.toml:/opt/config/risk.toml:ro
       - ../../config/practice_filters.toml:/opt/config/practice_filters.toml:ro
     read_only: true

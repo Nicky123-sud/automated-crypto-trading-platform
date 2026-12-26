@@ -27,7 +27,7 @@ import pytest
 from db import roles
 from engine.practicefeed.__main__ import Feed, Tick, public_bids
 from fastapi.testclient import TestClient
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import TEST_KEY, paper, signing_client
 from riskengine import auth, practice
 from riskengine.app import create_app
 from riskengine.checks import PreTrade
@@ -95,7 +95,12 @@ class Practice:
         self.prices = dict(PRICES)
         self.engine = create_async_engine(url, poolclass=NullPool)  # leaves no connection open
         self.app = create_app(
-            self.engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=open_gate
+            self.engine,
+            TEST_KEY,
+            environment=paper,
+            limits=LIMITS,
+            practice_filters=FILTERS,
+            adjust=open_gate,
         )
         self.client: TestClient = signing_client(self.app)
 
@@ -376,7 +381,7 @@ def test_one_account_never_reads_or_writes_anothers_books(
 def test_with_per_account_keys_a_bot_reports_for_its_own_account_only(desk: Practice) -> None:
     key = b"k" * 40
     caller = auth.CallerKey(account_id=uuid.uuid4(), current=key, previous=None)
-    app = create_app(desk.engine, TEST_KEY, key_map={"bot-1": caller})
+    app = create_app(desk.engine, TEST_KEY, environment=paper, key_map={"bot-1": caller})
     client = TestClient(app)
 
     def sign(request: Any) -> None:
@@ -540,7 +545,12 @@ def test_two_entries_at_once_never_both_take_the_last_exposure(desk: Practice) -
             engine = create_async_engine(desk.url)
             clone.client = signing_client(
                 create_app(
-                    engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=open_gate
+                    engine,
+                    TEST_KEY,
+                    environment=paper,
+                    limits=LIMITS,
+                    practice_filters=FILTERS,
+                    adjust=open_gate,
                 )
             )
         answers = list(pool.map(lambda d: d.ask(), clients))
@@ -557,7 +567,9 @@ def test_a_repeated_request_gets_its_first_answer(desk: Practice) -> None:
 
 
 def test_without_the_test_hook_the_same_account_is_refused_at_the_gate(desk: Practice) -> None:
-    production = create_app(desk.engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS)
+    production = create_app(
+        desk.engine, TEST_KEY, environment=paper, limits=LIMITS, practice_filters=FILTERS
+    )
     desk.client = signing_client(production)
     answer = desk.ask()
     assert answer["decision"] == "refuse"

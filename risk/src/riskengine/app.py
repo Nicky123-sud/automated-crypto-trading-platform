@@ -109,6 +109,7 @@ from riskengine.contracts import (
     unique_keys,
 )
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
+from riskengine.environment import UNSET, environment_from_env
 from riskengine.equity import utc
 from riskengine.halt import Halt, account_active, read_halt
 from riskengine.limits import Limits, limits_from_env, pre_trade
@@ -116,6 +117,7 @@ from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, dec
 from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
 from riskengine.store import record
+from tradecore.environment import Environment
 from tradecore.money import SymbolRules
 
 __all__ = ["LATENCY_BUCKETS_MS", "create_app", "create_app_from_env"]
@@ -215,12 +217,14 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     limits: Limits | None = None,
     practice_filters: Mapping[str, SymbolRules] | None = None,
+    environment: Callable[[], Environment] = lambda: UNSET,
     adjust: Callable[[PreTrade], PreTrade] | None = None,
     since: datetime | None = None,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
     limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
-    filters of practice orders (ADR-017). ``clock`` (authentication), ``now``
+    filters of practice orders (ADR-017). ``environment`` is read for every decision (S2-16;
+    without it every entry is refused: unverified). ``clock`` (authentication), ``now``
     (the UTC day, equity freshness) and ``adjust`` (the pre-trade inputs, to reach checks behind a
     gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
     them, and a test checks that. ``since`` is when this service started: only a reconciliation
@@ -289,6 +293,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 lambda: utc(now()),
                 caller=_caller(request),
                 inputs=_Inputs(limits, practice_filters or {}, adjust, since),
+                environment=environment(),
                 failures=app.state.auth_failures,
             )
         except Exception as exc:
@@ -753,6 +758,7 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
     *,
     caller: auth.CallerKey | None = None,
     inputs: _Inputs,
+    environment: Environment,
     failures: Counter[str] | None = None,
 ) -> JSONResponse:
     raw: object = None
@@ -789,7 +795,15 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
         pre = await _inputs_of(engine, inputs, valid, capital, now)
 
         def decide(pre: PreTrade) -> Decision:
-            return decide_safely(valid, halt, daily, capital, pre, reconciliation=reconciled)
+            return decide_safely(
+                valid,
+                halt,
+                daily,
+                capital,
+                pre,
+                environment=environment,
+                reconciliation=reconciled,
+            )
 
         decision = decide(pre)
         if decision.decision == "approve":
@@ -823,6 +837,8 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
         account_id=str(account_id),
         decision=recorded.decision,
         reasons=list(recorded.reasons),
+        environment=environment.mode,
+        environment_reasons=list(environment.reasons),
         repeated=recorded.repeated,
         latency_ms=elapsed_ms,
         latency_bucket=bucket,
@@ -853,6 +869,9 @@ def create_app_from_env() -> FastAPI:
     engine = create_async_engine(url, pool_pre_ping=True) if url else None
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
+    found = environment_from_env()  # S2-16: one line at start; unverified is no crash
+    write = log.info if found.verified else log.warning
+    write("trading_environment", mode=found.mode, reasons=list(found.reasons))
     limits = limits_from_env(os.environ)  # S4-04 Part B: None refuses every entry
     return create_app(
         engine,
@@ -862,4 +881,5 @@ def create_app_from_env() -> FastAPI:
         limits=limits,
         practice_filters=practice.filters_from_env(os.environ),
         since=datetime.now(UTC),
+        environment=environment_from_env,
     )
