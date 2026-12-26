@@ -34,6 +34,11 @@ export const HELP_NAV: readonly Page[] = [
   { label: "Your sessions", icon: "activity", href: "/sessions" },
 ];
 
+/** Listed in the admin view only: an account-only user never sees them (S2-13b). */
+export const ADMIN_NAV: readonly Page[] = [
+  { label: "Practice balance", icon: "capital", href: "/practice-balance", only: "admin" },
+];
+
 const VIEW_NAMES: Record<Context, string> = { viewer: "Account view", admin: "Admin view" };
 
 /** Marks a page that belongs to the other view, so it is shown but is not a link. */
@@ -49,6 +54,6 @@ export function isActive(href: string | null, path: string): boolean {
 }
 
 export function pageTitle(path: string): string {
-  const page = [...NAV, ...HELP_NAV].find((entry) => isActive(entry.href, path));
+  const page = [...NAV, ...HELP_NAV, ...ADMIN_NAV].find((entry) => isActive(entry.href, path));
   return page?.label ?? "Page not found";
 }

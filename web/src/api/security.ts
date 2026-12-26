@@ -14,6 +14,7 @@ export type SecurityKey = Schemas["KeyOut"];
 export type RegisteredKey = Schemas["RegisteredOut"];
 export type OwnSessions = Schemas["OwnSessionsOut"];
 export type OwnSession = Schemas["OwnSessionOut"];
+export type StartingBalance = Schemas["StartingOut"];
 export type StepUpProof = Schemas["StepUpIn"];
 export type Payload = Record<string, unknown>;
 
@@ -95,6 +96,9 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         payload: { label },
         credential,
       }),
+    /** Once per account; the payload names the account, the amount and the label (TD-57). */
+    setStartingBalance: (payload: Payload, proof: StepUpProof) =>
+      send<StartingBalance>("POST", "/api/v1/capital/starting", { payload, step_up: proof }),
     revokeKey: (credentialId: string, proof: StepUpProof) =>
       send<{ status: string; active_keys: number }>(
         "POST",
