@@ -3,16 +3,16 @@ import { StatusBadge } from "@/components/StatusBadge";
 
 import type { PositionView, StopView } from "./view";
 
-/** One stop: a badge, plain words and when the bot was last heard; with `order`, its price and quantity. */
+/** One stop: a badge, plain words and when the bot last listed its stops; with `order`, its price and quantity. */
 export function StopStatus({ stop, order = false }: { stop: StopView; order?: boolean }) {
-  const heard = stop.checked === null ? "The bot was never heard." : `Bot last heard ${stop.checked}.`;
+  const listed = stop.checked === null ? "No list of stops is known." : `Stops last listed ${stop.checked}.`;
   const at = order && stop.price !== null ? <div>At {stop.price} USDT, for {stop.quantity ?? "an unknown quantity"}.</div> : null;
   if (stop.state === "confirmed") {
     return (
       <>
         <StatusBadge status="STOPS CONFIRMED" />
         {at}
-        <div className="muted">{heard} Not a guarantee against loss.</div>
+        <div className="muted">{listed} Not a guarantee against loss.</div>
       </>
     );
   }
@@ -22,7 +22,7 @@ export function StopStatus({ stop, order = false }: { stop: StopView; order?: bo
       <strong>{stop.state === "missing" ? "Stop missing" : "Stop unknown"}</strong>
       <div>{stop.reason}.</div>
       {at}
-      <div className="muted">{heard}</div>
+      <div className="muted">{listed}</div>
     </>
   );
 }
