@@ -5,7 +5,9 @@ Triggered on pull requests and pushes to `main`.
 
 | Job | Steps | Notes |
 |---|---|---|
-| `quality` | `uv sync --locked`; ruff lint and format; mypy strict; no-float check; pytest with coverage gate (tradecore 95%); pnpm lock consistency | |
+| `quality` | `uv sync --locked`; ruff lint and format; mypy strict; no-float check; pytest with coverage gates (tradecore 95%, capital ledger 95%); pnpm lock consistency | |
+| `quality-services` | Backtest tests (95%) and risk service tests (80%) against TimescaleDB | Split from `quality` so they run beside it (TD-58) |
+| `quality-api` | API tests (90%) against TimescaleDB and Redis | As above |
 | `security` | gitleaks (SHA-pinned hook); Bandit over `libs`, `api`, `.github/scripts`, `engine`, `risk/src` and `backtest/src`, tests excluded (TD-27; any `# nosec` names its rule and gives a reason); pip-audit on locked deps; Semgrep CE (`p/python`, `p/secrets`, pinned, isolated) | Semgrep runs outside project deps because its own pins carry CVEs (S1-03) |
 | `database` | TimescaleDB service container; migrations up, down, up; grant and halt-guard tests | Throwaway credentials, job-scoped |
 | `stack` | Compose up with health checks; halt survives a database restart; guard refuses a live config through the real entrypoint; M18 entry-path trace in the pinned Freqtrade image | |
