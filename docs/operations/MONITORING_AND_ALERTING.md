@@ -72,10 +72,12 @@ trading bot is silent." It never holds an amount, a price or an account, and not
 
 1. In Telegram, open **@BotFather**, send `/newbot` and follow its two questions. It gives you a token. It is a password: never
    paste it into a chat, an issue or a terminal command.
-2. Send any message to your new bot. Open `https://api.telegram.org/bot<token>/getUpdates` in your browser and note the number
-   after `"chat":{"id":`.
+2. Send any message to your new bot. Open `https://api.telegram.org/bot<token>/getUpdates` in a **private** browser window, so
+   that the token does not stay in the browser's history, and note the number after `"chat":{"id":`. Then close the window.
 3. Open `infra\compose\.env` in Notepad, fill in `ALERT_TELEGRAM_TOKEN` and `ALERT_TELEGRAM_CHAT_ID`, and save.
 4. Run `.\afrikafx.cmd start`. The risk service restarts with the channel on.
+
+If the token may have been seen, replace it: [SECRETS_MANAGEMENT.md](../security/SECRETS_MANAGEMENT.md) 6.4.
 
 To switch it off, empty both values and run start again. Alerts stay stored either way.
 
@@ -95,3 +97,6 @@ It shows that a dead bot is noticed. It places no order. Do it when the bot hold
 ## Not covered yet
 The recorded drill above; the dashboard page; email; testnet accounts, whose order errors at the exchange need their own alert
 (S4-24, #329); the independent watchdog (#88). If the whole computer is off, nothing here can tell you.
+
+Messages do not say which account they concern, and all go to one chat. Before a second account has a bot, the channel must
+become one per account (ADR-012).
