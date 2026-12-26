@@ -81,7 +81,7 @@ describe("the protective stop", () => {
     ["missing", { status: "missing", reason: "no_stop", price: null, quantity: null }, "WARNING", "No open stop order was reported"],
     ["missing in part", { status: "missing", reason: "part_uncovered" }, "WARNING", "do not cover the whole position"],
     ["unknown", { status: "unknown", reason: "bot_not_heard", price: null, quantity: null }, "UNVERIFIED", "has not reported its stops"],
-    ["unknown, the bot never heard", { status: "unknown", reason: "bot_not_heard", checked_at: null }, "UNVERIFIED", "The bot was never heard"],
+    ["unknown, the bot never heard", { status: "unknown", reason: "bot_not_heard", checked_at: null }, "UNVERIFIED", "No list of stops is known"],
     ["a word we do not know", { status: "protected" as Stop["status"] }, "UNVERIFIED", "Stop unknown"],
     ["confirmed without a time", { checked_at: null }, "UNVERIFIED", "Stop unknown"],
     ["not served", undefined as unknown as Partial<Stop>, "UNVERIFIED", "Stop unknown"],

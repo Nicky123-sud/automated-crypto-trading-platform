@@ -17,7 +17,7 @@ export interface StopView {
   reason: string | null;
   price: string | null;
   quantity: string | null;
-  /** When the bot was last heard. */
+  /** When the bot last listed its stops. */
   checked: string | null;
 }
 

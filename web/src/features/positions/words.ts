@@ -13,6 +13,7 @@ const WORDS: Record<string, string> = {
   testnet_positions_not_built: "Testnet positions are not available yet",
   position_unknown: "The recorded fills do not add up to a position",
   bot_not_heard: "The bot has not reported its stops recently",
+  orders_not_listed: "The bot has not listed its open orders recently",
   no_stop: "No open stop order was reported for this position",
   part_uncovered: "The open stop orders do not cover the whole position",
 };
