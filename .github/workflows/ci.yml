@@ -674,10 +674,10 @@ jobs:
         run: uv run --locked --python 3.12 python .github/scripts/local_start_check.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Service logs on failure (the services never log a secret)
         if: failure()
-        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed logs --no-color --tail 60
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice logs --no-color --tail 60
       - name: Remove the throwaway stack
         if: always()
-        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed down -v
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice down -v
 
   # The owner runs Windows: the PowerShell entry point and the tool's tests on a Windows runner. Its
   # Docker cannot run Linux containers, so the full start is proven by local-start above.

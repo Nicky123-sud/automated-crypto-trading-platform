@@ -77,6 +77,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
 - **Next recommended task:** #331, so that the owner sees why a signal was refused.
 
+## 2026-12-25 TD-56 (#383): the one-command start runs the practice account's service (Claude Code, cloud session)
+- **Objective:** `afrikafx start` starts and checks the service that records the practice account's prices and balance.
+- **Implementation completed:** when the owner's account has a `simulated` starting balance equal to the bot's `dry_run_wallet`, the tool gives that account to the bot and the service and starts the service; otherwise it starts neither with the account and says what is missing. `status`, `stop` and `logs practicefeed` cover it.
+- **Technical decisions:** bot and books get the same account or none, so they cannot disagree. The tool only reads the balance: it never sets one, approves a strategy or clears a halt.
+- **Files changed:** `scripts/afrikafx.py`, `engine/tests/test_local_stack_tool.py`, `.github/scripts/local_start_check.py`, `.github/workflows/ci.yml` (log and clean-up commands), guides, ticket.
+- **Tests executed:** `test_local_stack_tool.py` 60 passed, ruff and mypy clean (VERIFIED, local). CI `local-start` (VERIFIED on `a68df47`; its last check then read the bot's log, which could scroll away, and now asks the bot itself): without a balance the service is not started and the report says why; with one it is healthy and records equity, every halt stays, the bot reports no approved configuration, and a stop and start keeps it.
+- **Security findings:** none.
+- **Known limitations:** no dashboard screen sets the starting balance yet. Entries stay refused: no approved strategy or gate thresholds (#64). NOT VERIFIED on the owner's Windows laptop.
+- **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A, browser tests of a practice trade.
+
 ## 2026-12-25 S4-14 Part C (#72), Phase 4 run 5 backend 4: adversarial tests for caller keys, halt answers, cancel on halt and the ledger (Claude Code)
 - **Objective:** attack the work merged since Part B, from an attacker's point of view; tests only.
 - **Implementation completed:** caller keys (TD-33) and the halt check's request id (TD-36): other notations of an account id, an account named twice, two key ids, a captured request turned on another account, replayed or nearly matching halt answers. Cancel on halt (S4-07b): random mixes of entries, exits, stops, listed orders and two accounts; random exchange failure schedules. Capital ledger (S4-13 Part A): repeated runs over random trade histories; money missing from the exchange.
