@@ -517,3 +517,12 @@ a.nav-item:hover {
   display: inline-block;
   white-space: nowrap;
 }
+
+.brand {
+  font: var(--type-section);
+  font-weight: 700;
+}
+
+.brand-accent {
+  color: var(--teal-text);
+}

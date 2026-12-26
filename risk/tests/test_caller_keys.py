@@ -280,3 +280,116 @@ def test_k2_a_key_written_twice_stops_the_service(tmp_path: Path) -> None:
 
 def test_a_caller_key_never_shows_its_secret() -> None:
     assert KEY_A not in repr(KEYS["bot-a"]) and OLD_A not in repr(KEYS["bot-a"])
+
+
+# --- TD-38 (#318): K-4 the account status in single-key mode too; K-5 the refusal counters ----
+
+
+def send(path: str, body: bytes, *, key_map: bool, key: str | bytes = SHARED) -> tuple[Any, Any]:
+    """One request; the answer and the app, whose counters a test reads afterwards."""
+    secret = key if isinstance(key, bytes) else key.encode()
+    key_id = "bot-a" if key_map else None
+    headers = auth.signed_headers(secret, "POST", path, body, now=lambda: NOW, key_id=key_id)
+    app = create_app(None, SHARED, key_map=KEYS if key_map else None, clock=lambda: NOW)
+    with TestClient(app) as client:
+        return client.post(path, content=body, headers=headers), app
+
+
+def status_reads(monkeypatch: pytest.MonkeyPatch, active: bool | None) -> list[object]:
+    """Replace the status read; ``None`` means it cannot be read. Records each account asked."""
+    seen: list[object] = []
+
+    async def read(_engine: object, account_id: object) -> bool:
+        seen.append(account_id)
+        if active is None:
+            raise RuntimeError("database gone")
+        return active
+
+    monkeypatch.setattr(risk_app, "_account_active", read)
+    return seen
+
+
+@pytest.mark.parametrize("path", PATHS)
+@pytest.mark.parametrize("key_map", [False, True])
+def test_k4_a_disabled_account_is_refused_in_both_modes(
+    path: str, key_map: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = status_reads(monkeypatch, active=False)
+    answer, app = send(path, body_for(path, A), key_map=key_map, key=KEY_A if key_map else SHARED)
+    assert answer.status_code == 403
+    assert answer.json()["reasons"] == ["account_disabled"]
+    assert [str(s) for s in seen] == [A]  # the body's account, the only one asked about
+    assert app.state.auth_failures["account_disabled"] == 1  # K-5 on both endpoints
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_k4_an_unreadable_status_is_503_in_single_key_mode(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    status_reads(monkeypatch, active=None)
+    answer, _ = send(path, body_for(path, A), key_map=False)
+    out = answer.json()
+    assert answer.status_code == 503
+    assert out.get("halted") is True or out.get("decision") == "refuse"
+    assert out.get("approval_id") is None
+
+
+def test_k4_an_active_account_still_reaches_the_halt_check_in_single_key_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    status_reads(monkeypatch, active=True)
+    answer, app = send("/v1/halt-check", halt_body(A), key_map=False)
+    assert answer.status_code == 200 and answer.json()["halted"] is False
+    assert sum(app.state.auth_failures.values()) == 0
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_k4_the_status_is_read_only_after_the_signature(
+    path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen = status_reads(monkeypatch, active=False)
+    answer, _ = send(path, body_for(path, A), key_map=False, key=b"not-the-shared-key")
+    assert answer.status_code == 401 and seen == []
+
+
+def test_k4_an_approval_without_a_readable_account_reads_no_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen = status_reads(monkeypatch, active=False)
+    body = json.loads(approval_body(A))
+    body["account_id"] = "not-a-uuid"
+    answer, _ = send("/v1/approvals", json.dumps(body).encode(), key_map=False)
+    assert answer.json()["decision"] == "refuse" and seen == []
+    assert "account_disabled" not in answer.json()["reasons"]
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_k5_a_mismatch_is_counted_on_both_endpoints(path: str) -> None:
+    answer, app = send(path, body_for(path, B), key_map=True, key=KEY_A)
+    assert answer.status_code == 403 and answer.json()["reasons"] == ["account_mismatch"]
+    assert app.state.auth_failures["account_mismatch"] == 1
+    assert app.state.auth_failures["account_disabled"] == 0
+
+
+def test_k5_the_counters_appear_in_the_approval_refusal_log(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After a mismatch, the next unauthenticated approval logs every failure so far."""
+    logged: list[dict[str, Any]] = []
+
+    def warning(event: str, **fields: Any) -> None:
+        logged.append({"event": event, **fields})
+
+    monkeypatch.setattr(risk_app.log, "warning", warning)
+    app = create_app(None, SHARED, key_map=KEYS, clock=lambda: NOW)
+    path = "/v1/approvals"
+    mismatch = approval_body(B)
+    bad = approval_body(A)
+    with TestClient(app) as client:
+        for body, key in ((mismatch, KEY_A), (bad, KEY_B)):
+            headers = auth.signed_headers(
+                key.encode(), "POST", path, body, now=lambda: NOW, key_id="bot-a"
+            )
+            client.post(path, content=body, headers=headers)
+    refused = [e for e in logged if e["event"] == "approval_unauthenticated"]
+    assert refused and refused[-1]["failures"].get("account_mismatch") == 1
