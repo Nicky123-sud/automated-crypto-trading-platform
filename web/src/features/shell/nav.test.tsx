@@ -49,6 +49,11 @@ describe("sidebar", () => {
     expect(entriesFor(NAV, "admin").find((e) => e.label === "Orders")?.otherView).toBe("Account view");
   });
 
+  it("lists Users in the admin view only", () => {
+    expect(sidebar("admin")).toContain('href="/users"');
+    expect(sidebar("viewer")).not.toContain("Users and invitations");
+  });
+
   it("lists the practice balance in the admin view only", () => {
     expect(sidebar("admin")).toContain('href="/practice-balance"');
     expect(sidebar("viewer")).not.toContain("Practice balance");

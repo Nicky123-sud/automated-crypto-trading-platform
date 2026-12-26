@@ -91,6 +91,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
 
+## 2026-12-25 S2-13b (#110): invitation, joining and user screens (Claude Code, cloud session)
+- **Objective:** the platform owner invites, disables, enables and erases a person from the dashboard, and an invited person creates their own login in the browser.
+- **Implementation completed:** `/users` in the admin view (invitation form, link shown once, users list by status only) and the public page `/invite`. Every owner action uses the step-up dialog; erasing states what is destroyed and what is kept (A48). The security-key page moved into the page shell and has a menu entry. No API change.
+- **Files changed:** `web/src/features/{invitations,security-keys,shell}/`, `web/src/api/`, `web/src/proxy.ts` (`/invite` opens without a session), pages, tests, `SECURITY_CONTROLS.md` 5.4, `RUNBOOK.md` 8.2, `BROWSER_TESTS.md`.
+- **Tests executed (VERIFIED, local):** web suite 559 passed, with lint and types; browser test passed in Chromium with real signatures: invite, join, sign in, a reused link refused, disable (next request 401), erase, and the refusals. Screens checked at 390 and 1440 px.
+- **Update on `main` at `5c57fbb`:** 1,737 API, 899 database and 770 web tests pass, lint, types and the build pass.
+- **Security findings:** none. The token never reaches a server log or the page's address after opening; an account-only user sees no owner action and gets 403.
+- **Known limitations:** the authenticator key is typed by hand or opened on the phone; a QR picture would need a new package. No screen yet for viewer grants or for disabling an account (not in S2-13b's scope). NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 406" on 26 Dec 2026.
+- **Next recommended task:** S2-12 Part B (#46).
+
 ## 2026-12-25 TD-31 Part A (#254) and S2-23 (#380): change password and the Settings page (Claude Code, cloud session)
 - **Objective:** a signed-in person changes their own password, on one page that also leads to their other security pages.
 - **Implementation completed:** `POST /api/v1/auth/password`, migration 0031 (one function, no table change), the page `/settings`. Details in SECURITY_CONTROLS 5.1.

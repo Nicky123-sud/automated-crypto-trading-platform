@@ -15,6 +15,10 @@ export type RegisteredKey = Schemas["RegisteredOut"];
 export type OwnSessions = Schemas["OwnSessionsOut"];
 export type OwnSession = Schemas["OwnSessionOut"];
 export type StartingBalance = Schemas["StartingOut"];
+export type PlatformUser = Schemas["UserOut"];
+export type Invitation = Schemas["InvitationOut"];
+export type UserStatus = Schemas["UserStatusOut"];
+export type Erased = Schemas["ErasedOut"];
 export type StepUpProof = Schemas["StepUpIn"];
 export type Payload = Record<string, unknown>;
 
@@ -56,6 +60,7 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
     path: keyof paths,
     body?: object,
     params?: Record<string, string>,
+    headers?: Record<string, string>,
   ): Promise<ApiResult<T>> {
     const token = await csrfToken(fetcher);
     if (!token.ok) {
@@ -66,7 +71,7 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
       path,
       {
         method,
-        headers: { "Content-Type": "application/json", [CSRF_HEADER]: token.data },
+        headers: { "Content-Type": "application/json", [CSRF_HEADER]: token.data, ...headers },
         body: body === undefined ? undefined : JSON.stringify(body),
       },
       undefined,
@@ -105,6 +110,21 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         "/api/v1/webauthn/credentials/{credential_id}/revoke",
         { payload: { credential_id: credentialId }, step_up: proof },
         { credential_id: credentialId },
+      ),
+    // S2-13b: the platform owner, in the admin view (S2-13a, TD-07).
+    users: () => call<PlatformUser[]>(fetcher, "/api/v1/platform/users", { method: "GET" }),
+    invite: (payload: Payload, proof: StepUpProof) =>
+      send<Invitation>("POST", "/api/v1/platform/invitations", { payload, step_up: proof }),
+    setUserStatus: (userId: string, payload: Payload, proof: StepUpProof) =>
+      send<UserStatus>("PATCH", "/api/v1/platform/users/{user_id}", { payload, step_up: proof }, { user_id: userId }),
+    /** `key` stays the same for every try of one erasure, so a lost answer is never a second one. */
+    eraseUser: (userId: string, payload: Payload, key: string, proof: StepUpProof) =>
+      send<Erased>(
+        "POST",
+        "/api/v1/admin/users/{user_id}/erase",
+        { payload, step_up: proof },
+        { user_id: userId },
+        { "Idempotency-Key": key },
       ),
   };
 }

@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 
 export type SeededUser = {
-  label: "A" | "B" | "C" | "O";
+  /** P is not seeded: the person invited by invitations.keys.spec.ts. */
+  label: "A" | "B" | "C" | "O" | "P";
   email: string;
   password: string;
   totp_secret: string;
