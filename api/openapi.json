@@ -2632,6 +2632,54 @@
         "title": "PairExposure",
         "type": "object"
       },
+      "PasswordIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "current_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 12,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password",
+          "code"
+        ],
+        "title": "PasswordIn",
+        "type": "object"
+      },
+      "PasswordOut": {
+        "properties": {
+          "other_sessions_ended": {
+            "title": "Other Sessions Ended",
+            "type": "integer"
+          },
+          "status": {
+            "const": "changed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "other_sessions_ended"
+        ],
+        "title": "PasswordOut",
+        "type": "object"
+      },
       "PortfolioOut": {
         "properties": {
           "as_of": {
@@ -3182,6 +3230,93 @@
           "backup_registered"
         ],
         "title": "RegisteredOut",
+        "type": "object"
+      },
+      "ResetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 12,
+            "title": "New Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "email",
+          "new_password",
+          "code"
+        ],
+        "title": "ResetIn",
+        "type": "object"
+      },
+      "ResetLinkOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "reset_path": {
+            "title": "Reset Path",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "token",
+          "reset_path",
+          "expires_at"
+        ],
+        "title": "ResetLinkOut",
+        "type": "object"
+      },
+      "ResetOut": {
+        "properties": {
+          "next": {
+            "const": "login",
+            "title": "Next",
+            "type": "string"
+          },
+          "status": {
+            "const": "changed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "next"
+        ],
+        "title": "ResetOut",
         "type": "object"
       },
       "RiskEvent": {
@@ -5084,6 +5219,89 @@
         ]
       }
     },
+    "/api/v1/auth/password": {
+      "post": {
+        "description": "The signed-in user changes their own password (TD-31 Part A, A66).\n\nIt needs the current password and a fresh authenticator code, under the same throttle as a\nsign-in. Every other session and remembered device of the user ends; this browser gets a new\nsession with what is left of its 12 hours.",
+        "operationId": "change_password_api_v1_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "reset_password_api_v1_auth_reset_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/session": {
       "get": {
         "description": "The caller's own session, re-read from the database on every call (TD-10).\n\n``accounts`` are the caller's memberships in active accounts, read under the user-scoped\nrow-level security. An active account the caller is no longer a member of is reported as\nnull, never as the stale id the session row still holds.",
@@ -6185,6 +6403,59 @@
           }
         },
         "summary": "User Status",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/users/{user_id}/password-reset": {
+      "post": {
+        "operationId": "create_reset_link_api_v1_platform_users__user_id__password_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResetLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Reset Link",
         "tags": [
           "platform"
         ]

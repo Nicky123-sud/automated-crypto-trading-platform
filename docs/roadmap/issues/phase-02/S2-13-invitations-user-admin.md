@@ -73,6 +73,18 @@ Refined by Claude Web on 8 Dec 2026 against `main` at `41c510d`. Starts only aft
 
 Scope: invitation form (owner and admin, step-up), acceptance screen (password, TOTP enrolment, no account-existence disclosure, A50), users list with status and disable action (step-up), and an **erase user** action that calls the TD-07 erasure path with step-up, a typed confirmation phrase and the A48 wording (financial and legally required records are kept; retention periods are pending legal review). Phone-first layout, labels live / testnet / simulated / unavailable, accessible dialogs. Tests: component tests, then Playwright with a virtual authenticator for the step-up path. Acceptance: an invited user completes acceptance in the browser; a viewer sees none of the owner actions; the erase action refuses without step-up and a mismatched phrase.
 
+### Evidence (25 Dec 2026)
+| Criterion | Evidence |
+|---|---|
+| An invited user completes acceptance in the browser and sees an empty account of their own | `web/e2e/invitations.keys.spec.ts`, first test |
+| A reused or expired token is refused and audited | The same test (reused, another email); `api/tests/admin` for expiry and the audit row |
+| A disabled user's next request gets 401 | The same test |
+| A viewer sees none of the owner actions | The second test; `invitations.test.tsx` |
+| Erasing refuses without step-up and with a wrong phrase | The first test |
+| Backend returns nothing: no number appears | `invitations.test.tsx`, "shows no number when the API answers nothing" |
+
+Built on the shell and the step-up dialog. The joining page shows the authenticator key as text: a QR picture would need a new package. Files: `web/src/features/invitations/`, `web/src/app/invite/`, `web/src/app/(app)/users/`.
+
 ## Objective
 Let the platform owner invite a person to the platform. The invited person creates their own login (password, TOTP, hardware key) and gets their own trading account. Let the platform owner disable a user or account.
 
