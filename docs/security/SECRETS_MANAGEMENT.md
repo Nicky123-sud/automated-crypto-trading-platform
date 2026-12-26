@@ -15,6 +15,7 @@
 | Per-user data keys (DEKs, TD-07) | API or bootstrap, one per user | Database (`user_data_keys`), only wrapped by `PII_KEK` | Nothing reads them directly; `SECURITY DEFINER` functions return the wrapped form to the API | Logs, exports |
 | `RISK_SERVICE_KEY` (TD-17) | Operator, random (at least 32 characters, `secrets.token_urlsafe(32)`); a throwaway per CI run | `infra/compose/.env` (gitignored); Secrets Manager later (S6, separately approved) | The risk service and its callers (the engine's risk client, S4-09) | Git, logs, error bodies, GitHub Actions secrets (CI generates its own) |
 | `BACKUP_KEY` (S6-15) | The local tool, on the first `backup` (base64 of 32 random bytes) | `infra/compose/.env` (gitignored); the owner's copy on paper or in a password manager, never in the backup folder | The backup tool on the owner's computer; no container receives it | Git, GitHub Actions secrets (CI creates its own per run), logs, the backup folder |
+| `ALERT_TELEGRAM_TOKEN`, `ALERT_TELEGRAM_CHAT_ID` (S6-16, local, optional) | Owner, with Telegram's @BotFather | `infra/compose/.env` (gitignored); empty means the channel is off | The risk service only | Git, CI (tests use invented values and a fake sender), logs, alert rows, chats |
 | WebAuthn keys | Each user (primary and backup hardware keys; S2-05) | Physical; the server keeps public keys only | The user; recovery by the owner (RUNBOOK 6.3) | n/a |
 | AWS access | GitHub OIDC to a role; no long-lived keys | n/a | CI deploy role | Git, Actions secrets |
 
@@ -101,6 +102,13 @@ Replace it if `.env` or the key may have been seen by someone else. An old copy 
 4. Run `.\afrikafx.cmd restore-check`, and keep a new copy of `.env` as before.
 5. If the old key leaked, delete the old copies once the new one is checked: whoever holds the key and a copy can read it. If a copy may have left too, follow [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) 2.6.
 
+### 6.4 `ALERT_TELEGRAM_TOKEN` (S6-16)
+Whoever holds the token can read what is sent to the bot and write as it; they reach nothing on the platform. Replace it when it may have been seen:
+1. In Telegram, send `/revoke` to @BotFather and choose the bot. The old token stops working at once and a new one is shown.
+2. Put the new one in `infra/compose/.env` and run `.\afrikafx.cmd start`. The chat id does not change.
+
+Until step 2, messages fail and are tried again; alerts stay stored and the halts do not depend on this channel.
+
 ## 7. Environment separation (issue #32)
 
 Five environments exist, or are planned. Nothing moves from one to the next without the owner approval named here. Every displayed value is labelled live, testnet, simulated (dry-run) or unavailable.
@@ -123,6 +131,7 @@ Five environments exist, or are planned. Nothing moves from one to the next with
 | `RISK_SERVICE_KEY` | Risk service (verifies) and its callers (sign), TD-17; the service will not start without it | Local, CI (random per run) |
 | `RISK_SERVICE_KEYS_FILE`, `RISK_BOT_KEY`, `RISK_BOT_KEY_ID` | Per-account caller keys (TD-33): the key map file for the risk service only, and the bot's own key and key id; used only with `compose.caller-keys.yaml` (TD-38, section 6.2) | Local; CI throwaway values in the render test |
 | `BACKUP_DIR`, `BACKUP_KEY` | The local backup tool only (S6-15): the folder of the encrypted copies and the key that opens them (section 6.3) | Local; CI random per run |
+| `ALERT_TELEGRAM_TOKEN`, `ALERT_TELEGRAM_CHAT_ID` | Risk service only: the owner's optional alert channel (S6-16, section 6.4) | Local |
 | `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | `engine.keycheck`, `spikes/m19 probe` | Testnet, owner's shell only |
 
 ### Separation rules
