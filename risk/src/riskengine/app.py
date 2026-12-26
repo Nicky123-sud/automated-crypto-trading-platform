@@ -109,6 +109,7 @@ from riskengine.contracts import (
     unique_keys,
 )
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
+from riskengine.environment import UNSET, environment_from_env
 from riskengine.equity import utc
 from riskengine.halt import Halt, account_active, read_halt
 from riskengine.limits import Limits, limits_from_env, pre_trade
@@ -116,6 +117,7 @@ from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, dec
 from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import latest_equity
 from riskengine.store import record
+from tradecore.environment import Environment
 from tradecore.money import SymbolRules
 
 __all__ = ["LATENCY_BUCKETS_MS", "create_app", "create_app_from_env"]
@@ -215,11 +217,13 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     limits: Limits | None = None,
     practice_filters: Mapping[str, SymbolRules] | None = None,
+    environment: Callable[[], Environment] = lambda: UNSET,
     adjust: Callable[[PreTrade], PreTrade] | None = None,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
     limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
-    filters of practice orders (ADR-017). ``clock`` (authentication), ``now``
+    filters of practice orders (ADR-017). ``environment`` is read for every decision (S2-16;
+    without it every entry is refused: unverified). ``clock`` (authentication), ``now``
     (the UTC day, equity freshness) and ``adjust`` (the pre-trade inputs, to reach checks behind a
     gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
     them, and a test checks that."""
@@ -287,6 +291,8 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 lambda: utc(now()),
                 caller=_caller(request),
                 inputs=_Inputs(limits, practice_filters or {}, adjust),
+                environment=environment(),
+                failures=app.state.auth_failures,
             )
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
@@ -444,7 +450,8 @@ async def _halt_check(  # noqa: PLR0911 - one fail-closed answer per refusal kin
             state.auth_failures[ACCOUNT_MISMATCH] += 1
             log.warning("halt_check_account_mismatch")
             return _halt_answer([ACCOUNT_MISMATCH], status=403)
-        if caller is not None and not await _account_active(engine, account_id):
+        # TD-38 K-4: in both modes, with or without a key map; unreadable raises, so 503.
+        if not await _account_active(engine, account_id):
             state.auth_failures[ACCOUNT_DISABLED] += 1
             log.warning("halt_check_account_disabled")
             return _halt_answer([ACCOUNT_DISABLED], status=403)
@@ -600,11 +607,12 @@ def _halt_check_ids(body: bytes) -> tuple[UUID, UUID] | None:
 
 
 async def _account_active(engine: AsyncEngine | None, account_id: UUID) -> bool:
-    """TD-33 requirement 5: whether the caller's account is active (0022).
+    """TD-33 requirement 5: whether the account is active (0022).
 
     Raises when it cannot be read: each endpoint's catch-all then answers 503 with a refusal
-    (fail closed), never "active". Used only with per-account keys, where the key names the
-    account; it adds to the halt check and never replaces it."""
+    (fail closed), never "active". TD-38 K-4: checked in both modes, with per-account keys and
+    with the shared key, because the L2 halt that disabling raises can be cleared while the
+    account stays disabled. It adds to the halt check and never replaces it."""
     if engine is None:
         raise RuntimeError("no database configured")
     async with engine.begin() as conn:
@@ -713,7 +721,23 @@ async def _capital_of(
     return Capital(state, equity)
 
 
-async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, database, timing, caller
+async def _account_refusal(
+    engine: AsyncEngine | None, caller: auth.CallerKey | None, account_id: UUID | None
+) -> str | None:
+    """Why this caller may not ask for this account, or None. Nothing is decided or recorded.
+
+    TD-33: a caller's key acts for its own account only. TD-38 K-4: a disabled account is refused
+    in both modes; with a key map ``account_id`` is the caller's own, with the shared key it is
+    the body's. A body with no readable account id reads no status: it is refused later as
+    unidentified. An unreadable status raises: 503, nothing recorded."""
+    if caller is not None and caller.account_id != account_id:
+        return ACCOUNT_MISMATCH
+    if account_id is not None and not await _account_active(engine, account_id):
+        return ACCOUNT_DISABLED
+    return None
+
+
+async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, timing, caller
     body: bytes,
     engine: AsyncEngine | None,
     latency: Latency,
@@ -722,6 +746,8 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     *,
     caller: auth.CallerKey | None = None,
     inputs: _Inputs,
+    environment: Environment,
+    failures: Counter[str] | None = None,
 ) -> JSONResponse:
     raw: object = None
     if len(body) <= MAX_BODY_BYTES:
@@ -737,13 +763,12 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     again: Callable[[PreTrade], Decision] | None = None
     asked: ApprovalRequest | None = None
     capital: Capital | None = None
-    if caller is not None and caller.account_id != account_id:
-        # TD-33: a caller's key acts for its own account only; nothing is decided or recorded.
-        log.warning("approval_account_mismatch")
-        return _refusal([ACCOUNT_MISMATCH], status=403)
-    if caller is not None and not await _account_active(engine, caller.account_id):
-        log.warning("approval_account_disabled")
-        return _refusal([ACCOUNT_DISABLED], status=403)
+    refused = await _account_refusal(engine, caller, account_id)
+    if refused is not None:
+        if failures is not None:
+            failures[refused] += 1  # TD-38 K-5: counted as /v1/halt-check counts it
+        log.warning(f"approval_{refused}")
+        return _refusal([refused], status=403)
     try:
         valid = ApprovalRequest.model_validate(raw)
     except ValidationError as error:
@@ -758,7 +783,15 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         pre = await _inputs_of(engine, inputs, valid, capital, now)
 
         def decide(pre: PreTrade) -> Decision:
-            return decide_safely(valid, halt, daily, capital, pre, reconciliation=reconciled)
+            return decide_safely(
+                valid,
+                halt,
+                daily,
+                capital,
+                pre,
+                environment=environment,
+                reconciliation=reconciled,
+            )
 
         decision = decide(pre)
         if decision.decision == "approve":
@@ -792,6 +825,8 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
         account_id=str(account_id),
         decision=recorded.decision,
         reasons=list(recorded.reasons),
+        environment=environment.mode,
+        environment_reasons=list(environment.reasons),
         repeated=recorded.repeated,
         latency_ms=elapsed_ms,
         latency_bucket=bucket,
@@ -822,6 +857,9 @@ def create_app_from_env() -> FastAPI:
     engine = create_async_engine(url, pool_pre_ping=True) if url else None
     if engine is None:
         log.warning("no_database_configured")  # every approval then answers 503 refuse
+    found = environment_from_env()  # S2-16: one line at start; unverified is no crash
+    write = log.info if found.verified else log.warning
+    write("trading_environment", mode=found.mode, reasons=list(found.reasons))
     limits = limits_from_env(os.environ)  # S4-04 Part B: None refuses every entry
     return create_app(
         engine,
@@ -830,4 +868,5 @@ def create_app_from_env() -> FastAPI:
         key_map=key_map,
         limits=limits,
         practice_filters=practice.filters_from_env(os.environ),
+        environment=environment_from_env,
     )

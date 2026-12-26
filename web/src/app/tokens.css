@@ -18,6 +18,8 @@
   --negative: #e46d70;
   --warning: #e5ad35;
   --info: #69a9e8;
+  --candle-up: var(--positive);
+  --candle-down: var(--negative);
 
   /* Surfaces and text */
   --bg: #0b1420;
@@ -109,6 +111,8 @@
     --warning-text: #875a00;
     --info-text: #1f62a3;
     --teal-text: #0b7566;
+    --candle-up: var(--positive-text);
+    --candle-down: var(--negative-text);
     --gold-text: #80590c;
     --positive-tint: #e6f5f2;
     --danger-tint: #fbebeb;

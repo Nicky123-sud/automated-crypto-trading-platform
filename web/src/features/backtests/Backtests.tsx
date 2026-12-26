@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { SourceBadge } from "@/features/overview/Overview";
+import { type Column, DataTable } from "@/components/DataTable";
+import { SourceBadge } from "@/components/SourceBadge";
 
-import type { DetailView, Gate, ListView, RunDetailView, Shown, VerdictView } from "./view";
+import type { DetailView, Gate, ListView, RunDetailView, RunRowView, Shown, VerdictView } from "./view";
 
 /**
  * Backtest pages (S3-11 Part B), presentational only: they render what `view.ts` computed from
@@ -56,6 +57,24 @@ export function VerdictBadge({ verdict }: { verdict: VerdictView }) {
   );
 }
 
+const RUN_COLUMNS: readonly Column<RunRowView>[] = [
+  {
+    key: "strategy",
+    header: "Strategy",
+    cell: (r) => (
+      <>
+        <Link href={`/backtests/${encodeURIComponent(r.id)}`}>{r.strategy.text}</Link>{" "}
+        <SourceBadge label={r.strategy.label} />
+      </>
+    ),
+  },
+  { key: "verdict", header: "G1 verdict", cell: (r) => <VerdictBadge verdict={r.verdict} /> },
+  { key: "kind", header: "Kind", cell: (r) => <Value value={r.runKind} /> },
+  { key: "period", header: "Period", cell: (r) => <Value value={r.period} /> },
+  { key: "pairs", header: "Pairs", cell: (r) => <Value value={r.pairs} /> },
+  { key: "recorded", header: "Recorded", cell: (r) => <Value value={r.created} /> },
+];
+
 export function BacktestList({ view }: { view: ListView }) {
   if (view.kind !== "ready") {
     return <GateState gate={view} />;
@@ -64,51 +83,19 @@ export function BacktestList({ view }: { view: ListView }) {
     <section className="panel" aria-label="Backtest runs">
       <h2>Backtest runs</h2>
       <p className="muted">
-        Research results from the backtest runner: simulated, never live, and never permission to trade.
+        Research results from the backtest runner: simulated, never live, not a prediction, and never permission to trade.
       </p>
-      {view.rows.length === 0 ? (
-        <p className="muted">No backtest runs are recorded.</p>
-      ) : (
-        <div className="table-scroll">
-          <table className="runs">
-            <thead>
-              <tr>
-                <th scope="col">Strategy</th>
-                <th scope="col">G1 verdict</th>
-                <th scope="col">Kind</th>
-                <th scope="col">Period</th>
-                <th scope="col">Pairs</th>
-                <th scope="col">Recorded</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.rows.map((r) => (
-                <tr key={r.id}>
-                  <td>
-                    <Link href={`/backtests/${encodeURIComponent(r.id)}`}>{r.strategy.text}</Link>{" "}
-                    <SourceBadge label={r.strategy.label} />
-                  </td>
-                  <td>
-                    <VerdictBadge verdict={r.verdict} />
-                  </td>
-                  <td>
-                    <Value value={r.runKind} />
-                  </td>
-                  <td>
-                    <Value value={r.period} />
-                  </td>
-                  <td>
-                    <Value value={r.pairs} />
-                  </td>
-                  <td>
-                    <Value value={r.created} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        caption="Backtest runs"
+        hideCaption
+        columns={RUN_COLUMNS}
+        rowKey={(r) => r.id}
+        state={
+          view.rows.length === 0
+            ? { kind: "empty", message: "No backtest runs are recorded." }
+            : { kind: "ready", data: view.rows }
+        }
+      />
     </section>
   );
 }
@@ -140,7 +127,7 @@ function RunDetail({ run }: { run: RunDetailView }) {
     <>
       <section className="panel" aria-label="Run">
         <h2>Backtest run</h2>
-        <p className="muted">A research result: simulated, never live, and never permission to trade.</p>
+        <p className="muted">A research result: simulated, never live, not a prediction, and never permission to trade.</p>
         <dl className="facts">
           {facts.map(([name, value]) => (
             <div key={name}>
