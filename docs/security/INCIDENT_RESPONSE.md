@@ -41,5 +41,10 @@ L2 is automatic (S4-12). Reconcile manually against the exchange, classify the d
 ### 2.5 Vulnerability reported privately
 Reports arrive via GitHub private vulnerability reporting (enabled 3 Dec 2026; see [SECURITY.md](../../SECURITY.md)). Acknowledge, assess, fix through a PR, and credit the reporter if they wish.
 
+### 2.6 A backup failed, or the local database is lost (S6-15)
+1. `status` names the failure. Fix the cause (disk full, folder not connected, AfrikaFX stopped), run `backup` and then `restore-check`.
+2. If the database is lost, follow [BACKUP_AND_RECOVERY.md](../operations/BACKUP_AND_RECOVERY.md). Restore into an empty database only; never delete a damaged one first.
+3. If a backup file and `BACKUP_KEY` may both have been copied by someone else, treat it as a personal-data breach: change every key in `.env` that can be changed, reset the logins, and report it as section 3 says.
+
 ## 3. Post-incident report template
 Timeline (UTC); detection (which control, how fast); impact (orders, balances, data); root cause; actions taken; what would have prevented it; follow-up issues; and a statement that the reconciliation is clean before any restart.
