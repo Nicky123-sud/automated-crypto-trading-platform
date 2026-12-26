@@ -66,6 +66,8 @@ A stop that cannot be placed is surfaced, never ignored.
 ## Acceptance criteria
 On testnet, every entry has a resting stop within 10 s (evidence logs). ADR-010 moves to "evidenced".
 
+- **Environment unverified (S2-16, #277):** while the environment is `unverified` (`riskengine.environment`), placing or restoring a protective stop stays allowed; no code path cancels a confirmed stop because of the environment, and replacing one never leaves the position without a stop unless it is escalated; every action is recorded with the environment and its reasons. Tested.
+
 ## Definition of done
 Global definition of done.
 
