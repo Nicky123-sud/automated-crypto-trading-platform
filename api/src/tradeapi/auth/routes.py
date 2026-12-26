@@ -54,7 +54,7 @@ from tradeapi.auth.crypto import (
     open_totp_secret,
 )
 from tradeapi.auth.csrf import CSRF_COOKIE, csrf_ok
-from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, Passwords
+from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, Passwords
 from tradeapi.auth.ratelimit import RateLimiter
 from tradeapi.auth.totp import matching_step
 from tradeapi.client_ip import Network, bucket, client_address
@@ -130,6 +130,13 @@ def throttled(retry_after: int) -> ApiError:
     )
 
 
+# One answer for a wrong password and a wrong code, and not 401: the session is still good.
+PASSWORD_REFUSED = ApiError(
+    HTTPStatus.FORBIDDEN, "password_change_refused", "Wrong current password or code"
+)
+PASSWORD_UNCHANGED = ApiError(
+    HTTPStatus.UNPROCESSABLE_ENTITY, "password_unchanged", "Choose a different new password"
+)
 RATE_LIMITED = ApiError(HTTPStatus.TOO_MANY_REQUESTS, "rate_limited", "Too many requests")
 CSRF_FAILED = ApiError(HTTPStatus.FORBIDDEN, "csrf_failed", "CSRF token missing or invalid")
 FORBIDDEN = ApiError(HTTPStatus.FORBIDDEN, "forbidden", "Not permitted")
@@ -162,6 +169,17 @@ class AccountIn(_Body):
 class ContextIn(_Body):
     context: Literal["viewer", "admin"]
     code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class PasswordIn(_Body):
+    current_password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
+    new_password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class PasswordOut(BaseModel):
+    status: Literal["changed"]
+    other_sessions_ended: int
 
 
 class CsrfOut(BaseModel):
@@ -654,6 +672,72 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
         )
     )
     _set_cookie(response, SESSION_COOKIE, token, _seconds_until(expires, now))
+    return response
+
+
+@router.post(
+    "/password", response_model=PasswordOut, dependencies=[*CSRF, requires(Declaration.SESSION)]
+)
+async def change_password(body: PasswordIn, request: Request, service: Service) -> JSONResponse:
+    """The signed-in user changes their own password (TD-31 Part A, A66).
+
+    It needs the current password and a fresh authenticator code, under the same throttle as a
+    sign-in. Every other session and remembered device of the user ends; this browser gets a new
+    session with what is left of its 12 hours.
+    """
+    if body.new_password == body.current_password:
+        raise PASSWORD_UNCHANGED
+    async with service.engine.begin() as conn:
+        _, _, user = await _signed_in(conn, service, request)
+        client = await client_of(conn, service, request, user.email_hash or "", user.id)
+        refused = await check_throttle(conn, service.redis, client, user.id, "password_change")
+        known = await store.user_by_email_hash(conn, user.email_hash or "")
+    if refused is not None:
+        raise refused
+
+    # Outside the transaction, like the login: Argon2 takes a while and needs no connection.
+    stored = known.password_hash if known is not None and known.id == user.id else None
+    verified = await asyncio.to_thread(service.passwords.verify, stored, body.current_password)
+    new_hash = await asyncio.to_thread(service.passwords.hash, body.new_password)
+
+    async with service.engine.begin() as conn:
+        old_token, session, user = await _signed_in(conn, service, request)
+        if not await store.lock_user(conn, user.id):
+            raise NOT_SIGNED_IN
+        stage = "password"
+        if verified:
+            stage = "totp"
+            verified = await _check_totp(conn, service, user, body.code) == "ok"
+        if stored is None or not verified:
+            await record_attempt(conn, client, success=False)
+            await audit.record(conn, "auth.password.change_failed", user.id, stage=stage)
+            ended = None
+        else:
+            await _replace_session(conn, old_token)
+            ended = await store.change_password(conn, user.id, stored, new_hash)
+            if ended is None:  # another change came first: this one is rolled back whole
+                raise PASSWORD_REFUSED
+            await record_attempt(conn, client, success=True)
+            now = await store.db_now(conn)
+            token = await store.create_session(
+                conn,
+                user.id,
+                session.role_context,
+                session.expires_at,
+                store.Details(session.active_account_id, _agent(request), session.created_at),
+            )
+            device_token = await devices.issue(
+                conn, service.secrets.auth_hmac_key_bytes, user.id, now
+            )
+            await audit.record(conn, "auth.password.changed", user.id, sessions_ended=ended)
+    if ended is None:
+        raise PASSWORD_REFUSED
+
+    out = PasswordOut(status="changed", other_sessions_ended=ended)
+    response = JSONResponse(out.model_dump(), headers=NO_STORE)
+    _set_cookie(response, SESSION_COOKIE, token, _seconds_until(session.expires_at, now))
+    lifetime = int(devices.DEVICE_LIFETIME.total_seconds())
+    _set_cookie(response, devices.DEVICE_COOKIE, device_token, lifetime)
     return response
 
 

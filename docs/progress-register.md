@@ -91,6 +91,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
 
+## 2026-12-25 TD-31 Part A (#254) and S2-23 (#380): change password and the Settings page (Claude Code, cloud session)
+- **Objective:** a signed-in person changes their own password, on one page that also leads to their other security pages.
+- **Implementation completed:** `POST /api/v1/auth/password`, migration 0031 (one function, no table change), the page `/settings`. Details in SECURITY_CONTROLS 5.1.
+- **Files changed:** `api/src/tradeapi/auth/`, `db/migrations/versions/0031_password_change.py`, `web/src/features/settings/`, `web/src/api/`, `.github/scripts/e2e_seed.py` (a fourth throwaway user), tests, the TD-31, S2-23 and TD-54 tickets, `BACKLOG.md`.
+- **Tests executed (VERIFIED, local):** sign-in and access tests 1,035 passed; other API tests 851 passed; database tests 643 passed; web 316 passed, lint, types and build pass; seed test 34 passed; browser test `password.spec.ts` passed in Chromium (3 with the sign-ins).
+- **Update on `main`, with #394, #395 and #389 in:** 1,737 API, 899 database and 747 web tests, lint, types and the build pass.
+- **Security findings:** none new. ASVS 2.1.5, 2.1.6 and 3.3.3 now pass; 2.1.7, 2.2.3 and 2.8.5 stay open (Parts B and C).
+- **Known limitations:** common passwords are not screened (Part B).
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 403" on 26 Dec 2026.
+- **Next recommended task:** TD-54 (#381), the forgotten-password link the owner chose.
+
 ## 2026-12-25 TD-57 (#386): a screen to set the practice account's starting balance (Claude Code, cloud session)
 - **Objective:** the platform owner sets the practice account's starting balance in the dashboard, so that the practice account can start on their own computer.
 - **Implementation completed:** page `/practice-balance`, listed in the admin view only, on the merged S4-03 API, which is unchanged. The amount is the practice bot's own wallet and is not typed, because another amount could not be corrected and the practice books would never start. The label is always `simulated`. The confirmation names the account, its ID, the amount and the floor.

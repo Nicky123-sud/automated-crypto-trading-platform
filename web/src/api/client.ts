@@ -145,6 +145,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     login: (body: Schemas["LoginIn"]) => post<Schemas["NextOut"]>("/api/v1/auth/login", body),
     totp: (body: Schemas["CodeIn"]) => post<SignedIn>("/api/v1/auth/totp", body),
     switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
+    /** TD-31: the signed-in user's own password; every other session of theirs ends. */
+    changePassword: (body: Schemas["PasswordIn"]) => post<Schemas["PasswordOut"]>("/api/v1/auth/password", body),
     /** TD-41: into the admin view or back; the code is a fresh one from the authenticator app. */
     switchView: (body: Schemas["ContextIn"]) => post<Session>("/api/v1/auth/context", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),

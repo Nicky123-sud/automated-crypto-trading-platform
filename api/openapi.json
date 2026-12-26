@@ -1997,6 +1997,54 @@
         "title": "OwnSessionsOut",
         "type": "object"
       },
+      "PasswordIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "current_password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 1024,
+            "minLength": 12,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password",
+          "code"
+        ],
+        "title": "PasswordIn",
+        "type": "object"
+      },
+      "PasswordOut": {
+        "properties": {
+          "other_sessions_ended": {
+            "title": "Other Sessions Ended",
+            "type": "integer"
+          },
+          "status": {
+            "const": "changed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "other_sessions_ended"
+        ],
+        "title": "PasswordOut",
+        "type": "object"
+      },
       "PortfolioOut": {
         "properties": {
           "as_of": {
@@ -3701,6 +3749,48 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "description": "The signed-in user changes their own password (TD-31 Part A, A66).\n\nIt needs the current password and a fresh authenticator code, under the same throttle as a\nsign-in. Every other session and remembered device of the user ends; this browser gets a new\nsession with what is left of its 12 hours.",
+        "operationId": "change_password_api_v1_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Password",
         "tags": [
           "auth"
         ]

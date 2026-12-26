@@ -49,6 +49,7 @@ __all__ = [
     "SessionRow",
     "TotpRow",
     "UserRow",
+    "change_password",
     "claim_totp_step",
     "create_session",
     "db_now",
@@ -189,6 +190,22 @@ async def lock_user(conn: AsyncConnection, user_id: UUID, password_hash: str | N
         )
     ).scalar_one()
     return allowed
+
+
+async def change_password(
+    conn: AsyncConnection, user_id: UUID, old_hash: str, new_hash: str
+) -> int | None:
+    """Replace the signed-in user's password hash and revoke all their sessions and devices.
+
+    Returns how many signed-in sessions this ended, or None if ``old_hash``
+    is no longer the stored one, or the user is disabled: then nothing changed."""
+    ended: int | None = (
+        await conn.execute(
+            text("SELECT auth_change_password(:u, :o, :n)"),
+            {"u": user_id, "o": old_hash, "n": new_hash},
+        )
+    ).scalar_one()
+    return ended
 
 
 async def user_by_id(conn: AsyncConnection, user_id: UUID) -> UserRow | None:

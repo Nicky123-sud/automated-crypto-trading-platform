@@ -24,7 +24,7 @@ export const NAV: readonly Page[] = [
   { label: "Activity Logs", icon: "activity", href: null },
   { label: "Notifications", icon: "notifications", href: null },
   { label: "System Health", icon: "health", href: "/system-health" },
-  { label: "Settings", icon: "settings", href: null },
+  { label: "Settings", icon: "settings", href: "/settings" },
 ];
 
 /** Pages that are reached from the sidebar but are not one of its 13 items. */
