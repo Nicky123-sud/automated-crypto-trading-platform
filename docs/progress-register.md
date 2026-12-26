@@ -104,6 +104,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
 
 
+## 2026-12-25 S2-12 Part B (#46): threat model of the screens, header review and the package for O7 (Claude Code, cloud session)
+- **Objective:** every Phase 2 screen and API route is in the threat model, and the external review can start as soon as a reviewer is named.
+- **Implementation completed:** THREAT_MODEL section 6 (30 rows, and a map of every route), Part B of the Phase 2 review, and `external-review-package.md`. Documents only.
+- **Files changed:** `docs/security/THREAT_MODEL.md`, `docs/reports/SECURITY_REPORTS/`, the S2-12 and TD-55 tickets, `BACKLOG.md`.
+- **Tests executed (VERIFIED, local):** on the branch with every screen merged in, 258 cited tests looked up by script, 0 missing, and every API route is in the route map. Headers measured on a production build on one computer; NOT VERIFIED behind TLS.
+- **Update on `main` at `d3f0ec4`:** 291 cited tests looked up with 0 missing, every API route in the map, lint, types and the build pass.
+- **Security findings:** one, by class: TD-55 (#382). Not fixed here.
+- **Known limitations:** an internal review by the same AI that wrote the code. **O7 is not named**, so the package is prepared, not sent.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 411" on 26 Dec 2026.
+- **Next recommended task:** TD-55 (#382).
+
 ## 2026-12-25 S2-21 (#294): the activity log (Claude Code, cloud session)
 - **Objective:** users can read who did what and when in their own account.
 - **Implementation completed:** page `/activity` (menu item Activity Logs) on the shared table, with type and date filters kept in the address and "Show older"; two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
