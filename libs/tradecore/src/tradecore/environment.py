@@ -5,7 +5,7 @@ answers ``development``, ``testnet`` or ``paper``, or ``unverified`` with reason
 unknown, unreadable or inconsistent is ``unverified``; no input can produce a live mode. It never
 contacts an exchange, never sees a key, and its reasons are fixed words: never a host, URL or value.
 
-The API serves the answer (Part A); the risk service will refuse entries on it (Part B).
+The API serves the answer (Part A); the risk service refuses entries on it (Part B).
 """
 
 from __future__ import annotations

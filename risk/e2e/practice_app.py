@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from riskengine import auth, practice
 from riskengine.app import create_app
 from riskengine.checks import PreTrade, StopBounds
+from riskengine.environment import environment_from_env
 from riskengine.limits import limits_from_env
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -37,5 +38,6 @@ def create() -> FastAPI:
         auth.key_from_env(os.environ),
         limits=limits_from_env(os.environ),
         practice_filters=practice.filters_from_env(os.environ),
+        environment=environment_from_env,
         adjust=_open_gate,
     )

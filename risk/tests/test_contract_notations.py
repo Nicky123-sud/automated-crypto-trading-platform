@@ -220,7 +220,11 @@ def spy(monkeypatch: pytest.MonkeyPatch) -> Spy:
 
 
 @pytest.fixture
-def client() -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    async def active(*_: object) -> bool:  # TD-38 K-4: read in single-key mode too
+        return True
+
+    monkeypatch.setattr(risk_app, "_account_active", active)
     return signing_client(create_app(None, TEST_KEY))
 
 
