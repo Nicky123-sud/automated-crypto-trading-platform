@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S7-09 Part A (#335): a whole practice trade, checked on the dashboard (Claude Code, cloud session)
+- **Objective:** prove that what the bot does with simulated money is what the owner sees.
+- **Implementation completed:** `practice_run.py --screens` also starts the real API and the built dashboard on its throwaway database, signs its user in with a password and code, and has Playwright compare the screens with the books at three moments (entries waiting; positions with stops; three exits, a cancelled entry and a halt). The CI job `practice-e2e` runs it and keeps the pictures.
+- **Files changed:** `risk/e2e/practice_run.py`, `risk/e2e/practice_screens.py`, `web/e2e-practice/`, `web/playwright.practice.config.ts`, `.github/workflows/ci.yml`, four documents.
+- **Tests executed (VERIFIED, cloud session):** the whole run passes. Seven planted differences (order quantity, price, state, filled amount, a missing order, fill price, fee) each make the comparison fail. Ruff, mypy, ESLint, types and governance clean. The CI run is in the PR.
+- **Security findings:** none. The user, its secrets and the bot's password are random, exist for one run, and are searched for in every log. Everything listens on this machine only.
+- **Known limitations:** #335 stays open: partial fills, the remaining recovery cases and the run on the owner's computer. A refusal by a risk limit is recorded but no screen shows it yet (#331). The environment badge still says UNVERIFIED (#277), and prices are not part of this run.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #331, so that the owner sees why a signal was refused.
+
 ## 2026-12-25 S4-14 Part C (#72), Phase 4 run 5 backend 4: adversarial tests for caller keys, halt answers, cancel on halt and the ledger (Claude Code)
 - **Objective:** attack the work merged since Part B, from an attacker's point of view; tests only.
 - **Implementation completed:** caller keys (TD-33) and the halt check's request id (TD-36): other notations of an account id, an account named twice, two key ids, a captured request turned on another account, replayed or nearly matching halt answers. Cancel on halt (S4-07b): random mixes of entries, exits, stops, listed orders and two accounts; random exchange failure schedules. Capital ledger (S4-13 Part A): repeated runs over random trade histories; money missing from the exchange.

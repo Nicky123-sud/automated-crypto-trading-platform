@@ -11,6 +11,7 @@ Triggered on pull requests and pushes to `main`.
 | `security` | gitleaks (SHA-pinned hook); Bandit over `libs`, `api`, `.github/scripts`, `engine`, `risk/src` and `backtest/src`, tests excluded (TD-27; any `# nosec` names its rule and gives a reason); pip-audit on locked deps; Semgrep CE (`p/python`, `p/secrets`, pinned, isolated) | Semgrep runs outside project deps because its own pins carry CVEs (S1-03) |
 | `database` | TimescaleDB service container; migrations up, down, up; grant and halt-guard tests | Throwaway credentials, job-scoped |
 | `stack` | Compose up with health checks; halt survives a database restart; guard refuses a live config through the real entrypoint; M18 entry-path trace in the pinned Freqtrade image | |
+| `practice-e2e` | The practice loop with the real dry-run bot on a made-up market, with the dashboard's screens compared by Playwright (#335 Part A). Artifact `practice-screens` | No exchange and no key |
 | `terraform` | `fmt -check`, `init -backend=false -lockfile=readonly`, `validate` in the pinned image; Checkov 3.4.14 | **Never** `plan` against real accounts or `apply` |
 | `governance-checks` | Fails unless every job above succeeded; then `governance_check.py` | **The required status check** in ruleset 28615675 |
 

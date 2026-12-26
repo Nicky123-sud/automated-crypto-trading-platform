@@ -218,7 +218,7 @@ jobs:
         run: uv run --locked pytest db/tests -v --no-cov
 
   practice-e2e:
-    name: practice end-to-end (real dry-run bot, risk service, feed)
+    name: practice end-to-end (real dry-run bot, risk service, feed, dashboard)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -233,6 +233,13 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ci_owner -d ci"
           --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
     steps:
@@ -246,10 +253,33 @@ jobs:
           echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
       - name: Sync locked environment
         run: uv sync --locked --python 3.12
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0"
+      - name: Build the dashboard, install Chromium (frozen lock file)
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter web build
+          pnpm --filter web exec playwright install --with-deps chromium
       - name: Practice loop end to end (S4-21, ADR-017; a local fake market, no exchange, no key)
+        # --screens (S7-09, #335): the API and the dashboard run beside it, on the same throwaway
+        # database, and Playwright compares the screens with the books.
+        env:
+          REDIS_URL: redis://127.0.0.1:6379/0
         run: |
           set -o pipefail
-          uv run --locked python risk/e2e/practice_run.py | tee -a "$GITHUB_STEP_SUMMARY"
+          uv run --locked python risk/e2e/practice_run.py --screens | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the screens and the Playwright reports (30 days)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: practice-screens
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 30
+          if-no-files-found: warn
       - name: Logs of a failed run
         if: failure()
         run: tail -n 80 /tmp/practice-e2e-*/*.log

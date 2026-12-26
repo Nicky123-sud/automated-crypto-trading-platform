@@ -76,6 +76,8 @@ DATABASE_URL=<owner url of an empty throwaway database> \
   uv run --locked python risk/e2e/practice_run.py
 ```
 
+With `--screens`, a Redis address in `REDIS_URL` and a built dashboard (`pnpm --filter web build`, ports 3000 and 8000 free), the same run also compares the dashboard's screens with the books in Chromium.
+
 The bot's orders and fills appear on the dashboard's orders page, labelled SIMULATED. When the account is halted, the bot cancels an entry that has not filled; exits and stops stay.
 
 The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
