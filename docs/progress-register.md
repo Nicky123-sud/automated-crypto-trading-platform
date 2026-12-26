@@ -97,9 +97,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** THREAT_MODEL section 6 (30 rows, and a map of every route), Part B of the Phase 2 review, and `external-review-package.md`. Documents only.
 - **Files changed:** `docs/security/THREAT_MODEL.md`, `docs/reports/SECURITY_REPORTS/`, the S2-12 and TD-55 tickets, `BACKLOG.md`.
 - **Tests executed (VERIFIED, local):** on the branch with every screen merged in, 258 cited tests looked up by script, 0 missing, and every API route is in the route map. Headers measured on a production build on one computer; NOT VERIFIED behind TLS.
+- **Update on `main` at `d3f0ec4`:** 291 cited tests looked up with 0 missing, every API route in the map, lint, types and the build pass.
 - **Security findings:** one, by class: TD-55 (#382). Not fixed here.
 - **Known limitations:** an internal review by the same AI that wrote the code. **O7 is not named**, so the package is prepared, not sent.
-- **Outstanding dependencies:** the pull requests of the screens (#255, #322, #386, #254, #110, #381, #111, #55, #294) merge first. OWNER DECISION REQUIRED: who the external reviewer is.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 411" on 26 Dec 2026.
 - **Next recommended task:** TD-55 (#382).
 
 ## 2026-12-25 S2-21 (#294): the activity log (Claude Code, cloud session)
