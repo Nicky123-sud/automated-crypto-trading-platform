@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -93,12 +92,9 @@ export function OrdersClient() {
   );
 
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <OrderList view={orders} onMore={() => void pageOrders()} loading={loadingOrders} />
       <FillList view={fills} onMore={() => void pageFills()} loading={loadingFills} />
-    </main>
+    </div>
   );
 }

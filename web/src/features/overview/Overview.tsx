@@ -1,13 +1,14 @@
 import type { Pair, Timeframe } from "@/api/client";
 
+import { HaltBanner } from "@/components/HaltBanner";
+import { MarketDataBadge, SourceBadge } from "@/components/SourceBadge";
+
 import { CandleChart } from "./CandleChart";
 import type { ChartBar } from "./chartData";
 import {
-  type HaltRowView,
   type HaltView,
   type MetricsView,
   type PortfolioView,
-  type SourceLabel,
   type TileView,
 } from "./view";
 
@@ -26,50 +27,7 @@ export const CHART_NOTICE = [
   "Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/",
 ] as const;
 
-export function SourceBadge({ label }: { label: SourceLabel }) {
-  return <span className={`source source-${label.toLowerCase()}`}>{label}</span>;
-}
-
-/**
- * TD-25: market data (public prices and candles) names itself, so it is never confused with the
- * trading environment (TESTNET / SIMULATED) or the execution state (HALTED). The bare word
- * `LIVE` is never shown for market data.
- */
-export function marketDataText(label: SourceLabel): string {
-  if (label === "LIVE") return "LIVE MARKET DATA";
-  if (label === "UNAVAILABLE") return "MARKET DATA UNAVAILABLE";
-  return `${label} MARKET DATA`;
-}
-
-export function MarketDataBadge({ label }: { label: SourceLabel }) {
-  return <span className={`source source-${label.toLowerCase()}`}>{marketDataText(label)}</span>;
-}
-
-function haltText(name: string, row: HaltRowView): string {
-  if (row.state === "unavailable") {
-    return `${name}: halt state unavailable`;
-  }
-  if (row.state === "running") {
-    return `${name}: not halted`;
-  }
-  const parts = [`${name}: HALTED`];
-  if (row.level) parts.push(`level ${row.level}`);
-  if (row.reason) parts.push(row.reason);
-  if (row.since) parts.push(`since ${row.since}`);
-  return parts.join(" · ");
-}
-
-export function HaltBanner({ view }: { view: HaltView }) {
-  const halted = view.account.state === "halted" || view.platform.state === "halted";
-  const unknown = view.account.state === "unavailable" || view.platform.state === "unavailable";
-  const tone = halted ? "halt-on" : unknown ? "halt-unknown" : "halt-off";
-  return (
-    <section className={`halt ${tone}`} role={halted || unknown ? "alert" : "status"} aria-label="Halt state">
-      <p>{haltText("Account", view.account)}</p>
-      <p>{haltText("Platform", view.platform)}</p>
-    </section>
-  );
-}
+export { HaltBanner, MarketDataBadge, SourceBadge };
 
 export function PriceTile({ tile }: { tile: TileView }) {
   return (
