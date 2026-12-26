@@ -1,0 +1,231 @@
+"""The reads behind the risk and positions routes (S4-17 Part A; migration 0037).
+
+Every query runs inside ``tradeapi.db.account_tx`` and names the account as well (defence in
+depth). Ages are judged by the database clock, with the same limits as the risk service (a test
+compares them): what the service would not trust is not shown as known either.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from typing import Final
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from tradeapi.risk_read.positions import Fill
+
+__all__ = [
+    "BOT_SILENT_AFTER",
+    "COMPARED_MAX_AGE",
+    "EQUITY_MAX_AGE",
+    "MARK_AHEAD",
+    "MARK_MAX_AGE",
+    "START_OF_DAY_TOLERANCE",
+    "Capital",
+    "Event",
+    "Pause",
+    "Snapshot",
+    "Stop",
+    "Valued",
+    "Watch",
+    "capital",
+    "equity",
+    "events",
+    "exposure",
+    "open_fills",
+    "pause",
+    "start_of_day",
+    "stops",
+    "watch",
+]
+
+EQUITY_MAX_AGE: Final = timedelta(seconds=90)  # riskengine.snapshots
+MARK_MAX_AGE: Final = timedelta(seconds=30)  # riskengine.equity
+MARK_AHEAD: Final = timedelta(seconds=5)  # riskengine.practice
+COMPARED_MAX_AGE: Final = timedelta(seconds=120)  # riskengine.reconciliation (ADR-011 R4)
+START_OF_DAY_TOLERANCE: Final = timedelta(minutes=5)  # riskengine.daily_loss
+BOT_SILENT_AFTER: Final = timedelta(minutes=2)  # riskengine.monitor
+
+
+@dataclass(frozen=True)
+class Capital:
+    label: str
+    starting: Decimal
+    floor: Decimal
+    updated_at: datetime
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    equity: Decimal
+    taken_at: datetime
+
+
+@dataclass(frozen=True)
+class Pause:
+    reason: str
+    paused_at: datetime
+
+
+@dataclass(frozen=True)
+class Valued:
+    """One pair: what is held, what may still fill, and the last bid."""
+
+    pair: str
+    held: Decimal
+    pending: Decimal
+    bid: Decimal | None
+    marked_at: datetime | None
+
+    def fresh_bid(self, now: datetime) -> Decimal | None:
+        if self.bid is None or self.marked_at is None:
+            return None
+        return self.bid if -MARK_AHEAD <= now - self.marked_at <= MARK_MAX_AGE else None
+
+
+@dataclass(frozen=True)
+class Watch:
+    outcome: str | None  # of the latest comparison of the books
+    compared_at: datetime | None  # the latest successful one since the latest start
+    heard_at: datetime | None
+    listed_at: datetime | None
+
+    def distrust(self, now: datetime) -> str | None:
+        """Why the books are not to be shown as known, in the risk service's own words."""
+        if self.outcome == "unexplained":
+            return "reconciliation_unexplained"
+        if self.compared_at is None:
+            return "reconciliation_pending"
+        return "reconciliation_stale" if now - self.compared_at > COMPARED_MAX_AGE else None
+
+    def bot_heard(self, now: datetime) -> bool:
+        """The bot is alive and has listed its orders: its list of open stops can be believed."""
+        return (
+            self.listed_at is not None
+            and self.heard_at is not None
+            and now - self.heard_at <= BOT_SILENT_AFTER
+        )
+
+
+@dataclass(frozen=True)
+class Stop:
+    pair: str
+    quantity: Decimal
+    price: Decimal
+    placed_at: datetime
+
+
+@dataclass(frozen=True)
+class Event:
+    occurred_at: datetime
+    event_type: str
+    severity: str
+    pair: str | None
+    reasons: list[str]
+
+
+async def capital(conn: AsyncConnection, account: UUID) -> Capital | None:
+    row = (
+        await conn.execute(
+            text(
+                "SELECT label, starting_capital, floor, updated_at FROM capital_floor_state"
+                " WHERE account_id = :a"
+            ),
+            {"a": account},
+        )
+    ).first()
+    return None if row is None else Capital(row[0], row[1], row[2], row[3])
+
+
+async def equity(conn: AsyncConnection, account: UUID, label: str) -> Snapshot | None:
+    """The newest periodic snapshot, however old: the caller judges its age."""
+    row = (
+        await conn.execute(
+            text(
+                "SELECT equity, taken_at FROM equity_snapshots WHERE account_id = :a"
+                " AND kind = 'periodic' AND source = :l ORDER BY taken_at DESC LIMIT 1"
+            ),
+            {"a": account, "l": label},
+        )
+    ).first()
+    return None if row is None else Snapshot(row[0], row[1])
+
+
+async def start_of_day(
+    conn: AsyncConnection, account: UUID, label: str, day: date
+) -> Snapshot | None:
+    row = (
+        await conn.execute(
+            text(
+                "SELECT equity, taken_at FROM equity_snapshots WHERE account_id = :a"
+                " AND kind = 'start_of_day' AND source = :l AND trading_day = :d"
+            ),
+            {"a": account, "l": label, "d": day},
+        )
+    ).first()
+    return None if row is None else Snapshot(row[0], row[1].astimezone(UTC))
+
+
+async def pause(conn: AsyncConnection, account: UUID, day: date) -> Pause | None:
+    row = (
+        await conn.execute(
+            text(
+                "SELECT reason, paused_at FROM daily_loss_pauses"
+                " WHERE account_id = :a AND trading_day = :d"
+            ),
+            {"a": account, "d": day},
+        )
+    ).first()
+    return None if row is None else Pause(row[0], row[1])
+
+
+async def exposure(conn: AsyncConnection, account: UUID) -> list[Valued]:
+    rows = await conn.execute(
+        text("SELECT symbol, held, pending, bid, marked_at FROM practice_exposure(:a)"),
+        {"a": account},
+    )
+    return [Valued(r.symbol, r.held, r.pending, r.bid, r.marked_at) for r in rows]
+
+
+async def watch(conn: AsyncConnection, account: UUID) -> Watch:
+    row = (
+        await conn.execute(
+            text("SELECT outcome, compared_at, heard_at, listed_at FROM practice_watch(:a)"),
+            {"a": account},
+        )
+    ).one()
+    return Watch(row.outcome, row.compared_at, row.heard_at, row.listed_at)
+
+
+async def open_fills(conn: AsyncConnection, account: UUID) -> list[Fill]:
+    rows = await conn.execute(
+        text("SELECT symbol, side, quantity, price, fee, filled_at FROM practice_open_fills(:a)"),
+        {"a": account},
+    )
+    return [Fill(r.symbol, r.side, r.quantity, r.price, r.fee, r.filled_at) for r in rows]
+
+
+async def stops(conn: AsyncConnection, account: UUID) -> list[Stop]:
+    """The protective stops the bot last listed as open."""
+    rows = await conn.execute(
+        text(
+            "SELECT symbol, quantity, price, placed_at FROM practice_orders WHERE account_id = :a"
+            " AND side = 'sell' AND order_type = 'stop' AND state = 'submitted' ORDER BY placed_at"
+        ),
+        {"a": account},
+    )
+    return [Stop(r.symbol, r.quantity, r.price, r.placed_at) for r in rows]
+
+
+async def events(conn: AsyncConnection, account: UUID, rows: int) -> list[Event]:
+    found = await conn.execute(
+        text(
+            "SELECT occurred_at, event_type, severity, pair, reasons FROM risk_event_page(:a, :n)"
+        ),
+        {"a": account, "n": rows},
+    )
+    return [Event(r.occurred_at, r.event_type, r.severity, r.pair, r.reasons) for r in found]

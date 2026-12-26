@@ -607,6 +607,84 @@
         "title": "CandlesOut",
         "type": "object"
       },
+      "CapitalOut": {
+        "properties": {
+          "above_floor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Above Floor"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "floor_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor Updated At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "starting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starting"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "starting",
+          "floor",
+          "floor_updated_at",
+          "above_floor"
+        ],
+        "title": "CapitalOut",
+        "type": "object"
+      },
       "ChallengeIn": {
         "additionalProperties": false,
         "properties": {
@@ -981,6 +1059,126 @@
         "title": "CurrentSessionOut",
         "type": "object"
       },
+      "DailyLossOut": {
+        "properties": {
+          "limit_used_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Used Fraction"
+          },
+          "loss_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Fraction"
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "paused_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "start_equity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Equity"
+          },
+          "start_taken_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Taken At"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trading_day": {
+            "format": "date",
+            "title": "Trading Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "trading_day",
+          "resets_at",
+          "start_equity",
+          "start_taken_at",
+          "loss_fraction",
+          "limit_used_fraction",
+          "paused",
+          "pause_reason",
+          "paused_at"
+        ],
+        "title": "DailyLossOut",
+        "type": "object"
+      },
       "DeleteKeyIn": {
         "additionalProperties": false,
         "properties": {
@@ -1055,6 +1253,60 @@
         "title": "EnvironmentOut",
         "type": "object"
       },
+      "EquityOut": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taken At"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "value",
+          "taken_at"
+        ],
+        "title": "EquityOut",
+        "type": "object"
+      },
       "ErasedOut": {
         "properties": {
           "erased_at": {
@@ -1082,6 +1334,67 @@
           "erased_at"
         ],
         "title": "ErasedOut",
+        "type": "object"
+      },
+      "ExposureOut": {
+        "properties": {
+          "equity_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equity Fraction"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/PairExposure"
+            },
+            "title": "Pairs",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "total",
+          "equity_fraction",
+          "pairs"
+        ],
+        "title": "ExposureOut",
         "type": "object"
       },
       "FillOut": {
@@ -1709,6 +2022,92 @@
         "title": "LabelledTime",
         "type": "object"
       },
+      "Limit": {
+        "properties": {
+          "account_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Value"
+          },
+          "in_force": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Force"
+          },
+          "platform_maximum": {
+            "title": "Platform Maximum",
+            "type": "string"
+          }
+        },
+        "required": [
+          "platform_maximum",
+          "account_value",
+          "in_force"
+        ],
+        "title": "Limit",
+        "type": "object"
+      },
+      "LimitsOut": {
+        "properties": {
+          "daily_loss": {
+            "$ref": "#/components/schemas/Limit"
+          },
+          "max_drawdown": {
+            "$ref": "#/components/schemas/Limit"
+          },
+          "pair_exposure": {
+            "$ref": "#/components/schemas/Limit"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "risk_per_trade": {
+            "$ref": "#/components/schemas/Limit"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_exposure": {
+            "$ref": "#/components/schemas/Limit"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "risk_per_trade",
+          "daily_loss",
+          "max_drawdown",
+          "pair_exposure",
+          "total_exposure"
+        ],
+        "title": "LimitsOut",
+        "type": "object"
+      },
       "ListOut": {
         "properties": {
           "configs": {
@@ -2175,6 +2574,64 @@
         "title": "OwnSessionsOut",
         "type": "object"
       },
+      "PairExposure": {
+        "properties": {
+          "equity_fraction": {
+            "title": "Equity Fraction",
+            "type": "string"
+          },
+          "held": {
+            "title": "Held",
+            "type": "string"
+          },
+          "pair": {
+            "title": "Pair",
+            "type": "string"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price At"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pair",
+          "held",
+          "pending",
+          "total",
+          "equity_fraction",
+          "price",
+          "price_at"
+        ],
+        "title": "PairExposure",
+        "type": "object"
+      },
       "PortfolioOut": {
         "properties": {
           "as_of": {
@@ -2238,6 +2695,171 @@
           "balances"
         ],
         "title": "PortfolioOut",
+        "type": "object"
+      },
+      "PositionOut": {
+        "properties": {
+          "average_cost": {
+            "title": "Average Cost",
+            "type": "string"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "pair": {
+            "title": "Pair",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "price_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price At"
+          },
+          "price_status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Price Status",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "stop": {
+            "$ref": "#/components/schemas/tradeapi__risk_read__routes__StopOut"
+          },
+          "unrealised_pnl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealised Pnl"
+          },
+          "unrealised_pnl_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealised Pnl Fraction"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "pair",
+          "quantity",
+          "average_cost",
+          "cost",
+          "opened_at",
+          "price_status",
+          "price",
+          "price_at",
+          "value",
+          "unrealised_pnl",
+          "unrealised_pnl_fraction",
+          "stop"
+        ],
+        "title": "PositionOut",
+        "type": "object"
+      },
+      "PositionsOut": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "compared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compared At"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/PositionOut"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "reason",
+          "as_of",
+          "compared_at",
+          "positions"
+        ],
+        "title": "PositionsOut",
         "type": "object"
       },
       "PriceOut": {
@@ -2560,6 +3182,127 @@
           "backup_registered"
         ],
         "title": "RegisteredOut",
+        "type": "object"
+      },
+      "RiskEvent": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "type",
+          "severity",
+          "pair",
+          "reasons"
+        ],
+        "title": "RiskEvent",
+        "type": "object"
+      },
+      "RiskOut": {
+        "properties": {
+          "account_halt": {
+            "$ref": "#/components/schemas/HaltRow"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "capital": {
+            "$ref": "#/components/schemas/CapitalOut"
+          },
+          "daily_loss": {
+            "$ref": "#/components/schemas/DailyLossOut"
+          },
+          "equity": {
+            "$ref": "#/components/schemas/EquityOut"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/RiskEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "exposure": {
+            "$ref": "#/components/schemas/ExposureOut"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsOut"
+          },
+          "platform_halt": {
+            "$ref": "#/components/schemas/HaltRow"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "reason",
+          "as_of",
+          "limits",
+          "equity",
+          "daily_loss",
+          "capital",
+          "exposure",
+          "account_halt",
+          "platform_halt",
+          "events"
+        ],
+        "title": "RiskOut",
         "type": "object"
       },
       "RunOut": {
@@ -2971,51 +3714,6 @@
         "title": "StepUpIn",
         "type": "object"
       },
-      "StopOut": {
-        "properties": {
-          "account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Account Id"
-          },
-          "level": {
-            "const": "L2",
-            "default": "L2",
-            "title": "Level",
-            "type": "string"
-          },
-          "result": {
-            "enum": [
-              "set",
-              "unchanged"
-            ],
-            "title": "Result",
-            "type": "string"
-          },
-          "scope": {
-            "enum": [
-              "account",
-              "platform"
-            ],
-            "title": "Scope",
-            "type": "string"
-          }
-        },
-        "required": [
-          "scope",
-          "account_id",
-          "result"
-        ],
-        "title": "StopOut",
-        "type": "object"
-      },
       "Sweep": {
         "properties": {
           "confirmed_at": {
@@ -3393,6 +4091,118 @@
           "cancelled"
         ],
         "title": "WithdrawnOut",
+        "type": "object"
+      },
+      "tradeapi__halt__routes__StopOut": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "level": {
+            "const": "L2",
+            "default": "L2",
+            "title": "Level",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "set",
+              "unchanged"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "platform"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "account_id",
+          "result"
+        ],
+        "title": "StopOut",
+        "type": "object"
+      },
+      "tradeapi__risk_read__routes__StopOut": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "missing",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "price",
+          "quantity",
+          "checked_at"
+        ],
+        "title": "StopOut",
         "type": "object"
       }
     }
@@ -3785,6 +4595,92 @@
         "summary": "List Orders",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/positions": {
+      "get": {
+        "operationId": "positions_api_v1_accounts__account_id__positions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Positions",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/risk": {
+      "get": {
+        "operationId": "risk_api_v1_accounts__account_id__risk_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Risk",
+        "tags": [
+          "risk"
         ]
       }
     },
@@ -4933,7 +5829,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StopOut"
+                  "$ref": "#/components/schemas/tradeapi__halt__routes__StopOut"
                 }
               }
             },
@@ -4974,7 +5870,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StopOut"
+                  "$ref": "#/components/schemas/tradeapi__halt__routes__StopOut"
                 }
               }
             },

@@ -82,6 +82,23 @@ For an account labelled `simulated`, `riskengine.practice` supplies balances, ex
 
 The strategy base rounds a stop down to the pair's price tick before it asks. Without that, the exchange-filter check refused almost every computed stop as `price_off_tick`.
 
+### 2.3 What the dashboard reads (S4-17, S4-18)
+`GET /api/v1/accounts/{account_id}/risk` and `.../positions` (`tradeapi.risk_read`) show the state the risk service decides on. They decide nothing, write nothing and never call the risk service. Freqtrade's database is not read (ADR-011).
+
+| Value | Source | Not known when |
+|---|---|---|
+| Limits | Platform maximums: `tradecore.config`. In force: the same `config/risk.toml` the risk service reads, mounted read only. A stricter value per account does not exist yet and is null | The file cannot be read |
+| Equity | Newest periodic snapshot | None, or older than 90 seconds |
+| Daily loss | Start-of-day snapshot and equity; the pause row | No start-of-day snapshot within 5 minutes of 00:00 UTC, or no equity |
+| Capital floor | `capital_floor_state` | No starting capital |
+| Exposure | Holdings at the best bid plus approved entries that may still fill, as the caps count it | A held pair's price is older than 30 seconds, no equity, or the books are not trusted |
+| Positions | The recorded fills, at average cost (A71) | The last comparison of the books is unexplained, missing since the last start, or older than 120 seconds |
+| Stop | The open stop orders the bot lists | The bot was not heard in the last 2 minutes, or never sent a list |
+
+A stop is `confirmed` only if listed stops cover the whole position, and `missing` if they do not. "Confirmed" means the practice bot reports it: a simulated stop is on no exchange. Tests compare exposure, average cost and the age limits with the code that enforces them. A testnet account has no reconciled positions yet (S4-24), so exposure and positions are unavailable for it.
+
+A limit is the point where the service refuses or halts. It is not a promise that a loss stays below it.
+
 ## 3. Pipeline order inside the risk service
 
 Each step can only refuse. The first refusal ends the request, and the reason is recorded.

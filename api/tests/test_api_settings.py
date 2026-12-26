@@ -140,6 +140,7 @@ def test_model_fields_cover_documented_variables() -> None:
         "session_idle_minutes",
         "trading_mode",  # S2-16
         "engine_config",
+        "risk_config",  # S4-17
     }
 
 

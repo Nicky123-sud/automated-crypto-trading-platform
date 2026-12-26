@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S4-17 Part A and the read for S4-18 (#297, #298): risk state and open positions (Claude Web, cloud session)
+- **Objective:** the dashboard can show how close an account is to each limit, and whether each position has its stop, without working anything out itself.
+- **Implementation completed:** `GET /api/v1/accounts/{account_id}/risk` and `.../positions`, read only, for practice accounts (a testnet account answers unavailable where nothing is reconciled yet). Migration 0037 with four read functions. The API container gets the risk service's limits file, read only.
+- **Technical decisions:** the ticket's separate `/stops` read is the `stop` of each position, so a position and its stop come from one read. What the risk service would not trust (old equity, old prices, books not compared) is null with a fixed reason. A stop is confirmed only if the bot was heard within two minutes and lists stops for the whole quantity. Shares are rounded to the side that looks worse. No limit or risk rule changes.
+- **Files changed:** `api/src/tradeapi/{risk_read/,account/routes.py,app.py,settings.py}`, `db/migrations/versions/0037_risk_status_reads.py`, `infra/compose/compose.yaml`, `api/openapi.json`, `web/src/api/schema.ts`, tests, architecture and security documents, both ticket files, BACKLOG.
+- **Tests executed (local, VERIFIED):** database 919 passed; API 1,794 (one failed, the list of settings, corrected and passed again); engine and risk 2,366 passed, 4 skipped (testnet key). Known answers for limits, cost and exposure; stale, missing and unknown states; another account is 404 and refused by each database function. Exposure, average cost and the age limits are compared with the code that enforces them. The downgrade restores the previous shape.
+- **Security findings:** none open. No new table right except four columns of `daily_loss_pauses` under forced row-level security; the cross-account probes are refused.
+- **Known limitations:** a practice stop is confirmed by the bot's own list, because a simulated stop is on no exchange. A stricter limit per account does not exist yet, so it is null. The unrealised result does not include the fee of selling. NOT VERIFIED: the compose mount in a running stack (CI).
+- **Outstanding dependencies:** TD-60 (#416) merges first. The Risk Management page (Part B) and the Positions page (#298) follow.
+- **Next recommended task:** #297 Part B and #298, the two pages.
+
 ## 2026-12-26 TD-60 (#400): an approval that waited behind a withdrawal is refused (Claude Web, cloud session)
 - **Objective:** "approved" is answered only for a configuration that can take effect.
 - **Implementation completed:** migration 0036 changes `strategy_config_approve` only. An approval whose transaction began before a withdrawal of the same strategy records nothing and answers `superseded`, an answer the API already knows.

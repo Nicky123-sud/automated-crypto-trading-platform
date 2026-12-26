@@ -50,6 +50,8 @@ EXPECTED_ROUTES = {
     "GET /api/v1/accounts/{account_id}/alerts": Declaration.ACCOUNT_VIEWER,
     "POST /api/v1/accounts/{account_id}/alerts/{alert_id}/acknowledge": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/risk": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/positions": Declaration.ACCOUNT_VIEWER,
     # S4-06 Part A: the permission gate's latest reasons, the active account only
     "GET /api/v1/not-trading-because": Declaration.ACCOUNT_VIEWER,
     # S3-09a: strategy configurations

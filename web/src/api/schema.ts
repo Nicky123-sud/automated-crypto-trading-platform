@@ -91,6 +91,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/positions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Positions */
+        get: operations["positions_api_v1_accounts__account_id__positions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Risk */
+        get: operations["risk_api_v1_accounts__account_id__risk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/signals": {
         parameters: {
             query?: never;
@@ -1160,6 +1194,24 @@ export interface components {
             /** Timeframe */
             timeframe: string;
         };
+        /** CapitalOut */
+        CapitalOut: {
+            /** Above Floor */
+            above_floor: string | null;
+            /** Floor */
+            floor: string | null;
+            /** Floor Updated At */
+            floor_updated_at: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Starting */
+            starting: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
+        };
         /** ChallengeIn */
         ChallengeIn: {
             /** Action */
@@ -1300,6 +1352,40 @@ export interface components {
              */
             expires_at: string;
         };
+        /** DailyLossOut */
+        DailyLossOut: {
+            /** Limit Used Fraction */
+            limit_used_fraction: string | null;
+            /** Loss Fraction */
+            loss_fraction: string | null;
+            /** Pause Reason */
+            pause_reason: string | null;
+            /** Paused */
+            paused: boolean;
+            /** Paused At */
+            paused_at: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Resets At
+             * Format: date-time
+             */
+            resets_at: string;
+            /** Start Equity */
+            start_equity: string | null;
+            /** Start Taken At */
+            start_taken_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
+            /**
+             * Trading Day
+             * Format: date
+             */
+            trading_day: string;
+        };
         /** DeleteKeyIn */
         DeleteKeyIn: {
             /** Payload */
@@ -1324,6 +1410,20 @@ export interface components {
             /** Verified */
             verified: boolean;
         };
+        /** EquityOut */
+        EquityOut: {
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
+            /** Taken At */
+            taken_at: string | null;
+            /** Value */
+            value: string | null;
+        };
         /** ErasedOut */
         ErasedOut: {
             /**
@@ -1341,6 +1441,22 @@ export interface components {
              * @enum {string}
              */
             status: "erased" | "already_erased";
+        };
+        /** ExposureOut */
+        ExposureOut: {
+            /** Equity Fraction */
+            equity_fraction: string | null;
+            /** Pairs */
+            pairs: components["schemas"]["PairExposure"][];
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
+            /** Total */
+            total: string | null;
         };
         /** FillOut */
         FillOut: {
@@ -1582,6 +1698,30 @@ export interface components {
             /** Value */
             value: string | null;
         };
+        /** Limit */
+        Limit: {
+            /** Account Value */
+            account_value: string | null;
+            /** In Force */
+            in_force: string | null;
+            /** Platform Maximum */
+            platform_maximum: string;
+        };
+        /** LimitsOut */
+        LimitsOut: {
+            daily_loss: components["schemas"]["Limit"];
+            max_drawdown: components["schemas"]["Limit"];
+            pair_exposure: components["schemas"]["Limit"];
+            /** Reason */
+            reason: string | null;
+            risk_per_trade: components["schemas"]["Limit"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
+            total_exposure: components["schemas"]["Limit"];
+        };
         /** ListOut */
         ListOut: {
             /** Configs */
@@ -1776,6 +1916,23 @@ export interface components {
             /** Sessions */
             sessions: components["schemas"]["OwnSessionOut"][];
         };
+        /** PairExposure */
+        PairExposure: {
+            /** Equity Fraction */
+            equity_fraction: string;
+            /** Held */
+            held: string;
+            /** Pair */
+            pair: string;
+            /** Pending */
+            pending: string;
+            /** Price */
+            price: string | null;
+            /** Price At */
+            price_at: string | null;
+            /** Total */
+            total: string;
+        };
         /** PortfolioOut */
         PortfolioOut: {
             /** As Of */
@@ -1793,6 +1950,57 @@ export interface components {
             stake_currency?: string | null;
             /** Total In Stake */
             total_in_stake?: string | null;
+        };
+        /** PositionOut */
+        PositionOut: {
+            /** Average Cost */
+            average_cost: string;
+            /** Cost */
+            cost: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Pair */
+            pair: string;
+            /** Price */
+            price: string | null;
+            /** Price At */
+            price_at: string | null;
+            /**
+             * Price Status
+             * @enum {string}
+             */
+            price_status: "known" | "unknown";
+            /** Quantity */
+            quantity: string;
+            stop: components["schemas"]["tradeapi__risk_read__routes__StopOut"];
+            /** Unrealised Pnl */
+            unrealised_pnl: string | null;
+            /** Unrealised Pnl Fraction */
+            unrealised_pnl_fraction: string | null;
+            /** Value */
+            value: string | null;
+        };
+        /** PositionsOut */
+        PositionsOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Compared At */
+            compared_at: string | null;
+            /** Positions */
+            positions: components["schemas"]["PositionOut"][];
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
         };
         /** PriceOut */
         PriceOut: {
@@ -1905,6 +2113,49 @@ export interface components {
             /** Backup Registered */
             backup_registered: boolean;
             key: components["schemas"]["KeyOut"];
+        };
+        /** RiskEvent */
+        RiskEvent: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Pair */
+            pair: string | null;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            /** Type */
+            type: string;
+        };
+        /** RiskOut */
+        RiskOut: {
+            account_halt: components["schemas"]["HaltRow"];
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            capital: components["schemas"]["CapitalOut"];
+            daily_loss: components["schemas"]["DailyLossOut"];
+            equity: components["schemas"]["EquityOut"];
+            /** Events */
+            events: components["schemas"]["RiskEvent"][];
+            exposure: components["schemas"]["ExposureOut"];
+            limits: components["schemas"]["LimitsOut"];
+            platform_halt: components["schemas"]["HaltRow"];
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
         };
         /** RunOut */
         RunOut: {
@@ -2070,27 +2321,6 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** StopOut */
-        StopOut: {
-            /** Account Id */
-            account_id: string | null;
-            /**
-             * Level
-             * @default L2
-             * @constant
-             */
-            level: "L2";
-            /**
-             * Result
-             * @enum {string}
-             */
-            result: "set" | "unchanged";
-            /**
-             * Scope
-             * @enum {string}
-             */
-            scope: "account" | "platform";
-        };
         /** Sweep */
         Sweep: {
             /** Confirmed At */
@@ -2253,6 +2483,43 @@ export interface components {
              * Format: date-time
              */
             withdrawn_at: string;
+        };
+        /** StopOut */
+        tradeapi__halt__routes__StopOut: {
+            /** Account Id */
+            account_id: string | null;
+            /**
+             * Level
+             * @default L2
+             * @constant
+             */
+            level: "L2";
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "set" | "unchanged";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "platform";
+        };
+        /** StopOut */
+        tradeapi__risk_read__routes__StopOut: {
+            /** Checked At */
+            checked_at: string | null;
+            /** Price */
+            price: string | null;
+            /** Quantity */
+            quantity: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "confirmed" | "missing" | "unknown";
         };
     };
     responses: never;
@@ -2482,6 +2749,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    positions_api_v1_accounts__account_id__positions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PositionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    risk_api_v1_accounts__account_id__risk_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiskOut"];
                 };
             };
             /** @description Validation Error */
@@ -3307,7 +3636,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StopOut"];
+                    "application/json": components["schemas"]["tradeapi__halt__routes__StopOut"];
                 };
             };
             /** @description Validation Error */
@@ -3340,7 +3669,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StopOut"];
+                    "application/json": components["schemas"]["tradeapi__halt__routes__StopOut"];
                 };
             };
             /** @description Validation Error */

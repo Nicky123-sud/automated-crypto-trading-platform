@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-17 |
 | Phase | 4: Risk and execution (Sprint 4) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | **READY** (Claude Web, 26 Dec 2026). Part A: the two backend reads, with a cross-account test. Part B: the page, built on Part A. Practice and testnet accounts only; a stop with no confirming source reads unknown, never confirmed. No risk rule or limit changes. Critical if grants change or the risk service is touched: owner's "merge N" |
 | GitHub | #297 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend`, `area:risk` |
 | Depends on | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page |
@@ -18,7 +18,7 @@ Users must see how close the account is to each limit and whether every position
 
 ## Detailed instructions
 1. `GET /api/v1/accounts/{id}/risk`: limits (platform maximums and any stricter user values), equity, daily loss used, floor, exposure, halt, last N risk events; decimal strings.
-2. `GET /api/v1/accounts/{id}/stops`: per open position, stop status from the reconciler (confirmed, missing, unknown) and its last check time.
+2. `GET /api/v1/accounts/{id}/stops` (built as the `stop` of each position in `GET /api/v1/accounts/{id}/positions`, so that a position and its stop always come from one read): per open position, stop status from the reconciler (confirmed, missing, unknown) and its last check time.
 3. Risk Management page; a missing or unknown stop is shown as a warning, never as protected.
 4. Values are labelled testnet or simulated; limits are never described as guarantees.
 

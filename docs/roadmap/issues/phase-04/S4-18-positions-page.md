@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-18 |
 | Phase | 4: Risk and execution (Sprint 4) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | **READY after #297 Part A** (Claude Web, 26 Dec 2026). Any missing positions read is added in the backend first; a value without a trusted source reads unavailable. Owner's "merge N" |
 | GitHub | #298 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j |
