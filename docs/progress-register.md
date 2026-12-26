@@ -67,6 +67,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S6-14 Part A (#332): the local stack comes back by itself (Claude Web, cloud session)
+- **Objective:** a crash, a Docker restart or a reboot no longer needs a person, and changes no halt.
+- **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`.
+- **Technical decisions:** `unless-stopped`, so `stop` stays a stop. A failure is counted and shown, not hidden. The five minutes and the limits are operating values, not trading limits.
+- **Files changed:** `infra/compose/compose.yaml`, `engine/launcher/__main__.py`, `scripts/afrikafx.py`, `.github/scripts/local_start_check.py`, their tests, two runbooks, this file.
+- **Tests executed (local, VERIFIED):** 1,220 engine and tool tests passed, 4 skipped (testnet). The real database and Redis containers were ended with `kill -9` and came back healthy with a count of 1; after `stop` they stayed stopped.
+- **NOT VERIFIED until CI runs:** `local-start` now ends each of the eight services in turn, fills the backend's memory, and restarts Docker once with every halt set and once with none.
+- **Security findings:** none. No new port, secret or permission.
+- **Known limitations:** no reconciliation gate after a restart exists for testnet (#327); in practice mode the risk service refuses entries without a fresh balance. Windows and a real reboot are not tested. The 72-hour run needs the owner's laptop, so **#332 stays open**.
+- **Outstanding dependencies:** #333 (this is stacked on it); independent review; the owner's "merge N" (critical).
+- **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
+
 ## 2026-12-26 S6-15 (#333): encrypted local backups, and a restore that is proven (Claude Web, cloud session)
 - **Objective:** one wrong command or a failed disk no longer loses all state.
 - **Implementation completed:** `afrikafx backup` (encrypted while it is dumped, read back, 14 kept, logged), `backup --nightly` (Windows Task Scheduler), `restore-check` (the drill, in a temporary database server), `restore` (fills an empty database only), a `Backups` line in `status`, and a backup before `start` updates the tables.

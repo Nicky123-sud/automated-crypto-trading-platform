@@ -107,6 +107,26 @@ Compose passes these to the `api` service only; empty means the feature is off. 
 
 `TRADING_MODE` is only a declaration: `development`, `testnet` or `paper`. `GET /api/v1/environment` checks it against the bot's configuration and answers `unverified` with reasons if they disagree. No value turns on live trading. The API's log line `trading_environment` shows the same answer at start.
 
+## Unattended running (S6-14)
+
+`compose.yaml` gives every service `restart: unless-stopped`, a memory and a CPU limit, and a log of at most 50 MB.
+
+| Service | Memory | CPUs | At its memory limit |
+|---|---|---|---|
+| `db` | 2 GB | 2 | One connection's process is ended and PostgreSQL recovers from its log |
+| `redis` | 256 MB | 0.5 | It restarts empty: prices refill, sessions are in PostgreSQL |
+| `freqtrade` | 1.5 GB | 2 | It restarts and takes its open positions and stops from its volume |
+| `api` | 768 MB | 2 | It restarts; the dashboard shows "unavailable" until then |
+| `risk` | 512 MB | 1 | It restarts; every entry is refused until then |
+| `web` | 512 MB | 1 | It restarts |
+| `marketfeed`, `practicefeed` | 256 MB each | 0.5 each | It restarts; without a fresh balance every entry is refused |
+
+Together that is at most 6.25 GB, which Docker Desktop must be allowed to use. PostgreSQL's own memory settings are fixed in `compose.yaml`, because the image otherwise sizes them from the whole computer.
+
+The launcher ends a bot whose web server has not answered for five minutes (for example when it started without internet). Compose then starts it again. On a network that blocks Binance this repeats, and `status` counts it.
+
+Docker does not restart a service that runs but is unhealthy. `status` shows it.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Action |

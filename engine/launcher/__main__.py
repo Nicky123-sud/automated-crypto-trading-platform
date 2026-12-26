@@ -12,8 +12,11 @@
    way ``docker stop`` does and go back to 2. Its database keeps the open positions and their
    stops. No answer changes nothing: the risk service then refuses every entry by itself.
 
-If Freqtrade ends by itself, this process ends with its exit code. It places no order, holds no
-exchange key, and prints the strategy, the version or the reason for cash, never a parameter.
+If Freqtrade ends by itself, this process ends with its exit code. If it runs but its own web server
+has not answered for :data:`SILENT_SECONDS` (it could not load the markets, or it hangs), it is
+stopped and this process ends with 1. Compose then starts the container again (S6-14). It places no
+order, holds no exchange key, and prints the strategy, the version or the reason for cash, never a
+parameter.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ import subprocess  # nosec B404 - fixed arguments, no shell
 import sys
 import tempfile
 import time
+import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,6 +42,9 @@ from engine.strategy.risk_http import HttpRiskClient
 POLL_SECONDS: Final = 15.0
 FIRST_ANSWER_SECONDS: Final = 30.0
 STOP_SECONDS: Final = 60.0  # then the bot is killed; its database is transactional
+
+SILENT_SECONDS: Final = 300.0  # no answer from the bot itself for this long: start it again
+PING_URL: Final = "http://127.0.0.1:8080/api/v1/ping"
 
 NOT_CONNECTED: Final = "risk_service_not_configured"
 NO_ANSWER: Final = "risk_service_unavailable"
@@ -91,6 +98,15 @@ def say(line: str) -> None:
     sys.stdout.flush()
 
 
+def answers() -> bool:
+    """Whether the bot's own web server answers."""
+    try:
+        with urllib.request.urlopen(PING_URL, timeout=3) as response:  # nosec B310 - fixed http address
+            return bool(response.status == 200)
+    except OSError:
+        return False
+
+
 @dataclass
 class Launcher:
     settings: Settings
@@ -98,6 +114,8 @@ class Launcher:
     poll: float = POLL_SECONDS
     first: float = FIRST_ANSWER_SECONDS
     pause: Callable[[float], None] = time.sleep
+    alive: Callable[[], bool] = answers
+    silent: float = SILENT_SECONDS
     _child: subprocess.Popen[bytes] | None = field(default=None, init=False)
     _stopping: Event = field(default_factory=Event, init=False)
 
@@ -177,23 +195,33 @@ class Launcher:
         return subprocess.run(command, check=False).returncode == 0  # noqa: S603  # nosec B603 - fixed arguments
 
     def _watch(self, child: subprocess.Popen[bytes], wanted: Plan) -> tuple[Plan | None, int]:
+        heard = time.monotonic()
         while True:
             try:
                 return None, child.wait(self.poll)
             except subprocess.TimeoutExpired:
                 pass
+            if self.alive():
+                heard = time.monotonic()
+            elif time.monotonic() - heard > self.silent and not self._stopping.is_set():
+                say(f"the bot has not answered for {self.silent:.0f} seconds; ending it")
+                self._end(child)
+                return None, 1
             found = None if self._stopping.is_set() else self._next_plan()
             if found is None or found == wanted:
                 continue
             say(f"the approved configuration changed: {found.status}; restarting the bot")
-            child.terminate()
-            try:
-                child.wait(STOP_SECONDS)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-            self._child = None
+            self._end(child)
             return found, 0
+
+    def _end(self, child: subprocess.Popen[bytes]) -> None:
+        child.terminate()
+        try:
+            child.wait(STOP_SECONDS)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+        self._child = None
 
 
 def main() -> int:

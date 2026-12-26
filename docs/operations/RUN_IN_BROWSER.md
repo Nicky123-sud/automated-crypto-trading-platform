@@ -91,6 +91,16 @@ Make an encrypted backup, and prove that it restores: see [BACKUP_AND_RECOVERY.m
 
 Do not use `docker compose down -v` or Docker Desktop's "Clean / Purge data": they delete the database.
 
+## Leave it running
+
+Every service comes back by itself after a crash, and when Docker Desktop starts. `stop` is remembered: after it, nothing comes back until you run `start`. In Docker Desktop, **Settings > General > Start Docker Desktop when you sign in** makes it come back after a reboot too.
+
+`status` has a `Restarts` line. It names every service that failed and came back since the last start, and how often. The count begins again when Docker or the service is started.
+
+A restart never clears a halt. Nobody can trade while a part is missing: with no risk service, no database or no fresh balance, every new entry is refused.
+
+What a laptop cannot give: while it sleeps, has no power or has no internet, the bot does not run and **does not watch its open practice positions**. In Windows, set **Settings > System > Power** to never sleep when plugged in.
+
 ## If something is wrong
 
 Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last messages, for example the backend's:
@@ -112,7 +122,7 @@ Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last mess
 
 ## What this does not do yet
 
-No practice trade happens yet. The bot stays in cash until you approve a strategy configuration, and even then every entry is refused until the permission gate has approved thresholds (#64). The full signal-to-dashboard test is #335. A failed service is not restarted automatically (#332).
+No practice trade happens yet. The bot stays in cash until you approve a strategy configuration, and even then every entry is refused until the permission gate has approved thresholds (#64). The full signal-to-dashboard test is #335.
 
 The bot keeps its simulated trades in the `freqtrade-state` volume, so `stop` and code updates keep them.
 

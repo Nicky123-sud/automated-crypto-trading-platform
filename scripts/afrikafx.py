@@ -370,6 +370,17 @@ class Stack:
             return {}
         return parse_ps(done.out)
 
+    def restarts(self) -> dict[str, int]:
+        """How often each service came back by itself since it was last started (S6-14)."""
+        listed = self.compose("ps", "--all", "--quiet")
+        ids = listed.out.split() if listed.code == 0 else []
+        if not ids:
+            return {}
+        service = '{{index .Config.Labels "com.docker.compose.service"}}'
+        done = self.docker("inspect", "--format", service + " {{.RestartCount}}", *ids)
+        rows = [line.split() for line in done.out.splitlines()] if done.code == 0 else []
+        return {row[0]: int(row[1]) for row in rows if len(row) == 2 and row[1].isdigit()}
+
     def bot_cannot_reach_binance(self) -> bool:
         """The bot gave up loading the market list. It then stays up but never answers."""
         done = self.compose("logs", "--no-log-prefix", "--tail", "40", "freqtrade")
@@ -611,8 +622,21 @@ def collect(stack: Stack, get: Fetch = fetch) -> tuple[list[Line], str]:
     lines += [bot, price_line(states.get("marketfeed", ""), feed)]
     practice = stack.compose("logs", "--no-log-prefix", "--tail", "10", PRACTICE_FEED).out
     lines.append(practice_line(stack.practice_books(), states.get(PRACTICE_FEED, ""), practice))
+    lines.append(restart_line(stack.restarts()))
     lines.append(backup_line(stack.values))
     return lines, mode
+
+
+def restart_line(restarts: Mapping[str, int]) -> Line:
+    """A service that keeps failing must be seen, although it comes back each time."""
+    failed = {name: count for name, count in sorted(restarts.items()) if count}
+    if not restarts:
+        return Line("Restarts", False, "cannot be counted", essential=False)
+    if not failed:
+        return Line("Restarts", True, "no service has failed since the last start")
+    counts = ", ".join(f"{name} {count}" for name, count in failed.items())
+    detail = f"failed and came back by itself: {counts}. See: logs {next(iter(failed))}"
+    return Line("Restarts", False, detail, essential=False)
 
 
 def backup_line(values: Mapping[str, str]) -> Line:

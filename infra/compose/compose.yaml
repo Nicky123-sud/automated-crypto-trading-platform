@@ -3,9 +3,37 @@
 # copy .env.example and fill it with random values. No exchange credentials are used.
 name: tradeplat
 
+# S6-14 (#332): the stack runs without anyone watching. Every service comes back by itself after a
+# crash and when Docker starts, but not after `stop`. Its log is kept to 50 MB. Each has a memory
+# and CPU limit, so one that leaks is ended and started again before it takes the computer down.
+# A restart never clears a halt (it is in the database), and a caller whose dependency is missing
+# refuses: no risk service or no fresh balance means no entry.
+x-unattended: &unattended
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
 services:
   db:
+    <<: *unattended
+    mem_limit: 2g
+    cpus: 2
     image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+    # Fixed here: the image otherwise sizes these from the whole computer's memory when the volume is
+    # created, which does not fit the limit above.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1GB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - work_mem=8MB
     environment:
       POSTGRES_DB: trading
       POSTGRES_USER: trading_owner
@@ -21,6 +49,9 @@ services:
       retries: 20
 
   redis:
+    <<: *unattended
+    mem_limit: 256m
+    cpus: 0.5
     image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
@@ -30,6 +61,9 @@ services:
       retries: 20
 
   freqtrade:
+    <<: *unattended
+    mem_limit: 1536m
+    cpus: 2
     image: freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837
     depends_on:
       db:
@@ -80,6 +114,9 @@ services:
       start_period: 30s
 
   api:
+    <<: *unattended
+    mem_limit: 768m
+    cpus: 2
     build:
       context: ../..
       dockerfile: api/Dockerfile
@@ -148,6 +185,9 @@ services:
   # approval until S4-03; the API does not call it yet. Its login role is created after migrations:
   # `uv run python -m db.roles provision-risk-login` (RISK_DB_PASSWORD in infra/compose/.env).
   risk:
+    <<: *unattended
+    mem_limit: 512m
+    cpus: 1
     build:
       context: ../..
       dockerfile: risk/Dockerfile
@@ -189,6 +229,9 @@ services:
   # S2-07: public prices (no key) into Redis. Opt-in profile: `docker compose --profile marketfeed
   # up -d marketfeed`. Not started by default, so CI (whose runners Binance refuses) never runs it.
   marketfeed:
+    <<: *unattended
+    mem_limit: 256m
+    cpus: 0.5
     profiles: ["marketfeed"]
     build:
       context: ../..
@@ -206,7 +249,6 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    restart: unless-stopped
 
   # S4-21 (ADR-017): the practice account's prices, equity and book check. Opt-in profile:
   # `docker compose --profile practice up -d`. It reads public prices, connects as feed_login (which cannot
@@ -214,6 +256,9 @@ services:
   # Before the first start: `uv run python -m db.roles provision-feed-login`. Without its password it
   # cannot connect; the other services do not need it.
   practicefeed:
+    <<: *unattended
+    mem_limit: 256m
+    cpus: 0.5
     profiles: ["practice"]
     build:
       context: ../..
@@ -239,11 +284,13 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    restart: unless-stopped
 
   # S2-09: the dashboard. Opt-in profile: `docker compose --profile web up -d --build web`, then
   # open http://localhost:3000. It talks only to the API (rewrites /api/* to http://api:8000).
   web:
+    <<: *unattended
+    mem_limit: 512m
+    cpus: 1
     profiles: ["web"]
     build:
       context: ../..
