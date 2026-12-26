@@ -72,6 +72,17 @@ def market(closes: Sequence[Decimal]) -> dict[str, list[Candle]]:
     return {PAIR: out}
 
 
+@dataclass(frozen=True)
+class CostsWithAGap(FlatCosts):
+    """No cost inputs for fills in ``[gap, until)``: such an order is ``no_data``."""
+
+    gap: datetime = T0
+    until: datetime = T0
+
+    def costs(self, fill: FillContext) -> CostBreakdown | None:
+        return None if self.gap <= fill.at < self.until else super().costs(fill)
+
+
 RISING = market([D(1000 + 5 * i) for i in range(150)])
 PERIODS = walkforward.windows(T0 + 5 * TF, T0 + 150 * TF, count=5, is_len=40 * TF, oos_len=20 * TF)
 
@@ -345,6 +356,28 @@ def test_a_source_that_fails_on_a_shortened_period_is_flagged() -> None:
 # The whole run -----------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("gap", "window"),
+    [
+        ((PERIODS[0].is_start, PERIODS[1].is_start), 0),  # seen by the choice of variant only
+        ((PERIODS[4].oos_start, PERIODS[4].oos_end), 4),  # out of sample only
+    ],
+)
+def test_orders_that_could_not_be_charged_fail_g2(
+    gap: tuple[datetime, datetime], window: int
+) -> None:
+    costs = {m: CostsWithAGap(D("0.001"), m, *gap) for m in (1, 2)}
+    result = walkforward.run(momentum, MOMENTUM_GRID, RISING, PERIODS, setup(costs=costs))
+    assert [r.window.index for r in result.windows if r.lost] == [window]
+    decision = verdict.g2(result)
+    assert decision["verdict"] == "fail"
+    assert [k for k, met in decision["criteria"]["x1"].items() if not met] == [
+        "every_order_charged"
+    ]
+    built = walkforward.report(result, decision)
+    assert built["windows"][window]["orders_not_charged"] == result.windows[window].lost > 0
+
+
 def test_a_steady_causal_edge_passes_g2() -> None:
     result = walkforward.run(momentum, MOMENTUM_GRID, RISING, PERIODS, setup())
     assert result.trials == 30  # every variant of every window, counted automatically
@@ -395,7 +428,9 @@ def test_stability_flags_a_jump_of_more_than_one_grid_step() -> None:
     grid = Grid.of({"lookback": [1, 2, 3, 4]})
 
     def at(index: int, lookback: int) -> walkforward.WindowResult:
-        return walkforward.WindowResult(PERIODS[index], {"lookback": lookback}, D(0), 4, {}, False)
+        return walkforward.WindowResult(
+            PERIODS[index], {"lookback": lookback}, D(0), 4, {}, False, 0
+        )
 
     results = [at(0, 1), at(1, 2), at(2, 4), at(3, 4), at(4, 1)]
     jumps = walkforward._jumps(grid, results)
@@ -417,7 +452,7 @@ def test_the_report_is_private_and_the_summary_is_redacted() -> None:
     result = walkforward.run(momentum, MOMENTUM_GRID, RISING, PERIODS, setup())
     g2 = verdict.g2(result)
     full = walkforward.report(result, g2)
-    assert full["report_version"] == "s3-05/v1"
+    assert full["report_version"] == "s3-05/v2"
     assert full["start_balance"]["label"].startswith("simulated")
     assert full["trials"] == 30
     assert [w["params"] for w in full["windows"]] == [{"lookback": "1", "hold": "3"}] * 5

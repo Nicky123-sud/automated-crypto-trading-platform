@@ -38,7 +38,8 @@ const full = [
   },
   {
     name: "firefox",
-    testIgnore: ["logout.spec.ts", "matrix/**"],
+    // *.keys.spec.ts: software security keys exist only in Chromium (e2e/keys.ts).
+    testIgnore: ["logout.spec.ts", "*.keys.spec.ts", "matrix/**"],
     dependencies: ["sign-in"],
     use: { ...devices["Desktop Firefox"] },
   },

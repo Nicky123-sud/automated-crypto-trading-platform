@@ -175,12 +175,12 @@ def _d(t: Mapping[str, object], key: str) -> Decimal:
 
 
 def _strategy_approved(t: Mapping[str, object], i: GateInputs) -> tuple[str, ...]:
-    if i.g2_passed is None or i.config_effective is None:
-        return ("strategy_approved_input_unavailable",)
     out = []
-    if not i.g2_passed:
+    if i.g2_passed is None or i.config_effective is None:
+        out.append("strategy_approved_input_unavailable")
+    if i.g2_passed is False:
         out.append("strategy_no_g2_pass")
-    if not i.config_effective:
+    if i.config_effective is False:
         out.append("strategy_config_not_effective")
     return tuple(out)
 

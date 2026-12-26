@@ -5,11 +5,13 @@ needs five endpoints, and owning the transport lets the retry rules below be exa
 
 **Lookup before every send.** :meth:`TestnetClient.place` asks the exchange for the client order
 id first (``GET /api/v3/order?origClientOrderId=``) and sends only when the order is confirmed
-absent. A send whose outcome is unknown (timeout, connection error, 5xx, 429/418) is never
-repeated blindly: the next attempt looks the order up again, and if that lookup cannot answer
-either, nothing is sent. So a retry, a duplicate request or a restart re-finds the order instead
-of placing a second one. When the attempts run out, :class:`OutcomeUnknownError` tells the caller
-to reconcile later; it never guesses.
+absent. **One call sends at most once** (TD-50). After a send whose outcome is unknown (timeout,
+connection error, 5xx, 429/418, an unreadable answer) the order is only looked up: the exchange may
+still take the request for ``recvWindow``, and its reads can lag, so "absent" is no proof. A retry,
+a duplicate request or a restart re-finds the order instead of placing a second one. When the
+attempts run out, :class:`OutcomeUnknownError` tells the caller to reconcile later; it never
+guesses. No send starts later than :data:`SEND_WITHIN_MS` after the call began, so whoever finds
+the order absent :data:`TAKEN_BY_MS` after that knows that it will never exist.
 
 **Safety.** The base URL is fixed to the testnet and re-checked on every request
 (``hosts.require_allowed``); there is no way to point this at production. Keys come from the
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import time
@@ -55,6 +58,7 @@ __all__ = [
     "ExchangeOrder",
     "ExchangeTrade",
     "KeyRefusedError",
+    "NotOnExchangeError",
     "OrderRequest",
     "OutcomeUnknownError",
     "ProtectiveStopError",
@@ -78,6 +82,10 @@ CANCELLABLE_TYPES: Final = frozenset({"LIMIT", "LIMIT_MAKER", "MARKET"})
 NOT_IN_A_LIST: Final = -1
 TIMEOUT_SECONDS: Final = 10
 RECV_WINDOW_MS: Final = 5000
+SEND_WITHIN_MS: Final = 60_000  # a call that has waited longer (rate limits) sends nothing
+# When an order is certain to have been taken or not, from the start of its call: the last send,
+# the request's timeout, the receive window, and 45 s for lagging reads and clocks.
+TAKEN_BY_MS: Final = SEND_WITHIN_MS + TIMEOUT_SECONDS * 1000 + RECV_WINDOW_MS + 45_000
 
 Side = Literal["buy", "sell"]
 OrderType = Literal["limit", "market"]
@@ -91,7 +99,8 @@ class Response:
 
 
 class TransportError(OSError):
-    """No answer (timeout, connection reset): whether the request took effect is unknown."""
+    """No whole answer (timeout, connection reset, cut short): whether the request took effect is
+    unknown."""
 
 
 Transport = Callable[[str, str, Mapping[str, str], int], Response]
@@ -105,12 +114,14 @@ def urllib_transport(method: str, url: str, headers: Mapping[str, str], timeout:
         require_allowed(url), method=method, headers=dict(headers)
     )
     try:
-        with _OPENER.open(request, timeout=timeout) as answer:
-            return Response(answer.status, dict(answer.headers.items()), answer.read())
-    except urllib.error.HTTPError as error:
-        return Response(error.code, dict(error.headers.items()), error.read())
-    except (urllib.error.URLError, TimeoutError, OSError) as error:
-        # The message can contain the signed URL: keep only the type.
+        try:
+            with _OPENER.open(request, timeout=timeout) as answer:
+                return Response(answer.status, dict(answer.headers.items()), answer.read())
+        except urllib.error.HTTPError as error:
+            return Response(error.code, dict(error.headers.items()), error.read())
+    except (OSError, http.client.HTTPException) as error:
+        # No answer, or one cut short (HTTPException is not an OSError), also while reading an
+        # error answer. The message can contain the signed URL: keep only the type.
         raise TransportError(type(error).__name__) from None
 
 
@@ -120,6 +131,10 @@ class ExchangeError(RuntimeError):
     def __init__(self, status: int, code: int | None, message: str) -> None:
         super().__init__(f"exchange refused ({status}, code {code}): {message}")
         self.status, self.code, self.message = status, code, message
+
+
+class NotOnExchangeError(ExchangeError):
+    """A cancel's first lookup: the exchange confirms it has no such order. No DELETE was sent."""
 
 
 class OutcomeUnknownError(RuntimeError):
@@ -262,8 +277,42 @@ def require_cancellable(order: ExchangeOrder) -> None:
 def _json(response: Response) -> Any:
     try:
         return json.loads(response.body, parse_float=Decimal)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: absurdly deep nesting
         raise ExchangeError(response.status, None, "unreadable answer") from None
+
+
+# What reading an answer of the wrong form raises (:func:`_json`, :func:`_order`).
+_UNREADABLE: Final = (
+    ExchangeError,
+    KeyError,
+    TypeError,
+    ValueError,
+    ArithmeticError,
+    AttributeError,
+)
+
+
+# The codes that say the order was not taken (Binance errors.md, read 25 Dec 2026). Any other code
+# is not proof: -1006 and -1007 mean "execution status unknown", and a code we do not know may too.
+_CLEAR_REFUSALS: Final = frozenset(
+    {-1002, -1013, -1014, -1015, -1018, -1020, -1021, -1022, *range(-1199, -1099)}
+    | {-2010, -2014, -2015, -2016, -2039}
+)
+
+
+def _refused(error: BaseException) -> bool:
+    """The exchange clearly refused the request."""
+    return (
+        isinstance(error, ExchangeError)
+        and error.code in _CLEAR_REFUSALS
+        and error.message != DUPLICATE_ORDER_MESSAGE  # -2010, but the order exists
+    )
+
+
+def _ours(order: ExchangeOrder, request: OrderRequest) -> ExchangeOrder:
+    if (order.client_order_id, order.pair) != (request.client_order_id, request.pair):
+        raise ValueError("the answer names another order")
+    return order
 
 
 def _refusal(response: Response) -> ExchangeError:
@@ -426,13 +475,16 @@ class TestnetClient:
         raise OutcomeUnknownError("the order could not be looked up; reconcile later")
 
     def place(self, request: OrderRequest) -> ExchangeOrder:
-        """Place ``request`` at most once: look up, send only if confirmed absent, repeat.
+        """Send ``request`` at most once: look up, send only if confirmed absent, then look up.
 
         R2: once a send went out without a definitive answer, the order may exist. A later
         definitive refusal (other than "does not exist" on the lookup) then raises
         :class:`OutcomeUnknownError`, never :class:`ExchangeError`, so the caller leaves the
-        order ``new`` for reconcile and never records it as rejected. R4: an open circuit
-        breaker also raises :class:`OutcomeUnknownError`.
+        order ``new`` for reconcile and never records it as rejected. TD-47: an answer that is
+        neither our order nor a clear refusal (:data:`_CLEAR_REFUSALS`) says nothing: on the
+        lookup nothing is sent; on the send the order may have been taken. TD-50: after any send
+        without a clear refusal the order is only looked up, never sent again. R4: an open
+        circuit breaker also raises :class:`OutcomeUnknownError`.
         """
         self._uncertain = False  # set once a send goes out and its outcome is unknown
         try:
@@ -448,16 +500,26 @@ class TestnetClient:
 
     def _place(self, request: OrderRequest) -> ExchangeOrder:
         last: _UnansweredError | None = None
+        sent = False
+        began = self.clock_ms()
         for attempt in range(self.max_attempts):
             if attempt:
                 self._wait(attempt, last)
             try:
                 found = self.get(request.pair, request.client_order_id)
+                if found is not None:
+                    return _ours(found, request)
             except _UnansweredError as unanswered:
                 last = unanswered
                 continue  # no confirmed absence: never send
-            if found is not None:
-                return found
+            except _UNREADABLE as unreadable:
+                if _refused(unreadable):
+                    raise
+                last = None
+                continue  # something answered, perhaps our order: never send
+            if sent or self.clock_ms() - began > SEND_WITHIN_MS:
+                last = None
+                continue
             params = {
                 "symbol": PAIRS[request.pair],
                 "side": request.side.upper(),
@@ -469,19 +531,19 @@ class TestnetClient:
             if request.price is not None:
                 params |= {"price": _text(request.price), "timeInForce": "GTC"}
             self.sends += 1
+            sent = self._uncertain = True  # until this send is clearly refused
             try:
                 response = self._call("POST", "/api/v3/order", params)
+                if response.status == 200:
+                    return _ours(_order(_json(response)), request)
+                raise _refusal(response)
             except _UnansweredError as unanswered:
                 last = unanswered
-                self._uncertain = True
-                continue  # the next attempt looks the order up before anything else
-            if response.status == 200:
-                return _order(_json(response))
-            refusal = _refusal(response)
-            if refusal.message == DUPLICATE_ORDER_MESSAGE:
+            except _UNREADABLE as unreadable:
+                if _refused(unreadable):
+                    self._uncertain = False
+                    raise
                 last = None
-                continue  # it exists after all: the next lookup returns it
-            raise refusal
         raise OutcomeUnknownError("no definitive answer after every attempt; reconcile later")
 
     def cancel(self, pair: str, client_order_id: str) -> ExchangeOrder:
@@ -494,7 +556,7 @@ class TestnetClient:
         """
         found = self.lookup(pair, client_order_id, bypass_breaker=True)
         if found is None:
-            raise ExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
+            raise NotOnExchangeError(400, ORDER_DOES_NOT_EXIST, "no such order")
         require_cancellable(found)
         for attempt in range(self.max_attempts):
             if attempt:

@@ -91,6 +91,8 @@ In a trace, the **Network** tab settles it: a red `/api/...` request is the back
 
 ## What is covered, and what is not yet
 
-Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, and a failing backend.
+Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, service health, trading mode, halt banner, the three pairs, stale prices, empty states, a failing backend, the list of your sessions, and security keys (register, confirm, revoke, and each refusal).
 
-**Not covered, because the feature does not exist yet:** strategy signals (#331), risk decisions and the 0.5%, 2% and 10% limits as seen in the browser, practice orders, partial fills and cancellations, reconciliation, halt controls and strategy approval (#221), the activity log (#294), and the full signal-to-dashboard run (#335). AfrikaFX is not fully tested until those pass. The limits themselves are tested in the risk service's own suite.
+The security-key test uses a software key that only Chromium offers, so it does not run in Firefox. It takes about four minutes, because it waits for new authenticator codes and for the API's own request limit.
+
+**Not covered, because the feature does not exist yet:** strategy signals (#331), risk decisions and the 0.5%, 2% and 10% limits as seen in the browser, practice orders, partial fills and cancellations, reconciliation, halt controls, strategy approval (#55), the activity log (#294), and the full signal-to-dashboard run (#335). AfrikaFX is not fully tested until those pass. The limits themselves are tested in the risk service's own suite.
