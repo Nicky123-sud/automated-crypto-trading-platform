@@ -28,7 +28,7 @@
 
 | Item | Value |
 |---|---|
-| Deliverables (25 Dec 2026) | `docs/security/THREAT_MODEL.md` section 6 (B-1 to B-26, and every API route mapped to its rows); `phase-02-review.md` Part B (16 ASVS rows on screens and headers, three password-field items); `docs/reports/SECURITY_REPORTS/external-review-package.md` |
+| Deliverables (25 Dec 2026) | `docs/security/THREAT_MODEL.md` section 6 (B-1 to B-30, and every API route mapped to its rows); `phase-02-review.md` Part B (16 ASVS rows on screens and headers, three password-field items); `docs/reports/SECURITY_REPORTS/external-review-package.md` |
 | O7 | **Not named.** The package is prepared, not sent |
 | Finding | #382 (TD-55); nothing fixed here |
 | Start when | #181 (S2-11) merged and the screens S2-05b, S2-13b and S2-14b exist; not in batch 11e |
