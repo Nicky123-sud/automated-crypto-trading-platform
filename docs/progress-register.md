@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 TD-60 (#400): an approval that waited behind a withdrawal is refused (Claude Web, cloud session)
+- **Objective:** "approved" is answered only for a configuration that can take effect.
+- **Implementation completed:** migration 0036 changes `strategy_config_approve` only. An approval whose transaction began before a withdrawal of the same strategy records nothing and answers `superseded`, an answer the API already knows.
+- **Technical decisions:** the approval keeps its date (the start of its transaction), and the check compares exactly that date with the withdrawal. So it refuses the approvals that could never take effect and no other. Nothing else in the function changes; it can only refuse more.
+- **Files changed:** `db/migrations/versions/0036_approve_after_lock.py`, `db/tests/{test_strategy_config,test_migrations}.py`, `docs/architecture/DATABASE_ARCHITECTURE.md`, the ticket file, this file.
+- **Tests executed (local, VERIFIED):** database 917, configuration and approval tests of the API and the risk service 41 passed. Two connections in both orders; the downgrade gives back the function that 0028 wrote.
+- **Security findings:** none. The owner check, the step-up proof, the 24 hours and the halt check are unchanged.
+- **Known limitations:** none known.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: approval of strategy configurations, migration). Stacked on S6-16 Part B because the migrations are numbered in order.
+- **Next recommended task:** none in this area.
+
 ## 2026-12-26 S6-16 Part B (#334): the first alert within a minute, critical ones told again, and four more kinds (Claude Web, cloud session)
 - **Objective:** the owner learns quickly that something is wrong, and is told again until somebody has seen it.
 - **Implementation completed:** migration 0035 (`alerts.notices`, `alerts.notified_at`, `backup_runs`, three functions for the risk service); a warning after 45 seconds of silence; critical alerts told again every 15 minutes until acknowledged or over; alerts `prices_stale`, `backup_failed`, `disk_low` and `memory_low`; one outside channel, the owner's own Telegram bot, off unless two settings are filled in; the backup tool tells the database how each backup ended; a `Disk` line in `status`; the drill for the owner's computer, step by step.
