@@ -2,8 +2,9 @@
  * Two reads added by S2-15d and S2-20, kept out of `client.ts`, which those tickets may not change.
  * GET only: this file cannot send a change. Same origin, nothing cached, and an answer that does
  * not come within ten seconds is a failure, so an old value never stays on screen as current.
+ * Requests go through the shared `browserFetch`: a page refreshing itself must not count as use (A67).
  */
-import type { ApiResult, Fetcher } from "./client";
+import { type ApiResult, browserFetch, type Fetcher } from "./client";
 import type { components } from "./schema";
 
 export type StrategyConfigs = components["schemas"]["ListOut"];
@@ -12,7 +13,6 @@ export type StrategyConfig = components["schemas"]["ConfigOut"];
 export type EnvironmentAnswer = Record<string, unknown>;
 
 export const READ_TIMEOUT_MS = 10_000;
-const browserFetch: Fetcher = (input, init) => fetch(input, init);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
