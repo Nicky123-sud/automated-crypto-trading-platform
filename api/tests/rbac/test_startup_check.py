@@ -37,6 +37,8 @@ EXPECTED_ROUTES = {
     # S2-13a: invitations and user administration
     "POST /api/v1/auth/accept-invitation": Declaration.PUBLIC,
     "POST /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/auth/reset-password": Declaration.PUBLIC,  # TD-54: the link is checked
+    "POST /api/v1/platform/users/{user_id}/password-reset": Declaration.PLATFORM_OWNER,
     "GET /api/v1/platform/users": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
@@ -48,6 +50,9 @@ EXPECTED_ROUTES = {
     "DELETE /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/orders": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
+    # S2-21: the account's own audit events, and the platform's for the platform owner only
+    "GET /api/v1/accounts/{account_id}/activity": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/platform/activity": Declaration.PLATFORM_OWNER,
     # S4-06 Part A: the permission gate's latest reasons, the active account only
     "GET /api/v1/not-trading-because": Declaration.ACCOUNT_VIEWER,
     # S3-09a: strategy configurations

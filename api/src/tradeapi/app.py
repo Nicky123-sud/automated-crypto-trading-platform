@@ -20,8 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from tradeapi import __version__
 from tradeapi.account.routes import router as account_router
 from tradeapi.admin.erase import admin_router
+from tradeapi.admin.password_reset import router as password_reset_router
 from tradeapi.admin.routes import accounts_router, invite_router, platform_router
 from tradeapi.admin.store import purge_invitation_names
+from tradeapi.audit.activity import router as activity_router
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
@@ -194,6 +196,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(owner_router)
     app.include_router(invite_router)  # S2-13a: invitations and user administration
     app.include_router(platform_router)
+    app.include_router(password_reset_router)  # TD-54: a one-time link for a forgotten password
     app.include_router(accounts_router)
     app.include_router(admin_router)  # TD-07: erasure
     app.include_router(keys_router)  # S2-14a: testnet exchange keys
@@ -202,6 +205,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
+    app.include_router(activity_router)  # S2-21: the audit log, read only
     app.include_router(gate_router)  # S4-06 Part A: why the bot is not trading, read only
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)

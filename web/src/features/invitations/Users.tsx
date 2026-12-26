@@ -37,17 +37,30 @@ export function InviteForm({ error, onInvite }: { error: string | null; onInvite
   );
 }
 
-export function InvitationLink({ link, onDone }: { link: OneTimeLink; onDone?: () => void }) {
+const LINK_WORDS = {
+  invitation: {
+    region: "New invitation",
+    label: "Invitation link",
+    warning: "Anyone who has both the link and the email address can use it, so send it in a private message.",
+  },
+  reset: {
+    region: "New link for a forgotten password",
+    label: "Password-reset link",
+    warning: "Be sure it is really them who asked, and send it in a private message. They also need their authenticator code.",
+  },
+} as const;
+
+export function PrivateLink({ link, onDone }: { link: OneTimeLink; onDone?: () => void }) {
+  const words = LINK_WORDS[link.kind];
   return (
-    <section className="panel" aria-label="New invitation">
+    <section className="panel" aria-label={words.region}>
       <h2>Send this link to {link.email}</h2>
       <p className={styles.warning} role="note">
-        The link is shown only now. Anyone who has both the link and the email address can use it, so
-        send it in a private message. No email is sent for you.
+        The link is shown only now. {words.warning} No email is sent for you.
       </p>
       <div className={styles.form}>
-        <label htmlFor="invite-link">Invitation link</label>
-        <input id="invite-link" readOnly value={link.url} onFocus={(event) => event.currentTarget.select()} />
+        <label htmlFor="private-link">{words.label}</label>
+        <input id="private-link" readOnly value={link.url} onFocus={(event) => event.currentTarget.select()} />
         <p>Works until {link.expires}.</p>
         <Button onClick={onDone}>I have copied it</Button>
       </div>
@@ -58,10 +71,11 @@ export function InvitationLink({ link, onDone }: { link: OneTimeLink; onDone?: (
 interface ListProps {
   view: UsersView;
   onStatus?: (row: UserRow, disable: boolean) => void;
+  onReset?: (row: UserRow) => void;
   onErase?: (row: UserRow) => void;
 }
 
-export function UserList({ view, onStatus, onErase }: ListProps) {
+export function UserList({ view, onStatus, onReset, onErase }: ListProps) {
   if (view.kind === "unavailable") {
     return (
       <section className="panel" role="alert" aria-label="Unavailable">
@@ -94,6 +108,11 @@ export function UserList({ view, onStatus, onErase }: ListProps) {
                   >
                     {user.state === "Disabled" ? "Enable" : "Disable"}
                   </Button>
+                  {user.state === "Active" ? (
+                    <Button aria-label={`Reset password of ${user.name}`} onClick={() => onReset?.(user)}>
+                      Reset password
+                    </Button>
+                  ) : null}
                   <Button variant="destructive" aria-label={`Erase ${user.name}`} onClick={() => onErase?.(user)}>
                     Erase
                   </Button>

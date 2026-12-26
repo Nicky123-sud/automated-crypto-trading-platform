@@ -21,6 +21,8 @@ Each item is **pass**, **fail** or **N/A**, with evidence as `file::test` on `ma
 | V4 Access control (incl. multi-tenant) | 14 | 0 | 0 |
 | V7 Errors and logging | 12 | 0 | 2 |
 
+The table counts Part A as it was on 14 Dec 2026. Part B (25 Dec 2026) adds 16 rows: 11 pass, 4 fail, 1 N/A; and answers three V2 items: 1 pass, 2 fail.
+
 Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3.2, 3.3.4).
 
 ## V2 Authentication
@@ -34,18 +36,18 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 2.1.5 | Users can change their password | **fail** | No password-change route; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_the_new_password_works_and_the_old_one_does_not` |
 | 2.1.6 | Change needs the current password | **fail** | Follows 2.1.5; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_a_wrong_password_and_a_wrong_code_get_one_answer_and_change_nothing` |
 | 2.1.7 | Checked against breached passwords | **fail** | Not screened; #254 |
-| 2.1.8 | Strength meter | N/A | No password form in Part A (screens are Part B) |
+| 2.1.8 | Strength meter | N/A | No password form in Part A (screens are Part B). **Part B: fail**: no meter; TD-55 (#382) |
 | 2.1.9 | No composition rules | pass | Length only |
 | 2.1.10 | No periodic rotation or history requirement | pass | None |
-| 2.1.11 | Paste and password managers allowed | N/A | Screens are Part B |
-| 2.1.12 | Masked password can be shown | N/A | Screens are Part B |
+| 2.1.11 | Paste and password managers allowed | N/A | Screens are Part B. **Part B: pass**: nothing blocks paste, and every field names its purpose to password managers (`autoComplete`) |
+| 2.1.12 | Masked password can be shown | N/A | Screens are Part B. **Part B: fail**: no way to show the typed password; TD-55 (#382) |
 | 2.2.1 | Anti-automation against brute force and stuffing | pass | `api/tests/auth/test_throttle_rules.py::test_the_pair_delay_doubles_and_caps_at_one_hour`, `::test_one_address_guessing_many_emails_is_delayed`; `api/tests/auth/test_flow.py::test_rate_limit_per_ip_on_every_auth_route` |
 | 2.2.2 | Weak authenticators (SMS, email) only as secondary | pass | TOTP and WebAuthn only; no SMS or email codes |
 | 2.2.3 | Users notified after changes to authentication details | **fail** | Audited, but the holder is not notified; #254 |
 | 2.3.1 | Initial passwords or codes random, short-lived | pass | Invitation tokens are 256-bit, stored as hashes and valid for 72 h; the user chooses the password at acceptance (`api/tests/admin/test_invitations.py::test_an_expired_token_is_refused_and_audited`) |
 | 2.4.1 | Passwords stored with an approved one-way function | pass | Argon2id profile (`ARGON2_PROFILE`), `api/tests/auth/test_passwords.py` |
 | 2.4.2 to 2.4.5 | Salt, iterations, pepper, PBKDF2 parameters | N/A | Argon2id with its own salt and cost parameters; PBKDF2 is not used |
-| 2.5.1 to 2.5.7 | Password recovery | N/A | No self-service recovery; recovery is the owner's offline procedure (`docs/operations/RUNBOOK.md`); TD-04 and S2-05 cover the owner's own recovery |
+| 2.5.1 to 2.5.7 | Password recovery | N/A | No self-service recovery; recovery is the owner's offline procedure (`docs/operations/RUNBOOK.md`); TD-04 and S2-05 cover the owner's own recovery. **Update, 25 Dec 2026 (TD-54, #381):** a link from the platform owner now exists. 2.5.2, 2.5.3, 2.5.4 and 2.5.6: **pass**, `api/tests/admin/test_password_reset.py`. 2.5.1: **pass with a condition**: the system sends nothing; the owner passes the link on privately, and it is useless without the authenticator code. 2.5.5 (the person is told of the change): **fail**, with 2.2.3 in #254 Part C. 2.5.7: N/A, a lost authenticator is not covered |
 | 2.7.x | Out-of-band verifiers | N/A | None used |
 | 2.8.1 | OTP has a defined lifetime | pass | 30 s step, one step either side: `api/tests/auth/test_totp.py::test_codes_within_one_step_are_accepted`, `::test_codes_outside_the_window_are_refused` |
 | 2.8.3 | Approved algorithms for OTP | pass | RFC 6238: `api/tests/auth/test_totp.py::test_rfc_6238_known_answers` |
@@ -121,12 +123,36 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 7.3.2 | Log files protected (storage) | N/A | Deployment (S6, CloudWatch); locally, container stdout |
 | 7.1.x audit cap | Abuse cannot flood the audit | pass | `api/tests/auth/test_login_hardening.py::test_a_thousand_throttled_requests_write_one_audit_row` |
 
+## Part B: the screens and the web server (25 Dec 2026)
+
+Scope: the dashboard screens and the headers of the built web server, measured on one computer (production build, no TLS). Rows B-1 to B-30 of [THREAT_MODEL.md](../../security/THREAT_MODEL.md) section 6. Items marked N/A in Part A because they are about forms are answered in the V2 table above.
+
+| ASVS | Requirement (short) | Result | Evidence |
+|---|---|---|---|
+| 5.3.3 | Output is escaped against XSS | pass | React escapes every value; raw HTML is refused by lint (`web/src/lint.test.ts`); CodeQL and ZAP run on every pull request |
+| 8.2.1 | Answers with sensitive data are not cached | **fail** | Pages and sign-in answers are `no-store`; several other API answers carry no caching rule; TD-55 (#382) |
+| 8.2.2 | No sensitive data in browser storage | pass | `web/src/no-browser-storage.test.ts` |
+| 8.3.1 | Sensitive data travels in the body, not the address | pass | Tokens after the `#` only, then in a body: `web/src/features/invitations/invitations.test.tsx`, `web/src/features/password-reset/reset.test.tsx` |
+| 14.2.3 | Outside scripts and styles carry an integrity hash | N/A | Nothing is loaded from another origin; the fonts are served locally (`web/src/fonts.test.ts`) |
+| 14.3.2 | Debug modes off in production | pass | API documents exist only in local mode: `api/tests/test_api_health.py::test_docs_are_disabled_outside_local` |
+| 14.3.3 | No version details in headers | pass | Measured: neither server names itself |
+| 14.4.1 | A content type with a safe character set | pass | Measured: `text/html; charset=utf-8`; JSON is UTF-8 by definition |
+| 14.4.3 | A CSP that limits XSS | pass | `web/src/proxy.test.ts::never allows inline scripts, in any environment`, `::uses a fresh nonce for every request and passes it to the renderer` |
+| 14.4.4 | `X-Content-Type-Options: nosniff` on every answer | **fail** | On pages; not on API answers or static files; TD-55 (#382) |
+| 14.4.5 | HSTS on every answer | **fail** | On pages in production; not on API answers or static files; TD-55 (#382) |
+| 14.4.6 | A suitable `Referrer-Policy` | pass | `no-referrer` on every page |
+| 14.4.7 | Not framable by other sites | pass | `frame-ancestors 'none'` and `X-Frame-Options: DENY` |
+| 14.5.1 | Only the HTTP methods in use are accepted | **fail** | The API answers 405; a page asked for with an unused method answers 500 instead; TD-55 (#382) |
+| 14.5.2 | The `Origin` header is not used for access control | pass | The session decides; `Origin` is an extra check on the WebSocket (`api/tests/market/test_ws_prices.py::test_a_signed_out_session_cannot_connect`) |
+| 14.5.3 | CORS allows no untrusted origin | pass | No CORS header is ever sent; the API is same-origin only |
+
 ## Findings
 
 | Issue | Class | Items | State |
 |---|---|---|---|
 | #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | 2.1.5 and 2.1.6 fixed by TD-31 Part A (25 Dec 2026); the rest open (Parts B and C) |
 | #255 | Session lifetime beyond the L2 re-authentication rule; no session listing | 3.3.2, 3.3.4 | Fixed by TD-32 (25 Dec 2026) |
+| #382 | Headers missing on API answers and static files; no strength meter or "show" on password fields (Part B) | 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 | Open; TD-55 |
 
 Also open and already tracked (not new findings): attempts that fail the step-up count toward the key-submission limit until #242 merges (TD-15 item 1, #184); the strict approval-contract notations are #246 (TD-30); external audit anchors are #249 (S7-04 Part A); the halt re-check before an entry is sent is TD-21 (#217, with S4-09).
 

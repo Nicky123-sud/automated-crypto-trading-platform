@@ -72,9 +72,7 @@ function reasonsFor(result: ApiResult<NotTrading> | null, strategy: string): str
 export function strategiesState(
   result: ApiResult<StrategyConfigs> | null,
   notTrading: ApiResult<NotTrading> | null,
-  hasAccount: boolean,
 ): DataState<readonly StrategyView[]> {
-  if (!hasAccount) return { kind: "unavailable", reason: "no active account" };
   if (result === null) return { kind: "loading" };
   if (!result.ok) {
     return result.status === 403

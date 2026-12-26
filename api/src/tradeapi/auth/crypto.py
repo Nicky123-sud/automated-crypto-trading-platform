@@ -30,6 +30,7 @@ __all__ = [
     "new_token",
     "normalise_email",
     "open_totp_secret",
+    "reset_token_hash",
     "seal_totp_secret",
     "token_hash",
 ]
@@ -39,7 +40,7 @@ NONCE_BYTES = 12
 TOKEN_BYTES = 32
 _AAD_PREFIX = b"tradeapi.totp.v1:"
 
-Purpose = Literal["email", "ip", "invitation", "device"]
+Purpose = Literal["email", "ip", "invitation", "device", "password-reset"]
 
 
 class DecryptionError(Exception):
@@ -83,6 +84,11 @@ def ip_hash(key: bytes, ip: str) -> str:
 def invitation_token_hash(key: bytes, token: str) -> str:
     """S2-13a: the stored form of an invitation token, an HMAC under ``AUTH_HMAC_KEY``."""
     return keyed_hash(key, "invitation", token)
+
+
+def reset_token_hash(key: bytes, token: str) -> str:
+    """TD-54: the stored form of a password-reset token, an HMAC under ``AUTH_HMAC_KEY``."""
+    return keyed_hash(key, "password-reset", token)
 
 
 def _aad(user_id: UUID) -> bytes:

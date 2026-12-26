@@ -40,6 +40,7 @@ describe("proxy", () => {
     ["/", true],
     ["/logout", false],
     ["/invite", false],
+    ["/reset", false],
   ])("sets every security header on %s (production)", (path, signedIn) => {
     vi.stubEnv("NODE_ENV", "production");
     const response = proxy(request(path, signedIn));

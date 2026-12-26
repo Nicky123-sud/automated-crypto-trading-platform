@@ -45,7 +45,8 @@
 | Live prices through the web server (TD-11) | Completed | #178 | |
 | Overview screens (S2-10) | Completed; follow-ups TD-23 to TD-26 wait for the owner's screenshot review | #170, #228 | Vitest in CI |
 | CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
-| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | S2-05b in review; the others not started | | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b, S3-09b) | S2-05b merged (PR #375); S2-13b, S2-14b and S3-09b in review | | |
+
 
 ### 4. Security and infrastructure
 
@@ -71,7 +72,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Objective:** the `dast` check fails only for a real finding.
 - **Implementation completed:** a generated request ID is the same random UUID in four groups of 8 characters, so at most 8 digits can stand in a row. The shortest card number that ZAP looks for has 12.
 - **Files changed:** `api/src/tradeapi/errors.py`, `api/tests/test_api_errors.py`, the ticket and the backlog.
-- **Tests executed (VERIFIED, local):** 1,737 API tests passed and 1 failed in the full run (it expected the old 32 characters). After its correction the 75 tests of the error model and the log pass, with lint and types.
+- **Tests executed (VERIFIED, local):** 1,737 API tests passed and 1 failed in the full run (it expected the old 32 characters). After its correction the 75 tests of the error model and the log pass, with lint and types. With `main` at `7612b93` merged in, all 1,842 API tests, lint and types pass.
 - **Security findings:** none. All random bits are kept. The ZAP rule and `zap_gate.py` are unchanged, and an ID that a caller sends is accepted as before.
 - **Known limitations:** the cause of the red check on PR #407 is INFERRED: the stored ZAP report was not opened.
 - **Outstanding dependencies:** the owner's "merge N".
@@ -100,6 +101,40 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the Windows nightly task is tested as a command only, NOT VERIFIED on Windows. The practice bot's own trade list is not in the backup. An erasure made after the newest backup is unknown if the database is lost.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
+
+## 2026-12-25 S2-12 Part B (#46): threat model of the screens, header review and the package for O7 (Claude Code, cloud session)
+- **Objective:** every Phase 2 screen and API route is in the threat model, and the external review can start as soon as a reviewer is named.
+- **Implementation completed:** THREAT_MODEL section 6 (30 rows, and a map of every route), Part B of the Phase 2 review, and `external-review-package.md`. Documents only.
+- **Files changed:** `docs/security/THREAT_MODEL.md`, `docs/reports/SECURITY_REPORTS/`, the S2-12 and TD-55 tickets, `BACKLOG.md`.
+- **Tests executed (VERIFIED, local):** on the branch with every screen merged in, 258 cited tests looked up by script, 0 missing, and every API route is in the route map. Headers measured on a production build on one computer; NOT VERIFIED behind TLS.
+- **Update on `main` at `d3f0ec4`:** 291 cited tests looked up with 0 missing, every API route in the map, lint, types and the build pass.
+- **Security findings:** one, by class: TD-55 (#382). Not fixed here.
+- **Known limitations:** an internal review by the same AI that wrote the code. **O7 is not named**, so the package is prepared, not sent.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 411" on 26 Dec 2026.
+- **Next recommended task:** TD-55 (#382).
+
+## 2026-12-25 S2-21 (#294): the activity log (Claude Code, cloud session)
+- **Objective:** users can read who did what and when in their own account.
+- **Implementation completed:** page `/activity` (menu item Activity Logs) on the shared table, with type and date filters kept in the address and "Show older"; two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
+- **Files changed:** `web/src/features/activity/`, its page and menu entry, `web/e2e/activity.spec.ts`, `api/src/tradeapi/audit/`, `api/tests/audit/`, API schema; documents.
+- **Tests executed (VERIFIED, local):** cross-account, platform-only, forbidden fields, paging, filters, and no write possible; the RBAC matrix; types and lint; 547 web unit tests. The browser test passed in Chromium against the running API; the events in it are given by the test.
+- **Update on `main` at `6dcd3c6`:** 1,841 API and 857 web tests, lint, types and the build pass.
+- **Security findings:** none.
+- **Known limitations:** a user's own sign-ins are platform events and are not in the account's log. No index by account: reading slows down when the log holds very many rows.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 410" on 26 Dec 2026.
+- **Next recommended task:** S2-12 Part B (#46).
+
+## 2026-12-25 TD-54 (#381): a one-time link for a forgotten password (Claude Code, cloud session)
+- **Objective:** a person who forgot their password gets back in, with a link the platform owner makes (the owner's choice, 25 Dec 2026).
+- **Implementation completed:** two routes, migration 0032 (table `password_resets`), "Reset password" on the Users page, the public page `/reset`, a hint on the sign-in page. Details in SECURITY_CONTROLS 5.4.
+- **Files changed:** `api/src/tradeapi/admin/password_reset.py`, `api/src/tradeapi/{auth,owner}/`, `db/migrations/versions/0032_password_reset_link.py`, `web/src/features/{password-reset,invitations,auth}/`, `web/src/proxy.ts`, tests, documents.
+- **Tests executed (VERIFIED, local):** database tests 867 passed; administration, access and owner tests 993 passed; sign-in tests 211 passed; the other API tests 550 passed and 1 failed (the pinned session contract did not know the field of #322; corrected on that branch, 7 passed after); web 583 passed, lint, types and build; browser test `password-reset.keys.spec.ts` passed in Chromium with real signatures. Screens checked at 390 and 1440 px.
+- **Independent review (`88f3fe1`, 25 Dec 2026):** one change required and made: every change of a sign-in now takes the same lock (0030). After it: sign-in, access, administration and owner tests 1,183 passed; database tests 870 passed.
+- **Update on `main` at `42c2cfc`:** 1,777 API, 915 database and 779 web tests, lint, types and the build pass.
+- **Security findings:** none. ASVS 2.5.2, 2.5.3, 2.5.4 and 2.5.6 pass; 2.5.5 (tell the person) stays open with 2.2.3 in #254 Part C.
+- **Known limitations:** a lost authenticator is not covered. The 24-hour life is a proposal the owner accepts by merging. The platform owner must check by hand that the request is really from that person. NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 407" on 26 Dec 2026.
+- **Next recommended task:** S2-12 Part B (#46).
 
 ## 2026-12-25 S2-13b (#110): invitation, joining and user screens (Claude Code, cloud session)
 - **Objective:** the platform owner invites, disables, enables and erases a person from the dashboard, and an invited person creates their own login in the browser.
@@ -319,6 +354,29 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** NOT VERIFIED with a physical key (A39). One key change uses up to 7 of the 20 requests a minute the API allows an address.
 - **Outstanding dependencies:** the owner's "merge N" (critical: sign-in screens and a CI workflow).
 - **Next recommended task:** #255 (session lifetime and the list of your sessions).
+
+## 2026-12-25 S2-14b (#111): the exchange-key screen (Claude Code, cloud session)
+- **Objective:** an account's owner saves, sees the status of, replaces and deletes their testnet key in the dashboard.
+- **Implementation completed:** page `/exchange-key` on the merged S2-14a API, which is unchanged; the confirmation dialog knows the two actions; a refused key shows the API's reason.
+- **Files changed:** `web/src/features/exchange-key/`, `web/src/app/(app)/exchange-key/page.tsx`, `web/src/api/` (`security.ts`; `client.ts` keeps the message of `key_refused` only), `web/src/features/security-keys/stepup.ts`, `web/e2e/`; documents.
+- **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium with a real sign-in, challenge and signature, and a generated fake key.
+- **Update on `main` at `29b637f`:** 803 web tests, lint, types and the build pass.
+- **Security findings:** none. The secret is in one request body only; the test looks for it in the page, its address and browser storage.
+- **Known limitations:** NOT VERIFIED with a real testnet key: only the owner types one in. The browser test answers the save and delete itself (no testnet call in CI, A46). No menu link yet (#283).
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 408" on 26 Dec 2026.
+- **Next recommended task:** S3-09b (#55), the strategy approval form.
+
+## 2026-12-25 S3-09b (#55): the strategy approval form (Claude Code, cloud session)
+- **Objective:** the owner proposes, approves with a security key, cancels and withdraws a strategy configuration in the dashboard.
+- **Implementation completed:** page `/strategies` on the merged S3-09a API, which is unchanged. It lists every configuration with its state, says when nothing is in force (the bot stays in cash), and shows every value again in the confirmation. The browser recomputes the fingerprint of the values on screen and refuses to ask for approval if it differs. The candle size (TD-49) is chosen, shown and covered by that check. Withdrawing the one in force (TD-48) names what the bot does next. With two strategies in force the page says that the bot runs none of them.
+- **Files changed:** `web/src/features/strategy-approval/`, `web/src/app/(app)/strategies/page.tsx`, `web/src/api/`, `web/src/features/security-keys/` (the action, two styles), `web/e2e/strategies.keys.spec.ts`; documents.
+- **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium against the running API: a risk limit refused, a proposal, a changed list refused, and an approval refused because a new account starts stopped. The answers after that (approved, waiting 24 hours, cancelled, in force, withdrawn) are given by the test; the API's own tests cover them.
+- **Combined with the read-only Strategies page (#293):** one page at `/strategies`. The owner's lists and form come first, then every version with its times and why it is not trading. All parts come from one reading, which is repeated after every action. The page is no longer read-only, so #293's browser test now expects the "Propose" button. 836 web tests, types, lint and the build pass; both `strategies` browser tests passed in Chromium.
+- **Update on `main` at `6b69db2`:** 836 web tests, lint, types and the build pass.
+- **Security findings:** none. The risk classification and the delay stay in the API and the database.
+- **Known limitations:** the parameter names are typed by hand, because the API does not list what a strategy accepts.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 409" on 26 Dec 2026.
+- **Next recommended task:** S2-21 (#294), the activity log page.
 
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
 - **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).
