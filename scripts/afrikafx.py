@@ -904,10 +904,12 @@ def restore(stack: Stack, file: str) -> int:
     if done.code != 0:
         raise stack.explain("Starting the database", done.out)
     later = backups.later_erasures(path.parent, path, key, None)
-    for line in backups.restore(stack.database(), path, key, say, later).lines:
+    for line in backups.restore(stack.database(), path, key, say, later, for_use=True).lines:
         say(f"  {line}")
     say("Restored. Anyone erased after the newest backup in that folder must be erased again by")
-    say("hand. Now start AfrikaFX with:  .\\afrikafx.cmd start")
+    say("hand. So must a password change, a revoked security key or a disabled user from after")
+    say("this backup: read BACKUP_AND_RECOVERY.md in docs/operations before you clear a halt.")
+    say("Now start AfrikaFX with:  .\\afrikafx.cmd start")
     return 0
 
 
