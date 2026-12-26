@@ -22,10 +22,11 @@ test("the environment label says what the backend verified, and nothing else", a
   );
 });
 
-test("strategies: an account without a configuration says so and offers no action", async ({ page }) => {
+test("strategies: an account without a configuration says so and offers nothing to approve", async ({ page }) => {
   await authRoom(page, 2); // the configurations and the "not trading" reasons
   await page.goto("/strategies");
   const main = page.getByRole("main");
-  await expect(main.getByText("No strategy configuration is recorded for this account.")).toBeVisible();
-  await expect(main.getByRole("button")).toHaveCount(0);
+  await expect(main.getByText("No configuration is in force")).toBeVisible();
+  await expect(main.getByRole("table")).toHaveCount(0);
+  await expect(main.getByRole("button")).toHaveText(["Propose"]); // its owner may propose one (#55)
 });
