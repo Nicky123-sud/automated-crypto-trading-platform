@@ -8,6 +8,7 @@
 |---|---|
 | [LOCAL_STACK_RUNBOOK.md](LOCAL_STACK_RUNBOOK.md) | Starting, checking, halting and resetting the local dry-run stack |
 | [LOCAL_DEMO_RUNBOOK.md](LOCAL_DEMO_RUNBOOK.md) | The owner-led local demo: start-up, environment check, walkthrough, halt drill, shutdown, and what must never be shown or said (S6-10 Part A, #92) |
+| [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) | Encrypted backups of the local database, the restore check, and recovery after losing it (S6-15) |
 | [INCIDENT_RESPONSE.md](../security/INCIDENT_RESPONSE.md) | Secret pushed, key compromise, vulnerability reports (applies now) |
 
 ## Planned (written and drilled in the named issue)
@@ -15,7 +16,7 @@
 | Document | Purpose | Issue |
 |---|---|---|
 | `DEPLOYMENT_GUIDE.md` | Owner-approved, manual cloud deploys via OIDC and SSM; rollback by image digest | S6-02, S6-10 |
-| `BACKUP_AND_RECOVERY.md` | Nightly encrypted backups; restore drill; audit-chain and ledger verification after restore | S6-03 |
+| `BACKUP_AND_RECOVERY.md`, cloud part | Nightly backups to S3 with KMS and Object Lock | S6-03 |
 | `MONITORING_AND_ALERTING.md` | Heartbeats, alarms, Telegram and email, escalation and acknowledgement | S6-04 |
 | `WATCHDOG_RUNBOOK.md` | What each watchdog finding means; the owner's steps; cancelling orders in the exchange app | S6-06..S6-08, S6-10 |
 | `KILL_SWITCH_RUNBOOK.md` | L1, L2, L3 response; O4 rule; incident report and Owner clear | S4-15, S6-10 |
