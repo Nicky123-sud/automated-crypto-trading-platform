@@ -12,7 +12,8 @@ import type { FillRowView, Gate, ListView, OrderRowView } from "./view";
  * source label. No number appears unless the API returned it.
  */
 
-export function GateState({ gate }: { gate: Gate }) {
+/** `what` names the list in a sentence, for a page that shows another list. */
+export function GateState({ gate, what = "Orders and fills" }: { gate: Gate; what?: string }) {
   switch (gate.kind) {
     case "checking":
       return <p className="muted">Checking your session…</p>;
@@ -22,14 +23,14 @@ export function GateState({ gate }: { gate: Gate }) {
       return (
         <section className="panel" role="alert" aria-label="Not permitted">
           <h2>Not available in this view</h2>
-          <p>Orders and fills are shown in the account view, for the account you have selected.</p>
+          <p>{what} are shown in the account view, for the account you have selected.</p>
         </section>
       );
     case "no_account":
       return (
         <section className="panel" role="alert" aria-label="No account">
           <h2>No account selected</h2>
-          <p>Select one of your accounts to see its orders and fills.</p>
+          <p>Select one of your accounts to see its {what.toLowerCase()}.</p>
         </section>
       );
     case "not_found":
@@ -43,7 +44,7 @@ export function GateState({ gate }: { gate: Gate }) {
       return (
         <section className="panel" role="alert" aria-label="Unavailable">
           <h2>Service unavailable</h2>
-          <p>Orders and fills could not be read. Nothing is shown instead of them.</p>
+          <p>{what} could not be read. Nothing is shown instead of them.</p>
         </section>
       );
   }
