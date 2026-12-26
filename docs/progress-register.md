@@ -292,6 +292,27 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #278, #279, #280.
 - **Next recommended task:** S2-15c (#284) and S2-15a (#281).
 
+## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
+- **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.
+- **Implementation completed:** `web/src/lib/brand.ts` holds the name, product line and tagline. Titles read "Page · AfrikaFX"; the sidebar, sign-in and sign-out pages show the name as text.
+- **Files changed:** `web/src/lib/brand.ts`, `web/src/components/Wordmark.tsx`, page titles in `web/src/app/`, `web/src/features/shell/Shell.tsx`, ticket file, this register.
+- **Tests executed (VERIFIED, local):** web suite 495 passed, every earlier test unchanged; lint, types and production build passed; titles read from the running pages; sign-in seen in Chromium at 1440 and 375 px in both themes.
+- **Security findings:** none. `web/src/features/auth/` is unchanged.
+- **Known limitations:** the authenticator app and the API document still say "Trading platform" (`auth/totp.py`, `settings.py`, `app.py`): backend files, outside this ticket. The logo follows in the next entry (#281).
+- **Outstanding dependencies:** #282, #283.
+- **Next recommended task:** S2-18 (#291).
+
+## 2026-12-25 S2-15a (#281): the AfrikaFX logo and icons (Claude Code, cloud session)
+- **Objective:** the approved artwork is in the application, safe to serve and registered.
+- **Owner's sign-off (25 Dec 2026, 13:13 UTC):** chose "Logo approved" on "Approve the final AfrikaFX logo artwork?".
+- **Implementation completed:** 13 SVG and 5 PNG files in `web/public/branding/`. Sign-in and sign-out show the stacked logo, the menu shows the symbol beside the name, and the browser tab has its icon. The pages import the files instead of using `app/icon.svg`, because the sign-in gate redirects that path before sign-in and `web/src/proxy.ts` may not change.
+- **Files changed:** `web/public/branding/`, `web/src/components/Logo.tsx`, `web/src/app/{layout.tsx,globals.css,login,logout}`, `web/src/features/shell/`, `web/src/branding.test.ts`, `docs/brand/`, ticket file, this register.
+- **Tests executed (VERIFIED, local):** web suite 552 passed; lint, types and production build passed. Signed out, the logo and both icons answer 200 from the running build; seen in Chromium at 375 and 1440 px in both themes, no console error.
+- **Security findings:** none. The test refuses scripts, images, links, filters, gradients and embedded data in any SVG.
+- **Known limitations:** no trademark search or legal review has been made (C1); internal use only.
+- **Outstanding dependencies:** #284.
+- **Next recommended task:** S2-18 (#291).
+
 ## 2026-12-25 S2-16 Part A: which environment this is, verified by the server (#277) (Claude Web, cloud session)
 - **Objective:** one server-side answer to "is this development, testnet or paper trading?", so the dashboard never guesses.
 - **Implementation completed:** `tradecore.environment.verify` (one pure function, for the risk service to share in Part B) and `GET /api/v1/environment` for any signed-in user. The declared `TRADING_MODE` is checked against the bot's configuration with the bot's own start guard. Anything unset, unknown, unreadable or inconsistent, and any production host anywhere in the exchange settings, is `unverified` with fixed reasons. The API logs the answer at start.

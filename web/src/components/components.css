@@ -479,3 +479,12 @@ a.nav-item:hover {
 .dialog-drawer .nav-child {
   margin-left: 0;
 }
+
+.brand {
+  font: var(--type-section);
+  font-weight: 700;
+}
+
+.brand-accent {
+  color: var(--teal-text);
+}
