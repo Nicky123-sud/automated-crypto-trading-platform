@@ -97,9 +97,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** page `/activity` (menu item Activity Logs) on the shared table, with type and date filters kept in the address and "Show older"; two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
 - **Files changed:** `web/src/features/activity/`, its page and menu entry, `web/e2e/activity.spec.ts`, `api/src/tradeapi/audit/`, `api/tests/audit/`, API schema; documents.
 - **Tests executed (VERIFIED, local):** cross-account, platform-only, forbidden fields, paging, filters, and no write possible; the RBAC matrix; types and lint; 547 web unit tests. The browser test passed in Chromium against the running API; the events in it are given by the test.
+- **Update on `main` at `6dcd3c6`:** 1,841 API and 857 web tests, lint, types and the build pass.
 - **Security findings:** none.
 - **Known limitations:** a user's own sign-ins are platform events and are not in the account's log. No index by account: reading slows down when the log holds very many rows.
-- **Outstanding dependencies:** the owner's "merge N".
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 410" on 26 Dec 2026.
 - **Next recommended task:** S2-12 Part B (#46).
 
 ## 2026-12-25 TD-54 (#381): a one-time link for a forgotten password (Claude Code, cloud session)
