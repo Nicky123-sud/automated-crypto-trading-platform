@@ -321,6 +321,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** approving and cancelling a configuration stay outside this page (#55). The label's answer is checked in code, because the generated API types gain this endpoint only with #277.
 - **Outstanding dependencies:** #277 on `main` (until then the label reads ENVIRONMENT UNVERIFIED); #282, #283.
 - **Next recommended task:** S2-15f (#288).
+
 ## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
 - **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.
 - **Implementation completed:** `web/src/lib/brand.ts` holds the name, product line and tagline. Titles read "Page · AfrikaFX"; the sidebar, sign-in and sign-out pages show the name as text.
