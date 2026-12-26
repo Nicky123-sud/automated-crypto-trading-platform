@@ -67,6 +67,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S6-15 (#333): encrypted local backups, and a restore that is proven (Claude Web, cloud session)
+- **Objective:** one wrong command or a failed disk no longer loses all state.
+- **Implementation completed:** `afrikafx backup` (encrypted while it is dumped, read back, 14 kept, logged), `backup --nightly` (Windows Task Scheduler), `restore-check` (the drill, in a temporary database server), `restore` (fills an empty database only), a `Backups` line in `status`, and a backup before `start` updates the tables.
+- **Technical decisions:** AES-256-GCM frames with a key per file (HKDF from the new `BACKUP_KEY`); the approved `cryptography` package, no new dependency. The check compares a hash of every table, not only ledger totals; market candles by count. The drill uses a new server from the same pinned image, so it also proves the roles and grants. Erasures made after the backup come from newer backups and the database in use.
+- **Files changed:** `scripts/{afrikafx,afrikafx_backup}.py`, `.github/scripts/local_start_check.py`, `engine/tests/{test_backup_tool,test_local_stack_tool}.py`, `infra/compose/.env.example`, five documents, this file.
+- **Tests executed (local, VERIFIED):** 81 tool tests passed. A real drill in this session: 39 tables with 201,310 rows (1,000 ledger rows, 301 audit rows) restored identical in 6 seconds, one person erased again; a shortened file, a database in use and a stopped database were each refused. The CI `local-start` job now repeats this on the whole stack, deletes the database and brings it back with the same session.
+- **Security findings:** none open. The dump is never on disk in plain form; no key, password or row is printed or logged; the folder must be outside Git.
+- **Known limitations:** the Windows nightly task is tested as a command only, NOT VERIFIED on Windows. The practice bot's own trade list is not in the backup. An erasure made after the newest backup is unknown if the database is lost.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
+- **Next recommended task:** S6-14 (#332), the local stack runs unattended.
+
 ## 2026-12-25 TD-56 (#383): the one-command start runs the practice account's service (Claude Code, cloud session)
 - **Objective:** `afrikafx start` starts and checks the service that records the practice account's prices and balance.
 - **Implementation completed:** when the owner's account has a `simulated` starting balance equal to the bot's `dry_run_wallet`, the tool gives that account to the bot and the service and starts the service; otherwise it starts neither with the account and says what is missing. `status`, `stop` and `logs practicefeed` cover it.
