@@ -22,6 +22,102 @@ jobs:
     name: quality (lint, types, tests, coverage)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # TD-58: the backtest, risk and API suites run beside this job, in `quality-services` and
+    # `quality-api`. The capital ledger step below is the one that needs the database here.
+    services:
+      db:
+        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Sync locked environment
+        run: uv sync --locked --python 3.12
+      - name: Ruff lint
+        run: uv run --locked ruff check .
+      - name: Ruff format
+        run: uv run --locked ruff format --check .
+      - name: Mypy strict
+        run: uv run --locked mypy
+      - name: No floats in financial code (NEW-6)
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src risk/src engine/practicefeed
+      - name: Tests with coverage gates
+        run: uv run --locked pytest --cov --cov-report=term-missing
+      - name: Capital ledger tests with coverage gate (S4-13, engine/ledger >= 95%)
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
+        run: >-
+          uv run --locked pytest engine/tests/test_ledger.py db/tests/test_capital_ledger.py
+          --cov=engine/ledger --cov-branch --cov-fail-under=95 --cov-report=term-missing
+      - name: pnpm lock file is consistent
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+  quality-services:
+    name: quality-services (backtest and risk tests, coverage)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      db:
+        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
+        env:
+          POSTGRES_DB: ci
+          POSTGRES_USER: ci_owner
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_owner -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install uv (pinned, from PyPI)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv"
+          "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
+          echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
+      - name: Sync locked environment
+        run: uv sync --locked --python 3.12
+      - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
+        # Separate from the tradecore gate above, so neither package dilutes the other. The source
+        # path (not the bare name, which coverage reads as the backtest/ directory) keeps the test
+        # files out of the measurement. S3-10: the research catalog tests need the database.
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
+        run: >-
+          uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch
+          --cov-fail-under=95 --cov-report=term-missing
+      - name: Risk service tests with coverage gate (S4-02, riskengine >= 80%)
+        env:
+          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+          REQUIRE_DB: "1"
+        run: >-
+          uv run --locked pytest risk/tests --cov=risk/src --cov-branch
+          --cov-fail-under=80 --cov-report=term-missing
+
+  quality-api:
+    name: quality-api (API tests, coverage)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     # S2-03 (owner decision, 5 Dec 2026): the API coverage step also runs the auth tests against a
     # real TimescaleDB and Redis. Only that step gets their URLs; every other step is unchanged.
     services:
@@ -54,50 +150,12 @@ jobs:
           echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
       - name: Sync locked environment
         run: uv sync --locked --python 3.12
-      - name: Ruff lint
-        run: uv run --locked ruff check .
-      - name: Ruff format
-        run: uv run --locked ruff format --check .
-      - name: Mypy strict
-        run: uv run --locked mypy
-      - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src risk/src engine/practicefeed
-      - name: Tests with coverage gates
-        run: uv run --locked pytest --cov --cov-report=term-missing
-      - name: Backtest tests with coverage gate (S3-02, backtest >= 95%)
-        # Separate from the tradecore gate above, so neither package dilutes the other. The source
-        # path (not the bare name, which coverage reads as the backtest/ directory) keeps the test
-        # files out of the measurement. S3-10: the research catalog tests need the database.
-        env:
-          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
-          REQUIRE_DB: "1"
-        run: >-
-          uv run --locked pytest backtest/tests --cov=backtest/src --cov-branch
-          --cov-fail-under=95 --cov-report=term-missing
-      - name: Risk service tests with coverage gate (S4-02, riskengine >= 80%)
-        env:
-          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
-          REQUIRE_DB: "1"
-        run: >-
-          uv run --locked pytest risk/tests --cov=risk/src --cov-branch
-          --cov-fail-under=80 --cov-report=term-missing
-      - name: Capital ledger tests with coverage gate (S4-13, engine/ledger >= 95%)
-        env:
-          DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
-          REQUIRE_DB: "1"
-        run: >-
-          uv run --locked pytest engine/tests/test_ledger.py db/tests/test_capital_ledger.py
-          --cov=engine/ledger --cov-branch --cov-fail-under=95 --cov-report=term-missing
       - name: API tests with coverage gate (S2-01, tradeapi >= 90%)
         env:
           DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
           REDIS_URL: redis://127.0.0.1:6379/0
           REQUIRE_DB: "1"
         run: uv run --locked pytest api/tests --cov=tradeapi --cov-fail-under=90 --cov-report=term-missing
-      - name: pnpm lock file is consistent
-        run: |
-          corepack enable
-          pnpm install --frozen-lockfile
 
   security:
     name: security (gitleaks, bandit, semgrep, pip-audit)
@@ -586,10 +644,10 @@ jobs:
         run: uv run --locked --python 3.12 python .github/scripts/local_start_check.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Service logs on failure (the services never log a secret)
         if: failure()
-        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed logs --no-color --tail 60
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice logs --no-color --tail 60
       - name: Remove the throwaway stack
         if: always()
-        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed down -v
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice down -v
 
   # The owner runs Windows: the PowerShell entry point and the tool's tests on a Windows runner. Its
   # Docker cannot run Linux containers, so the full start is proven by local-start above.
@@ -837,7 +895,7 @@ jobs:
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, security, database, practice-e2e, stack, terraform, web, local-start, windows-tool, e2e, images, dast]
+    needs: [quality, quality-services, quality-api, security, database, practice-e2e, stack, terraform, web, local-start, windows-tool, e2e, images, dast]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:  # read only; the A73 step below reads the live pull request

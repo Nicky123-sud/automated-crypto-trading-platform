@@ -71,7 +71,7 @@ Client order IDs are `m19-<run>-<case>`, `<run>` = UTC `YYYYMMDDHHMMSS` plus 4 r
 | Order | Case | Request | Expected response | Lifecycle |
 |---|---|---|---|---|
 | 1 | **T1** buy | `POST /api/v3/order symbol=BTCUSDT side=BUY type=MARKET quoteOrderQty=20 newClientOrderId=m19-<run>-T1` | HTTP 200, `status=FILLED`, `executedQty>0`, `cummulativeQuoteQty≈20`, `fills[]` with `price`, `qty`, `commission`, `commissionAsset` | NEW → FILLED (immediate) |
-| 2 | **T4** refusal | `POST /api/v3/order … side=SELL type=STOP_LOSS_LIMIT timeInForce=GTC quantity=Q stopPrice=last×1.005 price=last×1.004 newClientOrderId=m19-<run>-T4` | HTTP 400, `code=-2010`, `msg="Stop price would trigger immediately."` (per Binance error docs; NOT VERIFIED on testnet) | No order created |
+| 2 | **T4** refusal | `POST /api/v3/order … side=SELL type=STOP_LOSS_LIMIT timeInForce=GTC quantity=Q stopPrice=last×1.005 price=last×1.004 newClientOrderId=m19-<run>-T4` | HTTP 400, `code=-2010`, `msg="Order would trigger immediately."` or `msg="Stop price would trigger immediately."` (per Binance error docs; NOT VERIFIED on testnet) | No order created |
 | 3 | **T2** rest | as T4 with `stopPrice=last×0.995 price=last×0.994`, client ID `…-T2` | HTTP 200, `status=NEW`, `type=STOP_LOSS_LIMIT`, echoes `stopPrice` and `price` | NEW (resting, not triggered) |
 | 4 | **T3** query (read-only) | `GET /api/v3/order?symbol=BTCUSDT&origClientOrderId=m19-<run>-T2`; `GET /api/v3/account` | Order `status=NEW`; BTC `locked` = Q, `free` ≈ P2 value | NEW |
 | 5 | T8 (opt.) duplicate | Repeat T2 exactly | HTTP 400, `code=-2010`, "Duplicate order sent."; still one open stop | unchanged |
@@ -132,7 +132,7 @@ The current `probe` must not run. Required changes, each unit-tested with a mock
 1. Unique client IDs `m19-<run>-<case>` (current: fixed `m19-buy`, `m19-stop-below`, which collide on a second run).
 2. Sell back the free-BTC delta, not `executedQty` (current code fails if the fee is taken in BTC).
 3. `finally` cleanup and `openOrders` verification (CO-8 says the script cleans up; the current code does not).
-4. Stop on any unexpected error. The only tolerated refusals are the ones section 6 documents, each matched on HTTP 400, code **and** message: T4 (`-2010`, "Stop price would trigger immediately."), the repeat cancel in T6 (`-2011`, "Unknown order sent.") and optional T8 (`-2010`, "Duplicate order sent."). The same code with another message (for example insufficient balance), a 429, a 5xx or any other answer is not tolerated. A refused T2 follows its row in section 10.
+4. Stop on any unexpected error. The only tolerated refusals are the ones section 6 documents, each matched on HTTP 400, code **and** message: T4 (`-2010`, "Order would trigger immediately." or "Stop price would trigger immediately."), the repeat cancel in T6 (`-2011`, "Unknown order sent.") and optional T8 (`-2010`, "Duplicate order sent."). The same code with another message (for example insufficient balance), a 429, a 5xx or any other answer is not tolerated. A refused T2 follows its row in section 10.
 5. `probe --case T1,T4,T2,T3,T6,T7`: unknown IDs refused; dependent cases refuse to run without T1; a `check` subcommand (read-only).
 6. Host constant asserted against the allowlist; production hosts refused.
 7. No redirects followed.
