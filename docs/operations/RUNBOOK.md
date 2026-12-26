@@ -40,6 +40,8 @@ Drill pass criteria: [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md)
 Every incident gets a report in `docs/reports/incidents/`, with the timeline, cause, impact on capital (labelled), fix and prevention.
 
 ## 4. Backup and restore
+**Current, on the owner's computer (S6-15):** [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md). Its `restore` re-applies erasures by itself (4.1).
+
 **Planned (S6-03):**
 - Nightly encrypted database backups to S3, kept 90 days (NFR-07; the period is confirmed after the O22 legal review, because erased users' wrapped keys live in a backup until it expires).
 - A restore drill each quarter, and before G3.
