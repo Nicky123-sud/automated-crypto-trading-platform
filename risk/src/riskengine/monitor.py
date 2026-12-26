@@ -3,13 +3,21 @@ alerts that stay until the owner has seen them.
 
 Every :data:`ROUND_SECONDS` the risk service looks at each account whose bot it has ever heard:
 
-- ``bot_silent``: the bot's trading loop was not heard for :data:`SILENT_AFTER`. If the account runs
-  an approved configuration or holds a coin, its account is **halted at L2** and the alert is
-  critical; a bot in cash with nothing open is a warning only. The halt is raised again in the next
-  round if somebody clears it while the bot is still silent.
+- ``bot_silent``: the bot's trading loop was not heard for :data:`WARN_AFTER`: a warning, which
+  never halts. After :data:`SILENT_AFTER`, if the account runs an approved configuration or holds a
+  coin, its account is **halted at L2** and the alert is critical. The halt is raised again in the
+  next round if somebody clears it while the bot is still silent.
 - ``balance_unknown``: no equity was recorded for 90 seconds, so every entry is refused.
 - ``stop_missing``: a coin is held without a protective stop for :data:`SILENT_AFTER`.
 - ``halted``: something other than a person halted the account or the platform.
+- ``prices_stale``: the practice feed could not read a price for :data:`SILENT_AFTER`.
+- ``backup_failed``: the last backup failed, or the last good one is older than
+  :data:`BACKUP_LATE`. Nothing is said before the first backup.
+- ``disk_low`` and ``memory_low``: the machine that runs the containers is nearly full.
+
+After each round, what is due is **told**: written to the log and, if one is switched on, sent
+through the outside channel (:mod:`riskengine.notify`). A critical alert is told again every
+:data:`REPEAT_AFTER` until it is acknowledged or over. A message that could not be sent stays due.
 
 **Silence is counted from the latest of three moments** (an L2 halt needs the owner's clear, so a
 false one is costly): the bot's last sign of life; the start of this service, with
@@ -23,10 +31,13 @@ not recorded as finished, so the reader sees that nobody is watching.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+import contextlib
+import shutil
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Final
 from uuid import UUID
 
@@ -34,16 +45,27 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from riskengine import configuration, practice
+from riskengine import configuration, notify, practice
 from riskengine.contracts import PracticeHeartbeat
 from riskengine.halt import set_halt
 from riskengine.snapshots import latest_equity
 from tradecore.money import SymbolRules
 
-__all__ = ["ROUND_SECONDS", "SILENT_AFTER", "START_GRACE", "Monitor", "record_heartbeat"]
+__all__ = [
+    "REPEAT_AFTER",
+    "ROUND_SECONDS",
+    "SILENT_AFTER",
+    "START_GRACE",
+    "WARN_AFTER",
+    "Machine",
+    "Monitor",
+    "machine",
+    "record_heartbeat",
+]
 
-ROUND_SECONDS: Final = 15
-GAP: Final = timedelta(seconds=3 * ROUND_SECONDS)
+ROUND_SECONDS: Final = 10
+GAP: Final = timedelta(seconds=45)
+WARN_AFTER: Final = timedelta(seconds=45)  # three missed reports; found within 60 s of a crash
 SILENT_AFTER: Final = timedelta(minutes=2)
 START_GRACE: Final = timedelta(minutes=5)  # a cold start builds and starts the bot last
 BY_A_PERSON: Final = (
@@ -54,6 +76,16 @@ BY_A_PERSON: Final = (
     "restore",
 )
 HALT_REASON: Final = "bot_silent"
+
+# Operating settings, not risk limits.
+REPEAT_AFTER: Final = timedelta(minutes=15)
+RETRY_AFTER: Final = timedelta(minutes=1)
+BACKUP_LATE: Final = timedelta(hours=36)  # as the backup tool's own report
+GIB: Final = 1 << 30
+DISK_LOW: Final = 5 * GIB
+DISK_CRITICAL: Final = 1 * GIB
+MEMORY_LOW: Final = Decimal("0.05")  # of the machine's memory still available
+MEMINFO: Final = Path("/proc/meminfo")
 
 log = structlog.get_logger("riskengine.monitor")
 
@@ -75,23 +107,98 @@ async def _account(conn: AsyncConnection, account_id: UUID) -> None:
     )
 
 
+@dataclass(frozen=True)
+class Found:
+    """One thing that was looked at: whether it is wrong now (``None``: too early to tell)."""
+
+    kind: str
+    true: bool | None
+    detail: str | None = None
+    critical: bool = False
+
+
+@dataclass(frozen=True)
+class Machine:
+    """What is left on the machine that runs the containers; ``None`` where it cannot be read."""
+
+    disk_free: int | None = None
+    memory_free: Decimal | None = None
+
+
+def machine(meminfo: Path = MEMINFO) -> Machine:
+    disk, memory = None, None
+    with contextlib.suppress(OSError):
+        disk = shutil.disk_usage("/").free
+    with contextlib.suppress(OSError, ValueError, KeyError, ArithmeticError):
+        lines = meminfo.read_text(encoding="ascii").splitlines()
+        sizes = {name: Decimal(rest.split()[0]) for name, rest in (x.split(":") for x in lines)}
+        memory = sizes["MemAvailable"] / sizes["MemTotal"]
+    return Machine(disk, memory)
+
+
 @dataclass
 class Monitor:
     engine: AsyncEngine
     filters: Mapping[str, SymbolRules]
+    channel: notify.Channel | None = None
+    look: Callable[[], Machine] = machine
+    telling: asyncio.Task[None] | None = field(default=None, init=False)
+    retry_at: datetime | None = field(default=None, init=False)
+    memory_low_since: datetime | None = field(default=None, init=False)
     started: datetime | None = field(default=None, init=False)
     last_round: datetime | None = field(default=None, init=False)
     awake_since: datetime | None = field(default=None, init=False)  # when the last gap ended
     without_stop: dict[tuple[UUID, str], datetime] = field(default_factory=dict, init=False)
 
     async def run(self) -> None:
-        """Rounds until cancelled. A failed one is logged and the next one tries again."""
-        while True:
-            try:
-                await self.round()
-            except Exception as exc:
-                log.error("monitor_round_failed", error_type=type(exc).__name__)
-            await asyncio.sleep(ROUND_SECONDS)
+        """Rounds until cancelled. A failed one is logged and the next one tries again. A slow
+        outside channel never delays a round."""
+        try:
+            while True:
+                try:
+                    await self.round()
+                except Exception as exc:
+                    log.error("monitor_round_failed", error_type=type(exc).__name__)
+                if self.telling is None or self.telling.done():
+                    self.telling = asyncio.create_task(self._tell())
+                await asyncio.sleep(ROUND_SECONDS)
+        finally:
+            if self.telling is not None:
+                self.telling.cancel()
+
+    async def _tell(self) -> None:
+        try:
+            await self.tell()
+        except Exception as exc:
+            log.error("alerts_not_told", error_type=type(exc).__name__)
+
+    async def tell(self) -> int:
+        """Tell every alert that is due; the number told. One that could not be sent stays due and
+        is tried again after :data:`RETRY_AFTER`."""
+        async with self.engine.begin() as conn:
+            now: datetime = (await conn.execute(text("SELECT clock_timestamp()"))).scalar_one()
+            if self.retry_at is not None and timedelta(0) < self.retry_at - now <= RETRY_AFTER:
+                return 0
+            due = await conn.execute(text("SELECT * FROM alerts_due(:r)"), {"r": REPEAT_AFTER})
+            rows = due.all()
+        self.retry_at = None
+        told = 0
+        for row in rows:
+            log.error("alert", kind=row.kind, severity=row.severity, notices=row.notices + 1)
+            if self.channel is not None:
+                words = notify.message(row.kind, row.severity, row.notices)
+                if not await asyncio.to_thread(self.channel.send, words):
+                    log.error("alert_not_sent", kind=row.kind)
+                    self.retry_at = now + RETRY_AFTER
+                    break  # the others would wait for the same broken channel
+            async with self.engine.begin() as conn:
+                await _account(conn, row.account_id)
+                await conn.execute(
+                    text("SELECT alert_notified(:a, :id)"),
+                    {"a": row.account_id, "id": row.alert_id},
+                )
+            told += 1
+        return told
 
     async def round(self) -> bool:
         """Check every watched account once; False if one of them could not be checked."""
@@ -110,13 +217,14 @@ class Monitor:
         if self.last_round is None or not timedelta(0) <= now - self.last_round <= GAP:
             self.awake_since = now
         self.last_round = now
+        shared = await self._shared(now)
         complete = True
         for row in rows:
             if row.account_id is None:
                 continue
             try:
                 async with self.engine.begin() as conn:
-                    await self._check(conn, row.account_id, row.heard_at, now)
+                    await self._check(conn, row.account_id, row.heard_at, now, shared)
             except Exception as exc:
                 complete = False
                 log.error("monitor_account_failed", error_type=type(exc).__name__)
@@ -125,17 +233,55 @@ class Monitor:
                 await conn.execute(text("SELECT monitor_round_done()"))
         return complete
 
-    def deadline(self, heard: datetime) -> datetime:
-        """When a bot last heard at ``heard`` counts as silent."""
+    async def _shared(self, now: datetime) -> list[Found]:
+        """What is wrong for every account alike: the prices, the backups, the machine."""
+        ready = now > self._ready()
+        async with self.engine.begin() as conn:
+            marked = (
+                await conn.execute(text("SELECT max(marked_at) FROM practice_marks"))
+            ).scalar_one()
+            backup = (await conn.execute(text("SELECT * FROM monitor_backup()"))).first()
+        stale = marked is not None and now - marked > SILENT_AFTER
+        late = backup is not None and (
+            not backup.ok or backup.last_good_at is None or now - backup.last_good_at > BACKUP_LATE
+        )
+        left = self.look()
+        disk = left.disk_free
+        scarce = left.memory_free is not None and left.memory_free < MEMORY_LOW
+        if not scarce:
+            self.memory_low_since = None
+        elif self.memory_low_since is None:
+            self.memory_low_since = now
+        low = self.memory_low_since is not None and now - self.memory_low_since > SILENT_AFTER
+        return [
+            Found("prices_stale", _unless(stale, ready)),
+            Found("backup_failed", late),
+            Found(
+                "disk_low",
+                disk is not None and disk < DISK_LOW,
+                critical=disk is not None and disk < DISK_CRITICAL,
+            ),
+            Found("memory_low", low),
+        ]
+
+    def deadline(self, heard: datetime, after: timedelta = SILENT_AFTER) -> datetime:
+        """When a bot last heard at ``heard`` has been silent for ``after``."""
         if self.started is None or self.awake_since is None:
             raise RuntimeError("no round has begun")
         awake = self.awake_since + SILENT_AFTER
         if heard < self.started:
             return max(self.started + START_GRACE, awake)
-        return max(heard + SILENT_AFTER, awake)
+        if self.awake_since == self.started:  # no gap yet: the start itself delays nothing here
+            return heard + after
+        return max(heard + after, awake)
 
     async def _check(
-        self, conn: AsyncConnection, account: UUID, heard: datetime, now: datetime
+        self,
+        conn: AsyncConnection,
+        account: UUID,
+        heard: datetime,
+        now: datetime,
+        shared: list[Found],
     ) -> None:
         await _account(conn, account)
         held = await self._held(conn, account)
@@ -144,20 +290,23 @@ class Monitor:
         silent = now > self.deadline(heard)
         if silent and active:
             await set_halt(conn, account, "L2", HALT_REASON)
-        found: list[tuple[str, bool | None, str | None, bool]] = [
-            (
+        halted = silent and active
+        late = now > self.deadline(heard, WARN_AFTER)
+        found = [
+            Found(
                 "bot_silent",
-                True if silent else _unless(now - heard > SILENT_AFTER, ready=False),
-                "halted" if active else None,
-                active,
-            )
+                True if late else _unless(now - heard > WARN_AFTER, ready=False),
+                "halted" if halted else None,
+                critical=halted,
+            ),
+            *shared,
         ]
         # The balance service and the bot's stops need time after a start before they are missed.
         ready = now > self._ready()
         equity = await latest_equity(conn, account, now)
-        found.append(("balance_unknown", _unless(equity is None, ready), None, bool(held)))
+        found.append(Found("balance_unknown", _unless(equity is None, ready), critical=bool(held)))
         bare = await self._without_stop(conn, account, held, now)
-        found.append(("stop_missing", _unless(bool(bare), ready), _word(bare), True))
+        found.append(Found("stop_missing", _unless(bool(bare), ready), _word(bare), critical=True))
 
         await _account(conn, account)
         halts = (
@@ -172,9 +321,10 @@ class Monitor:
         ).all()
         scope = "platform" if halts and halts[0].platform else "account"
         level = str(halts[0].level).lower() if halts else ""
-        found.append(("halted", bool(halts), f"{scope}_{level}" if halts else None, True))
-        for kind, true, detail, critical in found:
-            await self._say(conn, account, kind, true, detail, critical=critical)
+        why = f"{scope}_{level}" if halts else None
+        found.append(Found("halted", bool(halts), why, critical=True))
+        for one in found:
+            await self._say(conn, account, one)
 
     def _ready(self) -> datetime:
         """Until then the balance service may still be starting."""
@@ -216,31 +366,20 @@ class Monitor:
             if (since := self.without_stop.get((account, pair))) and now - since > SILENT_AFTER
         ]
 
-    async def _say(  # noqa: PLR0913 - one alert: what, whether, and how bad
-        self,
-        conn: AsyncConnection,
-        account: UUID,
-        kind: str,
-        true: bool | None,
-        detail: str | None,
-        *,
-        critical: bool,
-    ) -> None:
+    async def _say(self, conn: AsyncConnection, account: UUID, one: Found) -> None:
         """Raise the alert, end it, or leave it as it is (``None``: too early to tell)."""
-        if true is None:
+        if one.true is None:
             return
-        if not true:
+        if not one.true:
             await conn.execute(
-                text("SELECT alert_resolve(:a, :kind)"), {"a": account, "kind": kind}
+                text("SELECT alert_resolve(:a, :kind)"), {"a": account, "kind": one.kind}
             )
             return
-        severity = "critical" if critical else "warning"
-        result = await conn.execute(
+        severity = "critical" if one.critical else "warning"
+        await conn.execute(
             text("SELECT alert_raise(:a, :kind, :severity, :detail)"),
-            {"a": account, "kind": kind, "severity": severity, "detail": detail},
+            {"a": account, "kind": one.kind, "severity": severity, "detail": one.detail},
         )
-        if result.scalar_one() == "opened":
-            log.error("alert_opened", kind=kind, severity=severity, detail=detail)
 
 
 def _unless(wrong: bool, ready: bool) -> bool | None:

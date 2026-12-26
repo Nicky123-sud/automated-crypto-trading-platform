@@ -191,10 +191,30 @@
               "bot_silent",
               "balance_unknown",
               "stop_missing",
-              "halted"
+              "halted",
+              "prices_stale",
+              "backup_failed",
+              "disk_low",
+              "memory_low"
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "notices": {
+            "title": "Notices",
+            "type": "integer"
+          },
+          "notified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notified At"
           },
           "opened_at": {
             "format": "date-time",
@@ -246,7 +266,9 @@
           "seen_at",
           "times",
           "resolved_at",
-          "acknowledged_at"
+          "acknowledged_at",
+          "notices",
+          "notified_at"
         ],
         "title": "AlertOut",
         "type": "object"

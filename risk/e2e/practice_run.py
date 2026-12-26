@@ -161,6 +161,8 @@ class Run:
         self.bot_db = self.work / "user_data" / "tradesv3.dryrun.sqlite"
         self.asked: set[Decimal] = set()  # the stops of this script's own direct requests
         self.version = 0  # of the approved configuration the direct requests name
+        self.risk_since = datetime.now(UTC)  # the risk service's last start
+        self.longest = 0.0  # seconds between two of the bot's reports, as the database saw them
         self.children: dict[str, subprocess.Popen[bytes]] = {}
         self.failed = 0
 
@@ -403,6 +405,7 @@ class Run:
         child.wait(20)
 
     def risk_service(self) -> None:
+        self.risk_since = datetime.now(UTC)
         self.spawn(
             "risk",
             *("uvicorn", "practice_app:create", "--factory", "--app-dir", "risk/e2e"),
@@ -778,18 +781,35 @@ class Run:
         live = "SELECT kind, severity FROM alerts WHERE account_id = :a AND resolved_at IS NULL"
         return {(kind, severity) for kind, severity in self.rows(live)}
 
+    def measure_reports(self) -> None:
+        heard = "SELECT heard_at FROM bot_heartbeats WHERE account_id = :a"
+        last: datetime | None = None
+        while True:
+            for (at,) in self.rows(heard):
+                if last is not None and last > self.risk_since:  # it cannot be heard before that
+                    self.longest = max(self.longest, (at - last).total_seconds())
+                last = at
+            time.sleep(1)
+
     def silent_bot(self) -> None:
         """S6-16: the bot dies, and nobody but the risk service is there to notice."""
         silences = "SELECT count(*) FROM alerts WHERE account_id = :a AND kind = 'bot_silent'"
         self.check("the running bot was never called silent", self.rows(silences)[0][0] == 0)
+        pause = f"{self.longest:.0f} s"
+        say(f"NOTE  its longest pause between two reports, its restarts included  [{pause}]")
+        halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
         docker("kill", BOT)
         self.clear_halt()
-        halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
+        warned = lambda: ("bot_silent", "warning") in self.alerts()  # noqa: E731
+        self.wait("a killed bot raises its first alert within 60 seconds", warned, 60)
+        self.check("which halts nothing yet", not self.rows(halted))
         by_the_service = lambda: [tuple(r) for r in self.rows(halted)] == [("risk service",)]  # noqa: E731
         self.wait(
             "a killed bot halts its account within two and a half minutes", by_the_service, 150
         )
         self.wait("with a critical alert", lambda: ("bot_silent", "critical") in self.alerts(), 20)
+        told = "SELECT notices FROM alerts WHERE account_id = :a AND kind = 'bot_silent'"
+        self.wait("which was told twice, on one row", lambda: self.rows(told) == [(2,)], 20)
 
     def main(self) -> int:
         try:
@@ -799,6 +819,7 @@ class Run:
             self.risk_service()
             self.practice_feed()
             self.bot()
+            threading.Thread(target=self.measure_reports, daemon=True).start()
             self.scenario()
             self.silent_bot()
         finally:

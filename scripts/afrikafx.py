@@ -111,11 +111,14 @@ OWNER_ACCOUNT_SQL: Final = (
 PRACTICE_CAPITAL_SQL: Final = (
     "SELECT concat_ws(':', account_id, label, starting_capital) FROM capital_floor_state"
 )
-WATCH_SECONDS: Final = 60  # the risk service looks every 15 seconds (S6-16)
+WATCH_SECONDS: Final = 60  # the risk service looks every 10 seconds (S6-16)
+DISK_LOW_GB: Final = 5
 WATCH_SQL: Final = (
     "SELECT concat(coalesce((SELECT floor(extract(epoch FROM clock_timestamp() - finished_at))"
     " FROM monitor_rounds), 999999), (SELECT concat(':', max(CASE severity WHEN 'critical' THEN 1"
-    " ELSE 0 END), ':', string_agg(DISTINCT kind, ',' ORDER BY kind))"
+    " ELSE 0 END), ':', string_agg(DISTINCT kind, ',' ORDER BY kind), ':', count(*) FILTER"
+    " (WHERE notified_at IS NULL AND acknowledged_at IS NULL"
+    " AND seen_at - opened_at > interval '2 minutes'))"
     " FROM alerts WHERE resolved_at IS NULL))"
 )
 ALERTS: Final = {
@@ -123,6 +126,10 @@ ALERTS: Final = {
     "balance_unknown": "the balance is unknown, so no entry is possible. See: logs practicefeed",
     "stop_missing": "an open position has no protective stop. See: logs freqtrade",
     "halted": "the system halted trading. Look at the dashboard",
+    "prices_stale": "prices could not be read for two minutes. See: logs practicefeed",
+    "backup_failed": "the last backup failed or is late. Run: backup",
+    "disk_low": "Docker's disk is almost full. In Docker Desktop, remove unused images",
+    "memory_low": "Docker's memory is almost full. Close other programs",
 }
 OWNER_EXISTS_SQL: Final = "SELECT count(*) FROM users WHERE platform_role = 'owner'"
 
@@ -637,6 +644,7 @@ def collect(stack: Stack, get: Fetch = fetch) -> tuple[list[Line], str]:
     lines.append(practice_line(stack.practice_books(), states.get(PRACTICE_FEED, ""), practice))
     lines.append(watch_line(stack.query(WATCH_SQL)))
     lines.append(restart_line(stack.restarts()))
+    lines.append(disk_line(shutil.disk_usage(ROOT).free))
     lines.append(backup_line(stack.values))
     return lines, mode
 
@@ -646,14 +654,25 @@ def watch_line(rows: Sequence[str]) -> Line:
     A warning is a note, as in the other lines: with Binance blocked the stack itself is fine."""
     name = "Alerts"
     row = rows[0].split(":") if len(rows) == 1 else []
-    if len(row) != 3 or not row[0].isdigit():
+    if len(row) != 4 or not row[0].isdigit():
         return Line(name, False, "cannot be read. See: logs db")
     age, kinds = int(row[0]), [ALERTS.get(k, k) for k in row[2].split(",") if k]
     if age > WATCH_SECONDS:
         return Line(name, False, "nobody is watching the bot. See: logs risk")
+    if row[3] not in {"", "0"}:
+        kinds.append("the message outside could not be sent. See: logs risk")
     if kinds:
         return Line(name, False, "; ".join(kinds), essential=row[1] == "1")
     return Line(name, True, "the bot is watched, nothing is wrong")
+
+
+def disk_line(free: int) -> Line:
+    """This computer's own disk. The risk service sees only the disk that Docker uses."""
+    room = free // (1 << 30)
+    words = f"{room} GB free on this computer"
+    if room < DISK_LOW_GB:
+        return Line("Disk", False, f"only {words}. Make room, or the database stops")
+    return Line("Disk", True, words)
 
 
 def restart_line(restarts: Mapping[str, int]) -> Line:

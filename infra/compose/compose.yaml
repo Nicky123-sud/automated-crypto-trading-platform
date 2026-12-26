@@ -209,6 +209,9 @@ services:
       TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
       # ADR-017: the exchange filters practice orders must meet.
       TRADEPLAT_PRACTICE_FILTERS: /opt/config/practice_filters.toml
+      # S6-16: alerts to the owner's Telegram; off unless both are set.
+      ALERT_TELEGRAM_TOKEN: ${ALERT_TELEGRAM_TOKEN:-}
+      ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
     volumes:
       - ../../config/risk.toml:/opt/config/risk.toml:ro
       - ../../config/practice_filters.toml:/opt/config/practice_filters.toml:ro

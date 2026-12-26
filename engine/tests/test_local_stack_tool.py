@@ -17,6 +17,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from riskengine.notify import WORDS
 
 ROOT = Path(__file__).resolve().parents[2]
 ACCOUNT = "7f3c2b1a-0000-4000-8000-000000000001"
@@ -343,13 +344,19 @@ def test_services_that_came_back_by_themselves_are_counted() -> None:
 @pytest.mark.parametrize(
     ("rows", "ok", "essential", "words"),
     [
-        (["12::"], True, True, "nothing is wrong"),
-        (["60::"], True, True, "nothing is wrong"),
-        (["61::"], False, True, "nobody is watching the bot"),
-        (["999999:0:balance_unknown"], False, True, "nobody is watching the bot"),
-        (["12:1:bot_silent,halted"], False, True, "silent. See: logs freqtrade; the system halted"),
-        (["12:1:stop_missing"], False, True, "no protective stop"),
-        (["12:0:balance_unknown"], False, False, "the balance is unknown"),
+        (["12:::0"], True, True, "nothing is wrong"),
+        (["60:::0"], True, True, "nothing is wrong"),
+        (["61:::0"], False, True, "nobody is watching the bot"),
+        (["999999:0:balance_unknown:0"], False, True, "nobody is watching the bot"),
+        (
+            ["12:1:bot_silent,halted:0"],
+            False,
+            True,
+            "logs freqtrade; the system halted",
+        ),
+        (["12:1:stop_missing:0"], False, True, "no protective stop"),
+        (["12:0:balance_unknown:0"], False, False, "the balance is unknown"),
+        (["12:0:prices_stale:1"], False, False, "the message outside could not be sent"),
         ([], False, True, "cannot be read"),
         (["ERROR"], False, True, "cannot be read"),
     ],
@@ -360,6 +367,21 @@ def test_the_alerts_line_never_takes_a_silent_watcher_for_no_alerts(
     line = tool.watch_line(rows)
     assert (line.ok, line.essential) == (ok, essential)
     assert words in line.detail
+
+
+def test_a_nearly_full_computer_is_a_problem() -> None:
+    gib = 1 << 30
+    assert tool.disk_line(5 * gib).ok
+    low = tool.disk_line(5 * gib - 1)
+    assert (low.ok, low.essential) == (False, True)
+    assert "only 4 GB free" in low.detail
+
+
+def test_every_alert_the_monitor_raises_has_words() -> None:
+    source = (ROOT / "db/migrations/versions/0035_alert_notices.py").read_text(encoding="utf-8")
+    kinds = set(re.findall(r"'([a-z_]+)'", source.split("CHECK (kind IN (")[1].split("))")[0]))
+    assert len(kinds) == 8
+    assert set(tool.ALERTS) == kinds == set(WORDS)
 
 
 def test_every_service_restarts_is_limited_and_keeps_a_small_log() -> None:

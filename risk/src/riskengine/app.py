@@ -99,7 +99,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, configuration, monitor, practice
+from riskengine import auth, configuration, monitor, notify, practice
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -213,7 +213,9 @@ async def _bounded_body(request: Request, limit: int) -> bytes | None:
 
 
 def _watching(
-    engine: AsyncEngine | None, filters: Mapping[str, SymbolRules]
+    engine: AsyncEngine | None,
+    filters: Mapping[str, SymbolRules],
+    channel: notify.Channel | None,
 ) -> Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
     """S6-16: the monitor runs from the service's start to its end."""
 
@@ -222,7 +224,7 @@ def _watching(
         if engine is None:
             yield
             return
-        rounds = asyncio.create_task(monitor.Monitor(engine, filters).run())
+        rounds = asyncio.create_task(monitor.Monitor(engine, filters, channel).run())
         yield
         rounds.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -244,6 +246,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     adjust: Callable[[PreTrade], PreTrade] | None = None,
     since: datetime | None = None,
     watch: bool = False,
+    channel: notify.Channel | None = None,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
     limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
@@ -252,7 +255,8 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
     them, and a test checks that. ``since`` is when this service started: only a reconciliation
     that succeeded later counts (S6-14). ``None``, for tests, counts any fresh one. ``watch`` runs
-    the monitor of the practice bots (S6-16) for as long as the service runs."""
+    the monitor of the practice bots (S6-16) for as long as the service runs; ``channel`` also sends
+    its alerts outside."""
     if len(key) < auth.MIN_KEY_LENGTH:
         raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
     if previous_key is not None and (
@@ -264,7 +268,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
         openapi_url=None,
         docs_url=None,
         redoc_url=None,
-        lifespan=_watching(engine, practice_filters or {}) if watch else None,
+        lifespan=_watching(engine, practice_filters or {}, channel) if watch else None,
     )
     latency = Latency()
     app.state.latency = latency
@@ -919,4 +923,5 @@ def create_app_from_env() -> FastAPI:
         practice_filters=practice.filters_from_env(os.environ),
         since=datetime.now(UTC),
         watch=True,
+        channel=notify.channel_from_env(os.environ),
     )

@@ -1000,7 +1000,11 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bot_silent" | "balance_unknown" | "stop_missing" | "halted";
+            kind: "bot_silent" | "balance_unknown" | "stop_missing" | "halted" | "prices_stale" | "backup_failed" | "disk_low" | "memory_low";
+            /** Notices */
+            notices: number;
+            /** Notified At */
+            notified_at: string | null;
             /**
              * Opened At
              * Format: date-time

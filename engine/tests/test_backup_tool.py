@@ -90,6 +90,7 @@ class FakeDatabase:
 
     def __init__(self, *pieces: bytes, error: Exception | None = None) -> None:
         self.pieces, self.error = pieces, error
+        self.told: list[str] = []
 
     @contextmanager
     def connect(self) -> Iterator[Any]:
@@ -101,6 +102,10 @@ class FakeDatabase:
 
     def output(self, *_: str) -> str:
         return "CREATE ROLE api_app;"
+
+    def sql(self, name: str, *statements: str) -> None:
+        assert name == backup.DATABASE
+        self.told += statements
 
     def stream(self, *args: str) -> Iterator[bytes]:
         assert "--snapshot=snapshot" in args  # the facts and the dump see the same moment
@@ -137,6 +142,22 @@ def test_a_failed_backup_leaves_no_file_and_is_visible(tmp_path: Path) -> None:
         assert not ok and "FAILED" in words and "secret-row-value" not in words
     assert backup.backups(tmp_path) == [good]
     assert not list(tmp_path.glob("*.partial"))
+
+
+def test_the_running_system_is_told_how_a_backup_ended(tmp_path: Path) -> None:
+    """S6-16 Part B: the risk service raises the alert; a database that is away changes nothing."""
+    good, bad = FakeDatabase(b"x"), FakeDatabase(error=OSError("disk"))
+    backup.take(good, tmp_path, KEY)
+    with pytest.raises(backup.BackupError):
+        backup.take(bad, tmp_path, KEY)
+    assert ["backup_runs" in t for t in good.told + bad.told] == [True, True]
+    assert ", True, clock_timestamp()" in good.told[0] and ", False, NULL" in bad.told[0]
+
+    class Away(FakeDatabase):
+        def sql(self, name: str, *statements: str) -> None:
+            raise backup.BackupError("psql failed", "x")
+
+    assert backup.take(Away(b"x"), tmp_path, KEY).is_file()
 
 
 def test_only_the_newest_are_kept_and_never_removed_by_a_failure(tmp_path: Path) -> None:
