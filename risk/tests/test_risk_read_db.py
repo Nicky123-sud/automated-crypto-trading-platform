@@ -64,6 +64,31 @@ def test_the_exposure_shown_is_the_exposure_the_caps_use(desk: Practice) -> None
     assert set(desk.run(enforced).open_notional) == {"BTC/USDT"}
 
 
+def test_a_fills_report_is_not_a_list_of_open_orders(desk: Practice) -> None:  # noqa: F811
+    """Only a complete list says that a stop is still open; a fill's report says nothing of it."""
+
+    def orders_at() -> datetime | None:
+        with desk.owner.begin() as conn:
+            set_scope(conn, desk.account)
+            conn.execute(text("SET LOCAL ROLE api_app"))
+            found: datetime | None = conn.execute(
+                text("SELECT orders_at FROM practice_watch(:a)"), {"a": desk.account}
+            ).scalar_one()
+            return found
+
+    desk.buy()
+    assert orders_at() is None
+    listed = datetime.now(UTC)
+    assert desk.report_open(at=listed.isoformat())[0] == 200
+    assert orders_at() == listed
+    desk.buy("ETH/USDT")
+    assert orders_at() == listed
+    ahead = datetime.now(UTC) + timedelta(seconds=30)  # the bot's clock may be ahead of ours
+    assert desk.report_open(at=ahead.isoformat())[0] == 200
+    taken = orders_at()
+    assert taken is not None and listed < taken < ahead
+
+
 @pytest.mark.parametrize(
     "call",
     [

@@ -85,14 +85,13 @@ def compared(
 
 
 def heard(services: Services, account: uuid.UUID, *, age: int = 1) -> None:
-    for table, column in (("bot_heartbeats", "heard_at"), ("practice_order_lists", "listed_at")):
-        owner_execute(
-            services,
-            f"INSERT INTO {table} (account_id, {column})"  # noqa: S608 - fixed names above
-            " VALUES (:a, clock_timestamp() - make_interval(secs => :age))",
-            a=account,
-            age=age,
-        )
+    for statement in (
+        "INSERT INTO bot_heartbeats (account_id, heard_at)"
+        " VALUES (:a, clock_timestamp() - make_interval(secs => :age))",
+        "INSERT INTO practice_order_lists (account_id, listed_at, taken_at) SELECT :a, t, t"
+        " FROM (SELECT clock_timestamp() - make_interval(secs => :age) AS t) x",
+    ):
+        owner_execute(services, statement, a=account, age=age)
 
 
 def approval(
@@ -350,6 +349,19 @@ def test_a_stop_is_never_confirmed_without_a_source(desk: Any, services: Service
     assert state() == ("missing", "part_uncovered")
     stop(services, account, "0.01", "48400")
     assert state() == ("confirmed", None)
+    owner_execute(
+        services,
+        "UPDATE practice_order_lists SET taken_at = now() - interval '3 minutes'"
+        " WHERE account_id = :a",
+        a=account,
+    )
+    assert state() == ("unknown", "orders_not_listed")  # although the bot is heard
+    owner_execute(
+        services,
+        "UPDATE practice_order_lists SET taken_at = NULL WHERE account_id = :a",
+        a=account,
+    )
+    assert state() == ("unknown", "orders_not_listed")
     owner_execute(
         services,
         "UPDATE bot_heartbeats SET heard_at = now() - interval '3 minutes' WHERE account_id = :a",

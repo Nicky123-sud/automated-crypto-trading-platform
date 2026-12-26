@@ -93,7 +93,7 @@ The strategy base rounds a stop down to the pair's price tick before it asks. Wi
 | Capital floor | `capital_floor_state` | No starting capital |
 | Exposure | Holdings at the best bid plus approved entries that may still fill, as the caps count it | A held pair's price is older than 30 seconds, no equity, or the books are not trusted |
 | Positions | The recorded fills, at average cost (A71) | The last comparison of the books is unexplained, missing since the last start, or older than 120 seconds |
-| Stop | The open stop orders the bot lists | The bot was not heard in the last 2 minutes, or never sent a list |
+| Stop | The open stop orders the bot lists | The bot was not heard, or sent no complete list, in the last 2 minutes. It sends an unchanged list again every minute |
 
 A stop is `confirmed` only if listed stops cover the whole position, and `missing` if they do not. "Confirmed" means the practice bot reports it: a simulated stop is on no exchange. Tests compare exposure, average cost and the age limits with the code that enforces them. A testnet account has no reconciled positions yet (S4-24), so exposure and positions are unavailable for it.
 
