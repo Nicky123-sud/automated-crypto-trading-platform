@@ -108,8 +108,26 @@ button:disabled {
   }
 }
 
-.brand {
-  font-weight: 600;
+.login-brand {
+  max-width: 24rem;
+  margin: 4rem auto 0;
+  padding: 0 1rem;
+}
+
+.logo-stacked {
+  display: block;
+  width: 15rem;
+  height: auto;
+  margin: 0 auto;
+}
+
+.login-brand p {
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}
+
+.login-brand + .login {
+  margin-top: var(--space-6);
 }
 
 .badge {
