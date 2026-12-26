@@ -75,7 +75,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Update on `main` at `cf37803`, with #385 and #394 merged in:** 557 web unit tests, types and lint pass; the practice-balance and menu browser tests pass in Chromium.
 - **Security findings:** none. The API checks the role, the view, the proof and "once". No limit changed (0.5%, 2%, 10%).
 - **Known limitations:** the page cannot say beforehand that a balance is already set, because no read exists in the admin view; the API refuses the second attempt.
-- **Outstanding dependencies:** #221, #255 and #322 first; TD-56 (#383) starts the practice account's service; the owner's "merge N" (critical: capital).
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 395" on 26 Dec 2026.
 - **Next recommended task:** the practice run on the owner's computer.
 
 ## 2026-12-25 TD-41 (#322): enter and leave the admin view in the dashboard (Claude Code, cloud session)
