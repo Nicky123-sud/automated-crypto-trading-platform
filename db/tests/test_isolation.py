@@ -136,6 +136,13 @@ PER_ACCOUNT = {
         "INSERT INTO practice_order_lists (account_id, listed_at) VALUES (:a, now())",
         "listed_at = listed_at",
     ),
+    # S4-26 (0033): the practice bot's signals (written through trading_signal_record in use).
+    "trading_signals": (
+        "INSERT INTO trading_signals (account_id, strategy, config_version, symbol, timeframe,"
+        " candle_at, entry_price, outcome, reason) VALUES (:a, 'probe', '1', 'BTC/USDT', '5m',"
+        " now(), 1, 'refused', 'probe')",
+        "symbol = symbol",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",

@@ -26,7 +26,7 @@ from unittest import mock
 
 from freqtrade.enums import RunMode
 from freqtrade.persistence import KeyValueStore, Order, Trade, enable_database_use, init_db
-from pandas import DataFrame
+from pandas import DataFrame, Timestamp
 
 from engine.strategy import base as base_module
 from engine.strategy.container_tests.strategies.fixture_strategies import SignalWithStop
@@ -129,7 +129,9 @@ class RiskServiceTests(unittest.TestCase):
     def strategy(self, runmode: RunMode = RunMode.DRY_RUN) -> SignalWithStop:
         instance = SignalWithStop({"stake_currency": "USDT", "dry_run": True})
         instance.dp = SimpleNamespace(  # type: ignore[assignment]
-            runmode=runmode, get_analyzed_dataframe=lambda pair, timeframe: (frame(), None)
+            runmode=runmode,
+            get_analyzed_dataframe=lambda pair, timeframe: (frame(), None),
+            current_whitelist=list,  # no signal to record, except in the S4-26 tests
         )
         instance._fills_reported = True  # as after a first loop with nothing left to report
         instance.wallets = SimpleNamespace(get_total_stake_amount=lambda: 1000.0)  # type: ignore[assignment]
@@ -458,6 +460,161 @@ class RiskServiceTests(unittest.TestCase):
         self.assertEqual([len(s["open_orders"]) for s in sent], [1] * 4)
         self.assertEqual(len({s["listed_at"] for s in sent}), 4)  # each with a new time
         self.assertEqual(len(logs.output), 1)
+
+    # S4-26: every signal once, with what became of it ------------------------------------
+
+    CANDLE = datetime(2026, 12, 14, 11, 55, tzinfo=UTC)
+    SIGNALS = "/v1/practice/signals"
+
+    def signalling(self, candle: datetime = CANDLE, **columns: Any) -> SignalWithStop:
+        """A bot whose last analysed candle signals, with the service taking every report."""
+        for path in (self.SIGNALS, "/v1/practice/orders"):
+            Service.answers[path] = (200, {"recorded": True, "result": "recorded"})
+        instance = self.strategy()
+        instance.config["max_open_trades"] = 3
+        self.next_candle(instance, candle, **columns)
+        return instance
+
+    def next_candle(self, instance: SignalWithStop, candle: datetime, **columns: Any) -> None:
+        data = frame().assign(date=Timestamp(candle), **columns)
+        instance.dp.get_analyzed_dataframe = lambda pair, timeframe: (data, None)  # type: ignore[method-assign,union-attr]
+        instance.dp.current_whitelist = lambda: ["BTC/USDT"]  # type: ignore[method-assign,union-attr]
+
+    def recorded(self) -> list[tuple[str, str | None]]:
+        return [(s["outcome"], s["reason"]) for p, _, s in Service.seen if p == self.SIGNALS]
+
+    def loop(self, instance: SignalWithStop, *trades: SimpleNamespace) -> None:
+        with self.trades(*trades):
+            instance.bot_loop_start(START)
+
+    def test_an_approved_signal_is_recorded_once_with_its_request(self) -> None:
+        instance = self.signalling()
+        self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+        for _ in range(3):
+            self.loop(instance)
+        self.assertEqual(self.recorded(), [("approved", None)])
+        asked = next(s for p, _, s in Service.seen if p == "/v1/approvals")
+        sent = next(s for p, _, s in Service.seen if p == self.SIGNALS)
+        self.assertEqual(sent["request_id"], asked["request_id"])
+        self.assertEqual(
+            (sent["symbol"], sent["timeframe"], sent["entry_price"], sent["stop_price"]),
+            ("BTC/USDT", instance.timeframe, "100.00000000", "98.00000000"),
+        )
+        self.assertEqual(datetime.fromisoformat(sent["candle_at"]), self.CANDLE)
+        self.next_candle(instance, START)
+        self.stake(instance)
+        self.loop(instance)  # sized, but Freqtrade never asked to confirm it
+        self.assertEqual(self.recorded()[1:], [("refused", "not_ordered")])
+
+    def test_a_signal_refused_again_and_again_is_recorded_once_for_each_answer(self) -> None:
+        refuse = (200, {**APPROVE[1], "decision": "refuse"})
+        Service.answers["/v1/approvals"] = refuse
+        instance = self.signalling()
+        for _ in range(3):
+            self.assertEqual(self.stake(instance), 0.0)
+            self.loop(instance)
+        self.loop(instance)  # not asked in this loop: the refusal stands
+        self.assertEqual(self.recorded(), [("refused", "risk_refused")])
+        Service.answers["/v1/approvals"] = APPROVE
+        self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+        self.loop(instance)
+        Service.answers["/v1/approvals"] = refuse
+        self.stake(instance)
+        self.loop(instance)  # a later refusal never replaces the approval
+        self.assertEqual(self.recorded()[1:], [("approved", None)])
+        self.assertTrue(all(s["request_id"] for p, _, s in Service.seen if p == self.SIGNALS))
+
+    def test_a_halt_before_and_after_the_approval_is_the_recorded_reason(self) -> None:
+        instance = self.signalling()
+        stake = self.stake(instance)
+        Service.answers["/v1/halt-check"] = (200, {"halted": True, "reasons": ["account_halt:L2"]})
+        self.assertFalse(self.confirm(instance, stake / 100))
+        self.loop(instance)
+        self.assertEqual(self.recorded(), [("refused", "halted_before_send")])
+
+    def test_a_signal_freqtrade_did_not_act_on_says_why(self) -> None:
+        held = self.trade()
+        held.open_date_utc = self.CANDLE - timedelta(days=2)
+        mine = self.trade()
+        mine.open_date_utc = START + timedelta(days=30)
+        other = SimpleNamespace(pair="ETH/USDT", orders=[])
+        cases: list[tuple[str, list[SimpleNamespace], dict[str, Any], bool]] = [
+            ("trade_open", [held], {}, False),
+            ("outcome_unknown", [mine], {}, False),
+            ("exit_signal", [], {"exit_long": 1}, False),
+            ("pair_paused", [], {}, True),
+            ("no_free_slot", [other] * 3, {}, False),
+            ("no_answer", [], {}, False),
+        ]
+        for reason, trades, columns, locked in cases:
+            with self.subTest(reason=reason):
+                Service.seen = []
+                instance = self.signalling(**columns)
+                with mock.patch.object(type(instance), "is_pair_locked", return_value=locked):
+                    self.loop(instance, *trades)
+                self.assertEqual(self.recorded(), [("not_asked", reason)])
+
+    def test_no_signal_records_nothing_and_a_missing_stop_is_said(self) -> None:
+        instance = self.signalling(enter_long=0)
+        self.loop(instance)
+        instance.dp.get_analyzed_dataframe = lambda pair, timeframe: (DataFrame(), None)  # type: ignore[method-assign,union-attr]
+        self.loop(instance)  # nothing analysed yet, as right after a start
+        self.assertEqual(self.recorded(), [])
+        self.next_candle(instance, START, stop_price=float("nan"))
+        self.assertEqual(self.stake(instance), 0.0)
+        self.loop(instance)
+        self.assertEqual(self.recorded(), [("refused", "entry_error")])
+        self.assertIsNone(Service.seen[-1][2]["stop_price"])
+
+    def test_a_record_that_fails_is_counted_and_sent_again_and_changes_no_decision(self) -> None:
+        instance = self.signalling()
+        Service.answers[self.SIGNALS] = (503, {"recorded": False, "reasons": ["internal_error"]})
+        with self.assertLogs(base_module.log, "WARNING") as logs:
+            self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+            self.loop(instance)
+            self.loop(instance)
+            self.next_candle(instance, START)
+            self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+            self.loop(instance)
+        self.assertEqual(instance._signals_failed, 3)
+        self.assertEqual(len([x for x in logs.output if "signals_unrecorded" in x]), 1)
+        Service.answers[self.SIGNALS] = (200, {"recorded": True, "result": "recorded"})
+        Service.seen = []
+        self.loop(instance)
+        self.loop(instance)
+        self.assertEqual(self.recorded(), [("approved", None)] * 2)
+
+    def test_an_error_while_recording_never_reaches_freqtrade(self) -> None:
+        instance = self.signalling()
+        instance.dp.current_whitelist = mock.Mock(side_effect=RuntimeError("x"))  # type: ignore[method-assign,union-attr]
+        with self.assertLogs(base_module.log, "WARNING"):
+            self.loop(instance)
+        self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+        self.assertEqual(instance._signals_failed, 1)
+
+    def test_the_last_loop_is_recorded_when_the_bot_stops(self) -> None:
+        instance = self.signalling(enter_long=0)
+        with mock.patch.object(base_module.atexit, "register") as register:
+            self.loop(instance)
+            self.loop(instance)
+        ((at_exit,), _) = register.call_args_list[0]
+        self.assertEqual(register.call_count, 1)
+        self.next_candle(instance, START)
+        self.assertTrue(self.confirm(instance, self.stake(instance) / 100))
+        at_exit()
+        self.assertEqual(self.recorded(), [("approved", None)])
+
+    def test_only_so_many_records_wait(self) -> None:
+        instance = self.signalling()
+        Service.answers[self.SIGNALS] = (503, {"recorded": False, "reasons": ["internal_error"]})
+        with (
+            mock.patch.object(base_module, "MAX_SIGNALS_WAITING", 2),
+            self.assertLogs(base_module.log, "WARNING"),
+        ):
+            for hours in range(4):
+                self.next_candle(instance, self.CANDLE + timedelta(hours=hours))
+                self.loop(instance)
+        self.assertEqual(len(instance._signals_waiting), 2)
 
     # TD-42: a restart at any moment of an entry, with the bot's real database ------------
 

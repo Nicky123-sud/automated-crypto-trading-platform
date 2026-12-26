@@ -91,10 +91,11 @@ class RiskDecision:
     reason: str
     approval_id: str | None = None  # S4-09: set by the risk service's approval (NFR-06)
     client_order_id: str | None = None
+    request_id: str | None = None  # S4-26: names the service's record of this answer
 
 
-def refusal(reason: str) -> RiskDecision:
-    return RiskDecision(approved=False, quantity=Decimal(0), reason=reason)
+def refusal(reason: str, request_id: str | None = None) -> RiskDecision:
+    return RiskDecision(approved=False, quantity=Decimal(0), reason=reason, request_id=request_id)
 
 
 def is_approved(decision: object) -> bool:

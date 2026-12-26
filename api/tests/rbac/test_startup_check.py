@@ -49,6 +49,7 @@ EXPECTED_ROUTES = {
     "PUT /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
     "DELETE /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/orders": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/signals": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
     # S2-21: the account's own audit events, and the platform's for the platform owner only
     "GET /api/v1/accounts/{account_id}/activity": Declaration.ACCOUNT_VIEWER,
