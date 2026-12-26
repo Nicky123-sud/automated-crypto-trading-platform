@@ -185,7 +185,14 @@ def test_erasures_come_from_every_newer_backup(tmp_path: Path) -> None:
     write(4, "before", "a", "b")
     (tmp_path / "afrikafx-20260105T000000Z.backup").write_bytes(b"damaged")
     found = backup.later_erasures(tmp_path, chosen, KEY, None)
-    assert [row[1] for row in found] == ["before", "a", "b"]
+    assert [row[1] for row in found.erased] == ["before", "a", "b"]
+    assert found.unread == ("afrikafx-20260105T000000Z.backup",)
+
+
+def test_a_live_database_that_cannot_be_asked_is_named(tmp_path: Path) -> None:
+    gone = backup.Database("postgresql+psycopg://x:x@127.0.0.1:1/x", (), {})
+    found = backup.later_erasures(tmp_path, tmp_path / "x", KEY, gone)
+    assert found == backup.Later((), ("the database in use",))
 
 
 # The commands -------------------------------------------------------------------------------------

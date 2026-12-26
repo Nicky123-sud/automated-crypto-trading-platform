@@ -15,8 +15,9 @@ It drives ``scripts/afrikafx.py`` exactly as the owner does and proves, in the r
 5. ``stop`` then ``start`` keeps the data: the same session still works.
 6. ``backup`` makes an encrypted copy, ``restore-check`` proves it in a separate database and erases
    again a person erased since, a damaged copy is refused and a failed backup shows in ``status``.
-   With the database gone, ``restore`` and ``start`` bring everything back: the same session still
-   works (S6-15).
+   With the database gone, a restore that fails halfway can be repeated; then ``restore`` and
+   ``start`` bring everything back, halted although the backup was made without a halt. The old
+   session is ended and the same login works (S6-15).
 7. Unattended (S6-14): every service is ended in turn and comes back healthy by itself, a program
    that takes too much memory is ended without taking its service down, and Docker itself is
    restarted. The halts are the same after each, once with every halt set and once without.
@@ -47,6 +48,9 @@ import pyotp
 from stack_auth_smoke import AUTH, EMAIL, Client, bootstrap
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from afrikafx_backup import seal, unseal  # noqa: E402 - after the path above
+
 ENV_FILE = ROOT / "infra" / "compose" / ".env"
 TOOL = [sys.executable, str(ROOT / "scripts" / "afrikafx.py")]
 
@@ -84,9 +88,7 @@ def http_status(port: int, path: str) -> int:
     return status
 
 
-def sign_in() -> Client:
-    password = secrets.token_urlsafe(24)
-    secret = bootstrap(password)
+def sign_in(password: str, secret: str) -> Client:
     client = Client()
     _, body = client.request("GET", f"{AUTH}/csrf")
     client.csrf = str(body.get("csrf", ""))
@@ -244,9 +246,21 @@ SELECT set_config('app.user_id', u.id::text, true), set_config('app.scope', 'pla
 """
 
 
-def backups(client: Client) -> None:
+def wrong_facts(copy: Path, half: Path) -> None:
+    """A backup that opens and restores, and then turns out not to hold what it says."""
+    key = base64.b64decode(env_values()["BACKUP_KEY"])
+    with copy.open("rb") as source, half.open("wb") as out:
+        frames = unseal(source, key)
+        facts = json.loads(next(frames))
+        facts["tables"]["users"][1] = "0" * 32
+        seal(out, key, (json.dumps(facts).encode(), *frames))
+
+
+def backups(client: Client, password: str, secret: str) -> None:
     with tempfile.TemporaryDirectory(prefix="bk") as folder:
         sql(ADD_PERSON)
+        # The backup is made without a halt: what comes back must be halted all the same.
+        sql("UPDATE halt_state SET halted = false, level = NULL, reason = 'ci' WHERE halted")
         made = tool("backup", "--folder", folder)
         check("the key's own copy is asked for", "Keep a copy of it" in made, True)
         (copy,) = Path(folder).glob("*.backup")
@@ -267,9 +281,16 @@ def backups(client: Client) -> None:
             part for name in ("web", "marketfeed", "practice") for part in ("--profile", name)
         ]
         subprocess.run([*compose, *profiles, "down", "-v"], cwd=ROOT, check=True)  # nosec B603
-        tool("restore", "--file", str(copy))
+        half = Path(folder) / "half"
+        wrong_facts(copy, half)
+        tool("restore", "--file", str(half), expect=1)
+        back = tool("restore", "--file", str(copy))
+        check("the restore says everything is halted", "everything is halted" in back, True)
+        check("every halt is set", sql("SELECT bool_and(halted) FROM halt_state"), "t")
         tool("start", "--no-build", "--no-browser")
-        portfolio(client, "simulated")
+        status, _ = client.request("GET", "/api/v1/portfolio")
+        check("the session from before the restore is ended", status, 401)
+        portfolio(sign_in(password, secret), "simulated")
         check(
             "the backup's own person is back",
             sql("SELECT count(*) FROM users WHERE id = 'c0ffee00-0000-4000-8000-000000000333'"),
@@ -296,7 +317,9 @@ def main() -> int:
     owner_url = f"trading_owner:{values['POSTGRES_PASSWORD']}@127.0.0.1:5432/trading"
     os.environ.update(values)
     os.environ["DATABASE_URL"] = f"postgresql+psycopg://{owner_url}"
-    client = sign_in()
+    password = secrets.token_urlsafe(24)
+    secret = bootstrap(password)
+    client = sign_in(password, secret)
     portfolio(client, "unavailable")
 
     tool("start", "--no-build", "--no-browser")
@@ -318,7 +341,7 @@ def main() -> int:
     tool("start", "--no-build", "--no-browser")
     portfolio(client, "simulated")
     tool("status")
-    backups(client)
+    backups(client, password, secret)
     tool("stop")
     return 0
 

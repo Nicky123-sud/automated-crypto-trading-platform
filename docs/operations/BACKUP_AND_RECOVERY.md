@@ -53,8 +53,13 @@ A restore only fills an **empty** database. It refuses one that holds anything.
    .\afrikafx.cmd start
    ```
 
-3. Erase again, by hand, anyone who was erased after the newest backup in that folder. The tool cannot know about them.
-4. Halts come back as they were in the backup. Clear one only as [INCIDENT_RESPONSE.md](../security/INCIDENT_RESPONSE.md) says.
+   The data comes back **with every account and the platform halted**, and with everyone signed out, because it is older than the last thing you did. If the restore fails or is interrupted, the database is still empty: run the same command again before you run `start`.
+
+3. Before you clear a halt ([INCIDENT_RESPONSE.md](../security/INCIDENT_RESPONSE.md)), repeat by hand whatever you did **after** the backup was made:
+   - erase again anyone who was erased, unless the restore said it did (it reads the newer backups in the folder, and names any it could not read);
+   - password changes, and authenticator resets;
+   - security keys that were revoked, users who were disabled, invitations that were withdrawn;
+   - strategy configurations that were withdrawn, and any halt with its reason.
 
 If the old database still exists but is damaged, stop and ask before you delete its volume. It may still be readable.
 
@@ -66,4 +71,4 @@ If the old database still exists but is damaged, stop and ask before you delete 
 
 ## How the file is protected
 
-The dump goes from the database through memory into the encrypted file; it is never on disk in plain form. Each file has its own key, derived with HKDF-SHA-256 from `BACKUP_KEY` and a random salt, and is written in AES-256-GCM frames whose nonce holds their number and whether they are the last. A changed, missing, reordered or added byte is refused. The dump and the facts it is checked against come from one database snapshot. On Linux the file mode is 0600; on Windows the folder's own permissions apply. The code is `scripts/afrikafx_backup.py`.
+The dump goes from the database through memory into the encrypted file; it is never on disk in plain form. Each file has its own key, derived with HKDF-SHA-256 from `BACKUP_KEY` and a random salt, and is written in AES-256-GCM frames whose nonce holds their number and whether they are the last. A changed, missing, reordered or added byte is refused. The dump and the facts it is checked against come from one database snapshot. A restore fills a second database, which takes the real name only when every check has passed. On Linux the file mode is 0600; on Windows the folder's own permissions apply. The code is `scripts/afrikafx_backup.py`.

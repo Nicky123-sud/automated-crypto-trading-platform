@@ -30,13 +30,12 @@ import contextlib
 import hashlib
 import json
 import os
-import re
 import secrets
 import subprocess  # nosec B404
 import sys
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import IO, Any, Final
@@ -45,7 +44,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, create_engine, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from tradeapi.audit.anchor import inside_git_work_tree
@@ -61,6 +60,9 @@ LATE_AFTER: Final = timedelta(hours=36)  # a nightly backup, and half a day of g
 LOG_NAME: Final = "backups.jsonl"
 OWNER: Final = "trading_owner"
 DATABASE: Final = "trading"
+RESTORING: Final = "trading_restoring"  # takes the name above only when it is complete
+EMPTY: Final = "trading_empty"
+MAINTENANCE: Final = "postgres"
 SCRATCH_WAIT_SECONDS: Final = 60
 # Public market data, millions of rows: compared by count. Every other table is compared by content.
 COUNTED_ONLY: Final = frozenset({"candles"})
@@ -169,6 +171,16 @@ class Database:
             ) from None
         finally:
             engine.dispose()
+
+    def named(self, name: str) -> Database:
+        """Another database of the same server."""
+        url = make_url(self.url).set(database=name).render_as_string(hide_password=False)
+        return replace(self, url=url)
+
+    def sql(self, name: str, *statements: str) -> None:
+        """Each statement on its own, in the database ``name``."""
+        commands = [part for one in statements for part in ("-c", one)]
+        self.output("psql", "-qX", "-v", "ON_ERROR_STOP=1", "-d", name, *commands)
 
     def program(self, *args: str) -> tuple[str, ...]:
         return (*self.inside, *args, "-U", OWNER)
@@ -405,20 +417,31 @@ class Restored:
     lines: tuple[str, ...]
 
 
-def restore(
+def restore(  # noqa: PLR0913 - the inputs of one restore
     target: Database,
     path: Path,
     key: bytes,
     say: Callable[[str], None],
-    later: Iterable[list[str]] = (),
+    later: Later | None = None,
+    *,
+    for_use: bool,
 ) -> Restored:
-    """Restore ``path`` into the empty database ``target`` and prove it. ``later`` are erasures made
-    after the backup. The file is checked to its last byte before the database is touched."""
+    """Restore ``path`` into the empty database ``target`` and prove it. ``later`` are the erasures
+    made after the backup. The file is checked to its last byte before the server is touched.
+
+    Everything happens in a second database, which takes the real one's name only at the end: a
+    restore that fails or is interrupted leaves the real one empty, and can simply be repeated.
+
+    ``for_use``: the restored state is old, so what was stopped since must not run again. Every
+    account and the platform are halted (L2, audited; a higher level stays), and every session and
+    remembered device is ended."""
     say("Checking the backup file to its last byte")
     with path.open("rb") as source:
         sealed = unseal(source, key)
         facts = json.loads(next(sealed))
         size = sum(len(frame) for frame in sealed)
+    # Closed only while an earlier restore changed the names, if it was interrupted there.
+    target.sql(MAINTENANCE, f"ALTER DATABASE {DATABASE} ALLOW_CONNECTIONS true")
     with target.connect() as conn:
         used = conn.execute(
             text(
@@ -434,25 +457,58 @@ def restore(
         )
     lines = [f"Backup file: intact, {size} bytes of dump, tables at migration {facts['revision']}"]
 
-    say("Restoring it")
-    # The owner role exists already, which psql reports; everything else must succeed below.
+    try:
+        return _restore(target, path, key, facts, say, later or Later((), ()), lines, for_use)
+    except BackupError as error:
+        raise BackupError(
+            error.what,
+            f"{error.fix} The database is still empty: restore again before you run start.",
+        ) from None
+
+
+def _load(target: Database, path: Path, key: bytes, roles_sql: str) -> Database:
+    """The roles, then every table, into a new second database."""
+    with target.connect() as conn:  # the owner role, and all of them when a restore is repeated
+        have = set(conn.execute(text("SELECT quote_ident(rolname) FROM pg_roles")).scalars())
     roles = "\n".join(
         line
-        for line in facts["roles"].splitlines()
-        if not re.match(rf"CREATE ROLE {OWNER}\b", line)
+        for line in roles_sql.splitlines()
+        if not (line.startswith("CREATE ROLE ") and line[12:].rstrip(";") in have)
     )
-    target.feed([roles.encode()], "psql", "-qX", "-v", "ON_ERROR_STOP=1", "-d", DATABASE)
-    prepare = "CREATE EXTENSION IF NOT EXISTS timescaledb; SELECT timescaledb_pre_restore();"
-    target.output("psql", "-qX", "-v", "ON_ERROR_STOP=1", "-d", DATABASE, "-c", prepare)
+    target.sql(
+        MAINTENANCE,
+        f"DROP DATABASE IF EXISTS {RESTORING} WITH (FORCE)",
+        f"CREATE DATABASE {RESTORING} TEMPLATE template0",
+    )
+    target.feed([roles.encode()], "psql", "-qX", "-v", "ON_ERROR_STOP=1", "-d", RESTORING)
+    fresh = target.named(RESTORING)
+    fresh.sql(
+        RESTORING,
+        "CREATE EXTENSION IF NOT EXISTS timescaledb",
+        "SELECT timescaledb_pre_restore()",
+    )
     with path.open("rb") as source:
         sealed = unseal(source, key)
         next(sealed)
-        target.feed(sealed, "pg_restore", "--exit-on-error", "-d", DATABASE)
-    finish = "SELECT timescaledb_post_restore();"
-    target.output("psql", "-qX", "-v", "ON_ERROR_STOP=1", "-d", DATABASE, "-c", finish)
+        fresh.feed(sealed, "pg_restore", "--exit-on-error", "-d", RESTORING)
+    fresh.sql(RESTORING, "SELECT timescaledb_post_restore()")
+    return fresh
 
+
+def _restore(  # noqa: PLR0913, PLR0917 - the steps of one restore, split to be readable
+    target: Database,
+    path: Path,
+    key: bytes,
+    facts: dict[str, Any],
+    say: Callable[[str], None],
+    later: Later,
+    lines: list[str],
+    for_use: bool,
+) -> Restored:
+    say("Restoring it")
+    fresh = _load(target, path, key, facts["roles"])
     say("Comparing every table with the moment of the backup")
-    with target.connect() as conn:
+    with fresh.connect() as conn:
         found = facts_of(conn)
         chain = verify(conn)
     wrong = sorted(
@@ -476,14 +532,14 @@ def restore(
     done = subprocess.run(  # nosec B603
         [sys.executable, "-m", "alembic", "-c", "db/alembic.ini", "upgrade", "head"],
         cwd=ROOT,
-        env={**os.environ, "DATABASE_URL": target.url, "PYTHONUTF8": "1"},
+        env={**os.environ, "DATABASE_URL": fresh.url, "PYTHONUTF8": "1"},
         capture_output=True,
         check=False,
     )
     if done.returncode != 0:
         raise _failed("The table update", done.stderr.strip().rpartition(b"\n")[2])
-    with target.connect() as conn:
-        for row in later:
+    with fresh.connect() as conn:
+        for row in later.erased:
             conn.execute(
                 text(
                     "INSERT INTO erasure_ledger (erasure_ref, user_id, idempotency_key,"
@@ -495,6 +551,7 @@ def restore(
                 dict(zip(("ref", "user", "key", "by", "at"), row, strict=True)),
             )
         erased = conn.execute(text("SELECT reapply_erasures()")).scalar_one()
+        ended = _nothing_runs(conn) if for_use else ""
         conn.commit()
         chain = verify(conn)
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
@@ -503,23 +560,83 @@ def restore(
     lines += [
         f"Table update: at migration {revision}, audit chain still verified",
         f"Erased users: {erased} erased again",
+        *(
+            f"Erased users: {name} could not be read. Whoever is recorded as erased only there"
+            " must be erased again by hand"
+            for name in later.unread
+        ),
     ]
+    if for_use:
+        lines.append(ended)
+        _take_the_name(target)
     return Restored(tuple(lines))
 
 
-def later_erasures(
-    folder: Path, chosen: Path, key: bytes, live: Database | None
-) -> list[list[str]]:
+def _nothing_runs(conn: Connection) -> str:
+    """Halt everything and end every session, in the transaction that finishes the restore."""
+    scopes = conn.execute(text("SELECT account_id FROM halt_state ORDER BY 1 NULLS FIRST"))
+    raised = [
+        conn.execute(
+            text("SELECT halt_apply(:account, 'L2', :why, 'restore', NULL)"),
+            {"account": account, "why": "restored from a backup: check it, then clear"},
+        ).scalar_one()
+        for account in scopes.scalars().all()
+    ]
+    for table in ("sessions", "login_devices"):
+        conn.execute(
+            text(f"UPDATE {table} SET revoked_at = now() WHERE revoked_at IS NULL")  # noqa: S608 # nosec B608
+        )
+    return (
+        f"Halts: everything is halted ({raised.count('set')} raised by this restore)."
+        " Every session is ended"
+    )
+
+
+def _take_the_name(target: Database) -> None:
+    """The restored database becomes the one in use; both names change together or not at all."""
+    names = (DATABASE, RESTORING)
+    end = "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = "
+    target.sql(
+        MAINTENANCE,
+        f"DROP DATABASE IF EXISTS {EMPTY}",
+        # TimescaleDB's own workers connect to every database, and a name in use cannot change.
+        *(f"ALTER DATABASE {name} ALLOW_CONNECTIONS false" for name in names),
+        *(f"{end}'{name}'" for name in names),
+        f"BEGIN; ALTER DATABASE {DATABASE} RENAME TO {EMPTY};"
+        f" ALTER DATABASE {RESTORING} RENAME TO {DATABASE}; COMMIT",
+        f"ALTER DATABASE {DATABASE} ALLOW_CONNECTIONS true",
+        f"DROP DATABASE {EMPTY}",
+    )
+
+
+@dataclass(frozen=True)
+class Later:
+    """Who was erased after a backup was made, and the places that could not be asked."""
+
+    erased: tuple[list[str], ...]
+    unread: tuple[str, ...]
+
+
+def later_erasures(folder: Path, chosen: Path, key: bytes, live: Database | None) -> Later:
     """Everyone erased after ``chosen`` was made, from the newer backups and the database in use."""
     found: dict[str, list[str]] = {}
+    unread = []
     for path in backups(folder):
         if path.name > chosen.name:
-            with contextlib.suppress(BackupError), path.open("rb") as source:
-                found |= {row[1]: row for row in json.loads(next(unseal(source, key)))["erased"]}
+            try:
+                with path.open("rb") as source:
+                    rows = json.loads(next(unseal(source, key)))["erased"]
+            except (BackupError, OSError):
+                unread.append(path.name)
+            else:
+                found |= {row[1]: row for row in rows}
     if live is not None:
-        with contextlib.suppress(Exception), live.connect() as conn:  # it may be what was lost
-            found |= {row[1]: row for row in erasures(conn)}
-    return list(found.values())
+        try:
+            with live.connect() as conn:
+                found |= {row[1]: row for row in erasures(conn)}
+        except BackupError:
+            unread.append("the database in use")
+    return Later(tuple(found.values()), tuple(unread))
 
 
 @contextlib.contextmanager
@@ -585,7 +702,7 @@ def check_restore(  # noqa: PLR0913, PLR0917 - each is one input of the drill
     later = later_erasures(folder, path, key, live)
     started = time.monotonic()
     with scratch(image) as database:
-        result = restore(database, path, key, say, later)
+        result = restore(database, path, key, say, later, for_use=False)
     lines = (
         f"Restore check of {path.name}: PASSED",
         *result.lines,
