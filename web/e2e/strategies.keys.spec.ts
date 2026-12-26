@@ -18,7 +18,7 @@ test("strategies: a risk limit is refused, a changed list and a stopped account 
   const dialog = page.getByRole("dialog");
   const form = page.getByRole("region", { name: "Propose a configuration" });
 
-  await authRoom(page, 8);
+  await authRoom(page, 10);
   await page.goto("/strategies");
   await expect(page.getByText("No configuration is in force")).toBeVisible();
   await form.getByLabel("Strategy").fill("e2e_strategy");
@@ -37,7 +37,7 @@ test("strategies: a risk limit is refused, a changed list and a stopped account 
   await expect(page.getByText("No configuration is in force")).toBeVisible();
 
   // A list that shows a smaller share than the one with this fingerprint cannot be approved.
-  await authRoom(page, 2);
+  await authRoom(page, 3);
   const list = "**/api/v1/strategies";
   await page.route(list, async (route) => {
     const response = await route.fetch();
@@ -51,7 +51,7 @@ test("strategies: a risk limit is refused, a changed list and a stopped account 
   await page.unroute(list);
 
   // Signed with the key, after the dialog showed every value. The account is stopped: refused.
-  await authRoom(page, 9);
+  await authRoom(page, 11);
   await page.reload();
   const approve = async () => {
     await page.getByRole("button", { name: "Approve e2e_strategy, version 1" }).click();
@@ -66,7 +66,7 @@ test("strategies: a risk limit is refused, a changed list and a stopped account 
   await expect(current).toContainText("It has no effect until it is approved.");
 
   // The same approval when the account runs: it waits 24 hours and can be cancelled.
-  await authRoom(page, 9);
+  await authRoom(page, 10);
   const now = new Date();
   const later = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
   let state = "proposed";
@@ -92,7 +92,7 @@ test("strategies: a risk limit is refused, a changed list and a stopped account 
   await expect(current).toContainText("You can cancel it until then.");
   await expect(page.getByText("No configuration is in force")).toBeVisible();
 
-  await authRoom(page, 4);
+  await authRoom(page, 5);
   await page.getByRole("button", { name: "Cancel e2e_strategy, version 1" }).click();
   await expect(page.getByText("Cancelled. The change will not take effect.")).toBeVisible();
   await expect(current).toHaveCount(0);
@@ -100,7 +100,7 @@ test("strategies: a risk limit is refused, a changed list and a stopped account 
   await expect(page.getByText(/^Cancelled on .+ UTC\.$/)).toBeVisible();
 
   // In force: the owner withdraws it with the key, and the bot has nothing to run.
-  await authRoom(page, 9);
+  await authRoom(page, 11);
   state = "effective";
   await page.route("**/withdraw", async (route) => {
     state = "withdrawn";

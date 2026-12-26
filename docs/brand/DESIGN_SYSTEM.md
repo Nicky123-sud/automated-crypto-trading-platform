@@ -221,17 +221,17 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 | Item | State when this was written (25 Dec 2026) | Built by |
 |---|---|---|
 | Overview | Live (`/`) | S2-15e #285 restyles it |
-| Markets | PLANNED | S2-18 #291 |
-| Strategies | PLANNED | S2-20 #293 (read-only) |
+| Markets | Live (`/markets`) | S2-18 #291 |
+| Strategies | Live (`/strategies`) | S2-20 #293 (read), S3-09b #55 (propose, approve, cancel, withdraw) |
 | Research & backtests (under Strategies) | Live (`/backtests`) | S2-15k #286 restyles it |
 | Orders | Live (`/orders`) | S2-15k #286 restyles it |
 | Positions | PLANNED | S4-18 #298 |
-| Performance | PLANNED | S2-19 #292 |
+| Performance | Live (`/performance`) | S2-19 #292 |
 | Risk Management | PLANNED | S4-17 #297 |
 | Capital Management | PLANNED | S4-13 #71 |
 | Activity Logs | PLANNED | S2-21 #294 |
 | Notifications | PLANNED | S6-12 #302 |
-| System Health | PLANNED (the reads exist, #345) | S2-17 #290 |
+| System Health | Live (`/system-health`) | S2-17 #290 |
 | Settings | PLANNED | S2-05b #221, TD-32 #255 |
 
 A PLANNED item shows a PLANNED tag, is not a link, and is announced as "Markets, planned, unavailable". It becomes a link only in the PR that ships its page with real backend data. No page exists only to show a placeholder. The "Why is the bot not trading?" page (`/not-trading`) is live and is reached from the link in the header today; S2-15j (#283) keeps it reachable.
@@ -253,7 +253,7 @@ A PLANNED item shows a PLANNED tag, is not a link, and is announced as "Markets,
 Dashboard sections without data (equity curve, recent activity beyond orders, open positions, risk status beyond halt, daily performance, alerts, system health summary) appear with their tickets. Bot status comes from `GET /api/v1/bot`; an error or a missing answer shows UNVERIFIED.
 
 ### Top bar
-Page title · **environment indicator** (highly visible pill: LOCAL DRY-RUN, PAPER TRADING, TESTNET, or LIVE only when `GET /api/v1/environment` confirms; until S2-16a (#277) is merged it reads ENVIRONMENT UNVERIFIED) · bot state (from `GET /api/v1/bot`; UNVERIFIED on an error or an unknown answer) · data freshness (from price `stale` and `exchange_ts`; STALE DATA or UNAVAILABLE) · notifications (PLANNED) · account menu (existing switcher, sign-out).
+Page title · **environment indicator** (S2-15d, #287: LOCAL DRY-RUN, PAPER TRADING or TESTNET, only when `GET /api/v1/environment` names that mode and calls it verified; read every 60 s; an error, a timeout or anything else is ENVIRONMENT UNVERIFIED; there is no LIVE label, because the backend cannot answer it) · bot state (from `GET /api/v1/bot`; UNVERIFIED on an error or an unknown answer) · data freshness (from price `stale` and `exchange_ts`; STALE DATA or UNAVAILABLE) · notifications (PLANNED) · account menu (existing switcher, sign-out).
 
 **Halt banner (S2-15j, #283).** On every signed-in page from `GET /api/v1/halt`, read every 15 s. The Overview always shows its own banner. The other pages show it when anything is halted or the state cannot be read. The API answers in the account view only, so the admin view says where the halt state is shown.
 
@@ -281,7 +281,7 @@ Every data component handles eight states, each unit-tested: loading, ready, emp
 ## 11. Responsive layout
 | Band | Width | Shell | Content |
 |---|---|---|---|
-| Mobile | 375 to 767 px | Top bar: symbol, environment pill, halt and bot state as words, menu button; sidebar becomes a drawer (`<dialog>`) | KPI cards 2 per row; tables use priority columns (pair, side, quantity, price, state) with a row-detail disclosure, or a contained horizontal scroll with a visible hint; chart 280 px; controls ≥ 44 × 44 px |
+| Mobile | 375 to 767 px | Top bar: symbol, environment pill, halt and bot state as words, menu button; sidebar becomes a drawer (`<dialog>`) | KPI cards 1 per row below 640 px, then 2, so an amount always fits beside its unit; tables use priority columns (for orders: side, pair and source, state, quantity) with a row-detail disclosure that names every other value, or a contained horizontal scroll with a visible hint; chart 280 px; controls ≥ 44 × 44 px |
 | Tablet | 768 to 1023 | Collapsed sidebar (64 px) with tooltips and accessible names | 2 columns |
 | Desktop | 1024 to 1439 | Expanded sidebar (280 px, so names and PLANNED tags fit), collapsible by the user (state not remembered across reloads unless D4 provides a store) | 4 KPI cards per row |
 | Large desktop | ≥ 1440 | Expanded sidebar | Content max 1440 px; chart 420 to 480 px |

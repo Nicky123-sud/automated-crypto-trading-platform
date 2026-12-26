@@ -1,4 +1,4 @@
-import type { ChartOptions, DeepPartial } from "lightweight-charts";
+import type { CandlestickSeriesPartialOptions, ChartOptions, DeepPartial } from "lightweight-charts";
 
 /**
  * The one adapter between the design tokens and the chart library (S2-15b): the library draws on a
@@ -15,6 +15,14 @@ export function chartColours(el: Element): DeepPartial<ChartOptions> {
       horzLines: { color: token("--border") },
     },
   };
+}
+
+/** Candle colours: the owner's shades on dark, the darker text shades on light (design system, section 5). */
+export function candleColours(el: Element): CandlestickSeriesPartialOptions {
+  const style = getComputedStyle(el);
+  const up = style.getPropertyValue("--candle-up").trim();
+  const down = style.getPropertyValue("--candle-down").trim();
+  return { upColor: up, wickUpColor: up, downColor: down, wickDownColor: down, borderVisible: false };
 }
 
 /** Calls `apply` whenever the operating system switches between light and dark. */
