@@ -99,6 +99,7 @@ APPROVAL_INCOMPLETE: Final = "approval_incomplete"
 APPROVAL_MISSING: Final = "approval_missing"
 APPROVAL_STALE: Final = "approval_stale"
 ABOVE_APPROVED: Final = "above_approved_quantity"
+RATE_ABOVE_APPROVED: Final = "rate_above_approved_price"  # TD-37
 HALTED_BEFORE_SEND: Final = "halted_before_send"
 HALT_UNKNOWN: Final = "halt_unknown"
 APPROVED: Final = "approved"
@@ -229,6 +230,7 @@ class Approval:
     quantity: Decimal
     approval_id: str
     client_order_id: str
+    entry_price: Decimal  # the price it was sized at (TD-37)
     obtained_at: float  # monotonic seconds
 
 
@@ -285,8 +287,9 @@ def _approval(pair: str, status: int, raw: bytes, now: float) -> Approval | str:
         return RISK_MALFORMED
     if body.get("decision") != "approve":
         return RISK_REFUSED
-    quantity, approval_id, client_id = (
+    quantity, price, approval_id, client_id = (
         body.get("quantity"),
+        body.get("entry_price"),
         body.get("approval_id"),
         body.get("client_order_id"),
     )
@@ -294,13 +297,16 @@ def _approval(pair: str, status: int, raw: bytes, now: float) -> Approval | str:
         isinstance(quantity, str)
         and _DECIMAL.fullmatch(quantity)
         and Decimal(quantity) > 0
+        and isinstance(price, str)
+        and _DECIMAL.fullmatch(price)
+        and Decimal(price) > 0
         and isinstance(approval_id, str)
         and _UUID.fullmatch(approval_id)
         and isinstance(client_id, str)
         and _CLIENT_ORDER_ID.fullmatch(client_id)
     ):
         return APPROVAL_INCOMPLETE
-    return Approval(pair, Decimal(quantity), approval_id, client_id, now)
+    return Approval(pair, Decimal(quantity), approval_id, client_id, Decimal(price), now)
 
 
 class HttpRiskClient:
@@ -404,6 +410,9 @@ class HttpRiskClient:
             return refusal(APPROVAL_STALE)
         if request.quantity <= 0 or request.quantity > found.quantity:
             return refusal(ABOVE_APPROVED)
+        # A higher price is further from the stop, so the loss there would pass the approved risk.
+        if not request.entry_price <= found.entry_price:
+            return refusal(RATE_ABOVE_APPROVED)
         halt = self.halt_reason()
         if halt is not None:
             return refusal(halt)
