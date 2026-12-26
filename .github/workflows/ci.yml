@@ -675,7 +675,7 @@ jobs:
           exit 0
       - name: The tool's tests on Windows
         shell: pwsh
-        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py -q --no-cov
+        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py engine/tests/test_backup_tool.py -q --no-cov
 
   # S2-11 (A43): end-to-end tests, image scanning and DAST. Every job: contents: read (workflow
   # default), actions pinned by SHA, scanners pinned by image digest, no secrets (every value is
