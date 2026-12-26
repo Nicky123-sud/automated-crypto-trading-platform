@@ -175,7 +175,7 @@ class ViewerOut(BaseModel):
     access: Literal["grant", "revoke"]
 
 
-def _payload[T: BaseModel](model: type[T], payload: dict[str, Any]) -> T:
+def payload_of[T: BaseModel](model: type[T], payload: dict[str, Any]) -> T:
     try:
         return model.model_validate(payload)
     except ValidationError:
@@ -270,7 +270,7 @@ async def accept_invitation(body: AcceptIn, request: Request, service: Service) 
     dependencies=PLATFORM_OWNER_WRITE,
 )
 async def invite(body: StepUpBody, request: Request) -> JSONResponse:
-    payload = _payload(InvitePayload, body.payload)
+    payload = payload_of(InvitePayload, body.payload)
     await verify_step_up(request, "platform.invite", body.payload, body.step_up)
     service = auth_service(request)
     authz = authz_of(request)
@@ -330,7 +330,7 @@ async def users(request: Request) -> JSONResponse:
     "/users/{user_id}", response_model=UserStatusOut, dependencies=PLATFORM_OWNER_WRITE
 )
 async def user_status(user_id: UUID, body: StepUpBody, request: Request) -> JSONResponse:
-    payload = _payload(UserStatusPayload, body.payload)
+    payload = payload_of(UserStatusPayload, body.payload)
     if payload.user_id != user_id:
         raise INVALID_PAYLOAD  # the step-up is bound to the payload, which must name this user
     action = "platform.user.disable" if payload.disabled else "platform.user.enable"
@@ -371,7 +371,7 @@ async def user_status(user_id: UUID, body: StepUpBody, request: Request) -> JSON
     "/accounts/{account_id}", response_model=AccountStatusOut, dependencies=PLATFORM_OWNER_WRITE
 )
 async def account_status(account_id: UUID, body: StepUpBody, request: Request) -> JSONResponse:
-    payload = _payload(AccountStatusPayload, body.payload)
+    payload = payload_of(AccountStatusPayload, body.payload)
     if payload.account_id != account_id:
         raise INVALID_PAYLOAD
     disable = payload.status == "disabled"
@@ -434,7 +434,7 @@ async def viewers(account_id: UUID, body: StepUpBody, request: Request) -> JSONR
     authz = authz_of(request)
     if account_id != authz.active_account_id:
         raise FORBIDDEN  # the account comes from the session; the path only has to agree
-    payload = _payload(ViewerPayload, body.payload)
+    payload = payload_of(ViewerPayload, body.payload)
     if payload.account_id != account_id:
         raise INVALID_PAYLOAD
     actor = user_of(authz)

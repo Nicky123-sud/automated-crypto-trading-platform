@@ -87,3 +87,7 @@
   border: 1px solid var(--warning-text);
   border-radius: 8px;
 }
+
+.wrap {
+  overflow-wrap: anywhere;
+}
