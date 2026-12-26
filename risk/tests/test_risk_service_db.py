@@ -39,6 +39,7 @@ from riskengine.halt import Halt, read_halt, set_halt
 from riskengine.snapshots import latest_equity, start_of_day_equity, take_snapshot
 from sqlalchemy import Engine, create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
+from sqlalchemy.pool import NullPool
 
 # S4-06 Part A: with every gate threshold unset and no input wired, the production gate refuses
 # with each check's reason (riskengine.gate); the old single "permission_gate_not_implemented" is
@@ -153,7 +154,7 @@ def platform_clear(owner: Engine) -> Iterator[None]:
 
 @pytest.fixture
 def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
-    app = create_app(create_async_engine(risk_url), TEST_KEY, now=lambda: NOW)
+    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY, now=lambda: NOW)
     with signing_client(app, backend_options=BACKEND) as test_client:
         yield test_client
 
@@ -161,7 +162,7 @@ def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
 def service_at(risk_url: str, moment: datetime) -> Any:
     """A fresh service (as after a restart) whose clock reads ``moment``."""
     return signing_client(
-        create_app(create_async_engine(risk_url), TEST_KEY, now=lambda: moment),
+        create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY, now=lambda: moment),
         backend_options=BACKEND,
     )
 
@@ -442,7 +443,7 @@ def test_the_risk_service_sets_a_halt_it_cannot_clear(risk_url: str, owner: Engi
 def test_an_unsigned_request_records_nothing(
     risk_url: str, owner: Engine, account: uuid.UUID
 ) -> None:
-    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY)
     with TestClient(app, backend_options=BACKEND) as unsigned:
         response = unsigned.post("/v1/approvals", json=request(account))
     assert response.status_code == 401
@@ -454,7 +455,7 @@ def test_a_replayed_signed_request_returns_the_first_decision(
     risk_url: str, owner: Engine, account: uuid.UUID
 ) -> None:
     """The same signed bytes sent twice inside the window: one row, the same approval id."""
-    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY)
     data = json.dumps(request(account)).encode()
     headers = {"Content-Type": "application/json"} | signed_headers(
         TEST_KEY, "POST", "/v1/approvals", data
