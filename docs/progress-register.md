@@ -131,6 +131,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 
 
+
 ## 2026-12-25 S2-12 Part B (#46): threat model of the screens, header review and the package for O7 (Claude Code, cloud session)
 - **Objective:** every Phase 2 screen and API route is in the threat model, and the external review can start as soon as a reviewer is named.
 - **Implementation completed:** THREAT_MODEL section 6 (30 rows, and a map of every route), Part B of the Phase 2 review, and `external-review-package.md`. Documents only.
