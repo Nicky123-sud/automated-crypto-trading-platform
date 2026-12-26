@@ -1,10 +1,15 @@
-import { SourceBadge } from "@/features/overview/Overview";
+import type { ReactNode } from "react";
+
+import { type Column, DataTable } from "@/components/DataTable";
+import { Pagination } from "@/components/Pagination";
+import { SourceBadge } from "@/components/SourceBadge";
+import { utcSecond } from "@/lib/time";
 
 import type { FillRowView, Gate, ListView, OrderRowView } from "./view";
 
 /**
- * Orders and fills (S4-16 Part B), presentational only and phone-first: one card per row, each
- * value with its label. No number appears unless the API returned it.
+ * Orders and fills (S4-16 Part B), presentational only: the shared table, each row with its
+ * source label. No number appears unless the API returned it.
  */
 
 export function GateState({ gate }: { gate: Gate }) {
@@ -44,96 +49,81 @@ export function GateState({ gate }: { gate: Gate }) {
   }
 }
 
-function Field({ name, value }: { name: string; value: string }) {
-  return (
-    <div>
-      <dt>{name}</dt>
-      <dd className={value === "unavailable" ? "muted" : undefined}>{value}</dd>
-    </div>
-  );
+const orUnavailable = (value: string): ReactNode =>
+  value === "unavailable" ? <span className="muted">unavailable</span> : value;
+/** The served time in one format; a time that cannot be read is shown as it came. */
+const time = (value: string): ReactNode => utcSecond(value) ?? orUnavailable(value);
+
+// Below 768 px the secondary columns are in each row's details, which name every value.
+const ORDER_COLUMNS: readonly Column<OrderRowView>[] = [
+  {
+    key: "order",
+    header: "Order",
+    cell: (r) => (
+      <>
+        {r.side} {r.pair} <SourceBadge label={r.label} />
+      </>
+    ),
+  },
+  { key: "state", header: "State", cell: (r) => orUnavailable(r.state) },
+  { key: "quantity", header: "Quantity", numeric: true, cell: (r) => orUnavailable(r.quantity) },
+  { key: "filled", header: "Filled", numeric: true, secondary: true, cell: (r) => orUnavailable(r.filled) },
+  { key: "price", header: "Price", numeric: true, secondary: true, cell: (r) => orUnavailable(r.price) },
+  { key: "type", header: "Type", secondary: true, cell: (r) => orUnavailable(r.type) },
+  { key: "created", header: "Created", numeric: true, secondary: true, cell: (r) => time(r.created) },
+];
+
+const FILL_COLUMNS: readonly Column<FillRowView>[] = [
+  {
+    key: "time",
+    header: "Time",
+    cell: (r) => (
+      <>
+        {time(r.time)} <SourceBadge label={r.label} />
+      </>
+    ),
+  },
+  { key: "quantity", header: "Quantity", numeric: true, cell: (r) => orUnavailable(r.quantity) },
+  { key: "price", header: "Price", numeric: true, cell: (r) => orUnavailable(r.price) },
+  { key: "fee", header: "Fee", numeric: true, secondary: true, cell: (r) => orUnavailable(r.fee) },
+];
+
+interface ListProps<Row> {
+  view: ListView<Row>;
+  onMore?: () => void;
+  loading?: boolean;
 }
 
-type MoreProps = { onMore?: () => void; loading?: boolean };
-
-function More({ view, onMore, loading = false }: { view: ListView<unknown> } & MoreProps) {
-  if (view.kind !== "ready") return null;
-  return (
-    <>
-      {view.moreFailed ? (
-        <p className="muted" role="status">
-          More could not be loaded. The rows above are all that was read.
-        </p>
-      ) : null}
-      {view.nextCursor && onMore ? (
-        <button type="button" onClick={onMore} disabled={loading} aria-busy={loading}>
-          {loading ? "Loading older…" : "Show older"}
-        </button>
-      ) : null}
-    </>
-  );
-}
-
-export function OrderList({ view, onMore, loading }: { view: ListView<OrderRowView> } & MoreProps) {
+function RowList<Row extends { key: string }>(
+  props: ListProps<Row> & { name: string; columns: readonly Column<Row>[]; empty: string },
+) {
+  const { view, onMore, loading = false, name, columns, empty } = props;
   if (view.kind !== "ready") return <GateState gate={view} />;
   return (
-    <section className="panel" aria-label="Orders">
-      <h2>Orders</h2>
+    <section className="panel" aria-label={name}>
+      <h2>{name}</h2>
       <p className="muted">Newest first. Read at {view.asOf}.</p>
-      {view.rows.length === 0 ? (
-        <p className="muted">No orders are recorded for this account.</p>
-      ) : (
-        <ul className="cards">
-          {view.rows.map((row) => (
-            <li key={row.key} className="card">
-              <p>
-                <strong>
-                  {row.side} {row.pair}
-                </strong>{" "}
-                <SourceBadge label={row.label} />
-              </p>
-              <dl className="facts">
-                <Field name="State" value={row.state} />
-                <Field name="Type" value={row.type} />
-                <Field name="Quantity" value={row.quantity} />
-                <Field name="Price" value={row.price} />
-                <Field name="Filled" value={row.filled} />
-                <Field name="Created" value={row.created} />
-              </dl>
-            </li>
-          ))}
-        </ul>
-      )}
-      <More view={view} onMore={onMore} loading={loading} />
+      <DataTable
+        caption={name}
+        hideCaption
+        columns={columns}
+        rowKey={(r) => r.key}
+        state={view.rows.length === 0 ? { kind: "empty", message: empty } : { kind: "ready", data: view.rows }}
+      />
+      <Pagination
+        hasMore={Boolean(view.nextCursor && onMore)}
+        loading={loading}
+        failed={view.moreFailed}
+        onMore={() => onMore?.()}
+      />
     </section>
   );
 }
 
-export function FillList({ view, onMore, loading }: { view: ListView<FillRowView> } & MoreProps) {
-  if (view.kind !== "ready") return <GateState gate={view} />;
-  return (
-    <section className="panel" aria-label="Fills">
-      <h2>Fills</h2>
-      <p className="muted">Newest first. Read at {view.asOf}.</p>
-      {view.rows.length === 0 ? (
-        <p className="muted">No fills are recorded for this account.</p>
-      ) : (
-        <ul className="cards">
-          {view.rows.map((row) => (
-            <li key={row.key} className="card">
-              <p>
-                <strong>Fill</strong> <SourceBadge label={row.label} />
-              </p>
-              <dl className="facts">
-                <Field name="Quantity" value={row.quantity} />
-                <Field name="Price" value={row.price} />
-                <Field name="Fee" value={row.fee} />
-                <Field name="Time" value={row.time} />
-              </dl>
-            </li>
-          ))}
-        </ul>
-      )}
-      <More view={view} onMore={onMore} loading={loading} />
-    </section>
-  );
+export function OrderList(props: ListProps<OrderRowView>) {
+  return <RowList {...props} name="Orders" columns={ORDER_COLUMNS} empty="No orders are recorded for this account." />;
+}
+
+export function FillList(props: ListProps<FillRowView>) {
+  return <RowList {...props} name="Fills" columns={FILL_COLUMNS} empty="No fills are recorded for this account." />;
 }
