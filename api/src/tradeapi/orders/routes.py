@@ -41,7 +41,7 @@ from tradeapi.orders import store
 from tradeapi.owner.stepup import authz_of
 from tradeapi.rbac import Declaration, requires
 
-__all__ = ["DEFAULT_LIMIT", "MAX_LIMIT", "TESTNET_VENUE", "router"]
+__all__ = ["DEFAULT_LIMIT", "MAX_LIMIT", "TESTNET_VENUE", "router", "session_account"]
 
 MAX_LIMIT: Final = 100
 DEFAULT_LIMIT: Final = 50
@@ -178,7 +178,7 @@ def fill_out(row: store.FillRow) -> FillOut:
     )
 
 
-def _session_account(request: Request, account_id: UUID) -> UUID:
+def session_account(request: Request, account_id: UUID) -> UUID:
     if account_id != authz_of(request).active_account_id:
         raise NOT_FOUND  # another account's orders are not found
     return account_id
@@ -191,7 +191,7 @@ async def list_orders(
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     cursor: str | None = Query(None, max_length=MAX_CURSOR),
 ) -> JSONResponse:
-    account_id = _session_account(request, account_id)
+    account_id = session_account(request, account_id)
     after = order_cursor(cursor)
     try:
         async with account_tx(auth_service(request).engine, authz_of(request)) as conn:
@@ -216,7 +216,7 @@ async def list_fills(
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     cursor: str | None = Query(None, max_length=MAX_CURSOR),
 ) -> JSONResponse:
-    account_id = _session_account(request, account_id)
+    account_id = session_account(request, account_id)
     after = fill_cursor(cursor)
     try:
         async with account_tx(auth_service(request).engine, authz_of(request)) as conn:
