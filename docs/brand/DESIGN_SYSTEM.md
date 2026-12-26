@@ -222,7 +222,7 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 |---|---|---|
 | Overview | Live (`/`) | S2-15e #285 restyles it |
 | Markets | Live (`/markets`) | S2-18 #291 |
-| Strategies | Live (`/strategies`) | S2-20 #293 (read-only) |
+| Strategies | Live (`/strategies`) | S2-20 #293 (read), S3-09b #55 (propose, approve, cancel, withdraw) |
 | Research & backtests (under Strategies) | Live (`/backtests`) | S2-15k #286 restyles it |
 | Orders | Live (`/orders`) | S2-15k #286 restyles it |
 | Positions | PLANNED | S4-18 #298 |
