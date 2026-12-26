@@ -35,6 +35,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | @types/react, @types/react-dom, @types/node | 19.3.3, 19.3.0, 22.20.7 (MIT) | `web/package.json` (S2-09) |
 | lightweight-charts | 5.3.0 (Apache-2.0), exact | `web/package.json`, `pnpm-lock.yaml` (S2-10; owner approval 8 Dec 2026, 01:36 UTC; `pnpm audit`: no known vulnerabilities, 8 Dec 2026) |
 | fancy-canvas | 2.1.0 (MIT) | `pnpm-lock.yaml` only: the one dependency of lightweight-charts (S2-10; same audit) |
+| Inter, Space Grotesk (font files) | 4.1 and 2.0.0 (SIL OFL 1.1), by SHA-256 | [brand/ASSET_REGISTER.md](brand/ASSET_REGISTER.md), checked by `web/src/fonts.test.ts` (S2-15b-2; owner approval D3, 15 Dec 2026, 15:14 UTC, A74) |
 
 ## Runtime and build
 
@@ -84,9 +85,9 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Semgrep CE | Static analysis (SAST) | Provisional (P15) | Second independent ruleset |
 | Bandit | Python security lint | Provisional | |
 | pip-audit, pnpm audit | Dependency vulnerabilities | Provisional | |
-| Trivy | Container image scan (S2-11 `images` job) | Approved (owner, 8 Dec 2026, A43): image `aquasec/trivy:0.77.0` pinned by digest `sha256:6c905f47…`, Apache-2.0; fails on CRITICAL/HIGH with a fix available; exceptions only in `.trivyignore` with reason and expiry (none). JSON and SARIF reports kept 30 days | Run as an image by digest, not through `trivy-action`, so no third-party action code runs |
+| Trivy | Container image scan (S2-11 `images` job): all five images we build, and the third-party Freqtrade image for information only (TD-52). It reads a `docker save` copy and has no Docker socket (TD-15) | Approved (owner, 8 Dec 2026, A43): image `aquasec/trivy:0.77.0` pinned by digest `sha256:6c905f47…`, Apache-2.0; fails on CRITICAL/HIGH with a fix available; exceptions only in `.trivyignore` with reason and expiry (none). JSON and SARIF reports kept 30 days | Run as an image by digest, not through `trivy-action`, so no third-party action code runs |
 | Checkov | Terraform/IaC scan | Provisional | |
-| OWASP ZAP | Dashboard DAST (S2-11 `dast` job, baseline) | Approved (owner, 8 Dec 2026, A43): image `ghcr.io/zaproxy/zaproxy:2.17.1` pinned by digest `sha256:d0fa70b1…`, Apache-2.0; fails on any High alert (`.github/scripts/zap_gate.py`). JSON, HTML and Markdown reports kept 30 days | Run as an image by digest, not through `action-baseline`, which would need `issues: write` |
+| OWASP ZAP | Dashboard DAST (S2-11 `dast` job, baseline): one scan signed out and one signed in as a throwaway user (TD-15), both passive | Approved (owner, 8 Dec 2026, A43): image `ghcr.io/zaproxy/zaproxy:2.17.1` pinned by digest `sha256:d0fa70b1…`, Apache-2.0; fails on any High alert (`.github/scripts/zap_gate.py`). JSON, HTML and Markdown reports kept 30 days | Run as an image by digest, not through `action-baseline`, which would need `issues: write` |
 | Dependabot alerts and version updates | Dependency alerts | Owner to enable in repo settings | Alerts are available on Free; could not confirm state from this session |
 
 ## GitHub

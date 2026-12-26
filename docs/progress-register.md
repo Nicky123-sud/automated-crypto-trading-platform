@@ -45,7 +45,7 @@
 | Live prices through the web server (TD-11) | Completed | #178 | |
 | Overview screens (S2-10) | Completed; follow-ups TD-23 to TD-26 wait for the owner's screenshot review | #170, #228 | Vitest in CI |
 | CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
-| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | Not started | | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b) | S2-05b in review; the others not started | | |
 
 ### 4. Security and infrastructure
 
@@ -66,6 +66,79 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-25 TD-56 (#383): the one-command start runs the practice account's service (Claude Code, cloud session)
+- **Objective:** `afrikafx start` starts and checks the service that records the practice account's prices and balance.
+- **Implementation completed:** when the owner's account has a `simulated` starting balance equal to the bot's `dry_run_wallet`, the tool gives that account to the bot and the service and starts the service; otherwise it starts neither with the account and says what is missing. `status`, `stop` and `logs practicefeed` cover it.
+- **Technical decisions:** bot and books get the same account or none, so they cannot disagree. The tool only reads the balance: it never sets one, approves a strategy or clears a halt.
+- **Files changed:** `scripts/afrikafx.py`, `engine/tests/test_local_stack_tool.py`, `.github/scripts/local_start_check.py`, `.github/workflows/ci.yml` (log and clean-up commands), guides, ticket.
+- **Tests executed:** `test_local_stack_tool.py` 60 passed, ruff and mypy clean (VERIFIED, local). CI `local-start` (VERIFIED on `a68df47`; its last check then read the bot's log, which could scroll away, and now asks the bot itself): without a balance the service is not started and the report says why; with one it is healthy and records equity, every halt stays, the bot reports no approved configuration, and a stop and start keeps it.
+- **Security findings:** none.
+- **Known limitations:** no dashboard screen sets the starting balance yet. Entries stay refused: no approved strategy or gate thresholds (#64). NOT VERIFIED on the owner's Windows laptop.
+- **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A, browser tests of a practice trade.
+
+## 2026-12-25 S4-14 Part C (#72), Phase 4 run 5 backend 4: adversarial tests for caller keys, halt answers, cancel on halt and the ledger (Claude Code)
+- **Objective:** attack the work merged since Part B, from an attacker's point of view; tests only.
+- **Implementation completed:** caller keys (TD-33) and the halt check's request id (TD-36): other notations of an account id, an account named twice, two key ids, a captured request turned on another account, replayed or nearly matching halt answers. Cancel on halt (S4-07b): random mixes of entries, exits, stops, listed orders and two accounts; random exchange failure schedules. Capital ledger (S4-13 Part A): repeated runs over random trade histories; money missing from the exchange.
+- **Files changed:** `risk/tests/test_adversarial_caller_keys.py`, `engine/tests/test_adversarial_part_c.py`, `db/tests/test_adversarial_halt_cancel.py`, `db/tests/test_adversarial_ledger.py` (all new), this file.
+- **Tests executed (VERIFIED, local, throwaway database at migration 0026):** 26 + 8 + 16 + 7 = 57 passed. One mutation check per control is listed in the PR.
+- **Security findings:** the permission gate and reconciler parts are **not in this PR**. Work on them stopped and was reported to the owner, as the run's instructions require. Nothing is skipped or marked as an expected failure here.
+- **Known limitations:** #72 stays open: the gate and reconciler parts, and the separate required CI job, remain. The cross-account case of cancel on halt is guarded twice (the query and row-level security), so removing one guard alone does not fail a test.
+- **Outstanding dependencies:** CI and review; the owner's decision on the held parts.
+- **Next recommended task:** the owner's decision on the held parts of #72.
+
+## 2026-12-25 TD-47 (#359): an accepted order with an unreadable answer is never recorded as rejected (Claude Web, cloud session)
+- **Objective:** an order the exchange accepted never gets a final state from an answer that could not be read (review of #354).
+- **Implementation completed:** `TestnetClient.place` takes an answer as a refusal only when its code is on a fixed list of clear refusals (Binance `errors.md`, read 25 Dec 2026; -1006 and -1007 mean "execution status unknown" and are not on it). An answer that is neither that nor our own order (id and pair compared) proves nothing: on the lookup nothing is sent; on the send the order is only looked up from then on, never sent again, because it may have been taken and the exchange's reads can lag. When the attempts run out `OutcomeUnknownError` leaves the row `new` for the reconciler. `cancel` and the amend are unchanged.
+- **Files changed:** `engine/execution/client.py`, `engine/tests/test_execution.py`, `db/tests/test_order_lifecycle.py`, this file.
+- **Tests executed (VERIFIED, cloud session):** 21 odd answers on the mocked exchange, each on the send, on the send and every lookup, on the send with the order then absent, and on the first lookup; six clear refusals; one database test. `engine/tests` 1,015 passed, 4 skipped (owner-only testnet tests); order lifecycle and halt tests passed on a fresh TimescaleDB. Ruff, mypy, no-float and Bandit clean.
+- **Security findings:** none. No answer body reaches a message or a log.
+- **Known limitations:** after a timeout or a 5xx a second send still follows a confirmed absence (rule R2 of #219, unchanged).
+- **Outstanding dependencies:** #354 merges first (same file); independent review; the owner's "merge N" (critical: order placement).
+- **Next recommended task:** the testnet worker of S4-22 (#327).
+
+## 2026-12-25 TD-50: an order is never sent twice after a timeout (#364) (Claude Web, cloud session)
+- **Objective:** a send that got no answer never leads to a second order.
+- **Implementation completed:** one call of `TestnetClient.place` sends at most once; after a send without a clear refusal it only looks up. It sends nothing once it has waited 60 seconds. The reconciler expires a `new` row that the exchange does not know only after 2 minutes (the last send, its timeout, the 5-second receive window, 45 seconds for lagging reads and clocks); until then the run is stale and looks again.
+- **Technical decisions:** the ticket's first option (never send again) is simpler than trusting an absence after a wait. It also covers a rate-limit answer to the send, so such an entry is missed rather than repeated.
+- **Files changed:** `engine/execution/{client,follow,lifecycle,store}.py`, tests.
+- **Tests executed (local, VERIFIED; mocked exchange, no order sent):** `engine/tests` 1,020 passed, 4 skipped (testnet key); lifecycle, halt cancel and reconciliation on a real TimescaleDB 69 passed. The tests in which the exchange takes the first send late fail without the change. ruff and mypy clean.
+- **Security findings:** none.
+- **Known limitations:** an order that never arrived is not repeated, so an entry can be missed. That is the safe failure.
+- **Outstanding dependencies:** #362 merges first; an independent review and the owner's "merge N" (critical: order placement).
+- **Next recommended task:** #277 Part A.
+
+## 2026-12-25 TD-42 (#344) and TD-45 (#351): the practice books survive a restart and refuse impossible prices (Claude Web, cloud session)
+- **Objective:** a practice account keeps trading after the bot restarts at any moment of an entry; a faulty bot cannot book an impossible price; the bot's order list always arrives.
+- **Implementation completed (amends ADR-017, Provisional until merged):** the strategy base saves the approved stop and the approval's ids in Freqtrade's database before the order is placed, and places none if it cannot; `practice_fill_record` refuses `price_far_from_market`; the practice feed has its own database role `feed_app` and login `feed_login`; an ignored list of open orders is sent again on every loop, with one warning. From the review of #367: a list from before a report changes nothing (L-1), fills are reported before unfilled exits (L-2), and an exit reported unfilled can still be reported filled (L-3).
+- **Technical decisions, OWNER DECISION REQUIRED with "merge N":** the price limits: half to twice the latest bid, a tenth to ten times if bid and fill are over 60 seconds apart. A tighter limit could refuse the real exit of a bot that was off overnight, and the books cannot be corrected afterwards.
+- **Files changed:** migration 0029; `db/roles.py`; `risk/src/riskengine/{contracts,practice}.py`; `engine/strategy/{base,guards,risk_http}.py`; `engine/practicefeed/`; `infra/compose/`; `scripts/afrikafx.py`; `risk/e2e/practice_run.py`; tests; ADR-017 and four other documents.
+- **Tests executed (VERIFIED, cloud session):** `risk/tests` on a real TimescaleDB 745 passed, coverage 99%; `db/tests` 848 passed and one grants list updated and re-run; `engine/tests` 1,052 passed, 4 skipped (testnet key); in the pinned Freqtrade 103 tests ran, where 17 backtest cases need Binance and run in CI. `risk/e2e/practice_run.py`: every check passed. ruff, mypy (388 files) and governance clean.
+- **Security findings:** none. The feed can no longer write an approval, and the risk service no longer writes prices.
+- **Known limitations:** the price check stops impossible prices, not optimistic ones. `afrikafx start` provisions the feed's login but does not start the feed yet. The bot and the risk service must be updated together.
+- **Outstanding dependencies:** #367 and #376 merge first; independent review; the owner's "merge N" (critical: risk engine, grants).
+- **Next recommended task:** #268.
+
+## 2026-12-25 TD-58 (#387): the quality check's tests run side by side (Claude Code, cloud session)
+- **Objective:** the required checks finish well inside their limits, so merges do not wait for repeated runs.
+- **Implementation completed:** the API suite moved to a new job `quality-api`, the backtest and risk service suites to `quality-services`; `governance-checks` needs both. `quality` keeps its name and everything else.
+- **Files changed:** `.github/workflows/ci.yml`, `CI_CD_STRATEGY.md`, `DEFINITION_OF_DONE.md`, backlog, ticket.
+- **Tests executed (VERIFIED, local):** a script compared both workflow files: the 13 steps of the old job (names, commands, environment) are the same set in the three jobs, and every other job is unchanged. Test counts and times: in the PR's CI run.
+- **Security findings:** none. No new permission, secret, image or action.
+- **Known limitations:** two more jobs per run; one may queue when the account's machines are busy.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A, after #373.
+
+## 2026-12-25 TD-48 (#360) and TD-49 (#361): withdraw a configuration, approve its candle size (Claude Web, cloud session)
+- **Objective:** the owner can take a strategy configuration out of force, and the bot trades only on the candle size that was approved.
+- **Implementation completed (amends ADR-018, Provisional until merged):** `POST /api/v1/configs/{config_id}/withdraw` (account owner, step-up `strategy_config.withdraw`, audited) ends the configuration in force at once, also while halted. The strategy is then in cash: nothing older returns, a pending approval is cancelled with it, and the same content needs a new approval that waits 24 hours. A proposal must name one of 5m, 15m, 1h, 4h, 1d; the size is in the content hash, another size is a risk increase, the launcher sets it and its check compares it with what Freqtrade loaded. An approval from before names no size: it is read as 5m and its hash stays valid (**for the owner to confirm in the PR**).
+- **Files changed:** migration 0028; `api/src/tradeapi/strategies/`, `owner/stepup.py`, `admin/store.py`; `risk/src/riskengine/{app,configuration}.py`; `engine/launcher/`; `risk/e2e/`; tests; generated API schema; ADR-018 and four other documents.
+- **Tests executed (VERIFIED, cloud session):** see the PR. The end-to-end run with the real Freqtrade: the approved 5m is used although the strategy says 1d and the settings say 1m; a withdrawal with a position open puts the bot in cash, its stop still closes the position, and a new approval waits 24 hours.
+- **Security findings:** none. Withdrawing needs the hardware key and the account's owner; another account's configuration is not found. `risk_app` and `trading_app` get no new right.
+- **Known limitations:** no screen yet (S3-09b). The bot changes over within about a minute; from the withdrawal on, the risk service refuses its entries. The downgrade of 0028 refuses once a configuration is withdrawn or names a size.
+- **Outstanding dependencies:** #358 merges first; independent review; the owner's "merge N" (critical: grants, risk engine).
+- **Next recommended task:** #344 with #351.
 
 ## 2026-12-25 S4-23 (#328): the bot runs only the approved strategy configuration (Claude Web, cloud session)
 - **Objective:** the strategy, pairs, allocation and parameters the bot uses are exactly the approved configuration in force; with none it stays in cash and says so.
@@ -100,15 +173,112 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the re-review, then the owner's "merge N" (critical: a financial calculation).
 - **Next recommended task:** S4-23 (#328).
 
+## 2026-12-25 TD-32 (#255): session lifetime and the list of your sessions (Claude Code, cloud session)
+- **Objective:** a sign-in ends after 12 hours, or after 30 minutes without use (A67), and a user can see and end their own sessions.
+- **Implementation completed:** migration 0030; both limits at every session lookup; `GET` and `DELETE /api/v1/auth/sessions`; page `/sessions`. A page's own refresh does not count as use. The confirmation dialog now reads the active account after the API bound the challenge (review note on #375).
+- **Files changed:** `api/src/tradeapi/auth/`, `rbac/deps.py`, `settings.py`, `web/src/api/activity.ts`, `web/src/features/sessions/`, `web/e2e/sessions.spec.ts`, API schema; documents.
+- **Tests executed (VERIFIED, local):** database and API suites, 309 web unit tests, types and lint pass. The browser test passed in Chromium: ending another session signs that browser out.
+- **Independent review (`de8ac9e`, 25 Dec 2026):** changes required, all three fixed: a change made after an idle spell counted as background, so an active user could be signed out; a new session could be dated in the future (database only); a view switch started a new 12 hours.
+- **Second review (`d85955d`):** passed after one change: a user's sign-in changes now happen one at a time (one lock per user), tested in both orders. With `main` merged (0030 follows 0029): 1,681 API, 863 database and 309 web tests pass locally.
+- **Update on `main` at `b95e3f6` (after #375):** the page uses the shared page layout and has a "Your sessions" menu link. 1,703 API, 302 database (migrations, isolation, users) and 536 web tests pass; the sessions and menu browser tests pass in Chromium.
+- **Security findings:** closes the ASVS 3.3.2 and 3.3.4 failures of the phase 2 review.
+- **Known limitations:** an open price connection (public prices only) is not closed when its session ends. Everyone who signed in more than 12 hours before the update signs in again.
+- **Outstanding dependencies:** the owner's "merge N" (critical: sign-in and a migration). Built on S2-05b (#221).
+- **Next recommended task:** S2-21 (#294), the activity log.
+
+## 2026-12-25 S2-05b (#221): security-key screens and the confirmation dialog (Claude Code, cloud session)
+- **Objective:** each user registers, names, lists and revokes their own security keys, and confirms an important action with a key touch and a typed phrase.
+- **Implementation completed:** page `/security-keys`; a reusable confirmation dialog for the later screens. The dialog opens only when the API's challenge is for the same action and payload. No API change, no library, no browser storage.
+- **Files changed:** `web/src/features/security-keys/`, its page in the shared shell and a sidebar link, `web/src/api/security.ts`, `web/src/api/client.ts` (its request helper is now shared), `web/e2e/`, the `e2e` job's throwaway settings in `ci.yml`; documents.
+- **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium against the running API with real signatures: two keys, a wrong phrase (page and API), a revoked key, the last key. Screens looked at in 390 and 1440 pixels.
+- **Security findings:** none. The page's checks help the user; every decision stays in the API.
+- **Known limitations:** NOT VERIFIED with a physical key (A39). One key change uses up to 7 of the 20 requests a minute the API allows an address.
+- **Outstanding dependencies:** the owner's "merge N" (critical: sign-in screens and a CI workflow).
+- **Next recommended task:** #255 (session lifetime and the list of your sessions).
+
 ## 2026-12-24 S2-11 (#45) and TD-16 (#188): wider browser tests, rebuilt base images (Claude Code, cloud session)
 - **Objective:** Playwright tests the running application in real browsers and blocks a merge when it fails (owner's directive, 24 Dec 2026).
 - **Implementation completed:** builds on PR #181. New: sign-in once per user with saved sessions, wrong credentials, sessions, sign-out, restricted pages, service health, mode, halt banner, stale prices, empty states, failing backend; Firefox beside Chromium; video on failure; a `smoke` suite that is safe on the owner's own system; `docs/development/BROWSER_TESTS.md`. Base images moved to the 19 Dec 2026 builds, which hold the Debian fixes behind the 16 Trivy findings of 15 Dec.
 - **Tests executed (VERIFIED, local, Chromium, against the running stack):** `smoke` 7 passed; the full suite needs the CI job. **CI (VERIFIED, `5c0616d`): 45 of 45 passed in Chromium and Firefox; Trivy and ZAP passed.**
 - **Security findings:** none new. Trivy finds no fixable HIGH or CRITICAL in the rebuilt api and web images.
-- **Update after the independent review of `0bf77cb` (25 Dec 2026):** changes were required, both made. (R-1) The auto-merge policy (A73) allowed any change under `web/e2e/`, so once `e2e` is required a PR could have deleted the tests that guard it and merged by itself; now only a new `*.spec.ts` file is eligible. (R-2) The ZAP and Trivy gates refuse a report that scanned nothing. Follow-up: only the api and web images are scanned (R-3, TD-50, #363).
+- **Update after the independent review of `0bf77cb` (25 Dec 2026):** changes were required, both made. (R-1) The auto-merge policy (A73) allowed any change under `web/e2e/`, so once `e2e` is required a PR could have deleted the tests that guard it and merged by itself; now only a new `*.spec.ts` file is eligible. (R-2) The ZAP and Trivy gates refuse a report that scanned nothing. Follow-up: only the api and web images are scanned (R-3, TD-52, #363).
 - **Known limitations:** quick page reloads can be refused a live-price connection for about 10 seconds (TD-43, #347); the dashboard polls meanwhile. WebKit needs HTTPS. Signals, risk decisions, orders, reconciliation and halt controls have no browser test, because their screens or data do not exist yet.
 - **Outstanding dependencies:** none. Merged as `e07614d` on 25 Dec 2026 on the owner's decision ("Merge 181"), after a second independent review of `c115411`: PASS.
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
+
+## 2026-12-25 TD-52 (#363) and TD-15 items 2 and 3 (#184): every image scanned, no Docker socket, a signed-in ZAP scan (Claude Code, cloud session)
+- **Objective:** a known vulnerability in any image we build blocks a merge, and ZAP sees the dashboard as a signed-in user, not only the login page.
+- **Implementation completed:** the `images` job builds and scans `api`, `web`, `risk`, `marketfeed` and `practicefeed` with the same flags; the third-party Freqtrade image is counted for information and never blocks. Trivy reads a `docker save` copy, so no scanner holds the Docker socket. The `dast` job adds a second passive scan with the session of a throwaway CI user: a hook adds the cookie, opens 6 pages and 11 account reads, and checks the session before and after. The scan fails if any read is not answered 200, or if the cookie or a login secret is found in a report or the output (that file is deleted before upload).
+- **Files changed:** `.github/workflows/ci.yml`, `.github/scripts/zap_login.py`, `.github/scripts/zap_session.py`, `.github/zap/signed_in_hook.py`, `engine/tests/test_ci_scan_coverage.py`; ticket, backlog and tooling inventory.
+- **Tests executed (VERIFIED, local):** `test_ci_scan_coverage.py` 22 passed (one test fails when a Dockerfile is not in the scan list); `test_ci_scan_gates.py` unchanged and passing; sign-in and all 18 reads answered 200 against a local stack. The scans themselves run only in CI (see the PR).
+- **CI (VERIFIED, `c4a4620`):** Trivy found 0 fixable CRITICAL or HIGH in each of the five images. The signed-in ZAP scan made 19 reads, every one answered 200, with 0 High alerts (1 Medium, 5 Low).
+- **Security findings:** 13 fixable CRITICAL or HIGH in the third-party Freqtrade image (information only; we pin its digest, so moving to a newer build is a separate change).
+- **Known limitations:** #363 was filed as TD-50, which #364 also uses; it is now TD-52. #184 stays open for item 4 (the owner's testnet key check).
+- **Outstanding dependencies:** the owner's "merge N" (critical: CI and security workflow).
+- **Next recommended task:** TD-43 (#347).
+
+## 2026-12-25 S2-15h (#278): AfrikaFX brand and design-system documents (Claude Code, cloud session)
+- **Objective:** one written reference for the name, logo, colours, type, status words and components, so that no screen ticket decides them again.
+- **Implementation completed:** `docs/brand/BRAND_GUIDELINES.md`, `DESIGN_SYSTEM.md` and `ASSET_REGISTER.md`; decision A74 (D1, D2, D3); the S2-15 spec updated to Concept 2 and the 15 Dec palette, with the replaced sections marked as a record.
+- **Files changed:** the three documents, the S2-15 and S2-15h specs, `docs/decision-register.md`, `docs/README.md`, `docs/roadmap/BACKLOG.md`, `docs/roadmap/issues/README.md`, this register.
+- **Tests executed (VERIFIED, local):** governance check passed; all 108 contrast pairs recomputed from the hex values and equal to the document (103 pass, 5 decoration-only).
+- **Security findings:** none. Documents only.
+- **Known limitations:** no logo or font file is added (#281, #280). NOT VERIFIED: trademark, company-name, domain and legal checks (C1); none has been started.
+- **Outstanding dependencies:** #206 (the S2-15 spec).
+- **Next recommended task:** S2-15b (#279), the colour and type tokens.
+
+## 2026-12-25 S2-15b (#279) and S2-15b-2 (#280): colours, themes, type and fonts (Claude Code, cloud session)
+- **Objective:** the dashboard uses the approved AfrikaFX colours and fonts from one file, dark by default and light when the device asks for it.
+- **Implementation completed:** `web/src/app/tokens.css` holds every colour, size and spacing value; `globals.css` uses only tokens; the chart reads its text and grid colours from them and follows a theme change without a reload. Inter 4.1 and Space Grotesk 2.0.0 are served by the application with their licences. Source labels share one neutral dashed style, so LIVE no longer has the red of a halt.
+- **Files changed:** `web/src/app/{tokens.css,globals.css,layout.tsx,fonts/}`, `web/src/features/overview/{CandleChart.tsx,chartTheme.ts}`, `web/src/{design-tokens,fonts}.test.ts`, `web/NOTICE`, `docs/brand/`, `docs/tooling-inventory.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 387 passed, with every earlier test unchanged; lint, types and production build passed; pages opened in Chromium at 1440 and 375 px in both themes with no console error and no sideways scrolling.
+- **Security findings:** none. The content security policy, sign-in, sessions and backend are unchanged; no package added.
+- **Known limitations:** the price-tile label stays at 0.65 rem because an earlier test fixes that size; S2-15i (#282) replaces it. Candle colours come with S2-15e (#285).
+- **Outstanding dependencies:** #278.
+- **Next recommended task:** S2-15i (#282), the shared components.
+
+## 2026-12-25 S2-15i (#282) and S2-15j (#283): shared components and the page shell (Claude Code, cloud session)
+- **Objective:** one tested set of components, and one shell with the owner's 13-item menu, the current state and the halt banner on every signed-in page.
+- **Implementation completed:** `web/src/components/` (data states, status badge, figures, table, chart container, dialogs, tabs, tooltip, filters, menu item). The shell has a sidebar (collapsible; icons on tablets; a drawer on phones), a top bar (environment, bot, price age) and the halt banner. Signed-in pages moved to the `(app)` route group; addresses are unchanged. Ten items are PLANNED and are not links.
+- **Files changed:** `web/src/{components,features/shell,features/overview,app}/`, page wrappers in orders, backtests and gate, `web/src/lib/money.ts`, `web/eslint.config.mjs`, `web/e2e/shell.spec.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 490 passed; lint, types and production build passed. In Chromium with mocked answers: banner on Orders and Not trading, drawer keeps and returns the focus, no sideways scrolling at 320, 375, 800 and 1440 px in both themes.
+- **Review findings fixed (25 Dec):** after an account switch, the halt banner and the bot state could show the previous account for up to 15 s; both are now keyed by the account (`web/e2e/account-switch.spec.ts` fails without the change). RUNNING in the top bar now says when no strategy is loaded or the strategy is unknown.
+- **Security findings:** none. `proxy.ts`, `api/client.ts`, `session.ts` and the backend are unchanged; no package added.
+- **Known limitations:** the API gives no halt state to the admin view, so that view says so in words. The environment reads UNVERIFIED until S2-15d (#287). Orders, Research and Overview move onto the new components in #285 and #286.
+- **Outstanding dependencies:** #278, #279, #280.
+- **Next recommended task:** S2-15c (#284) and S2-15a (#281).
+
+## 2026-12-25 S2-16 Part A: which environment this is, verified by the server (#277) (Claude Web, cloud session)
+- **Objective:** one server-side answer to "is this development, testnet or paper trading?", so the dashboard never guesses.
+- **Implementation completed:** `tradecore.environment.verify` (one pure function, for the risk service to share in Part B) and `GET /api/v1/environment` for any signed-in user. The declared `TRADING_MODE` is checked against the bot's configuration with the bot's own start guard. Anything unset, unknown, unreadable or inconsistent, and any production host anywhere in the exchange settings, is `unverified` with fixed reasons. The API logs the answer at start.
+- **Technical decisions:** the API image carries `engine/guard`, and compose mounts `engine/config` read-only, so the check uses the bot's own rules and file. Compose declares `paper`, because it starts the bot in dry-run only. A configuration without a market-data host is unverified, because Freqtrade would then use the production host. The exchange-key check is left out: its testnet host is fixed in code, not configured.
+- **Files changed:** `libs/tradecore/src/tradecore/environment.py`, `api/src/tradeapi/{environment,app,settings}.py`, `api/Dockerfile`, `infra/compose/compose.yaml`, `api/openapi.json`, `web/src/api/schema.ts`, tests, SYSTEM_ARCHITECTURE, LOCAL_STACK_RUNBOOK.
+- **Tests executed (local, VERIFIED):** the library, API and engine suites 2,843 passed, 24 skipped (they need a database or a testnet key); both new modules 100% covered. The guard was loaded from the image's folder layout. The image and the full stack are checked in CI. ruff and mypy clean.
+- **Security findings:** none. No host, URL, path or key in an answer or a log line (tested).
+- **Known limitations:** the answer describes the configuration file; an override in the bot's own environment is not seen, although its command line also forces dry-run. No testnet mode of the bot exists yet, so `testnet` cannot verify today.
+- **Outstanding dependencies:** Part B (#277 stays open), an independent review and the owner's "merge N".
+- **Next recommended task:** #360 with #361.
+
+## 2026-12-25 TD-43 (#347): a closed page's live-price connection is freed at once (Claude Code, cloud session)
+- **Objective:** reloading or leaving a dashboard page gives its live-price connection back immediately, so quick reloads keep live prices.
+- **Implementation completed:** `WS /api/v1/ws/prices` listens for the browser's close while it relays. When it arrives, the relay is cancelled, its Redis subscription is closed, and then the session's place is freed. The limit of 5, the session check, the origin check and the message format are unchanged.
+- **Files changed:** `api/src/tradeapi/market/ws.py`, `api/tests/market/test_ws_prices_release.py`, `web/e2e/price-connection.spec.ts`; ticket and backlog.
+- **Tests executed (VERIFIED, local):** 3 new tests against a real server: ten quick reloads, a page that vanishes without a close message, and a sixth connection that is really open (still refused). All 3 fail on the old code. The new browser test failed on the sixth open against the old API, and passed 3 times out of 3 against the new one. The S2-07 tests pass unchanged.
+- **Security findings:** none. What a browser sends on this connection is read and ignored.
+- **Known limitations:** none known.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** S2-05b (#221).
+
+## 2026-12-25 TD-51: a stop placed and replaced within one loop reaches the record (#366) (Claude Web, cloud session)
+- **Objective:** every order the practice bot places is on our record, however short its life; and the `practice end-to-end` check no longer fails by chance.
+- **How it was found:** the check failed on #357, which does not touch this code, at "every order of the bot is on record once". Reproduced on purpose (VERIFIED): the price falls in the moment after the bot places a stop, so in the same loop it cancels the stop and sells at market. No list of open orders ever held that stop. #346 named this as a known limitation.
+- **Implementation completed:** with a trade's fills the strategy base also reports each exit order that closed without a fill (`POST /v1/practice/closed-orders`), and repeats it until it arrives; entries wait until then, exits never. No migration: the existing database function records it, and the books still decide whether an order filled.
+- **Files changed:** `engine/strategy/{base,risk_http}.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `risk/e2e/practice_run.py` (now hits this case every time), tests, ADR-017, RISK_ENGINE_ARCHITECTURE, the TD-51 spec.
+- **Tests executed (local, VERIFIED):** end to end 37 of 37 with the change; without the change in the strategy base the same run fails at that check. `risk/tests` on a real TimescaleDB 670 passed; `engine/tests` 1,001 passed, 4 skipped (testnet key); in the pinned Freqtrade 93 tests ran, where 17 backtest cases need Binance and run in CI. ruff, mypy and governance clean.
+- **Security findings:** none. The new route is signed and bounded like the other practice reports and can never approve an entry. No limit changed.
+- **Known limitations:** practice accounts only. The bot and the risk service must be updated together, as the local stack does.
+- **Outstanding dependencies:** an independent review and the owner's "merge N" (critical: risk service and bot reporting).
+- **Next recommended task:** #364.
 
 ## 2026-12-24 S2-17 Part A (#290): service health and the bot's state on the Overview (Claude Code, cloud session)
 - **Objective:** the dashboard says in words which services are healthy, whether the mode is practice, and whether the bot is trading (owner's directive, 24 Dec 2026, section 4).
@@ -398,7 +568,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the three "probably resolved" items need the owner's confirmation. The A61 recording PR (after the owner's approval) will close #204 and supersede #205.
 - **Outstanding dependencies:** the owner's "merge N" (critical: governance document).
 - **Next recommended task:** batch 13 steps 1 to 4.
-
 
 ## 2026-12-15 S3-12 Part C (#223), batch 13 step 2: sideways-rule sensitivity study (Claude Code)
 - **Objective:** evidence for the owner's #223 decision. No rule changed: `SIDEWAYS_DAYS` 60, `SIDEWAYS_BAND` 0.20 and the "proposed" status stay; every G1 verdict stays provisional.

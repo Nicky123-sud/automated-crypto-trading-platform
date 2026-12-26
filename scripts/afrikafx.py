@@ -12,7 +12,8 @@ It wraps the documented steps of docs/operations/LOCAL_STACK_RUNBOOK.md (compose
 roles) and changes nothing about what the bot may do:
 
 - **Practice mode only.** It starts the compose stack as it is: Freqtrade runs with ``--dry-run``
-  behind ``engine/guard``. This tool never starts trading, clears a halt or touches a risk limit.
+  behind ``engine/guard``. This tool never approves a strategy, sets a balance, clears a halt or
+  touches a risk limit.
 - **Secrets stay in** ``infra/compose/.env``. No value is ever printed; a known secret in another
   program's output is replaced by ``***``. Missing passwords that are safe to generate are added to
   that file. The three keys that protect stored data (``PROTECTED``) are generated only when no
@@ -40,6 +41,7 @@ import time
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Final
 from urllib.parse import quote
@@ -48,8 +50,9 @@ from uuid import UUID
 ROOT: Final = Path(__file__).resolve().parents[1]
 ENV_FILE: Final = ROOT / "infra" / "compose" / ".env"
 COMPOSE_FILE: Final = ROOT / "infra" / "compose" / "compose.yaml"
+BOT_CONFIG: Final = ROOT / "engine" / "config" / "config.dry-run.json"
 DATA_VOLUME: Final = "tradeplat_db-data"
-PROFILES: Final = ("web", "marketfeed")
+PROFILES: Final = ("web", "marketfeed", "practice")
 
 DASHBOARD: Final = "http://localhost:3000"
 API_HEALTH: Final = "http://localhost:8000/api/v1/health"
@@ -64,6 +67,7 @@ GENERATED: Final = (
     "FREQTRADE_JWT_SECRET",
     "API_DB_PASSWORD",
     "RISK_DB_PASSWORD",
+    "FEED_DB_PASSWORD",
     "RISK_SERVICE_KEY",
 )
 # Losing or changing one of these makes stored data unreadable or the database unreachable.
@@ -81,7 +85,8 @@ LOCAL_API_SETTINGS: Final = {
 }
 ESSENTIAL: Final = ("risk", "api", "web")
 OPTIONAL: Final = ("freqtrade", "marketfeed")
-SERVICES: Final = ("db", "redis", *ESSENTIAL, *OPTIONAL)
+PRACTICE_FEED: Final = "practicefeed"
+SERVICES: Final = ("db", "redis", *ESSENTIAL, *OPTIONAL, PRACTICE_FEED)
 WAIT_SECONDS: Final = 300
 BOT_WAIT_SECONDS: Final = 120
 DASHBOARD_WAIT_SECONDS: Final = 60
@@ -90,6 +95,9 @@ MIN_FREE_GB: Final = 10
 OWNER_ACCOUNT_SQL: Final = (
     "SELECT m.account_id FROM account_memberships m JOIN users u ON u.id = m.user_id"
     " WHERE u.platform_role = 'owner' AND m.role = 'account_owner'"
+)
+PRACTICE_CAPITAL_SQL: Final = (
+    "SELECT concat_ws(':', account_id, label, starting_capital) FROM capital_floor_state"
 )
 OWNER_EXISTS_SQL: Final = "SELECT count(*) FROM users WHERE platform_role = 'owner'"
 
@@ -107,6 +115,15 @@ class StackError(Exception):
 class Result:
     code: int
     out: str
+
+
+@dataclass(frozen=True)
+class PracticeBooks:
+    """The practice account (ADR-017): ``ready`` when its price and balance service can run."""
+
+    account: str | None
+    ready: bool
+    note: str = ""
 
 
 Runner = Callable[[Sequence[str], Mapping[str, str]], Result]
@@ -235,6 +252,11 @@ class Stack:
             env[name] = self.values.get(name) or value
         if account := (self.values.get("FREQTRADE_DRYRUN_ACCOUNT_ID") or self.owner_account()):
             env["FREQTRADE_DRYRUN_ACCOUNT_ID"] = account
+        # The bot and the practice books must serve the same account, so both get it or neither.
+        env.pop("TRADEPLAT_ACCOUNT_ID", None)
+        books = self.practice_books()
+        if books.account and (books.ready or self.values.get("TRADEPLAT_ACCOUNT_ID")):
+            env["TRADEPLAT_ACCOUNT_ID"] = books.account
         return env
 
     def database_env(self) -> dict[str, str]:
@@ -295,6 +317,28 @@ class Stack:
         with contextlib.suppress(ValueError):
             return str(UUID(found[0]))
         return None
+
+    def practice_books(self) -> PracticeBooks:
+        """Whether the practice account has the starting balance its books begin with. The owner
+        sets it once, through the API with a security key; this tool only reads it."""
+        account = self.values.get("TRADEPLAT_ACCOUNT_ID") or self.owner_account()
+        rows = [row.split(":") for row in self.query(PRACTICE_CAPITAL_SQL)]
+        found = {row[0]: (row[1], Decimal(row[2])) for row in rows if len(row) == 3}
+        if account is None or account not in found:
+            note = "not started: it needs your login and a practice starting balance first"
+            return PracticeBooks(account, False, note)
+        label, capital = found[account]
+        if label != "simulated":
+            return PracticeBooks(account, False, "not started: this is not a practice account")
+        config = json.loads(BOT_CONFIG.read_text(encoding="utf-8"), parse_float=Decimal)
+        wallet = Decimal(config["dry_run_wallet"])
+        if capital != wallet:
+            note = (
+                f"not started: the starting balance is {capital:f} but the practice bot has"
+                f" {wallet:f}. They must be equal"
+            )
+            return PracticeBooks(account, False, note)
+        return PracticeBooks(account, True)
 
     def states(self) -> dict[str, str]:
         """Service name to ``healthy``, ``running``, ``starting``, ``unhealthy`` or ``stopped``."""
@@ -365,7 +409,8 @@ def advice(output: str) -> str:
         (
             ("network", "not found"),
             "An old network is left over. Run this, which keeps the database, then start again:"
-            " docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed down",
+            " docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed"
+            " --profile practice down",
         ),
         (
             ("tls handshake timeout", "i/o timeout", "no such host", "failed to resolve"),
@@ -490,6 +535,28 @@ def price_line(state: str, log: str) -> Line:
     return Line(name, False, detail, False)
 
 
+def practice_line(books: PracticeBooks, state: str, log: str) -> Line:
+    """The practice account's price and balance service. Healthy means it recorded a round in the
+    last 45 seconds; its log says whether that round knew the prices."""
+    name = "Practice account"
+    if not books.ready:
+        return Line(name, False, books.note, False)
+    if state != "healthy":
+        detail = {
+            "starting": "still starting. Run status again in a minute",
+            "unhealthy": "running, but it cannot record the balance. See: logs practicefeed",
+        }.get(state, "its service is not running. Run start again, then see: logs practicefeed")
+        return Line(name, False, detail, False)
+    last = [line for line in log.splitlines() if "practice_" in line][-2:]
+    if any("practice_prices_unavailable" in line for line in last):
+        detail = "running, but Binance's prices cannot be read, so new entries are refused"
+        return Line(name, False, detail, False)
+    if not last or "equity_known=True" not in last[-1]:
+        detail = "running, but the balance is unknown, so new entries are refused"
+        return Line(name, False, detail, False)
+    return Line(name, True, "balance recorded every 10 seconds (simulated money)", False)
+
+
 def collect(stack: Stack, get: Fetch = fetch) -> tuple[list[Line], str]:
     states = stack.states()
     lines = api_lines(get)
@@ -519,6 +586,8 @@ def collect(stack: Stack, get: Fetch = fetch) -> tuple[list[Line], str]:
         )
     feed = stack.compose("logs", "--no-log-prefix", "--tail", "40", "marketfeed").out
     lines += [bot, price_line(states.get("marketfeed", ""), feed)]
+    practice = stack.compose("logs", "--no-log-prefix", "--tail", "10", PRACTICE_FEED).out
+    lines.append(practice_line(stack.practice_books(), states.get(PRACTICE_FEED, ""), practice))
     return lines, mode
 
 
@@ -569,7 +638,7 @@ def start(stack: Stack, build: bool, browser: bool) -> int:
     done = stack.python("-m", "alembic", "-c", "db/alembic.ini", "upgrade", "head")
     if done.code != 0:
         raise stack.explain("Updating the database tables", done.out)
-    for role in ("provision-api-login", "provision-risk-login"):
+    for role in ("provision-api-login", "provision-risk-login", "provision-feed-login"):
         done = stack.python("-m", "db.roles", role)
         if done.code != 0:
             raise stack.explain("Setting up the database logins", done.out)
@@ -581,10 +650,11 @@ def start(stack: Stack, build: bool, browser: bool) -> int:
     if done.code != 0:
         raise stack.explain("Starting the backend and dashboard", done.out + stack.failed_logs())
 
-    say("[5/6] Starting the practice bot and the price service")
-    # These two need Binance's public market data. If this network blocks it, the dashboard still
+    say("[5/6] Starting the practice bot and the price services")
+    # These need Binance's public market data. If this network blocks it, the dashboard still
     # works and says what is unavailable, so a failure here is reported, not fatal.
-    done = stack.compose("up", "-d", *fresh, *OPTIONAL, env=env)
+    practice = (PRACTICE_FEED,) if stack.practice_books().ready else ()
+    done = stack.compose("up", "-d", *fresh, *OPTIONAL, *practice, env=env)
     if done.code != 0:
         say("      One of them did not start; the check below says which.")
     if stack.states().get("freqtrade") in ("starting", "unhealthy") and (
@@ -614,9 +684,11 @@ def wait_for_dashboard(get: Fetch = fetch, sleep: Callable[[float], None] = time
 
 
 def wait_for_bot(stack: Stack, sleep: Callable[[float], None] = time.sleep) -> None:
+    """Until the bot and the practice service have left their start-up phase."""
     deadline = time.monotonic() + BOT_WAIT_SECONDS
     while time.monotonic() < deadline:
-        if stack.states().get("freqtrade", "stopped") != "starting":
+        states = stack.states()
+        if "starting" not in (states.get("freqtrade"), states.get(PRACTICE_FEED)):
             return
         if stack.bot_cannot_reach_binance():
             return

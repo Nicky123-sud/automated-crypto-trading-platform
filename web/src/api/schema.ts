@@ -217,6 +217,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Sessions
+         * @description Where the caller is signed in now (TD-32): their own live sessions only.
+         */
+        get: operations["own_sessions_api_v1_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Session
+         * @description End one of the caller's own sessions. Another user's session is "not found", like one that
+         *     does not exist or has already ended.
+         */
+        delete: operations["end_session_api_v1_auth_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/totp": {
         parameters: {
             query?: never;
@@ -398,6 +439,40 @@ export interface paths {
         put?: never;
         /** Cancel */
         post: operations["cancel_api_v1_configs__config_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configs/{config_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw */
+        post: operations["withdraw_api_v1_configs__config_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Environment */
+        get: operations["environment_api_v1_environment_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1046,15 +1121,19 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "inactive" | "invalid";
+            state: "proposed" | "pending" | "effective" | "superseded" | "cancelled" | "withdrawn" | "inactive" | "invalid";
             /** Strategy */
             strategy: string;
             /** Superseded At */
             superseded_at: string | null;
             /** Superseded By */
             superseded_by: string | null;
+            /** Timeframe */
+            timeframe: string;
             /** Version */
             version: number;
+            /** Withdrawn At */
+            withdrawn_at: string | null;
         };
         /** ContextIn */
         ContextIn: {
@@ -1104,6 +1183,22 @@ export interface components {
                 [key: string]: unknown;
             };
             step_up?: components["schemas"]["StepUpIn"] | null;
+        };
+        /** EnvironmentOut */
+        EnvironmentOut: {
+            /** Checked At */
+            checked_at: string;
+            /** Exchange */
+            exchange: string | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "development" | "testnet" | "paper" | "unverified";
+            /** Reasons */
+            reasons: string[];
+            /** Verified */
+            verified: boolean;
         };
         /** ErasedOut */
         ErasedOut: {
@@ -1501,6 +1596,62 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * OwnSessionOut
+         * @description TD-32: one of the caller's own sign-ins. ``browser`` and ``system`` are guesses from the
+         *     browser's own claim, for recognising a session; no token, hash or address is ever sent.
+         */
+        OwnSessionOut: {
+            /**
+             * Browser
+             * @enum {string}
+             */
+            browser: "chrome" | "edge" | "firefox" | "safari" | "other";
+            /**
+             * Context
+             * @enum {string}
+             */
+            context: "viewer" | "admin";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /**
+             * System
+             * @enum {string}
+             */
+            system: "windows" | "macos" | "linux" | "android" | "ios" | "other";
+        };
+        /** OwnSessionsOut */
+        OwnSessionsOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Idle Minutes */
+            idle_minutes: number;
+            /** Sessions */
+            sessions: components["schemas"]["OwnSessionOut"][];
+        };
         /** PortfolioOut */
         PortfolioOut: {
             /** As Of */
@@ -1666,6 +1817,14 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** SessionEndedOut */
+        SessionEndedOut: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ended";
         };
         /** SessionOut */
         SessionOut: {
@@ -1899,6 +2058,21 @@ export interface components {
              * @constant
              */
             status: "request_recorded";
+        };
+        /** WithdrawnOut */
+        WithdrawnOut: {
+            /** Cancelled */
+            cancelled: string[];
+            /**
+             * Config Id
+             * Format: uuid
+             */
+            config_id: string;
+            /**
+             * Withdrawn At
+             * Format: date-time
+             */
+            withdrawn_at: string;
         };
     };
     responses: never;
@@ -2342,6 +2516,57 @@ export interface operations {
             };
         };
     };
+    own_sessions_api_v1_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSessionsOut"];
+                };
+            };
+        };
+    };
+    end_session_api_v1_auth_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEndedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     totp_api_v1_auth_totp_post: {
         parameters: {
             query?: never;
@@ -2674,6 +2899,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_api_v1_configs__config_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                config_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    environment_api_v1_environment_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentOut"];
                 };
             };
         };

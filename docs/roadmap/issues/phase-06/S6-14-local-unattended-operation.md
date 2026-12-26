@@ -4,7 +4,7 @@
 |---|---|
 | ID | S6-14 |
 | Phase | 6: Paper trading and operational monitoring |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | Part A **READY** by Claude Web, 26 Dec 2026: restart rules, limits, log rotation and the recovery proof on the local practice stack. The 72-hour run (criterion 3) needs the owner's computer, so the issue stays open after Part A |
 | GitHub | #332 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:high`, `type:feature`, `area:devops` |
 | Depends on | S1-04 (#5, DONE), S4-22 (#327), S2-17 (#290) |

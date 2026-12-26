@@ -14,12 +14,13 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from freqtrade.resolvers import StrategyResolver
 
 from engine.launcher import check
-from engine.launcher.plan import plan_of, render
+from engine.launcher.plan import TIMEFRAMES, plan_of, render
 
 STRATEGIES = Path("/freqtrade/user_data/strategies")
 BASE = json.loads(Path("/freqtrade/config/config.dry-run.json").read_text(encoding="utf-8"))
@@ -29,19 +30,31 @@ APPROVED = {
 }
 
 
-def verdict(strategy: str, params: dict[str, str]) -> tuple[int, str]:
-    """The exit code and the one line ``check`` prints for these approved parameters."""
+def verdict(
+    strategy: str, params: dict[str, str], timeframe: str = "1h", loaded: str | None = None
+) -> tuple[int, str]:
+    """The exit code and the one line ``check`` prints for these approved parameters; ``loaded``:
+    the strategy ends up on this candle size instead."""
     found = {
         "strategy": strategy,
         "version": 1,
         "pairs": ["BTC/USDT"],
         "allocation": "0.4",
         "params": params,
+        "timeframe": timeframe,
     }
     with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()) as said:
         plan = plan_of({"configurations": [found], "invalid": 0}, STRATEGIES)
         render(plan, BASE, STRATEGIES, Path(tmp))
-        code = check.main([tmp])
+        load = StrategyResolver.load_strategy
+
+        def other(config: dict[str, Any]) -> Any:
+            strategy = load(config)
+            strategy.timeframe = loaded or strategy.timeframe
+            return strategy
+
+        with mock.patch.object(StrategyResolver, "load_strategy", other):
+            code = check.main([tmp])
     return code, said.getvalue()
 
 
@@ -50,6 +63,14 @@ class ApprovedConfiguration(unittest.TestCase):
         for strategy, params in APPROVED.items():
             with self.subTest(strategy):
                 self.assertEqual(verdict(strategy, params), (0, ""))
+
+    def test_each_approved_candle_size_reaches_the_strategy(self) -> None:
+        good = APPROVED["trend_ema_rsi"]  # its own code says 5m
+        for size in TIMEFRAMES:
+            with self.subTest(size):
+                self.assertEqual(verdict("trend_ema_rsi", good, size), (0, ""))
+        code, said = verdict("trend_ema_rsi", good, "1h", loaded="5m")
+        self.assertEqual((code, said), (1, "REFUSED: candle_size_differs\n"))
 
     def test_what_freqtrade_would_let_through_is_refused(self) -> None:
         good = APPROVED["trend_ema_rsi"]
