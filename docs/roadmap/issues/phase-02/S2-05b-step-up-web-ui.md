@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-05b |
 | Phase | 2: Backend and owner dashboard |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | **IN REVIEW** (25 Dec 2026): built, see Evidence. The owner's "merge N" is needed |
 | GitHub | #221 (published 10 Dec 2026 with `publish_phase_issues.sh`, batch 9 step 0) |
 | Labels | `priority:high`, `type:security`, `area:frontend` |
 | Depends on | S2-05 (DONE), S2-09 (DONE), S2-11 (Playwright in CI; stack on it while unmerged) |
@@ -79,3 +79,13 @@ Branch `feat/<issue>-step-up-ui`. Critical (auth UI): the owner merges.
 
 ## Risks and rollback
 Browser support differences; tested on Chromium in CI, the owner's browsers checked manually. Rollback: revert.
+
+## Evidence (25 Dec 2026)
+
+| Criterion | Where |
+|---|---|
+| Real data only; nothing returned means no number | `web/src/features/security-keys/SecurityKeys.test.tsx` |
+| Browser flow with the virtual authenticator: primary and backup key, step-up succeeds, wrong phrase refused (on the page and by the API), revoked key refused, last key kept | `web/e2e/security.keys.spec.ts` |
+| The dialog shows the exact action and phrase the API binds | `web/src/features/security-keys/stepup.test.tsx`: the API's answer must carry the same action and the same payload hash, computed in the browser, or nothing can be confirmed. The names are compared with `tradeapi/owner/stepup.py` |
+
+Still open by design: a check with physical keys before production (A39, S6-02), and the owner's own browser.

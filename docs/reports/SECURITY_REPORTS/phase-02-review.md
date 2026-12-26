@@ -71,9 +71,9 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 3.2.3 | Stored in browser cookies with secure attributes | pass | `api/tests/auth/test_flow.py::test_full_login_with_one_account` (attributes asserted) |
 | 3.2.4 | Approved generation | pass | `secrets` module |
 | 3.3.1 | Logout invalidates the session | pass | `api/tests/auth/test_flow.py::test_logout_revokes_and_is_idempotent`; `api/tests/auth/test_current_session.py::test_a_logged_out_session_is_401` |
-| 3.3.2 | Re-authentication within 12 h or after 30 min idle (L2) | **fail** | Account-view sessions last 7 days with no idle timeout (admin 12 h, pending 5 min); #255 |
+| 3.3.2 | Re-authentication within 12 h or after 30 min idle (L2) | **fail** | Account-view sessions last 7 days with no idle timeout (admin 12 h, pending 5 min); #255. **Update, 25 Dec 2026 (TD-32): pass**, `api/tests/auth/test_session_lifetime.py` |
 | 3.3.3 | Other sessions ended after a password change | N/A | No password change (see 2.1.5, #254) |
-| 3.3.4 | Users can view and log out other sessions | **fail** | Not available; #255 |
+| 3.3.4 | Users can view and log out other sessions | **fail** | Not available; #255. **Update, 25 Dec 2026 (TD-32): pass**, same tests and `web/e2e/sessions.spec.ts` |
 | 3.4.1 | `Secure` attribute | pass | `api/tests/auth/test_flow.py::test_full_login_with_one_account` |
 | 3.4.2 | `HttpOnly` attribute | pass | Same test; the CSRF cookie alone is readable by design (`::test_csrf_cookie_is_readable_by_the_page`) |
 | 3.4.3 | `SameSite` attribute | pass | `SameSite=Strict`, same test |
@@ -126,7 +126,7 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | Issue | Class | Items | State |
 |---|---|---|---|
 | #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | Open; not fixed here |
-| #255 | Session lifetime beyond the L2 re-authentication rule; no session listing | 3.3.2, 3.3.4 | Open; not fixed here |
+| #255 | Session lifetime beyond the L2 re-authentication rule; no session listing | 3.3.2, 3.3.4 | Fixed by TD-32 (25 Dec 2026) |
 
 Also open and already tracked (not new findings): attempts that fail the step-up count toward the key-submission limit until #242 merges (TD-15 item 1, #184); the strict approval-contract notations are #246 (TD-30); external audit anchors are #249 (S7-04 Part A); the halt re-check before an entry is sent is TD-21 (#217, with S4-09).
 
