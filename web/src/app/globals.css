@@ -108,8 +108,26 @@ button:disabled {
   }
 }
 
-.brand {
-  font-weight: 600;
+.login-brand {
+  max-width: 24rem;
+  margin: 4rem auto 0;
+  padding: 0 1rem;
+}
+
+.logo-stacked {
+  display: block;
+  width: 15rem;
+  height: auto;
+  margin: 0 auto;
+}
+
+.login-brand p {
+  margin: var(--space-3) 0 0;
+  text-align: center;
+}
+
+.login-brand + .login {
+  margin-top: var(--space-6);
 }
 
 .badge {
@@ -369,21 +387,6 @@ button:disabled {
 
 .table-scroll {
   overflow-x: auto;
-}
-
-table.runs {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.9rem;
-}
-
-table.runs th,
-table.runs td {
-  text-align: left;
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
 }
 
 .facts {

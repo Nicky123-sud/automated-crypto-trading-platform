@@ -11,8 +11,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tradeapi import environment
 from tradeapi.app import create_app
+from tradecore import environment_source
 
 from .conftest import make_settings
 from .test_read_endpoints_unit import client_for
@@ -76,7 +76,7 @@ def test_a_check_that_fails_answers_unverified(monkeypatch: pytest.MonkeyPatch) 
     def broken(_facts: object) -> None:
         raise RuntimeError("secret detail")
 
-    monkeypatch.setattr(environment, "verify", broken)
+    monkeypatch.setattr(environment_source, "verify", broken)
     assert declared("paper")["reasons"] == ["check_failed"]
 
 

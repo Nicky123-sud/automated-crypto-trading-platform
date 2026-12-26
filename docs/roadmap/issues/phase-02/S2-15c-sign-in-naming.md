@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-15c |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | **IN REVIEW** (25 Dec 2026), started on the owner's 47-issue push of 25 Dec 2026 |
 | GitHub | #284 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S2-15b (S2-15a for the stacked logo; text wordmark until then) |

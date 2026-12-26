@@ -1,4 +1,4 @@
-"""S2-11 end-to-end fixtures for the CI compose stack: two throwaway users and simulated prices.
+"""S2-11 end-to-end fixtures for the CI compose stack: three throwaway users and simulated prices.
 
 Run from the repository root against the stack, with the stack's own secrets::
 
@@ -10,6 +10,7 @@ Run from the repository root against the stack, with the stack's own secrets::
         python - --prices-only < .github/scripts/e2e_seed.py
 
 - Two users, each the owner of one account of their own ("E2E Ledger Alpha", "E2E Ledger Bravo"),
+  and a platform owner with an account of their own ("E2E Ledger Oscar", TD-41),
   sealed exactly as the API seals them (TD-07): random emails under ``example.invalid``, random
   passwords, random TOTP secrets. They are written **only** to ``E2E_USERS_FILE`` (mode 0600,
   the runner's temp directory) for the Playwright suite; nothing about them is printed.
@@ -68,7 +69,7 @@ def _env(name: str) -> str:
 def account_name(label: str) -> str:
     """A name no screen text can contain: Playwright's getByText matches case-insensitive
     substrings, and "Account B" matched the overview's "no simulated account bound"."""
-    return {"A": "E2E Ledger Alpha", "B": "E2E Ledger Bravo"}[label]
+    return {"A": "E2E Ledger Alpha", "B": "E2E Ledger Bravo", "O": "E2E Ledger Oscar"}[label]
 
 
 def seed_user(engine: object, label: str, keys: dict[str, bytes]) -> dict[str, str]:
@@ -84,7 +85,7 @@ def seed_user(engine: object, label: str, keys: dict[str, bytes]) -> dict[str, s
         conn.execute(
             text(
                 "INSERT INTO users (id, email_hash, email_ct, email_nonce, password_hash,"
-                " platform_role) VALUES (:u, :eh, :ec, :en, :h, 'none')"
+                " platform_role) VALUES (:u, :eh, :ec, :en, :h, :r)"
             ),
             {
                 "u": user_id,
@@ -92,6 +93,7 @@ def seed_user(engine: object, label: str, keys: dict[str, bytes]) -> dict[str, s
                 "ec": sealed_email.ciphertext,
                 "en": sealed_email.nonce,
                 "h": Passwords().hash(password),
+                "r": "owner" if label == "O" else "none",
             },
         )
         conn.execute(
@@ -167,7 +169,7 @@ def main() -> None:
     }
     engine = create_engine(_env("DATABASE_URL"))
     try:
-        users = [seed_user(engine, label, keys) for label in ("A", "B")]
+        users = [seed_user(engine, label, keys) for label in ("A", "B", "O")]
     finally:
         engine.dispose()
     target = Path(_env("E2E_USERS_FILE"))
