@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -44,11 +43,8 @@ export function NotTradingClient() {
   }, [client, router]);
 
   return (
-    <main className="page">
-      <nav className="crumbs">
-        <Link href="/">Home</Link>
-      </nav>
+    <div className="page">
       <NotTrading view={view} />
-    </main>
+    </div>
   );
 }
