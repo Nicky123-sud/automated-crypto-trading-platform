@@ -389,21 +389,6 @@ button:disabled {
   overflow-x: auto;
 }
 
-table.runs {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-  font-size: 0.9rem;
-}
-
-table.runs th,
-table.runs td {
-  text-align: left;
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-
 .facts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

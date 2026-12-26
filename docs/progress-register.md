@@ -302,6 +302,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #282, #283.
 - **Next recommended task:** S2-15e (#285) and S2-15k (#286).
 
+## 2026-12-25 S2-15e (#285) and S2-15k (#286): Overview, Orders and Research on the design system (Claude Code, cloud session)
+- **Objective:** the three first screens use the shared components, and no number stands without its unit, kind, source and time.
+- **Implementation completed:** the Overview adds available balance, closed trades and win rate from served data; prices, portfolio and metrics show unit and time; the chart has a text summary and a table, takes candle colours from tokens, and labels its source as served. Orders, fills and backtest runs use the shared table; on phones each row's details name the other values. Figures that no read serves are left out (D6).
+- **Files changed:** `web/src/features/{overview,orders,backtests,markets}/`, `web/src/components/`, `web/src/app/{tokens,globals}.css`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 532 passed, with the earlier Overview, paging and label tests unchanged; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling of the page.
+- **Security findings:** none. No backend, session or client change; no package added.
+- **Known limitations:** USDT is written by the page for net P&L, because the metrics read names no currency and every approved pair is quoted in USDT (A30).
+- **Outstanding dependencies:** #290, #291, #292.
+- **Next recommended task:** S2-15d (#287) and S2-20 (#293).
+
 ## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
 - **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.
 - **Implementation completed:** `web/src/lib/brand.ts` holds the name, product line and tagline. Titles read "Page · AfrikaFX"; the sidebar, sign-in and sign-out pages show the name as text.

@@ -1,7 +1,11 @@
 import type { Pair, Timeframe } from "@/api/client";
 
 import { HaltBanner } from "@/components/HaltBanner";
+import { MetricCard } from "@/components/MetricCard";
 import { MarketDataBadge, SourceBadge } from "@/components/SourceBadge";
+import { CandleTable } from "@/features/markets/CandleTable";
+import { type CandleData, candleSummary } from "@/features/markets/view";
+import type { Card } from "@/features/performance/view";
 
 import { CandleChart } from "./CandleChart";
 import { CHART_NOTICE, ChartControls, ChartNotice, PAIRS, TIMEFRAMES } from "./ChartParts";
@@ -11,6 +15,7 @@ import {
   type MetricsView,
   type PortfolioView,
   type TileView,
+  utcTime,
 } from "./view";
 
 /**
@@ -35,13 +40,17 @@ export function PriceTile({ tile }: { tile: TileView }) {
         <p className="value muted">unavailable</p>
       ) : (
         <>
-          <p className="value">{tile.last}</p>
+          <p className="value">
+            <span>{tile.last}</span> <span className="unit">USDT</span>
+          </p>
           <p className="sub">
             {tile.bid !== null && tile.ask !== null ? `bid ${tile.bid} · ask ${tile.ask}` : "bid/ask unavailable"}
           </p>
           {tile.state === "stale" ? (
             <p className="stale">stale since {tile.since ?? "an unknown time"}</p>
-          ) : null}
+          ) : (
+            <p className="as-of">{tile.since ? `as of ${tile.since}` : "time unknown"}</p>
+          )}
         </>
       )}
       {tile.state === "unavailable" && tile.reason ? <p className="sub muted">{tile.reason}</p> : null}
@@ -49,7 +58,7 @@ export function PriceTile({ tile }: { tile: TileView }) {
   );
 }
 
-export function PortfolioCard({ view }: { view: PortfolioView }) {
+export function PortfolioCard({ view, asOf }: { view: PortfolioView; asOf?: string | null }) {
   return (
     <article className="card" aria-label="Portfolio value">
       <header>
@@ -62,13 +71,19 @@ export function PortfolioCard({ view }: { view: PortfolioView }) {
           {view.reason ? <p className="sub muted">{view.reason}</p> : null}
         </>
       ) : (
-        <p className="value">
-          {view.total} <span className="sub">{view.currency ?? ""}</span>
-        </p>
+        <>
+          <p className="value">
+            {view.total} <span className="unit">{view.currency ?? "currency unknown"}</span>
+          </p>
+          <p className="as-of">Whole account · {asOf ? `as of ${asOf}` : "time unknown"}</p>
+        </>
       )}
     </article>
   );
 }
+
+/** Every approved pair is quoted in USDT (A30); the other metrics are ratios or carry a % sign. */
+const UNITS: Record<string, string> = { "Net P&L": " USDT" };
 
 export function MetricsStrip({ view }: { view: MetricsView }) {
   return (
@@ -81,12 +96,16 @@ export function MetricsStrip({ view }: { view: MetricsView }) {
         {view.items.map((item) => (
           <div key={item.name}>
             <dt>{item.name}</dt>
-            <dd className={item.value === null ? "muted" : undefined}>{item.value ?? "unavailable"}</dd>
+            <dd className={item.value === null ? "muted" : undefined}>{item.value === null ? "unavailable" : `${item.value}${UNITS[item.name] ?? ""}`}</dd>
           </div>
         ))}
       </dl>
       {view.reason ? <p className="sub muted">{view.reason}</p> : null}
-      {view.basis ? <p className="sub muted">{view.basis}</p> : null}
+      {view.label === "UNAVAILABLE" ? null : (
+        <p className="as-of">
+          Realised, {view.basis ?? "basis unknown"} · {view.asOf ? `as of ${view.asOf}` : "time unknown"}
+        </p>
+      )}
     </article>
   );
 }
@@ -96,6 +115,8 @@ export interface ChartPanelView {
   timeframe: Timeframe;
   state: "loading" | "ready" | "no-data" | "unavailable";
   bars: ChartBar[];
+  /** The candles behind the bars, for the text summary and the table. */
+  data?: CandleData;
 }
 
 export function ChartPanel({
@@ -111,8 +132,13 @@ export function ChartPanel({
     <section className="card chart-card" aria-label="Candlestick chart">
       <header>
         <ChartControls symbol={view.symbol} timeframe={view.timeframe} onSymbol={onSymbol} onTimeframe={onTimeframe} />
-        <MarketDataBadge label={view.state === "ready" ? "LIVE" : "UNAVAILABLE"} />
+        <MarketDataBadge label={view.data?.source ?? (view.state === "ready" ? "LIVE" : "UNAVAILABLE")} />
       </header>
+      {view.data ? (
+        <p className="as-of">
+          {view.symbol} · {view.timeframe} · USDT · as of {utcTime(view.data.asOf) ?? "an unknown time"}
+        </p>
+      ) : null}
       {view.state === "ready" ? (
         <CandleChart bars={view.bars} label={`${view.symbol} ${view.timeframe} candlesticks`} />
       ) : (
@@ -124,6 +150,15 @@ export function ChartPanel({
               : "Candles unavailable."}
         </p>
       )}
+      {view.data ? (
+        <>
+          <p>{candleSummary(view.data)}</p>
+          <details>
+            <summary>Show as a table</summary>
+            <CandleTable symbol={view.symbol} timeframe={view.timeframe} rows={view.data.rows} />
+          </details>
+        </>
+      ) : null}
       <ChartNotice />
     </section>
   );
@@ -135,6 +170,9 @@ export interface OverviewView {
   tiles: TileView[];
   portfolio: PortfolioView;
   metrics: MetricsView;
+  portfolioAsOf?: string | null;
+  /** Further served figures; one that the backend does not serve is left out, not shown empty (D6). */
+  kpis?: readonly Card[];
   chart: ChartPanelView;
 }
 
@@ -157,9 +195,16 @@ export function Overview({
         ))}
       </section>
       <div className="cards">
-        <PortfolioCard view={view.portfolio} />
+        <PortfolioCard view={view.portfolio} asOf={view.portfolioAsOf} />
         <MetricsStrip view={view.metrics} />
       </div>
+      {view.kpis ? (
+        <section className="metric-grid metric-grid-3" aria-label="Account figures">
+          {view.kpis.map((k) => (
+            <MetricCard key={k.label} label={k.label} state={k.state} />
+          ))}
+        </section>
+      ) : null}
       <ChartPanel view={view.chart} onSymbol={onSymbol} onTimeframe={onTimeframe} />
     </div>
   );

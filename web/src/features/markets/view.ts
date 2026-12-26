@@ -41,7 +41,7 @@ export function candleSummary({ rows }: CandleData): string {
   const last = rows.at(-1);
   const close = formatDecimal(last?.close, { places: 2 });
   return (
-    `${rows.length} candles from ${utcMinute(first?.open_time) ?? "an unknown time"} ` +
+    `${rows.length} ${rows.length === 1 ? "candle" : "candles"} from ${utcMinute(first?.open_time) ?? "an unknown time"} ` +
     `to ${utcMinute(last?.open_time) ?? "an unknown time"}. ` +
     (close === null ? "The last close is unavailable." : `The last candle closed at ${close} USDT.`)
   );
