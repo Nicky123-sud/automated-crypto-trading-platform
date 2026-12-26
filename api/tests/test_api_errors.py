@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import uuid
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ from tradeapi.errors import (
     _http_exception,
     _phrase,
     accept_request_id,
+    new_request_id,
     request_id_of,
 )
 from tradeapi.rbac import Declaration, requires
@@ -26,6 +28,7 @@ from .conftest import AppFactory, LogCapture
 
 TOKEN = "abc" + "Q7w" * 10
 ERROR_KEYS = {"code", "message", "request_id"}
+GENERATED_ID = r"[0-9a-f]{8}(?:-[0-9a-f]{8}){3}"
 
 
 def _routes(app: FastAPI) -> None:
@@ -120,11 +123,23 @@ def test_framework_errors_use_the_error_model(
     assert "structure" not in response.text  # non-string detail is never returned
 
 
+def test_a_generated_id_never_holds_a_run_of_digits_like_a_card_number(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TD-61: the shortest card number a scan knows has 12 digits. The worst UUID is all digits."""
+    worst = uuid.UUID(hex="1234567890124567" * 2)
+    monkeypatch.setattr("tradeapi.errors.uuid.uuid4", lambda: worst)
+    generated = new_request_id()
+    assert max(len(run) for run in re.findall(r"[0-9]+", generated)) == 8
+    assert generated.replace("-", "") == worst.hex  # every random bit is kept
+    assert accept_request_id(generated) == generated  # another service may pass it on
+
+
 def test_generated_request_id_on_every_response(client_for: AppFactory) -> None:
     client = client_for()
     first = client.get("/api/v1/health").headers[REQUEST_ID_HEADER]
     second = client.get("/api/v1/health").headers[REQUEST_ID_HEADER]
-    assert re.fullmatch(r"[0-9a-f]{32}", first)
+    assert re.fullmatch(GENERATED_ID, first)
     assert first != second
 
 
@@ -137,7 +152,7 @@ def test_invalid_supplied_request_id_is_replaced(client_for: AppFactory, supplie
     response = client.get("/api/v1/health", headers={REQUEST_ID_HEADER: supplied})
     returned = response.headers[REQUEST_ID_HEADER]
     assert returned != supplied
-    assert re.fullmatch(r"[0-9a-f]{32}", returned)
+    assert re.fullmatch(GENERATED_ID, returned)
 
 
 @pytest.mark.parametrize("supplied", ["a" * 64, "A-b-9", "1"])
@@ -151,7 +166,7 @@ def test_valid_supplied_request_id_is_kept(client_for: AppFactory, supplied: str
 def test_accept_request_id_rules() -> None:
     assert accept_request_id("ok-1") == "ok-1"
     assert accept_request_id(None) != accept_request_id(None)
-    assert len(accept_request_id("x" * 65)) == 32
+    assert re.fullmatch(GENERATED_ID, accept_request_id("x" * 65))
 
 
 def _scope(headers: list[tuple[bytes, bytes]] | None = None) -> dict[str, Any]:
@@ -180,7 +195,7 @@ def test_non_ascii_request_id_header_is_replaced() -> None:
     scope = _scope([(b"x-request-id", "é".encode("latin-1"))])
     asyncio.run(RequestContextMiddleware(app)(scope, _receive, send))
     headers = dict(sent[0]["headers"])
-    assert re.fullmatch(rb"[0-9a-f]{32}", headers[b"x-request-id"])
+    assert re.fullmatch(GENERATED_ID, headers[b"x-request-id"].decode())
 
 
 def test_error_after_response_started_is_reraised() -> None:
@@ -207,7 +222,7 @@ def test_non_http_scopes_pass_through() -> None:
 
 def test_request_id_of_without_state_generates_one() -> None:
     request = Request({"type": "http", "headers": []})
-    assert re.fullmatch(r"[0-9a-f]{32}", request_id_of(request))
+    assert re.fullmatch(GENERATED_ID, request_id_of(request))
 
 
 def test_http_handler_rejects_other_exception_types() -> None:

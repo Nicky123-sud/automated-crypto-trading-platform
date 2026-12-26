@@ -61,11 +61,17 @@ class ApiError(Exception):
         self.headers = dict(headers or {})  # fixed headers only, e.g. Retry-After
 
 
+def new_request_id() -> str:
+    """A random UUID in groups of 8: no run of digits long enough for a card number (TD-61)."""
+    value = uuid.uuid4().hex
+    return "-".join(value[i : i + 8] for i in range(0, 32, 8))
+
+
 def accept_request_id(supplied: str | None) -> str:
     """Use the caller's request ID only if it is 1-64 characters of ``[A-Za-z0-9-]``."""
     if supplied is not None and VALID_REQUEST_ID.fullmatch(supplied):
         return supplied
-    return uuid.uuid4().hex
+    return new_request_id()
 
 
 def request_id_of(request: Request) -> str:

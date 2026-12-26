@@ -68,6 +68,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 TD-61 (#417): a random request ID no longer looks like a card number (Claude Code, cloud session)
+- **Objective:** the `dast` check fails only for a real finding.
+- **Implementation completed:** a generated request ID is the same random UUID in four groups of 8 characters, so at most 8 digits can stand in a row. The shortest card number that ZAP looks for has 12.
+- **Files changed:** `api/src/tradeapi/errors.py`, `api/tests/test_api_errors.py`, the ticket and the backlog.
+- **Tests executed (VERIFIED, local):** 1,737 API tests passed and 1 failed in the full run (it expected the old 32 characters). After its correction the 75 tests of the error model and the log pass, with lint and types. With `main` at `7612b93` merged in, all 1,842 API tests, lint and types pass.
+- **Security findings:** none. All random bits are kept. The ZAP rule and `zap_gate.py` are unchanged, and an ID that a caller sends is accepted as before.
+- **Known limitations:** the cause of the red check on PR #407 is INFERRED: the stored ZAP report was not opened.
+- **Outstanding dependencies:** the owner's "merge N".
+- **Next recommended task:** the open pull requests of the security lane.
+
 ## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
 - **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
 - **Implementation completed:** an approval's answer carries `entry_price`, the price it was sized at. The bot's risk client refuses an entry at any higher price (`rate_above_approved_price`), with no tolerance, and an answer without a readable price (`approval_incomplete`). The approval is then spent; the next loop asks again.
