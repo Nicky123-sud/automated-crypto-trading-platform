@@ -142,6 +142,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 
 
+
 ## 2026-12-25 S2-21 (#294): the activity log (Claude Code, cloud session)
 - **Objective:** users can read who did what and when in their own account.
 - **Implementation completed:** page `/activity` (menu item Activity Logs) on the shared table, with type and date filters kept in the address and "Show older"; two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
