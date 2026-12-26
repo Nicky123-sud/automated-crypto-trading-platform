@@ -71,7 +71,14 @@ Use `localhost`, not `127.0.0.1`, for the dashboard: security keys are tied to t
 
 `Practice account` has a note until your account has a practice starting balance. Everything else works without it. Its service records the pretend balance every 10 seconds; without that, the risk service refuses every practice entry.
 
-The balance must be exactly the bot's own pretend money (`dry_run_wallet` in `engine/config/config.dry-run.json`, now 1000 USDT). You set it **once**, with your security key, and it cannot be changed afterwards. The dashboard has no screen for this yet. The start command never sets it for you. After it is set, run start again.
+The balance must be exactly the bot's own pretend money (`dry_run_wallet` in `engine/config/config.dry-run.json`, now 1000 USDT). You set it **once**, with your security key, and it cannot be changed afterwards. The start command never sets it for you.
+
+1. On **Security keys**, register your security key if you have not yet.
+2. Choose **Open admin view** at the top and enter a new authenticator code.
+3. Open **Practice balance**, check the account, choose **Set 1,000.00 USDT (SIMULATED)**, type the phrase shown and touch your key.
+4. Run `.\afrikafx.cmd start` again.
+
+The account stays halted. This does not start trading.
 
 ## Check and stop
 
