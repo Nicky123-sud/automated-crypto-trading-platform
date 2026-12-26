@@ -87,6 +87,8 @@ Stop everything. Your data is kept:
 .\afrikafx.cmd stop
 ```
 
+Make an encrypted backup, and prove that it restores: see [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
+
 Do not use `docker compose down -v` or Docker Desktop's "Clean / Purge data": they delete the database.
 
 ## If something is wrong

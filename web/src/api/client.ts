@@ -145,6 +145,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     login: (body: Schemas["LoginIn"]) => post<Schemas["NextOut"]>("/api/v1/auth/login", body),
     totp: (body: Schemas["CodeIn"]) => post<SignedIn>("/api/v1/auth/totp", body),
     switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
+    /** TD-41: into the admin view or back; the code is a fresh one from the authenticator app. */
+    switchView: (body: Schemas["ContextIn"]) => post<Session>("/api/v1/auth/context", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),
     /**
      * The current session as the server sees it now (TD-10): context, active account and the

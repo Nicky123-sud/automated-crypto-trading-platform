@@ -45,6 +45,7 @@ export function viewForSession(result: ApiResult<CurrentSession>): SessionOutcom
     accounts,
     // Only an account the caller is listed in can be shown as active.
     activeAccountId: active !== null && accounts.some((a) => a.account_id === active) ? active : null,
+    adminView: result.data.admin_view_available === true,
     switchError: null,
   };
 }

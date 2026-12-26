@@ -89,6 +89,32 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0031 and 0032 are reserved by other branches: whichever merges second is re-pointed.
 - **Next recommended task:** S4-26 Part B, the Trading signals page.
 
+## 2026-12-26 S6-15 (#333): encrypted local backups, and a restore that is proven (Claude Web, cloud session)
+- **Objective:** one wrong command or a failed disk no longer loses all state.
+- **Implementation completed:** `afrikafx backup` (encrypted while it is dumped, read back, 14 kept, logged), `backup --nightly` (Windows Task Scheduler), `restore-check` (the drill, in a temporary database server), `restore` (fills an empty database only; everything comes back halted and signed out), a `Backups` line in `status`, and a backup before `start` updates the tables.
+- **Technical decisions:** AES-256-GCM frames with a key per file (HKDF from the new `BACKUP_KEY`); the approved `cryptography` package, no new dependency. The check compares a hash of every table, not only ledger totals; market candles by count. The drill uses a new server from the same pinned image, so it also proves the roles and grants. Erasures made after the backup come from newer backups and the database in use.
+- **Review changes (Claude Web, 26 Dec 2026):** a restore halts every scope at L2 or keeps its higher level (audited), ends all sessions and remembered devices, works in a second database so that a failure can be repeated, and names every newer backup it could not read.
+- **Files changed:** `scripts/{afrikafx,afrikafx_backup}.py`, `.github/workflows/ci.yml` (the new tests also run on Windows), `.github/scripts/local_start_check.py`, `engine/tests/{test_backup_tool,test_local_stack_tool}.py`, `infra/compose/.env.example`, five documents, this file.
+- **Tests executed (local, VERIFIED):** 82 tool tests passed. A real drill in this session: 39 tables with 201,310 rows (1,000 ledger rows, 301 audit rows) restored identical in 6 seconds, one person erased again; a shortened file, a database in use and a stopped database were each refused. A restore that failed after the tables were in left the database empty, and the next one succeeded; it raised the cleared halt, kept two at L3 and left no session open. The CI `local-start` job now repeats this on the whole stack, deletes the database and brings it back; the owner then signs in again, because a restore ends every session.
+- **Security findings:** none open. The dump is never on disk in plain form; no key, password or row is printed or logged; the folder must be outside Git.
+- **Also fixed:** a random failure of the CI practice run (seen on #337). "Equity was known at that moment" compared the last recorded equity with prices up to ten seconds newer. It now checks that equity was known, then waits up to 20 seconds for the next round to match the books.
+- **Known limitations:** the Windows nightly task is tested as a command only, NOT VERIFIED on Windows. The practice bot's own trade list is not in the backup. An erasure made after the newest backup is unknown if the database is lost.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
+- **Next recommended task:** S6-14 (#332), the local stack runs unattended.
+
+
+## 2026-12-25 TD-41 (#322): enter and leave the admin view in the dashboard (Claude Code, cloud session)
+- **Objective:** the platform owner opens the admin view and Backtests from the dashboard, with a fresh authenticator code, and returns.
+- **Implementation completed:** a control in the account menu, drawn only for a platform role, with a code dialog for `POST /api/v1/auth/context`. A switch loads the dashboard again, so nothing of the previous view stays in the page.
+- **Difference from the ticket:** it puts any API change out of scope, but the browser had no way to know who holds a platform role. `GET /api/v1/auth/session` gains one read-only field, `admin_view_available` (true or false, about the caller only). No route, role or permission changed.
+- **Files changed:** `web/src/features/{admin-view,shell}/`, `web/src/api/`, `api/src/tradeapi/auth/routes.py`, `api/openapi.json`, `.github/scripts/e2e_seed.py` (a third throwaway user, the platform owner), tests, `SECURITY_CONTROLS.md` 5.2, `BROWSER_TESTS.md`.
+- **Tests executed (VERIFIED, local):** web suite 501 passed, with lint and types; sign-in and permission suites of the API 965 passed on a fresh database; browser test passed: a wrong code changes nothing, then into the admin view, Backtests, and back.
+- **Update on `main` at `d7ef79d`:** 1,051 sign-in and permission tests and 668 web tests, lint and types pass; the admin-view and menu browser tests pass in Chromium.
+- **Security findings:** none. An account-only user is not offered the control and the API answers 403.
+- **Known limitations:** the owner's admin view has no account data by design.
+- **Outstanding dependencies:** the owner's "merge N" (critical: sign-in code and a CI workflow line).
+- **Next recommended task:** S2-13b (#110).
+
 ## 2026-12-25 S2-16 Part B (#277): no new risk while the environment is unverified (Claude Web, cloud session)
 - **Objective:** the bot takes no new risk when the platform cannot prove which environment it is in, and can always reduce risk.
 - **Implementation completed:** the risk service checks the environment on every decision, right after the halt, with the same reader the API uses. Unverified refuses the entry with `environment_unverified` and the reasons. A table says which actions add risk; the order-path tickets reuse it, and the rules for cancelling and reducing are now acceptance criteria of S4-08, S4-10, S4-11, S4-15 and S6-05.
@@ -313,6 +339,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the API gives no halt state to the admin view, so that view says so in words. The environment reads UNVERIFIED until S2-15d (#287). Orders, Research and Overview move onto the new components in #285 and #286.
 - **Outstanding dependencies:** #278, #279, #280.
 - **Next recommended task:** S2-15c (#284) and S2-15a (#281).
+
 
 ## 2026-12-25 S2-18 (#291), S2-19 (#292), S2-17 Part B (#290): Markets, Performance and System Health pages (Claude Code, cloud session)
 - **Objective:** three more menu items open real pages fed by reads that already exist.

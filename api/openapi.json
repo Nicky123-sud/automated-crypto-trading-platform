@@ -769,6 +769,10 @@
             ],
             "title": "Active Account Id"
           },
+          "admin_view_available": {
+            "title": "Admin View Available",
+            "type": "boolean"
+          },
           "as_of": {
             "format": "date-time",
             "title": "As Of",
@@ -792,6 +796,7 @@
           "context",
           "active_account_id",
           "accounts",
+          "admin_view_available",
           "expires_at",
           "as_of"
         ],

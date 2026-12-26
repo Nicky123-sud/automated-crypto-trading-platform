@@ -678,7 +678,7 @@ jobs:
           exit 0
       - name: The tool's tests on Windows
         shell: pwsh
-        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py -q --no-cov
+        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py engine/tests/test_backup_tool.py -q --no-cov
 
   # S2-11 (A43): end-to-end tests, image scanning and DAST. Every job: contents: read (workflow
   # default), actions pinned by SHA, scanners pinned by image digest, no secrets (every value is
@@ -714,7 +714,7 @@ jobs:
           echo "WEBAUTHN_ORIGINS=http://localhost:3000" >> infra/compose/.env
       - name: Start db, redis and api (no exchange feed, no bot)
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
-      - name: Migrate, provision api_login, seed two users (credentials stay in RUNNER_TEMP)
+      - name: Migrate, provision api_login, seed three users (credentials stay in RUNNER_TEMP)
         run: |
           set -a; . infra/compose/.env; set +a
           export DATABASE_URL="postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.0.0.1:5432/trading"

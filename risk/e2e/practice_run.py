@@ -738,7 +738,9 @@ class Run:
         self.check(
             "the cause is the loss, with equity known", pauses == ["daily_loss_limit"], pauses
         )
-        self.check("equity was known at that moment", self.equity_is_current(), self.equity())
+        self.check("equity was known at that moment", self.equity() > 0, self.equity())
+        # The feed records every ten seconds: the last sale may be newer than its last round.
+        self.wait("and the next round has it at the books' value", self.equity_is_current, 20)
 
         self.rows("SELECT halt_apply(:a, 'L2', 'end-to-end check', 'practice e2e', NULL)")
         self.check(
