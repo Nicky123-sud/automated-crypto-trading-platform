@@ -119,3 +119,20 @@ export function formatPercent(fraction: string | null | undefined): string | nul
   const shifted = formatDecimal(`${plain.replace(/,/g, "")}E2`, { places: 2 });
   return shifted === null ? null : `${shifted}%`;
 }
+
+/**
+ * Every digit that was served, with at least two decimals and no zeros after them: "1000.00000000"
+ * -> "1,000.00", "-0.00400000" -> "-0.004". For figures next to a limit, where rounding could show
+ * "0.00" for an account that is below its floor.
+ */
+export function formatExact(value: string | null | undefined): string | null {
+  const [integer, fraction = ""] = formatDecimal(value)?.split(".") ?? [];
+  return integer === undefined ? null : `${integer}.${fraction.replace(/0+$/, "").padEnd(2, "0")}`;
+}
+
+/** A fraction as a percentage with every digit served: "0.005" -> "0.5%", "0.012346" -> "1.2346%". */
+export function formatPercentExact(fraction: string | null | undefined): string | null {
+  const plain = formatDecimal(fraction);
+  const shifted = plain === null ? null : formatDecimal(`${plain.replace(/,/g, "")}E2`);
+  return shifted === null ? null : `${shifted.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "")}%`;
+}
