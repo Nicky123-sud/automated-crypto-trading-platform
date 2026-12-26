@@ -69,13 +69,14 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 ## 2026-12-26 S6-14 Part A (#332): the local stack comes back by itself (Claude Web, cloud session)
 - **Objective:** a crash, a Docker restart or a reboot no longer needs a person, and changes no halt.
-- **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`.
+- **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`; the risk service counts only a reconciliation that succeeded after it started itself.
 - **Technical decisions:** `unless-stopped`, so `stop` stays a stop. A failure is counted and shown, not hidden. The five minutes and the limits are operating values, not trading limits.
-- **Files changed:** `infra/compose/compose.yaml`, `engine/launcher/__main__.py`, `scripts/afrikafx.py`, `.github/scripts/local_start_check.py`, their tests, two runbooks, this file.
-- **Tests executed (local, VERIFIED):** 1,220 engine and tool tests passed, 4 skipped (testnet). The real database and Redis containers were ended with `kill -9` and came back healthy with a count of 1; after `stop` they stayed stopped.
+- **Entries after a restart:** the wait for a reconciliation existed (S4-12), but if the whole stack was back within two minutes, the last success from before still counted. Now the entry is refused with `reconciliation_pending` until the next check, at most a minute. It only adds refusals. Test: `test_after_the_service_starts_only_a_later_check_lets_an_entry_through`.
+- **Files changed:** `infra/compose/compose.yaml`, `risk/src/riskengine/app.py`, `engine/launcher/__main__.py`, `scripts/afrikafx.py`, `.github/scripts/local_start_check.py`, their tests, two runbooks, this file.
+- **Tests executed (local, VERIFIED):** 1,221 engine and tool tests passed, 4 skipped (testnet), and all 772 risk tests with a real database. The real database and Redis containers were ended with `kill -9` and came back healthy with a count of 1; after `stop` they stayed stopped.
 - **NOT VERIFIED until CI runs:** `local-start` now ends each of the eight services in turn, fills the backend's memory, and restarts Docker once with every halt set and once with none.
 - **Security findings:** none. No new port, secret or permission.
-- **Known limitations:** no reconciliation gate after a restart exists for testnet (#327); in practice mode the risk service refuses entries without a fresh balance. Windows and a real reboot are not tested. The 72-hour run needs the owner's laptop, so **#332 stays open**.
+- **Known limitations:** the testnet reconciler that writes these runs is #327. Windows and a real reboot are not tested. The 72-hour run needs the owner's laptop, so **#332 stays open**.
 - **Outstanding dependencies:** #333 (this is stacked on it); independent review; the owner's "merge N" (critical).
 - **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
 

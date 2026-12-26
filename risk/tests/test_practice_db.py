@@ -512,6 +512,25 @@ def test_entries_wait_for_the_first_check_after_a_start(
     assert desk.ask()["reasons"] == ["reconciliation_pending"]
 
 
+def test_after_the_service_starts_only_a_later_check_lets_an_entry_through(desk: Practice) -> None:
+    """S6-14: the whole stack stopped and is back within two minutes. The last check still looks
+    fresh, but nothing has been compared since, so the entry waits."""
+    assert desk.ask()["decision"] == "approve"
+    engine = create_async_engine(desk.url)
+    restarted = create_app(
+        engine,
+        TEST_KEY,
+        limits=LIMITS,
+        practice_filters=FILTERS,
+        adjust=open_gate,
+        since=datetime.now(UTC),
+    )
+    desk.client = signing_client(restarted)
+    assert desk.ask()["reasons"] == ["reconciliation_pending"]
+    desk.run(lambda conn: practice.reconcile(conn, desk.account, "timer"))
+    assert desk.ask("ETH/USDT")["decision"] == "approve"  # the first one took BTC's room
+
+
 def test_two_entries_at_once_never_both_take_the_last_exposure(desk: Practice) -> None:
     """Eight identical entries at the same moment; the pair cap has room for one."""
     with ThreadPoolExecutor(8) as pool:

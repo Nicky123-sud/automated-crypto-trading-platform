@@ -83,7 +83,7 @@ import time
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
@@ -216,13 +216,15 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     limits: Limits | None = None,
     practice_filters: Mapping[str, SymbolRules] | None = None,
     adjust: Callable[[PreTrade], PreTrade] | None = None,
+    since: datetime | None = None,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
     limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
     filters of practice orders (ADR-017). ``clock`` (authentication), ``now``
     (the UTC day, equity freshness) and ``adjust`` (the pre-trade inputs, to reach checks behind a
     gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
-    them, and a test checks that."""
+    them, and a test checks that. ``since`` is when this service started: only a reconciliation
+    that succeeded later counts (S6-14). ``None``, for tests, counts any fresh one."""
     if len(key) < auth.MIN_KEY_LENGTH:
         raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
     if previous_key is not None and (
@@ -286,7 +288,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 started,
                 lambda: utc(now()),
                 caller=_caller(request),
-                inputs=_Inputs(limits, practice_filters or {}, adjust),
+                inputs=_Inputs(limits, practice_filters or {}, adjust, since),
             )
         except Exception as exc:
             log.error("approval_internal_error", error_type=type(exc).__name__)
@@ -357,6 +359,7 @@ class _Inputs:
     limits: Limits | None = None
     practice_filters: Mapping[str, SymbolRules] = field(default_factory=dict)
     adjust: Callable[[PreTrade], PreTrade] | None = None
+    since: datetime | None = None
 
     async def pre_trade(
         self,
@@ -623,16 +626,25 @@ async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
         return None
 
 
-async def _reconciliation_of(engine: AsyncEngine | None, account_id: UUID) -> Reconciliation | None:
-    """The account's reconciliation (S4-12); ``None`` (refuse) if it cannot be read."""
+async def _reconciliation_of(
+    engine: AsyncEngine | None, account_id: UUID, since: datetime | None
+) -> Reconciliation | None:
+    """The account's reconciliation (S4-12); ``None`` (refuse) if it cannot be read.
+
+    A success from before this service started does not count (S6-14): after the whole stack
+    stopped, the last one can still look fresh although nothing has been compared since."""
     if engine is None:
         return None
     try:
         async with engine.begin() as conn:
-            return await read_reconciliation(conn, account_id)
+            found = await read_reconciliation(conn, account_id)
     except Exception as exc:
         log.error("reconciliation_unreadable", error_type=type(exc).__name__)
         return None
+    success = found.last_success_at
+    if since is not None and success is not None and success <= since:
+        return replace(found, last_success_at=None)
+    return found
 
 
 async def _daily_of(engine: AsyncEngine | None, account_id: UUID, now: datetime) -> Daily | None:
@@ -752,7 +764,7 @@ async def _approve(  # noqa: PLR0911, PLR0913 - one refusal per kind; body, data
     else:
         now = clock()
         halt = await _halt_of(engine, valid.account_id)
-        reconciled = await _reconciliation_of(engine, valid.account_id)
+        reconciled = await _reconciliation_of(engine, valid.account_id, inputs.since)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
         pre = await _inputs_of(engine, inputs, valid, capital, now)
@@ -830,4 +842,5 @@ def create_app_from_env() -> FastAPI:
         key_map=key_map,
         limits=limits,
         practice_filters=practice.filters_from_env(os.environ),
+        since=datetime.now(UTC),
     )
