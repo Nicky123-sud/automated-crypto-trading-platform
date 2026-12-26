@@ -96,10 +96,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** `POST /api/v1/auth/password`, migration 0031 (one function, no table change), the page `/settings`. Details in SECURITY_CONTROLS 5.1.
 - **Files changed:** `api/src/tradeapi/auth/`, `db/migrations/versions/0031_password_change.py`, `web/src/features/settings/`, `web/src/api/`, `.github/scripts/e2e_seed.py` (a fourth throwaway user), tests, the TD-31, S2-23 and TD-54 tickets, `BACKLOG.md`.
 - **Tests executed (VERIFIED, local):** sign-in and access tests 1,035 passed; other API tests 851 passed; database tests 643 passed; web 316 passed, lint, types and build pass; seed test 34 passed; browser test `password.spec.ts` passed in Chromium (3 with the sign-ins).
-- **Update on `main` at `d7ef79d`, with #394 and #395 merged in:** 1,737 API, 899 database and 687 web tests, lint, types and the build pass.
+- **Update on `main`, with #394, #395 and #389 in:** 1,737 API, 899 database and 747 web tests, lint, types and the build pass.
 - **Security findings:** none new. ASVS 2.1.5, 2.1.6 and 3.3.3 now pass; 2.1.7, 2.2.3 and 2.8.5 stay open (Parts B and C).
 - **Known limitations:** common passwords are not screened (Part B).
-- **Outstanding dependencies:** #394 and #395 merge first; the owner's "merge N" (critical: auth, migration).
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 403" on 26 Dec 2026.
 - **Next recommended task:** TD-54 (#381), the forgotten-password link the owner chose.
 
 ## 2026-12-25 TD-57 (#386): a screen to set the practice account's starting balance (Claude Code, cloud session)
