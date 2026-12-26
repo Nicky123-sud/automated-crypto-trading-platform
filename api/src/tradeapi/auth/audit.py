@@ -30,6 +30,7 @@ Action = Literal[
     "auth.account.switch",
     "auth.context.switch",
     "auth.logout",
+    "auth.session.ended",  # TD-32: the user ended one of their own sessions from the list
     "auth.bootstrap",
     # S2-05: hardware keys and step-up
     "auth.webauthn.registered",
