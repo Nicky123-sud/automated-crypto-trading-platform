@@ -8,7 +8,7 @@ An issue is done only when all of these hold. Generated code is not evidence.
 
 1. Every acceptance criterion in the issue specification is met, and the evidence is linked: CI run, test output, log or screenshot.
 2. Tests were added for the new behaviour and ran. The result is quoted from the output, not summarised from memory.
-3. `quality`, `security`, `database`, `stack`, `terraform` and `governance-checks` are green on the PR. Nothing was skipped, suppressed or deleted to get there.
+3. `quality`, `quality-services`, `quality-api`, `security`, `database`, `stack`, `terraform` and `governance-checks` are green on the PR. Nothing was skipped, suppressed or deleted to get there.
 4. Coverage gates hold: `libs/tradecore` ≥ 95%; risk-engine code ≥ 80%, with a 95% target on financial calculations.
 5. Money and quantities use `Decimal`; the no-float check passes.
 6. No secret, `.env`, key or live configuration is committed; `dry_run` stays true.

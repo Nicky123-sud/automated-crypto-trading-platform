@@ -1,5 +1,5 @@
 /**
- * Two reads added by S2-15d and S2-20, kept out of `client.ts`, which those tickets may not change.
+ * Three reads added by S2-15d, S2-20 and S4-26, kept out of `client.ts`, which those tickets may not change.
  * GET only: this file cannot send a change. Same origin, nothing cached, and an answer that does
  * not come within ten seconds is a failure, so an old value never stays on screen as current.
  * Requests go through the shared `browserFetch`: a page refreshing itself must not count as use (A67).
@@ -9,6 +9,8 @@ import type { components } from "./schema";
 
 export type StrategyConfigs = components["schemas"]["ListOut"];
 export type StrategyConfig = components["schemas"]["ConfigOut"];
+export type SignalPage = components["schemas"]["SignalPage"];
+export type SignalItem = components["schemas"]["SignalOut"];
 /** Checked where it is used: only a known mode that the API calls verified is ever named. */
 export type EnvironmentAnswer = Record<string, unknown>;
 
@@ -52,5 +54,19 @@ export async function readStrategies(fetcher: Fetcher = browserFetch): Promise<A
   if (!result.ok) return result;
   return Array.isArray(result.data.configs) && isRecord(result.data.in_force)
     ? { ok: true, data: result.data as unknown as StrategyConfigs }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+/** The account's entry signals, newest candle first; the API answers 404 for any other account. */
+export async function readSignals(
+  accountId: string,
+  cursor?: string,
+  fetcher: Fetcher = browserFetch,
+): Promise<ApiResult<SignalPage>> {
+  const query = cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`;
+  const result = await get(`/api/v1/accounts/${encodeURIComponent(accountId)}/signals${query}`, fetcher);
+  if (!result.ok) return result;
+  return Array.isArray(result.data.items)
+    ? { ok: true, data: result.data as unknown as SignalPage }
     : { ok: false, status: 200, code: "invalid_response" };
 }

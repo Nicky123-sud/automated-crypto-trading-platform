@@ -159,6 +159,7 @@ class Run:
         self.account = uuid.uuid4()
         self.work = Path(tempfile.mkdtemp(prefix="practice-e2e-"))
         self.bot_db = self.work / "user_data" / "tradesv3.dryrun.sqlite"
+        self.asked: set[Decimal] = set()  # the stops of this script's own direct requests
         self.version = 0  # of the approved configuration the direct requests name
         self.children: dict[str, subprocess.Popen[bytes]] = {}
         self.failed = 0
@@ -238,6 +239,32 @@ class Run:
         return all(v == ("cancelled", "buy") for v in gone.values()) and bots == {
             ref: state for ref, (state, _) in ours.items() if ref not in gone
         }
+
+    def signals(self) -> dict[tuple[str, str, datetime], tuple[str, set[str], str | None]]:
+        """S4-26: what the dashboard reads, by pair, version and candle (each is one row)."""
+        found = self.rows("SELECT * FROM trading_signal_page(:a, NULL, NULL, 1000)")
+        rows = {
+            (r.symbol, r.config_version, r.candle_at): (r.outcome, set(r.reasons), r.order_state)
+            for r in found
+        }
+        if len(rows) != len(found):
+            raise SystemExit("a signal is on record twice")
+        return rows
+
+    def unrecorded_signals(self) -> list[Any]:
+        """The bot's own requests to trade whose signal is not on record as asked."""
+        known = {key for key, found in self.signals().items() if found[0] != "not_asked"}
+        missing = []
+        for pair, version, at, stop in self.rows(
+            "SELECT symbol, config_version, signal_ts, stop_price FROM risk_approvals"
+            " WHERE account_id = :a"
+        ):
+            now = at.replace(minute=at.minute // 5 * 5, second=0, microsecond=0)
+            # The last closed 5-minute candle, or the one before it while the new one arrives.
+            candles = [now - timedelta(minutes=m) for m in (5, 10)]
+            if stop not in self.asked and not any((pair, version, c) in known for c in candles):
+                missing.append((pair, version, at))
+        return missing
 
     def refusals(self, pair: str) -> set[str]:
         found = self.rows(
@@ -383,7 +410,16 @@ class Run:
             RISK_SERVICE_KEY=self.key,
             TRADEPLAT_RISK_CONFIG=str(ROOT / "config" / "risk.toml"),
             TRADEPLAT_PRACTICE_FILTERS=str(ROOT / "config" / "practice_filters.toml"),
+            TRADING_MODE="paper",
+            TRADEPLAT_ENGINE_CONFIG=str(self.engine_config()),
         )
+
+    def engine_config(self, **changes: object) -> Path:
+        """The bot's configuration as the risk service reads it: a copy the run can change."""
+        config = json.loads((ROOT / "engine" / "config" / "config.dry-run.json").read_text())
+        path = self.work / "engine-config.json"
+        path.write_text(json.dumps(config | changes))
+        return path
 
     def practice_feed(self) -> None:
         # The first tick as of just after midnight, as for a feed that was running then.
@@ -514,6 +550,7 @@ class Run:
         request = EntryRequest(
             pair, D(entry), D(stop), D(0), D("0.001"), D(CAPITAL), datetime.now(UTC)
         )
+        self.asked.add(D(stop))
         if self.client().size(request).approved:
             return "approved"
         found = self.rows(
@@ -616,8 +653,20 @@ class Run:
         cash = "cash: no_approved_configuration"
         self.wait("a withdrawal puts the bot in cash", lambda: cash in self.beats()[-1])
         self.check("the open position is kept", self.bot_money()[1]["ETH"] > 0)
+        # S2-16: only the risk service's copy of the configuration is unsafe; the bot's is not.
+        self.engine_config(force_entry_enable=True)
+        self.check(
+            "an unverified environment refuses an entry",
+            (why := self.direct("BNB/USDT", "500", "484.5"))
+            == "environment_unverified,environment:engine_config_refused",
+            why,
+        )
         self.market.prices["ETHUSDT"] = D("1945")
-        self.wait("a fall still closes ETH and reaches the books", lambda: len(self.fills()) == 4)
+        self.wait(
+            "a fall still closes ETH and reaches the books, environment unverified or not",
+            lambda: len(self.fills()) == 4,
+        )
+        self.engine_config()
         self.approve("0.9")
         answer = self.client().configurations()
         self.check(
@@ -689,7 +738,9 @@ class Run:
         self.check(
             "the cause is the loss, with equity known", pauses == ["daily_loss_limit"], pauses
         )
-        self.check("equity was known at that moment", self.equity_is_current(), self.equity())
+        self.check("equity was known at that moment", self.equity() > 0, self.equity())
+        # The feed records every ten seconds: the last sale may be newer than its last round.
+        self.wait("and the next round has it at the books' value", self.equity_is_current, 20)
 
         self.rows("SELECT halt_apply(:a, 'L2', 'end-to-end check', 'practice e2e', NULL)")
         self.check(
@@ -705,6 +756,18 @@ class Run:
         self.check("every check of the books was clean", set(runs) == {"clean"}, runs)
         self.check("no entry was made after the refusals", len(self.fills()) == 6, self.fills())
         self.wait("every order of the bot is on record once, as it ended", self.orders_agree, 30)
+        recorded = lambda: not self.unrecorded_signals()  # noqa: E731
+        self.wait("every signal the bot asked about is on record once, as asked", recorded, 30)
+        seen = list(self.signals().values())
+        told = {outcome for outcome, _, _ in seen}
+        filled = sum(found == ("approved", set(), "filled") for found in seen)
+        self.check("three signals show their filled order", filled == 3, filled)
+        refused = {word for outcome, words, _ in seen if outcome == "refused" for word in words}
+        limits = {"exposure_cap_total", "daily_loss_limit"}
+        self.check(
+            "refused signals show the limit that refused them", refused >= limits, sorted(refused)
+        )
+        self.check("and some were never asked for", "not_asked" in told, sorted(told))
         placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
         self.check("no exchange order was recorded", placed == 0)
 

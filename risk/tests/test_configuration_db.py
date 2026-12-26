@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import TEST_KEY, paper, signing_client
 from riskengine import configuration
 from riskengine.app import create_app
 from riskengine.checks import PreTrade
@@ -142,7 +142,7 @@ def service(risk_url: str, platform_clear: None) -> Iterator[Any]:  # noqa: F811
 
     def at(moment: datetime = NOW, **kw: Any) -> TestClient:
         engine = create_async_engine(risk_url, poolclass=NullPool)
-        app = create_app(engine, TEST_KEY, now=lambda: moment, **kw)
+        app = create_app(engine, TEST_KEY, environment=paper, now=lambda: moment, **kw)
         opened.append(signing_client(app, backend_options=BACKEND))
         return opened[-1].__enter__()
 
@@ -291,7 +291,9 @@ def test_a_change_during_the_decision_counts(owner: Engine, risk_url: str) -> No
         return replace(pre, gate_stub_pass=effective is True, stop_bounds=BOUNDS)
 
     engine = create_async_engine(risk_url, poolclass=NullPool)
-    app = create_app(engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=adjust)
+    app = create_app(
+        engine, TEST_KEY, environment=paper, limits=LIMITS, practice_filters=FILTERS, adjust=adjust
+    )
     desk.client = signing_client(app)
     answer = desk.ask(strategy=STRATEGY, config_version="1")
     assert decided == [True, False]

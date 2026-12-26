@@ -29,6 +29,7 @@ from riskengine.contracts import (
     PracticeClosedOrder,
     PracticeFill,
     PracticeOrders,
+    PracticeSignal,
 )
 
 from engine.strategy import risk_http
@@ -719,6 +720,7 @@ def reporter(answer: Any, signer: Signer | None = None) -> tuple[HttpRiskClient,
     fake.answers["/v1/practice/fills"] = answer
     fake.answers["/v1/practice/orders"] = answer
     fake.answers["/v1/practice/closed-orders"] = answer
+    fake.answers["/v1/practice/signals"] = answer
     client = HttpRiskClient(
         "http://risk:8100",
         KEY,
@@ -737,6 +739,30 @@ def test_a_fill_is_reported_in_the_contracts_notation_and_accepted() -> None:
     assert (sent.quantity, sent.price, sent.order.side) == ("0.50000000", "100.10000000", "buy")
     assert (str(sent.account_id), sent.order.client_order_id) == (ACCOUNT, CLIENT_ID)
     assert sent.filled_at == SIGNAL
+
+
+SEEN = risk_http.Signal(
+    "BTC/USDT",
+    "5m",
+    SIGNAL.astimezone(timezone(timedelta(hours=3))),
+    Decimal("100.2"),
+    None,
+    "refused",
+    "risk_refused",
+    str(uuid.uuid4()),
+)
+
+
+def test_a_signal_is_reported_in_the_contracts_notation() -> None:
+    client, fake = reporter((200, b'{"recorded": true, "result": "duplicate"}'))
+    assert client.report_signal(SEEN) is True
+    sent = PracticeSignal.model_validate_json(fake.sent[0][1])
+    assert (sent.strategy, sent.config_version, sent.entry_price) == ("s", "v", "100.20000000")
+    assert (sent.candle_at, sent.stop_price, str(sent.request_id)) == (
+        SIGNAL,
+        None,
+        SEEN.request_id,
+    )
 
 
 @pytest.mark.parametrize(
@@ -758,6 +784,7 @@ def test_anything_but_recorded_is_not_delivered(answer: Any) -> None:
     assert client.report_fill(FILL) is False
     assert client.report_open_orders([PLACED], SIGNAL) is False
     assert client.report_closed_order(PLACED) is False
+    assert client.report_signal(SEEN) is False
 
 
 def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:

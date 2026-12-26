@@ -10,25 +10,39 @@ It drives ``scripts/afrikafx.py`` exactly as the owner does and proves, in the r
 2. Before the owner exists the simulated balance belongs to nobody (``unavailable``, no number).
 3. After ``start`` again, the owner's dashboard reads the practice bot's balance as ``simulated``;
    security-key registration is configured.
-4. ``stop`` then ``start`` keeps the data: the same session still works.
-5. No secret from ``.env`` appears in anything the tool prints.
+4. Once the account has a practice starting balance, ``start`` also runs the practice price and
+   balance service: it records the balance, and the bot serves the same account (TD-56).
+5. ``stop`` then ``start`` keeps the data: the same session still works.
+6. ``backup`` makes an encrypted copy, ``restore-check`` proves it in a separate database and erases
+   again a person erased since, a damaged copy is refused and a failed backup shows in ``status``.
+   With the database gone, a restore that fails halfway can be repeated; then ``restore`` and
+   ``start`` bring everything back, halted although the backup was made without a halt. The old
+   session is ended and the same login works (S6-15).
+7. No secret from ``.env`` appears in anything the tool prints.
 
 It prints statuses, source labels and the tool's own report: never a password, code or cookie.
 """
 
 from __future__ import annotations
 
+import base64
 import http.client
+import json
 import os
 import secrets
+import shutil
 import subprocess  # nosec B404
 import sys
+import tempfile
 from pathlib import Path
 
 import pyotp
 from stack_auth_smoke import AUTH, EMAIL, Client, bootstrap
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from afrikafx_backup import seal, unseal  # noqa: E402 - after the path above
+
 ENV_FILE = ROOT / "infra" / "compose" / ".env"
 TOOL = [sys.executable, str(ROOT / "scripts" / "afrikafx.py")]
 
@@ -66,9 +80,7 @@ def http_status(port: int, path: str) -> int:
     return status
 
 
-def sign_in() -> Client:
-    password = secrets.token_urlsafe(24)
-    secret = bootstrap(password)
+def sign_in(password: str, secret: str) -> Client:
     client = Client()
     _, body = client.request("GET", f"{AUTH}/csrf")
     client.csrf = str(body.get("csrf", ""))
@@ -86,6 +98,128 @@ def portfolio(client: Client, expected: str) -> None:
     check("portfolio has a value", body.get("total_in_stake") is not None, expected == "simulated")
 
 
+def sql(statement: str) -> str:
+    compose = ("docker", "compose", "-f", "infra/compose/compose.yaml")
+    psql = ("psql", "-U", "trading_owner", "-d", "trading", "-qtAc", statement)
+    done = subprocess.run(  # nosec B603
+        [*compose, "exec", "-T", "db", *psql], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    return done.stdout.strip()
+
+
+def bot_version() -> object:
+    values = env_values()
+    login = f"{values['FREQTRADE_API_USERNAME']}:{values['FREQTRADE_API_PASSWORD']}"
+    headers = {"Authorization": "Basic " + base64.b64encode(login.encode()).decode()}
+    connection = http.client.HTTPConnection("127.0.0.1", 8080, timeout=10)
+    connection.request("GET", "/api/v1/show_config", headers=headers)
+    config = json.loads(connection.getresponse().read())
+    connection.close()
+    return config.get("strategy_version")
+
+
+# In use the owner sets this once through the API with a security key; CI has none.
+PRACTICE_BALANCE = """
+INSERT INTO capital_floor_state
+       (account_id, starting_capital, label, floor, high_water_equity, set_by)
+SELECT m.account_id, 1000, 'simulated', 900, 1000, u.id
+  FROM users u JOIN account_memberships m ON m.user_id = u.id AND m.role = 'account_owner'
+ WHERE u.platform_role = 'owner'
+"""
+
+
+def practice_account() -> None:
+    before = tool("status")
+    check("no practice balance is said", "practice starting balance first" in before, True)
+    sql(PRACTICE_BALANCE)
+    tool("start", "--no-browser")
+    # Prices come from Binance's public host. Without them an account that holds no coin still has
+    # a known balance, so this does not depend on that host.
+    check("practice balance recorded", sql("SELECT count(*) > 0 FROM equity_snapshots"), "t")
+    halted = sql("SELECT bool_and(halted) FROM halt_state")
+    check("every halt is still in place", halted, "t")
+    # Not from its log: the line scrolls away behind Freqtrade's own messages.
+    check(
+        "the bot asked for this account's strategy",
+        bot_version(),
+        "cash: no_approved_configuration",
+    )
+
+
+ADD_PERSON = """
+INSERT INTO users (id, email_hash, email_ct, email_nonce, password_hash)
+VALUES ('c0ffee00-0000-4000-8000-000000000333', repeat('3', 64), '\\x01',
+        decode(repeat('00', 12), 'hex'), 'none')
+"""
+# In use the owner erases a person through the API with a security key; CI has none.
+ERASE_PERSON = """
+SELECT set_config('app.user_id', u.id::text, true), set_config('app.scope', 'platform', true),
+       (SELECT result FROM platform_erase_user(u.id,
+                'c0ffee00-0000-4000-8000-000000000333', gen_random_uuid()))
+  FROM users u WHERE u.platform_role = 'owner'
+"""
+
+
+def wrong_facts(copy: Path, half: Path) -> None:
+    """A backup that opens and restores, and then turns out not to hold what it says."""
+    key = base64.b64decode(env_values()["BACKUP_KEY"])
+    with copy.open("rb") as source, half.open("wb") as out:
+        frames = unseal(source, key)
+        facts = json.loads(next(frames))
+        facts["tables"]["users"][1] = "0" * 32
+        seal(out, key, (json.dumps(facts).encode(), *frames))
+
+
+def backups(client: Client, password: str, secret: str) -> None:
+    with tempfile.TemporaryDirectory(prefix="bk") as folder:
+        sql(ADD_PERSON)
+        # The backup is made without a halt: what comes back must be halted all the same.
+        sql("UPDATE halt_state SET halted = false, level = NULL, reason = 'ci' WHERE halted")
+        made = tool("backup", "--folder", folder)
+        check("the key's own copy is asked for", "Keep a copy of it" in made, True)
+        (copy,) = Path(folder).glob("*.backup")
+        erased = sql(ERASE_PERSON).endswith("ok")
+        check("a person is erased after the backup", erased, True)
+        drill = tool("restore-check")
+        for words in ("PASSED", "Capital ledger: identical", "1 erased again"):
+            check(f"the restore check says '{words}'", words in drill, True)
+
+        damaged = Path(folder) / "damaged"
+        damaged.write_bytes(copy.read_bytes()[:-1])
+        tool("restore-check", "--file", str(damaged), expect=1)
+        refused = tool("restore", "--file", str(copy), expect=1)
+        check("a database in use is not replaced", "not empty" in refused, True)
+
+        compose = ("docker", "compose", "-f", "infra/compose/compose.yaml")
+        profiles = [
+            part for name in ("web", "marketfeed", "practice") for part in ("--profile", name)
+        ]
+        subprocess.run([*compose, *profiles, "down", "-v"], cwd=ROOT, check=True)  # nosec B603
+        half = Path(folder) / "half"
+        wrong_facts(copy, half)
+        tool("restore", "--file", str(half), expect=1)
+        back = tool("restore", "--file", str(copy))
+        check("the restore says everything is halted", "everything is halted" in back, True)
+        check("every halt is set", sql("SELECT bool_and(halted) FROM halt_state"), "t")
+        tool("start", "--no-build", "--no-browser")
+        status, _ = client.request("GET", "/api/v1/portfolio")
+        check("the session from before the restore is ended", status, 401)
+        portfolio(sign_in(password, secret), "simulated")
+        check(
+            "the backup's own person is back",
+            sql("SELECT count(*) FROM users WHERE id = 'c0ffee00-0000-4000-8000-000000000333'"),
+            "1",
+        )
+
+        tool("backup")
+        shutil.rmtree(folder)
+        Path(folder).write_text("not a folder any more")
+        tool("backup", expect=1)
+        check("a failed backup is visible", "PROBLEM  Backups" in tool("status", expect=1), True)
+        Path(folder).unlink()
+        Path(folder).mkdir()
+
+
 def main() -> int:
     if ENV_FILE.exists():
         raise SystemExit("infra/compose/.env exists: this check only runs on a clean machine")
@@ -97,7 +231,9 @@ def main() -> int:
     owner_url = f"trading_owner:{values['POSTGRES_PASSWORD']}@127.0.0.1:5432/trading"
     os.environ.update(values)
     os.environ["DATABASE_URL"] = f"postgresql+psycopg://{owner_url}"
-    client = sign_in()
+    password = secrets.token_urlsafe(24)
+    secret = bootstrap(password)
+    client = sign_in(password, secret)
     portfolio(client, "unavailable")
 
     tool("start", "--no-build", "--no-browser")
@@ -111,11 +247,14 @@ def main() -> int:
     )
     check("security keys are configured (a wrong code is refused, not 503)", status != 503, True)
 
+    practice_account()
+
     tool("stop")
     tool("status", expect=1)
     tool("start", "--no-build", "--no-browser")
     portfolio(client, "simulated")
     tool("status")
+    backups(client, password, secret)
     tool("stop")
     return 0
 

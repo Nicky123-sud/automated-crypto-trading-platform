@@ -18,7 +18,7 @@ import type {
   Prices,
   SystemHealth,
 } from "../../src/api/client";
-import type { StrategyConfigs } from "../../src/api/reads";
+import type { SignalPage, StrategyConfigs } from "../../src/api/reads";
 import type { OwnSessions, SecurityKey } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
@@ -36,6 +36,7 @@ const session = (view: View): CurrentSession => ({
   context: view,
   accounts: [{ account_id: ACCOUNT_ID, display_name: "Example account", role: "account_owner" }],
   active_account_id: ACCOUNT_ID,
+  admin_view_available: view === "admin",
   as_of: T,
   expires_at: "2026-01-15T18:00:00.000Z",
 });
@@ -184,6 +185,16 @@ const strategies: StrategyConfigs = {
   in_force: { example_strategy: "c1" },
 };
 
+const signal = { strategy: "example_strategy", config_version: "1", timeframe: "1h", candle_at: "2026-01-15T11:00:00.000Z", updated_at: T, source };
+const signals: SignalPage = {
+  as_of: T,
+  next_cursor: "next",
+  items: [
+    { ...signal, id: "s1", pair: "BTC/USDT", outcome: "approved", order_state: "filled", reasons: [], entry_price: "50000.00", stop_price: "49000.00" },
+    { ...signal, id: "s2", pair: "ETH/USDT", outcome: "refused", order_state: null, reasons: ["strategy_no_g2_pass", "spread_too_wide"], entry_price: "2500.00", stop_price: null },
+  ],
+};
+
 const keys: SecurityKey[] = [
   { id: "k1", label: "Example key", aaguid: null, transports: ["usb"], backup_eligible: false, backup_state: false, created_at: T, last_used_at: null, revoked_at: null, revoked_reason: null },
 ];
@@ -218,6 +229,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/backtests/${RUN_ID}`]: run,
     "/not-trading-because": notTrading,
     "/strategies": strategies,
+    [`/accounts/${ACCOUNT_ID}/signals`]: signals,
     "/webauthn/credentials": keys,
     "/auth/sessions": ownSessions,
   };

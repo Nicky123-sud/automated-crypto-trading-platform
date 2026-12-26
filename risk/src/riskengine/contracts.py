@@ -61,6 +61,8 @@ __all__ = [
     "PracticeFill",
     "PracticeOrder",
     "PracticeOrders",
+    "PracticeReport",
+    "PracticeSignal",
     "canonical_uuid",
     "unique_keys",
 ]
@@ -161,12 +163,17 @@ class PracticeOrder(BaseModel):
         return self
 
 
-class PracticeOrders(BaseModel):
-    """``POST /v1/practice/orders``: **every** order of the account that is open now."""
+class PracticeReport(BaseModel):
+    """What a practice account's bot reports (ADR-017)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     account_id: CanonicalUUID
+
+
+class PracticeOrders(PracticeReport):
+    """``POST /v1/practice/orders``: **every** order of the account that is open now."""
+
     listed_at: IsoTimestamp  # the bot's clock, as each order's placed_at
     open_orders: list[PracticeOrder] = Field(max_length=MAX_OPEN_ORDERS)
 
@@ -177,13 +184,10 @@ class PracticeOrders(BaseModel):
         return self
 
 
-class PracticeFill(BaseModel):
+class PracticeFill(PracticeReport):
     """``POST /v1/practice/fills`` (ADR-017): one filled simulated order of a practice account.
     ``quantity`` and ``price`` are the fill's; ``order`` is the order as placed."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    account_id: CanonicalUUID
     order: PracticeOrder
     quantity: DecimalString
     price: DecimalString
@@ -191,13 +195,10 @@ class PracticeFill(BaseModel):
     reported_at: IsoTimestamp  # when the bot reported it, the same clock as a list's listed_at
 
 
-class PracticeClosedOrder(BaseModel):
+class PracticeClosedOrder(PracticeReport):
     """``POST /v1/practice/closed-orders`` (TD-51): an exit order that closed without a fill. A
     filled order arrives with its fill; Freqtrade deletes an entry that never filled."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    account_id: CanonicalUUID
     order: PracticeOrder
     reported_at: IsoTimestamp  # as PracticeFill
 
@@ -205,6 +206,30 @@ class PracticeClosedOrder(BaseModel):
     def _exit(self) -> Self:
         if self.order.side != "sell":
             raise ValueError("only an exit order is reported without a fill")
+        return self
+
+
+class PracticeSignal(PracticeReport):
+    """``POST /v1/practice/signals`` (S4-26): one entry signal of a practice account's bot and what
+    became of it. ``request_id`` names the approval request that decided it, if one was sent."""
+
+    strategy: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    config_version: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    symbol: Literal["BTC/USDT", "ETH/USDT", "BNB/USDT"]
+    timeframe: str = Field(pattern=r"^[1-9][0-9]?[mhdw]$")
+    candle_at: IsoTimestamp
+    entry_price: DecimalString
+    stop_price: DecimalString | None
+    outcome: Literal["approved", "refused", "not_asked"]
+    reason: str | None = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    request_id: CanonicalUUID | None
+
+    @model_validator(mode="after")
+    def _explained(self) -> Self:
+        if (self.outcome == "approved") != (self.reason is None):
+            raise ValueError("a reason is needed unless the signal was approved")
+        if self.outcome == "approved" and self.request_id is None:
+            raise ValueError("an approved signal names its approval request")
         return self
 
 

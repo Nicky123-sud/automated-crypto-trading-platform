@@ -101,6 +101,7 @@ Permission matrix for the session's own account, generated from `tradeapi.rbac.m
 |---|---|---|
 | Deny by default | `check_declarations` at app creation and in the lifespan | `api/tests/rbac/test_startup_check.py` |
 | Matrix | Every route x six principals x own/other account over HTTP against the real database, plus the pure decision against the hand-written matrix | `api/tests/rbac/test_matrix.py`, `api/tests/rbac/test_roles.py` |
+| Entering and leaving the admin view (TD-41, dashboard) | The account menu offers it only when `GET /api/v1/auth/session` says `admin_view_available` (the caller's own platform role, computed by the server, never a role name). Each switch needs a fresh authenticator code, which is sent once and never kept. A switch loads the dashboard again from the start, so no value of the previous view stays in the page. The flag only decides what is drawn: `POST /api/v1/auth/context` checks the role itself | `test_only_a_platform_role_is_offered_the_admin_view`, `web/src/features/admin-view/ViewSwitch.test.tsx`, `web/e2e/admin-view.spec.ts` |
 | No direct reads of `users` | Migration 0004 revokes `SELECT ON users FROM api_app`; `auth_user_by_email` (login only) and `auth_user_by_id` (signed-in user only, never `password_hash`) are SECURITY DEFINER with a fixed `search_path`, executable by `api_app` only | `db/tests/test_users_lookup.py` |
 
 ### 5.3 Hardware-key step-up (S2-05, A39)
