@@ -4,7 +4,7 @@ import type { IChartApi } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 
 import type { ChartBar } from "./chartData";
-import { chartColours, onThemeChange } from "./chartTheme";
+import { candleColours, chartColours, onThemeChange } from "./chartTheme";
 
 /**
  * Candlesticks with TradingView Lightweight Charts 5.3.0 (owner approval, 8 Dec 2026): zoom, pan
@@ -49,10 +49,13 @@ export function CandleChart({ bars, label, extend }: Props) {
         },
         timeScale: { timeVisible: true, secondsVisible: false },
       });
-      const paint = () => chart.applyOptions(chartColours(el));
+      const candles = chart.addSeries(CandlestickSeries);
+      const paint = () => {
+        chart.applyOptions(chartColours(el));
+        candles.applyOptions(candleColours(el));
+      };
       paint();
       const stopListening = onThemeChange(paint);
-      const candles = chart.addSeries(CandlestickSeries);
       candles.setData(bars);
       extend?.(chart);
       chart.timeScale().fitContent();

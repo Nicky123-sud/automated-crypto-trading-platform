@@ -8,6 +8,8 @@
 //
 // No retries: a flaky test is fixed, never retried into green. WebKit is not run: Safari's engine
 // refuses the API's Secure session cookies on http://localhost, so sign-in needs HTTPS (S6).
+import { readdirSync } from "node:fs";
+
 import { defineConfig, devices } from "@playwright/test";
 
 const seeded = Boolean(process.env.E2E_USERS_FILE);
@@ -15,31 +17,69 @@ if (process.env.CI && !seeded) {
   throw new Error("E2E_USERS_FILE is not set: CI must run the full suite, not only the smoke tests");
 }
 
+// CI runs the suite as parts side by side, each on its own stack (TD-59, E2E_PART): `chromium`,
+// `firefox`, and the security-key tests as `chromium-keys-1-of-3` and so on. Without E2E_PART, all of
+// them run together. scripts/check-e2e-parts.mjs proves in CI that no test falls between the parts.
+const part = process.env.E2E_PART;
+
+// Software security keys exist only in Chromium (e2e/keys.ts). Their files are dealt out in turn, so
+// a new one joins a part by itself. A file is never split: its tests share a saved key, in order.
+const KEYS = "*.keys.spec.ts";
+function keyFiles(number: number, of: number): string[] {
+  if (number < 1 || number > of) throw new Error(`E2E_PART: there is no part ${number} of ${of}`);
+  return readdirSync(new URL("./e2e", import.meta.url))
+    .filter((name) => name.endsWith(".keys.spec.ts"))
+    .sort()
+    .filter((_name, index) => index % of === number - 1);
+}
 const smoke = { name: "smoke", testMatch: "smoke.spec.ts", use: { ...devices["Desktop Chrome"] } };
-const full = [
-  smoke,
-  { name: "sign-in", testMatch: "sign-in.setup.ts", use: { ...devices["Desktop Chrome"] } },
-  {
-    name: "chromium",
-    testIgnore: ["smoke.spec.ts", "logout.spec.ts"],
-    dependencies: ["sign-in"],
-    use: { ...devices["Desktop Chrome"] },
-  },
-  {
-    name: "firefox",
-    // *.keys.spec.ts: software security keys exist only in Chromium (e2e/keys.ts).
-    testIgnore: ["logout.spec.ts", "*.keys.spec.ts"],
-    dependencies: ["sign-in"],
-    use: { ...devices["Desktop Firefox"] },
-  },
-  // Last: it signs user B in again and out, which ends no session the others use.
-  {
-    name: "logout",
-    testMatch: "logout.spec.ts",
-    dependencies: ["chromium", "firefox"],
-    use: { ...devices["Desktop Chrome"] },
-  },
-];
+const signIn = {
+  name: "sign-in",
+  testMatch: "sign-in.setup.ts",
+  use: { ...devices["Desktop Chrome"] },
+};
+const chromium = {
+  name: "chromium",
+  testIgnore: ["smoke.spec.ts", "logout.spec.ts"],
+  dependencies: ["sign-in"],
+  use: { ...devices["Desktop Chrome"] },
+};
+const firefox = {
+  name: "firefox",
+  testIgnore: ["logout.spec.ts", KEYS],
+  dependencies: ["sign-in"],
+  use: { ...devices["Desktop Firefox"] },
+};
+// Last: it signs user B in again and out, which ends no session the others use.
+const logout = {
+  name: "logout",
+  testMatch: "logout.spec.ts",
+  dependencies: ["chromium", "firefox"],
+  use: { ...devices["Desktop Chrome"] },
+};
+
+function projects() {
+  const keys = /^chromium-keys-(\d+)-of-(\d+)$/.exec(part ?? "");
+  if (keys) {
+    const testMatch = keyFiles(Number(keys[1]), Number(keys[2]));
+    return testMatch.length > 0 ? [signIn, { ...chromium, testMatch }] : [signIn];
+  }
+  switch (part) {
+    case "chromium":
+      return [
+        smoke,
+        signIn,
+        { ...chromium, testIgnore: [...chromium.testIgnore, KEYS] },
+        { ...logout, dependencies: ["chromium"] },
+      ];
+    case "firefox":
+      return [signIn, firefox];
+    case undefined:
+      return [smoke, signIn, chromium, firefox, logout];
+    default:
+      throw new Error(`E2E_PART: there is no part "${part}"`);
+  }
+}
 
 export default defineConfig({
   testDir: "./e2e",
@@ -55,5 +95,5 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },
-  projects: seeded ? full : [smoke],
+  projects: seeded ? projects() : [smoke],
 });

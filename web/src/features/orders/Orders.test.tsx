@@ -213,3 +213,21 @@ describe("Show older while a page is loading", () => {
     expect(loading).toMatch(/<button[^>]*disabled=""/);
   });
 });
+
+describe("the shared table (S2-15k)", () => {
+  it("orders and fills are captioned tables, and every hidden column is in the row's details", () => {
+    const list = renderToStaticMarkup(<OrderList view={ordersView(orders([order()]))} />);
+    expect(list).toContain('<caption class="visually-hidden">Orders</caption>');
+    for (const name of ["Filled", "Price", "Type", "Created"]) expect(list).toContain(`<dt>${name}</dt>`);
+    expect(text(list)).toContain("Created 2026-12-14 12:01:00 UTC");
+    expect(renderToStaticMarkup(<FillList view={fillsView(fills([fill()]))} />)).toContain("<dt>Fee</dt><dd>0.0000001 BTC</dd>");
+  });
+
+  it("a time or value that is missing is said, not guessed", () => {
+    const shown = text(
+      renderToStaticMarkup(<OrderList view={ordersView(orders([order({ created_at: "", price: null })]))} />),
+    );
+    expect(shown).toContain("Created unavailable");
+    expect(shown).toContain("Price unavailable");
+  });
+});

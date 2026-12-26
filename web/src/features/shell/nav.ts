@@ -13,17 +13,17 @@ interface Page extends Omit<NavEntry, "otherView"> {
  */
 export const NAV: readonly Page[] = [
   { label: "Overview", icon: "overview", href: "/" },
-  { label: "Markets", icon: "markets", href: null },
+  { label: "Markets", icon: "markets", href: "/markets" },
   { label: "Strategies", icon: "strategies", href: null },
   { label: "Research & backtests", icon: "research", href: "/backtests", only: "admin", child: true },
   { label: "Orders", icon: "orders", href: "/orders", only: "viewer" },
   { label: "Positions", icon: "positions", href: null },
-  { label: "Performance", icon: "performance", href: null },
+  { label: "Performance", icon: "performance", href: "/performance", only: "viewer" },
   { label: "Risk Management", icon: "risk", href: null },
   { label: "Capital Management", icon: "capital", href: null },
   { label: "Activity Logs", icon: "activity", href: null },
   { label: "Notifications", icon: "notifications", href: null },
-  { label: "System Health", icon: "health", href: null },
+  { label: "System Health", icon: "health", href: "/system-health" },
   { label: "Settings", icon: "settings", href: null },
 ];
 
