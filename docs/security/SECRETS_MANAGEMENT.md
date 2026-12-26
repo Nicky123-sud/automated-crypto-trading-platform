@@ -14,6 +14,7 @@
 | `PII_KEK` (TD-07) | Owner (base64 of 32 random bytes) | `infra/compose/.env` (gitignored); Secrets Manager or a KMS later (S6, separately approved); an offline backup kept by the owner like `TOTP_KEK` | API and the owner CLI (`bootstrap_owner`), and migration 0009 when it runs | Git, GitHub Actions secrets (CI generates a throwaway key per run), logs, audit rows |
 | Per-user data keys (DEKs, TD-07) | API or bootstrap, one per user | Database (`user_data_keys`), only wrapped by `PII_KEK` | Nothing reads them directly; `SECURITY DEFINER` functions return the wrapped form to the API | Logs, exports |
 | `RISK_SERVICE_KEY` (TD-17) | Operator, random (at least 32 characters, `secrets.token_urlsafe(32)`); a throwaway per CI run | `infra/compose/.env` (gitignored); Secrets Manager later (S6, separately approved) | The risk service and its callers (the engine's risk client, S4-09) | Git, logs, error bodies, GitHub Actions secrets (CI generates its own) |
+| `BACKUP_KEY` (S6-15) | The local tool, on the first `backup` (base64 of 32 random bytes) | `infra/compose/.env` (gitignored); the owner's copy on paper or in a password manager, never in the backup folder | The backup tool on the owner's computer; no container receives it | Git, GitHub Actions secrets (CI creates its own per run), logs, the backup folder |
 | WebAuthn keys | Each user (primary and backup hardware keys; S2-05) | Physical; the server keeps public keys only | The user; recovery by the owner (RUNBOOK 6.3) | n/a |
 | AWS access | GitHub OIDC to a role; no long-lived keys | n/a | CI deploy role | Git, Actions secrets |
 
@@ -92,6 +93,14 @@ Before a second account trades, each caller (one Freqtrade bot per account) gets
 - **Local stack (TD-38 K-3).** Single-key mode needs nothing. Per-account mode is switched on by adding the override file: `docker compose -f infra/compose/compose.yaml -f infra/compose/compose.caller-keys.yaml up -d`, with `RISK_SERVICE_KEYS_FILE` (the map's path on this computer, outside the repository), `RISK_BOT_KEY` (the bot's own `key` from the map) and `RISK_BOT_KEY_ID` in `infra/compose/.env`. The map reaches the risk service only, as a read-only secret file at `/run/secrets/risk_service_keys`; the bot's `RISK_SERVICE_KEY` is replaced by `RISK_BOT_KEY`, so the bot never holds the shared key in this mode. A missing name stops compose before anything starts. Without the override file, `RISK_SERVICE_KEYS_FILE` in `.env` changes nothing (one mode at a time, never half). `.\afrikafx.cmd start` runs single-key mode.
 - **Disabled accounts in both modes (TD-38 K-4).** `/v1/approvals` and `/v1/halt-check` read the account's status on every request, with the shared key too (the account named in the body): a disabled or unknown account is 403 `account_disabled`, nothing decided or recorded, even after its halt was cleared; a status that cannot be read is 503 (refuse). Both 403 refusals, `account_mismatch` and `account_disabled`, are counted in `auth_failures` on both endpoints (K-5).
 
+### 6.3 `BACKUP_KEY` (S6-15)
+Replace it if `.env` or the key may have been seen by someone else. An old copy opens only with the key it was made with, so a new key starts a new, empty folder:
+1. Write the old key down with the date, next to the name of the old folder. Without it the old copies are lost.
+2. In `infra/compose/.env`, delete the `BACKUP_KEY` line.
+3. Run `.\afrikafx.cmd backup --folder <new empty folder>`. The tool creates and saves a new key; with a folder that already holds backups it refuses.
+4. Run `.\afrikafx.cmd restore-check`, and keep a new copy of `.env` as before.
+5. If the old key leaked, delete the old copies once the new one is checked: whoever holds the key and a copy can read it. If a copy may have left too, follow [INCIDENT_RESPONSE.md](INCIDENT_RESPONSE.md) 2.6.
+
 ## 7. Environment separation (issue #32)
 
 Five environments exist, or are planned. Nothing moves from one to the next without the owner approval named here. Every displayed value is labelled live, testnet, simulated (dry-run) or unavailable.
@@ -113,6 +122,7 @@ Five environments exist, or are planned. Nothing moves from one to the next with
 | `POSTGRES_PASSWORD`, `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD`, `FREQTRADE_JWT_SECRET` | Local compose stack (`infra/compose/.env`). Since TD-40 the API also receives the two `FREQTRADE_API_*` values, to read the dry-run bot; `web`, `risk` and `marketfeed` never do | Local |
 | `RISK_SERVICE_KEY` | Risk service (verifies) and its callers (sign), TD-17; the service will not start without it | Local, CI (random per run) |
 | `RISK_SERVICE_KEYS_FILE`, `RISK_BOT_KEY`, `RISK_BOT_KEY_ID` | Per-account caller keys (TD-33): the key map file for the risk service only, and the bot's own key and key id; used only with `compose.caller-keys.yaml` (TD-38, section 6.2) | Local; CI throwaway values in the render test |
+| `BACKUP_DIR`, `BACKUP_KEY` | The local backup tool only (S6-15): the folder of the encrypted copies and the key that opens them (section 6.3) | Local; CI random per run |
 | `BINANCE_TESTNET_API_KEY`, `BINANCE_TESTNET_API_SECRET` | `engine.keycheck`, `spikes/m19 probe` | Testnet, owner's shell only |
 
 ### Separation rules
