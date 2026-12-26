@@ -460,6 +460,8 @@ def restore(  # noqa: PLR0913 - the inputs of one restore
     try:
         return _restore(target, path, key, facts, say, later or Later((), ()), lines, for_use)
     except BackupError as error:
+        if not for_use:
+            raise
         raise BackupError(
             error.what,
             f"{error.fix} The database is still empty: restore again before you run start.",
