@@ -10,9 +10,9 @@ State at `main` = `12d4fdf` (25 Dec 2026). A47 stands: every PR waits for the ow
 
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
-| 1 | Backend | M19 probe script hardening (script and mocked tests only; the probe is not run) | #12 | Yes | In review (PR #343); its specification is in PR #206 |
-| 2 | Backend | TD-39 cancel-on-halt follow-ups | #319 | Yes | In review (PR #354) |
-| 3 | Backend | TD-38 caller-key wiring and account status | #318 | Yes | In review (PR #356) |
+| 1 | Backend | M19 probe script hardening (script and mocked tests only; the probe is not run) | #12 | Yes | **DONE** for the script (PR #343, `44f55ba`); the probe itself waits for the owner's authorisation |
+| 2 | Backend | TD-39 cancel-on-halt follow-ups | #319 | Yes | **DONE** (PR #354) |
+| 3 | Backend | TD-38 caller-key wiring and account status | #318 | Yes | **DONE** (PR #356, `c3a6334`) |
 | 4 | Backend | S4-14 Part C adversarial tests | #72 | No (tests) | After 3 |
 | 5 | Backend | TD-31 Part A, TD-32 and S7-02 Part A | #254, #255, #94 | Yes, except #94 | The owner's approvals are recorded (A66, A67 and A69, #320); each ticket is still to be refined and marked READY |
 | 1 | Docs | Record A59 and A61 | #204 | Yes (governance doc) | After this PR merges |
@@ -21,8 +21,8 @@ State at `main` = `12d4fdf` (25 Dec 2026). A47 stands: every PR waits for the ow
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for the owner's own "merge N")** | #337 specs of the 24 and 25 Dec tickets; #343 M19 script; #356 TD-38; #362 TD-47; #367 TD-51; #372 S2-16 Part A; #376 TD-48 and TD-49; #377 TD-50 |
-| **IN REVIEW (dashboard and security lanes)** | #368 S2-15h; #369 TD-52 and TD-15; #370 TD-43; #371 S2-15b; #373 S2-15i and S2-15j; #374 S4-14 Part C; #375 S2-05b |
+| **IN REVIEW (each waits for the owner's own "merge N")** | #337 specs of the 24 and 25 Dec tickets; #389 TD-37; #390 S2-16 Part B |
+| **IN REVIEW (dashboard and security lanes)** | #391 S2-15c and S2-15a; #392 S2-17 Part B, S2-18 and S2-19; #393 S2-15e and S2-15k; #394 TD-41; #395 TD-57; #397 TD-59; #398 S7-09 Part A; #399 TD-55 |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #46 (Part B), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |
@@ -178,7 +178,7 @@ State at `main` = `12d4fdf` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [TD-35](issues/phase-04/TD-35-orders-read-column-grant.md) #266 | Orders read API: column-level `SELECT` for `api_app` (withheld ids unreadable by the database, not only by the queries) and a bigint range check on the fills cursor (422, not 503). L2 (cursor range check) **DONE** in S4-16 Part B (PR #271, `8d8043a`); L1 (column grant) **DONE** (PR #310, `d9b9709`, migration 0020) | medium | S4-16 Part A | A27, ADR-012 |
 | [TD-36](issues/phase-04/TD-36-halt-check-request-nonce.md) #267 | Halt check: per-request `request_id` nonce, echoed in the signed answer, so a "not halted" answer cannot be replayed within the same second. **DONE** (PR #314, `619fba9`) | critical | S4-09, TD-17, TD-21 | ADR-003, A1.3 |
 | [TD-37](issues/phase-04/TD-37-confirm-rate-vs-approved-price.md) #268 | Refuse an entry whose confirm rate is above the entry price the approval was sized for (loss to stop could exceed 0.5%). **FILED**, held until A61 is in effect (its recording PR merged); #268's rule; before the first approved dry-run entry (S4-04 Part B) | critical | S4-09, S4-04 | risk limits, ADR-003 |
-| [TD-38](issues/phase-04/TD-38-caller-keys-compose-and-status.md) ⚠ #318 | Risk-service caller keys: compose wiring, account status in single-key mode, refusal counters (K-3 to K-5 of the #315 review). **SPEC** (filed 24 Dec 2026); K-4 before the first approved entry, K-3 before a second account trades | high | TD-33 (DONE) | NFR-03, ADR-012 |
+| [TD-38](issues/phase-04/TD-38-caller-keys-compose-and-status.md) ⚠ #318 | Risk-service caller keys: compose wiring, account status in single-key mode, refusal counters (K-3 to K-5 of the #315 review). **DONE** (PR #356, `c3a6334`); K-4 before the first approved entry, K-3 before a second account trades | high | TD-33 (DONE) | NFR-03, ADR-012 |
 | [TD-39](issues/phase-04/TD-39-halt-cancel-unreadable-answers.md) ⚠ #319 | Cancel on halt: unreadable numbers, a filled order with no trades, orders never sent (H-3 to H-5 of the #316 review). **SPEC** (filed 24 Dec 2026); before the halt watcher is wired (S4-12 Part B) | high | S4-07b (DONE) | FR-29, NEW-7 |
 | [TD-30](issues/phase-04/TD-30-approval-contract-notations.md) ⚠ | Approval contract accepts only its documented input notations (finding from S4-14 Part A). Issue #245. **DONE** (PR #246, `cfd4221`) | critical | S4-02 | NEW-6, ADR-003 |
 | [S4-03](issues/phase-04/S4-03-equity-capital-state.md) ⚠ #61 | Equity, start-of-day snapshot and capital floor. **DONE** (PR #200, `14058f8`) | critical | S4-02; owner decision O12 (daily reset time; default 00:00 UTC, Provisional) and O10 (floor ratchet; default off) | FR-22, FR-23, A4, A5 |
@@ -248,7 +248,7 @@ State at `main` = `12d4fdf` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S6-13](issues/phase-06/S6-13-phase-6-completion-report.md) #303 | Phase 6 completion report with the watchdog and restore drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S6-01 to S6-12; S6-03 restore drill; S6-08 watchdog drills | Phase 6 exit gate (watchdog and restore drills) |
 | [S6-14](issues/phase-06/S6-14-local-unattended-operation.md) ⚠ #332 | Local stack runs unattended: restart rules, resource limits and safe start order. Part A **READY** (Claude Web, 26 Dec 2026); the 72-hour run needs the owner's computer | high | S1-04 (#5, DONE), S4-22 (#327), S2-17 (#290) | NFR-01; owner directive, 24 Dec 2026 (section 2J) |
 | [S6-15](issues/phase-06/S6-15-local-backup-restore.md) ⚠ #333 | Local encrypted database backup and a restore drill. **READY** (Claude Web, 26 Dec 2026, local only) | high | S6-14 (#332), TD-07 (#140, DONE) | NFR-07; owner directive, 24 Dec 2026 (sections 2I and 2J) |
-| [S6-16](issues/phase-06/S6-16-local-heartbeats-alerts.md) ⚠ #334 | Local heartbeats, alerts and searchable logs without cloud services. **SPEC** (filed 24 Dec 2026) | high | S4-22 (#327), S2-17 (#290). S6-04 (#86) and S6-11 (#301) later reuse it | FR-28, ADR-007 (A53) |
+| [S6-16](issues/phase-06/S6-16-local-heartbeats-alerts.md) ⚠ #334 | Local heartbeats, alerts and searchable logs without cloud services. Part A **READY** (Claude Web, 26 Dec 2026) | high | S4-22 (#327), S2-17 (#290). S6-04 (#86) and S6-11 (#301) later reuse it | FR-28, ADR-007 (A53) |
 
 ### Phase 7: System validation Exit: G3 readiness report (owner signs G3).
 

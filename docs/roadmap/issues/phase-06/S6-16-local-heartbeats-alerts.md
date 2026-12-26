@@ -4,7 +4,7 @@
 |---|---|
 | ID | S6-16 |
 | Phase | 6: Paper trading and operational monitoring |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | Part A **READY** by Claude Web, 26 Dec 2026: the L2 halt for a silent bot of an active practice account, stored alerts with acknowledgement, detection of stopped services. Telegram stays off. The outside channel and the recorded drill on the owner's computer follow in Part B |
 | GitHub | #334 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:high`, `type:feature`, `area:devops`, `area:backend` |
 | Depends on | S4-22 (#327), S2-17 (#290). S6-04 (#86) and S6-11 (#301) later reuse it |
