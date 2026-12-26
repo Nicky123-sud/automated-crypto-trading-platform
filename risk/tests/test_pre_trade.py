@@ -147,10 +147,14 @@ def test_the_service_never_enables_the_gate_stub_whatever_the_environment(
     async def reconciled(*_: object) -> Reconciliation:
         return RECONCILED
 
+    async def reconciled_active(*_: object) -> bool:
+        return True
+
     monkeypatch.setattr(service, "_halt_of", halt)
     monkeypatch.setattr(service, "_reconciliation_of", reconciled)
     monkeypatch.setattr(service, "_daily_of", day)
     monkeypatch.setattr(service, "_capital_of", money)
+    monkeypatch.setattr(service, "_account_active", reconciled_active)  # TD-38 K-4
     client = signing_client(service.create_app(None, TEST_KEY, environment=paper))
     response = client.post("/v1/approvals", json=body())
     assert response.json()["decision"] == "refuse"

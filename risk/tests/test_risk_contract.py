@@ -197,6 +197,21 @@ def test_without_a_database_the_answer_is_503_refuse(client: TestClient) -> None
     response = client.post("/v1/approvals", json=body())
     assert response.status_code == 503
     assert response.json()["decision"] == "refuse"
+    # TD-38 K-4: the account status is read first, in single-key mode too; unreadable is 503.
+    assert response.json()["reasons"] == ["internal_error"]
+
+
+def test_without_a_database_the_halt_is_unknown_once_the_status_reads_active(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from riskengine import app as app_module  # noqa: PLC0415 - patched for this test only
+
+    async def active(*_: object) -> bool:
+        return True
+
+    monkeypatch.setattr(app_module, "_account_active", active)
+    response = client.post("/v1/approvals", json=body())
+    assert response.status_code == 503
     # S4-07a: without a database the halt cannot be read, so the refusal says so first.
     assert response.json()["reasons"] == ["halt_unknown", "decision_not_recorded"]
 

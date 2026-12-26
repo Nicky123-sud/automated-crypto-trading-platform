@@ -102,6 +102,10 @@ def config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     yield path
 
 
+async def active(*_: Any) -> bool:
+    return True
+
+
 def from_env(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """The production service without a database, its other inputs made ready."""
     monkeypatch.setenv("RISK_SERVICE_KEY", TEST_KEY.decode())
@@ -111,6 +115,7 @@ def from_env(monkeypatch: pytest.MonkeyPatch) -> TestClient:
         return NOT_HALTED
 
     monkeypatch.setattr(service, "_halt_of", states)
+    monkeypatch.setattr(service, "_account_active", active)  # TD-38 K-4
     return signing_client(service.create_app_from_env())
 
 
@@ -164,6 +169,7 @@ def test_a_service_built_without_an_environment_refuses(monkeypatch: pytest.Monk
         return NOT_HALTED
 
     monkeypatch.setattr(service, "_halt_of", states)
+    monkeypatch.setattr(service, "_account_active", active)  # TD-38 K-4
     client = signing_client(service.create_app(None, TEST_KEY))
     assert reasons(client)[0] == "environment_unverified"
 

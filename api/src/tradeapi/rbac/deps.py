@@ -37,6 +37,7 @@ from tradeapi.rbac.roles import (
 __all__ = ["DeclarationError", "check_declarations", "declarations_of", "engine_of", "requires"]
 
 MARKER: Final = "__rbac_declaration__"
+BACKGROUND_HEADER: Final = "X-Background"
 WS_UNAUTHORIZED: Final = 4401
 WS_FORBIDDEN: Final = 4403
 UNAVAILABLE: Final = ApiError(
@@ -46,6 +47,15 @@ UNAVAILABLE: Final = ApiError(
 
 class DeclarationError(RuntimeError):
     """A route without exactly one RBAC declaration (raised at app creation and start-up)."""
+
+
+def is_background(request: HTTPConnection) -> bool:
+    """True for a request the page sent by itself (TD-32): it does not keep the session alive.
+
+    The dashboard refreshes every few seconds, so without this an unattended page would never be
+    idle. A caller that leaves the header out only extends their own session, as any use does. A
+    WebSocket is always background: a browser cannot send the header, and pages reconnect alone."""
+    return request.scope["type"] == "websocket" or BACKGROUND_HEADER in request.headers
 
 
 def engine_of(request: HTTPConnection) -> AsyncEngine:
@@ -72,11 +82,14 @@ async def _authorize_signed_in(request: HTTPConnection, declaration: Declaration
     if not token:
         raise NOT_SIGNED_IN
     async with engine_of(request).begin() as conn:
+        limits: store.SessionLimits = request.app.state.auth.limits
         contexts: tuple[store.Context, ...] = ("pending_totp",) if pending else store.SIGNED_IN
-        session = await store.find_session(conn, token, contexts)
+        session = await store.find_session(conn, token, limits, contexts)
         user = await store.user_by_id(conn, session.user_id) if session else None
         if session is None or user is None or user.disabled:
             raise NOT_SIGNED_IN
+        if not pending and not is_background(request):
+            await store.touch_session(conn, token)
         account_role = None
         if declaration in ACCOUNT_DECLARATIONS and session.active_account_id is not None:
             roles = await store.member_roles(conn, user.id)
