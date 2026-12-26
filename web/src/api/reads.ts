@@ -1,5 +1,5 @@
 /**
- * Three reads added by S2-15d, S2-20 and S4-26, kept out of `client.ts`, which those tickets may not change.
+ * The reads added by S2-15d, S2-20, S4-26, S4-17 and S4-18, kept out of `client.ts`, which those tickets may not change.
  * GET only: this file cannot send a change. Same origin, nothing cached, and an answer that does
  * not come within ten seconds is a failure, so an old value never stays on screen as current.
  * Requests go through the shared `browserFetch`: a page refreshing itself must not count as use (A67).
@@ -11,6 +11,9 @@ export type StrategyConfigs = components["schemas"]["ListOut"];
 export type StrategyConfig = components["schemas"]["ConfigOut"];
 export type SignalPage = components["schemas"]["SignalPage"];
 export type SignalItem = components["schemas"]["SignalOut"];
+export type RiskAnswer = components["schemas"]["RiskOut"];
+export type PositionsAnswer = components["schemas"]["PositionsOut"];
+export type PositionItem = components["schemas"]["PositionOut"];
 /** Checked where it is used: only a known mode that the API calls verified is ever named. */
 export type EnvironmentAnswer = Record<string, unknown>;
 
@@ -68,5 +71,29 @@ export async function readSignals(
   if (!result.ok) return result;
   return Array.isArray(result.data.items)
     ? { ok: true, data: result.data as unknown as SignalPage }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+const RISK_PARTS = ["limits", "equity", "daily_loss", "capital", "exposure"] as const;
+
+/** How close the account is to each limit; the API answers 404 for any other account. */
+export async function readRisk(accountId: string, fetcher: Fetcher = browserFetch): Promise<ApiResult<RiskAnswer>> {
+  const result = await get(`/api/v1/accounts/${encodeURIComponent(accountId)}/risk`, fetcher);
+  if (!result.ok) return result;
+  const { data } = result;
+  return RISK_PARTS.every((part) => isRecord(data[part])) && Array.isArray(data.events)
+    ? { ok: true, data: data as unknown as RiskAnswer }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+/** The account's open positions, each with its protective stop. */
+export async function readPositions(
+  accountId: string,
+  fetcher: Fetcher = browserFetch,
+): Promise<ApiResult<PositionsAnswer>> {
+  const result = await get(`/api/v1/accounts/${encodeURIComponent(accountId)}/positions`, fetcher);
+  if (!result.ok) return result;
+  return Array.isArray(result.data.positions)
+    ? { ok: true, data: result.data as unknown as PositionsAnswer }
     : { ok: false, status: 200, code: "invalid_response" };
 }

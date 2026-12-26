@@ -225,9 +225,9 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 | Strategies | Live (`/strategies`) | S2-20 #293 (read-only) |
 | Research & backtests (under Strategies) | Live (`/backtests`) | S2-15k #286 restyles it |
 | Orders | Live (`/orders`) | S2-15k #286 restyles it |
-| Positions | PLANNED | S4-18 #298 |
+| Positions | Live (`/positions`) | S4-18 #298 |
 | Performance | Live (`/performance`) | S2-19 #292 |
-| Risk Management | PLANNED | S4-17 #297 |
+| Risk Management | Live (`/risk`) | S4-17 #297 |
 | Capital Management | PLANNED | S4-13 #71 |
 | Activity Logs | PLANNED | S2-21 #294 |
 | Notifications | PLANNED | S6-12 #302 |

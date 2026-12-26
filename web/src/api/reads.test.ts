@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Fetcher } from "./client";
-import { readEnvironment, readSignals, readStrategies } from "./reads";
+import { readEnvironment, readPositions, readRisk, readSignals, readStrategies } from "./reads";
 
 const answers =
   (status: number, body: string): Fetcher =>
@@ -59,6 +59,26 @@ describe("signals", () => {
   it("in an unknown shape are a failure, never an empty list", async () => {
     const result = await readSignals("a1", undefined, () => Promise.resolve(Response.json({ rows: [] })));
     expect(result).toEqual({ ok: false, status: 200, code: "invalid_response" });
+  });
+});
+
+describe("the risk and positions reads", () => {
+  const parts = { limits: {}, equity: {}, daily_loss: {}, capital: {}, exposure: {}, events: [] };
+
+  it("ask for the one account, and refuse an answer with a part missing", async () => {
+    const urls: string[] = [];
+    const answering =
+      (body: object): Fetcher =>
+      (url) => {
+        urls.push(url);
+        return Promise.resolve(Response.json(body));
+      };
+    expect((await readRisk("a1/x", answering(parts))).ok).toBe(true);
+    expect((await readPositions("a1", answering({ positions: [] }))).ok).toBe(true);
+    expect(urls).toEqual(["/api/v1/accounts/a1%2Fx/risk", "/api/v1/accounts/a1/positions"]);
+    const invalid = { ok: false, status: 200, code: "invalid_response" };
+    expect(await readRisk("a1", answering({ ...parts, limits: null }))).toEqual(invalid);
+    expect(await readPositions("a1", answering({ positions: null }))).toEqual(invalid);
   });
 });
 
