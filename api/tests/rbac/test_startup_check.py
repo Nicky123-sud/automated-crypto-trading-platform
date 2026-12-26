@@ -50,6 +50,9 @@ EXPECTED_ROUTES = {
     "DELETE /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/orders": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
+    # S2-21: the account's own audit events, and the platform's for the platform owner only
+    "GET /api/v1/accounts/{account_id}/activity": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/platform/activity": Declaration.PLATFORM_OWNER,
     # S4-06 Part A: the permission gate's latest reasons, the active account only
     "GET /api/v1/not-trading-because": Declaration.ACCOUNT_VIEWER,
     # S3-09a: strategy configurations
