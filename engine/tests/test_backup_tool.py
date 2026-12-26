@@ -150,8 +150,9 @@ def test_the_running_system_is_told_how_a_backup_ended(tmp_path: Path) -> None:
     backup.take(good, tmp_path, KEY)
     with pytest.raises(backup.BackupError):
         backup.take(bad, tmp_path, KEY)
-    assert ["backup_runs" in t for t in good.told + bad.told] == [True, True]
-    assert ", True, clock_timestamp()" in good.told[0] and ", False, NULL" in bad.told[0]
+    assert (good.told, bad.told) == ([backup.GOOD_RUN], [backup.FAILED_RUN])
+    # A failure never touches the time of the last good backup.
+    assert "last_good_at" in backup.GOOD_RUN and "last_good_at" not in backup.FAILED_RUN
 
     class Away(FakeDatabase):
         def sql(self, name: str, *statements: str) -> None:

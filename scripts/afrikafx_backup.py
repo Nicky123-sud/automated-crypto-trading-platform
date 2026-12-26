@@ -354,18 +354,21 @@ def take(database: Database, folder: Path, key: bytes) -> Path:
     return path
 
 
+GOOD_RUN: Final = """
+INSERT INTO backup_runs (id, finished_at, ok, last_good_at)
+VALUES (1, clock_timestamp(), true, clock_timestamp())
+ON CONFLICT (id) DO UPDATE SET finished_at = excluded.finished_at, ok = true,
+  last_good_at = excluded.last_good_at"""
+FAILED_RUN: Final = """
+INSERT INTO backup_runs (id, finished_at, ok) VALUES (1, clock_timestamp(), false)
+ON CONFLICT (id) DO UPDATE SET finished_at = excluded.finished_at, ok = false"""
+
+
 def _tell(database: Database, *, ok: bool) -> None:
     """Tell the running system (S6-16), which raises an alert. The log above stays the record: the
     database may be down, or older than this table."""
-    good = "clock_timestamp()" if ok else "NULL"
     with contextlib.suppress(BackupError, OSError):
-        database.sql(
-            DATABASE,
-            "INSERT INTO backup_runs AS b (id, finished_at, ok, last_good_at)"  # noqa: S608 # nosec B608
-            f" VALUES (1, clock_timestamp(), {ok}, {good}) ON CONFLICT (id) DO UPDATE SET"
-            " finished_at = excluded.finished_at, ok = excluded.ok,"
-            " last_good_at = coalesce(excluded.last_good_at, b.last_good_at)",
-        )
+        database.sql(DATABASE, GOOD_RUN if ok else FAILED_RUN)
 
 
 def _take(database: Database, folder: Path, key: bytes) -> Path:

@@ -59,25 +59,33 @@ def test_anything_but_ok_is_not_delivered_and_no_redirect_is_followed(
     assert len(Server.seen) == 1
 
 
+def said(capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture) -> str:
+    """Everything logged or printed since the last look: which of the two depends on whether another
+    test has set up the service's logging."""
+    printed = capsys.readouterr()
+    logged = caplog.text
+    caplog.clear()
+    return printed.out + printed.err + logged
+
+
 def test_a_dead_channel_answers_false_and_never_names_the_token(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
     assert notify.Telegram(TOKEN, "42", "http://127.0.0.1:1").send("x") is False
-    printed = capsys.readouterr()
-    assert "alert_channel_failed" in printed.out + printed.err
-    assert TOKEN not in printed.out + printed.err
+    printed = said(capsys, caplog)
+    assert "alert_channel_failed" in printed and TOKEN not in printed
 
 
 def test_the_channel_is_off_unless_both_settings_are_right(
-    capsys: pytest.CaptureFixture[str],
+    capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
     names = (notify.TOKEN_ENV, notify.CHAT_ENV)
     assert notify.channel_from_env({}) is None
     assert notify.channel_from_env(dict.fromkeys(names, "")) is None
-    assert capsys.readouterr().out == ""
+    assert said(capsys, caplog) == ""
     for token, chat in ((TOKEN, ""), ("", "42"), ("x/../y", "42"), (TOKEN, "@everyone")):
         assert notify.channel_from_env({names[0]: token, names[1]: chat}) is None
-        printed = capsys.readouterr().out
+        printed = said(capsys, caplog)
         assert "alert_channel_settings_invalid" in printed and TOKEN not in printed
     channel = notify.channel_from_env({names[0]: TOKEN, names[1]: "-42"})
     assert isinstance(channel, notify.Telegram)
