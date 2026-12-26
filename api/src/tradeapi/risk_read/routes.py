@@ -19,8 +19,9 @@ accepts it, by the database clock: equity 90 seconds, prices 30, the comparison 
   file the risk service enforces. ``account_value`` is a stricter value of this account: no such
   setting exists yet, so it is null. A limit is where the service refuses or halts, not a promise
   that a loss stays below it.
-- **A stop** is ``confirmed`` only if the bot was heard within two minutes and lists open stops for
-  the whole position; ``missing`` if it was heard and does not; ``unknown`` otherwise.
+- **A stop** is ``confirmed`` only if the bot was heard and listed its open orders, both within two
+  minutes, and the listed stops cover the whole position; ``missing`` if they do not; ``unknown``
+  otherwise.
 - **Average cost** includes the buy fees (A71). The unrealised result is the value at the best bid
   less that cost, before the fee of selling.
 - Exposure and positions exist for practice accounts only: no testnet account has reconciled
@@ -168,7 +169,7 @@ class StopOut(BaseModel):
     reason: str | None
     price: str | None  # the lowest, if there are several
     quantity: str | None
-    checked_at: datetime | None  # when the bot was last heard
+    checked_at: datetime | None  # when the bot last listed its open orders
 
 
 class PositionOut(BaseModel):
@@ -352,13 +353,13 @@ def _exposure(
 def _stop(
     position: Position, stops: list[store.Stop], watch: store.Watch, now: datetime
 ) -> StopOut:
-    if not watch.bot_heard(now):
+    if (why := watch.stops_distrust(now)) is not None:
         return StopOut(
             status="unknown",
-            reason="bot_not_heard",
+            reason=why,
             price=None,
             quantity=None,
-            checked_at=watch.heard_at,
+            checked_at=watch.orders_at,
         )
     mine = [s for s in stops if s.pair == position.pair]
     covered = sum((s.quantity for s in mine), ZERO)
@@ -368,7 +369,7 @@ def _stop(
         reason=reason,
         price=_plain(min(s.price for s in mine)) if mine else None,
         quantity=_plain(covered) if mine else None,
-        checked_at=watch.heard_at,
+        checked_at=watch.orders_at,
     )
 
 

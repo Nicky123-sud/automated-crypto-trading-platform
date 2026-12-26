@@ -474,6 +474,24 @@ class RiskServiceTests(unittest.TestCase):
         self.assertEqual(len({s["listed_at"] for s in sent}), 4)  # each with a new time
         self.assertEqual(len(logs.output), 1)
 
+    def test_an_unchanged_list_is_sent_again_every_minute(self) -> None:
+        """S4-17: a stop counts as confirmed only while the bot keeps listing it."""
+        path = "/v1/practice/orders"
+        Service.answers[path] = (200, {"recorded": True, "result": "recorded"})
+        instance = self.strategy()
+        stop = self.order("s1", ft_is_open=True, ft_order_side="stoploss")
+        counts = []
+        with (
+            self.trades(self.trade(stop)),
+            mock.patch.object(base_module.time, "monotonic") as clock,
+        ):
+            for now in (1000.0, 1059.0, 1060.0, 1061.0):
+                clock.return_value = now
+                instance.bot_loop_start(START)
+                counts.append(sum(p == path for p, _, _ in Service.seen))
+        self.assertEqual(counts, [1, 1, 2, 2])
+        self.assertEqual([len(r) for r in self.open_reports()], [1, 1])
+
     # S4-26: every signal once, with what became of it ------------------------------------
 
     CANDLE = datetime(2026, 12, 14, 11, 55, tzinfo=UTC)

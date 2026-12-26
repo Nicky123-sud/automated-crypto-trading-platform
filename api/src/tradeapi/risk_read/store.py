@@ -24,6 +24,7 @@ __all__ = [
     "EQUITY_MAX_AGE",
     "MARK_AHEAD",
     "MARK_MAX_AGE",
+    "ORDERS_MAX_AGE",
     "START_OF_DAY_TOLERANCE",
     "Capital",
     "Event",
@@ -49,6 +50,7 @@ MARK_AHEAD: Final = timedelta(seconds=5)  # riskengine.practice
 COMPARED_MAX_AGE: Final = timedelta(seconds=120)  # riskengine.reconciliation (ADR-011 R4)
 START_OF_DAY_TOLERANCE: Final = timedelta(minutes=5)  # riskengine.daily_loss
 BOT_SILENT_AFTER: Final = timedelta(minutes=2)  # riskengine.monitor
+ORDERS_MAX_AGE: Final = timedelta(minutes=2)  # the bot lists its open orders every minute
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,7 @@ class Watch:
     outcome: str | None  # of the latest comparison of the books
     compared_at: datetime | None  # the latest successful one since the latest start
     heard_at: datetime | None
-    listed_at: datetime | None
+    orders_at: datetime | None  # the bot's last complete list of open orders
 
     def distrust(self, now: datetime) -> str | None:
         """Why the books are not to be shown as known, in the risk service's own words."""
@@ -102,13 +104,14 @@ class Watch:
             return "reconciliation_pending"
         return "reconciliation_stale" if now - self.compared_at > COMPARED_MAX_AGE else None
 
-    def bot_heard(self, now: datetime) -> bool:
-        """The bot is alive and has listed its orders: its list of open stops can be believed."""
-        return (
-            self.listed_at is not None
-            and self.heard_at is not None
-            and now - self.heard_at <= BOT_SILENT_AFTER
-        )
+    def stops_distrust(self, now: datetime) -> str | None:
+        """Why the bot's list of open stops proves nothing now. A living bot is not enough: its
+        list may have failed to arrive since a stop closed. It sends one every minute."""
+        if self.heard_at is None or now - self.heard_at > BOT_SILENT_AFTER:
+            return "bot_not_heard"
+        if self.orders_at is None or now - self.orders_at > ORDERS_MAX_AGE:
+            return "orders_not_listed"
+        return None
 
 
 @dataclass(frozen=True)
@@ -194,11 +197,11 @@ async def exposure(conn: AsyncConnection, account: UUID) -> list[Valued]:
 async def watch(conn: AsyncConnection, account: UUID) -> Watch:
     row = (
         await conn.execute(
-            text("SELECT outcome, compared_at, heard_at, listed_at FROM practice_watch(:a)"),
+            text("SELECT outcome, compared_at, heard_at, orders_at FROM practice_watch(:a)"),
             {"a": account},
         )
     ).one()
-    return Watch(row.outcome, row.compared_at, row.heard_at, row.listed_at)
+    return Watch(row.outcome, row.compared_at, row.heard_at, row.orders_at)
 
 
 async def open_fills(conn: AsyncConnection, account: UUID) -> list[Fill]:

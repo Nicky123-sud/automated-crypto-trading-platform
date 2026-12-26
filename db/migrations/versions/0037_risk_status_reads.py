@@ -1,6 +1,6 @@
 """What the risk and positions pages read (S4-17 Part A, #297; S4-18, #298; ADR-011, ADR-017).
 
-Read only: nothing here writes, decides or halts. ``api_app`` still has no access to
+The reads write, decide and halt nothing. ``api_app`` still has no access to
 ``risk_approvals``, ``risk_events``, ``reconciliation_runs`` or ``bot_heartbeats``. The functions
 return named columns only and answer for the session's own account only (SQLSTATE 42501 otherwise);
 the ``practice_`` ones also refuse an account that is not a practice account.
@@ -8,9 +8,14 @@ the ``practice_`` ones also refuse an account that is not a practice account.
 - ``practice_exposure``: per pair, what the books hold, the approved entries that may still fill
   (the same rule as the risk service's exposure caps; a test compares the two) and the last bid;
 - ``practice_open_fills``: the fills behind each open holding, since the pair was last flat;
-- ``practice_watch``: when the books were last compared, and when the bot was last heard;
+- ``practice_watch``: when the books were last compared, when the bot was last heard, and the time
+  of the last complete list of open orders taken from it;
 - ``risk_event_page``: the account's newest risk events: type, severity, pair and fixed reason
   words. Any other detail stays in the database.
+
+``practice_order_lists.taken_at`` is that time. ``listed_at`` cannot serve: a fill's report moves it
+too (0029), and a fill says nothing about the other open orders. ``practice_order_list_begin`` sets
+the new column and is otherwise unchanged. A row from before has none until the bot's next list.
 
 ``api_app`` may also read when and why a day was paused (``daily_loss_pauses``, four columns, under
 the table's forced row-level security).
@@ -30,6 +35,29 @@ branch_labels = None
 depends_on = None
 
 UPGRADE = r"""
+ALTER TABLE practice_order_lists ADD COLUMN taken_at TIMESTAMPTZ;
+
+CREATE OR REPLACE FUNCTION practice_order_list_begin(account uuid, listed_at timestamptz)
+    RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+    PERFORM public.practice_require(practice_order_list_begin.account);
+    PERFORM public.practice_lock(practice_order_list_begin.account);
+    IF practice_order_list_begin.listed_at IS NULL
+       OR practice_order_list_begin.listed_at > clock_timestamp() + interval '60 seconds'
+    THEN
+        RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'the list needs a time, not in future';
+    END IF;
+    INSERT INTO public.practice_order_lists AS l (account_id, listed_at, taken_at)
+    VALUES (practice_order_list_begin.account, practice_order_list_begin.listed_at,
+            least(practice_order_list_begin.listed_at, clock_timestamp()))
+    ON CONFLICT (account_id) DO UPDATE
+       SET listed_at = excluded.listed_at, taken_at = excluded.taken_at
+     WHERE l.listed_at < excluded.listed_at;
+    RETURN FOUND;
+END
+$$;
+
 CREATE FUNCTION practice_exposure(account uuid)
     RETURNS TABLE (symbol text, held numeric, pending numeric, bid numeric, marked_at timestamptz)
     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -85,7 +113,7 @@ $$;
 -- compared_at: the latest successful comparison since the latest start (ADR-011 R4a).
 CREATE FUNCTION practice_watch(account uuid)
     RETURNS TABLE (outcome text, compared_at timestamptz, heard_at timestamptz,
-                   listed_at timestamptz)
+                   orders_at timestamptz)
     LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 #variable_conflict use_column
 BEGIN
@@ -100,7 +128,7 @@ BEGIN
                                         AND s.run_trigger = 'start'), 0)),
            (SELECT h.heard_at FROM public.bot_heartbeats h
              WHERE h.account_id = practice_watch.account),
-           (SELECT l.listed_at FROM public.practice_order_lists l
+           (SELECT l.taken_at FROM public.practice_order_lists l
              WHERE l.account_id = practice_watch.account);
 END
 $$;
@@ -152,6 +180,27 @@ DROP FUNCTION risk_event_page(uuid, integer);
 DROP FUNCTION practice_watch(uuid);
 DROP FUNCTION practice_open_fills(uuid);
 DROP FUNCTION practice_exposure(uuid);
+
+CREATE OR REPLACE FUNCTION practice_order_list_begin(account uuid, listed_at timestamptz)
+    RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+    PERFORM public.practice_require(practice_order_list_begin.account);
+    PERFORM public.practice_lock(practice_order_list_begin.account);
+    IF practice_order_list_begin.listed_at IS NULL
+       OR practice_order_list_begin.listed_at > clock_timestamp() + interval '60 seconds'
+    THEN
+        RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'the list needs a time, not in future';
+    END IF;
+    INSERT INTO public.practice_order_lists AS l (account_id, listed_at)
+    VALUES (practice_order_list_begin.account, practice_order_list_begin.listed_at)
+    ON CONFLICT (account_id) DO UPDATE SET listed_at = excluded.listed_at
+     WHERE l.listed_at < excluded.listed_at;
+    RETURN FOUND;
+END
+$$;
+
+ALTER TABLE practice_order_lists DROP COLUMN taken_at;
 """
 
 

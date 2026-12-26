@@ -124,6 +124,7 @@ APPROVED: Final = "approved"
 REFUSED: Final = "refused"
 NOT_ASKED: Final = "not_asked"
 HEARTBEAT_SECONDS: Final = 15.0  # S6-16
+ORDERS_SECONDS: Final = 60.0  # S4-17: an unchanged list of open orders is sent again
 MAX_SIGNALS_WAITING: Final = 200  # unsent records kept while the risk service is away
 
 
@@ -526,7 +527,8 @@ class TradeSignalStrategy(IStrategy):
 
     @final
     def _report_open_orders(self, trades: list[Trade]) -> None:
-        """Report every open order, only when the list differs from the last one that arrived."""
+        """Report every open order when the list differs from the last one that arrived, and again
+        every minute: only a recent list shows that a stop is still there (S4-17)."""
         listed_at = datetime.now(UTC)
         # Not ``trade.open_orders``: that leaves the stop out.
         waiting = [(trade, order) for trade in trades for order in trade.orders if order.ft_is_open]
@@ -535,9 +537,11 @@ class TradeSignalStrategy(IStrategy):
             self._recover_entry(trade.pair, trade, order)  # raises: never listed without its ids
         found = [self._placed(trade, order) for trade, order in waiting]
         refs = sorted(order.order_ref for order in found)
-        if refs != getattr(self, "_orders_reported", None):
+        late = time.monotonic() - getattr(self, "_orders_reported_at", 0.0) >= ORDERS_SECONDS
+        if late or refs != getattr(self, "_orders_reported", None):
             if self._risk_client().report_open_orders(found, listed_at):  # type: ignore[attr-defined]
                 self._orders_reported = refs
+                self._orders_reported_at = time.monotonic()
                 self._orders_waiting = False
             elif not getattr(self, "_orders_waiting", False):  # said once, sent on every loop
                 self._orders_waiting = True

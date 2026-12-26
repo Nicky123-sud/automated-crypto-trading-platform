@@ -739,14 +739,22 @@ def test_approve_after_lock_migration_is_unchanged() -> None:
 
 
 def test_downgrade_of_the_risk_reads_restores_the_previous_shape_exactly() -> None:
-    """S4-17: 0037's downgrade drops its four functions, its index and the pauses' grant."""
+    """S4-17: 0037's downgrade drops its four functions, its index, its column and the pauses'
+    grant, and gives ``practice_order_list_begin`` its earlier body back."""
+    signature = "practice_order_list_begin(uuid,timestamptz)"
+    body = f"SELECT pg_get_functiondef('{signature}'::regprocedure)"
+    after = owner_execute(body)
     command.downgrade(alembic_config(), "0036")
     try:
-        before = schema_shape()
+        before, listed = schema_shape(), owner_execute(body)
+        assert listed != after
         command.upgrade(alembic_config(), "head")
         assert schema_shape() != before  # the comparison below is not vacuous
         command.downgrade(alembic_config(), "0036")
-        assert schema_shape() == before
+        assert (schema_shape(), owner_execute(body)) == (before, listed)
+        command.downgrade(alembic_config(), "0025")
+        command.upgrade(alembic_config(), "0036")  # as 0026 itself wrote it
+        assert owner_execute(body) == listed
     finally:
         command.upgrade(alembic_config(), "head")
 
