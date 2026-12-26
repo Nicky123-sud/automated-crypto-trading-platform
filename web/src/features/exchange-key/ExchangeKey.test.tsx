@@ -68,7 +68,7 @@ describe("whose key", () => {
 describe("a viewer", () => {
   it("is not the owner, and gets no form", () => {
     expect(activeAccount(session({ active_account_id: "a-2" }))).toMatchObject({ owner: false });
-    expect(text({ kind: "not_owner" })).toContain("Only the account's owner".replace("'", "&#x27;"));
+    expect(text({ kind: "not_owner" })).toContain("Only the account&#x27;s owner");
   });
 });
 
