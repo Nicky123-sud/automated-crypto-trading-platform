@@ -165,8 +165,14 @@
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
+}
+
+@media (min-width: 640px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 1024px) {
@@ -185,6 +191,10 @@
 }
 
 /* Data table */
+.table-scroll {
+  overflow-x: auto;
+}
+
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -232,6 +242,11 @@
 @media (max-width: 767px) {
   .data-table .secondary {
     display: none;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.5rem 0.25rem;
   }
 }
 
@@ -478,6 +493,29 @@ a.nav-item:hover {
 
 .dialog-drawer .nav-child {
   margin-left: 0;
+}
+
+/* A page of separate blocks, and the controls above a chart. */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.stack > :is(h1, p) {
+  margin: 0;
+}
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+:is(.metric-note, .data-table) .source {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .brand {

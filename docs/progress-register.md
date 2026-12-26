@@ -292,6 +292,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #278, #279, #280.
 - **Next recommended task:** S2-15c (#284) and S2-15a (#281).
 
+## 2026-12-25 S2-18 (#291), S2-19 (#292), S2-17 Part B (#290): Markets, Performance and System Health pages (Claude Code, cloud session)
+- **Objective:** three more menu items open real pages fed by reads that already exist.
+- **Implementation completed:** Markets shows the three approved pairs with source, exchange time and freshness, and one candle chart with a text summary and a table. Performance shows the seven served metrics with basis, scope and time. System Health shows each service and the bot as reported, with the time of the check. The menu now has 6 live items and 7 PLANNED. Price and candle loading moved unchanged from the Overview into a shared file.
+- **Files changed:** `web/src/features/{markets,performance,system,overview,shell}/`, `web/src/app/(app)/`, `web/src/lib/`, `web/src/components/`, `web/e2e/market-pages.spec.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 516 passed; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling.
+- **Security findings:** none. No backend, session or client change; no package added.
+- **Known limitations:** 24 h change and volume are UNAVAILABLE and the equity, daily and per-pair views PLANNED, because no read serves them. For #290 the API reports three states and one shared check time: it never reports "degraded" or a last successful time, so #290 stays open until that criterion is decided.
+- **Outstanding dependencies:** #282, #283.
+- **Next recommended task:** S2-15e (#285) and S2-15k (#286).
+
 ## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
 - **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.
 - **Implementation completed:** `web/src/lib/brand.ts` holds the name, product line and tagline. Titles read "Page · AfrikaFX"; the sidebar, sign-in and sign-out pages show the name as text.

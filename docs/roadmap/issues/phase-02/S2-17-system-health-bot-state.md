@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-17 |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | Part A (reads, Overview strip) **DONE** (PR #345, `f2821a7`); Part B (the page) **IN REVIEW** (25 Dec 2026) |
 | GitHub | #290 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S2-15j for the page; S4-09 (#67) for the engine heartbeat it reads, where merged |

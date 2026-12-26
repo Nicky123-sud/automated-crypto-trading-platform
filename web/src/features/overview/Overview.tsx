@@ -4,6 +4,7 @@ import { HaltBanner } from "@/components/HaltBanner";
 import { MarketDataBadge, SourceBadge } from "@/components/SourceBadge";
 
 import { CandleChart } from "./CandleChart";
+import { CHART_NOTICE, ChartControls, ChartNotice, PAIRS, TIMEFRAMES } from "./ChartParts";
 import type { ChartBar } from "./chartData";
 import {
   type HaltView,
@@ -21,13 +22,7 @@ import {
  * (prices, candles). Platform totals across accounts are never shown here (ADR-012).
  */
 
-/** Upstream NOTICE of TradingView Lightweight Charts (v5.3.0), shown verbatim as its licence asks. */
-export const CHART_NOTICE = [
-  "TradingView Lightweight Charts™",
-  "Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/",
-] as const;
-
-export { HaltBanner, MarketDataBadge, SourceBadge };
+export { CHART_NOTICE, HaltBanner, MarketDataBadge, PAIRS, SourceBadge, TIMEFRAMES };
 
 export function PriceTile({ tile }: { tile: TileView }) {
   return (
@@ -103,9 +98,6 @@ export interface ChartPanelView {
   bars: ChartBar[];
 }
 
-export const PAIRS: readonly Pair[] = ["BTC/USDT", "ETH/USDT", "BNB/USDT"];
-export const TIMEFRAMES: readonly Timeframe[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
-
 export function ChartPanel({
   view,
   onSymbol,
@@ -118,29 +110,7 @@ export function ChartPanel({
   return (
     <section className="card chart-card" aria-label="Candlestick chart">
       <header>
-        <select
-          aria-label="Pair"
-          value={view.symbol}
-          onChange={(e) => onSymbol(e.currentTarget.value as Pair)}
-        >
-          {PAIRS.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-        <div className="timeframes" role="group" aria-label="Timeframe">
-          {TIMEFRAMES.map((tf) => (
-            <button
-              key={tf}
-              type="button"
-              aria-pressed={tf === view.timeframe}
-              onClick={() => onTimeframe(tf)}
-            >
-              {tf}
-            </button>
-          ))}
-        </div>
+        <ChartControls symbol={view.symbol} timeframe={view.timeframe} onSymbol={onSymbol} onTimeframe={onTimeframe} />
         <MarketDataBadge label={view.state === "ready" ? "LIVE" : "UNAVAILABLE"} />
       </header>
       {view.state === "ready" ? (
@@ -154,12 +124,7 @@ export function ChartPanel({
               : "Candles unavailable."}
         </p>
       )}
-      <p className="notice muted">
-        {CHART_NOTICE[0]} · {CHART_NOTICE[1].replace(" https://www.tradingview.com/", "")} ·{" "}
-        <a href="https://www.tradingview.com/" rel="noreferrer noopener" target="_blank">
-          tradingview.com
-        </a>
-      </p>
+      <ChartNotice />
     </section>
   );
 }
