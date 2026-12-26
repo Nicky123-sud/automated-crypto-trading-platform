@@ -1,7 +1,9 @@
 """One error model, request IDs and the access log.
 
 Every error body is ``{"code": str, "message": str, "request_id": str}``. Internal details go to
-the (redacted) log, never into a response. Every response carries ``X-Request-ID``.
+the (redacted) log, never into a response. Every response carries ``X-Request-ID``,
+``X-Content-Type-Options: nosniff`` and, unless the route sets its own caching rule,
+``Cache-Control: no-store`` (TD-55).
 """
 
 from __future__ import annotations
@@ -25,6 +27,9 @@ from tradeapi.logging import get_logger
 
 REQUEST_ID_HEADER = "X-Request-ID"
 _REQUEST_ID_HEADER_BYTES = REQUEST_ID_HEADER.lower().encode("ascii")
+_NOSNIFF = (b"x-content-type-options", b"nosniff")
+_NO_STORE = (b"cache-control", b"no-store")
+_SET_HERE = frozenset({_REQUEST_ID_HEADER_BYTES, _NOSNIFF[0]})
 VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
 UNMATCHED_ROUTE = "<unmatched>"
 
@@ -136,7 +141,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
 
 class RequestContextMiddleware:
-    """Outermost middleware: request ID, access log line and the last-resort 500 handler.
+    """Outermost middleware: request ID, default headers, access log and last-resort 500 handler.
 
     Starlette's own server-error handler runs outside user middleware, so its response would lack
     the request ID. Catching here keeps the contract for every response.
@@ -160,10 +165,11 @@ class RequestContextMiddleware:
             if message["type"] == "http.response.start":
                 status["code"] = message["status"]
                 headers = [
-                    (k, v)
-                    for k, v in message.get("headers", [])
-                    if k.lower() != _REQUEST_ID_HEADER_BYTES
+                    (k, v) for k, v in message.get("headers", []) if k.lower() not in _SET_HERE
                 ]
+                if not any(k.lower() == _NO_STORE[0] for k, _ in headers):
+                    headers.append(_NO_STORE)
+                headers.append(_NOSNIFF)
                 headers.append((_REQUEST_ID_HEADER_BYTES, request_id.encode("ascii")))
                 message["headers"] = headers
             await send(message)

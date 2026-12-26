@@ -14,10 +14,15 @@
  * answers the upgrade with 101 and echoes bytes. With the preload the upgrade must reach the
  * upstream (101, an echoed frame, the real peer as X-Forwarded-For, the session cookie and Origin
  * unchanged) and an upgrade for any other path must get 404 without reaching it.
+ *
+ * TD-55: with the preload it also reads the final headers of a page, a prefetched page, redirects,
+ * an API answer, a static file and errors: `X-Content-Type-Options` and HSTS exactly once each, the
+ * API's and the static file's own caching rule kept, and 405 to methods no page uses.
  */
 
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { cpSync, readdirSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
@@ -25,17 +30,25 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SERVER = join(WEB, ".next", "standalone", "web", "server.js");
+// The standalone build leaves the static files out; they are copied in as web/Dockerfile does.
+const STATIC = join(WEB, ".next", "static");
+const SERVED_STATIC = join(WEB, ".next", "standalone", "web", ".next", "static");
 // A file: URL, so --import also accepts it on Windows (a drive path is not a valid specifier).
 const PRELOAD = pathToFileURL(join(WEB, "forwarded-for-preload.mjs")).href;
 const UPSTREAM_PORT = Number(process.env.CHECK_UPSTREAM_PORT ?? 8000);
 const FORGED = { "X-Forwarded-For": "203.0.113.9", Forwarded: "for=198.51.100.7", "X-Real-IP": "192.0.2.44" };
+const HSTS = "max-age=63072000; includeSubDomains";
 const LOOPBACK = new Set(["127.0.0.1", "::ffff:127.0.0.1", "::1"]);
 
 const received = [];
 const upgrades = [];
 const upstream = createServer((req, res) => {
   received.push(req.headers);
+  // As the API answers (TD-55): its own nosniff and caching rule.
+  res.statusCode = req.url === "/api/v1/refused" ? 401 : 200;
   res.setHeader("Content-Type", "application/json");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "no-store");
   res.end("{}");
 });
 upstream.on("upgrade", (req, socket) => {
@@ -99,6 +112,63 @@ function get(port, headers) {
   });
 }
 
+/** One request through the web server: the status and every value of each header, as sent. */
+function answer(port, method, path, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = request({ host: "127.0.0.1", port, method, path, headers, agent: false }, (res) => {
+      const values = (name) =>
+        res.rawHeaders.filter((_, i, all) => i % 2 === 1 && all[i - 1].toLowerCase() === name);
+      res.resume();
+      res.on("end", () => resolve({ status: res.statusCode, values }));
+    });
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+/** The address of one built script. */
+function staticFile() {
+  const file = readdirSync(STATIC, { recursive: true }).find((name) => name.endsWith(".js"));
+  return `/_next/static/${file.replaceAll("\\", "/")}`;
+}
+
+/** TD-55: what is wrong with the final headers and refused methods; empty when nothing is. */
+async function checkAnswers(port) {
+  const immutable = "public, max-age=31536000, immutable";
+  const cases = [
+    ["GET", "/login", 200],
+    ["GET", "/login", 200, { headers: { purpose: "prefetch" } }],
+    ["GET", "/", 307],
+    ["GET", "/login/", 308],
+    ["GET", "/api/v1/health", 200, { cache: "no-store" }],
+    ["GET", "/api/v1/refused", 401, { cache: "no-store" }],
+    ["PUT", "/api/v1/health", 200, { cache: "no-store" }],
+    ["GET", staticFile(), 200, { cache: immutable }],
+    ["GET", "/_next/static/none.js", 404],
+    ...["TRACE", "PUT", "PATCH", "DELETE", "OPTIONS"].map((m) => [m, "/login", 405]),
+    ["TRACE", staticFile(), 405],
+  ];
+  const problems = [];
+  for (const [method, path, status, { headers, cache } = {}] of cases) {
+    const got = await answer(port, method, path, headers);
+    const expected = { "x-content-type-options": "nosniff", "strict-transport-security": HSTS };
+    if (cache) {
+      expected["cache-control"] = cache;
+    }
+    if (got.status !== status) {
+      problems.push(`${method} ${path} gave ${got.status}, not ${status}`);
+    }
+    for (const [name, value] of Object.entries(expected)) {
+      const values = got.values(name);
+      if (values.length !== 1 || values[0] !== value) {
+        problems.push(`${method} ${path} (${got.status}): ${name} is ${JSON.stringify(values)}`);
+      }
+    }
+  }
+  console.log(`answers checked for security headers and methods: ${cases.length}`);
+  return problems;
+}
+
 async function waitFor(port) {
   for (let i = 0; i < 60; i += 1) {
     try {
@@ -110,7 +180,7 @@ async function waitFor(port) {
   throw new Error(`web server on ${port} did not start`);
 }
 
-async function run(label, port, args) {
+async function run(label, port, args, inspect = async () => []) {
   const child = spawn(process.execPath, [...args, SERVER], {
     env: {
       ...process.env,
@@ -160,18 +230,20 @@ async function run(label, port, args) {
       otherReachedUpstream: upgrades.length > 0,
     };
     console.log(`${label}, price WebSocket: ${JSON.stringify(record.ws)}`);
+    record.answers = await inspect(port);
     return record;
   } finally {
     child.kill();
   }
 }
 
+cpSync(STATIC, SERVED_STATIC, { recursive: true });
 await new Promise((resolve) => upstream.listen(UPSTREAM_PORT, "127.0.0.1", resolve));
 try {
   console.log(`request headers sent by the client: ${JSON.stringify(FORGED)}`);
   await run("next.js as shipped (no preload)", 3911, []);
-  const fixed = await run("with forwarded-for-preload.mjs", 3912, ["--import", PRELOAD]);
-  const problems = [];
+  const fixed = await run("with forwarded-for-preload.mjs", 3912, ["--import", PRELOAD], checkAnswers);
+  const problems = [...fixed.answers];
   if (!LOOPBACK.has(fixed["x-forwarded-for"])) {
     problems.push(`x-forwarded-for should be the real peer, got ${fixed["x-forwarded-for"]}`);
   }
@@ -198,6 +270,7 @@ try {
   } else {
     console.log("OK: the API receives only the web server's real peer as X-Forwarded-For");
     console.log("OK: the price WebSocket passes through the web server; other upgrades get 404");
+    console.log("OK: every answer carries nosniff and HSTS once; pages refuse unused methods with 405");
   }
 } finally {
   upstream.close();
