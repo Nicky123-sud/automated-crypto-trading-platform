@@ -543,3 +543,12 @@ a.nav-item:hover {
 .chart-card .as-of {
   margin-top: var(--space-2);
 }
+
+.brand {
+  font: var(--type-section);
+  font-weight: 700;
+}
+
+.brand-accent {
+  color: var(--teal-text);
+}
