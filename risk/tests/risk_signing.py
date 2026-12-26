@@ -10,6 +10,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from riskengine.auth import signed_headers
 
+from tradecore.environment import Environment
+
+PAPER = Environment("paper")  # a verified environment, for tests of the other checks
+
+
+def paper() -> Environment:
+    return PAPER
+
+
 TEST_KEY: Final = secrets.token_urlsafe(32).encode()  # per run, never a real key
 
 
