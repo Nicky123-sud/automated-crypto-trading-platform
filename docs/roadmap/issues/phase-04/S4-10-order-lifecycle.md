@@ -79,6 +79,8 @@ S4-01, S4-02; the owner's testnet key.
 - The new per-account tables join the RBAC probes and the cross-account database test in this PR (TD-08, #141).
 Duplicate-request and restart tests show exactly one exchange order. Testnet evidence is recorded in the progress register.
 
+- **Environment unverified (S2-16, #277):** while the environment is `unverified` (`riskengine.environment`), every new or larger order is refused with `environment_unverified`; closing, reducing and cancelling a resting entry stay allowed, the cancel only after reading the order's current state; every refused and allowed action is recorded with the environment and its reasons. Tested.
+
 ## Definition of done
 Global definition of done; testnet evidence from the owner's machine.
 

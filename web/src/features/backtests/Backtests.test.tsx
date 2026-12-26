@@ -227,3 +227,12 @@ describe("C2: a provisional G1 verdict (#223) says so", () => {
     );
   });
 });
+
+describe("the shared table (S2-15k)", () => {
+  it("runs are a captioned table under the notice that they are not a prediction", () => {
+    const list = renderToStaticMarkup(<BacktestList view={listView(page([run()]))} />);
+    expect(list).toContain('<caption class="visually-hidden">Backtest runs</caption>');
+    expect(text(list)).toContain("simulated, never live, not a prediction, and never permission to trade.");
+    expect(list).toContain('href="/backtests/6f1c2a52-0000-4000-8000-000000000001"');
+  });
+});
