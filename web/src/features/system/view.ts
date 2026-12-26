@@ -4,6 +4,10 @@
  * trading only when it runs a real strategy in confirmed practice mode.
  */
 import type { ApiResult, Bot, Prices, SystemHealth } from "@/api/client";
+import type { DataState } from "@/components/state";
+import type { Status } from "@/components/StatusBadge";
+import { botStatus } from "@/features/shell/top-bar";
+import { utcSecond } from "@/lib/time";
 
 export type Tone = "good" | "warn" | "bad" | "unknown";
 
@@ -67,9 +71,11 @@ const NAMES: Record<string, string> = {
 
 const TONES: Record<string, Tone> = { healthy: "good", unavailable: "bad" };
 
+const PRICES = "Live prices";
+
 /** Good only when every pair has a fresh price; a simulated or testnet price still says so. */
 function priceService(result: ApiResult<Prices>): ServiceView {
-  const name = "Live prices";
+  const name = PRICES;
   const rows = result.ok ? result.data.prices : [];
   const received = rows.filter((p) => p.source !== "unavailable" && p.last !== null);
   const fresh = received.filter((p) => p.stale === false);
@@ -114,4 +120,42 @@ export function summary(services: ServiceView[]): string {
   return problems === 0
     ? "All services healthy"
     : `${problems} of ${services.length} services need attention`;
+}
+
+/** The bot on the System Health page. */
+export interface BotDetails {
+  status: Status;
+  mode: BotView["mode"];
+  text: string;
+  lastHeartbeat: string | null;
+  checkedAt: string | null;
+}
+
+export function botDetails(result: ApiResult<Bot> | null): BotDetails {
+  // The API answers the bot in the account view only; that refusal is not an outage.
+  const refused = result !== null && !result.ok && result.status === 403;
+  const { mode, text } = botView(result);
+  const bot = result?.ok ? result.data : null;
+  return {
+    status: botStatus(result),
+    mode,
+    text: refused ? "The bot's state is shown in the account view." : text,
+    lastHeartbeat: utcSecond(bot?.last_heartbeat),
+    checkedAt: utcSecond(bot?.checked_at),
+  };
+}
+
+/** Every service row with the time of its check. */
+export function serviceState(
+  health: ApiResult<SystemHealth> | null,
+  prices: ApiResult<Prices> | null,
+): DataState<readonly (ServiceView & { checkedAt: string | null })[]> {
+  const services = serviceViews(health, prices);
+  if (services.length === 0) return { kind: "loading" };
+  const checked = utcSecond(health?.ok ? health.data.checked_at : null);
+  const priced = utcSecond(prices?.ok ? prices.data.as_of : null);
+  return {
+    kind: "ready",
+    data: services.map((s) => ({ ...s, checkedAt: s.name === PRICES ? priced : checked })),
+  };
 }

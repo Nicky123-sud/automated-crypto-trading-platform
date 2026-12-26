@@ -3,6 +3,11 @@ import localFont from "next/font/local";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 
+import { BRAND } from "@/lib/brand";
+
+import appleIcon from "../../public/branding/afrikafx-app-icon-180.png";
+import tabIcon from "../../public/branding/afrikafx-favicon.svg";
+
 import "./globals.css";
 
 // S2-15b-2: the original release files, served by this application (font-src 'self'). Sources,
@@ -21,7 +26,11 @@ const spaceGrotesk = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Trading platform",
+  title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
+  applicationName: BRAND.name,
+  description: BRAND.productLine,
+  // Not app/icon.svg: the sign-in gate would redirect it, and the sign-in page would have no icon.
+  icons: { icon: { url: tabIcon.src, type: "image/svg+xml" }, apple: appleIcon.src },
   robots: { index: false, follow: false },
 };
 
