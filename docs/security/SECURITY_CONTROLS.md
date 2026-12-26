@@ -75,6 +75,7 @@ Before Gate G3 (O8, S7-07). **Open.**
 | Session lookup | RLS policy `session_by_hash`: a cookie finds exactly its own row; no SECURITY DEFINER read path (#115) | `db/tests/test_isolation.py` (hash tests) |
 | CSRF | Double-submit `__Host-csrf` cookie and `X-CSRF-Token` header on every POST, compared in constant time before any database work | `test_csrf_is_checked_before_any_database_work` |
 | Admin context | Needs a fresh TOTP and `platform_role` owner or admin; a refused role does not use up the code | `test_admin_context_needs_a_fresh_code_and_rotates` |
+| Reading the audit log (S2-21) | `GET /accounts/{id}/activity`: the session account's rows; `GET /platform/activity`: platform rows, platform owner only. Row-level security decides, and the query names the account as well. Only fields listed for the action are served, cleaned of addresses, emails, keys, hashes and ids; the chain's hashes are never read. No write route, and no write grant | `api/tests/audit/` |
 | Least privilege | Migration 0003 narrows `api_app`; auth audit only through `record_auth_event` (`auth.*` actions, platform rows) | `test_narrowed_grant_is_denied_to_api_app`, `test_record_auth_event_*` |
 | No secrets in logs | Passwords, codes, tokens, cookies, emails and IPs are never logged or audited; the TOTP URI goes to the bootstrap terminal only | `test_every_auth_event_is_audited_without_secrets`; the CI `stack` step greps the API log |
 
