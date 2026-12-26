@@ -11,7 +11,10 @@ the check that the bot runs the approved strategy configuration (S4-23). Nothing
 reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
-users. About eight minutes; exit code 0 only if every check passed.
+users. About four minutes; exit code 0 only if every check passed.
+
+With ``--screens`` (S7-09, #335) the API and the dashboard run beside it, and Playwright compares
+the screens with the books at three moments: see ``practice_screens``.
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ from db import roles  # noqa: E402
 from engine.practicefeed.__main__ import Feed  # noqa: E402
 from engine.strategy.risk_client import EntryRequest  # noqa: E402
 from engine.strategy.risk_http import HttpRiskClient  # noqa: E402
+from practice_screens import Screens  # noqa: E402
 from riskengine.configuration import Configuration, config_hash  # noqa: E402
 from riskengine.equity import Mark  # noqa: E402
 from sqlalchemy import create_engine, make_url, text  # noqa: E402
@@ -151,7 +155,7 @@ class Market:
 
 
 class Run:
-    def __init__(self, owner_url: str) -> None:
+    def __init__(self, owner_url: str, *, screens: bool = False) -> None:
         self.owner_url = owner_url
         self.db = create_engine(owner_url)
         self.market = Market()
@@ -162,12 +166,19 @@ class Run:
         self.version = 0  # of the approved configuration the direct requests name
         self.children: dict[str, subprocess.Popen[bytes]] = {}
         self.failed = 0
+        self.capital = CAPITAL
+        self.screens = Screens(self) if screens else None
 
     # Reporting ------------------------------------------------------------------------------
 
     def check(self, what: str, ok: bool, detail: object = "") -> None:
         self.failed += not ok
         say(f"{'PASS' if ok else 'FAIL'}  {what}" + (f"  [{detail}]" if detail != "" else ""))
+
+    def look(self, moment: str) -> None:
+        """Compare the dashboard with the books (only with ``--screens``)."""
+        if self.screens:
+            self.screens.look(moment)
 
     def wait(self, what: str, ready: Callable[[], bool], seconds: int = 90) -> None:
         """Pass as soon as ``ready``; fail after ``seconds``."""
@@ -414,7 +425,11 @@ class Run:
             timeframe="1m",
             internals={"process_throttle_secs": 1},
         )
-        del config["api_server"]
+        login: dict[str, str] = {}
+        if self.screens:
+            config["api_server"], login = self.screens.bot_api()
+        else:
+            del config["api_server"]
         api = f"http://127.0.0.1:{MARKET_PORT}/api/v3"
         config["exchange"]["ccxt_config"]["urls"]["api"]["public"] = api
         config["exchange"]["enable_ws"] = False
@@ -443,12 +458,14 @@ class Run:
             "FT_CONFIG": "/config.json",
             "TRADEPLAT_STRATEGIES": "/strategies",
         }
+        hidden = {"RISK_SERVICE_KEY": self.key, **login}  # by name only on the command line
         docker(
             *("run", "-d", "--name", BOT, "--network", "host", "--tmpfs", "/tmp"),  # noqa: S108
             *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
             *[part for k, v in env.items() for part in ("-e", f"{k}={v}")],
-            *("--entrypoint", "python", "-e", "RISK_SERVICE_KEY", IMAGE, "-m", "engine.launcher"),
-            RISK_SERVICE_KEY=self.key,
+            *[part for name in hidden for part in ("-e", name)],
+            *("--entrypoint", "python", IMAGE, "-m", "engine.launcher"),
+            env=hidden,
         )
 
     def bot_money(self) -> tuple[Decimal, dict[str, Decimal]]:
@@ -533,6 +550,7 @@ class Run:
         self.wait("the bot places two approved entries", lambda: self.bot_orders() == 2, 90)
         placed = {("BTC/USDT", "buy", "submitted"), ("ETH/USDT", "buy", "submitted")}
         self.wait("both are on record as open orders", lambda: set(self.orders()) == placed, 30)
+        self.look("waiting")
         for symbol in ("BTCUSDT", "ETHUSDT"):  # they rest at the bid; one tick down fills them
             market.prices[symbol] -= D("0.01")
         self.wait("both fill and reach the books", lambda: len(self.fills()) == 2)
@@ -549,6 +567,8 @@ class Run:
         risked, largest = self.rows(limit + " WHERE account_id = :a AND decision = 'approve'")[0]
         self.check("no entry risks more than 0.5% (50 USDT)", risked <= 50, f"{risked:.2f}")
         self.check("no entry is above 30% (3,000 USDT)", largest <= 3000, f"{largest:.2f}")
+        self.wait("each position's stop is on record", lambda: len(self.orders()) == 4, 30)
+        self.look("holding")
 
         market.signals.add("BNBUSDT")
         self.wait(
@@ -707,6 +727,7 @@ class Run:
         self.wait("every order of the bot is on record once, as it ended", self.orders_agree, 30)
         placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
         self.check("no exchange order was recorded", placed == 0)
+        self.look("halted")
 
     def halted_entry(self) -> None:
         """A halt while the third entry waits: the bot cancels it, and asks again once cleared."""
@@ -735,6 +756,8 @@ class Run:
             self.market.signals = {"BTCUSDT", "ETHUSDT"}
             self.risk_service()
             self.practice_feed()
+            if self.screens:
+                self.screens.start()
             self.bot()
             self.scenario()
         finally:
@@ -747,6 +770,10 @@ class Run:
                 say(f"logs: {self.work}")
         leaked = any(self.key in p.read_text(errors="ignore") for p in self.work.glob("*.log"))
         self.check("the service key is in no log", not leaked)
+        if self.screens:
+            shown = "".join(p.read_text(errors="ignore") for p in self.work.glob("*.log"))
+            leaks = any(secret in shown for secret in self.screens.secrets())
+            self.check("no sign-in secret is in a log", not leaks)
         leaked = any(SIGNAL_VOLUME in p.read_text(errors="ignore") for p in self.work.glob("*.log"))
         self.check("the approved parameter's value is in no log", not leaked)
         say("some checks failed" if self.failed else "all checks passed")
@@ -755,10 +782,10 @@ class Run:
         return 1 if self.failed else 0
 
 
-def docker(*args: str, check: bool = True, **env: str) -> str:
+def docker(*args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
     done = subprocess.run(  # noqa: S603 - fixed arguments; the key only in the environment
         [shutil.which("docker") or "docker", *args],
-        env={**os.environ, **env},
+        env={**os.environ, **(env or {})},
         capture_output=True,
         text=True,
         check=False,
@@ -775,6 +802,6 @@ def say(line: str) -> None:
 
 if __name__ == "__main__":
     began = time.monotonic()
-    code = Run(os.environ["DATABASE_URL"]).main()
+    code = Run(os.environ["DATABASE_URL"], screens="--screens" in sys.argv[1:]).main()
     say(f"({timedelta(seconds=int(time.monotonic() - began))})")
     sys.exit(code)

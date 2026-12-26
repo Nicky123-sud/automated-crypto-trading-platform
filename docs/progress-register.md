@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S7-09 Part A (#335): a whole practice trade, checked on the dashboard (Claude Code, cloud session)
+- **Objective:** prove that what the bot does with simulated money is what the owner sees.
+- **Implementation completed:** `practice_run.py --screens` also starts the real API and the built dashboard on its throwaway database, signs its user in with a password and code, and has Playwright compare the screens with the books at three moments (entries waiting; positions with stops; three exits, a cancelled entry and a halt). The CI job `practice-e2e` runs it and keeps the pictures.
+- **Files changed:** `risk/e2e/practice_run.py`, `risk/e2e/practice_screens.py`, `web/e2e-practice/`, `web/playwright.practice.config.ts`, `.github/workflows/ci.yml`, four documents.
+- **Tests executed (VERIFIED, cloud session):** the whole run passes. Seven planted differences (order quantity, price, state, filled amount, a missing order, fill price, fee) each make the comparison fail. Ruff, mypy, ESLint, types and governance clean. The CI run is in the PR.
+- **Security findings:** none. The user, its secrets and the bot's password are random, exist for one run, and are searched for in every log. Everything listens on this machine only.
+- **Known limitations:** #335 stays open: partial fills, the remaining recovery cases and the run on the owner's computer. A refusal by a risk limit is recorded but no screen shows it yet (#331). The environment badge still says UNVERIFIED (#277), and prices are not part of this run.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #331, so that the owner sees why a signal was refused.
+
 ## 2026-12-25 TD-56 (#383): the one-command start runs the practice account's service (Claude Code, cloud session)
 - **Objective:** `afrikafx start` starts and checks the service that records the practice account's prices and balance.
 - **Implementation completed:** when the owner's account has a `simulated` starting balance equal to the bot's `dry_run_wallet`, the tool gives that account to the bot and the service and starts the service; otherwise it starts neither with the account and says what is missing. `status`, `stop` and `logs practicefeed` cover it.
