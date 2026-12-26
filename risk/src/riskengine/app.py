@@ -838,6 +838,8 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
         quantity=None if recorded.quantity is None else str(recorded.quantity),
         client_order_id=recorded.client_order_id,
         risk_amount=None if recorded.risk_amount is None else str(recorded.risk_amount),
+        # A repeat has the same price: any other value is a request_id_reuse, a refusal.
+        entry_price=str(fields["entry_price"]) if recorded.decision == "approve" else None,
         # TD-19: only an approval carries its id; no refusal (request_id_reuse included) does.
         approval_id=recorded.approval_id if recorded.decision == "approve" else None,
     )
