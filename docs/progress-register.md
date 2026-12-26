@@ -328,9 +328,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** page `/exchange-key` on the merged S2-14a API, which is unchanged; the confirmation dialog knows the two actions; a refused key shows the API's reason.
 - **Files changed:** `web/src/features/exchange-key/`, `web/src/app/(app)/exchange-key/page.tsx`, `web/src/api/` (`security.ts`; `client.ts` keeps the message of `key_refused` only), `web/src/features/security-keys/stepup.ts`, `web/e2e/`; documents.
 - **Tests executed (VERIFIED, local):** unit tests, types and lint pass; the browser test passed in Chromium with a real sign-in, challenge and signature, and a generated fake key.
+- **Update on `main` at `29b637f`:** 803 web tests, lint, types and the build pass.
 - **Security findings:** none. The secret is in one request body only; the test looks for it in the page, its address and browser storage.
 - **Known limitations:** NOT VERIFIED with a real testnet key: only the owner types one in. The browser test answers the save and delete itself (no testnet call in CI, A46). No menu link yet (#283).
-- **Outstanding dependencies:** the owner's "merge N" (critical: key handling).
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 408" on 26 Dec 2026.
 - **Next recommended task:** S3-09b (#55), the strategy approval form.
 
 ## 2026-12-25 S3-09b (#55): the strategy approval form (Claude Code, cloud session)
