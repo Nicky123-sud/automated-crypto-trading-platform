@@ -67,6 +67,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-25 S2-16 Part B (#277): no new risk while the environment is unverified (Claude Web, cloud session)
+- **Objective:** the bot takes no new risk when the platform cannot prove which environment it is in, and can always reduce risk.
+- **Implementation completed:** the risk service checks the environment on every decision, right after the halt, with the same reader the API uses. Unverified refuses the entry with `environment_unverified` and the reasons. A table says which actions add risk; the order-path tickets reuse it, and the rules for cancelling and reducing are now acceptance criteria of S4-08, S4-10, S4-11, S4-15 and S6-05.
+- **Files changed:** `libs/tradecore/src/tradecore/environment_source.py`, `risk/src/riskengine/{environment,pipeline,app}.py`, `api/src/tradeapi/environment.py`, `risk/Dockerfile`, `infra/compose/compose.yaml`, `risk/e2e/`, tests, docs.
+- **Tests executed (VERIFIED, cloud session):** see the PR.
+- **Security findings:** none. The check can only refuse. No limit, halt or exit changed.
+- **Known limitations:** entries are the only exposure-increasing action the service decides today. A refusal's row holds the environment's reasons; for any other decision the environment is in the log line only, because `risk_approvals` has no column for it.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** S2-15d, the environment indicator (dashboard lane).
+
 ## 2026-12-25 TD-38 (#318), Phase 4 run 5 backend 3: caller keys, compose wiring (K-3), account status in single-key mode (K-4), counters (K-5) (Claude Code)
 - **Objective:** make TD-33's per-account caller keys usable in the local stack, refuse a disabled account in single-key mode too, and count both 403 refusals on both endpoints.
 - **Implementation completed:** K-4: `/v1/approvals` and `/v1/halt-check` read `risk_account_active` in both modes (with the shared key, for the account the body names): disabled or unknown is 403 `account_disabled`, nothing decided or recorded; unreadable is 503 (refuse). Order of checks otherwise unchanged (body limit, signature, body, mismatch, status, then the decision); a body with no readable account id reads no status and is refused as before. K-5: `/v1/approvals` counts `account_mismatch` and `account_disabled` in `auth_failures`, as `/v1/halt-check` does. K-3: a new override file `infra/compose/compose.caller-keys.yaml` switches the local stack to per-account keys: it mounts the map named by `RISK_SERVICE_KEYS_FILE` as a secret for the risk service only and replaces the bot's `RISK_SERVICE_KEY` with its own `RISK_BOT_KEY` and `RISK_SERVICE_KEY_ID` with `RISK_BOT_KEY_ID`; a missing name stops compose. Without the override, `compose.yaml` is unchanged and single-key mode works as before. Compose has no "otherwise" form, so a single-file switch could have given the bot the shared key with the map on; the override cannot.
@@ -143,6 +153,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the price check stops impossible prices, not optimistic ones. `afrikafx start` provisions the feed's login but does not start the feed yet. The bot and the risk service must be updated together.
 - **Outstanding dependencies:** #367 and #376 merge first; independent review; the owner's "merge N" (critical: risk engine, grants).
 - **Next recommended task:** #268.
+
+## 2026-12-25 TD-59 (#396): the browser check runs as parts side by side (Claude Code, cloud session)
+- **Objective:** the browser check finishes well inside its 30-minute limit, with every browser test it has.
+- **Implementation completed:** the `e2e` job is a matrix of five parts: `chromium`, `firefox`, and three that share out the security-key test files. Each has its own stack, users and report. `governance-checks` still needs `e2e`, so one failing part blocks the merge. A script in the `web` job lists the tests of the unsplit run and of the parts and fails when they differ.
+- **Files changed:** `.github/workflows/ci.yml`, `web/playwright.config.ts`, `web/scripts/check-e2e-parts.mjs` with its types and unit test, `BROWSER_TESTS.md`, `CI_CD_STRATEGY.md`, backlog, ticket.
+- **Tests executed (VERIFIED, local):** the unsplit list is the same 56 tests before and after; the parts hold the same 56 (27 in `chromium`, 26 in `firefox`, 1 with security keys, and the 2 sign-ins in each part); with the tests of the open #395 added, the same 63. The script's unit test fails it on a test in no part, in two parts, and on a part without its sign-in. Times: in the PR's CI run.
+- **Security findings:** none. No new permission, secret or action; the sign-in and request limits are unchanged.
+- **Known limitations:** four more jobs per run. Two of the security-key parts only sign in until #395 and the later key screens bring their tests.
+- **Outstanding dependencies:** #387 merges first (same workflow file); independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A.
 
 ## 2026-12-25 TD-58 (#387): the quality check's tests run side by side (Claude Code, cloud session)
 - **Objective:** the required checks finish well inside their limits, so merges do not wait for repeated runs.

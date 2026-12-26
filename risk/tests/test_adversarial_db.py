@@ -23,7 +23,7 @@ from typing import Any
 import httpx
 import pytest
 import test_risk_service_db as base
-from risk_signing import TEST_KEY
+from risk_signing import TEST_KEY, paper
 from riskengine.app import create_app
 from riskengine.auth import signed_headers
 from riskengine.gate import GateConfig, GateInputs
@@ -82,7 +82,7 @@ def ready_account(owner: Engine, risk_url: str) -> uuid.UUID:
 async def burst(risk_url: str, sends: list[tuple[bytes, dict[str, str]]]) -> list[httpx.Response]:
     """Send every request at once, through one service on one event loop."""
     engine = create_async_engine(risk_url, pool_size=10)
-    app = create_app(engine, TEST_KEY, now=lambda: NOW)
+    app = create_app(engine, TEST_KEY, environment=paper, now=lambda: NOW)
     try:
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://risk") as http:
@@ -281,7 +281,7 @@ def test_once_a_halt_is_seen_it_is_never_unseen(
 
     async def stream() -> list[tuple[bool, list[str]]]:
         engine = create_async_engine(risk_url)
-        app = create_app(engine, TEST_KEY, now=lambda: NOW)
+        app = create_app(engine, TEST_KEY, environment=paper, now=lambda: NOW)
         seen: list[tuple[bool, list[str]]] = []
         try:
             transport = httpx.ASGITransport(app=app)
