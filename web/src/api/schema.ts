@@ -210,6 +210,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Password
+         * @description The signed-in user changes their own password (TD-31 Part A, A66).
+         *
+         *     It needs the current password and a fresh authenticator code, under the same throttle as a
+         *     sign-in. Every other session and remembered device of the user ends; this browser gets a new
+         *     session with what is left of its 12 hours.
+         */
+        post: operations["change_password_api_v1_auth_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Password */
+        post: operations["reset_password_api_v1_auth_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/session": {
         parameters: {
             query?: never;
@@ -229,6 +270,47 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Own Sessions
+         * @description Where the caller is signed in now (TD-32): their own live sessions only.
+         */
+        get: operations["own_sessions_api_v1_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Session
+         * @description End one of the caller's own sessions. Another user's session is "not found", like one that
+         *     does not exist or has already ended.
+         */
+        delete: operations["end_session_api_v1_auth_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -674,6 +756,23 @@ export interface paths {
         head?: never;
         /** User Status */
         patch: operations["user_status_api_v1_platform_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/platform/users/{user_id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Reset Link */
+        post: operations["create_reset_link_api_v1_platform_users__user_id__password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/portfolio": {
@@ -1199,6 +1298,8 @@ export interface components {
             accounts: components["schemas"]["AccountOut"][];
             /** Active Account Id */
             active_account_id: string | null;
+            /** Admin View Available */
+            admin_view_available: boolean;
             /**
              * As Of
              * Format: date-time
@@ -1635,6 +1736,81 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /**
+         * OwnSessionOut
+         * @description TD-32: one of the caller's own sign-ins. ``browser`` and ``system`` are guesses from the
+         *     browser's own claim, for recognising a session; no token, hash or address is ever sent.
+         */
+        OwnSessionOut: {
+            /**
+             * Browser
+             * @enum {string}
+             */
+            browser: "chrome" | "edge" | "firefox" | "safari" | "other";
+            /**
+             * Context
+             * @enum {string}
+             */
+            context: "viewer" | "admin";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current */
+            current: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /**
+             * System
+             * @enum {string}
+             */
+            system: "windows" | "macos" | "linux" | "android" | "ios" | "other";
+        };
+        /** OwnSessionsOut */
+        OwnSessionsOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Idle Minutes */
+            idle_minutes: number;
+            /** Sessions */
+            sessions: components["schemas"]["OwnSessionOut"][];
+        };
+        /** PasswordIn */
+        PasswordIn: {
+            /** Code */
+            code: string;
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
+        /** PasswordOut */
+        PasswordOut: {
+            /** Other Sessions Ended */
+            other_sessions_ended: number;
+            /**
+             * Status
+             * @constant
+             */
+            status: "changed";
+        };
         /** PlatformActivityOut */
         PlatformActivityOut: {
             /**
@@ -1810,6 +1986,47 @@ export interface components {
             backup_registered: boolean;
             key: components["schemas"]["KeyOut"];
         };
+        /** ResetIn */
+        ResetIn: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+            /** New Password */
+            new_password: string;
+            /** Token */
+            token: string;
+        };
+        /** ResetLinkOut */
+        ResetLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Reset Path */
+            reset_path: string;
+            /** Token */
+            token: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** ResetOut */
+        ResetOut: {
+            /**
+             * Next
+             * @constant
+             */
+            next: "login";
+            /**
+             * Status
+             * @constant
+             */
+            status: "changed";
+        };
         /** RunOut */
         RunOut: {
             artifact: components["schemas"]["ArtifactOut"];
@@ -1845,6 +2062,14 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** SessionEndedOut */
+        SessionEndedOut: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "ended";
         };
         /** SessionOut */
         SessionOut: {
@@ -2553,6 +2778,72 @@ export interface operations {
             };
         };
     };
+    change_password_api_v1_auth_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_auth_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     current_session_api_v1_auth_session_get: {
         parameters: {
             query?: never;
@@ -2569,6 +2860,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CurrentSessionOut"];
+                };
+            };
+        };
+    };
+    own_sessions_api_v1_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnSessionsOut"];
+                };
+            };
+        };
+    };
+    end_session_api_v1_auth_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEndedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3332,6 +3674,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reset_link_api_v1_platform_users__user_id__password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetLinkOut"];
                 };
             };
             /** @description Validation Error */

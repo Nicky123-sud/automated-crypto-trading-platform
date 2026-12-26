@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import os
 from collections.abc import Iterator
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -126,6 +127,23 @@ PRACTICE_ACCOUNT = BASELINE.with_name("0024_practice_account.py")
 # S3-14: 0026 (S4-22) is frozen too now that 0025 builds on it (0025 was merged after it).
 PRACTICE_ORDERS_SHA256 = "5f153303d004d3b6b37492e04326b924ac78295686ef582d5be7131786661516"
 PRACTICE_ORDERS = BASELINE.with_name("0026_practice_orders.py")
+# S4-23: 0025 (S3-14) is frozen too now that 0027 builds on it.
+CANDLE_TIMEFRAMES_SHA256 = "6be85c28d7faa18cc58d1b66d7d88009689147500031dd3d015951cf3a2e9965"
+CANDLE_TIMEFRAMES = BASELINE.with_name("0025_candle_timeframes.py")
+# TD-32: 0027 (S4-23), 0028 (TD-48, TD-49) and 0029 (TD-42, TD-45) are frozen too now that
+# 0030 builds on them.
+RISK_CONFIGURATION_SHA256 = "615773558f027de726bc828a21e16ad1e066675edcb8127903896ee425f27d0f"
+RISK_CONFIGURATION = BASELINE.with_name("0027_risk_reads_configuration.py")
+WITHDRAWAL_SHA256 = "ed895b28c8b46537bdecaf5d9d579a6172a8c9ec94d207e93d7ae42dd2ff3f10"
+WITHDRAWAL = BASELINE.with_name("0028_withdraw_and_candle_size.py")
+PRACTICE_BOOKS_SHA256 = "a108a906e0514ad09e7eb6f950ec0c96aabee8d5bff39bfe65cc4363117eb307"
+PRACTICE_BOOKS = BASELINE.with_name("0029_practice_books_recovery.py")
+# TD-31: 0030 (TD-32) is frozen too now that 0031 builds on it.
+SESSION_LIFETIME_SHA256 = "a8fd6c84710c34f7391d1cf4e415f41880014875b5be1bf73dcda826983a78e4"
+SESSION_LIFETIME = BASELINE.with_name("0030_session_lifetime.py")
+# TD-54: 0031 (TD-31) is frozen too now that 0032 builds on it.
+CREDENTIAL_CHANGE_SHA256 = "541028902d79b445b6b427875aa4816c31108b76c83e5998c22ad31f36ef084d"
+CREDENTIAL_CHANGE = BASELINE.with_name("0031_password_change.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -665,6 +683,100 @@ def test_practice_account_migration_is_unchanged() -> None:
 def test_practice_orders_migration_is_unchanged() -> None:
     content = PRACTICE_ORDERS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == PRACTICE_ORDERS_SHA256
+
+
+def test_candle_timeframes_migration_is_unchanged() -> None:
+    content = CANDLE_TIMEFRAMES.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CANDLE_TIMEFRAMES_SHA256
+
+
+def test_risk_configuration_migration_is_unchanged() -> None:
+    content = RISK_CONFIGURATION.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RISK_CONFIGURATION_SHA256
+
+
+def test_withdrawal_migration_is_unchanged() -> None:
+    content = WITHDRAWAL.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == WITHDRAWAL_SHA256
+
+
+def test_practice_books_migration_is_unchanged() -> None:
+    content = PRACTICE_BOOKS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == PRACTICE_BOOKS_SHA256
+
+
+def test_session_lifetime_migration_is_unchanged() -> None:
+    content = SESSION_LIFETIME.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == SESSION_LIFETIME_SHA256
+
+
+def test_password_change_migration_is_unchanged() -> None:
+    content = CREDENTIAL_CHANGE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CREDENTIAL_CHANGE_SHA256
+
+
+def test_downgrade_of_the_password_reset_link_restores_the_previous_shape_exactly() -> None:
+    """TD-54: 0032's downgrade drops its table, trigger and functions."""
+    previous = "0031"  # TD-31
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_password_change_restores_the_previous_shape_exactly() -> None:
+    """TD-31: 0031's downgrade drops its one function."""
+    previous = "0030"  # TD-32
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_session_lifetime_restores_the_previous_shape_exactly() -> None:
+    """TD-32: 0030's downgrade drops its three columns, trigger and grant."""
+    previous = "0029"  # TD-42, TD-45
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_a_seven_day_session_is_cut_to_twelve_hours_by_the_migration() -> None:
+    """TD-32 (A67): sessions from before 0030 get the new limit too."""
+    command.downgrade(alembic_config(), "0029")
+    try:
+        owner_execute(
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash)"
+            " VALUES (repeat('3', 64), '\\x01', decode(repeat('00', 12), 'hex'), 'h')"
+        )
+        owner_execute(
+            "INSERT INTO sessions (id_hash, user_id, role_context, expires_at) SELECT"
+            " repeat('3', 64), id, 'viewer', now() + interval '7 days' FROM users"
+            " WHERE email_hash = repeat('3', 64)"
+        )
+        command.upgrade(alembic_config(), "head")
+        limit = "SELECT expires_at - created_at FROM sessions WHERE id_hash = repeat('3', 64)"
+        assert owner_execute(limit) == [(timedelta(hours=12),)]
+    finally:
+        command.upgrade(alembic_config(), "head")
+        owner_execute("DELETE FROM sessions WHERE id_hash = repeat('3', 64)")
+        owner_execute("DELETE FROM users WHERE email_hash = repeat('3', 64)")
 
 
 def test_downgrade_of_the_candle_timeframes_restores_the_previous_shape_exactly() -> None:

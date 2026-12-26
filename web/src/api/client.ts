@@ -8,10 +8,12 @@
  * unreadable body is a failure result: no cached or sample value is ever returned.
  */
 
+import { activityHeaders } from "./activity";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
 export type AccountSummary = Schemas["AccountOut"];
+export type Accepted = Schemas["AcceptedOut"];
 export type SignedIn = Schemas["SignedInOut"];
 export type Session = Schemas["SessionOut"];
 export type CurrentSession = Schemas["CurrentSessionOut"];
@@ -69,12 +71,16 @@ export interface ApiFailure {
   status: number;
   /** The API's error code, or `unavailable` / `invalid_response`. */
   code: string;
+  /** The API's own words, only for the codes in `EXPLAINED`; every other text stays unread. */
+  message?: string;
 }
 export type ApiResult<T> = { ok: true; data: T } | ApiFailure;
 
 export type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 
 export const CSRF_HEADER = "X-CSRF-Token";
+/** Refusals whose reason the user needs, and which the API words without any secret. */
+const EXPLAINED = ["key_refused", "invalid_config"];
 const UNAVAILABLE: ApiFailure = { ok: false, status: 0, code: "unavailable" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -113,7 +119,11 @@ export async function call<T>(
   }
   if (!response.ok) {
     const code = isRecord(body) && typeof body.code === "string" ? body.code : "http_error";
-    return { ok: false, status: response.status, code };
+    const failure: ApiFailure = { ok: false, status: response.status, code };
+    if (EXPLAINED.includes(code) && isRecord(body) && typeof body.message === "string") {
+      failure.message = body.message;
+    }
+    return failure;
   }
   if (!isRecord(body)) {
     return { ok: false, status: response.status, code: "invalid_response" };
@@ -121,7 +131,11 @@ export async function call<T>(
   return { ok: true, data: body as T };
 }
 
-export const browserFetch: Fetcher = (input, init) => fetch(input, init);
+export const browserFetch: Fetcher = (input, init) =>
+  fetch(input, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string>), ...activityHeaders(init.method, input) },
+  });
 
 export async function csrfToken(fetcher: Fetcher): Promise<ApiResult<string>> {
   const result = await call<Schemas["CsrfOut"]>(fetcher, "/api/v1/auth/csrf", { method: "GET" });
@@ -151,6 +165,14 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     login: (body: Schemas["LoginIn"]) => post<Schemas["NextOut"]>("/api/v1/auth/login", body),
     totp: (body: Schemas["CodeIn"]) => post<SignedIn>("/api/v1/auth/totp", body),
     switchAccount: (body: Schemas["AccountIn"]) => post<Session>("/api/v1/auth/account", body),
+    /** TD-31: the signed-in user's own password; every other session of theirs ends. */
+    changePassword: (body: Schemas["PasswordIn"]) => post<Schemas["PasswordOut"]>("/api/v1/auth/password", body),
+    /** TD-41: into the admin view or back; the code is a fresh one from the authenticator app. */
+    switchView: (body: Schemas["ContextIn"]) => post<Session>("/api/v1/auth/context", body),
+    /** S2-13b: public. The answer holds the authenticator secret, once. */
+    acceptInvitation: (body: Schemas["AcceptIn"]) => post<Accepted>("/api/v1/auth/accept-invitation", body),
+    /** TD-54: public. A link from the platform owner, and the person's own authenticator code. */
+    resetPassword: (body: Schemas["ResetIn"]) => post<Schemas["ResetOut"]>("/api/v1/auth/reset-password", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),
     /**
      * The current session as the server sees it now (TD-10): context, active account and the

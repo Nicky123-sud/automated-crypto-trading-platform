@@ -111,6 +111,12 @@ EVENTS: Final[dict[str, Event]] = {
     ),
     "auth.logout": Event("security", "info", "A user signed out"),
     "auth.session.ended": Event("security", "info", "A user ended one of their sessions"),
+    "auth.password.changed": Event("security", "warning", "A user changed their password"),
+    "auth.password.change_failed": Event("security", "warning", "A password change was refused"),
+    "auth.password.reset": Event(
+        "security", "critical", "A password was replaced with a one-time link"
+    ),
+    "auth.password.reset_refused": Event("security", "warning", "A password reset was refused"),
     "auth.bootstrap": Event("security", "critical", "The platform owner's sign-in was set up"),
     "auth.webauthn.registered": Event("security", "warning", "A security key was registered"),
     "auth.webauthn.registration_failed": Event(
@@ -130,6 +136,9 @@ EVENTS: Final[dict[str, Event]] = {
     "admin.invitation.created": Event("access", "warning", "An invitation was created", ("role",)),
     "admin.user.disabled": Event("access", "critical", "A user was disabled", ("result",)),
     "admin.user.enabled": Event("access", "warning", "A user was enabled", ("result",)),
+    "admin.user.password_reset_link": Event(
+        "access", "critical", "A one-time password link was made for a user"
+    ),
     "admin.user.erased": Event(
         "access", "critical", "A user's personal data was erased", ("result",)
     ),

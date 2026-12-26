@@ -15,10 +15,32 @@ import type { Challenge, Payload, SecurityClient, StepUpProof } from "@/api/secu
  * active account, "user" for the signed-in person only. `stepup.test.ts` checks every line against
  * the API's own list (`api/src/tradeapi/owner/stepup.py`). A ticket adds its actions here.
  */
-export type Action = "webauthn.register" | "webauthn.revoke";
+export type Action =
+  | "webauthn.register"
+  | "webauthn.revoke"
+  | "capital.starting.set"
+  | "platform.invite"
+  | "platform.user.disable"
+  | "platform.user.enable"
+  | "platform.user.password_reset"
+  | "user.erase"
+  | "account.exchange_key.put"
+  | "account.exchange_key.delete"
+  | "strategy_config.approve"
+  | "strategy_config.withdraw";
 export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" }> = {
   "webauthn.register": { title: "Add a security key", scope: "user" },
   "webauthn.revoke": { title: "Revoke a security key", scope: "user" },
+  "capital.starting.set": { title: "Set the starting balance", scope: "user" },
+  "platform.invite": { title: "Invite a person", scope: "user" },
+  "platform.user.disable": { title: "Disable a user", scope: "user" },
+  "platform.user.enable": { title: "Enable a user", scope: "user" },
+  "platform.user.password_reset": { title: "Make a password-reset link", scope: "user" },
+  "user.erase": { title: "Erase a user's personal data", scope: "user" },
+  "account.exchange_key.put": { title: "Save a testnet exchange key", scope: "account" },
+  "account.exchange_key.delete": { title: "Delete the exchange key and stop the account", scope: "account" },
+  "strategy_config.approve": { title: "Approve a strategy configuration", scope: "account" },
+  "strategy_config.withdraw": { title: "Withdraw a strategy configuration", scope: "account" },
 };
 
 export interface StepUpRequest {
@@ -26,6 +48,11 @@ export interface StepUpRequest {
   payload: Payload;
   /** The payload in words: every value that is bound, in full. */
   summary: { name: string; value: string }[];
+}
+
+/** For an action the API binds to the person: their own keys, or what the summary names. */
+export function appliesTo({ action }: StepUpRequest): string {
+  return action.startsWith("webauthn.") ? "Your sign-in, not an account" : "What is named below";
 }
 
 /** Sorted keys, no spaces, UTF-8: the server's canonical form (`ceremony.canonical_payload`). */
@@ -63,6 +90,11 @@ export async function prepare(
   client: Pick<Client, "session">,
   request: StepUpRequest,
 ): Promise<Preparation> {
+  const result = await security.challenge(request.action, request.payload);
+  if (!result.ok) return { ok: false, message: stepUpMessage(result) };
+  // The account is read after the challenge: if it is switched in between, the challenge no longer
+  // belongs to this session and the API refuses the proof. Read first, the dialog could name one
+  // account while the challenge is bound to another.
   let account: string | null = null;
   if (ACTIONS[request.action].scope === "account") {
     const session = await client.session();
@@ -71,8 +103,6 @@ export async function prepare(
     if (!active) return { ok: false, message: "Select an account first." };
     account = active.display_name;
   }
-  const result = await security.challenge(request.action, request.payload);
-  if (!result.ok) return { ok: false, message: stepUpMessage(result) };
   const { action, payload_hash, confirmation, options } = result.data;
   const same =
     action === request.action &&

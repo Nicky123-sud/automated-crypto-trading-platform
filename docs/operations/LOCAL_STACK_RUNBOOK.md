@@ -51,7 +51,7 @@ docker compose -f infra/compose/compose.yaml logs freqtrade | grep -E "launcher:
 | `cash: no_approved_configuration` | None is in force. A new approval that raises risk waits 24 hours | Approve one, or wait |
 | `cash: risk_service_not_configured` | `TRADEPLAT_ACCOUNT_ID` is empty or wrong | Set it in `infra/compose/.env`, then `up -d` |
 | `cash: risk_service_unavailable` | The risk service did not answer at the start | Check that `risk` is healthy. The bot changes by itself once it answers |
-| `cash: several_strategies_in_force` | Two strategies are approved; one bot runs one | Withdraw the one you do not want (`POST /api/v1/configs/{config_id}/withdraw`, with your hardware key). The screen for it comes with S3-09b |
+| `cash: several_strategies_in_force` | Two strategies are approved; one bot runs one | Withdraw the one you do not want, on the Strategies page (`/strategies`), with your hardware key |
 | `cash: strategy_not_available` | The approved strategy has no file in this version of the platform | Approve one that exists |
 | `cash: configuration_invalid` | A stored configuration does not match its approved content | Treat it as a security incident: keep the database and find out what changed the row |
 | `cash: parameters_refused` | The strategy did not load with exactly the approved parameters and candle size. The line before gives the reason | Propose and approve a corrected version |
