@@ -91,13 +91,13 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 ## 2026-12-25 TD-31 Part A (#254) and S2-23 (#380): change password and the Settings page (Claude Code, cloud session)
 - **Objective:** a signed-in person changes their own password, on one page that also leads to their other security pages.
 - **Implementation completed:** `POST /api/v1/auth/password`, migration 0031 (one function, no table change), the page `/settings`. Details in SECURITY_CONTROLS 5.1.
-- **Files changed:** `api/src/tradeapi/auth/`, `db/migrations/versions/0031_password_change.py`, `web/src/features/settings/`, `web/src/api/`, `.github/scripts/e2e_seed.py` (a third throwaway user), tests, the TD-31, S2-23 and TD-54 tickets, `BACKLOG.md`.
-- **Tests executed (VERIFIED, local):** sign-in and access tests 1,035 passed; other API tests 851 passed; database tests 643 passed; web 316 passed, lint, types and build pass; seed test 34 passed; browser test `password.spec.ts` passed in Chromium (3 with the sign-ins). CI: NOT VERIFIED until the pull request is open.
+- **Files changed:** `api/src/tradeapi/auth/`, `db/migrations/versions/0031_password_change.py`, `web/src/features/settings/`, `web/src/api/`, `.github/scripts/e2e_seed.py` (a fourth throwaway user), tests, the TD-31, S2-23 and TD-54 tickets, `BACKLOG.md`.
+- **Tests executed (VERIFIED, local):** sign-in and access tests 1,035 passed; other API tests 851 passed; database tests 643 passed; web 316 passed, lint, types and build pass; seed test 34 passed; browser test `password.spec.ts` passed in Chromium (3 with the sign-ins).
+- **Update on `main` at `d7ef79d`, with #394 and #395 merged in:** 1,737 API, 899 database and 687 web tests, lint, types and the build pass.
 - **Security findings:** none new. ASVS 2.1.5, 2.1.6 and 3.3.3 now pass; 2.1.7, 2.2.3 and 2.8.5 stay open (Parts B and C).
 - **Known limitations:** common passwords are not screened (Part B).
-- **Outstanding dependencies:** #221 (PR #375), #255; the owner's "merge N" (critical: auth, migration).
+- **Outstanding dependencies:** #394 and #395 merge first; the owner's "merge N" (critical: auth, migration).
 - **Next recommended task:** TD-54 (#381), the forgotten-password link the owner chose.
-
 
 ## 2026-12-25 TD-57 (#386): a screen to set the practice account's starting balance (Claude Code, cloud session)
 - **Objective:** the platform owner sets the practice account's starting balance in the dashboard, so that the practice account can start on their own computer.
@@ -116,11 +116,56 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Difference from the ticket:** it puts any API change out of scope, but the browser had no way to know who holds a platform role. `GET /api/v1/auth/session` gains one read-only field, `admin_view_available` (true or false, about the caller only). No route, role or permission changed.
 - **Files changed:** `web/src/features/{admin-view,shell}/`, `web/src/api/`, `api/src/tradeapi/auth/routes.py`, `api/openapi.json`, `.github/scripts/e2e_seed.py` (a third throwaway user, the platform owner), tests, `SECURITY_CONTROLS.md` 5.2, `BROWSER_TESTS.md`.
 - **Tests executed (VERIFIED, local):** web suite 501 passed, with lint and types; sign-in and permission suites of the API 965 passed on a fresh database; browser test passed: a wrong code changes nothing, then into the admin view, Backtests, and back.
-- **Update on `main` at `b95e3f6`:** 1,651 API and 538 web tests, lint and types pass; the admin-view and menu browser tests pass in Chromium.
+- **Update on `main` at `d7ef79d`:** 1,051 sign-in and permission tests and 668 web tests, lint and types pass; the admin-view and menu browser tests pass in Chromium.
 - **Security findings:** none. An account-only user is not offered the control and the API answers 403.
 - **Known limitations:** the owner's admin view has no account data by design.
 - **Outstanding dependencies:** the owner's "merge N" (critical: sign-in code and a CI workflow line).
 - **Next recommended task:** S2-13b (#110).
+
+## 2026-12-25 S2-16 Part B (#277): no new risk while the environment is unverified (Claude Web, cloud session)
+- **Objective:** the bot takes no new risk when the platform cannot prove which environment it is in, and can always reduce risk.
+- **Implementation completed:** the risk service checks the environment on every decision, right after the halt, with the same reader the API uses. Unverified refuses the entry with `environment_unverified` and the reasons. A table says which actions add risk; the order-path tickets reuse it, and the rules for cancelling and reducing are now acceptance criteria of S4-08, S4-10, S4-11, S4-15 and S6-05.
+- **Files changed:** `libs/tradecore/src/tradecore/environment_source.py`, `risk/src/riskengine/{environment,pipeline,app}.py`, `api/src/tradeapi/environment.py`, `risk/Dockerfile`, `infra/compose/compose.yaml`, `risk/e2e/`, tests, docs.
+- **Tests executed (VERIFIED, cloud session):** see the PR.
+- **Security findings:** none. The check can only refuse. No limit, halt or exit changed.
+- **Known limitations:** entries are the only exposure-increasing action the service decides today. A refusal's row holds the environment's reasons; for any other decision the environment is in the log line only, because `risk_approvals` has no column for it.
+- **Outstanding dependencies:** the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** S2-15d, the environment indicator (dashboard lane).
+
+## 2026-12-25 TD-38 (#318), Phase 4 run 5 backend 3: caller keys, compose wiring (K-3), account status in single-key mode (K-4), counters (K-5) (Claude Code)
+- **Objective:** make TD-33's per-account caller keys usable in the local stack, refuse a disabled account in single-key mode too, and count both 403 refusals on both endpoints.
+- **Implementation completed:** K-4: `/v1/approvals` and `/v1/halt-check` read `risk_account_active` in both modes (with the shared key, for the account the body names): disabled or unknown is 403 `account_disabled`, nothing decided or recorded; unreadable is 503 (refuse). Order of checks otherwise unchanged (body limit, signature, body, mismatch, status, then the decision); a body with no readable account id reads no status and is refused as before. K-5: `/v1/approvals` counts `account_mismatch` and `account_disabled` in `auth_failures`, as `/v1/halt-check` does. K-3: a new override file `infra/compose/compose.caller-keys.yaml` switches the local stack to per-account keys: it mounts the map named by `RISK_SERVICE_KEYS_FILE` as a secret for the risk service only and replaces the bot's `RISK_SERVICE_KEY` with its own `RISK_BOT_KEY` and `RISK_SERVICE_KEY_ID` with `RISK_BOT_KEY_ID`; a missing name stops compose. Without the override, `compose.yaml` is unchanged and single-key mode works as before. Compose has no "otherwise" form, so a single-file switch could have given the bot the shared key with the map on; the override cannot.
+- **Files changed:** `risk/src/riskengine/app.py`, `infra/compose/compose.caller-keys.yaml` (new), `infra/compose/.env.example`, `risk/tests/test_caller_keys.py`, `risk/tests/test_caller_keys_db.py`, `risk/tests/test_compose_caller_keys.py` (new), the status stub added to the fixtures of `test_halt_check.py`, `test_response_signature.py`, `test_pre_trade.py`, `test_exposure_caps.py`, `test_contract_notations.py`, `test_risk_auth.py`, `test_risk_contract.py`; `docs/security/SECRETS_MANAGEMENT.md` 6.2 and the variables table, `docs/operations/RUNBOOK.md`, this file.
+- **Tests executed (VERIFIED, local, worktree code on the import path):** `risk/tests` 511 passed, 6 skipped (the DB tests); `engine/tests -k "risk or strategy or base"` 351 passed. Mutation checks, each caught: K-4 halt-check guard back to caller-only (2 fail), K-4 approvals guard back to caller-only (1), K-5 mismatch count removed (2), K-5 disabled count removed (2), the counter not passed in (4), the override's bot-key replacement removed (2). Compose renders in both modes (`docker compose config`, throwaway values, empty env file). ruff, format, `mypy --strict`, bandit, semgrep (exit 0), governance check (0 problems).
+- **Correction (25 Dec 2026, after CI on `3224375`):** the first database run was CI's, and 3 tests failed: `test_an_unknown_account_is_halt_unknown`, `test_a_database_failure_is_503_refuse` and `test_an_unknown_account_cannot_be_recorded_and_is_refused` still expected the answers from before K-4. No service code changed. Each now asserts the exact K-4 answer (403 `account_disabled` for an unknown account; 503 `internal_error` when the status cannot be read), and each original assertion is kept with the status read as active, so the halt-unknown and not-recorded paths stay covered. The database files were then run locally on a throwaway database, on this branch with `main` (`e07614d`) merged in; results are in the PR.
+- **Not verified locally:** starting the stack in per-account mode with a throwaway map: NOT VERIFIED.
+- **Security findings:** none. No key, key id or mapping in Git or a log; tests use throwaway values. The change only adds refusals.
+- **Known limitations:** in single-key mode an account that does not exist is now refused as `account_disabled` (before, by the halt read); both refuse. `.\afrikafx.cmd start` runs single-key mode only. The status check adds one database read per request in single-key mode.
+- **Outstanding dependencies:** CI, Claude Web's review, the owner's "merge N" (critical: risk service, key handling). The stack start in per-account mode, once the recording ends.
+- **Next recommended task:** #72 S4-14 Part C, adversarial tests.
+
+## 2026-12-24 #12 (CO-8a section 12), Phase 4 run 5 backend 1: M19 probe script hardening (Claude Code)
+- **Objective:** make `spikes/m19/stop_orders.py` safe to run once the owner authorises named M19 cases: the eleven fixes of CO-8a section 12 (the proposal is on PR #206's branch), each unit-tested with a mocked transport. The probe was **not run**.
+- **Implementation completed:** `probe --case <IDs>` runs only the given cases, always in the section 6 order (T1, T4, T2, T3, T8, T5, T6, T7, T9). Unknown IDs and a case without the cases it needs are refused before any request; T1 also needs T7 and T2 needs T6, the cases that undo them. Client IDs are `m19-<UTC time><4 hex>-<case>`. Q and every sell-back come from the free-BTC increase over P2, never `executedQty`. The `finally` cleanup cancels this run's open orders, sells the gain back, checks `openOrders` and reconciles (R1 to R3); if that fails, exit 2 and `CLEANUP REQUIRED` with the client IDs. Every request is checked before a socket opens: host allowlist (pinned by a test to `engine.execution.hosts.ALLOWED_HOSTS`), eight method and path pairs, parameters per route and order type, BTCUSDT only, `quoteOrderQty` fixed at 20, at most 8 placements and 1 cancel-replace. Redirects are never followed. The output keeps allowlisted fields only. Section 10: a placement with no answer, a 5xx or "status unknown" is never re-sent, but queried 3 times over 10 s. P0 (filters, minNotional, PERCENT_PRICE_BY_SIDE) and P2 (30 USDT free, no open orders) stop the run before any order. New read-only `check [--baseline <probe output>]`. Stdlib only, no new dependency.
+- **Files changed:** `spikes/m19/stop_orders.py`, `engine/tests/test_m19_probe.py` (new), `docs/development/DEVELOPMENT_SETUP.md`, this file.
+- **Tests executed (VERIFIED, local, no network):** `engine/tests/test_m19_probe.py` 94 passed; with `test_order_boundary.py` 202 passed; full `engine/tests` 787 passed, 4 skipped (owner-only testnet tests). Mutations, each caught: placement count removed (11 fail), redirects followed (1), R1 cancel removed (2), redaction removed (2), host check removed (7). The section 11.3 grep over `spikes/m19` finds no match (also a test). `ruff`, `ruff format`, `mypy`, no-float check, Bandit (B107 fixed in code, not suppressed), Semgrep `p/python` and `p/secrets`, governance check: clean.
+- **Security findings:** none open.
+- **Revision of 25 Dec 2026 (the owner's review of PR #343; VERIFIED, local, no network, probe not run):** (1) a key or secret holding a CR, LF, space, control or non-ASCII character is refused before any request, naming the variable and never the value; a `ValueError` from building a request becomes a `GuardError` without its message, and `main` prints only the type name of any other error, so http.client's "invalid header value" text can no longer quote the key. (2) T4 tolerates only HTTP 400 `-2010` "Stop price would trigger immediately."; T8 only `-2010` "Duplicate order sent."; T6's first cancel only `-2011` "Unknown order sent." and then only when the order reports `PARTIALLY_FILLED` or `FILLED`; T6's repeat cancel only `-2011` "Unknown order sent."; T2 counts as a refusal for ADR-010 only as HTTP 400 `-2010` with a message other than insufficient balance, duplicate or immediate trigger. Every other error stops the run and the cleanup runs. (3) a 200 from `openOrders` that is not a list of objects, and an account answer without a balances list, stop the run (exit 2 if it happens in the cleanup) and `check` exits 1; neither is ever read as "no orders". (4) T5 after a lost answer: the new stop found by query becomes the tracked stop (T6 cancels it, not T2's); not found, T2's stop is queried and tracked again; found already filled, the run stops. (5) every sell-back (T7, T9x, R2) is capped at the BTC this run's buys added (the free-BTC gain, never above `executedQty`) less what it has already sold, counted before sending; BTC from elsewhere stays and R3 reports CLEANUP REQUIRED. Tests: `test_m19_probe.py` 161 passed (67 new); the new tests run against the previous script give 60 failures across all 17 new test functions; full `engine/tests` 1058 passed, 4 skipped. ruff, ruff format, mypy --strict, bandit (exit 0), semgrep 1.188.0 p/python + p/secrets (exit 0), governance check (765 files, 0 problems).
+- **Second revision of 25 Dec 2026 (the owner's instruction on PR #343; VERIFIED, local, no network, probe not run):** T4 accepts either immediate-trigger text, "Order would trigger immediately." or "Stop price would trigger immediately.", still only as HTTP 400 `-2010`; `is_stop_refusal` excludes both, so neither counts as a T2 refusal for ADR-010. This replaces the single T4 text in item (2) above. CO-8a sections 6 and 12 now name both texts, as the owner approved on 25 Dec 2026. Tests: `test_m19_probe.py` 171 passed (10 new); removing the new text from the script fails 2 of them. Full `engine/tests` on Windows: 1199 passed, 4 skipped, 9 failed, all in `test_launcher.py`, which this PR does not touch. ruff, ruff format, mypy, bandit and the governance check: clean.
+- **Known limitations:** (1) CO-8a names preconditions P0 to P3 but defines no P3; P0 and P2 are in the script, P1 is `engine.keycheck`. (2) Fix 4 says the T4 refusal is the only tolerated error, but section 6 also expects refusals from T8 (duplicate) and from T6's repeat cancel; each is tolerated only with its documented code and message (revised 25 Dec, below). A T2 refusal follows section 10: sell back (T7), then stop with exit 1. (3) R3 requires free BTC within one `stepSize` of P2. With the fee taken in BTC, T1 plus T9 can leave more dust than that and exit 2, so the owner checks rather than the script hiding it. (4) ADR-010 and CO-8 still show the old `probe` command; the AC9 docs PR after the run updates them. (5) Behaviour against the real testnet is NOT VERIFIED until the owner's authorised run.
+- **Outstanding dependencies:** a backend slot (free: #317 holds one), CI, Claude Web's review, the owner's "merge N" (critical: exchange integration). Then the owner's written authorisation of named cases (CO-8a section 14) and the run on the owner's laptop.
+- **Next recommended task:** TD-39 (#319), cancel on halt H-3 to H-5.
+
+## 2026-12-25 TD-56 (#383): the one-command start runs the practice account's service (Claude Code, cloud session)
+- **Objective:** `afrikafx start` starts and checks the service that records the practice account's prices and balance.
+- **Implementation completed:** when the owner's account has a `simulated` starting balance equal to the bot's `dry_run_wallet`, the tool gives that account to the bot and the service and starts the service; otherwise it starts neither with the account and says what is missing. `status`, `stop` and `logs practicefeed` cover it.
+- **Technical decisions:** bot and books get the same account or none, so they cannot disagree. The tool only reads the balance: it never sets one, approves a strategy or clears a halt.
+- **Files changed:** `scripts/afrikafx.py`, `engine/tests/test_local_stack_tool.py`, `.github/scripts/local_start_check.py`, `.github/workflows/ci.yml` (log and clean-up commands), guides, ticket.
+- **Tests executed:** `test_local_stack_tool.py` 60 passed, ruff and mypy clean (VERIFIED, local). CI `local-start` (VERIFIED on `a68df47`; its last check then read the bot's log, which could scroll away, and now asks the bot itself): without a balance the service is not started and the report says why; with one it is healthy and records equity, every halt stays, the bot reports no approved configuration, and a stop and start keeps it.
+- **Security findings:** none.
+- **Known limitations:** no dashboard screen sets the starting balance yet. Entries stay refused: no approved strategy or gate thresholds (#64). NOT VERIFIED on the owner's Windows laptop.
+- **Outstanding dependencies:** the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A, browser tests of a practice trade.
 
 ## 2026-12-25 S4-14 Part C (#72), Phase 4 run 5 backend 4: adversarial tests for caller keys, halt answers, cancel on halt and the ledger (Claude Code)
 - **Objective:** attack the work merged since Part B, from an attacker's point of view; tests only.
@@ -163,6 +208,26 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the price check stops impossible prices, not optimistic ones. `afrikafx start` provisions the feed's login but does not start the feed yet. The bot and the risk service must be updated together.
 - **Outstanding dependencies:** #367 and #376 merge first; independent review; the owner's "merge N" (critical: risk engine, grants).
 - **Next recommended task:** #268.
+
+## 2026-12-25 TD-59 (#396): the browser check runs as parts side by side (Claude Code, cloud session)
+- **Objective:** the browser check finishes well inside its 30-minute limit, with every browser test it has.
+- **Implementation completed:** the `e2e` job is a matrix of five parts: `chromium`, `firefox`, and three that share out the security-key test files. Each has its own stack, users and report. `governance-checks` still needs `e2e`, so one failing part blocks the merge. A script in the `web` job lists the tests of the unsplit run and of the parts and fails when they differ.
+- **Files changed:** `.github/workflows/ci.yml`, `web/playwright.config.ts`, `web/scripts/check-e2e-parts.mjs` with its types and unit test, `BROWSER_TESTS.md`, `CI_CD_STRATEGY.md`, backlog, ticket.
+- **Tests executed (VERIFIED, local):** the unsplit list is the same 56 tests before and after; the parts hold the same 56 (27 in `chromium`, 26 in `firefox`, 1 with security keys, and the 2 sign-ins in each part); with the tests of the open #395 added, the same 63. The script's unit test fails it on a test in no part, in two parts, and on a part without its sign-in. Times: in the PR's CI run.
+- **Security findings:** none. No new permission, secret or action; the sign-in and request limits are unchanged.
+- **Known limitations:** four more jobs per run. Two of the security-key parts only sign in until #395 and the later key screens bring their tests.
+- **Outstanding dependencies:** #387 merges first (same workflow file); independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A.
+
+## 2026-12-25 TD-58 (#387): the quality check's tests run side by side (Claude Code, cloud session)
+- **Objective:** the required checks finish well inside their limits, so merges do not wait for repeated runs.
+- **Implementation completed:** the API suite moved to a new job `quality-api`, the backtest and risk service suites to `quality-services`; `governance-checks` needs both. `quality` keeps its name and everything else.
+- **Files changed:** `.github/workflows/ci.yml`, `CI_CD_STRATEGY.md`, `DEFINITION_OF_DONE.md`, backlog, ticket.
+- **Tests executed (VERIFIED, local):** a script compared both workflow files: the 13 steps of the old job (names, commands, environment) are the same set in the three jobs, and every other job is unchanged. Test counts and times: in the PR's CI run.
+- **Security findings:** none. No new permission, secret, image or action.
+- **Known limitations:** two more jobs per run; one may queue when the account's machines are busy.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #335 Part A, after #373.
 
 ## 2026-12-25 TD-48 (#360) and TD-49 (#361): withdraw a configuration, approve its candle size (Claude Web, cloud session)
 - **Objective:** the owner can take a strategy configuration out of force, and the bot trades only on the candle size that was approved.
@@ -250,7 +315,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none. Merged as `e07614d` on 25 Dec 2026 on the owner's decision ("Merge 181"), after a second independent review of `c115411`: PASS.
 - **Next recommended task:** browser tests for the practice trading loop as #325 to #331 merge, then #335.
 
-
 ## 2026-12-25 TD-52 (#363) and TD-15 items 2 and 3 (#184): every image scanned, no Docker socket, a signed-in ZAP scan (Claude Code, cloud session)
 - **Objective:** a known vulnerability in any image we build blocks a merge, and ZAP sees the dashboard as a signed-in user, not only the login page.
 - **Implementation completed:** the `images` job builds and scans `api`, `web`, `risk`, `marketfeed` and `practicefeed` with the same flags; the third-party Freqtrade image is counted for information and never blocks. Trivy reads a `docker save` copy, so no scanner holds the Docker socket. The `dast` job adds a second passive scan with the session of a throwaway CI user: a hook adds the cookie, opens 6 pages and 11 account reads, and checks the session before and after. The scan fails if any read is not answered 200, or if the cookie or a login secret is found in a report or the output (that file is deleted before upload).
@@ -293,6 +357,46 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #278, #279, #280.
 - **Next recommended task:** S2-15c (#284) and S2-15a (#281).
 
+## 2026-12-25 S2-18 (#291), S2-19 (#292), S2-17 Part B (#290): Markets, Performance and System Health pages (Claude Code, cloud session)
+- **Objective:** three more menu items open real pages fed by reads that already exist.
+- **Implementation completed:** Markets shows the three approved pairs with source, exchange time and freshness, and one candle chart with a text summary and a table. Performance shows the seven served metrics with basis, scope and time. System Health shows each service and the bot as reported, with the time of the check. The menu now has 6 live items and 7 PLANNED. Price and candle loading moved unchanged from the Overview into a shared file.
+- **Files changed:** `web/src/features/{markets,performance,system,overview,shell}/`, `web/src/app/(app)/`, `web/src/lib/`, `web/src/components/`, `web/e2e/market-pages.spec.ts`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 516 passed; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling.
+- **Security findings:** none. No backend, session or client change; no package added.
+- **Known limitations:** 24 h change and volume are UNAVAILABLE and the equity, daily and per-pair views PLANNED, because no read serves them. For #290 the API reports three states and one shared check time: it never reports "degraded" or a last successful time, so #290 stays open until that criterion is decided.
+- **Outstanding dependencies:** #282, #283.
+- **Next recommended task:** S2-15e (#285) and S2-15k (#286).
+
+## 2026-12-25 S2-15e (#285) and S2-15k (#286): Overview, Orders and Research on the design system (Claude Code, cloud session)
+- **Objective:** the three first screens use the shared components, and no number stands without its unit, kind, source and time.
+- **Implementation completed:** the Overview adds available balance, closed trades and win rate from served data; prices, portfolio and metrics show unit and time; the chart has a text summary and a table, takes candle colours from tokens, and labels its source as served. Orders, fills and backtest runs use the shared table; on phones each row's details name the other values. Figures that no read serves are left out (D6).
+- **Files changed:** `web/src/features/{overview,orders,backtests,markets}/`, `web/src/components/`, `web/src/app/{tokens,globals}.css`, `docs/brand/DESIGN_SYSTEM.md`, ticket files, this register.
+- **Tests executed (VERIFIED, local):** web suite 532 passed, with the earlier Overview, paging and label tests unchanged; lint, types and production build passed; seen in Chromium with mocked answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling of the page.
+- **Security findings:** none. No backend, session or client change; no package added.
+- **Known limitations:** USDT is written by the page for net P&L, because the metrics read names no currency and every approved pair is quoted in USDT (A30).
+- **Outstanding dependencies:** #290, #291, #292.
+- **Next recommended task:** S2-15d (#287) and S2-20 (#293).
+
+## 2026-12-25 S2-15c (#284): the AfrikaFX name on every page (Claude Code, cloud session)
+- **Objective:** the product carries its approved name, line and tagline, with sign-in unchanged.
+- **Implementation completed:** `web/src/lib/brand.ts` holds the name, product line and tagline. Titles read "Page · AfrikaFX"; the sidebar, sign-in and sign-out pages show the name as text.
+- **Files changed:** `web/src/lib/brand.ts`, `web/src/components/Wordmark.tsx`, page titles in `web/src/app/`, `web/src/features/shell/Shell.tsx`, ticket file, this register.
+- **Tests executed (VERIFIED, local):** web suite 495 passed, every earlier test unchanged; lint, types and production build passed; titles read from the running pages; sign-in seen in Chromium at 1440 and 375 px in both themes.
+- **Security findings:** none. `web/src/features/auth/` is unchanged.
+- **Known limitations:** the authenticator app and the API document still say "Trading platform" (`auth/totp.py`, `settings.py`, `app.py`): backend files, outside this ticket. The logo follows in the next entry (#281).
+- **Outstanding dependencies:** #282, #283.
+- **Next recommended task:** S2-18 (#291).
+
+## 2026-12-25 S2-15a (#281): the AfrikaFX logo and icons (Claude Code, cloud session)
+- **Objective:** the approved artwork is in the application, safe to serve and registered.
+- **Owner's sign-off (25 Dec 2026, 13:13 UTC):** chose "Logo approved" on "Approve the final AfrikaFX logo artwork?".
+- **Implementation completed:** 13 SVG and 5 PNG files in `web/public/branding/`. Sign-in and sign-out show the stacked logo, the menu shows the symbol beside the name, and the browser tab has its icon. The pages import the files instead of using `app/icon.svg`, because the sign-in gate redirects that path before sign-in and `web/src/proxy.ts` may not change.
+- **Files changed:** `web/public/branding/`, `web/src/components/Logo.tsx`, `web/src/app/{layout.tsx,globals.css,login,logout}`, `web/src/features/shell/`, `web/src/branding.test.ts`, `docs/brand/`, ticket file, this register.
+- **Tests executed (VERIFIED, local):** web suite 552 passed; lint, types and production build passed. Signed out, the logo and both icons answer 200 from the running build; seen in Chromium at 375 and 1440 px in both themes, no console error.
+- **Security findings:** none. The test refuses scripts, images, links, filters, gradients and embedded data in any SVG.
+- **Known limitations:** no trademark search or legal review has been made (C1); internal use only.
+- **Outstanding dependencies:** #284.
+- **Next recommended task:** S2-18 (#291).
 
 ## 2026-12-25 S2-16 Part A: which environment this is, verified by the server (#277) (Claude Web, cloud session)
 - **Objective:** one server-side answer to "is this development, testnet or paper trading?", so the dashboard never guesses.

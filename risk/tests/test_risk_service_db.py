@@ -26,7 +26,7 @@ from alembic import command
 from alembic.config import Config
 from db import roles
 from fastapi.testclient import TestClient
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import TEST_KEY, paper, signing_client
 from riskengine import app as risk_app
 from riskengine import pipeline
 from riskengine.app import create_app
@@ -153,7 +153,7 @@ def platform_clear(owner: Engine) -> Iterator[None]:
 
 @pytest.fixture
 def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
-    app = create_app(create_async_engine(risk_url), TEST_KEY, now=lambda: NOW)
+    app = create_app(create_async_engine(risk_url), TEST_KEY, environment=paper, now=lambda: NOW)
     with signing_client(app, backend_options=BACKEND) as test_client:
         yield test_client
 
@@ -161,7 +161,7 @@ def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
 def service_at(risk_url: str, moment: datetime) -> Any:
     """A fresh service (as after a restart) whose clock reads ``moment``."""
     return signing_client(
-        create_app(create_async_engine(risk_url), TEST_KEY, now=lambda: moment),
+        create_app(create_async_engine(risk_url), TEST_KEY, environment=paper, now=lambda: moment),
         backend_options=BACKEND,
     )
 
@@ -260,11 +260,29 @@ def test_a_pipeline_exception_is_a_recorded_refusal(
     assert rows(owner, account)[0]["reasons"] == ["pipeline_error"]
 
 
+async def _active(*_: object) -> bool:
+    """TD-38 K-4: stands in for the account status read, to reach the checks after it."""
+    return True
+
+
 def test_a_database_failure_is_503_refuse(account: uuid.UUID) -> None:
-    app = create_app(create_async_engine(DEAD_URL), TEST_KEY)
+    app = create_app(create_async_engine(DEAD_URL), TEST_KEY, environment=paper)
     with signing_client(app, backend_options=BACKEND) as dead:
         response = dead.post("/v1/approvals", json=request(account))
         assert dead.get("/ready").status_code == 503
+    assert response.status_code == 503
+    assert response.json()["decision"] == "refuse"
+    # TD-38 K-4: the account status is the first read, so its failure is the reason given.
+    assert response.json()["reasons"] == ["internal_error"]
+
+
+def test_a_database_failure_after_the_status_read_is_503_not_recorded(
+    account: uuid.UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(risk_app, "_account_active", _active)
+    app = create_app(create_async_engine(DEAD_URL), TEST_KEY)
+    with signing_client(app, backend_options=BACKEND) as dead:
+        response = dead.post("/v1/approvals", json=request(account))
     assert response.status_code == 503
     assert response.json()["decision"] == "refuse"
     assert "decision_not_recorded" in response.json()["reasons"]
@@ -274,7 +292,17 @@ def test_ready_with_the_database(client: TestClient) -> None:
     assert client.get("/ready").json() == {"status": "ok"}
 
 
-def test_an_unknown_account_cannot_be_recorded_and_is_refused(client: TestClient) -> None:
+def test_an_unknown_account_is_refused_before_a_decision(client: TestClient) -> None:
+    """TD-38 K-4: an account that does not exist is not active (0022), in single-key mode too."""
+    out = client.post("/v1/approvals", json=request(uuid.uuid4()))
+    assert out.status_code == 403
+    assert (out.json()["decision"], out.json()["reasons"]) == ("refuse", ["account_disabled"])
+
+
+def test_an_unknown_account_cannot_be_recorded_and_is_refused(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(risk_app, "_account_active", _active)
     out = client.post("/v1/approvals", json=request(uuid.uuid4()))  # no such account (FK)
     assert out.status_code == 503
     assert out.json()["decision"] == "refuse"
@@ -414,7 +442,7 @@ def test_the_risk_service_sets_a_halt_it_cannot_clear(risk_url: str, owner: Engi
 def test_an_unsigned_request_records_nothing(
     risk_url: str, owner: Engine, account: uuid.UUID
 ) -> None:
-    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    app = create_app(create_async_engine(risk_url), TEST_KEY, environment=paper)
     with TestClient(app, backend_options=BACKEND) as unsigned:
         response = unsigned.post("/v1/approvals", json=request(account))
     assert response.status_code == 401
@@ -426,7 +454,7 @@ def test_a_replayed_signed_request_returns_the_first_decision(
     risk_url: str, owner: Engine, account: uuid.UUID
 ) -> None:
     """The same signed bytes sent twice inside the window: one row, the same approval id."""
-    app = create_app(create_async_engine(risk_url), TEST_KEY)
+    app = create_app(create_async_engine(risk_url), TEST_KEY, environment=paper)
     data = json.dumps(request(account)).encode()
     headers = {"Content-Type": "application/json"} | signed_headers(
         TEST_KEY, "POST", "/v1/approvals", data

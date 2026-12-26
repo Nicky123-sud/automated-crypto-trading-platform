@@ -32,7 +32,7 @@ The first start takes several minutes, because it downloads and builds the progr
 
 1. checks Docker and fills in missing passwords in `infra/compose/.env` (it never shows them, and it refuses to replace a key that protects data you already have);
 2. starts the database and Redis, and updates the database tables;
-3. starts the backend, the risk service, the dashboard, the practice bot and the price service;
+3. starts the backend, the risk service, the dashboard, the practice bot and the price service, plus the practice account's own service once its balance is set (see below);
 4. checks each one, says in words what the bot is doing, and opens the dashboard.
 
 ## Create your login (first time only)
@@ -67,9 +67,11 @@ Use `localhost`, not `127.0.0.1`, for the dashboard: security keys are tied to t
 - A value that cannot be read says `UNAVAILABLE`. It is never replaced by a number.
 - The chart says "No data for this range" until historical candles have been downloaded.
 
-## Set the practice balance (once)
+## The practice account
 
-The practice account needs a starting balance before the bot can use it. It is pretend money, always the same amount as the practice bot's own (`dry_run_wallet`, now 1000 USDT), and it cannot be changed afterwards.
+`Practice account` has a note until your account has a practice starting balance. Everything else works without it. Its service records the pretend balance every 10 seconds; without that, the risk service refuses every practice entry.
+
+The balance must be exactly the bot's own pretend money (`dry_run_wallet` in `engine/config/config.dry-run.json`, now 1000 USDT). You set it **once**, with your security key, and it cannot be changed afterwards. The start command never sets it for you.
 
 1. On **Security keys**, register your security key if you have not yet.
 2. Choose **Open admin view** at the top and enter a new authenticator code.
@@ -110,13 +112,14 @@ Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last mess
 | "Service unavailable" on the page, `Backend: not answering` | API | `.\afrikafx.cmd logs api` |
 | `Database` is a problem | Database | Start again (it updates the tables); then `.\afrikafx.cmd logs db` |
 | Portfolio says `bot unreachable`, `Trading bot` is a problem | Freqtrade | Check the internet connection, start again; then `.\afrikafx.cmd logs freqtrade` |
+| `Practice account` has a note | Practice service | The note says what is missing; then `.\afrikafx.cmd logs practicefeed` |
 | Prices say `UNAVAILABLE`, `Live prices` has a note | Price service | Binance may be blocked on this network. The rest works without it |
 
 ## What this does not do yet
 
-The bot loads a placeholder strategy that never opens a trade, so no signal, simulated order or performance figure appears. That work is #325 to #331; the full signal-to-dashboard test is #335. A failed service is not restarted automatically (#332).
+No practice trade happens yet. The bot stays in cash until you approve a strategy configuration, and even then every entry is refused until the permission gate has approved thresholds (#64). The full signal-to-dashboard test is #335. A failed service is not restarted automatically (#332).
 
-The bot keeps its simulated trades in the `freqtrade-state` volume, so `stop` and code updates keep them. The practice account's own price and balance service (`practicefeed`) is not started by this command yet: see [LOCAL_STACK_RUNBOOK.md](LOCAL_STACK_RUNBOOK.md).
+The bot keeps its simulated trades in the `freqtrade-state` volume, so `stop` and code updates keep them.
 
 ## How it is tested
 
