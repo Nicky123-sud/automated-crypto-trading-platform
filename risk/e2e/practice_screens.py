@@ -50,6 +50,7 @@ class Screens:
         self.hmac = secrets.token_urlsafe(32)
         self.password = secrets.token_urlsafe(18)
         self.bot_login = ("practice-e2e", secrets.token_urlsafe(24))
+        self.totp_secret = new_secret()
         self.users_file = run.work / "users.json"
 
     def bot_api(self) -> tuple[dict[str, object], dict[str, str]]:
@@ -125,7 +126,7 @@ class Screens:
     def _sign_up(self) -> None:
         """Give the run's user an email, a password and an authenticator, sealed as the API does."""
         email = f"practice-{secrets.token_hex(6)}@example.invalid"
-        user, secret = self.run.user, new_secret()
+        user, secret = self.run.user, self.totp_secret
         dek, wrapped = pii.new_user_keys(self.keys["PII_KEK"], user)
         sealed = pii.seal_email(dek, user, email)
         totp = seal_totp_secret(self.keys["TOTP_KEK"], user, secret)
@@ -233,4 +234,5 @@ class Screens:
         return done.returncode == 0
 
     def secrets(self) -> list[str]:
-        return [self.password, self.bot_login[1], self.hmac]
+        keys = [base64.b64encode(key).decode() for key in self.keys.values()]
+        return [self.password, self.bot_login[1], self.hmac, self.totp_secret, *keys]
