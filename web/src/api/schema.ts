@@ -1278,6 +1278,8 @@ export interface components {
             accounts: components["schemas"]["AccountOut"][];
             /** Active Account Id */
             active_account_id: string | null;
+            /** Admin View Available */
+            admin_view_available: boolean;
             /**
              * As Of
              * Format: date-time

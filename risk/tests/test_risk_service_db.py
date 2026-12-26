@@ -26,7 +26,7 @@ from alembic import command
 from alembic.config import Config
 from db import roles
 from fastapi.testclient import TestClient
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import TEST_KEY, paper, signing_client
 from riskengine import app as risk_app
 from riskengine import pipeline
 from riskengine.app import create_app
@@ -154,7 +154,12 @@ def platform_clear(owner: Engine) -> Iterator[None]:
 
 @pytest.fixture
 def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
-    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY, now=lambda: NOW)
+    app = create_app(
+        create_async_engine(risk_url, poolclass=NullPool),
+        TEST_KEY,
+        environment=paper,
+        now=lambda: NOW,
+    )
     with signing_client(app, backend_options=BACKEND) as test_client:
         yield test_client
 
@@ -162,7 +167,12 @@ def client(risk_url: str, platform_clear: None) -> Iterator[TestClient]:
 def service_at(risk_url: str, moment: datetime) -> Any:
     """A fresh service (as after a restart) whose clock reads ``moment``."""
     return signing_client(
-        create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY, now=lambda: moment),
+        create_app(
+            create_async_engine(risk_url, poolclass=NullPool),
+            TEST_KEY,
+            environment=paper,
+            now=lambda: moment,
+        ),
         backend_options=BACKEND,
     )
 
@@ -267,7 +277,7 @@ async def _active(*_: object) -> bool:
 
 
 def test_a_database_failure_is_503_refuse(account: uuid.UUID) -> None:
-    app = create_app(create_async_engine(DEAD_URL), TEST_KEY)
+    app = create_app(create_async_engine(DEAD_URL), TEST_KEY, environment=paper)
     with signing_client(app, backend_options=BACKEND) as dead:
         response = dead.post("/v1/approvals", json=request(account))
         assert dead.get("/ready").status_code == 503
@@ -443,7 +453,7 @@ def test_the_risk_service_sets_a_halt_it_cannot_clear(risk_url: str, owner: Engi
 def test_an_unsigned_request_records_nothing(
     risk_url: str, owner: Engine, account: uuid.UUID
 ) -> None:
-    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY)
+    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY, environment=paper)
     with TestClient(app, backend_options=BACKEND) as unsigned:
         response = unsigned.post("/v1/approvals", json=request(account))
     assert response.status_code == 401
@@ -455,7 +465,7 @@ def test_a_replayed_signed_request_returns_the_first_decision(
     risk_url: str, owner: Engine, account: uuid.UUID
 ) -> None:
     """The same signed bytes sent twice inside the window: one row, the same approval id."""
-    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY)
+    app = create_app(create_async_engine(risk_url, poolclass=NullPool), TEST_KEY, environment=paper)
     data = json.dumps(request(account)).encode()
     headers = {"Content-Type": "application/json"} | signed_headers(
         TEST_KEY, "POST", "/v1/approvals", data
