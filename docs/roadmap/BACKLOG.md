@@ -136,7 +136,7 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S2-21](issues/phase-02/S2-21-activity-log-read.md) #294 | Activity log: audit read API and Activity Logs page. **SPEC** (filed 15 Dec 2026, #275) | high | S2-06 (audit hash chain, DONE); S2-15j for the page | Pack D.1 (Activity Logs: audit chain is written but not readable); A27 (per-account isolation); FR-31 |
 | [S2-22](issues/phase-02/S2-22-phase-2-completion-report.md) #295 | Phase 2 completion report. **SPEC** (filed 15 Dec 2026, #275) | high | Every Phase 2 ticket closed or explicitly deferred by the owner | CLAUDE.md (phase completion report in `docs/reports/`); Operating Constitution (a phase is not done because its issues are closed) |
 | [S2-23](issues/phase-02/S2-23-settings-page.md) #380 | Settings page: change password and links to the security pages. **IN REVIEW** with TD-31 Part A (owner's request, 25 Dec 2026) | medium | TD-31 Part A, S2-05b, TD-32 | FR-01, ADR-012 |
-| [TD-54](issues/phase-02/TD-54-password-reset-link.md) #381 | Forgotten password: a one-time link from the platform owner, plus the person's authenticator code (owner's choice, 25 Dec 2026). **SPEC** (critical: auth) | medium | TD-31 Part A, S2-13b | FR-01, A50, ASVS 2.5.x |
+| [TD-54](issues/phase-02/TD-54-password-reset-link.md) #381 | Forgotten password: a one-time link from the platform owner, plus the person's authenticator code (owner's choice, 25 Dec 2026). **IN REVIEW** (critical: auth, migration 0032) | medium | TD-31 Part A, S2-13b | FR-01, A50, ASVS 2.5.x |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 

@@ -91,6 +91,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
 
+## 2026-12-25 TD-54 (#381): a one-time link for a forgotten password (Claude Code, cloud session)
+- **Objective:** a person who forgot their password gets back in, with a link the platform owner makes (the owner's choice, 25 Dec 2026).
+- **Implementation completed:** two routes, migration 0032 (table `password_resets`), "Reset password" on the Users page, the public page `/reset`, a hint on the sign-in page. Details in SECURITY_CONTROLS 5.4.
+- **Files changed:** `api/src/tradeapi/admin/password_reset.py`, `api/src/tradeapi/{auth,owner}/`, `db/migrations/versions/0032_password_reset_link.py`, `web/src/features/{password-reset,invitations,auth}/`, `web/src/proxy.ts`, tests, documents.
+- **Tests executed (VERIFIED, local):** database tests 867 passed; administration, access and owner tests 993 passed; sign-in tests 211 passed; the other API tests 550 passed and 1 failed (the pinned session contract did not know the field of #322; corrected on that branch, 7 passed after); web 583 passed, lint, types and build; browser test `password-reset.keys.spec.ts` passed in Chromium with real signatures. Screens checked at 390 and 1440 px.
+- **Independent review (`88f3fe1`, 25 Dec 2026):** one change required and made: every change of a sign-in now takes the same lock (0030). After it: sign-in, access, administration and owner tests 1,183 passed; database tests 870 passed.
+- **Update on `main` at `42c2cfc`:** 1,777 API, 915 database and 779 web tests, lint, types and the build pass.
+- **Security findings:** none. ASVS 2.5.2, 2.5.3, 2.5.4 and 2.5.6 pass; 2.5.5 (tell the person) stays open with 2.2.3 in #254 Part C.
+- **Known limitations:** a lost authenticator is not covered. The 24-hour life is a proposal the owner accepts by merging. The platform owner must check by hand that the request is really from that person. NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 407" on 26 Dec 2026.
+- **Next recommended task:** S2-12 Part B (#46).
+
 ## 2026-12-25 S2-13b (#110): invitation, joining and user screens (Claude Code, cloud session)
 - **Objective:** the platform owner invites, disables, enables and erases a person from the dashboard, and an invited person creates their own login in the browser.
 - **Implementation completed:** `/users` in the admin view (invitation form, link shown once, users list by status only) and the public page `/invite`. Every owner action uses the step-up dialog; erasing states what is destroyed and what is kept (A48). The security-key page moved into the page shell and has a menu entry. No API change.

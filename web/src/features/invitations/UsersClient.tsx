@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { type ApiFailure, type ApiResult, createClient } from "@/api/client";
-import { createSecurityClient, type Erased, type Invitation, type StepUpProof } from "@/api/security";
+import { createSecurityClient, type Erased, type Invitation, type ResetLink, type StepUpProof } from "@/api/security";
 import type { StepUpRequest } from "@/features/security-keys/stepup";
 import { StepUpDialog } from "@/features/security-keys/StepUpDialog";
 
-import { InvitationLink, InviteForm, UserList } from "./Users";
+import { InviteForm, PrivateLink, UserList } from "./Users";
 import {
   actionRefusal,
   erasedText,
@@ -18,6 +18,8 @@ import {
   inviteRequest,
   type OneTimeLink,
   oneTimeLink,
+  resetLink,
+  resetRequest,
   statusRequest,
   type UserRow,
   type UsersView,
@@ -106,6 +108,24 @@ export function UsersClient() {
     });
   }
 
+  function reset(user: UserRow) {
+    const request = resetRequest(user);
+    let made: ResetLink | null = null;
+    open({
+      request,
+      perform: async (proof) => {
+        const result = await security.passwordReset(user.id, request.payload, proof);
+        if (result.ok) made = result.data;
+        return result;
+      },
+      done: () => {
+        const next = made && resetLink(window.location.origin, user.name, made);
+        setLink(next);
+        close(next ? {} : { error: "The link was made, but it could not be read. Make another one." });
+      },
+    });
+  }
+
   function erase(user: UserRow) {
     const request = eraseRequest(user);
     const key = crypto.randomUUID();
@@ -133,7 +153,7 @@ export function UsersClient() {
       <h1>Users and invitations</h1>
       {notice ? <p role="status">{notice}</p> : null}
       {link ? (
-        <InvitationLink link={link} onDone={() => setLink(null)} />
+        <PrivateLink link={link} onDone={() => setLink(null)} />
       ) : view.kind === "ready" ? (
         <InviteForm error={error} onInvite={invite} />
       ) : null}
@@ -142,7 +162,7 @@ export function UsersClient() {
           Each change needs your security key. You can add one on the <Link href="/security-keys">Security keys</Link> page.
         </p>
       ) : null}
-      <UserList view={view} onStatus={setStatus} onErase={erase} />
+      <UserList view={view} onStatus={setStatus} onReset={reset} onErase={erase} />
       {confirming ? (
         <StepUpDialog
           request={confirming.request}

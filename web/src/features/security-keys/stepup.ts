@@ -22,6 +22,7 @@ export type Action =
   | "platform.invite"
   | "platform.user.disable"
   | "platform.user.enable"
+  | "platform.user.password_reset"
   | "user.erase";
 export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" }> = {
   "webauthn.register": { title: "Add a security key", scope: "user" },
@@ -30,6 +31,7 @@ export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" 
   "platform.invite": { title: "Invite a person", scope: "user" },
   "platform.user.disable": { title: "Disable a user", scope: "user" },
   "platform.user.enable": { title: "Enable a user", scope: "user" },
+  "platform.user.password_reset": { title: "Make a password-reset link", scope: "user" },
   "user.erase": { title: "Erase a user's personal data", scope: "user" },
 };
 

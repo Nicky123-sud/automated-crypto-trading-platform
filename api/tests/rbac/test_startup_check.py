@@ -37,6 +37,8 @@ EXPECTED_ROUTES = {
     # S2-13a: invitations and user administration
     "POST /api/v1/auth/accept-invitation": Declaration.PUBLIC,
     "POST /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/auth/reset-password": Declaration.PUBLIC,  # TD-54: the link is checked
+    "POST /api/v1/platform/users/{user_id}/password-reset": Declaration.PLATFORM_OWNER,
     "GET /api/v1/platform/users": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,

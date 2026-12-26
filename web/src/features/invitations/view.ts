@@ -1,7 +1,7 @@
 /** Invitations and users (S2-13b): what the screens show, from the API's answers only. */
 
 import type { ApiFailure, ApiResult, CurrentSession } from "@/api/client";
-import type { Erased, Invitation, PlatformUser } from "@/api/security";
+import type { Erased, Invitation, PlatformUser, ResetLink } from "@/api/security";
 import { when } from "@/features/security-keys/keys";
 import type { StepUpRequest } from "@/features/security-keys/stepup";
 
@@ -89,6 +89,23 @@ export function statusRequest(user: UserRow, disable: boolean): StepUpRequest {
   };
 }
 
+export function resetRequest(user: UserRow): StepUpRequest {
+  return {
+    action: "platform.user.password_reset",
+    payload: { user_id: user.id },
+    summary: [
+      { name: "User", value: user.name },
+      { name: "User ID", value: user.id },
+      {
+        name: "What happens",
+        value:
+          "You get a link that works once and for 24 hours. Their password changes only when they use it, with " +
+          "their own authenticator code. An earlier link stops working.",
+      },
+    ],
+  };
+}
+
 export const ERASE_TEXT =
   "Their email, name and sign-in details are destroyed. This cannot be undone. An account they own is not stopped by this. Financial records and " +
   "records the law requires are kept, without the email or name. How long they are kept is pending legal review.";
@@ -116,6 +133,8 @@ export function actionRefusal(failure: ApiFailure): string | null {
   const known: Record<string, string> = {
     cannot_change_self: "You cannot do this to yourself. Nothing was changed.",
     cannot_change_owner: "A platform owner cannot be disabled here. Nothing was changed.",
+    cannot_reset_owner: "A platform owner's password is not reset here. No link was made.",
+    user_not_active: "This user is disabled or erased. No link was made.",
     last_owner: "The last platform owner cannot be erased. Nothing was changed.",
     not_found: "This user no longer exists. The list was read again.",
     invalid_payload: "Check the email and the account name. Nobody was invited.",
@@ -126,6 +145,7 @@ export function actionRefusal(failure: ApiFailure): string | null {
 // The link, shown once ----------------------------------------------------------------------------
 
 export interface OneTimeLink {
+  kind: "invitation" | "reset";
   email: string;
   url: string;
   expires: string;
@@ -133,12 +153,20 @@ export interface OneTimeLink {
 
 const TOKEN = /^#token=([A-Za-z0-9_-]{20,100})$/;
 
-/** Null when the API's answer is not a link to this site's own invitation page. */
-export function oneTimeLink(origin: string, email: string, invitation: Invitation): OneTimeLink | null {
-  const [page, fragment = ""] = [invitation.accept_path.slice(0, 7), invitation.accept_path.slice(7)];
-  if (page !== "/invite" || !TOKEN.test(fragment)) return null;
-  return { email, url: `${origin}${invitation.accept_path}`, expires: when(invitation.expires_at) };
+const LINK_PAGES = { invitation: "/invite", reset: "/reset" } as const;
+
+/** Null when the API's answer is not a link to this site's own page for it. */
+function linkTo(kind: OneTimeLink["kind"], origin: string, email: string, path: string, expires: string): OneTimeLink | null {
+  const page = LINK_PAGES[kind];
+  if (!path.startsWith(page) || !TOKEN.test(path.slice(page.length))) return null;
+  return { kind, email, url: `${origin}${path}`, expires: when(expires) };
 }
+
+export const oneTimeLink = (origin: string, email: string, invitation: Invitation): OneTimeLink | null =>
+  linkTo("invitation", origin, email, invitation.accept_path, invitation.expires_at);
+
+export const resetLink = (origin: string, email: string, made: ResetLink): OneTimeLink | null =>
+  linkTo("reset", origin, email, made.reset_path, made.expires_at);
 
 // Acceptance ----------------------------------------------------------------------------------------
 

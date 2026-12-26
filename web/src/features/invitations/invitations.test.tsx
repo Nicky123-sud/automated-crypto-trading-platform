@@ -6,7 +6,7 @@ import type { ApiFailure, CurrentSession } from "@/api/client";
 import { createSecurityClient, type Invitation, type PlatformUser } from "@/api/security";
 
 import { type AcceptStep, AcceptView } from "./Accept";
-import { InvitationLink, InviteForm, UserList } from "./Users";
+import { InviteForm, PrivateLink, UserList } from "./Users";
 import {
   acceptMessage,
   actionRefusal,
@@ -15,6 +15,8 @@ import {
   gate,
   inviteRequest,
   oneTimeLink,
+  resetLink,
+  resetRequest,
   setupKey,
   statusRequest,
   tokenFrom,
@@ -48,9 +50,13 @@ describe("the users list", () => {
   it("offers disable and erase for a user, enable for a disabled one", () => {
     expect(buttons({ kind: "ready", rows: [rowOf()] })).toEqual([
       "Disable person@example.invalid",
+      "Reset password of person@example.invalid",
       "Erase person@example.invalid",
     ]);
-    expect(buttons({ kind: "ready", rows: [rowOf({ disabled: true })] })[0]).toBe("Enable person@example.invalid");
+    expect(buttons({ kind: "ready", rows: [rowOf({ disabled: true })] })).toEqual([
+      "Enable person@example.invalid", // no reset link: the API refuses it for a disabled user
+      "Erase person@example.invalid",
+    ]);
   });
 
   it("offers nothing for a platform owner or an erased user", () => {
@@ -95,6 +101,20 @@ describe("what each action binds", () => {
     expect(eraseRequest(rowOf())).toMatchObject({ action: "user.erase", payload: { user_id: rowOf().id } });
   });
 
+  it("binds a password-reset link to one user, and shows it with its own words (TD-54)", () => {
+    expect(resetRequest(rowOf())).toMatchObject({
+      action: "platform.user.password_reset",
+      payload: { user_id: rowOf().id },
+    });
+    const made = (reset_path: string) => ({ user_id: "u", token: TOKEN, reset_path, expires_at: "2026-12-26T10:05:00Z" });
+    const link = resetLink("https://site.invalid", "a@example.invalid", made(`/reset#token=${TOKEN}`));
+    expect(link?.url).toBe(`https://site.invalid/reset#token=${TOKEN}`);
+    if (link) expect(text(<PrivateLink link={link} />)).toContain("They also need their authenticator code.");
+    for (const path of [`/invite#token=${TOKEN}`, "//evil.invalid/#token=x", "/reset#token=short"]) {
+      expect(resetLink("https://site.invalid", "a", made(path)), path).toBeNull();
+    }
+  });
+
   it("says before an erasure what is destroyed, what is kept, and that the periods are not decided (A48)", () => {
     const words = eraseRequest(rowOf()).summary.map((s) => s.value).join(" ");
     expect(words).toContain("cannot be undone");
@@ -109,7 +129,7 @@ describe("what each action binds", () => {
   });
 
   it("explains the refusals of the action itself, and leaves the rest to the dialog", () => {
-    for (const code of ["cannot_change_self", "cannot_change_owner", "last_owner", "not_found", "invalid_payload"]) {
+    for (const code of ["cannot_change_self", "cannot_change_owner", "cannot_reset_owner", "user_not_active", "last_owner", "not_found", "invalid_payload"]) {
       expect(actionRefusal(failure(409, code)), code).not.toBeNull();
     }
     for (const code of ["step_up_failed", "step_up_required", "confirmation_required"]) {
@@ -142,11 +162,12 @@ describe("the invitation link", () => {
   it("is built for this site only, and says when it ends", () => {
     const link = oneTimeLink("https://site.invalid", "a@example.invalid", invitation(`/invite#token=${TOKEN}`));
     expect(link).toEqual({
+      kind: "invitation",
       email: "a@example.invalid",
       url: `https://site.invalid/invite#token=${TOKEN}`,
       expires: "28 Dec 2026, 10:05 UTC",
     });
-    if (link) expect(text(<InvitationLink link={link} />)).toContain("shown only now");
+    if (link) expect(text(<PrivateLink link={link} />)).toContain("shown only now");
     for (const path of ["//evil.invalid/#token=x", "/invite?token=abc", "/invite#token=short", ""]) {
       expect(oneTimeLink("https://site.invalid", "a", invitation(path)), path).toBeNull();
     }
