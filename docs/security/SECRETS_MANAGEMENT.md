@@ -130,6 +130,7 @@ Five environments exist, or are planned. Nothing moves from one to the next with
 | `REQUIRE_DB` | Makes database tests fail instead of skip | Local, CI |
 | `POSTGRES_PASSWORD`, `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD`, `FREQTRADE_JWT_SECRET` | Local compose stack (`infra/compose/.env`). Since TD-40 the API also receives the two `FREQTRADE_API_*` values, to read the dry-run bot; `web`, `risk` and `marketfeed` never do | Local |
 | `RISK_SERVICE_KEY` | Risk service (verifies) and its callers (sign), TD-17; the service will not start without it | Local, CI (random per run) |
+| `MARKET_DB_PASSWORD` | Candle service and recorder only (S3-15): the password of `market_login`, which can add public market data and nothing else | Local |
 | `RISK_SERVICE_KEYS_FILE`, `RISK_BOT_KEY`, `RISK_BOT_KEY_ID` | Per-account caller keys (TD-33): the key map file for the risk service only, and the bot's own key and key id; used only with `compose.caller-keys.yaml` (TD-38, section 6.2) | Local; CI throwaway values in the render test |
 | `BACKUP_DIR`, `BACKUP_KEY` | The local backup tool only (S6-15): the folder of the encrypted copies and the key that opens them (section 6.3) | Local; CI random per run |
 | `ALERT_TELEGRAM_TOKEN`, `ALERT_TELEGRAM_CHAT_ID` | Risk service only: the owner's optional alert channel (S6-16, section 6.4) | Local |

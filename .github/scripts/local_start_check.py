@@ -281,7 +281,9 @@ def backups(client: Client, password: str, secret: str) -> None:
 
         compose = ("docker", "compose", "-f", "infra/compose/compose.yaml")
         profiles = [
-            part for name in ("web", "marketfeed", "practice") for part in ("--profile", name)
+            part
+            for name in ("web", "marketfeed", "practice", "marketdata")
+            for part in ("--profile", name)
         ]
         subprocess.run([*compose, *profiles, "down", "-v"], cwd=ROOT, check=True)  # nosec B603
         half = Path(folder) / "half"

@@ -70,6 +70,8 @@ The owner signs G4, or stops.
 | [S8-04](../issues/phase-08/S8-04-small-live-review.md) | Small-live daily review procedure and G4 report |
 | [S8-05](../issues/phase-08/S8-05-multi-user-data-protection.md) | Multi-user data protection, user terms and risk disclosure (O22) |
 | [S8-06](../issues/phase-08/S8-06-go-live-cutover-runbook.md) | Go-live cutover, first-day checks and rollback to dry-run (runbook and testnet rehearsal) |
+| [S8-07](../issues/phase-08/S8-07-live-exposure-caps.md) | Exposure caps for a live account |
+| [S8-08](../issues/phase-08/S8-08-live-venue-path.md) | The live path for balances, orders, stops and reconciliation, switched off until a signed approval |
 | [S2-15g](../issues/phase-02/S2-15g-authenticator-labels.md) | Authenticator labels: TOTP issuer and passkey display name (moved from Phase 2 by the owner, 24 Dec 2026) |
 
 ## 18. Risks and unresolved decisions

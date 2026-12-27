@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 
 import type { ApiFailure } from "@/api/client";
+import { PasswordField } from "@/components/PasswordField";
 
 /** The page behind a password-reset link (TD-54), presentational only. */
 
@@ -49,26 +50,8 @@ export function ResetView({ step, error, onSubmit }: Props) {
       <form onSubmit={onSubmit}>
         <label htmlFor="reset-email">Your email</label>
         <input id="reset-email" name="email" type="email" autoComplete="username" maxLength={320} required />
-        <label htmlFor="reset-password">New password (at least 12 characters)</label>
-        <input
-          id="reset-password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          maxLength={1024}
-          required
-        />
-        <label htmlFor="reset-repeat">The same password again</label>
-        <input
-          id="reset-repeat"
-          name="repeat"
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          maxLength={1024}
-          required
-        />
+        <PasswordField id="reset-password" name="password" label="New password (at least 12 characters)" kind="new" advise />
+        <PasswordField id="reset-repeat" name="repeat" label="The same password again" kind="new" />
         <label htmlFor="reset-code">Authenticator code</label>
         <input
           id="reset-code"

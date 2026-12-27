@@ -163,8 +163,11 @@ services:
       # word: it checks the bot's configuration and answers "unverified" if they disagree.
       TRADING_MODE: ${TRADING_MODE-paper}
       TRADEPLAT_ENGINE_CONFIG: /opt/engine-config/config.dry-run.json
+      # S4-17: the same limits file the risk service enforces, read only, to show the limits.
+      TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
     volumes:
       - ../../engine/config:/opt/engine-config:ro
+      - ../../config/risk.toml:/opt/config/risk.toml:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -286,6 +289,66 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # S3-15 (#324): keeps the stored candles current, and records order books and trades. Opt-in
+  # profile: `.\afrikafx.cmd market-data`. Public market data, no key. market_login can add market data
+  # and nothing else: no account, order or halt, and no delete. Before the first start:
+  # `uv run python -m db.roles provision-market-login`.
+  candles:
+    <<: *unattended
+    mem_limit: 256m
+    cpus: 0.5
+    profiles: ["marketdata"]
+    build: &marketdata-build
+      context: ../..
+      dockerfile: engine/marketdata/Dockerfile
+    image: tradeplat-marketdata:local
+    init: true  # passes `stop` on, so that it ends at once
+    depends_on: &marketdata-needs
+      db:
+        condition: service_healthy
+    environment: &marketdata-env
+      DATABASE_URL: postgresql+psycopg://market_login:${MARKET_DB_PASSWORD:-}@db:5432/trading
+    # Healthy while every series was current in the last three rounds (one runs every minute).
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time;assert time.time()-os.path.getmtime('/tmp/marketdata.tick')<190"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  recorder:
+    <<: *unattended
+    mem_limit: 256m
+    cpus: 0.5
+    profiles: ["marketdata"]
+    build: *marketdata-build
+    image: tradeplat-marketdata:local
+    command: ["python", "-m", "engine.recorder"]
+    init: true
+    depends_on: *marketdata-needs
+    environment: *marketdata-env
+    # Healthy while the order books of all pairs were recorded in the last minute.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,time;assert time.time()-os.path.getmtime('/tmp/recorder.tick')<60"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
     read_only: true
     tmpfs:
       - /tmp

@@ -157,6 +157,12 @@ ALERTS = BASELINE.with_name("0034_heartbeats_alerts.py")
 # TD-60: 0035 (S6-16 Part B) is frozen too now that 0036 builds on it.
 ALERT_NOTICES_SHA256 = "4c3eed000c86a45193c1776c6e54200d99823bbe105658afd06eaf84a9cf56ea"
 ALERT_NOTICES = BASELINE.with_name("0035_alert_notices.py")
+# S4-17: 0036 (TD-60) is frozen too now that 0037 builds on it.
+APPROVE_AFTER_LOCK_SHA256 = "037985fb4a0dfb94c515cbb412aa4bc71a58f4587fb249e1207ba69b457145ac"
+APPROVE_AFTER_LOCK = BASELINE.with_name("0036_approve_after_lock.py")
+# S3-15: 0037 (S4-17) is frozen too now that 0038 builds on it.
+RISK_STATUS_READS = BASELINE.with_name("0037_risk_status_reads.py")
+RISK_STATUS_READS_SHA256 = "245e6386ea5fb0912cc15160638b92b389ea04d0ffedb2c820a659e111efe2b7"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -180,7 +186,7 @@ UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
        rolbypassrls, rolcanlogin) FROM pg_roles
-  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'research_app')
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app')
 ORDER BY 1, 2
 """
 
@@ -280,6 +286,21 @@ def test_downgrade_of_the_strategy_configs_restores_the_previous_shape_exactly()
         assert schema_shape() != before  # the comparison below is not vacuous
         command.downgrade(alembic_config(), previous)
         assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_market_data_tables_restores_the_previous_shape_exactly() -> None:
+    """S3-15: 0038's downgrade drops its two tables and the market role, and no market data."""
+    previous = "0037"
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+        assert owner_execute("SELECT 1 FROM pg_roles WHERE rolname = 'market_app'") == []
     finally:
         command.upgrade(alembic_config(), "head")
 
@@ -745,6 +766,37 @@ def test_alerts_migration_is_unchanged() -> None:
 def test_alert_notices_migration_is_unchanged() -> None:
     content = ALERT_NOTICES.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == ALERT_NOTICES_SHA256
+
+
+def test_approve_after_lock_migration_is_unchanged() -> None:
+    content = APPROVE_AFTER_LOCK.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == APPROVE_AFTER_LOCK_SHA256
+
+
+def test_risk_status_reads_migration_is_unchanged() -> None:
+    content = RISK_STATUS_READS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RISK_STATUS_READS_SHA256
+
+
+def test_downgrade_of_the_risk_reads_restores_the_previous_shape_exactly() -> None:
+    """S4-17: 0037's downgrade drops its four functions, its index, its column and the pauses'
+    grant, and gives ``practice_order_list_begin`` its earlier body back."""
+    signature = "practice_order_list_begin(uuid,timestamptz)"
+    body = f"SELECT pg_get_functiondef('{signature}'::regprocedure)"
+    after = owner_execute(body)
+    command.downgrade(alembic_config(), "0036")
+    try:
+        before, listed = schema_shape(), owner_execute(body)
+        assert listed != after
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0036")
+        assert (schema_shape(), owner_execute(body)) == (before, listed)
+        command.downgrade(alembic_config(), "0025")
+        command.upgrade(alembic_config(), "0036")  # as 0026 itself wrote it
+        assert owner_execute(body) == listed
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_approval_after_the_lock_restores_the_function_exactly() -> None:

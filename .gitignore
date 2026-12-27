@@ -36,3 +36,6 @@ backtest/.private/
 # S2-11: Playwright output (reports are kept as CI artifacts, never committed)
 web/playwright-report/
 web/test-results/
+
+# S3-15: reports of the market data test (.\afrikafx.cmd market-data --test-hours 24)
+reports/market-data/
