@@ -1,0 +1,125 @@
+/**
+ * The account's alerts (S6-12), only as the API reports them. An empty list is good news only while
+ * the risk service is watching: otherwise the page says that nobody is, and never "nothing is wrong".
+ * What each alert means and what to do is docs/operations/MONITORING_AND_ALERTING.md, in short.
+ */
+import type { ApiResult } from "@/api/client";
+import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer } from "@/api/reads";
+import { type Gate, gate, label, type Label, type ListView, text } from "@/features/orders/view";
+import { utcSecond } from "@/lib/time";
+
+export interface AlertRow {
+  key: string;
+  what: string;
+  advice: string | null;
+  /** Which pair, or whose halt; null when the alert says no more. */
+  about: string | null;
+  severity: string;
+  status: string;
+  seen: boolean;
+  opened: string;
+  lastFound: string;
+  told: string;
+  over: string;
+  seenAt: string;
+  label: Label;
+}
+
+export type AlertsView =
+  | Gate
+  | { kind: "ready"; watching: boolean; lastRound: string | null; rows: AlertRow[]; asOf: string };
+
+const KINDS: Record<string, readonly [what: string, advice: string]> = {
+  bot_silent: ["The trading bot is silent", "Start the platform again. If it had to halt the account, the halt stays until you clear it."],
+  balance_unknown: ["The practice balance is not known", "New entries are refused until it is known again."],
+  stop_missing: ["An open position has no protective stop", "If the stop does not come back, halt the account. Exits stay possible."],
+  halted: ["The system halted trading", "Read the reason in the halt banner before you clear the halt."],
+  prices_stale: ["Prices could not be read", "Check the internet connection. New entries stop once the balance is too old."],
+  backup_failed: ["The last backup failed or is late", "Make a backup now."],
+  disk_low: ["The disk is almost full", "Remove unused images in Docker Desktop."],
+  memory_low: ["The memory is almost full", "Close other programs, or give Docker Desktop more memory."],
+};
+const SEVERITIES: Record<string, string> = { warning: "Warning", critical: "Critical" };
+
+/** A word we have no sentence for is shown as it came, never hidden. */
+const plain = (word: string | null | undefined) => text(word).replaceAll("_", " ");
+
+function about(kind: string, detail: string | null): string | null {
+  if (!detail) return null;
+  const halt = /^(platform|account)_(l[1-3])$/.exec(detail);
+  if (kind === "halted" && halt) {
+    return `${halt[1] === "platform" ? "The whole platform" : "This account"}, level ${halt[2]?.toUpperCase()}`;
+  }
+  if (kind === "bot_silent" && detail === "halted") return "The system halted the account because of it";
+  if (kind === "stop_missing" && /^[a-z0-9]+_usdt$/.test(detail)) return detail.toUpperCase().replace("_", "/");
+  return plain(detail);
+}
+
+function status(item: AlertItem): string {
+  if (item.resolved_at === null) return item.acknowledged_at === null ? "Still true, not seen yet" : "Still true, seen";
+  return item.acknowledged_at === null ? "Over, not seen yet" : "Over, seen";
+}
+
+function row(item: AlertItem): AlertRow {
+  const known = Object.hasOwn(KINDS, item.kind) ? KINDS[item.kind] : undefined;
+  return {
+    key: item.id,
+    what: known?.[0] ?? plain(item.kind),
+    advice: item.resolved_at === null ? (known?.[1] ?? null) : null,
+    about: about(item.kind, item.detail),
+    severity: SEVERITIES[item.severity] ?? plain(item.severity),
+    status: status(item),
+    seen: item.acknowledged_at !== null,
+    opened: text(utcSecond(item.opened_at)),
+    lastFound: text(utcSecond(item.seen_at)),
+    told: item.notices === 0 ? "not yet" : `${item.notices} (last ${text(utcSecond(item.notified_at))})`,
+    over: item.resolved_at === null ? "no" : text(utcSecond(item.resolved_at)),
+    seenAt: item.acknowledged_at === null ? "no" : text(utcSecond(item.acknowledged_at)),
+    label: label(item.source),
+  };
+}
+
+export function alertsView(result: ApiResult<AlertsAnswer> | null): AlertsView {
+  if (result === null) return { kind: "checking" };
+  if (!result.ok) return gate(result);
+  const { watching, last_round_at, items, as_of } = result.data;
+  return {
+    kind: "ready",
+    watching: watching === "running",
+    lastRound: utcSecond(last_round_at),
+    rows: items.map(row),
+    asOf: text(utcSecond(as_of)),
+  };
+}
+
+export function historyView(result: ApiResult<AlertHistory>): ListView<AlertRow> {
+  if (!result.ok) return gate(result);
+  const { items, next_cursor, as_of } = result.data;
+  return { kind: "ready", rows: items.map(row), nextCursor: next_cursor, asOf: text(utcSecond(as_of)) };
+}
+
+export interface BellView {
+  /** What the bell shows beside its icon; null when all is seen and somebody is watching. */
+  mark: string | null;
+  critical: boolean;
+  name: string;
+}
+
+/** The bell never looks calm when the count is unknown or nobody is watching. */
+export function bellView(result: ApiResult<AlertCount> | null): BellView {
+  if (result === null) return { mark: null, critical: false, name: "Notifications: checking" };
+  if (!result.ok) {
+    return { mark: "?", critical: false, name: "Notifications: count unavailable" };
+  }
+  const { unseen, critical, watching } = result.data;
+  const watched = watching === "running";
+  const parts = [
+    unseen === 0 ? "none to see" : `${unseen} not seen${critical > 0 ? `, ${critical} critical` : ""}`,
+    ...(watched ? [] : ["nobody is watching the bot"]),
+  ];
+  return {
+    mark: unseen > 0 ? (unseen > 99 ? "99+" : String(unseen)) : watched ? null : "!",
+    critical: critical > 0,
+    name: `Notifications: ${parts.join("; ")}`,
+  };
+}

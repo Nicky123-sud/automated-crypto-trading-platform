@@ -23,6 +23,7 @@ from tradeapi.admin.erase import admin_router
 from tradeapi.admin.password_reset import router as password_reset_router
 from tradeapi.admin.routes import accounts_router, invite_router, platform_router
 from tradeapi.admin.store import purge_invitation_names
+from tradeapi.alerts.routes import count_router as alert_count_router
 from tradeapi.alerts.routes import router as alerts_router
 from tradeapi.audit.activity import router as activity_router
 from tradeapi.auth.passwords import Passwords
@@ -208,6 +209,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
+    app.include_router(alert_count_router)
     app.include_router(alerts_router)  # S6-16: what is wrong, until the owner has seen it
     app.include_router(risk_read_router)  # S4-17: limits, use of each limit, positions, stops
     app.include_router(signals_router)  # S4-26: the bot's entry signals and their outcomes
