@@ -21,7 +21,7 @@ __all__ = ["WORDS", "Channel", "Telegram", "channel_from_env", "message"]
 TOKEN_ENV: Final = "ALERT_TELEGRAM_TOKEN"  # noqa: S105 - the setting's name
 CHAT_ENV: Final = "ALERT_TELEGRAM_CHAT_ID"
 TELEGRAM: Final = "https://api.telegram.org"
-TIMEOUT_SECONDS: Final = 5.0
+TIMEOUT_SECONDS: Final = 5
 _TOKEN: Final = re.compile(r"[0-9]{5,20}:[A-Za-z0-9_-]{20,100}")
 _CHAT: Final = re.compile(r"-?[0-9]{1,20}")
 
