@@ -63,6 +63,7 @@ flowchart TB
 | API | `api/` | FastAPI: auth, RBAC, audit, market/portfolio/halt endpoints, control | Planned (Phase 2) |
 | Dashboard | `web/` | Next.js, phone-first owner UI | Planned (Phase 2) |
 | Market feed | `engine/marketfeed` | Public tickers into Redis | Planned (S2-07) |
+| Stored market data | `engine/marketdata`, `engine/recorder` | Two opt-in services: closed candles every minute with gap repair, and order books with trades. Public data, their own database role | **Built** (S3-15); 24-hour run outstanding |
 | Strategy base | `engine/strategy/` (`base.py`, `risk_client.py`, `guards.py`) | Signals only; final, fail-closed sizing and risk callbacks; every entry carries an enforced stop; forbidden overrides and imports refused. Refuses every entry outside backtesting until the risk-service client (S4-09) | **Built** (S3-01); risk-service client planned (S4-09) |
 | Backtest realism | `backtest/` | Fill rules, cost model, walk-forward | Planned (Phase 3) |
 | Risk service | `risk/` | Approvals, gate, limits, halt, kill switch, reconciler, ledger | Planned (Phase 4); see [RISK_ENGINE_ARCHITECTURE.md](RISK_ENGINE_ARCHITECTURE.md) |

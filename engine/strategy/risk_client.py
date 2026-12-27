@@ -7,7 +7,9 @@ contract. Decimal only; this module imports neither Freqtrade nor pandas.
   other than backtesting, so a signalling strategy enters nothing until the risk service exists.
 - :class:`BacktestRiskClient` sizes with :func:`tradecore.sizing.size_long_position` at the
   ceiling read from ``config/risk.toml`` (never above the approved 0.5%), and approves only a
-  quantity that is not above what it sized. It never relaxes a limit.
+  quantity that is not above what it sized. S3-16: it also refuses an entry above the exposure cap
+  per pair of the same file, as the risk service does (ADR-016), so a backtest never holds a trade
+  that practice, testnet or live would refuse. It never relaxes a limit.
 
 The strategy base accepts a decision only if it is exactly a :class:`RiskDecision` with
 ``approved is True``; anything else is a refusal.
@@ -27,6 +29,7 @@ from tradecore.sizing import size_long_position
 
 __all__ = [
     "APPROVED_PAIRS",
+    "EXPOSURE_CAP_PAIR",
     "GENERIC_RULES",
     "BacktestRiskClient",
     "EntryRequest",
@@ -50,6 +53,7 @@ GENERIC_RULES: Final = SymbolRules(
 )
 
 NO_RISK_SERVICE = "no_risk_service"
+EXPOSURE_CAP_PAIR: Final = "exposure_cap_pair"  # the risk service's word for it (a test compares)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,7 +126,12 @@ class RefuseAllRiskClient:
 
 
 class BacktestRiskClient:
-    """Stop-distance sizing at the approved per-trade risk, for backtests only."""
+    """Stop-distance sizing at the approved per-trade risk, for backtests only.
+
+    An entry above ``max_pair_exposure`` of equity is refused, never shrunk (ADR-016). The total
+    cap needs no check here: the backtest holds at most ``max_open_trades`` positions, and a test
+    keeps that many full positions within ``max_total_exposure``.
+    """
 
     def __init__(self, risk: RiskConfig, rules: SymbolRules = GENERIC_RULES) -> None:
         self._risk = risk
@@ -144,6 +153,8 @@ class BacktestRiskClient:
         )
         if result.rejection is not None:
             return refusal(str(result.rejection))
+        if result.notional > self._risk.max_pair_exposure * request.equity:
+            return refusal(EXPOSURE_CAP_PAIR)
         return RiskDecision(approved=True, quantity=result.quantity, reason="sized")
 
     def approve(self, request: EntryRequest) -> RiskDecision:
