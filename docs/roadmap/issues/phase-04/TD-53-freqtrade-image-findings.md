@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-53 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 25 Dec 2026 from the independent review of PR #369. Not READY |
+| State | **DONE** (PR #433). Marked READY by Claude Web on 27 Dec 2026 (steps 1, 2 and 4, and a proposal for step 3) |
 | GitHub | #378 |
 | Labels | `priority:medium`, `type:security`, `area:infra` |
 | Depends on | TD-52 (#363, PR #369), which adds the report |
@@ -26,7 +26,7 @@ CI scans the images we build and blocks on a fixable CRITICAL or HIGH finding. T
 4. What remains goes into the threat model as an accepted or open risk, for the owner to decide. No `.trivyignore` entry without that decision.
 
 ## Scope
-**In:** the steps above. **Out:** building our own Freqtrade image; making the scan block.
+**In:** the steps above, and the same container hardening for Freqtrade as our other services have (`cap_drop: ALL`, `no-new-privileges`; added by the review on 27 Dec 2026). **Out:** building our own Freqtrade image; making the scan block.
 
 ## Security considerations
 Never lower the scan's severity or hide a finding. Do not publish an exploit path in this public repository; if one is reachable, tell the owner first.
@@ -36,11 +36,14 @@ Never lower the scan's severity or hide a finding. Do not publish an exploit pat
 - `engine/strategy/container_tests` and `practice end-to-end` pass on the new image.
 
 ## Acceptance criteria
-- [ ] Every finding has a judgement with evidence.
-- [ ] The image is upgraded, or the reason not to is recorded with the owner's decision.
+- [x] Every finding has a judgement with evidence.
+- [x] The image is upgraded, or the reason not to is recorded with the owner's decision.
 
 ## Definition of done
 The general definition of done (`docs/quality/DEFINITION_OF_DONE.md`).
+
+## Result (27 Dec 2026)
+Each finding is judged in `docs/security/THREAT_MODEL.md` section 7. None is reachable over the network. No newer release exists, so step 3 has nothing to propose yet: 2026.11 is the newest, and the development build of 26 December still has 12 of the 13. The risk is accepted until the next monthly release by the owner on 27 Dec 2026, 17:44 UTC (card: "You accept 13 judged findings in the Freqtrade image until its next release").
 
 ## Documentation updates
 `docs/tooling-inventory.md`, `docs/security/THREAT_MODEL.md` and the progress register.

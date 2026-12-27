@@ -57,7 +57,7 @@
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
 | CodeQL | Passing on every PR. No open alert; both #29 alerts fixed on 3 Dec 2026 (VERIFIED, 27 Dec 2026) |
-| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image); TD-55 #382 item 4; TD-62 #420 (fix in PR #421) |
+| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image: 13 judged, accepted by the owner until its next release); TD-55 #382 item 4 |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
@@ -66,7 +66,7 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
-| Awaiting the owner's merge | #421, #419 and #418, each on its own "merge N". #337 and #405 are approved |
+| Awaiting the owner's merge | #432, #435 and #438 are approved (27 Dec 2026, 17:44 UTC) and go in one at a time |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
@@ -183,6 +183,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the older entries below are not rewritten.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
+
+## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)
+- **Objective:** every fixable CRITICAL or HIGH finding in the Freqtrade image is judged, and reduced where possible.
+- **Implementation completed:** the 13 findings (seven weaknesses, all HIGH) are judged in THREAT_MODEL section 7, each with its evidence and the condition for looking again. Freqtrade runs with `cap_drop: ALL` and `no-new-privileges` in `infra/compose/compose.yaml`, as our own services do.
+- **Technical decisions:** no upgrade is proposed. 2026.11 is the newest release, and the development build of 26 December still has 12 of the 13. The database and Redis keep their settings: their official images start as root and then step down.
+- **Files changed:** `infra/compose/compose.yaml`, `risk/e2e/practice_run.py`, `risk/tests/test_compose_caller_keys.py`, THREAT_MODEL, SECURITY_CONTROLS, tooling inventory, ticket, backlog.
+- **Tests executed (VERIFIED, local):** the scan repeated with the CI's own Trivy image and flags: the same 13. The new compose test passes and fails on the old file. The bot started from compose on a data volume made with the old settings, on a fresh volume, and after a restart of each: healthy, its database written, complete and kept. The whole practice run (real bot, risk service, feed) passed with the same two settings (7:33). Freqtrade changes file ownership only in its command that creates a data folder, which we do not use.
+- **Security findings:** none of the 13 can be reached over the network in our setup.
+- **Known limitations:** the findings stay in the image until a release removes them. That local run used a price server of its own, because Binance is not reachable from the cloud session; the CI `stack` job uses the real public one.
+- **Outstanding dependencies:** none. The risk is accepted until the next monthly release by the owner on 27 Dec 2026, 17:44 UTC (card: "You accept 13 judged findings in the Freqtrade image until its next release").
+- **Next recommended task:** S7-02 Part A (#94).
 
 ## 2026-12-27 S2-17 (#290): the bot's state shows no host, address, port or account id, tested (Claude Code, cloud session)
 - **Objective:** the third acceptance criterion of #290, no infrastructure detail in any response, has a test for `GET /api/v1/bot` as well.

@@ -530,6 +530,7 @@ class Run:
         hidden = {"RISK_SERVICE_KEY": self.key, **login}  # by name only on the command line
         docker(
             *("run", "-d", "--name", BOT, "--network", "host", "--tmpfs", "/tmp"),  # noqa: S108
+            *("--cap-drop", "ALL", "--security-opt", "no-new-privileges:true"),  # as in compose
             *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
             *[part for k, v in env.items() for part in ("-e", f"{k}={v}")],
             *[part for name in hidden for part in ("-e", name)],

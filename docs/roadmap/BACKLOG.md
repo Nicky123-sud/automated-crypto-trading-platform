@@ -219,8 +219,8 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-48](issues/phase-04/TD-48-withdraw-configuration.md) ⚠ #360 | Withdraw an approved strategy configuration. **DONE** (PR #376, `4b1097b`) | high | S4-23 (#328), S3-09 (#55) | FR-11, FR-32, A15 |
 | [TD-49](issues/phase-04/TD-49-approve-candle-size.md) ⚠ #361 | Name the candle size in a strategy approval. **DONE** (PR #376, `4b1097b`) | medium | S4-23 (#328), TD-46 (#353), S3-14 (#323) | FR-11, A15 |
 | [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **DONE** (PR #377, `cf91c44`) | critical | TD-47 (#359) | ADR-011, NFR-05 |
-| [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **SPEC** | medium | TD-52 (#363) | NFR-03, A43 |
-| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **IN REVIEW** (critical: risk engine) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
+| [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **DONE** (PR #433) | medium | TD-52 (#363) | NFR-03, A43 |
+| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **DONE** (PR #421, `9616d0a`) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
 
 ### Phase 5: Machine learning (conditional)
 

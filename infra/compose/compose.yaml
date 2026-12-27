@@ -103,6 +103,12 @@ services:
     # independent mistakes. With nothing approved the bot runs NoSignalStrategy (cash).
     tmpfs:
       - /tmp
+    # TD-53 (#378): as for our own images. Nothing in the container can gain more rights than the
+    # bot's ordinary user has.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     entrypoint: ["python", "-m", "engine.launcher"]
     ports:
       - "127.0.0.1:8080:8080"
