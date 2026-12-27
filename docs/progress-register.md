@@ -82,6 +82,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
 - **Next recommended task:** #432, the recovery and refusal tests.
 
+## 2026-12-27 TD-63 (#437): pictures and accessibility as their own part of the browser check (Claude Code, cloud session)
+- **Objective:** the slowest part of the browser check stays well inside its 30 minutes while more screens arrive.
+- **Implementation completed:** a sixth part, `matrix`, runs the 122 picture and accessibility checks that the `chromium` part ran until now. One name in the workflow's list and one case in the Playwright settings.
+- **Technical decisions:** measured in PR #436's run at `9ea0569`: 390 of the `chromium` part's 1,163 seconds were these checks. A part of its own costs about 2 minutes of runner time per run. Putting them into the shortest key part would cost nothing now, but the next key file moves the two longest ones there. No time limit or sign-in limit changed.
+- **Files changed:** `.github/workflows/ci.yml`, `web/playwright.config.ts`, CI_CD_STRATEGY, BROWSER_TESTS, the ticket, BACKLOG, this file.
+- **Tests executed (VERIFIED, cloud session):** `check-e2e-parts.mjs`: 222 tests in the unsplit run, the same 222 in the parts; without the new part it fails and names the missing tests. Its 6 unit tests, types and ESLint passed.
+- **Security findings:** none. No permission, secret or action changed.
+- **Known limitations:** none. VERIFIED in the pull request's own run at `3963a37`: the `chromium` step took 776 seconds instead of 1,163, and `matrix` 337.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #423, #432 and #57, in the order of their approvals.
+
 ## 2026-12-27 S3-15 (#324): market data that keeps itself current and records what it missed (Claude Code, cloud session)
 - **Objective:** candles, order books and trades stay complete without anyone running a command, and every hole is on record.
 - **Implementation completed:** two opt-in compose services (profile `marketdata`): `candles` stores each closed candle of six timeframes and three pairs every minute, repairs gaps on start and daily; `recorder` now runs without an end and records what it missed. Migration 0038 (status, gaps, role `market_app`), a completeness report, a retention rule that is off, and `afrikafx market-data` with `--off` and `--test-hours 24`.
