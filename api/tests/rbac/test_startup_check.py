@@ -53,6 +53,8 @@ EXPECTED_ROUTES = {
     "GET /api/v1/accounts/{account_id}/alerts": Declaration.ACCOUNT_VIEWER,
     "POST /api/v1/accounts/{account_id}/alerts/{alert_id}/acknowledge": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/risk": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/positions": Declaration.ACCOUNT_VIEWER,
     # S2-21: the account's own audit events, and the platform's for the platform owner only
     "GET /api/v1/accounts/{account_id}/activity": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/platform/activity": Declaration.PLATFORM_OWNER,

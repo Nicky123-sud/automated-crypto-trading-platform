@@ -96,7 +96,7 @@ Both fonts are served by the application ([ASSET_REGISTER.md](ASSET_REGISTER.md)
 | HALTED | `GET /api/v1/halt` reports an account or platform halt | Danger tint, ■ |
 | WARNING | The backend reports a defined warning, for example bot state `paused` | Warning tint, ▲ |
 | UNVERIFIED | The value cannot be confirmed: unknown, missing, error or timeout. Also the bot state `unknown`. Default for stops today | Warning tint, ? |
-| STALE DATA | The backend marks data stale (prices `stale`) or it is older than the backend's limit | Warning tint, ◷ |
+| STALE DATA | The backend marks data stale (prices `stale`) or it is older than the backend's limit | Warning tint, ↺ |
 | STOPS CONFIRMED | The backend has verified exchange-side stops (S4-10/S4-11, not served yet), with its time; tooltip "Not a guarantee against loss" | Information tint, ✓ |
 | ENVIRONMENT UNVERIFIED | Environment read missing or unverified (`GET /api/v1/environment` arrives with S2-16a, #277) | Warning tint, ▲ |
 
@@ -225,9 +225,9 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 | Strategies | Live (`/strategies`) | S2-20 #293 (read), S3-09b #55 (propose, approve, cancel, withdraw) |
 | Research & backtests (under Strategies) | Live (`/backtests`) | S2-15k #286 restyles it |
 | Orders | Live (`/orders`) | S2-15k #286 restyles it |
-| Positions | PLANNED | S4-18 #298 |
+| Positions | Live (`/positions`) | S4-18 #298 |
 | Performance | Live (`/performance`) | S2-19 #292 |
-| Risk Management | PLANNED | S4-17 #297 |
+| Risk Management | Live (`/risk`) | S4-17 #297 |
 | Capital Management | PLANNED | S4-13 #71 |
 | Activity Logs | Live (`/activity`) | S2-21 #294 |
 | Notifications | PLANNED | S6-12 #302 |

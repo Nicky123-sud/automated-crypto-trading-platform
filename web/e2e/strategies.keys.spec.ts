@@ -93,7 +93,7 @@ test("strategies: a risk limit is refused, a changed list and a stopped account 
   await expect(page.getByText("No configuration is in force")).toBeVisible();
 
   await authRoom(page, 5);
-  await page.getByRole("button", { name: "Cancel e2e_strategy, version 1" }).click();
+  await page.getByRole("button", { name: "Cancel this change: e2e_strategy, version 1" }).click();
   await expect(page.getByText("Cancelled. The change will not take effect.")).toBeVisible();
   await expect(current).toHaveCount(0);
   await page.getByText("Earlier configurations (1)").click();

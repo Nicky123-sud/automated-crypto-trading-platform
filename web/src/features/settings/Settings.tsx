@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 
+import { PasswordField } from "@/components/PasswordField";
 import styles from "@/features/security-keys/security.module.css";
 
 /** The Settings page (S2-23), presentational only. */
@@ -20,35 +21,9 @@ export function PasswordForm({ busy, error, notice, onSubmit }: FormProps) {
       {notice ? <p role="status">{notice}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       <form className={styles.form} onSubmit={onSubmit}>
-        <label htmlFor="current-password">Current password</label>
-        <input
-          id="current-password"
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          maxLength={1024}
-          required
-        />
-        <label htmlFor="new-password">New password (at least 12 characters)</label>
-        <input
-          id="new-password"
-          name="next"
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          maxLength={1024}
-          required
-        />
-        <label htmlFor="repeat-password">New password again</label>
-        <input
-          id="repeat-password"
-          name="repeat"
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          maxLength={1024}
-          required
-        />
+        <PasswordField id="current-password" name="current" label="Current password" kind="current" maxLength={1024} />
+        <PasswordField id="new-password" name="next" label="New password (at least 12 characters)" kind="new" advise />
+        <PasswordField id="repeat-password" name="repeat" label="New password again" kind="new" />
         <label htmlFor="password-code">Authenticator code</label>
         <input
           id="password-code"
