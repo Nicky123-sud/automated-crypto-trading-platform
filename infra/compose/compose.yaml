@@ -163,8 +163,11 @@ services:
       # word: it checks the bot's configuration and answers "unverified" if they disagree.
       TRADING_MODE: ${TRADING_MODE-paper}
       TRADEPLAT_ENGINE_CONFIG: /opt/engine-config/config.dry-run.json
+      # S4-17: the same limits file the risk service enforces, read only, to show the limits.
+      TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
     volumes:
       - ../../engine/config:/opt/engine-config:ro
+      - ../../config/risk.toml:/opt/config/risk.toml:ro
     read_only: true
     tmpfs:
       - /tmp
