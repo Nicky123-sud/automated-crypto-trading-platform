@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-16 |
 | Phase | 3: Trading research and backtesting |
-| State | Part A **DONE** (PR #429, `68ff08a`). Part B: **READY** by Claude Web, 27 Dec 2026 (after the merge of Part A); its code is **IN REVIEW**, the four judged runs are open and belong to the owner's laptop |
+| State | Part A **DONE** (PR #429, `68ff08a`). Part B: **READY** by Claude Web, 27 Dec 2026 (after the merge of Part A); its code is **DONE** (PR #440), the four judged runs are open and belong to the owner's laptop |
 | GitHub | #424 (filed 27 Dec 2026 on the owner's instruction to prepare for live trading) |
 | Labels | `priority:critical`, `type:feature`, `area:trading`, `area:risk` |
 | Depends on | S3-04 (#50, DONE), S4-04 Part B (#62, DONE), S3-06 (#52), S3-08 (#54), S3-14 (#323) |

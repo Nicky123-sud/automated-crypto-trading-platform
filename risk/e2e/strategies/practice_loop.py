@@ -1,8 +1,9 @@
 """A strategy for the practice end-to-end run only (risk/e2e). It is not a trading idea.
 
 It signals an entry while the pair's 24-hour volume is above ``signal_volume``, which the run's own
-market server controls per pair, with a stop 1.8% below the last price. By default nothing reaches
-that volume: only the parameter of the approved configuration makes it trade (S4-23). It reads the
+market server controls per pair, with a stop 1.8% below the last price. An exit it signals at a
+volume of zero, or beside an entry above ``EXIT_VOLUME``. By default nothing reaches the entry's
+volume: only the parameter of the approved configuration makes it trade (S4-23). It reads the
 ticker, not the candles, so the run need not wait for the next candle of the approved size (TD-49).
 """
 
@@ -32,6 +33,7 @@ class PracticeLoop(TradeSignalStrategy):
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:  # type: ignore[type-arg]
-        # An exit signal beside the entry signal: Freqtrade then never asks for the entry.
-        dataframe["exit_long"] = int(self.dp.ticker(metadata["pair"])["baseVolume"] > EXIT_VOLUME)
+        # Beside an entry signal, so that Freqtrade never asks for the entry; or alone, which sells.
+        volume = self.dp.ticker(metadata["pair"])["baseVolume"]
+        dataframe["exit_long"] = int(volume > EXIT_VOLUME or volume == 0)
         return dataframe

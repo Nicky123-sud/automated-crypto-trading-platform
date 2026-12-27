@@ -82,6 +82,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the calibration recording and the four declared runs on the owner's laptop.
 - **Next recommended task:** the four declared runs.
 
+## 2026-12-27 S7-09 Part B (#335): orders filled in parts, every refusal, and every service killed at every step (Claude Code, cloud session)
+- **Objective:** prove that a practice trade survives failures without a doubled or lost order, and that every limit refuses.
+- **Implementation completed:** `practice_recovery.py` runs the real dry-run bot, risk service, price feed and database, and kills each (SIGKILL) at five steps of a trade while the market moves: 20 cases. `practice_refusals.py` covers an entry and an exit filled in parts and ten refusals, each on a new practice account, then repeats a case with one safety check switched off, 12 times, and must notice each. Both print a result for every planned case; one that did not run is NOT RUN and fails the run. CI job `practice-failures` runs both. The test strategy can now also signal an exit.
+- **Files changed:** `risk/e2e/`, `risk/tests/test_practice_cases.py`, `.github/workflows/ci.yml`, `pyproject.toml` (type check list), four documents. No product code.
+- **Technical decisions:** the pinned Freqtrade never fills a dry-run order in part, so the parts are reported through the bot's own signed client. The switches that turn a check off are in the test's own service factory and throwaway database; a test shows that no image, service or configuration names them.
+- **Tests executed (VERIFIED, cloud session):** recovery: 20 of 20 cases pass in one run (6 min 39 s). Refusals: 11 of 11 cases pass, and all 12 switched-off checks were noticed. `risk/tests/test_practice_cases.py` 4 passed. Ruff, mypy and governance clean. `practice_run.py`: all checks passed.
+- **Security findings:** none in the product.
+- **Known limitations:** a real venue's partial fills (an order still open with a part filled) need the testnet adapter (#329) and are not covered. A stop placed and cancelled within one loop reaches the books only with the trade's next fill (known from TD-51). The kills hit each step while it waits, not every instant inside a step. #335 stays open for the run on the owner's computer.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** the owner's run on Windows.
+
 ## 2026-12-27 TD-63 (#437): pictures and accessibility as their own part of the browser check (Claude Code, cloud session)
 - **Objective:** the slowest part of the browser check stays well inside its 30 minutes while more screens arrive.
 - **Implementation completed:** a sixth part, `matrix`, runs the 122 picture and accessibility checks that the `chromium` part ran until now. One name in the workflow's list and one case in the Playwright settings.
@@ -162,6 +173,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** a fall in price between two rounds of the feed, without a sale, is seen at the next round. The balance feed of a testnet account does not exist yet and must meet the same rule (#326).
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk engine).
 - **Next recommended task:** bring it into PR #419.
+
 ## 2026-12-27 CO-7 (#29) and CO-1 (#2): evidence for the CodeQL alerts and branch protection (Claude Code, owner's laptop)
 - **Objective:** record the closing evidence for #29, and the part of the #2 evidence that GitHub's API can give.
 - **#29, VERIFIED (GitHub API, 27 Dec 2026):** code-scanning alerts 1 (`engine/keycheck/__main__.py`) and 2 (`.github/scripts/governance_check.py`) are both `fixed` since 2026-12-03 21:57:33 UTC, the scan after PR #34 (`c490963`). Neither was dismissed, so the code change closed them. No code-scanning alert is open. The latest CodeQL run on `main` (`2af61a9`) succeeded: [run 52107594669](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/52107594669). The unchanged output is tested in the CO-7 entry of 3 Dec below. The owner reports the same result from their own check.
