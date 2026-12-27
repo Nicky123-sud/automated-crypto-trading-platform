@@ -32,6 +32,7 @@ from tradecore.money import SymbolRules
 __all__ = [
     "BALANCE_LABEL",
     "MIN_TRADES_FOR_VERDICT",
+    "NOT_SIMULATED",
     "REPORT_VERSION",
     "Account",
     "CostInputsError",
@@ -50,9 +51,18 @@ __all__ = [
     "verdict",
 ]
 
-REPORT_VERSION: Final = "s3-04/v2"  # v2: slippage on 1-minute volume and ATR (TD-46)
+# v2: slippage on 1-minute volume and ATR (TD-46). v3: the exposure cap per pair, refused entries
+# by reason and the rules that are not simulated (S3-16).
+REPORT_VERSION: Final = "s3-04/v3"
 BALANCE_LABEL: Final = "simulated (dry-run); not a real balance"
 MIN_TRADES_FOR_VERDICT: Final = 30
+# Rules of the platform that no backtest applies. Each can only stop entries, but a stopped entry
+# can make room for a later one, so practice may trade differently and not only less.
+NOT_SIMULATED: Final = (
+    "the daily pause after a 2% loss",
+    "the halt at the 10% drawdown floor",
+    "the permission gate",
+)
 ZERO: Final = Decimal(0)
 YEAR: Final = timedelta(days=365)
 BASELINE_SYMBOL: Final = "BTC/USDT"
@@ -330,8 +340,10 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
     inputs: str,
     entry_index: int,
     minutes: Minutes,
+    refused: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
-    """The full report as plain data (Decimal strings), ready for :func:`to_json`."""
+    """The full report as plain data (Decimal strings), ready for :func:`to_json`. ``refused``:
+    the entries refused by reason (``freqtrade_job.refused_entries``), ``None`` if not counted."""
     if sorted(level.multiplier for level in levels) != [1, 2]:
         raise ValueError("a report needs exactly the 1x and the 2x cost levels")
     for level in levels:
@@ -385,6 +397,8 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
         "start_balance": {"value": _text(start_balance), "label": BALANCE_LABEL},
         "inputs_hash": inputs,
         "missing_minutes": dict(minutes.missing),
+        "entries_refused": None if refused is None else dict(refused),
+        "not_simulated": list(NOT_SIMULATED),
         "costs": costs,
         "verdict": result,
         "verdict_basis": "2x costs; not a gate assessment (G1 needs S3-05 and S3-11)",
@@ -449,6 +463,13 @@ def to_json(report: Mapping[str, Any]) -> bytes:
     return canonical(report)
 
 
+def _refused_text(report: Mapping[str, Any]) -> str:
+    refused = report["entries_refused"]
+    if refused is None:
+        return "not counted (a reused export)"
+    return ", ".join(f"{reason} {count}" for reason, count in refused.items()) or "none"
+
+
 def to_markdown(report: Mapping[str, Any]) -> str:
     """A readable version of the same report (private storage only, like the JSON)."""
     lines = [
@@ -460,6 +481,8 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f" {report['start_balance']['label']}",
         f"- Inputs hash: `{report['inputs_hash']}`",
         f"- 1m candles missing (a fill there is no_data): {report['missing_minutes'] or 'none'}",
+        f"- Entries refused (tries, one per candle while a signal lasts): {_refused_text(report)}",
+        f"- Not simulated, so practice may trade differently: {'; '.join(report['not_simulated'])}",
         f"- Verdict: **{report['verdict']}** ({report['verdict_basis']})",
     ]
     if "g1" in report:  # S3-11 Part A: the runner adds the G1 verdict and its reasons
