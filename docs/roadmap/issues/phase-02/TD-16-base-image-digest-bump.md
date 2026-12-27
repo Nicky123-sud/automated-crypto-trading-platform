@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-16 |
 | Phase | 2: Backend and owner dashboard (follow-up to TD-14, owner decision of 9 Dec 2026, 02:33 UTC) |
-| State | WAITING on upstream. READY when the official images are rebuilt and the owner names it in the Claude Code prompt |
+| State | **DONE** (PR #181, `e07614d`) |
 | GitHub | #188 |
 | Labels | `priority:high`, `type:security`, `area:infra` |
 | Depends on | TD-14 (#187 merged); official `python:3.12-slim-trixie` and `node:22-trixie-slim` rebuilt with openssl 3.5.10-1~deb13u1 and libzstd1 1.5.7+dfsg-1+deb13u1 |

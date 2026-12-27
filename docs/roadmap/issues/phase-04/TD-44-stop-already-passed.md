@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-44 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 24 Dec 2026 from the CI failure and the independent review of PR #346 (R1). Not READY; the fix has its own pull request |
+| State | **DONE** (PR #350, `03deed0`) |
 | GitHub | #349 |
 | Labels | `priority:critical`, `type:bug`, `area:risk`, `area:trading` |
 | Depends on | S3-01 (#121), S4-21 (#326) |

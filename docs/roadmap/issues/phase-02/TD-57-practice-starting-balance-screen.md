@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-57 |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN REVIEW**. READY by Claude Web, 25 Dec 2026, under the owner's completion directive of 24 Dec 2026 |
+| State | **DONE** (PR #395, `2d5df6b`) |
 | GitHub | #386 |
 | Labels | `priority:high`, `type:feature`, `area:frontend` |
 | Depends on | S2-05b (#221, PR #375); TD-41 (#322: the API needs the admin view); S4-03 (#61, DONE: the API) |

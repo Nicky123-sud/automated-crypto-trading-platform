@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-04 |
 | Phase | 3: Trading research and backtesting |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | **DONE** (PR #195, `defdfbc`) |
 | GitHub | #50 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
 | Depends on | S3-02, S3-03 (both DONE), S3-10 (stack on it while unmerged); refuses S3-02's `NoCost` placeholder in any report |
