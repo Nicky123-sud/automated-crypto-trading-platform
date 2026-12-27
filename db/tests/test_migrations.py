@@ -163,6 +163,9 @@ APPROVE_AFTER_LOCK = BASELINE.with_name("0036_approve_after_lock.py")
 # S3-15: 0037 (S4-17) is frozen too now that 0038 builds on it.
 RISK_STATUS_READS = BASELINE.with_name("0037_risk_status_reads.py")
 RISK_STATUS_READS_SHA256 = "245e6386ea5fb0912cc15160638b92b389ea04d0ffedb2c820a659e111efe2b7"
+# S4-13 Part C: 0038 (S3-15) is frozen too now that 0039 builds on it.
+MARKET_DATA_STATUS = BASELINE.with_name("0038_market_data_status.py")
+MARKET_DATA_STATUS_SHA256 = "f3f11b917a25599e7c90bf7b6cb45e2e34f846000f1292abb813d5ae3e5576cb"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -776,6 +779,24 @@ def test_approve_after_lock_migration_is_unchanged() -> None:
 def test_risk_status_reads_migration_is_unchanged() -> None:
     content = RISK_STATUS_READS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == RISK_STATUS_READS_SHA256
+
+
+def test_market_data_status_migration_is_unchanged() -> None:
+    content = MARKET_DATA_STATUS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == MARKET_DATA_STATUS_SHA256
+
+
+def test_downgrade_of_the_capital_reads_restores_the_previous_shape_exactly() -> None:
+    """S4-13 Part C: 0039's downgrade drops its two functions and touches nothing else."""
+    command.downgrade(alembic_config(), "0038")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0038")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_risk_reads_restores_the_previous_shape_exactly() -> None:

@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0038; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0039; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -70,6 +70,17 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-27 S4-13 Part C (#71): the Capital page, read only (Claude Code, cloud session)
+- **Objective:** the owner sees what the account started with, what is free and what is tied up, and its ledger, without a figure that nobody recorded.
+- **Implementation completed:** `GET .../capital` and `GET .../capital/postings`; the Capital Management page, which replaces the last PLANNED item of the menu; migration 0039.
+- **Technical decisions:** capital, equity and exposure come from the same read as the Risk page, so the two cannot disagree. Cash, holdings and waiting entries come from one statement, so a fill is never in one and missing in another. Free is the cash less what approved entries may still take, with the 0.1% fee the books charge; it is unavailable, never negative. A ledger without rows is "unknown", because nothing writes postings for practice trades yet (#327).
+- **Files changed:** `db/migrations/versions/0039_capital_reads.py`, `api/src/tradeapi/risk_read/`, `web/src/features/capital/`, the menu, the reads, tests, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, SECURITY_CONTROLS, DESIGN_SYSTEM, ticket, backlog.
+- **Tests executed (VERIFIED, cloud session):** API suite 2013 passed; database suite 977 passed, among them another account, a session without an account, the other roles, rows of one moment, the row limit, the down migration and the frozen 0038; the cash and the fee compared with the risk service's own; web suite 1012 passed; the page in the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean. The browser test against the seeded backend runs in CI only (NOT VERIFIED yet)
+- **Security findings:** none open. 0039 adds functions that read across row-level security (critical): own account only, also refused without an account in the session; no other role may call them; `api_app` still has no right on the two tables.
+- **Known limitations:** no posting exists yet for any account, so the ledger table is shown with made-up answers in tests only. Testnet accounts have no books to show (S4-24). The split ratio (O1) stays undecided: no figure, form or instruction.
+- **Outstanding dependencies:** the reference pictures (the menu changed; after #87), independent review and the owner's "merge N".
+- **Next recommended task:** postings for practice trades (#327), which would fill this ledger.
 
 ## 2026-12-27 S6-12 (#302): the alerts on the dashboard (Claude Code, cloud session)
 - **Objective:** whoever looks at the dashboard sees what is wrong with the practice account, and an empty list is never false comfort.

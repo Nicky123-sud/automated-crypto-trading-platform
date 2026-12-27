@@ -228,7 +228,7 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 | Positions | Live (`/positions`) | S4-18 #298 |
 | Performance | Live (`/performance`) | S2-19 #292 |
 | Risk Management | Live (`/risk`) | S4-17 #297 |
-| Capital Management | PLANNED | S4-13 #71 |
+| Capital Management | Live (`/capital`, read only) | S4-13 Part C #71 |
 | Activity Logs | Live (`/activity`) | S2-21 #294 |
 | Notifications | Live (`/notifications`) | S6-12 #302 |
 | System Health | Live (`/system-health`) | S2-17 #290 |

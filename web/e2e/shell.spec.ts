@@ -10,13 +10,15 @@ async function open(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: /^Overview/ })).toBeVisible();
 }
 
-test("menu: built pages are links, planned pages are not", async ({ page }) => {
+test("menu: every page is a link, or says which view it belongs to", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
   const menu = page.getByRole("navigation", { name: "Main" });
   await expect(menu.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-  await expect(menu.getByText("Capital Management", { exact: true })).toBeVisible();
-  await expect(menu.getByRole("link", { name: /Capital Management/ })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Capital Management" })).toHaveAttribute("href", "/capital");
+  await expect(menu.getByText("Research & backtests", { exact: true })).toBeVisible();
+  await expect(menu.getByRole("link", { name: /Research & backtests/ })).toHaveCount(0);
+  await expect(menu.getByText("planned", { exact: false })).toHaveCount(0);
 });
 
 test("halt: the banner is on the other pages too", async ({ page }) => {

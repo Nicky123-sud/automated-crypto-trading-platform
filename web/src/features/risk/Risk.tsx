@@ -75,11 +75,11 @@ function table<Row>(rows: readonly Row[], empty: string): DataState<readonly Row
   return rows.length === 0 ? { kind: "empty", message: empty } : { kind: "ready", data: rows };
 }
 
-function state<T, R>(part: Part<T>, map: (data: T) => R): DataState<R> {
+export function state<T, R>(part: Part<T>, map: (data: T) => R): DataState<R> {
   return part.known ? { kind: "ready", data: map(part.data) } : { kind: "unavailable", reason: part.reason };
 }
 
-function Section({ name, view, children }: { name: string; view: RiskReady; children: ReactNode }) {
+export function Section({ name, view, children }: { name: string; view: Pick<RiskReady, "label" | "asOf">; children: ReactNode }) {
   return (
     <section className="panel" aria-label={name}>
       <h2>{name}</h2>
@@ -91,7 +91,7 @@ function Section({ name, view, children }: { name: string; view: RiskReady; chil
   );
 }
 
-function Fact({ name, children }: { name: string; children: ReactNode }) {
+export function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
     <div>
       <dt>{name}</dt>

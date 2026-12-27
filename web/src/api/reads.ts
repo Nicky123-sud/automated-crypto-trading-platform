@@ -1,5 +1,5 @@
 /**
- * The reads added by S2-15d, S2-20, S4-26, S4-17, S4-18 and S6-12, kept out of `client.ts`, which those tickets may not change.
+ * The reads added by S2-15d, S2-20, S4-26, S4-17, S4-18, S6-12 and S4-13, kept out of `client.ts`, which those tickets may not change.
  * GET only: this file cannot send a change. Same origin, nothing cached, and an answer that does
  * not come within ten seconds is a failure, so an old value never stays on screen as current.
  * Requests go through the shared `browserFetch`: a page refreshing itself must not count as use (A67).
@@ -12,6 +12,9 @@ export type StrategyConfig = components["schemas"]["ConfigOut"];
 export type SignalPage = components["schemas"]["SignalPage"];
 export type SignalItem = components["schemas"]["SignalOut"];
 export type RiskAnswer = components["schemas"]["RiskOut"];
+export type CapitalAnswer = components["schemas"]["CapitalStateOut"];
+export type PostingPage = components["schemas"]["PostingPage"];
+export type PostingItem = components["schemas"]["PostingOut"];
 export type PositionsAnswer = components["schemas"]["PositionsOut"];
 export type PositionItem = components["schemas"]["PositionOut"];
 export type AlertsAnswer = components["schemas"]["AlertsOut"];
@@ -99,6 +102,32 @@ export async function readPositions(
   if (!result.ok) return result;
   return Array.isArray(result.data.positions)
     ? { ok: true, data: result.data as unknown as PositionsAnswer }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+const capitalPath = (accountId: string) => `/api/v1/accounts/${encodeURIComponent(accountId)}/capital`;
+
+/** The account's own capital: what it started with, what is free and what is tied up. */
+export async function readCapital(accountId: string, fetcher: Fetcher = browserFetch): Promise<ApiResult<CapitalAnswer>> {
+  const result = await get(capitalPath(accountId), fetcher);
+  if (!result.ok) return result;
+  const { data } = result;
+  return isRecord(data.equity) && isRecord(data.capital) && isRecord(data.funds)
+    ? { ok: true, data: data as unknown as CapitalAnswer }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+/** The rows of the account's capital ledger, newest first. */
+export async function readPostings(
+  accountId: string,
+  cursor?: string,
+  fetcher: Fetcher = browserFetch,
+): Promise<ApiResult<PostingPage>> {
+  const query = cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`;
+  const result = await get(`${capitalPath(accountId)}/postings${query}`, fetcher);
+  if (!result.ok) return result;
+  return Array.isArray(result.data.items) && typeof result.data.status === "string"
+    ? { ok: true, data: result.data as unknown as PostingPage }
     : { ok: false, status: 200, code: "invalid_response" };
 }
 
