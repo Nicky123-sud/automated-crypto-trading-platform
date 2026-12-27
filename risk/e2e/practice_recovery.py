@@ -103,6 +103,19 @@ class Recovery(Run):
         time.sleep(DEAD_SECONDS)
         self.start(service)
 
+    def between_rounds(self, symbol: str) -> None:
+        """Just after one of the bot's rounds, which come every second and take a tenth of one.
+
+        A service must die and the price move between two rounds. If a round falls in between, the
+        bot cannot read the halt state and rightly cancels the entry this case wants filled."""
+        before = self.market.looked.get(symbol)
+        end = time.monotonic() + 30
+        while self.market.looked.get(symbol) == before:
+            if time.monotonic() > end:
+                raise SystemExit("the bot does not look at its order")
+            time.sleep(0.02)
+        time.sleep(0.4)
+
     # The bot's own records ------------------------------------------------------------------
 
     def of_bot(self, sql: str, *params: object) -> int:
@@ -144,6 +157,7 @@ class Recovery(Run):
             self.settled(done, waiting=1)
 
         with self.step(service, next(step)):
+            self.between_rounds(symbol)
             with self.dead(service):
                 market.prices[symbol] -= D("0.01")
                 if meanwhile:

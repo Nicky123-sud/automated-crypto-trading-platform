@@ -87,6 +87,11 @@ class Market:
         self.halted: set[str] = set()  # pairs the exchange says are not trading, to the feed only
         self.candle_size = ""  # of the last candles asked for
         self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
+        self.looked: dict[str, float] = {}  # when the bot last asked for a pair's order book
+        # The price of a pair from the moment the bot next looks at its resting stop. Freqtrade asks
+        # for 20 levels only there; if the price fell between that look and the bot's own price
+        # check, the bot would rightly sell at market, and the stop would not be what is tested.
+        self.stop_falls: dict[str, D] = {}
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
         self.info = info.read_bytes()
 
@@ -101,12 +106,15 @@ class Market:
         if name == "time":
             return {"serverTime": now}
         if name == "depth":
+            if query["limit"] == ["20"] and symbol in self.stop_falls:
+                self.prices[symbol] = self.stop_falls.pop(symbol)
             price = self.prices[symbol]
             tick = D("0.01")
             bids = [[f"{price - tick * i}", "1000"] for i in range(20)]
             asks = [[f"{price + tick * (i + 1)}", "1000"] for i in range(20)]
             if query["limit"] != [str(LEVELS)]:  # the bot's own, not the feed's
                 self.prices[symbol] = self.falls.pop(symbol, price)
+                self.looked[symbol] = time.monotonic()
             return {"lastUpdateId": now, "bids": bids, "asks": asks}
         if name == "klines":
             self.candle_size = query["interval"][0]
@@ -785,11 +793,14 @@ class Run:
             == "environment_unverified,environment:engine_config_refused",
             why,
         )
-        self.market.prices["ETHUSDT"] = D("1945")
+        self.market.stop_falls["ETHUSDT"] = D("1945")
         self.wait(
             "a fall still closes ETH and reaches the books, environment unverified or not",
             lambda: len(self.fills()) == 4,
         )
+        sold = "SELECT order_type FROM practice_orders WHERE account_id = :a AND side = 'sell'"
+        sold += " AND symbol = 'ETH/USDT' AND state = 'filled'"
+        self.check("by its resting stop", (how := self.rows(sold)) == [("stop",)], str(how))
         self.engine_config()
         self.approve("0.9")
         answer = self.client().configurations()
