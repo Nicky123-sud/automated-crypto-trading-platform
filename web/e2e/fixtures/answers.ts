@@ -4,6 +4,7 @@
  * (`src/fixtures-not-reachable.test.ts`). The times are fixed, so a screenshot is the same every run.
  */
 import type {
+  ActivityPage,
   BacktestPage,
   BacktestRun,
   Bot,
@@ -195,6 +196,14 @@ const signals: SignalPage = {
   ],
 };
 
+const activity: ActivityPage = {
+  as_of: T,
+  next_cursor: "next",
+  items: [
+    { reference: "2", at: T, by: "you", description: "Signed in", details: {}, severity: "info", type: "security" },
+    { reference: "1", at: "2026-01-15T11:00:00.000Z", by: "risk service", description: "Example event", details: { reason: "example" }, severity: "warning", type: "risk" },
+  ],
+};
 const keys: SecurityKey[] = [
   { id: "k1", label: "Example key", aaguid: null, transports: ["usb"], backup_eligible: false, backup_state: false, created_at: T, last_used_at: null, revoked_at: null, revoked_reason: null },
 ];
@@ -242,6 +251,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/accounts/${ACCOUNT_ID}/signals`]: signals,
     [`/accounts/${ACCOUNT_ID}/exchange-key`]: exchangeKey,
     "/platform/users": users,
+    [`/accounts/${ACCOUNT_ID}/activity`]: activity,
     "/webauthn/credentials": keys,
     "/auth/sessions": ownSessions,
   };

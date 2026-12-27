@@ -83,7 +83,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** `/signals` lists the recorded signals, newest candle first, with the outcome, the order's own state for an approved signal, every reason in plain words, prices, stop, strategy version and source. A menu link stands beside "Not trading because".
 - **Technical decisions:** "Approved" and the order's state are separate, because an approval is not a trade. An unknown reason or state is shown as it came. A failed or unreadable answer says so and is never an empty list. The read goes through the shared request wrapper, so the page does not hold off the idle sign-out.
 - **Files changed:** `web/src/features/signals/`, `web/src/app/(app)/signals/page.tsx`, `web/src/api/reads.ts`, `web/src/features/{orders/Orders.tsx,orders/view.ts,gate/view.ts,shell/nav.ts}`, tests, `web/e2e/signals.spec.ts`, this file.
-- **Tests executed (local, VERIFIED):** web suite 656 passed; lint, types and production build passed; seen in Chromium with made-up answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling. NOT VERIFIED until CI: `e2e/signals.spec.ts` against the seeded stack.
+- **Tests executed (local, VERIFIED):** web suite 871 passed; lint, types and production build passed; seen in Chromium with made-up answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling. NOT VERIFIED until CI: `e2e/signals.spec.ts` against the seeded stack.
 - **Security findings:** none. No strategy parameter or indicator value is served or shown (A32); another account answers 404. No package added.
 - **Known limitations:** practice accounts only, as in Part A. The page is read once per visit and does not refresh itself.
 - **Outstanding dependencies:** Part A, #293 (the shared reads file), an independent review and the owner's "merge N".
@@ -97,7 +97,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
 - **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
 - **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
-- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0031 and 0032 are reserved by other branches: whichever merges second is re-pointed.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0033 follows 0032 (TD-54) since 26 Dec 2026.
 - **Next recommended task:** S4-26 Part B, the Trading signals page.
 
 ## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
@@ -123,6 +123,29 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the Windows nightly task is tested as a command only, NOT VERIFIED on Windows. The practice bot's own trade list is not in the backup. An erasure made after the newest backup is unknown if the database is lost.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
+
+
+## 2026-12-25 S2-12 Part B (#46): threat model of the screens, header review and the package for O7 (Claude Code, cloud session)
+- **Objective:** every Phase 2 screen and API route is in the threat model, and the external review can start as soon as a reviewer is named.
+- **Implementation completed:** THREAT_MODEL section 6 (30 rows, and a map of every route), Part B of the Phase 2 review, and `external-review-package.md`. Documents only.
+- **Files changed:** `docs/security/THREAT_MODEL.md`, `docs/reports/SECURITY_REPORTS/`, the S2-12 and TD-55 tickets, `BACKLOG.md`.
+- **Tests executed (VERIFIED, local):** on the branch with every screen merged in, 258 cited tests looked up by script, 0 missing, and every API route is in the route map. Headers measured on a production build on one computer; NOT VERIFIED behind TLS.
+- **Update on `main` at `d3f0ec4`:** 291 cited tests looked up with 0 missing, every API route in the map, lint, types and the build pass.
+- **Security findings:** one, by class: TD-55 (#382). Not fixed here.
+- **Known limitations:** an internal review by the same AI that wrote the code. **O7 is not named**, so the package is prepared, not sent.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 411" on 26 Dec 2026.
+- **Next recommended task:** TD-55 (#382).
+
+## 2026-12-25 S2-21 (#294): the activity log (Claude Code, cloud session)
+- **Objective:** users can read who did what and when in their own account.
+- **Implementation completed:** page `/activity` (menu item Activity Logs) on the shared table, with type and date filters kept in the address and "Show older"; two read routes with paging, type and time filters; a catalogue that describes each event and lists the only details shown. No migration.
+- **Files changed:** `web/src/features/activity/`, its page and menu entry, `web/e2e/activity.spec.ts`, `api/src/tradeapi/audit/`, `api/tests/audit/`, API schema; documents.
+- **Tests executed (VERIFIED, local):** cross-account, platform-only, forbidden fields, paging, filters, and no write possible; the RBAC matrix; types and lint; 547 web unit tests. The browser test passed in Chromium against the running API; the events in it are given by the test.
+- **Update on `main` at `6dcd3c6`:** 1,841 API and 857 web tests, lint, types and the build pass.
+- **Security findings:** none.
+- **Known limitations:** a user's own sign-ins are platform events and are not in the account's log. No index by account: reading slows down when the log holds very many rows.
+- **Outstanding dependencies:** none for the merge: the owner wrote "merge 410" on 26 Dec 2026.
+- **Next recommended task:** S2-12 Part B (#46).
 
 ## 2026-12-25 TD-54 (#381): a one-time link for a forgotten password (Claude Code, cloud session)
 - **Objective:** a person who forgot their password gets back in, with a link the platform owner makes (the owner's choice, 25 Dec 2026).
