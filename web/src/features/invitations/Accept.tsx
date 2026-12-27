@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { FormEvent } from "react";
 
+import { PasswordField } from "@/components/PasswordField";
 import styles from "@/features/security-keys/security.module.css";
 
 /** The invited person's page (S2-13b), presentational only. */
@@ -31,26 +32,8 @@ export function AcceptView({ step, error, onSubmit }: Props) {
         <form onSubmit={onSubmit}>
           <label htmlFor="accept-email">The email that was invited</label>
           <input id="accept-email" name="email" type="email" autoComplete="username" maxLength={320} required />
-          <label htmlFor="accept-password">New password (at least 12 characters)</label>
-          <input
-            id="accept-password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={1024}
-            required
-          />
-          <label htmlFor="accept-repeat">The same password again</label>
-          <input
-            id="accept-repeat"
-            name="repeat"
-            type="password"
-            autoComplete="new-password"
-            minLength={12}
-            maxLength={1024}
-            required
-          />
+          <PasswordField id="accept-password" name="password" label="New password (at least 12 characters)" kind="new" advise />
+          <PasswordField id="accept-repeat" name="repeat" label="The same password again" kind="new" />
           <button type="submit" disabled={step.busy}>
             {step.busy ? "Creating…" : "Create my login"}
           </button>

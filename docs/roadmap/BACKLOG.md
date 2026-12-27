@@ -44,7 +44,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | S1-11 Spikes | #12 / #25 | BLOCKED | CO-4; CO-8 not authorised |
 | S1-12 Terraform skeleton | #13 / #24 | DONE | Never applied |
 | S1-13 Knowledge base | #27, #32 / #33 | DONE | CO-6; merged by the owner 3 Dec (PR #28 superseded) |
-| #29 CodeQL alerts | #29 / #34 | BLOCKED | PR #34 merged 3 Dec (O20: fix-forward); the owner confirms both alerts closed |
+| #29 CodeQL alerts | #29 / #34 | IN REVIEW | PR #34 merged 3 Dec (O20: fix-forward); both alerts `fixed` on 3 Dec, evidence recorded 27 Dec |
 | #30 Merge rule | #30 / #31 | DONE | CO-2 |
 
 ### Closeout tickets
@@ -56,7 +56,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [CO-4](../sprint-1/closeout/CO-4-m19-info-evidence.md) | REFINED | CO-3 |
 | [CO-5](../sprint-1/closeout/CO-5-recorder-evidence.md) | DONE | O19 accepted; PR #26 merged on 4 Dec 2026 |
 | [CO-6](../sprint-1/closeout/CO-6-knowledge-base-merge.md) | DONE | PR #33 merged 3 Dec |
-| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | BLOCKED | PR #34 merged; the owner confirms the alerts closed |
+| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | IN REVIEW | PR #34 merged; both alerts `fixed`, evidence recorded 27 Dec |
 | [CO-8](../sprint-1/closeout/CO-8-m19-probe.md) | NOT AUTHORISED | O18 |
 | [CO-9](../sprint-1/closeout/CO-9-phase-1-report.md) | BLOCKED | CO-1, CO-3, CO-4, CO-5, CO-7 |
 
@@ -112,6 +112,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-57](issues/phase-02/TD-57-practice-starting-balance-screen.md) #386 | A screen to set the practice account's starting balance, once, with a security key. **DONE** (PR #395, `2d5df6b`) | high | #221, #322 | FR-03, NEW-6 |
 | [TD-58](issues/phase-02/TD-58-quality-job-in-parallel.md) ⚠ #387 | Split the `quality` check so its tests run side by side. **DONE** (PR #388, `7a282b2`) | high | None | NFR-03 |
 | [TD-59](issues/phase-02/TD-59-browser-check-in-parts.md) ⚠ #396 | Run the browser check (`e2e`) as parts side by side. **DONE** (PR #397, `063818b`) | high | TD-58 | NFR-03, A43 |
+| [TD-61](issues/phase-02/TD-61-request-id-digits.md) #417 | A random request ID must not look like a card number to the ZAP check. **IN REVIEW** | medium | None | NFR-03, A43 |
 | [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check. Split: **S2-14a DONE** (PR #180, `8e40faf`, testnet only); S2-14b (screen) **DONE** (PR #408, `6b69db2`) | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review. Part A (API and tenant isolation, ASVS L2 V2/V3/V4/V7) **DONE** (PR #256, `9f4c60e`; findings #254, #255). Part B (dashboard screens, headers and CSP, the package for O7) **DONE** (PR #411, `7612b93`; finding #382); the package waits for the owner to name O7 | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 | [S2-15](issues/phase-02/S2-15-afrikafx-branding.md) #276 | AfrikaFX brand identity and design system (epic; logo and palette updated for A74). **SPEC** (published 15 Dec 2026, #275) | medium | S2-15a to S2-15k | owner's brand direction; D1 to D3 (A74) |
@@ -126,7 +127,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S2-15e](issues/phase-02/S2-15e-overview-theming.md) #285 | Overview KPI cards and chart theming. **DONE** (PR #393, `d7ef79d`) | medium | S2-15j; PR #228 merged | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections D.2, G.2 FE-2); D6 (omit KPIs t |
 | [S2-15k](issues/phase-02/S2-15k-orders-research-screens.md) #286 | Orders and Research screens on the design system. **DONE** (PR #393, `d7ef79d`) | medium | S2-15j; S4-16 Part B (#234) | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections D.1, G.2 FE-3) |
 | [S2-15d](issues/phase-02/S2-15d-environment-pill.md) #287 | Environment indicator pill in the top bar. **DONE** (PR #402, `9e36015`) | high | S2-16a (`GET /api/v1/environment`), S2-15j | S2-15 C5 (owner, 10 Dec 2026): the backend is the authoritative source; the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026- |
-| [S2-15f](issues/phase-02/S2-15f-accessibility-visual-regression.md) #288 | Accessibility checks and visual-regression screenshots. **SPEC** (filed 15 Dec 2026, #275) | high | S2-11 (#45, PR #181: Playwright in CI), S2-15e, S2-15k | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections F, H); D7 (axe yes) |
+| [S2-15f](issues/phase-02/S2-15f-accessibility-visual-regression.md) #288 | Accessibility checks and visual-regression screenshots. **IN REVIEW** (PR #405; the checklist for a person is still to do) | high | S2-11 (#45, PR #181: Playwright in CI), S2-15e, S2-15k | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections F, H); D7 (axe yes) |
 | [S2-17](issues/phase-02/S2-17-system-health-bot-state.md) #290 | System health and bot-state reads, and the System Health page. Part A (the reads and the Overview strip) **DONE** (PR #345, `f2821a7`); Part B (the page) **DONE** (PR #392, `8776230`) | high | S2-15j for the page; S4-09 (#67) for the engine heartbeat it reads, where merged | Pack D.1 (System Health, bot state UNVERIFIED in the top bar); A40 |
 | [S2-18](issues/phase-02/S2-18-markets-page.md) #291 | Markets page (BTC, ETH and BNB prices and charts). **DONE** (PR #392, `8776230`) | medium | S2-15j | Pack D.1 (Markets, no backend change); A30 pairs; A40 |
 | [S2-19](issues/phase-02/S2-19-performance-page.md) #292 | Performance page from served metrics. **DONE** (PR #392, `8776230`) | medium | S2-15j; S2-15i | Pack D.1 (Performance, metrics only); A40; FR-30 later through S7-05 |
@@ -137,7 +138,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-41](issues/phase-02/TD-41-dashboard-admin-view.md) ⚠ #322 | Switch to the platform admin view in the dashboard. **DONE** (PR #394, `3a2fa15`) | medium | S2-04 (#38, DONE), S2-09 (#43), S2-11 (#45) for the browser test. Before the admin screens of S2-13 (#110) | ADR-012, FR-02 |
 | [S2-23](issues/phase-02/S2-23-settings-page.md) #380 | Settings page: change password and links to the security pages. **DONE** (PR #403, `5c57fbb`) with TD-31 Part A (owner's request, 25 Dec 2026) | medium | TD-31 Part A, S2-05b, TD-32 | FR-01, ADR-012 |
 | [TD-54](issues/phase-02/TD-54-password-reset-link.md) #381 | Forgotten password: a one-time link from the platform owner, plus the person's authenticator code (owner's choice, 25 Dec 2026). **DONE** (PR #407, `29b637f`) | medium | TD-31 Part A, S2-13b | FR-01, A50, ASVS 2.5.x |
-| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **DONE** (PR #399, `f2fdc38`); item 4 (password fields) open | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
+| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **DONE** (PR #399, `f2fdc38`); item 4 (show button and advice on password fields) **IN REVIEW** (PR #422) | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 
@@ -197,8 +198,8 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S4-13](issues/phase-04/S4-13-capital-ledger-split.md) ⚠ #71 | Capital ledger and profit-split instruction. Part A **DONE** (PR #317, `c2bd319`, migration 0023). Part B (the ratio, O1) waits for the owner | high | S4-12; O1 (split ratio, no default) | FR-26, FR-27, ADR-002, P4 |
 | [S4-14](issues/phase-04/S4-14-adversarial-suite.md) #72 | Adversarial test suite. Part A (adversarial tests for the merged risk service) **DONE** (PR #244, `7633d66`). Part B (S4-09 client and S4-10 lifecycle, tests only) **DONE** (PR #272, `6e295ac`; follow-ups **DONE** in PR #312, `6c544cf`). Part C (adversarial tests for the work merged since) not started | critical | S4-02..S4-13 | NEW-5 (adversarial layer), blueprint A4 |
 | [S4-15](issues/phase-04/S4-15-kill-switch-drill.md) ⚠ #73 | Kill-switch drill on testnet. **REFINED** (8 Dec; criteria updated for A53) | critical | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** | ADR-007 drill criteria, A7 (watchdog and kill-switch testing) |
-| [S4-17](issues/phase-04/S4-17-risk-status-read.md) #297 | Risk status and stop-verification reads, and the Risk Management page. **SPEC** (filed 15 Dec 2026, #275) | high | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page | Pack D.1 (Risk Management); approved limits 0.5% / 2% / 10% shown as platform maximums; A40 |
-| [S4-18](issues/phase-04/S4-18-positions-page.md) #298 | Positions page from the reconciled positions read. **SPEC** (filed 15 Dec 2026, #275) | medium | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j | Pack D.1 (Positions); ADR-011 (exchange is the source of truth); A40 |
+| [S4-17](issues/phase-04/S4-17-risk-status-read.md) #297 | Risk status and stop-verification reads, and the Risk Management page. **IN REVIEW** (27 Dec 2026; Parts A and B) | high | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page | Pack D.1 (Risk Management); approved limits 0.5% / 2% / 10% shown as platform maximums; A40 |
+| [S4-18](issues/phase-04/S4-18-positions-page.md) #298 | Positions page from the reconciled positions read. **IN REVIEW** (27 Dec 2026, in the pull request of #297) | medium | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j | Pack D.1 (Positions); ADR-011 (exchange is the source of truth); A40 |
 | [S4-19](issues/phase-04/S4-19-phase-4-completion-report.md) #299 | Phase 4 completion report with the kill-switch drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S4-01 to S4-16 closed or deferred by the owner; S4-15 (#73) drill run by the owner | Phase 4 exit gate (kill-switch drill); risk engine coverage >= 80%, financial >= 95% |
 | [S4-20](issues/phase-04/S4-20-dry-run-account-model.md) #325 | ADR: how equity, reconciliation and order records work for a dry-run account. **DONE for practice** (PR #341, `2e81675`; ADR-017) | critical | S4-01 (ADR-011), S4-09 (#67), S4-12 (#70) | ADR-011 R3 and R7, ADR-014, FR-18 |
 | [S4-21](issues/phase-04/S4-21-balance-equity-feed.md) ⚠ #326 | Balance and equity feed: write the snapshots the risk service needs. Practice part **DONE** (PR #341, `2e81675`); testnet part open | critical | S4-03 (#61, DONE), S4-20 (#325), S2-07 (#41), S2-14 (#111) | FR-22, FR-23, A5, A44, ADR-011 R1 |
@@ -215,6 +216,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-49](issues/phase-04/TD-49-approve-candle-size.md) ⚠ #361 | Name the candle size in a strategy approval. **DONE** (PR #376, `4b1097b`) | medium | S4-23 (#328), TD-46 (#353), S3-14 (#323) | FR-11, A15 |
 | [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **DONE** (PR #377, `cf91c44`) | critical | TD-47 (#359) | ADR-011, NFR-05 |
 | [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **SPEC** | medium | TD-52 (#363) | NFR-03, A43 |
+| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **IN REVIEW** (critical: risk engine) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
 
 ### Phase 5: Machine learning (conditional)
 

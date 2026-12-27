@@ -9,7 +9,7 @@ A series is a candle timeframe, ``book`` or ``trades``. Public market data, not 
 and can never change or delete it, and it reads no account, order, session or halt.
 
 Revision ID: 0038
-Revises: 0036
+Revises: 0037
 Create Date: 2026-12-27
 """
 
@@ -18,7 +18,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0038"
-down_revision = "0036"
+down_revision = "0037"
 branch_labels = None
 depends_on = None
 
