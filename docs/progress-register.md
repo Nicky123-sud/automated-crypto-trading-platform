@@ -68,6 +68,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 TD-55 item 4 (#382): show a typed password, and advice while choosing one (Claude Code, cloud session)
+- **Objective:** every password field can be shown and hidden, and a person choosing a password sees whether it is easy to guess.
+- **Implementation completed:** one shared `PasswordField` in the four forms (sign-in, joining, reset, settings). Its Show button works by keyboard and pointer; the field is masked again when the form is sent, refused by the browser or cleared. Where a password is chosen, a bar and a sentence advise on length, common words, rows of keys and repeats.
+- **Technical decisions:** the advice never decides and never says "safe" or "strong", and its bar never fills; the API's rule is unchanged. Spelling services are switched off on the field. No new package. The exchange key and secret fields are unchanged.
+- **Files changed:** `web/src/components/PasswordField.tsx`, `web/src/lib/passwordAdvice.ts`, the four forms, `components.css`, tests, documents.
+- **Tests executed (VERIFIED, cloud session):** web 915 passed; the five new browser tests passed in Chromium against a stand-in API. Against the real API, and in Firefox: CI.
+- **Security findings:** none new. This closes ASVS 2.1.8 and 2.1.12, the last open items of #382.
+- **Known limitations:** the word list is short and English; leaked passwords are not checked (#254 Part B). The advice is a hint, not a measure of strength.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the rest of #335.
+
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
 - **Implementation completed:** the API's outermost middleware adds `nosniff`, and `no-store` unless a route sets its own caching rule. The web server's preload adds `nosniff` and, in production, HSTS to every HTTP answer, and answers 405 to methods other than GET, HEAD and POST outside `/api/`.

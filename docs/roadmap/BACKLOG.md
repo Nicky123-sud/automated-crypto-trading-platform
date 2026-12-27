@@ -137,7 +137,7 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S2-22](issues/phase-02/S2-22-phase-2-completion-report.md) #295 | Phase 2 completion report. **SPEC** (filed 15 Dec 2026, #275) | high | Every Phase 2 ticket closed or explicitly deferred by the owner | CLAUDE.md (phase completion report in `docs/reports/`); Operating Constitution (a phase is not done because its issues are closed) |
 | [S2-23](issues/phase-02/S2-23-settings-page.md) #380 | Settings page: change password and links to the security pages. **IN REVIEW** with TD-31 Part A (owner's request, 25 Dec 2026) | medium | TD-31 Part A, S2-05b, TD-32 | FR-01, ADR-012 |
 | [TD-54](issues/phase-02/TD-54-password-reset-link.md) #381 | Forgotten password: a one-time link from the platform owner, plus the person's authenticator code (owner's choice, 25 Dec 2026). **IN REVIEW** (critical: auth, migration 0032) | medium | TD-31 Part A, S2-13b | FR-01, A50, ASVS 2.5.x |
-| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **IN REVIEW**; item 4 (password fields) open | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
+| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **DONE** (PR #399); item 4 (show button and advice on password fields) **IN REVIEW** | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 
