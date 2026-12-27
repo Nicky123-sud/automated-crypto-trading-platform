@@ -71,6 +71,15 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
+- **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
+- **Implementation completed:** ADR-019 (Provisional), its rows in the ADR index and the decision register (P18), and a line in the owner decision queue. Documents only: no code, threshold or migration.
+- **Findings (VERIFIED on `969e72f`):** a stored G2 result cannot be matched with an approved configuration today, because its hash covers the test run's settings; the gate runs before sizing, so depth has no order size yet; a recorded practice sale names no strategy.
+- **Tests executed:** the governance check passes.
+- **Security findings:** none. **Known limitations:** eight questions stay open for the owner, and each unanswered one keeps its input unavailable.
+- **Outstanding dependencies:** the owner's "merge N"; #64 (values), #223 (regime rule), #324 (complete candles).
+- **Next recommended task:** the owner's answers to questions 3 to 7, then S4-28 step 2.
+
 ## 2026-12-26 S4-17 Part A and the read for S4-18 (#297, #298): risk state and open positions (Claude Web, cloud session)
 - **Objective:** the dashboard can show how close an account is to each limit, and whether each position has its stop, without working anything out itself.
 - **Implementation completed:** `GET /api/v1/accounts/{account_id}/risk` and `.../positions`, read only, for practice accounts (a testnet account answers unavailable where nothing is reconciled yet). Migration 0037 with four read functions. The API container gets the risk service's limits file, read only.
