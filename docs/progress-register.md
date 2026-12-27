@@ -88,9 +88,10 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** `api/tests/test_bot_answer_forbidden_fields.py`, this register.
 - **Tests executed (VERIFIED, local):** the new file 8 passed; lint and types pass.
 - **Security findings:** none. The endpoint already behaved this way; no product code changed.
-- **Known limitations:** #290 stays open. Its first criterion asks for four states and a time per component; the API reports three states and one shared time of the check, with no last successful time. OWNER DECISION REQUIRED: accept that, or build the rest.
-- **Outstanding dependencies:** independent review.
-- **Next recommended task:** the decision on #290's first criterion.
+- **Owner's decision (27 Dec 2026, 12:38 UTC):** "Accept it as it is": the backend reports healthy, unavailable or unknown, with one check time for all its services. This settles the first criterion of #290, which asked for four states and a time per component.
+- **Known limitations:** there is no "degraded" state from the backend and no last successful time per component (accepted, see above).
+- **Outstanding dependencies:** none; independent review passed at `c7ee927`.
+- **Next recommended task:** the next READY ticket in BACKLOG.
 
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
