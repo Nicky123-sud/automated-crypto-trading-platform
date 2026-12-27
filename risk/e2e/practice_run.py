@@ -12,6 +12,9 @@ reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
 users. About eight minutes; exit code 0 only if every check passed.
+
+With ``--screens`` (S7-09, #335) the API and the dashboard run beside it, and Playwright compares
+the screens with the books at three moments: see ``practice_screens``.
 """
 
 from __future__ import annotations
@@ -43,9 +46,11 @@ import psycopg  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from db import roles  # noqa: E402
+from engine.launcher.__main__ import PING_URL  # noqa: E402
 from engine.practicefeed.__main__ import Feed  # noqa: E402
 from engine.strategy.risk_client import EntryRequest  # noqa: E402
 from engine.strategy.risk_http import HttpRiskClient  # noqa: E402
+from practice_screens import Screens  # noqa: E402
 from riskengine.configuration import Configuration, config_hash  # noqa: E402
 from riskengine.equity import Mark  # noqa: E402
 from sqlalchemy import create_engine, make_url, text  # noqa: E402
@@ -74,6 +79,7 @@ class Market:
     def __init__(self) -> None:
         self.prices = {"BTCUSDT": D("50000"), "ETHUSDT": D("2000"), "BNBUSDT": D("500")}
         self.signals: set[str] = set()
+        self.exits: set[str] = set()  # pairs that signal an entry and an exit at once
         self.candle_size = ""  # of the last candles asked for
         self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
@@ -118,7 +124,8 @@ class Market:
                 "askPrice": str(p + D("0.01")),
                 "askQty": "1000",
                 "quoteVolume": "1000000",
-                "volume": "1000" if s in self.signals else "1",  # what the test strategy reads
+                # What the test strategy reads: nothing, an entry, or an entry and an exit.
+                "volume": "2000" if s in self.exits else "1000" if s in self.signals else "1",
                 "closeTime": now,
             }
             for s, p in self.prices.items()
@@ -151,7 +158,7 @@ class Market:
 
 
 class Run:
-    def __init__(self, owner_url: str) -> None:
+    def __init__(self, owner_url: str, *, screens: bool = False) -> None:
         self.owner_url = owner_url
         self.db = create_engine(owner_url)
         self.market = Market()
@@ -165,12 +172,21 @@ class Run:
         self.longest = 0.0  # seconds between two of the bot's reports, as the database saw them
         self.children: dict[str, subprocess.Popen[bytes]] = {}
         self.failed = 0
+        self.capital = CAPITAL
+        self.bot_login = ("practice-e2e", secrets.token_urlsafe(24))
+        self.bot_url = PING_URL.removesuffix("/api/v1/ping")
+        self.screens = Screens(self) if screens else None
 
     # Reporting ------------------------------------------------------------------------------
 
     def check(self, what: str, ok: bool, detail: object = "") -> None:
         self.failed += not ok
         say(f"{'PASS' if ok else 'FAIL'}  {what}" + (f"  [{detail}]" if detail != "" else ""))
+
+    def look(self, moment: str) -> None:
+        """Compare the dashboard with the books (only with ``--screens``)."""
+        if self.screens:
+            self.screens.look(moment)
 
     def wait(self, what: str, ready: Callable[[], bool], seconds: int = 90) -> None:
         """Pass as soon as ``ready``; fail after ``seconds``."""
@@ -268,28 +284,34 @@ class Run:
                 missing.append((pair, version, at))
         return missing
 
-    def only_refused(self, reason: str) -> bool:
-        """Whether a pair was refused for ``reason`` under a version that never got an approval."""
-        asked = [
-            r
-            for r in self.rows(
-                "SELECT symbol, config_version, decision, reasons, stop_price"
-                " FROM risk_approvals WHERE account_id = :a"
-            )
-            if r.stop_price not in self.asked
-        ]
-        approved = {(r.symbol, r.config_version) for r in asked if r.decision == "approve"}
-        return any(
-            reason in r.reasons and (r.symbol, r.config_version) not in approved for r in asked
-        )
+    def lasting_refusals(self) -> dict[tuple[str, str], set[str]]:
+        """What the signals must show as refused, by pair and version, worked out from the run.
+
+        The bot reports the first refusal of a candle and no later one, and an approval in the
+        same candle wins over it. So for each pair and version that never got an approval, the
+        reasons of its first request stay on record, at whatever minute the run started."""
+        first: dict[tuple[str, str], set[str]] = {}
+        approved = set()
+        for r in self.rows(
+            "SELECT symbol, config_version, decision, reasons, stop_price FROM risk_approvals"
+            " WHERE account_id = :a ORDER BY decided_at"
+        ):
+            if r.stop_price in self.asked:
+                continue
+            key = (r.symbol, r.config_version)
+            first.setdefault(key, set(r.reasons))
+            if r.decision == "approve":
+                approved.add(key)
+        return {key: reasons for key, reasons in first.items() if key not in approved}
 
     def refusals(self, pair: str) -> set[str]:
+        """Why the bot's own requests for ``pair`` were refused, this script's left out."""
         found = self.rows(
-            "SELECT DISTINCT unnest(reasons) FROM risk_approvals WHERE account_id = :a"
+            "SELECT reasons, stop_price FROM risk_approvals WHERE account_id = :a"
             " AND decision = 'refuse' AND symbol = :p",
             p=pair,
         )
-        return {r[0] for r in found}
+        return {word for reasons, stop in found if stop not in self.asked for word in reasons}
 
     def login(self, cur: psycopg.Cursor[Any], command_name: str) -> str:
         """The connection of one service, as its own login role."""
@@ -468,7 +490,15 @@ class Run:
             timeframe="1m",
             internals={"process_throttle_secs": 1},
         )
-        del config["api_server"]
+        # The bot's own API, as in the real configuration and on its port: the launcher asks there
+        # whether the bot still answers, and ends one that is silent for five minutes (S6-14).
+        config["api_server"]["listen_ip_address"] = "127.0.0.1"
+        name, password = self.bot_login
+        login = {
+            "FREQTRADE__API_SERVER__USERNAME": name,
+            "FREQTRADE__API_SERVER__PASSWORD": password,
+            "FREQTRADE__API_SERVER__JWT_SECRET_KEY": secrets.token_urlsafe(32),
+        }
         api = f"http://127.0.0.1:{MARKET_PORT}/api/v3"
         config["exchange"]["ccxt_config"]["urls"]["api"]["public"] = api
         config["exchange"]["enable_ws"] = False
@@ -497,12 +527,14 @@ class Run:
             "FT_CONFIG": "/config.json",
             "TRADEPLAT_STRATEGIES": "/strategies",
         }
+        hidden = {"RISK_SERVICE_KEY": self.key, **login}  # by name only on the command line
         docker(
             *("run", "-d", "--name", BOT, "--network", "host", "--tmpfs", "/tmp"),  # noqa: S108
             *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
             *[part for k, v in env.items() for part in ("-e", f"{k}={v}")],
-            *("--entrypoint", "python", "-e", "RISK_SERVICE_KEY", IMAGE, "-m", "engine.launcher"),
-            RISK_SERVICE_KEY=self.key,
+            *[part for name in hidden for part in ("-e", name)],
+            *("--entrypoint", "python", IMAGE, "-m", "engine.launcher"),
+            env=hidden,
         )
 
     def bot_money(self) -> tuple[Decimal, dict[str, Decimal]]:
@@ -588,6 +620,7 @@ class Run:
         self.wait("the bot places two approved entries", lambda: self.bot_orders() == 2, 90)
         placed = {("BTC/USDT", "buy", "submitted"), ("ETH/USDT", "buy", "submitted")}
         self.wait("both are on record as open orders", lambda: set(self.orders()) == placed, 30)
+        self.look("waiting")
         for symbol in ("BTCUSDT", "ETHUSDT"):  # they rest at the bid; one tick down fills them
             market.prices[symbol] -= D("0.01")
         self.wait("both fill and reach the books", lambda: len(self.fills()) == 2)
@@ -604,6 +637,8 @@ class Run:
         risked, largest = self.rows(limit + " WHERE account_id = :a AND decision = 'approve'")[0]
         self.check("no entry risks more than 0.5% (50 USDT)", risked <= 50, f"{risked:.2f}")
         self.check("no entry is above 30% (3,000 USDT)", largest <= 3000, f"{largest:.2f}")
+        self.wait("each position's stop is on record", lambda: len(self.orders()) == 4, 30)
+        self.look("holding")
 
         market.signals.add("BNBUSDT")
         self.wait(
@@ -734,6 +769,7 @@ class Run:
         # Two more losing trades of about 0.75% each pass the 2% daily loss.
         self.withdrawn()
         market.signals.add("BNBUSDT")
+        market.exits.add("ETHUSDT")  # closed by now: its entry is recorded, but never asked for
         self.wait("below 2% a third trade is still approved", lambda: self.open_buys() == 1, 90)
         self.halted_entry()
         # One move fills the entry and is already below its stop, before any stop is placed.
@@ -741,7 +777,11 @@ class Run:
         self.wait("it fills and reaches the books", lambda: len(self.fills()) >= 5)
         self.wait("it is closed at once, not at the 10% backstop", lambda: len(self.fills()) == 6)
         self.agree("after three exits")
-        market.signals |= {"BTCUSDT", "ETHUSDT"}  # whichever pair Freqtrade unlocks first
+        self.the_day_is_over()
+
+    def the_day_is_over(self) -> None:
+        market = self.market
+        market.signals.add("BTCUSDT")  # sold first, so Freqtrade unlocks it first
         cash = self.balances()["USDT"]
         self.check("the day has lost more than 2%", cash < CAPITAL * D("0.98"), f"{cash:.2f}")
         self.wait(
@@ -749,6 +789,9 @@ class Run:
             lambda: any("daily_loss_limit" in self.refusals(p) for p in PAIRS),
             330,  # Freqtrade leaves a pair alone until the candle after its exit
         )
+        # TD-62: also when the bot asks before the feed's next round has seen the last sale.
+        placed = [o for o in self.orders() if o[1] == "buy" and o[2] == "submitted"]
+        self.check("no entry was placed between the loss and that refusal", not placed, placed)
         # Unknown equity refuses with the same reason, so the recorded cause is checked too.
         pauses = [
             r[0] for r in self.rows("SELECT reason FROM daily_loss_pauses WHERE account_id = :a")
@@ -774,24 +817,32 @@ class Run:
         self.check("every check of the books was clean", set(runs) == {"clean"}, runs)
         self.check("no entry was made after the refusals", len(self.fills()) == 6, self.fills())
         self.wait("every order of the bot is on record once, as it ended", self.orders_agree, 30)
+        self.signals_on_record()
+        placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
+        self.check("no exchange order was recorded", placed == 0)
+        self.look("halted")
+
+    def signals_on_record(self) -> None:
         recorded = lambda: not self.unrecorded_signals()  # noqa: E731
         self.wait("every signal the bot asked about is on record once, as asked", recorded, 30)
         seen = list(self.signals().values())
-        told = {outcome for outcome, _, _ in seen}
         filled = sum(found == ("approved", set(), "filled") for found in seen)
         self.check("three signals show their filled order", filled == 3, filled)
-        refused = {word for outcome, words, _ in seen if outcome == "refused" for word in words}
-        # An approval earlier in the same candle stays on record, so the refusal for the day's loss
-        # is certain to show only for a pair that was never approved.
-        limits = {"exposure_cap_total"}
-        if self.only_refused("daily_loss_limit"):
-            limits.add("daily_loss_limit")
+        shown: dict[tuple[str, str], list[set[str]]] = {}
+        for (pair, version, _), (outcome, reasons, _) in self.signals().items():
+            if outcome == "refused":
+                shown.setdefault((pair, version), []).append(reasons)
+        due = self.lasting_refusals()
         self.check(
-            "refused signals show the limit that refused them", refused >= limits, sorted(refused)
+            "refused signals show the limit that refused them",
+            {"exposure_cap_total"} in due.values()  # the third entry, and the day's end
+            and any(pair == "BTC/USDT" for pair, _ in due)
+            and all(reasons in shown.get(key, []) for key, reasons in due.items()),
+            due,
         )
-        self.check("and some were never asked for", "not_asked" in told, sorted(told))
-        placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
-        self.check("no exchange order was recorded", placed == 0)
+        # ETH signals an exit beside its entry since its sale: never asked for, in any candle.
+        never = ("not_asked", {"exit_signal"}, None)
+        self.check("and some were never asked for", never in seen, seen)
 
     def halted_entry(self) -> None:
         """A halt while the third entry waits: the bot cancels it, and asks again once cleared."""
@@ -835,6 +886,7 @@ class Run:
         """S6-16: the bot dies, and nobody but the risk service is there to notice."""
         silences = "SELECT count(*) FROM alerts WHERE account_id = :a AND kind = 'bot_silent'"
         self.check("the running bot was never called silent", self.rows(silences)[0][0] == 0)
+        self.check("and its launcher never ended it as silent", not self.said("; ending it"))
         pause = f"{self.longest:.0f} s"
         say(f"NOTE  its longest pause between two reports, its restarts included  [{pause}]")
         halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
@@ -858,6 +910,8 @@ class Run:
             self.market.signals = {"BTCUSDT", "ETHUSDT"}
             self.risk_service()
             self.practice_feed()
+            if self.screens:
+                self.screens.start()
             self.bot()
             threading.Thread(target=self.measure_reports, daemon=True).start()
             self.scenario()
@@ -872,6 +926,10 @@ class Run:
                 say(f"logs: {self.work}")
         leaked = any(self.key in p.read_text(errors="ignore") for p in self.work.glob("*.log"))
         self.check("the service key is in no log", not leaked)
+        if self.screens:
+            shown = "".join(p.read_text(errors="ignore") for p in self.work.glob("*.log"))
+            leaks = any(secret in shown for secret in self.screens.secrets())
+            self.check("no sign-in secret is in a log", not leaks)
         leaked = any(SIGNAL_VOLUME in p.read_text(errors="ignore") for p in self.work.glob("*.log"))
         self.check("the approved parameter's value is in no log", not leaked)
         say("some checks failed" if self.failed else "all checks passed")
@@ -880,10 +938,10 @@ class Run:
         return 1 if self.failed else 0
 
 
-def docker(*args: str, check: bool = True, **env: str) -> str:
+def docker(*args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
     done = subprocess.run(  # noqa: S603 - fixed arguments; the key only in the environment
         [shutil.which("docker") or "docker", *args],
-        env={**os.environ, **env},
+        env={**os.environ, **(env or {})},
         capture_output=True,
         text=True,
         check=False,
@@ -900,6 +958,6 @@ def say(line: str) -> None:
 
 if __name__ == "__main__":
     began = time.monotonic()
-    code = Run(os.environ["DATABASE_URL"]).main()
+    code = Run(os.environ["DATABASE_URL"], screens="--screens" in sys.argv[1:]).main()
     say(f"({timedelta(seconds=int(time.monotonic() - began))})")
     sys.exit(code)

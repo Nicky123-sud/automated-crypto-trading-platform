@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-12 |
 | Phase | 2: Backend and owner dashboard (technical debt from Claude Web's re-review of #169 and #171, 8 Dec 2026) |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38) |
+| State | **DONE** (PR #179, `2ba0107`) |
 | GitHub | #176 (not READY until the owner names it) |
 | Labels | `priority:medium`, `type:security`, `area:backend` |
 | Depends on | TD-03 (#169, merged), S2-13a (#171, merged) |

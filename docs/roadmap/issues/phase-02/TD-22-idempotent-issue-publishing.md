@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-22 |
 | Phase | 2 (tooling; the script serves every phase). Batch 8b, Track A, before S4-05 |
-| State | FILED (10 Dec 2026). Work authorised by the owner in the batch 8b prompt (option A); Claude Code does not set READY |
+| State | **DONE** (PR #202, `8b16a88`) |
 | GitHub | #201 |
 | Labels | `priority:medium`, `type:governance`, `area:devops` |
 | Depends on | None |

@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-05 |
 | Phase | 4: Risk and execution |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | **DONE** (PR #203, `c9a1e39`) |
 | GitHub | #63 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk` |
 | Depends on | S4-03 (stack on it while unmerged); O12 decided (A44). S4-04 is no longer a prerequisite: the check is added to S4-02's pipeline right after the halt check, and the pipeline still refuses everything S4-04 has not yet approved |

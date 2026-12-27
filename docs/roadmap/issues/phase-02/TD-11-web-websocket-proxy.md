@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-11 |
 | Phase | 2: Backend and owner dashboard (technical debt found while capturing the S2-10 screenshots, 8 Dec 2026) |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38) |
+| State | **DONE** (PR #178, `3d842c4`; pushed prices in the browser need S2-10 #170) |
 | GitHub | #175 |
 | Labels | `priority:medium`, `type:feature`, `area:frontend`, `area:backend` |
 | Depends on | S2-07 (DONE), S2-09 (DONE), TD-03 (#169, the web server's forwarded-address preload) |

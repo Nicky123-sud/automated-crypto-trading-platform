@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-13 |
 | Phase | 2: Backend and owner dashboard (defect found by S2-11's e2e job, #181, 8 Dec 2026) |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38). Merge **before** S2-11 (#181) |
+| State | **DONE** (PR #186, `0dd5f6d`) |
 | GitHub | #182 |
 | Labels | `priority:high`, `type:bug`, `area:backend` |
 | Depends on | S2-07, S2-08 (both DONE) |

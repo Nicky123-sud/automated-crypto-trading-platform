@@ -130,7 +130,7 @@ Scope: the dashboard screens and the headers of the built web server, measured o
 | ASVS | Requirement (short) | Result | Evidence |
 |---|---|---|---|
 | 5.3.3 | Output is escaped against XSS | pass | React escapes every value; raw HTML is refused by lint (`web/src/lint.test.ts`); CodeQL and ZAP run on every pull request |
-| 8.2.1 | Answers with sensitive data are not cached | **fail** | Pages and sign-in answers are `no-store`; several other API answers carry no caching rule; TD-55 (#382) |
+| 8.2.1 | Answers with sensitive data are not cached | **fail** | Pages and sign-in answers are `no-store`; several other API answers carry no caching rule; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `api/tests/rbac/test_matrix.py::test_matrix` (every route, refused and allowed) |
 | 8.2.2 | No sensitive data in browser storage | pass | `web/src/no-browser-storage.test.ts` |
 | 8.3.1 | Sensitive data travels in the body, not the address | pass | Tokens after the `#` only, then in a body: `web/src/features/invitations/invitations.test.tsx`, `web/src/features/password-reset/reset.test.tsx` |
 | 14.2.3 | Outside scripts and styles carry an integrity hash | N/A | Nothing is loaded from another origin; the fonts are served locally (`web/src/fonts.test.ts`) |
@@ -138,11 +138,11 @@ Scope: the dashboard screens and the headers of the built web server, measured o
 | 14.3.3 | No version details in headers | pass | Measured: neither server names itself |
 | 14.4.1 | A content type with a safe character set | pass | Measured: `text/html; charset=utf-8`; JSON is UTF-8 by definition |
 | 14.4.3 | A CSP that limits XSS | pass | `web/src/proxy.test.ts::never allows inline scripts, in any environment`, `::uses a fresh nonce for every request and passes it to the renderer` |
-| 14.4.4 | `X-Content-Type-Options: nosniff` on every answer | **fail** | On pages; not on API answers or static files; TD-55 (#382) |
-| 14.4.5 | HSTS on every answer | **fail** | On pages in production; not on API answers or static files; TD-55 (#382) |
+| 14.4.4 | `X-Content-Type-Options: nosniff` on every answer | **fail** | On pages; not on API answers or static files; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `api/tests/rbac/test_matrix.py::test_matrix`, and `web/scripts/check-forwarded-headers.mjs` through the built web server |
+| 14.4.5 | HSTS on every answer | **fail** | On pages in production; not on API answers or static files; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/scripts/check-forwarded-headers.mjs` through the built web server |
 | 14.4.6 | A suitable `Referrer-Policy` | pass | `no-referrer` on every page |
 | 14.4.7 | Not framable by other sites | pass | `frame-ancestors 'none'` and `X-Frame-Options: DENY` |
-| 14.5.1 | Only the HTTP methods in use are accepted | **fail** | The API answers 405; a page asked for with an unused method answers 500 instead; TD-55 (#382) |
+| 14.5.1 | Only the HTTP methods in use are accepted | **fail** | The API answers 405; a page asked for with an unused method answers 500 instead; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/scripts/check-forwarded-headers.mjs`: 405 from the web server |
 | 14.5.2 | The `Origin` header is not used for access control | pass | The session decides; `Origin` is an extra check on the WebSocket (`api/tests/market/test_ws_prices.py::test_a_signed_out_session_cannot_connect`) |
 | 14.5.3 | CORS allows no untrusted origin | pass | No CORS header is ever sent; the API is same-origin only |
 
@@ -152,7 +152,7 @@ Scope: the dashboard screens and the headers of the built web server, measured o
 |---|---|---|---|
 | #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | 2.1.5 and 2.1.6 fixed by TD-31 Part A (25 Dec 2026); the rest open (Parts B and C) |
 | #255 | Session lifetime beyond the L2 re-authentication rule; no session listing | 3.3.2, 3.3.4 | Fixed by TD-32 (25 Dec 2026) |
-| #382 | Headers missing on API answers and static files; no strength meter or "show" on password fields (Part B) | 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 | Open; TD-55 |
+| #382 | Headers missing on API answers and static files; no strength meter or "show" on password fields (Part B) | 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 | Headers, caching and methods fixed by TD-55 (27 Dec 2026); the password fields are open |
 
 Also open and already tracked (not new findings): attempts that fail the step-up count toward the key-submission limit until #242 merges (TD-15 item 1, #184); the strict approval-contract notations are #246 (TD-30); external audit anchors are #249 (S7-04 Part A); the halt re-check before an entry is sent is TD-21 (#217, with S4-09).
 

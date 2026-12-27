@@ -6,6 +6,7 @@ Playwright opens a real browser, uses AfrikaFX like a person, and reports what w
 |---|---|---|---|
 | `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
 | Full suite, in Chromium and Firefox | A throwaway system with four made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`, in parts) |
+| `matrix`: screenshots and accessibility | The dashboard with made-up answers; nothing is asked of the API | Docker | CI, in the `chromium` part of the full suite; or by hand, below |
 
 In GitHub Actions the full suite runs as parts side by side, each with its own system and users: `chromium`, `firefox`, and three for the security-key tests (`chromium-keys-1-of-3` and so on). A new test joins a part by itself: name a file `*.keys.spec.ts` when it uses security keys. Those files are dealt out in turn and never split, so a key test may rely on earlier tests in its own file only. For a fourth part, change the names in `ci.yml` (`1-of-4` to `4-of-4`). `web/scripts/check-e2e-parts.mjs` lists the tests on every pull request and fails if one is in no part, or in two.
 
@@ -51,6 +52,19 @@ pnpm --filter web e2e --headed
 
 Open the project folder. VS Code offers the recommended extension **Playwright Test for VSCode**; accept it. Open the **Testing** view (the flask icon) and press the play button. Tick **Show browser** to watch.
 
+## Screenshots and accessibility (`matrix`)
+
+These compare each page with a saved picture in `web/e2e/matrix/screens/`. Pictures differ slightly between computers, so they are made and compared only on Ubuntu 24.04 with the pinned browser: in GitHub Actions, or in this image with the built dashboard running on port 3000 (Linux, from the repository's folder):
+
+```bash
+docker run --rm --network host --ipc=host -v "$PWD:$PWD" -w "$PWD/web" -e E2E_MATRIX=1 \
+  mcr.microsoft.com/playwright:v1.65.2-noble node node_modules/@playwright/test/cli.js test
+```
+
+Use only signs that the Inter font contains (`web/src/fonts.test.ts` checks this). A sign from another font differs between computers, and the pictures with it.
+
+When a page is changed on purpose, add `--update-snapshots`, look at every changed picture, and commit the pictures alone, in a commit that the pull request lists. Never update them only to make a check pass.
+
 ## See the results
 
 Open the last report, with screenshots and videos of failures:
@@ -85,4 +99,8 @@ Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two u
 
 Tests named `*.keys.spec.ts` use a software key that only Chromium offers, so they do not run in Firefox. Each takes about four minutes, because it waits for new authenticator codes and for the API's own request limit.
 
-**Not covered, because the feature does not exist yet:** strategy signals (#331), risk decisions and the 0.5%, 2% and 10% limits as seen in the browser, practice orders, partial fills and cancellations, reconciliation, halt controls, and the full signal-to-dashboard run (#335). AfrikaFX is not fully tested until those pass. The limits themselves are tested in the risk service's own suite.
+**A whole practice trade** (#335 Part A) is checked in Chromium by the CI job `practice-e2e`, not by `e2e`. The real bot trades simulated money in a made-up market. At three moments the screens must equal the books: two entries waiting; both filled, with their stops; and the end, after three losing exits and a halt. Every order and fill is compared. At the end the portfolio value, the net result, the halt banner and the reasons on "Not trading because" are compared too. The pictures are in the artifact **practice-screens**. The tests are in `web/e2e-practice/`, and only `risk/e2e/practice_run.py --screens` can start them.
+
+**Not covered, because the feature does not exist yet:** strategy signals and refusals by a risk limit as seen in the browser (#331), and halt controls.
+
+**Not covered yet:** partial fills, and the rest of #335 (every recovery case, and the same run on your computer). AfrikaFX is not fully tested until those pass. The limits themselves are tested in the risk service's own suite.

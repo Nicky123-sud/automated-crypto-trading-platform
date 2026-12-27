@@ -60,7 +60,7 @@ function Config({ config, owner, onApprove, onCancel, onWithdraw, onCopy }: { co
             </button>
           ) : null}
           {config.state === "pending" ? (
-            <button type="button" onClick={() => onCancel?.(config)} aria-label={`Cancel ${name}`}>
+            <button type="button" onClick={() => onCancel?.(config)} aria-label={`Cancel this change: ${name}`}>
               Cancel this change
             </button>
           ) : null}
@@ -69,7 +69,7 @@ function Config({ config, owner, onApprove, onCancel, onWithdraw, onCopy }: { co
               Withdraw
             </button>
           ) : null}
-          <button type="button" onClick={() => onCopy?.(config)} aria-label={`Change ${name}`}>
+          <button type="button" onClick={() => onCopy?.(config)} aria-label={`Propose a change: ${name}`}>
             Propose a change
           </button>
         </div>

@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-52 (filed as TD-50 on 25 Dec 2026; renumbered the same day because #364 has that ID) |
 | Phase | 2: Backend and dashboard |
-| State | **IN REVIEW**: named READY for the 25 Dec 2026 run (lane 3, S1) |
+| State | **DONE** (PR #369, `cf37803`) |
 | GitHub | #363 |
 | Labels | `priority:medium`, `type:security`, `area:infra` |
 | Depends on | S2-11 (#45, PR #181) |

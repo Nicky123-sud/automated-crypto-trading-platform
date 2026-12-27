@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-01 (technical debt found in the 3 Dec 2026 baseline audit) |
 | Phase | 3: Trading research and backtesting (prerequisite) |
-| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). Refined 7 Dec 2026 (PR #146) |
+| State | **DONE** (PR #149, `882feb8`) |
 | GitHub | #58 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:medium`, `type:testing` |
 | Depends on | Owner approval of Phase 3 |
