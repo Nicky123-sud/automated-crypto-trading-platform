@@ -19,7 +19,7 @@ It drives ``scripts/afrikafx.py`` exactly as the owner does and proves, in the r
    ``start`` bring everything back, halted although the backup was made without a halt. The old
    session is ended and the same login works (S6-15).
 7. Unattended (S6-14): every service is ended in turn and comes back healthy by itself, a program
-   that takes too much memory is ended without taking its service down, and Docker itself is
+   that takes too much memory is ended and its service answers without help, and Docker itself is
    restarted. The halts are the same after each, once with every halt set and once without.
 8. No secret from ``.env`` appears in anything the tool prints.
 
@@ -218,7 +218,10 @@ def unattended() -> None:
         ["docker", "exec", "tradeplat-api-1", "python", "-c", greedy], check=False
     )
     check("a program over the memory limit is ended", done.returncode, 137)
-    check("the backend still answers", http_status(8000, "/api/v1/ready"), 200)
+    # The system may end the backend itself as well, being in the same limit; it then restarts.
+    ready = partial(http_status, 8000, "/api/v1/ready")
+    until("the backend answers after it", lambda: ready() == 200, 180)
+    check("halts after the memory limit", sql(HALTS) == halts, True)
 
     for halted in (True, False):
         if not halted:

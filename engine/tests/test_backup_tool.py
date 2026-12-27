@@ -158,7 +158,8 @@ def test_the_running_system_is_told_how_a_backup_ended(tmp_path: Path) -> None:
         def sql(self, name: str, *statements: str) -> None:
             raise backup.BackupError("psql failed", "x")
 
-    assert backup.take(Away(b"x"), tmp_path, KEY).is_file()
+    # Its own folder: a backup of the same second is never written over.
+    assert backup.take(Away(b"x"), tmp_path / "away", KEY).is_file()
 
 
 def test_only_the_newest_are_kept_and_never_removed_by_a_failure(tmp_path: Path) -> None:
