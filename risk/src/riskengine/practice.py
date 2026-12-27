@@ -18,6 +18,8 @@ has these books; the database refuses any other.
 - A fill's or closed order's report also makes every order list from before it old (TD-45).
 - :func:`record_orders`: every order the bot has open now (S4-22, migration 0026). One that is no
   longer in the list has closed: filled if the books hold its whole quantity, else cancelled.
+- :func:`record_signal`: an entry signal and what became of it (S4-26). It decides nothing and never
+  halts.
 - :func:`filters_from_env`: the exchange filters practice orders must meet, from a committed file.
 """
 
@@ -43,6 +45,7 @@ from riskengine.contracts import (
     PracticeFill,
     PracticeOrder,
     PracticeOrders,
+    PracticeSignal,
 )
 from riskengine.equity import BASES, MARK_MAX_AGE, Balance, Mark, utc
 from tradecore.money import MoneyError, SymbolRules
@@ -63,6 +66,7 @@ __all__ = [
     "reconcile",
     "record_fill",
     "record_orders",
+    "record_signal",
     "write_marks",
 ]
 
@@ -255,6 +259,32 @@ async def record_fill(conn: AsyncConnection, fill: PracticeFill) -> str:
         if placed not in ACCEPTED:
             return placed
     return outcome
+
+
+async def record_signal(conn: AsyncConnection, signal: PracticeSignal) -> str:
+    """Record one signal: ``recorded``, ``duplicate`` (nothing new), or ``unapproved`` when it says
+    approved and the named request was not."""
+    await _account(conn, signal.account_id)
+    result = await conn.execute(
+        text(
+            "SELECT trading_signal_record(:a, :strategy, :version, :s, :timeframe, :at, :entry,"
+            " :stop, :outcome, :reason, :request)"
+        ),
+        {
+            "a": signal.account_id,
+            "strategy": signal.strategy,
+            "version": signal.config_version,
+            "s": signal.symbol,
+            "timeframe": signal.timeframe,
+            "at": signal.candle_at,
+            "entry": Decimal(signal.entry_price),
+            "stop": None if signal.stop_price is None else Decimal(signal.stop_price),
+            "outcome": signal.outcome,
+            "reason": signal.reason,
+            "request": signal.request_id,
+        },
+    )
+    return str(result.scalar_one())
 
 
 def load_filters(path: Path) -> dict[str, SymbolRules]:

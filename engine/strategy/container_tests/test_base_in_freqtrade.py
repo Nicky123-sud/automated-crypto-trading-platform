@@ -108,6 +108,12 @@ INSTANCE_STATE = (
     "_fills_reported",
     "_orders_reported",
     "_orders_waiting",
+    "_signal_answers",
+    "_signals_known",
+    "_signals_waiting",
+    "_signals_failed",
+    "_signals_late",
+    "_signals_at_exit",
 )
 
 
