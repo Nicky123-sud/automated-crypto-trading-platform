@@ -44,7 +44,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | S1-11 Spikes | #12 / #25 | BLOCKED | CO-4; CO-8 not authorised |
 | S1-12 Terraform skeleton | #13 / #24 | DONE | Never applied |
 | S1-13 Knowledge base | #27, #32 / #33 | DONE | CO-6; merged by the owner 3 Dec (PR #28 superseded) |
-| #29 CodeQL alerts | #29 / #34 | BLOCKED | PR #34 merged 3 Dec (O20: fix-forward); the owner confirms both alerts closed |
+| #29 CodeQL alerts | #29 / #34 | IN REVIEW | PR #34 merged 3 Dec (O20: fix-forward); both alerts `fixed` on 3 Dec, evidence recorded 27 Dec |
 | #30 Merge rule | #30 / #31 | DONE | CO-2 |
 
 ### Closeout tickets
@@ -56,7 +56,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [CO-4](../sprint-1/closeout/CO-4-m19-info-evidence.md) | REFINED | CO-3 |
 | [CO-5](../sprint-1/closeout/CO-5-recorder-evidence.md) | DONE | O19 accepted; PR #26 merged on 4 Dec 2026 |
 | [CO-6](../sprint-1/closeout/CO-6-knowledge-base-merge.md) | DONE | PR #33 merged 3 Dec |
-| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | BLOCKED | PR #34 merged; the owner confirms the alerts closed |
+| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | IN REVIEW | PR #34 merged; both alerts `fixed`, evidence recorded 27 Dec |
 | [CO-8](../sprint-1/closeout/CO-8-m19-probe.md) | NOT AUTHORISED | O18 |
 | [CO-9](../sprint-1/closeout/CO-9-phase-1-report.md) | BLOCKED | CO-1, CO-3, CO-4, CO-5, CO-7 |
 
@@ -127,7 +127,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S2-15e](issues/phase-02/S2-15e-overview-theming.md) #285 | Overview KPI cards and chart theming. **DONE** (PR #393, `d7ef79d`) | medium | S2-15j; PR #228 merged | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections D.2, G.2 FE-2); D6 (omit KPIs t |
 | [S2-15k](issues/phase-02/S2-15k-orders-research-screens.md) #286 | Orders and Research screens on the design system. **DONE** (PR #393, `d7ef79d`) | medium | S2-15j; S4-16 Part B (#234) | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections D.1, G.2 FE-3) |
 | [S2-15d](issues/phase-02/S2-15d-environment-pill.md) #287 | Environment indicator pill in the top bar. **DONE** (PR #402, `9e36015`) | high | S2-16a (`GET /api/v1/environment`), S2-15j | S2-15 C5 (owner, 10 Dec 2026): the backend is the authoritative source; the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026- |
-| [S2-15f](issues/phase-02/S2-15f-accessibility-visual-regression.md) #288 | Accessibility checks and visual-regression screenshots. **SPEC** (filed 15 Dec 2026, #275) | high | S2-11 (#45, PR #181: Playwright in CI), S2-15e, S2-15k | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections F, H); D7 (axe yes) |
+| [S2-15f](issues/phase-02/S2-15f-accessibility-visual-regression.md) #288 | Accessibility checks and visual-regression screenshots. **IN REVIEW** (PR #405; the checklist for a person is still to do) | high | S2-11 (#45, PR #181: Playwright in CI), S2-15e, S2-15k | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections F, H); D7 (axe yes) |
 | [S2-17](issues/phase-02/S2-17-system-health-bot-state.md) #290 | System health and bot-state reads, and the System Health page. Part A (the reads and the Overview strip) **DONE** (PR #345, `f2821a7`); Part B (the page) **DONE** (PR #392, `8776230`) | high | S2-15j for the page; S4-09 (#67) for the engine heartbeat it reads, where merged | Pack D.1 (System Health, bot state UNVERIFIED in the top bar); A40 |
 | [S2-18](issues/phase-02/S2-18-markets-page.md) #291 | Markets page (BTC, ETH and BNB prices and charts). **DONE** (PR #392, `8776230`) | medium | S2-15j | Pack D.1 (Markets, no backend change); A30 pairs; A40 |
 | [S2-19](issues/phase-02/S2-19-performance-page.md) #292 | Performance page from served metrics. **DONE** (PR #392, `8776230`) | medium | S2-15j; S2-15i | Pack D.1 (Performance, metrics only); A40; FR-30 later through S7-05 |
@@ -216,6 +216,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-49](issues/phase-04/TD-49-approve-candle-size.md) ⚠ #361 | Name the candle size in a strategy approval. **DONE** (PR #376, `4b1097b`) | medium | S4-23 (#328), TD-46 (#353), S3-14 (#323) | FR-11, A15 |
 | [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **DONE** (PR #377, `cf91c44`) | critical | TD-47 (#359) | ADR-011, NFR-05 |
 | [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **SPEC** | medium | TD-52 (#363) | NFR-03, A43 |
+| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **IN REVIEW** (critical: risk engine) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
 
 ### Phase 5: Machine learning (conditional)
 

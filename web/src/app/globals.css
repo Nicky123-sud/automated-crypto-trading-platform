@@ -27,7 +27,9 @@ a {
   color: var(--info-text);
 }
 
-:focus-visible {
+/* A date field keeps its outline while its own calendar button has the focus. */
+:focus-visible,
+input[type="date"]:focus-within {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

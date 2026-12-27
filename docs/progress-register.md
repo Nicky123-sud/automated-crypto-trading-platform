@@ -56,7 +56,7 @@
 | Item | State |
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
-| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
+| CodeQL | Passing on every PR. No open alert; both #29 alerts fixed on 3 Dec 2026 (VERIFIED, 27 Dec 2026) |
 | Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image); TD-55 #382 item 4; TD-62 #420 (fix in PR #421) |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
@@ -65,11 +65,45 @@
 
 | Item | State |
 |---|---|
-| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
+| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
 | Awaiting the owner's merge | #421, #419 and #418, each on its own "merge N". #337 and #405 are approved |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
+- **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
+- **Implementation completed:** the risk service now reads whether the practice books hold a fill that is not older than the newest equity value. If so, an entry that passes the day, capital and floor checks is refused with `equity_older_than_fill`, until the feed's next value (about ten seconds). The question is asked for the time of the very value the decision uses, and again under the account's lock before an approval is recorded (both from the independent review of 82a4302).
+- **How it was found:** the practice check of PR #419 failed (VERIFIED in its log). A sale took the day's loss above 2% at 11:00:02, exactly at a change of candle, and the service approved two entries at 11:00:03 on the value from before the sale. The gap is on `main` since #341. Freqtrade's wait until the next candle hid it. Only simulated money was ever involved.
+- **Technical decisions:** a refusal and not a pause, because it lasts seconds. It comes after the day and floor checks, so a loss that is already visible is still named and still pauses the day. No limit, no feed interval and no table changed.
+- **Files changed:** `risk/src/riskengine/{app,pipeline,snapshots}.py`, `risk/tests/{test_practice_db,test_equity_capital}.py`, `risk/e2e/{practice_run,practice_screens}.py`, `web/src/features/signals/words.ts`, RISK_ENGINE_ARCHITECTURE, BACKLOG, the ticket file, this file.
+- **Tests executed (local, VERIFIED):** risk service 916 passed on a fresh database; each of the five new database tests fails without its part of the change. The practice run with the real bot: all checks passed. The signals page 11 passed. Ruff, mypy, the no-float check and the governance check are clean.
+- **Also in this pull request, tests only (`risk/e2e`):** the practice run on `main` (2af61a9) failed because its script gave the bot's own API another port, or none. The launcher ends a bot that is silent on port 8080 for 300 seconds (S6-14), so a healthy bot was ended whenever the run lasted longer than that after its last restart (VERIFIED in the log: 12:25:40 to 12:30:40). The script now uses the real port, and the run checks that the launcher never ended the bot. The real configuration was never affected. Two checks of the signal record depended on the minute the run started, one of them because of this change: the bot reports the first refusal of a candle, which can now be `equity_older_than_fill`. The script now works out from the run which reason must show for each pair and version, counts only the bot's own requests, and has one signal that is certain never to be asked for (VERIFIED: whole run passed locally, 6:17).
+- **Security findings:** none. The change can only refuse more, and reads two tables the service already reads, for its own account.
+- **Known limitations:** a fall in price between two rounds of the feed, without a sale, is seen at the next round. The balance feed of a testnet account does not exist yet and must meet the same rule (#326).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** bring it into PR #419.
+## 2026-12-27 CO-7 (#29) and CO-1 (#2): evidence for the CodeQL alerts and branch protection (Claude Code, owner's laptop)
+- **Objective:** record the closing evidence for #29, and the part of the #2 evidence that GitHub's API can give.
+- **#29, VERIFIED (GitHub API, 27 Dec 2026):** code-scanning alerts 1 (`engine/keycheck/__main__.py`) and 2 (`.github/scripts/governance_check.py`) are both `fixed` since 2026-12-03 21:57:33 UTC, the scan after PR #34 (`c490963`). Neither was dismissed, so the code change closed them. No code-scanning alert is open. The latest CodeQL run on `main` (`2af61a9`) succeeded: [run 52107594669](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/52107594669). The unchanged output is tested in the CO-7 entry of 3 Dec below. The owner reports the same result from their own check.
+- **#2, VERIFIED (GitHub API, 27 Dec 2026):** squash merge on; merge commit and rebase merge off; delete branch on merge on; ruleset 28615675 `active` with 0 bypass actors, requiring a pull request and status checks, and refusing deletion and force-push.
+- **#2, NOT VERIFIED yet:** the owner's refused direct push to `main`, and the settings screenshot. #2 stays open until both are recorded.
+- **Files changed:** documents only (this file and BACKLOG).
+- **Tests executed:** listed in the pull request.
+- **Security findings:** none.
+- **Known limitations:** the CodeQL row of `docs/security/SECURITY_CONTROLS.md` still says "tracked in #29"; that file needs the owner's "merge N", so it is not changed here.
+- **Outstanding dependencies:** the owner's two steps for #2.
+- **Next recommended task:** CO-3 (#11), the read-only key check with the owner.
+
+## 2026-12-25 S2-15f (#288): accessibility checks and screenshots of every page (Claude Code, cloud session)
+- **Objective:** a pull request that breaks how a page looks, reads or is reached by keyboard fails in CI.
+- **Implementation completed:** made-up answers (`web/e2e/fixtures/`, every source `simulated`; a test proves no application file imports them); 136 reference pictures (sign-in, Overview, Orders, backtest list and detail; both themes; 375, 768, 1024 and 1440 px; ready, unavailable, stale, halted; at most 0.1% may differ); axe on every page and on sign-in, joining and the new-password page (20 screens with sign-in); every control reached by keyboard with a visible focus; no sideways scrolling at 320 px. The axe check found three faults, now fixed: the chart was announced as a picture but holds a link, the metric cards skipped a heading level, and "Not trading because" had no main heading. After taking in the later pages it found two more, also fixed: two buttons on Strategies were announced by other words than they show, and the date filter was 4 px too wide at 320 px and lost its focus outline on the calendar button.
+- **Files changed:** `web/e2e/{fixtures,matrix}/`, `web/playwright.config.ts`, `web/src/fixtures-not-reachable.test.ts`, `web/package.json`, `pnpm-lock.yaml`, small fixes in `web/src/`, `docs/development/`, `docs/tooling-inventory.md`, ticket file, this register.
+- **Tests executed (VERIFIED, local, in the pinned Playwright image):** 95 of 95 passed (61 accessibility, 34 picture tests) on the merged pages; web suite 890 passed; lint, types and production build passed. The checks now also fail when a page that should be ready asks for something without a made-up answer: that had made Orders look unavailable in its own reference picture. GitHub's first run on the merged pages (86f619b) failed on 4 of 136 pictures: the sign for STALE DATA (◷) is not in the Inter font that we serve, so each computer drew it with a font of its own, in another width. The same 628 and 630 pixels appeared locally once other fonts were added to the image. The sign is now ↺, which Inter has; a test reads the font file and fails for any sign on any page that Inter lacks. The 32 "stale" pictures were made again, and all 95 checks pass with and without the other fonts. GitHub's repeat (ed6af9f) passed.
+- **Security findings:** one new development-only package, `@axe-core/playwright` 4.14.1 with `axe-core` 4.14.1 (MPL-2.0; D7); `pnpm audit`: no known vulnerabilities.
+- **Known limitations:** the pictures add about 12 MB to the repository, and more each time they change. The checklist for a person (screen readers, zoom, high contrast) is not done, so #288 stays open.
+- **Outstanding dependencies:** a person for `docs/development/ACCESSIBILITY_CHECKLIST.md`. The Positions and Risk Management pages (#419) add two menu links, so that pull request retakes the pictures and adds both pages to these checks.
+- **Next recommended task:** close the S2-15 epic (#276) when its criteria have evidence.
 
 ## 2026-12-27 Backlog, ticket files and status tables brought up to `main` (Claude Web, cloud session)
 - **Objective:** the documents show what is merged, so that the next session starts from the truth.
