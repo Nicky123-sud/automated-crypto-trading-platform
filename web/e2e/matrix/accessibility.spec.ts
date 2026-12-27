@@ -1,4 +1,4 @@
-// Accessibility checks on every page (S2-15f, #288): axe, the keyboard alone, and 320 px.
+// Accessibility checks on every page (S2-15f, #288): axe, the keyboard alone, and sideways scrolling.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -89,17 +89,26 @@ test.describe("keyboard", () => {
   }
 });
 
-test("320 px: no page scrolls sideways", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  const tooWide: string[] = [];
-  for (const screen of ALL) {
+async function tooWide(page: Page): Promise<string[]> {
+  const found: string[] = [];
+  for (const width of [320, 360, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (extra > 0) found.push(`${width} px: ${extra} px too wide`);
+  }
+  return found;
+}
+
+test("no sideways scrolling, 320 to 1440 px: login", async ({ page }) => {
+  await openLogin(page);
+  expect(await tooWide(page)).toEqual([]);
+});
+
+for (const screen of ALL) {
+  test(`no sideways scrolling, 320 to 1440 px: ${screen.name}`, async ({ page }) => {
     for (const state of ["ready", "halted"] as const) {
       await openScreen(page, screen, state);
-      const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      if (extra > 0) tooWide.push(`${screen.name} ${state} by ${extra} px`);
+      expect(await tooWide(page), state).toEqual([]);
     }
-  }
-  await openLogin(page);
-  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) tooWide.push("login");
-  expect(tooWide).toEqual([]);
-});
+  });
+}

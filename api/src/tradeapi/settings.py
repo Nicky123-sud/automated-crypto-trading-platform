@@ -201,6 +201,8 @@ class Settings(BaseSettings):
     # accepted here: an unknown or missing value answers "unverified", it never stops the API.
     trading_mode: str | None = Field(default=None, validation_alias="TRADING_MODE")
     engine_config: Path | None = Field(default=None, validation_alias="TRADEPLAT_ENGINE_CONFIG")
+    # S4-17: the limits file the risk service enforces, to show them. Unreadable: shown as unknown.
+    risk_config: Path | None = Field(default=None, validation_alias="TRADEPLAT_RISK_CONFIG")
 
     @property
     def session_limits(self) -> SessionLimits:
