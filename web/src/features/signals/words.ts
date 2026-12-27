@@ -50,6 +50,7 @@ const RISK: Record<string, string> = {
   capital_unknown: "The capital record could not be read",
   no_starting_capital: "No starting capital is recorded",
   equity_unknown: "The account's equity is not known",
+  equity_older_than_fill: "A trade just finished and the account's equity is not updated yet",
   capital_floor_breached: "The account is at or below its capital floor",
   daily_loss_limit: "The daily loss limit was reached",
   daily_loss_unknown: "The day's loss is not known",

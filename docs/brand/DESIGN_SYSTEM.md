@@ -96,7 +96,7 @@ Both fonts are served by the application ([ASSET_REGISTER.md](ASSET_REGISTER.md)
 | HALTED | `GET /api/v1/halt` reports an account or platform halt | Danger tint, ■ |
 | WARNING | The backend reports a defined warning, for example bot state `paused` | Warning tint, ▲ |
 | UNVERIFIED | The value cannot be confirmed: unknown, missing, error or timeout. Also the bot state `unknown`. Default for stops today | Warning tint, ? |
-| STALE DATA | The backend marks data stale (prices `stale`) or it is older than the backend's limit | Warning tint, ◷ |
+| STALE DATA | The backend marks data stale (prices `stale`) or it is older than the backend's limit | Warning tint, ↺ |
 | STOPS CONFIRMED | The backend has verified exchange-side stops (S4-10/S4-11, not served yet), with its time; tooltip "Not a guarantee against loss" | Information tint, ✓ |
 | ENVIRONMENT UNVERIFIED | Environment read missing or unverified (`GET /api/v1/environment` arrives with S2-16a, #277) | Warning tint, ▲ |
 
