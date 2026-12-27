@@ -38,7 +38,7 @@ export type Proposed = Schemas["ProposedOut"];
 export type Approved = Schemas["ApprovedOut"];
 export type Withdrawn = Schemas["WithdrawnOut"];
 // S6-05 Part A: the emergency stop and the clear (S4-07a).
-export type Stopped = Schemas["StopOut"];
+export type Stopped = Schemas["tradeapi__halt__routes__StopOut"];
 export type Cleared = Schemas["ClearOut"];
 export type Payload = Record<string, unknown>;
 
