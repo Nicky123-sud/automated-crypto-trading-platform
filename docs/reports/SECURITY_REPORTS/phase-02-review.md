@@ -138,7 +138,7 @@ Scope: the dashboard screens and the headers of the built web server, measured o
 | 14.3.3 | No version details in headers | pass | Measured: neither server names itself |
 | 14.4.1 | A content type with a safe character set | pass | Measured: `text/html; charset=utf-8`; JSON is UTF-8 by definition |
 | 14.4.3 | A CSP that limits XSS | pass | `web/src/proxy.test.ts::never allows inline scripts, in any environment`, `::uses a fresh nonce for every request and passes it to the renderer` |
-| 14.4.4 | `X-Content-Type-Options: nosniff` on every answer | **fail** | On pages; not on API answers or static files; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, the same test, and `web/scripts/check-forwarded-headers.mjs` through the built web server |
+| 14.4.4 | `X-Content-Type-Options: nosniff` on every answer | **fail** | On pages; not on API answers or static files; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `api/tests/rbac/test_matrix.py::test_matrix`, and `web/scripts/check-forwarded-headers.mjs` through the built web server |
 | 14.4.5 | HSTS on every answer | **fail** | On pages in production; not on API answers or static files; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/scripts/check-forwarded-headers.mjs` through the built web server |
 | 14.4.6 | A suitable `Referrer-Policy` | pass | `no-referrer` on every page |
 | 14.4.7 | Not framable by other sites | pass | `frame-ancestors 'none'` and `X-Frame-Options: DENY` |

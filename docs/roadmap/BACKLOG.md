@@ -111,7 +111,6 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [TD-32](issues/phase-02/TD-32-session-lifetime-and-list.md) #255 | ASVS V3 (S2-12 finding): session lifetime and session listing. **IN REVIEW** (25 Dec): 12 h maximum, 30 min idle (A67), list at `/sessions` (critical: auth) | medium | S2-03, S2-12 | NFR-03, ASVS 3.3.2, 3.3.4 |
 | [TD-52](issues/phase-02/TD-52-scan-every-image.md) #363 | Scan the risk, marketfeed and practicefeed images as well (filed as TD-50; that ID belongs to #364). **IN REVIEW**, with TD-15 items 2 and 3 | medium | S2-11 | NFR-03, A43 |
 | [TD-43](issues/phase-02/TD-43-price-socket-release.md) #347 | Free a closed page's live-price connection at once. **IN REVIEW** | low | S2-07 | FR-05 |
-| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **IN REVIEW**; item 4 (password fields) open | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
 | [TD-57](issues/phase-02/TD-57-practice-starting-balance-screen.md) #386 | A screen to set the practice account's starting balance, once, with a security key. **IN REVIEW** (critical: capital) | high | #221, #322 | FR-03, NEW-6 |
 | [TD-58](issues/phase-02/TD-58-quality-job-in-parallel.md) ⚠ #387 | Split the `quality` check so its tests run side by side. **IN REVIEW** | high | None | NFR-03 |
 | [TD-59](issues/phase-02/TD-59-browser-check-in-parts.md) ⚠ #396 | Run the browser check (`e2e`) as parts side by side. **IN REVIEW** | high | TD-58 | NFR-03, A43 |
@@ -138,7 +137,7 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S2-22](issues/phase-02/S2-22-phase-2-completion-report.md) #295 | Phase 2 completion report. **SPEC** (filed 15 Dec 2026, #275) | high | Every Phase 2 ticket closed or explicitly deferred by the owner | CLAUDE.md (phase completion report in `docs/reports/`); Operating Constitution (a phase is not done because its issues are closed) |
 | [S2-23](issues/phase-02/S2-23-settings-page.md) #380 | Settings page: change password and links to the security pages. **IN REVIEW** with TD-31 Part A (owner's request, 25 Dec 2026) | medium | TD-31 Part A, S2-05b, TD-32 | FR-01, ADR-012 |
 | [TD-54](issues/phase-02/TD-54-password-reset-link.md) #381 | Forgotten password: a one-time link from the platform owner, plus the person's authenticator code (owner's choice, 25 Dec 2026). **IN REVIEW** (critical: auth, migration 0032) | medium | TD-31 Part A, S2-13b | FR-01, A50, ASVS 2.5.x |
-| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) #382 | Response headers on API answers and static files, and help in password fields (S2-12 Part B finding). **SPEC** (critical: security headers) | medium | S2-12 Part B | NFR-03, ASVS 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 |
+| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **IN REVIEW**; item 4 (password fields) open | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 
