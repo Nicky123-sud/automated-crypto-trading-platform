@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-55 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (Claude Web, 26 Dec 2026): items 1 to 3; item 4 on 27 Dec 2026 |
+| State | Items 1 to 3 **DONE** (PR #399, `f2fdc38`); item 4 (password fields) **IN REVIEW** (PR #422) |
 | GitHub | #382 |
 | Labels | `priority:medium`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-12 Part B (#46) |

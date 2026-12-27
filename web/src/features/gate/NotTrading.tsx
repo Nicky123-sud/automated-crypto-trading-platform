@@ -24,26 +24,23 @@ export function NotTrading({ view }: { view: NotTradingView }) {
     case "unavailable":
       return (
         <section className="panel" role="alert" aria-label="Unavailable">
-          <h2>Not trading because</h2>
           <p className="muted">UNAVAILABLE: the reasons could not be read.</p>
         </section>
       );
     case "empty":
       return (
         <section className="panel" aria-label="Not trading because">
-          <h2>Not trading because</h2>
           <p className="muted">No decision recorded yet. Every entry is refused until it passes.</p>
         </section>
       );
     case "ready":
       return (
         <section className="panel" aria-label="Not trading because">
-          <h2>Not trading because</h2>
           {view.rows.map((r) => (
             <article key={r.key} aria-label={`${r.strategy} ${r.pair}`}>
-              <h3>
+              <h2>
                 {r.strategy} · {r.pair}
-              </h3>
+              </h2>
               <ul>
                 {r.reasons.map((code) => (
                   <li key={code} title={code}>

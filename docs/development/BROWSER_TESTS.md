@@ -6,6 +6,7 @@ Playwright opens a real browser, uses AfrikaFX like a person, and reports what w
 |---|---|---|---|
 | `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
 | Full suite, in Chromium and Firefox | A throwaway system with four made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`, in parts) |
+| `matrix`: screenshots and accessibility | The dashboard with made-up answers; nothing is asked of the API | Docker | CI, in the `chromium` part of the full suite; or by hand, below |
 
 In GitHub Actions the full suite runs as parts side by side, each with its own system and users: `chromium`, `firefox`, and three for the security-key tests (`chromium-keys-1-of-3` and so on). A new test joins a part by itself: name a file `*.keys.spec.ts` when it uses security keys. Those files are dealt out in turn and never split, so a key test may rely on earlier tests in its own file only. For a fourth part, change the names in `ci.yml` (`1-of-4` to `4-of-4`). `web/scripts/check-e2e-parts.mjs` lists the tests on every pull request and fails if one is in no part, or in two.
 
@@ -50,6 +51,19 @@ pnpm --filter web e2e --headed
 ## Run from VS Code
 
 Open the project folder. VS Code offers the recommended extension **Playwright Test for VSCode**; accept it. Open the **Testing** view (the flask icon) and press the play button. Tick **Show browser** to watch.
+
+## Screenshots and accessibility (`matrix`)
+
+These compare each page with a saved picture in `web/e2e/matrix/screens/`. Pictures differ slightly between computers, so they are made and compared only on Ubuntu 24.04 with the pinned browser: in GitHub Actions, or in this image with the built dashboard running on port 3000 (Linux, from the repository's folder):
+
+```bash
+docker run --rm --network host --ipc=host -v "$PWD:$PWD" -w "$PWD/web" -e E2E_MATRIX=1 \
+  mcr.microsoft.com/playwright:v1.65.2-noble node node_modules/@playwright/test/cli.js test
+```
+
+Use only signs that the Inter font contains (`web/src/fonts.test.ts` checks this). A sign from another font differs between computers, and the pictures with it.
+
+When a page is changed on purpose, add `--update-snapshots`, look at every changed picture, and commit the pictures alone, in a commit that the pull request lists. Never update them only to make a check pass.
 
 ## See the results
 

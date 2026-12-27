@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-21 |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **IN REVIEW** (25 Dec 2026): the API (Part A) and the page (Part B) |
+| State | **DONE** (PR #410, `d3f0ec4`) |
 | GitHub | #294 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-06 (audit hash chain, DONE); S2-15j for the page |

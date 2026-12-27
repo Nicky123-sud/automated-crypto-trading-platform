@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-14 |
 | Phase | 2: Backend and owner dashboard (found by S2-11's `images` job, #181, 8 Dec 2026) |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38). Merge **before** S2-11 (#181) |
+| State | **DONE** (PR #187, `f66c7f9`: npm removed; the 12 Debian findings cleared by TD-16, PR #181) |
 | GitHub | #183 |
 | Labels | `priority:high`, `type:security`, `area:infra` |
 | Depends on | none (S2-11 reported it) |
