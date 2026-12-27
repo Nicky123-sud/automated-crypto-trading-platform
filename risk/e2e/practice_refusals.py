@@ -100,6 +100,7 @@ class Refusals(Run):
     # The accounts ---------------------------------------------------------------------------
 
     def scenario(self) -> None:
+        self.risk_answers()
         for name, (case, _) in self.steps.items():
             say(f"\n{name}")
             with self.cases.case(name):
@@ -169,6 +170,9 @@ class Refusals(Run):
     def restart_risk(self) -> None:
         self.stop("risk")
         self.risk_service()
+        self.risk_answers()
+
+    def risk_answers(self) -> None:
         self.wait("the risk service answers", lambda: self.client().configurations() is not None)
 
     # What a bot would do --------------------------------------------------------------------
@@ -200,7 +204,7 @@ class Refusals(Run):
         """An approved entry, as the bot would place it."""
         decision = self.ask(client, pair, stop)
         if not decision.approved or decision.quantity is None:
-            raise SystemExit(f"an entry that must be possible was refused: {self.reasons()}")
+            raise SystemExit(f"an entry that must be possible was refused: {decision.reason}")
         return self.order(pair, "buy", decision.quantity, decision.client_order_id)
 
     def order(
