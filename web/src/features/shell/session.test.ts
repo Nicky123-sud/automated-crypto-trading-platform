@@ -14,6 +14,7 @@ function ok(data: Partial<CurrentSession>): ApiResult<CurrentSession> {
       context: "viewer",
       active_account_id: null,
       accounts: [],
+      admin_view_available: false,
       expires_at: "2026-12-08T10:00:00+00:00",
       as_of: "2026-12-08T09:00:00+00:00",
       ...data,
@@ -28,6 +29,7 @@ describe("viewForSession (TD-10)", () => {
       context: "admin",
       accounts: [A, B],
       activeAccountId: "b-2",
+      adminView: false,
       switchError: null,
     });
   });

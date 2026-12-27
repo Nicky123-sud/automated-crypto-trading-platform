@@ -29,6 +29,7 @@ from riskengine.contracts import (
     PracticeClosedOrder,
     PracticeFill,
     PracticeOrders,
+    PracticeSignal,
 )
 
 from engine.strategy import risk_http
@@ -64,6 +65,7 @@ def approve_body(**overrides: Any) -> bytes:
         "quantity": "0.5",
         "client_order_id": CLIENT_ID,
         "risk_amount": "1",
+        "entry_price": "100.00000000",
         "approval_id": APPROVAL_ID,
     }
     body.update(overrides)
@@ -267,6 +269,10 @@ def test_an_approval_gives_its_quantity_and_ids_then_the_halt_is_checked_last() 
         ((200, approve_body(quantity="0")), "approval_incomplete"),
         ((200, approve_body(quantity="-1")), "approval_incomplete"),
         ((200, approve_body(quantity="1e3")), "approval_incomplete"),
+        ((200, approve_body(entry_price=None)), "approval_incomplete"),
+        ((200, approve_body(entry_price=100.0)), "approval_incomplete"),
+        ((200, approve_body(entry_price="0")), "approval_incomplete"),
+        ((200, approve_body(entry_price="NaN")), "approval_incomplete"),
         ((200, approve_body(approval_id=None)), "approval_incomplete"),
         ((200, approve_body(approval_id=APPROVAL_ID.upper())), "approval_incomplete"),
         ((200, approve_body(client_order_id="")), "approval_incomplete"),
@@ -313,6 +319,27 @@ def test_an_amount_above_the_approved_quantity_is_refused() -> None:
     risk = client(Fake())
     risk.size(entry())
     assert risk.approve(entry("0.50000001")).reason == "above_approved_quantity"
+
+
+@pytest.mark.parametrize(
+    ("rate", "reason"),
+    [
+        ("99.99", "approved"),
+        ("100.00", "approved"),  # exactly the approved price
+        ("100.00000001", "rate_above_approved_price"),
+        ("100.01", "rate_above_approved_price"),  # one tick
+    ],
+)
+def test_a_rate_above_the_approved_price_is_refused(rate: str, reason: str) -> None:
+    """TD-37: the approval's quantity was sized for the distance from this price to the stop."""
+    fake = Fake()
+    risk = client(fake)
+    risk.size(entry())
+    decided = risk.approve(entry("0.1", entry_price=Decimal(rate)))
+    assert (decided.reason, is_approved(decided)) == (reason, reason == "approved")
+    if not is_approved(decided):
+        assert fake.paths() == ["/v1/approvals"]
+        assert risk.approve(entry("0.1")).reason == "approval_missing"  # the approval is spent
 
 
 def test_an_approval_for_another_pair_does_not_cover_this_one() -> None:
@@ -719,6 +746,7 @@ def reporter(answer: Any, signer: Signer | None = None) -> tuple[HttpRiskClient,
     fake.answers["/v1/practice/fills"] = answer
     fake.answers["/v1/practice/orders"] = answer
     fake.answers["/v1/practice/closed-orders"] = answer
+    fake.answers["/v1/practice/signals"] = answer
     client = HttpRiskClient(
         "http://risk:8100",
         KEY,
@@ -737,6 +765,30 @@ def test_a_fill_is_reported_in_the_contracts_notation_and_accepted() -> None:
     assert (sent.quantity, sent.price, sent.order.side) == ("0.50000000", "100.10000000", "buy")
     assert (str(sent.account_id), sent.order.client_order_id) == (ACCOUNT, CLIENT_ID)
     assert sent.filled_at == SIGNAL
+
+
+SEEN = risk_http.Signal(
+    "BTC/USDT",
+    "5m",
+    SIGNAL.astimezone(timezone(timedelta(hours=3))),
+    Decimal("100.2"),
+    None,
+    "refused",
+    "risk_refused",
+    str(uuid.uuid4()),
+)
+
+
+def test_a_signal_is_reported_in_the_contracts_notation() -> None:
+    client, fake = reporter((200, b'{"recorded": true, "result": "duplicate"}'))
+    assert client.report_signal(SEEN) is True
+    sent = PracticeSignal.model_validate_json(fake.sent[0][1])
+    assert (sent.strategy, sent.config_version, sent.entry_price) == ("s", "v", "100.20000000")
+    assert (sent.candle_at, sent.stop_price, str(sent.request_id)) == (
+        SIGNAL,
+        None,
+        SEEN.request_id,
+    )
 
 
 @pytest.mark.parametrize(
@@ -758,6 +810,7 @@ def test_anything_but_recorded_is_not_delivered(answer: Any) -> None:
     assert client.report_fill(FILL) is False
     assert client.report_open_orders([PLACED], SIGNAL) is False
     assert client.report_closed_order(PLACED) is False
+    assert client.report_signal(SEEN) is False
 
 
 def test_the_open_orders_are_reported_in_the_contracts_notation() -> None:

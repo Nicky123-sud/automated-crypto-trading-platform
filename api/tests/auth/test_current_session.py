@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
+import pytest
 
 from tradeapi.auth.csrf import CSRF_COOKIE
 from tradeapi.auth.ratelimit import LIMIT
@@ -33,7 +34,14 @@ from .conftest import (
 require_services()
 
 SESSION = f"{AUTH}/session"
-FIELDS = {"context", "active_account_id", "accounts", "expires_at", "as_of"}
+FIELDS = {
+    "context",
+    "active_account_id",
+    "accounts",
+    "admin_view_available",
+    "expires_at",
+    "as_of",
+}
 ACCOUNT_FIELDS = {"account_id", "display_name", "role"}
 
 
@@ -55,6 +63,22 @@ def latest_expiry(services: Services, user: SeededUser) -> datetime:
     )
     expires: datetime = row[0]
     return expires
+
+
+@pytest.mark.parametrize(("role", "offered"), [("none", False), ("admin", True), ("owner", True)])
+def test_only_a_platform_role_is_offered_the_admin_view(
+    auth: AuthClient, services: Services, role: str, offered: bool
+) -> None:
+    """TD-41: the answer is the caller's own, in both views, and it opens nothing by itself."""
+    user = seed_user(services, platform_role=role)
+    auth.sign_in(user)
+    assert get_session(auth).json()["admin_view_available"] is offered
+    auth.clock.now += 30
+    switched = auth.post("/context", {"context": "admin", "code": auth.code(user)})
+    assert switched.status_code == (200 if offered else 403)
+    body = get_session(auth).json()
+    assert body["context"] == ("admin" if offered else "viewer")
+    assert body["admin_view_available"] is offered
 
 
 def test_the_signed_in_viewer_gets_their_session(auth: AuthClient, services: Services) -> None:
