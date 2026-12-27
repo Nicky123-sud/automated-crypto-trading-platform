@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Fetcher } from "./client";
-import { readEnvironment, readStrategies } from "./reads";
+import { readEnvironment, readSignals, readStrategies } from "./reads";
 
 const answers =
   (status: number, body: string): Fetcher =>
@@ -41,6 +41,24 @@ describe("the two reads", () => {
 
   it("strategies in an unknown shape are a failure", async () => {
     expect(await readStrategies(answers(200, "{}"))).toMatchObject({ ok: false, code: "invalid_response" });
+  });
+});
+
+describe("signals", () => {
+  it("are read for the named account, and the cursor is only ever a query value", async () => {
+    const urls: string[] = [];
+    const fetcher: Fetcher = (url) => {
+      urls.push(url);
+      return Promise.resolve(Response.json({ items: [], next_cursor: null, as_of: "2026-12-20T12:00:00Z" }));
+    };
+    expect((await readSignals("a1", undefined, fetcher)).ok).toBe(true);
+    await readSignals("a1/../a2", "x&limit=9", fetcher);
+    expect(urls).toEqual(["/api/v1/accounts/a1/signals", "/api/v1/accounts/a1%2F..%2Fa2/signals?cursor=x%26limit%3D9"]);
+  });
+
+  it("in an unknown shape are a failure, never an empty list", async () => {
+    const result = await readSignals("a1", undefined, () => Promise.resolve(Response.json({ rows: [] })));
+    expect(result).toEqual({ ok: false, status: 200, code: "invalid_response" });
   });
 });
 
