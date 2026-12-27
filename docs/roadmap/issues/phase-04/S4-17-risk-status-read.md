@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-17 |
 | Phase | 4: Risk and execution (Sprint 4) |
-| State | **READY** (Claude Web, 26 Dec 2026). Part A: the two backend reads, with a cross-account test. Part B: the page, built on Part A. Practice and testnet accounts only; a stop with no confirming source reads unknown, never confirmed. No risk rule or limit changes. Critical if grants change or the risk service is touched: owner's "merge N" |
+| State | **IN REVIEW** (27 Dec 2026, both parts). READY (Claude Web, 26 Dec 2026). Part A: the two backend reads, with a cross-account test. Part B: the page, built on Part A. Practice and testnet accounts only; a stop with no confirming source reads unknown, never confirmed. No risk rule or limit changes. Critical if grants change or the risk service is touched: owner's "merge N" |
 | GitHub | #297 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend`, `area:risk` |
 | Depends on | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page |
