@@ -129,6 +129,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
 
 
+## 2026-12-26 S4-26 Part B (#331): the Trading signals page (Claude Code, cloud session)
+- **Objective:** the owner sees each time the practice bot's strategy wanted to buy, and why it did or did not.
+- **Implementation completed:** `/signals` lists the recorded signals, newest candle first, with the outcome, the order's own state for an approved signal, every reason in plain words, prices, stop, strategy version and source. A menu link stands beside "Not trading because".
+- **Technical decisions:** "Approved" and the order's state are separate, because an approval is not a trade. An unknown reason or state is shown as it came. A failed or unreadable answer says so and is never an empty list. The read goes through the shared request wrapper, so the page does not hold off the idle sign-out.
+- **Files changed:** `web/src/features/signals/`, `web/src/app/(app)/signals/page.tsx`, `web/src/api/reads.ts`, `web/src/features/{orders/Orders.tsx,orders/view.ts,gate/view.ts,shell/nav.ts}`, tests, `web/e2e/signals.spec.ts`, this file.
+- **Tests executed (local, VERIFIED):** web suite 871 passed; lint, types and production build passed; seen in Chromium with made-up answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling. NOT VERIFIED until CI: `e2e/signals.spec.ts` against the seeded stack.
+- **Security findings:** none. No strategy parameter or indicator value is served or shown (A32); another account answers 404. No package added.
+- **Known limitations:** practice accounts only, as in Part A. The page is read once per visit and does not refresh itself.
+- **Outstanding dependencies:** Part A, #293 (the shared reads file), an independent review and the owner's "merge N".
+- **Next recommended task:** S2-15f (#288), the reference pictures.
+
 ## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
 - **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
 - **Implementation completed:** an approval's answer carries `entry_price`, the price it was sized at. The bot's risk client refuses an entry at any higher price (`rate_above_approved_price`), with no tolerance, and an answer without a readable price (`approval_incomplete`). The approval is then spent; the next loop asks again.
