@@ -1,0 +1,9 @@
+# How long recorded order books and trades are kept (S3-15, #324). Candles are always kept.
+#
+# OFF: 0 means nothing is ever deleted. Both values are the owner's decision; until then leave them
+# at 0. When both are set, `python -m engine.marketdata.retention --apply` deletes the oldest whole
+# days while order books and trades together use more than max_gb, and never a day younger than
+# keep_days.
+[retention]
+max_gb = 0
+keep_days = 0

@@ -74,6 +74,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S3-13](phase-03/S3-13-phase-3-completion-g1-g2.md) | Phase 3 completion report with the G1 and G2 assessment | high |
 | [S3-14](phase-03/S3-14-timeframes-15m-4h.md) | Add the 15m and 4h research timeframes end to end | high |
 | [S3-15](phase-03/S3-15-market-data-service.md) | Supervised market-data service: scheduled candles, gap repair and the recorder | high |
+| [S3-16](phase-03/S3-16-backtest-matches-live-limits.md) | The backtest refuses what the risk engine refuses, and the candidates run on 1h and 4h candles | critical |
 | [TD-46](phase-03/TD-46-slippage-candle-size.md) | Charge the same slippage whatever the candle size | high |
 
 ## Phase 4: Risk and execution (15)
@@ -104,6 +105,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S4-24](phase-04/S4-24-testnet-execution-mode.md) | Testnet execution mode for Freqtrade, behind the guard | critical |
 | [S4-25](phase-04/S4-25-bot-per-account.md) | One isolated bot, worker and key per account | medium |
 | [S4-26](phase-04/S4-26-signal-log-and-page.md) | Record every trading signal and show it | medium |
+| [S4-27](phase-04/S4-27-stop-distance-limits.md) | Smallest and largest allowed stop distance: approved values and where they are read | critical |
+| [S4-28](phase-04/S4-28-permission-gate-inputs.md) | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge | critical |
 | [TD-42](phase-04/TD-42-practice-books-hardening.md) | Practice account books: recovery after a lost approval, price checks and a separate role | medium |
 | [TD-44](phase-04/TD-44-stop-already-passed.md) | Close a trade at once when the price has already passed its approved stop | critical |
 | [TD-45](phase-04/TD-45-resend-ignored-order-list.md) | Send the practice bot's order list again when the books ignored it | medium |
@@ -169,6 +172,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S8-04](phase-08/S8-04-small-live-review.md) | Small-live daily review procedure and G4 report | high |
 | [S8-05](phase-08/S8-05-multi-user-data-protection.md) | Multi-user data protection, user terms and risk disclosure (O22) | critical |
 | [S8-06](phase-08/S8-06-go-live-cutover-runbook.md) | Go-live cutover, first-day checks and rollback to dry-run (runbook and testnet rehearsal) | critical |
+| [S8-07](phase-08/S8-07-live-exposure-caps.md) | Exposure caps for a live account | critical |
+| [S8-08](phase-08/S8-08-live-venue-path.md) | The live path for balances, orders, stops and reconciliation, switched off until a signed approval | critical |
 
 ## Phase 9: Controlled operation, separate owner decision (3)
 | ID | Title | Priority |

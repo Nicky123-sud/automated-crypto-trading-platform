@@ -4,18 +4,24 @@ The gate has no approved threshold (#64), so the production service refuses ever
 This factory exists only in ``risk/e2e``: it is not in the service's package or its image, and
 :func:`riskengine.app.create_app_from_env` cannot pass ``adjust``. It refuses to start against
 anything but a database on this machine. The stop bounds are synthetic, not a proposal.
+
+``PRACTICE_BREAK`` names one safety check to switch off (:data:`BREAKS`), so that
+``practice_refusals`` can show that its run fails without that check.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from dataclasses import replace
+from datetime import timedelta
 from decimal import Decimal
+from typing import Any, Final
 
 from fastapi import FastAPI
-from riskengine import auth, practice
+from riskengine import auth, pipeline, practice, store
 from riskengine.app import create_app
-from riskengine.checks import PreTrade, StopBounds
+from riskengine.checks import PreTrade, StopBounds, steps
 from riskengine.environment import environment_from_env
 from riskengine.limits import limits_from_env
 from sqlalchemy import make_url
@@ -29,10 +35,46 @@ def _open_gate(pre: PreTrade) -> PreTrade:
     return replace(pre, gate_stub_pass=pre.gate_inputs.config_effective is True, stop_bounds=bounds)
 
 
+def _twice_the_size(pre: PreTrade, equity: Decimal, *rest: Any) -> steps.Sized | str:
+    return _SIZE(pre, equity * 2, *rest)
+
+
+def _ignoring(reason: str) -> Callable[..., str | None]:
+    def exposure(*args: Any) -> str | None:
+        found = _EXPOSURE(*args)
+        return None if found == reason else found
+
+    return exposure
+
+
+_SIZE: Final = steps.size
+_EXPOSURE: Final = steps.exposure
+
+# One check each: where the service looks it up, and what stands there instead.
+BREAKS: Final[dict[str, tuple[Any, str, object]]] = {
+    "size": (steps, "size", _twice_the_size),
+    "pair_cap": (steps, "exposure", _ignoring(steps.EXPOSURE_CAP_PAIR)),
+    "total_cap": (steps, "exposure", _ignoring(steps.EXPOSURE_CAP_TOTAL)),
+    "daily_loss": (pipeline, "DAILY_LOSS_LIMIT", Decimal(1)),
+    "floor": (pipeline, "effective_floor", lambda _state: Decimal(0)),
+    "stale_price": (practice, "MARK_MAX_AGE", timedelta(days=1)),
+    "halt": (pipeline, "_halt_check", lambda _halt: None),
+    "request_reuse": (store, "_same_request", lambda _stored, _params: True),
+}
+
+
+def _switch_off(name: str) -> None:
+    module, attribute, value = BREAKS[name]
+    getattr(module, attribute)  # raises if the check has another name now
+    setattr(module, attribute, value)
+
+
 def create() -> FastAPI:
     url = make_url(os.environ["DATABASE_URL"])
     if url.host != "127.0.0.1":
         raise SystemExit("the practice end-to-end service runs against a local database only")
+    if broken := os.environ.get("PRACTICE_BREAK"):
+        _switch_off(broken)
     return create_app(
         create_async_engine(url, pool_pre_ping=True),
         auth.key_from_env(os.environ),
