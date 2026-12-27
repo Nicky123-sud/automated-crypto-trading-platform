@@ -45,6 +45,7 @@ threshold unset, each check's reason) still refuses every entry.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Final, Literal
 
@@ -93,10 +94,12 @@ START_OF_DAY_UNKNOWN: Final = "start_of_day_unknown"
 @dataclass(frozen=True)
 class Capital:
     """What the pipeline knows about an account's capital: its state (``None``: no C0) and its
-    current equity (``None``: unknown), and whether a fill came after that equity (TD-62)."""
+    current equity (``None``: unknown), when that equity was taken, and whether a fill came after
+    it (TD-62)."""
 
     state: CapitalState | None
     equity: Decimal | None
+    taken_at: datetime | None = None
     older_than_fill: bool = False
 
 

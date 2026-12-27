@@ -34,7 +34,7 @@ from riskengine.checks import PreTrade
 from riskengine.contracts import PAIRS
 from riskengine.equity import Mark
 from riskengine.limits import load_limits
-from riskengine.snapshots import take_snapshot
+from riskengine.snapshots import newest_equity, take_snapshot
 from sqlalchemy import Engine, make_url, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
@@ -934,3 +934,50 @@ def test_a_fill_at_the_very_time_of_the_equity_counts_as_newer(desk: Practice) -
         at = conn.execute(text("SELECT max(recorded_at) FROM practice_fills")).scalar_one()
     desk.feed(at=at)
     assert desk.ask("ETH/USDT")["reasons"] == ["equity_older_than_fill"]
+
+
+def test_a_round_of_the_feed_between_the_two_reads_does_not_hide_the_fill(
+    desk: Practice, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The equity read is the one from before the fill, whatever the feed commits right after."""
+    desk.buy("BTC/USDT")
+    real = newest_equity
+
+    async def then_the_feed(*args: Any) -> Any:
+        found = await real(*args)
+        await asyncio.to_thread(desk.feed)
+        return found
+
+    monkeypatch.setattr("riskengine.app.newest_equity", then_the_feed)
+    assert desk.ask("ETH/USDT")["reasons"] == ["equity_older_than_fill"]
+
+
+def test_a_fill_between_the_first_decision_and_the_lock_refuses(
+    desk: Practice, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fill = desk.buy("BTC/USDT")
+    desk.feed()
+    real = practice.lock
+    sold: list[str] = []
+
+    def sell() -> None:
+        with desk.owner.begin() as conn:
+            set_scope(conn, desk.account)
+            conn.execute(
+                text(
+                    "INSERT INTO practice_fills (account_id, fill_ref, symbol, side, quantity,"
+                    " price, fee, filled_at) VALUES (:a, 'late', 'BTC/USDT', 'sell', :q, 40000,"
+                    " :q * 40, now())"
+                ),
+                {"a": desk.account, "q": D(fill["quantity"])},
+            )
+
+    async def after_a_sale(conn: AsyncConnection, account_id: uuid.UUID) -> None:
+        if not sold:
+            sold.append("late")
+            await asyncio.to_thread(sell)
+        await real(conn, account_id)
+
+    monkeypatch.setattr(practice, "lock", after_a_sale)
+    assert desk.ask("ETH/USDT")["reasons"] == ["equity_older_than_fill"]
+    assert sold == ["late"]

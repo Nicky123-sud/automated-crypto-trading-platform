@@ -122,7 +122,7 @@ from riskengine.halt import Halt, account_active, read_halt
 from riskengine.limits import Limits, limits_from_env, pre_trade
 from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.reconciliation import Reconciliation, read_reconciliation
-from riskengine.snapshots import latest_equity, older_than_fill
+from riskengine.snapshots import newest_equity, older_than_fill
 from riskengine.store import record
 from tradecore.environment import Environment
 from tradecore.money import SymbolRules
@@ -786,12 +786,27 @@ async def _capital_of(
     try:
         async with engine.begin() as conn:
             state = await read_capital(conn, account_id)
-            equity = await latest_equity(conn, account_id, now)
-            older = await older_than_fill(conn, account_id, now)
+            newest = await newest_equity(conn, account_id, now)
+            if newest is None:
+                return Capital(state, None)
+            equity, taken_at = newest
+            older = await older_than_fill(conn, account_id, taken_at)
     except Exception as exc:
         log.error("capital_unreadable", error_type=type(exc).__name__)
         return None
-    return Capital(state, equity, older)
+    return Capital(state, equity, taken_at, older)
+
+
+async def _lock_and_recheck(
+    conn: AsyncConnection, account_id: UUID, capital: Capital | None
+) -> Capital | None:
+    """Take the account's lock, then ask again whether a fill came after the equity in ``capital``
+    (TD-62): one may have been recorded since the first decision or during the wait."""
+    await practice.lock(conn, account_id)
+    if capital is None or capital.taken_at is None:
+        return capital
+    older = await older_than_fill(conn, account_id, capital.taken_at)
+    return replace(capital, older_than_fill=older)
 
 
 async def _account_refusal(
@@ -833,7 +848,7 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
         return _refusal([INVALID_REQUEST, "malformed_body"])
 
     account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
-    again: Callable[[PreTrade], Decision] | None = None
+    again: Callable[[PreTrade, Capital | None], Decision] | None = None
     asked: ApprovalRequest | None = None
     capital: Capital | None = None
     refused = await _account_refusal(engine, caller, account_id)
@@ -855,7 +870,7 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
         capital = await _capital_of(engine, valid.account_id, now)
         pre = await _inputs_of(engine, inputs, valid, capital, now)
 
-        def decide(pre: PreTrade) -> Decision:
+        def decide(pre: PreTrade, capital: Capital | None) -> Decision:
             return decide_safely(
                 valid,
                 halt,
@@ -866,7 +881,7 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
                 reconciliation=reconciled,
             )
 
-        decision = decide(pre)
+        decision = decide(pre, capital)
         if decision.decision == "approve":
             # Decided again under the account's lock, below: two entries at once never both fit
             # in the same free exposure.
@@ -883,9 +898,9 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
     try:
         async with engine.begin() as conn:
             if again is not None and asked is not None:
-                await practice.lock(conn, account_id)
+                capital = await _lock_and_recheck(conn, account_id, capital)
                 # The time after the wait for the lock: what took effect since then counts (S4-23).
-                decision = again(await inputs.pre_trade(conn, asked, capital, clock()))
+                decision = again(await inputs.pre_trade(conn, asked, capital, clock()), capital)
             recorded = await record(conn, account_id, request_id, fields, decision)
     except Exception as exc:
         log.error("approval_unrecorded", reason="database", error_type=type(exc).__name__)

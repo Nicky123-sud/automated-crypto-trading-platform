@@ -34,6 +34,7 @@ __all__ = [
     "EQUITY_MAX_AGE",
     "Snapshot",
     "latest_equity",
+    "newest_equity",
     "older_than_fill",
     "start_of_day_equity",
     "take_snapshot",
@@ -99,37 +100,47 @@ async def take_snapshot(  # noqa: PLR0913 - the account, its inputs, the clock a
     return Snapshot(equity, now, day, start_of_day=first is not None)
 
 
-async def latest_equity(
+async def newest_equity(
     conn: AsyncConnection, account_id: UUID, now: datetime, max_age: timedelta = EQUITY_MAX_AGE
-) -> Decimal | None:
-    """The newest periodic equity taken in ``[now - max_age, now]``; otherwise unknown."""
+) -> tuple[Decimal, datetime] | None:
+    """The newest periodic equity taken in ``[now - max_age, now]`` and when it was taken;
+    otherwise unknown."""
     now = utc(now)
     await _account(conn, account_id)
     row = (
         await conn.execute(
             text(
-                "SELECT equity FROM equity_snapshots WHERE account_id = :a AND kind = 'periodic'"
+                "SELECT equity, taken_at FROM equity_snapshots"
+                " WHERE account_id = :a AND kind = 'periodic'"
                 " AND taken_at <= :now AND taken_at >= :oldest ORDER BY taken_at DESC LIMIT 1"
             ),
             {"a": account_id, "now": now, "oldest": now - max_age},
         )
     ).first()
-    return None if row is None else Decimal(row[0])
+    return None if row is None else (Decimal(row[0]), row[1])
 
 
-async def older_than_fill(conn: AsyncConnection, account_id: UUID, now: datetime) -> bool:
-    """TD-62: whether the practice books hold a fill the newest periodic equity cannot know of.
+async def latest_equity(
+    conn: AsyncConnection, account_id: UUID, now: datetime, max_age: timedelta = EQUITY_MAX_AGE
+) -> Decimal | None:
+    """The equity of :func:`newest_equity` alone."""
+    found = await newest_equity(conn, account_id, now, max_age)
+    return None if found is None else found[0]
 
-    The feed takes ``taken_at`` before it locks the books, so a fill recorded at or after it may be
-    missing from the equity. An account without practice fills (testnet) is never older."""
+
+async def older_than_fill(conn: AsyncConnection, account_id: UUID, taken_at: datetime) -> bool:
+    """TD-62: whether the practice books hold a fill that equity taken at ``taken_at`` may miss.
+
+    ``taken_at`` is the time of the very value the decision uses, never of a newer one. The feed
+    takes it before it locks the books, so a fill recorded at or after it may be missing from the
+    value. An account without practice fills (testnet) is never older."""
     await _account(conn, account_id)
     found = await conn.execute(
         text(
-            "SELECT EXISTS (SELECT 1 FROM practice_fills f WHERE f.account_id = :a"
-            " AND f.recorded_at >= (SELECT max(s.taken_at) FROM equity_snapshots s"
-            " WHERE s.account_id = :a AND s.kind = 'periodic' AND s.taken_at <= :now))"
+            "SELECT EXISTS (SELECT 1 FROM practice_fills"
+            " WHERE account_id = :a AND recorded_at >= :t)"
         ),
-        {"a": account_id, "now": utc(now)},
+        {"a": account_id, "t": utc(taken_at)},
     )
     return bool(found.scalar_one())
 
