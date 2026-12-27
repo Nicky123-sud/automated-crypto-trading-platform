@@ -61,6 +61,8 @@ docker run --rm --network host --ipc=host -v "$PWD:$PWD" -w "$PWD/web" -e E2E_MA
   mcr.microsoft.com/playwright:v1.65.2-noble node node_modules/@playwright/test/cli.js test
 ```
 
+Use only signs that the Inter font contains (`web/src/fonts.test.ts` checks this). A sign from another font differs between computers, and the pictures with it.
+
 When a page is changed on purpose, add `--update-snapshots`, look at every changed picture, and commit the pictures alone, in a commit that the pull request lists. Never update them only to make a check pass.
 
 ## See the results

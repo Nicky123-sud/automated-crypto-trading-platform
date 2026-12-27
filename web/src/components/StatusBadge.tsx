@@ -1,7 +1,8 @@
 /**
  * The only status words the dashboard may show (docs/brand/DESIGN_SYSTEM.md, section 7). Each has a
  * symbol and a word, never a colour alone. Anything else reads UNVERIFIED: an unknown state is
- * never made to look like a known one.
+ * never made to look like a known one. Every symbol is in the Inter file we serve: a sign from a
+ * fallback font would have another shape and width on each computer.
  */
 const STATUSES = {
   RUNNING: { tone: "positive", symbol: "●" },
@@ -9,7 +10,7 @@ const STATUSES = {
   HALTED: { tone: "danger", symbol: "■" },
   WARNING: { tone: "warning", symbol: "▲" },
   UNVERIFIED: { tone: "warning", symbol: "?" },
-  "STALE DATA": { tone: "warning", symbol: "◷" },
+  "STALE DATA": { tone: "warning", symbol: "↺" },
   "STOPS CONFIRMED": { tone: "info", symbol: "✓" },
   "LOCAL DRY-RUN": { tone: "info", symbol: "◇" },
   "PAPER TRADING": { tone: "info", symbol: "◇" },
