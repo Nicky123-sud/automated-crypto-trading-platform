@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import Connection, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.exc import DBAPIError
 
 from tradeapi.strategies.classify import TIMEFRAMES, ConfigError, content
@@ -87,6 +88,10 @@ def one(conn: Connection, sql: str, **params: object) -> tuple[object, ...]:
 
 @pytest.fixture
 def world(conn: Connection) -> World:
+    return make_world(conn)
+
+
+def make_world(conn: Connection) -> World:
     alice, _ = add_user(conn)
     viewer, _ = add_user(conn)
     carol, _ = add_user(conn)
@@ -809,6 +814,100 @@ def test_a_withdrawal_cancels_the_pending_increase(conn: Connection, world: Worl
     result, cancelled = withdraw(conn, world, current)
     assert (result, [str(c) for c in cancelled]) == ("withdrawn", [pending])  # type: ignore[attr-defined]
     assert later(conn, world, 25) is None
+
+
+@pytest.fixture
+def committed() -> Iterator[tuple[Engine, World]]:
+    """A world that two connections can both see. Both halts are cleared; the platform's halt is
+    put back afterwards."""
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.begin() as setup:
+        found = make_world(setup)
+    yield engine, found
+    with engine.begin() as after:
+        set_halt(after, world_account=found.account_a, account=True, platform=True)
+        set_local(after, "app.account_id", found.account_a)
+        after.execute(text("DELETE FROM config_approvals"))  # or 0028 cannot be downgraded
+        after.execute(text("DELETE FROM strategy_configs"))
+    engine.dispose()
+
+
+Act = Callable[[Connection], tuple[object, ...]]
+
+
+def side_by_side(
+    engine: Engine, first: Act, second: Act
+) -> tuple[tuple[object, ...], tuple[object, ...]]:
+    """``second``'s transaction began before ``first``, waits for its lock and ends after it."""
+    answers: list[tuple[object, ...]] = []
+
+    begun, go = threading.Event(), threading.Event()
+
+    def wait_and_run() -> None:
+        with engine.begin() as conn:
+            conn.execute(text("SELECT now()"))
+            begun.set()
+            assert go.wait(10)
+            answers.append(second(conn))
+
+    thread = threading.Thread(target=wait_and_run)
+    thread.start()
+    assert begun.wait(10)
+    with engine.connect() as conn, conn.begin():
+        done = first(conn)
+        go.set()
+        thread.join(timeout=1)
+        assert thread.is_alive(), "the second call should wait for the first one's lock"
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    return done, answers[0]
+
+
+def test_an_approval_that_waited_behind_a_withdrawal_is_refused(
+    committed: tuple[Engine, World],
+) -> None:
+    """TD-60: it was answered "approved", but dated before the withdrawal it never took effect."""
+    engine, world = committed
+    with engine.begin() as conn:
+        current = propose_config(conn, world)
+        in_force(conn, world, current)
+        waiting = propose_config(conn, world, allocation="0.10")
+    withdrawn, answer = side_by_side(
+        engine,
+        lambda conn: withdraw(conn, world, current),
+        lambda conn: decide(conn, world, waiting),
+    )
+    assert withdrawn == ("withdrawn", [])
+    assert answer == ("superseded", None, None)
+    with engine.begin() as conn:
+        assert one(
+            conn, "SELECT count(*) FROM config_approvals WHERE config_id = :c", c=waiting
+        ) == (0,)
+        # Asked again on purpose, it is a new decision: it waits 24 hours and then takes effect.
+        assert decide(conn, world, waiting) == ("approved", timedelta(hours=24), True)
+        assert later(conn, world, 23) is None
+        assert later(conn, world, 25) == waiting
+
+
+def test_a_withdrawal_that_waited_behind_an_approval_ends_it_too(
+    committed: tuple[Engine, World],
+) -> None:
+    engine, world = committed
+    with engine.begin() as conn:
+        current = propose_config(conn, world)
+        in_force(conn, world, current)
+        pending = propose_config(conn, world, allocation="0.30", increasing=True)
+    approved, withdrawn = side_by_side(
+        engine,
+        lambda conn: decide(conn, world, pending),
+        lambda conn: withdraw(conn, world, current),
+    )
+    assert approved[0] == "approved"
+    result, cancelled = withdrawn
+    assert (result, [str(c) for c in cancelled]) == ("withdrawn", [pending])  # type: ignore[attr-defined]
+    with engine.begin() as conn:
+        assert later(conn, world, 25) is None
 
 
 def test_the_same_content_after_a_withdrawal_waits_24_hours(conn: Connection, world: World) -> None:
