@@ -40,4 +40,5 @@ def create() -> FastAPI:
         practice_filters=practice.filters_from_env(os.environ),
         environment=environment_from_env,
         adjust=_open_gate,
+        watch=True,
     )

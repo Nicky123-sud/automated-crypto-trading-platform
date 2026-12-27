@@ -18,7 +18,10 @@ It drives ``scripts/afrikafx.py`` exactly as the owner does and proves, in the r
    With the database gone, a restore that fails halfway can be repeated; then ``restore`` and
    ``start`` bring everything back, halted although the backup was made without a halt. The old
    session is ended and the same login works (S6-15).
-7. No secret from ``.env`` appears in anything the tool prints.
+7. Unattended (S6-14): every service is ended in turn and comes back healthy by itself, a program
+   that takes too much memory is ended and its service answers without help, and Docker itself is
+   restarted. The halts are the same after each, once with every halt set and once without.
+8. No secret from ``.env`` appears in anything the tool prints.
 
 It prints statuses, source labels and the tool's own report: never a password, code or cookie.
 """
@@ -26,6 +29,7 @@ It prints statuses, source labels and the tool's own report: never a password, c
 from __future__ import annotations
 
 import base64
+import contextlib
 import http.client
 import json
 import os
@@ -34,7 +38,11 @@ import shutil
 import subprocess  # nosec B404
 import sys
 import tempfile
+import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import pyotp
 from stack_auth_smoke import AUTH, EMAIL, Client, bootstrap
@@ -146,6 +154,87 @@ def practice_account() -> None:
     )
 
 
+HALTS = "SELECT string_agg(h::text, ' ' ORDER BY h::text) FROM halt_state h"
+SERVICES = ("db", "redis", "api", "risk", "web", "marketfeed", "practicefeed", "freqtrade")
+
+
+def docker(*args: str) -> str:
+    done = subprocess.run(  # nosec B603 B607
+        ["docker", *args], cwd=ROOT, capture_output=True, text=True, check=True
+    )
+    return done.stdout.strip()
+
+
+def until(name: str, ready: Callable[[], bool], seconds: float) -> None:
+    began = time.monotonic()
+    while time.monotonic() - began < seconds:
+        with contextlib.suppress(subprocess.CalledProcessError, OSError, http.client.HTTPException):
+            if ready():
+                print(f"{name}: yes, after {time.monotonic() - began:.0f} s", flush=True)
+                return
+        time.sleep(1)
+    raise SystemExit(f"::error::{name}: not within {seconds:.0f} s")
+
+
+def container(service: str) -> dict[str, Any]:
+    found: dict[str, Any] = json.loads(docker("inspect", f"tradeplat-{service}-1"))[0]
+    return found
+
+
+def back(service: str, started: str) -> bool:
+    """Started again since ``started``, and healthy where the service can say so."""
+    state = container(service)["State"]
+    healthy = state.get("Health", {}).get("Status", "healthy") == "healthy"
+    page = service != "web" or http_status(3000, "/login") == 200
+    return bool(state["Running"] and state["StartedAt"] != started and healthy and page)
+
+
+def unattended() -> None:
+    for service in SERVICES:
+        host = container(service)["HostConfig"]
+        limited = min(host["Memory"], host["NanoCpus"]) > 0
+        kept = host["RestartPolicy"]["Name"], host["LogConfig"]["Config"].get("max-size")
+        check(
+            f"{service}: limited, restarted, small log",
+            (limited, *kept),
+            (True, "unless-stopped", "10m"),
+        )
+
+    halts = sql(HALTS)
+    for service in SERVICES:
+        state = container(service)["State"]
+        # A crash as Docker sees one: `docker kill` would count as a stop on purpose.
+        subprocess.run(["sudo", "kill", "-9", str(state["Pid"])], check=True)  # nosec B603 B607
+        until(
+            f"{service} is back by itself",
+            partial(back, service, state["StartedAt"]),
+            180,
+        )
+        check(f"halts after {service} failed", sql(HALTS) == halts, True)
+    check("the failures are shown", "came back by itself" in tool("status"), True)
+
+    greedy = "x = b'x' * 2_000_000_000"
+    done = subprocess.run(  # nosec B603 B607
+        ["docker", "exec", "tradeplat-api-1", "python", "-c", greedy], check=False
+    )
+    check("a program over the memory limit is ended", done.returncode, 137)
+    # The system may end the backend itself as well, being in the same limit; it then restarts.
+    ready = partial(http_status, 8000, "/api/v1/ready")
+    until("the backend answers after it", lambda: ready() == 200, 180)
+    check("halts after the memory limit", sql(HALTS) == halts, True)
+
+    for halted in (True, False):
+        if not halted:
+            sql("UPDATE halt_state SET halted = false, level = NULL, reason = 'ci' WHERE halted")
+        halts = sql(HALTS)
+        started = {service: container(service)["State"]["StartedAt"] for service in SERVICES}
+        subprocess.run(["sudo", "systemctl", "restart", "docker"], check=True)  # nosec B603 B607
+        for service in SERVICES:
+            until(f"{service} is back with Docker", partial(back, service, started[service]), 180)
+        check(f"halts after Docker restarted (halted: {halted})", sql(HALTS) == halts, True)
+    sql("UPDATE halt_state SET halted = true, level = 'L2', reason = 'ci'")
+
+
 ADD_PERSON = """
 INSERT INTO users (id, email_hash, email_ct, email_nonce, password_hash)
 VALUES ('c0ffee00-0000-4000-8000-000000000333', repeat('3', 64), '\\x01',
@@ -248,6 +337,7 @@ def main() -> int:
     check("security keys are configured (a wrong code is refused, not 503)", status != 503, True)
 
     practice_account()
+    unattended()
 
     tool("stop")
     tool("status", expect=1)

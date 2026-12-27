@@ -77,6 +77,8 @@ carry ids, the decision, reasons and the latency.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -84,8 +86,8 @@ import sys
 import time
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Final
 from uuid import UUID
@@ -97,7 +99,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, configuration, practice
+from riskengine import auth, configuration, monitor, notify, practice
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -106,6 +108,7 @@ from riskengine.contracts import (
     ApprovalResponse,
     PracticeClosedOrder,
     PracticeFill,
+    PracticeHeartbeat,
     PracticeOrders,
     PracticeReport,
     PracticeSignal,
@@ -211,6 +214,27 @@ async def _bounded_body(request: Request, limit: int) -> bytes | None:
     return b"".join(chunks)
 
 
+def _watching(
+    engine: AsyncEngine | None,
+    filters: Mapping[str, SymbolRules],
+    channel: notify.Channel | None,
+) -> Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
+    """S6-16: the monitor runs from the service's start to its end."""
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if engine is None:
+            yield
+            return
+        rounds = asyncio.create_task(monitor.Monitor(engine, filters, channel).run())
+        yield
+        rounds.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await rounds
+
+    return lifespan
+
+
 def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     engine: AsyncEngine | None,
     key: bytes,
@@ -223,6 +247,9 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     practice_filters: Mapping[str, SymbolRules] | None = None,
     environment: Callable[[], Environment] = lambda: UNSET,
     adjust: Callable[[PreTrade], PreTrade] | None = None,
+    since: datetime | None = None,
+    watch: bool = False,
+    channel: notify.Channel | None = None,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
     limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
@@ -230,14 +257,23 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     without it every entry is refused: unverified). ``clock`` (authentication), ``now``
     (the UTC day, equity freshness) and ``adjust`` (the pre-trade inputs, to reach checks behind a
     gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
-    them, and a test checks that."""
+    them, and a test checks that. ``since`` is when this service started: only a reconciliation
+    that succeeded later counts (S6-14). ``None``, for tests, counts any fresh one. ``watch`` runs
+    the monitor of the practice bots (S6-16) for as long as the service runs; ``channel`` also sends
+    its alerts outside."""
     if len(key) < auth.MIN_KEY_LENGTH:
         raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
     if previous_key is not None and (
         len(previous_key) < auth.MIN_KEY_LENGTH or previous_key == key
     ):
         raise auth.ServiceKeyError("the previous key must be long enough and differ from the key")
-    app = FastAPI(title="riskengine", openapi_url=None, docs_url=None, redoc_url=None)
+    app = FastAPI(
+        title="riskengine",
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+        lifespan=_watching(engine, practice_filters or {}, channel) if watch else None,
+    )
     latency = Latency()
     app.state.latency = latency
     app.state.auth_failures = Counter()
@@ -294,7 +330,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 started,
                 lambda: utc(now()),
                 caller=_caller(request),
-                inputs=_Inputs(limits, practice_filters or {}, adjust),
+                inputs=_Inputs(limits, practice_filters or {}, adjust, since),
                 environment=environment(),
                 failures=app.state.auth_failures,
             )
@@ -319,6 +355,13 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
 def _practice_routes(app: FastAPI, keys: _Keys, engine: AsyncEngine | None) -> None:
     """A practice bot's reports (ADR-017)."""
     state, key = app.state, keys.key
+
+    @app.post("/v1/practice/heartbeat")
+    async def practice_heartbeat(request: Request) -> JSONResponse:
+        answer = await _practice_report(
+            request, state, keys, engine, PracticeHeartbeat, monitor.record_heartbeat
+        )
+        return _signed(answer, request, key)
 
     @app.post("/v1/practice/fills")
     async def practice_fills(request: Request) -> JSONResponse:
@@ -380,6 +423,7 @@ class _Inputs:
     limits: Limits | None = None
     practice_filters: Mapping[str, SymbolRules] = field(default_factory=dict)
     adjust: Callable[[PreTrade], PreTrade] | None = None
+    since: datetime | None = None
 
     async def pre_trade(
         self,
@@ -591,6 +635,8 @@ async def _practice_report[Report: PracticeReport](  # noqa: PLR0911, PLR0913, P
         log.error("practice_report_error", error_type=type(exc).__name__)
         return _report_answer([INTERNAL_ERROR], status=503)
     accepted = outcome in practice.ACCEPTED
+    if accepted and contract is PracticeHeartbeat:  # four a minute: not worth a line each
+        return JSONResponse({"recorded": True, "result": outcome})
     (log.info if accepted else log.error)(
         "practice_report",
         account_id=str(report.account_id),
@@ -648,16 +694,25 @@ async def _halt_of(engine: AsyncEngine | None, account_id: UUID) -> Halt | None:
         return None
 
 
-async def _reconciliation_of(engine: AsyncEngine | None, account_id: UUID) -> Reconciliation | None:
-    """The account's reconciliation (S4-12); ``None`` (refuse) if it cannot be read."""
+async def _reconciliation_of(
+    engine: AsyncEngine | None, account_id: UUID, since: datetime | None
+) -> Reconciliation | None:
+    """The account's reconciliation (S4-12); ``None`` (refuse) if it cannot be read.
+
+    A success from before this service started does not count (S6-14): after the whole stack
+    stopped, the last one can still look fresh although nothing has been compared since."""
     if engine is None:
         return None
     try:
         async with engine.begin() as conn:
-            return await read_reconciliation(conn, account_id)
+            found = await read_reconciliation(conn, account_id)
     except Exception as exc:
         log.error("reconciliation_unreadable", error_type=type(exc).__name__)
         return None
+    success = found.last_success_at
+    if since is not None and success is not None and success <= since:
+        return replace(found, last_success_at=None)
+    return found
 
 
 async def _daily_of(engine: AsyncEngine | None, account_id: UUID, now: datetime) -> Daily | None:
@@ -794,7 +849,7 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
     else:
         now = clock()
         halt = await _halt_of(engine, valid.account_id)
-        reconciled = await _reconciliation_of(engine, valid.account_id)
+        reconciled = await _reconciliation_of(engine, valid.account_id, inputs.since)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
         pre = await _inputs_of(engine, inputs, valid, capital, now)
@@ -887,5 +942,8 @@ def create_app_from_env() -> FastAPI:
         key_map=key_map,
         limits=limits,
         practice_filters=practice.filters_from_env(os.environ),
+        since=datetime.now(UTC),
         environment=environment_from_env,
+        watch=True,
+        channel=notify.channel_from_env(os.environ),
     )

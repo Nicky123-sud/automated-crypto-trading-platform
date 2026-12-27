@@ -167,6 +167,7 @@ class Stage:
         self.launcher = launcher.Launcher(
             settings, lambda: self.now, poll=0.05, first=3.0, pause=lambda _: None
         )
+        self.launcher.alive = lambda: True
         self.code: int | None = None
         # signal.signal works only in the main thread; the handler itself is tested below.
         monkeypatch.setattr(signal, "signal", lambda *_: None)
@@ -271,6 +272,35 @@ def test_the_guard_has_the_last_word(stage: Stage, capfd: pytest.CaptureFixture[
 def test_a_bot_that_ends_by_itself_ends_the_launcher(stage: Stage) -> None:
     stage.bot(ends=True)
     assert stage.launcher.run() == 7
+
+
+def test_a_silent_bot_is_ended_so_that_its_container_starts_again(
+    stage: Stage, capfd: pytest.CaptureFixture[str]
+) -> None:
+    stage.launcher.alive = lambda: False
+    stage.launcher.silent = 0.3
+    began = time.monotonic()
+    assert stage.launcher.run() == 1
+    assert time.monotonic() - began > 0.3
+    assert len(stage.started()) == 1
+    assert "has not answered" in capfd.readouterr().out
+
+
+def test_one_answer_starts_the_silence_again(stage: Stage) -> None:
+    replies = iter([False, False, True] * 1000)
+    stage.launcher.alive = lambda: next(replies)
+    stage.launcher.silent = 0.4
+    with stage:
+        stage.wait_for(1)
+        time.sleep(1.2)
+        assert stage.code is None
+    assert stage.code == 0
+
+
+def test_the_bot_is_asked_on_its_own_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert launcher.PING_URL.startswith("http://127.0.0.1:")
+    monkeypatch.setattr(launcher, "PING_URL", "http://127.0.0.1:1/api/v1/ping")
+    assert launcher.answers() is False  # nothing listens there
 
 
 def test_the_log_names_no_parameter_and_no_allocation(
