@@ -11,7 +11,7 @@ the check that the bot runs the approved strategy configuration (S4-23). Nothing
 reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
-users. About four minutes; exit code 0 only if every check passed.
+users. About eight minutes; exit code 0 only if every check passed.
 
 With ``--screens`` (S7-09, #335) the API and the dashboard run beside it, and Playwright compares
 the screens with the books at three moments: see ``practice_screens``.
@@ -794,6 +794,12 @@ class Run:
         self.check("every check of the books was clean", set(runs) == {"clean"}, runs)
         self.check("no entry was made after the refusals", len(self.fills()) == 6, self.fills())
         self.wait("every order of the bot is on record once, as it ended", self.orders_agree, 30)
+        self.signals_on_record()
+        placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
+        self.check("no exchange order was recorded", placed == 0)
+        self.look("halted")
+
+    def signals_on_record(self) -> None:
         recorded = lambda: not self.unrecorded_signals()  # noqa: E731
         self.wait("every signal the bot asked about is on record once, as asked", recorded, 30)
         seen = list(self.signals().values())
@@ -810,9 +816,6 @@ class Run:
             "refused signals show the limit that refused them", refused >= limits, sorted(refused)
         )
         self.check("and some were never asked for", "not_asked" in told, sorted(told))
-        placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
-        self.check("no exchange order was recorded", placed == 0)
-        self.look("halted")
 
     def halted_entry(self) -> None:
         """A halt while the third entry waits: the bot cancels it, and asks again once cleared."""
