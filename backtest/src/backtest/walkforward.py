@@ -80,7 +80,8 @@ __all__ = [
     "windows",
 ]
 
-REPORT_VERSION: Final = "s3-05/v2"  # v2: slippage on 1-minute volume and ATR (TD-46)
+# v2: slippage on 1-minute volume and ATR (TD-46). v3: the exposure cap per pair (S3-16).
+REPORT_VERSION: Final = "s3-05/v3"
 MIN_WINDOWS: Final = 5  # ticket decision 2, G2
 MAX_TUNED_PARAMETERS: Final = 3  # ticket decision 1
 COST_LEVELS: Final = (1, 2)

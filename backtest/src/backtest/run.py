@@ -19,7 +19,9 @@ G1 (S3-11 Part A): every run is evaluated by ``backtest.g1`` (criteria unchanged
 reference pair's daily closes. The ``research_runs`` row records the **G1** verdict, and its
 metrics carry one flag per G1 criterion (``g1_<criterion>``: ``"1"`` met, ``"0"`` not met; no
 values). The report body keeps the runner's own 2x-cost verdict and adds the G1 verdict with its
-reasons (criteria and counts only, A32). A verdict is never a gate pass or permission to trade.
+reasons (criteria and counts only, A32). It also says how many entries each limit refused, and
+which platform rules no backtest simulates (S3-16). A verdict is never a gate pass or permission
+to trade.
 
 Exit codes: 0 done; 2 refused (bad arguments, a gap, a missing cost model); 3 Freqtrade failed
 or timed out; 4 the store or the catalog failed (no ``research_runs`` row).
@@ -53,6 +55,7 @@ from backtest.freqtrade_job import (
     REPO_ROOT,
     FreqtradeError,
     prepare,
+    refused_entries,
     rules_from_snapshot,
     run_in_docker,
 )
@@ -328,6 +331,7 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
             else:
                 export = seams.backtest(workdir, args.strategy, args.start, args.end)
             intents = from_freqtrade(export, strategy=args.strategy)
+            refused = refused_entries(workdir, export, args.strategy)
         except (FreqtradeError, IntentFormatError, OSError) as exc:
             err.write(f"FAILED: {exc}\n")
             return FREQTRADE_FAILED
@@ -385,6 +389,7 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
         inputs=hashed,
         entry_index=ATR_PERIOD + 1,
         minutes=minutes,
+        refused=refused,
     )
     built, run = _evaluated(
         args, built, loaded, (ready.name, hashlib.sha256(rpt.canonical(config)).hexdigest(), hashed)

@@ -94,7 +94,7 @@ Acceptance criteria · Next action (existing ticket).
 |---|---|---|---|---|---|---|---|---|
 | Position tracking, average entry, quantity, unrealised P&L | Freqtrade's own DB only (a cache, ADR-011) | Gap | Position read model from fills | High | P1 | #68 | Known answers; reconciles | #70 Part C (proposed Part) |
 | Stop-loss | Strategy stop; fail-closed missing stop (#122) | Partial | Exchange-side stop | **High** | P0 | M19 | Stop rests on exchange | #69, #12 |
-| Take-profit, trailing, partial exits | `minimal_roi` exit only | Partial | Trailing only if validated | Low | P3 | G2 | — | strategy tickets |
+| Take-profit, trailing, partial exits | None: both strategies leave on their exit signal or stop (S3-16) | Partial | Trailing only if validated | Low | P3 | G2 | — | strategy tickets |
 | Protective order confirmation | None | Spec | — | High | P0 | #69 | Unconfirmed stop alerts | #69 |
 | Position reconciliation | None | Spec | — | High | P0 | #68 | Every 60 s and on fill | #70 |
 

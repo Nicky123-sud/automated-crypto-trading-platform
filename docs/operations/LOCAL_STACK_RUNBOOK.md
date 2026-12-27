@@ -78,6 +78,8 @@ DATABASE_URL=<owner url of an empty throwaway database> \
 
 With `--screens`, a Redis address in `REDIS_URL` and a built dashboard (`pnpm --filter web build`, ports 3000 and 8000 free), the same run also compares the dashboard's screens with the books in Chromium.
 
+Two more runs, each on its own empty throwaway database, end with a table that has a result for every planned case; one that was not reached says NOT RUN and fails the run. `risk/e2e/practice_recovery.py` kills the risk service, the price feed, the bot and the database at each step of a trade. It kills **the container that publishes the port in `DATABASE_URL`**, so never point it at a database in use. `risk/e2e/practice_refusals.py` tests orders filled in parts and every refusal, then switches each safety check off once to show that the run notices. Do not start one shortly before 00:00 UTC: it may fail when the day changes.
+
 The bot's orders and fills appear on the dashboard's orders page, labelled SIMULATED. When the account is halted, the bot cancels an entry that has not filled; exits and stops stay.
 
 The bot's own trades are kept in the `freqtrade-state` volume, so recreating its container does not lose them. Reset both together (`down -v`): removing only one leaves the bot and the books disagreeing, and the account halts.
@@ -129,6 +131,18 @@ Together that is at most 6.75 GB, which Docker Desktop must be allowed to use. P
 The launcher ends a bot whose web server has not answered for five minutes (for example when it started without internet). Compose then starts it again. On a network that blocks Binance this repeats, and `status` counts it.
 
 Docker does not restart a service that runs but is unhealthy. `status` shows it.
+
+## Chaos scenarios (S7-02 Part A)
+
+Two scripts break something on purpose and check that the platform stays safe. They run only on the owner's own computer, never in CI (A69). They need Docker and Binance's public prices, and cost nothing.
+
+1. Stop the normal stack first, so that the computer has enough memory: `.\afrikafx.cmd stop`. Its data is kept.
+2. The database restarts while a platform halt is set: `uv run --locked python tests/chaos/c1_database_restart.py`
+3. Redis is gone for 60 seconds: `uv run --locked python tests/chaos/c2_redis_outage.py`
+
+Each script asks you to type `yes`. It then builds its own stack, `afrikafx-chaos`, with made-up keys, its own data, ports and network, and removes it at the end. It never reads `infra/compose/.env`. The last line says `PASSED`, `FAILED`, `NOT RUN` (it could not be prepared) or `REFUSED` (a safeguard stopped it and nothing was started). Copy the output into [phase-07-chaos.md](../reports/TEST_REPORTS/phase-07-chaos.md). A `FAILED` gets its own issue.
+
+If a script was closed halfway, the next run removes what is left. To remove it yourself: `docker compose -p afrikafx-chaos down -v`.
 
 ## Troubleshooting
 

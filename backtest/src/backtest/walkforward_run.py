@@ -235,6 +235,7 @@ def main(
     )
     built["inputs_hash"] = hashed
     built["missing_minutes"] = dict(minutes.missing)
+    built["not_simulated"] = list(rpt.NOT_SIMULATED)
     catalog_row = Run(
         strategy=name,
         run_kind="walk_forward",
