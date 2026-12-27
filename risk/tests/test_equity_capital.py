@@ -339,6 +339,8 @@ def decide(capital_view: Capital | None, halt: Halt | None = NOT_HALTED) -> tupl
         (Capital(state(), None), ("daily_loss_limit",)),
         (Capital(state(), D("900")), ("capital_floor_breached",)),  # at the floor
         (Capital(state(), D("899.99")), ("capital_floor_breached",)),
+        (Capital(state(), D("899.99"), older_than_fill=True), ("capital_floor_breached",)),
+        (Capital(state(), D("5000"), older_than_fill=True), ("equity_older_than_fill",)),
         (
             Capital(state(), D("900.01")),
             GATE_REFUSES,
