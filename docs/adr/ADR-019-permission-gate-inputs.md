@@ -37,20 +37,45 @@ What the code says today (VERIFIED on `main`, `969e72f`):
 | 8 Edge | `expected_edge` | The out-of-sample trades behind the same G2 record: average result per trade **before** costs, as a fraction of the amount bought | As the G2 record |
 | 8 Edge | `round_trip_cost` | Computed at the decision: twice the fee, the spread now, and twice the slippage for the largest allowed order, with the owner's private calibration file | Fee: the table in use. Spread: 30 s. Calibration: open question 2 |
 
-**The G2 record.** A new append-only record, written by the research command. It names:
+**The G2 record.** A new append-only record. It names:
 
 - the account's configuration hash: strategy, pairs, allocation, parameters and candle size;
 - one pair, because each pair passes G2 on its own (ADR-013);
-- the SHA-256 of the strategy's code file, which the risk service compares with the file that is deployed. A changed strategy has to be tested again;
+- one SHA-256 over all the code that decides its trades (next paragraph);
 - the run and the stored report it comes from, the verdict, the expected edge before costs, and the regimes its report supports.
 
 The newest record for exactly that combination decides, so a later `fail` ends an earlier `pass`. A pass for another version, pair, candle size or parameter set does not count. `inconclusive` is not a pass. **Passing G2 is still not permission for paper or live trading.** This input only stops being a reason to refuse.
+
+**Which code was tested.** The hash covers the strategy's file, all of `engine/strategy` (the shared base every strategy extends), all of `libs/tradecore`, and the digest of the pinned Freqtrade image, which brings the indicators. Whole folders, because a list of single files can miss one.
+- *The research command* hashes the files it ran.
+- *The risk service* hashes the deployed files itself. It gets the same folders of the reviewed checkout that the bot gets, mounted read-only, and the image digest from the same line of `compose.yaml`. It never asks the bot (rule 1).
+- *The bot's launcher* also reports the hash of what it loaded. That report can only refuse: if it is missing or differs, the bot runs something other than what was tested, and `g2_passed` is unavailable until it is started again from the reviewed files.
+
+A change to any of these files ends the pass, even a small one, and the walk-forward has to run again. A bot container that lies about its own hash is not detected here; it still gets only what the risk service approves.
+
+**Who writes the G2 record.** A new database role for this alone, `verdict_app`. It may add a record through one function and change or delete nothing. The function takes a run's id, and copies the verdict and the report's hash from `research_runs`, so the caller cannot type "pass" next to a failed run. The API, the bot, the feed and `research_app` cannot write the record; `risk_app` may only read it.
+
+A person who holds the research logins could still make up a run and its record. So a record on its own never counts: it needs the owner's approval with the security key, which names the record's id and hash (question 3). A `fail` needs no approval to count. The database owner can go round every table's rules, as everywhere in this system; the audit chain is what shows that.
 
 **Order size and depth.** The gate stays before sizing. It uses the largest order the caps allow: the smaller of 30% of equity and the strategy's allocation. The real order is never larger, so this can only refuse more. The depth is the money offered within `depth_band_fraction` of the middle price, on the thinner side: a buyer needs the sellers now and the buyers later. So `depth_band_fraction` is **used**, not dropped. If the fetched book ends inside the band, only what was seen counts, which is again the cautious side.
 
 **Edge before costs.** The check asks for an edge of a multiple of the round-trip cost. An edge from which costs were already taken would count them twice.
 
-**Why the feed and not the recorder.** The recorder exists for research, stores 20 levels by default and may be switched off. A decision should not depend on it. The feed already serves the books, has its own database role and no key. Binance serves the order book, candles and `exchangeInfo` from the public host without a key. 1,000 levels cost 50 request units a pair (VERIFIED, Binance's API documentation, 27 Dec 2026). Three pairs plus `exchangeInfo` every 10 seconds are about 1,020 units a minute.
+**Why the feed and not the recorder.** The recorder exists for research, stores 20 levels by default and may be switched off. A decision should not depend on it. The feed already serves the books, has its own database role and no key. Binance serves the order book, candles and `exchangeInfo` from the public host without a key.
+
+**Request budget.** Binance allows 6,000 units a minute for each internet address, on all its services together (VERIFIED, 27 Dec 2026: its API documentation, and the answer of the public host).
+
+| Per round of 10 s | Units |
+|---|---|
+| Order book, 1,000 levels, three pairs | 3 x 50 |
+| `exchangeInfo` for three pairs | 20 |
+| Best prices, as today | 4 |
+| **A minute** | **1,044, about 17%** |
+
+- The bot, the candle service (2 units a request) and the recorder share that address. Their use is NOT VERIFIED. Every answer says how much the address has used; step 2 records the peak of a full day before this is relied on.
+- The market part is fetched once for everybody, never once for each account. Otherwise five accounts would use most of the limit.
+- Told to slow down (429) or banned (418), the feed asks for nothing until the time Binance names has passed. It writes no row meanwhile, so after 30 seconds the inputs are unavailable and entries are refused. It does not switch to another host or address.
+- A ban would also reach the bot's exits, because they use the same address. That is why the feed gives way at the first 429.
 
 **Alternatives considered.**
 - *The bot sends the values with each request.* Simple, but the caller would then decide whether it may trade. Rejected.
@@ -65,7 +90,7 @@ The newest record for exactly that combination decides, so a later `fail` ends a
 |---|---|---|
 | 1 | How long does a G2 pass stay valid? | A fixed period, chosen with the first real results. No number is proposed |
 | 2 | How old may the slippage calibration be? | The same: decide with the first real calibration |
-| 3 | Who makes a pass count? | You do, in the step you already take: approving a configuration with the security key shows its G2 record and names it. No second key press |
+| 3 | Who makes a pass count? | You do, in the step you already take: approving a configuration with the security key shows its G2 record, and the approval is bound to that record. No second key press. Until this is answered, no record counts |
 | 4 | Which parameters does a walk-forward verdict stand for? | The set chosen in the newest window. "Stable parameters" already means neighbouring windows agree |
 | 5 | From when does the pause count losses, and what ends it? | From the moment the configuration version took effect, with the open loss at the current bid included, measured against the approved share of the equity at that moment. Only a new approval ends it, never time alone |
 | 6 | Is the average the right "expected edge"? | Yes, it is what the 1.5 in P11 was meant for. A more cautious figure can replace it later |
@@ -75,11 +100,11 @@ The newest record for exactly that combination decides, so a later `fail` ends a
 The threshold values stay with #64, and the sideways rule with #223.
 
 **Consequences.**
-- S4-28 needs a migration (critical): the G2 record, one row per pair for the newest order book and pair status, and read rights for the risk service. Row-level security applies to everything that names an account.
+- S4-28 needs a migration (critical): the G2 record with its own role, one row per pair for the newest order book and pair status, and read rights for the risk service. Row-level security applies to everything that names an account.
 - S3-15 (#324) becomes a condition for real practice entries, because regime and volatility need complete candles. Until it runs, entries stay refused.
 - Just after a candle closes, the entry is refused until that candle is stored. This is seconds, and is measured when it is built.
 - A sale has to be tied to the strategy that opened the position. One bot runs one strategy per account (ADR-018), so the position's buys name it. If they name two, both inputs are unavailable.
 - The regime rule, ATR and slippage formula exist only in the research package. The service needs the same code, not a copy, so they move to the shared library.
 - The gate will refuse more often than a person might expect, for example during every short Binance outage. That is ADR-008's purpose.
 
-**How it will be shown to work (S4-28).** For every input: fresh passes, and stale, missing, malformed and future-dated each refuse. A pass for another version, pair, candle size, parameter set or strategy file refuses. The practice run enters a trade with nothing stubbed.
+**How it will be shown to work (S4-28).** For every input: fresh passes, and stale, missing, malformed and future-dated each refuse. A pass for another version, pair, candle size, parameter set or code hash refuses, and so does one the owner has not approved. No other role can write one. A 429 leads to refusals, not to more requests. The practice run enters a trade with nothing stubbed.
