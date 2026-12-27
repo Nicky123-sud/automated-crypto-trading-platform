@@ -68,6 +68,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
+- **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
+- **Implementation completed:** the API's outermost middleware adds `nosniff`, and `no-store` unless a route sets its own caching rule. The web server's preload adds `nosniff` and, in production, HSTS to every HTTP answer, and answers 405 to methods other than GET, HEAD and POST outside `/api/`.
+- **Technical decisions:** the web part is in the preload, not in `next.config.ts` and `src/proxy.ts` as the ticket suggested: on the built server `TRACE` failed (500) before `src/proxy.ts` ran, and prefetched pages and Next.js's own redirects had no headers either.
+- **Files changed:** `api/src/tradeapi/errors.py`, `web/response-rules.mjs`, `web/forwarded-for.mjs`, `web/Dockerfile`, `web/scripts/check-forwarded-headers.mjs`, tests, ticket, SECURITY_CONTROLS, SYSTEM_ARCHITECTURE, backlog.
+- **Tests executed (VERIFIED, cloud session):** `api/tests/rbac/test_matrix.py` and `api/tests/test_api_errors.py` 749 passed (every route, refused and allowed); web 551 passed; the built server: every page and 15 other answers checked, each header once. ruff, mypy, ESLint and types clean. The whole API suite runs in CI.
+- **Security findings:** none new. The CSP is unchanged.
+- **Known limitations:** Node's own 400 to an unreadable request and a refused WebSocket upgrade carry no such headers; neither has a body. Item 4 is open, so #382 stays open.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (critical: security headers).
+- **Next recommended task:** item 4 once the password forms are on `main`.
 ## 2026-12-26 S7-09 Part A (#335): a whole practice trade, checked on the dashboard (Claude Code, cloud session)
 - **Objective:** prove that what the bot does with simulated money is what the owner sees.
 - **Implementation completed:** `practice_run.py --screens` also starts the real API and the built dashboard on its throwaway database, signs its user in with a password and code, and has Playwright compare the screens with the books at three moments (entries waiting; positions with stops; three exits, a cancelled entry and a halt). The CI job `practice-e2e` runs it and keeps the pictures.
