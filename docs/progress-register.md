@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 TD-63 (#437): pictures and accessibility as their own part of the browser check (Claude Code, cloud session)
+- **Objective:** the slowest part of the browser check stays well inside its 30 minutes while more screens arrive.
+- **Implementation completed:** a sixth part, `matrix`, runs the 122 picture and accessibility checks that the `chromium` part ran until now. One name in the workflow's list and one case in the Playwright settings.
+- **Technical decisions:** measured in PR #436's run at `9ea0569`: 390 of the `chromium` part's 1,163 seconds were these checks. A part of its own costs about 2 minutes of runner time per run. Putting them into the shortest key part would cost nothing now, but the next key file moves the two longest ones there. No time limit or sign-in limit changed.
+- **Files changed:** `.github/workflows/ci.yml`, `web/playwright.config.ts`, CI_CD_STRATEGY, BROWSER_TESTS, the ticket, BACKLOG, this file.
+- **Tests executed (VERIFIED, cloud session):** `check-e2e-parts.mjs`: 222 tests in the unsplit run, the same 222 in the parts; without the new part it fails and names the missing tests. Its 6 unit tests, types and ESLint passed.
+- **Security findings:** none. No permission, secret or action changed.
+- **Known limitations:** the saving (about 1,163 to 775 seconds for the slowest step) is INFERRED until the pull request's own run.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #423, #432 and #57, in the order of their approvals.
+
 ## 2026-12-27 TD-55 item 4 (#382): show a typed password, and advice while choosing one (Claude Code, cloud session)
 - **Objective:** every password field can be shown and hidden, and a person choosing a password sees whether it is easy to guess.
 - **Implementation completed:** one shared `PasswordField` in the four forms (sign-in, joining, reset, settings). Its Show button works by keyboard and pointer; the field is masked again when the form is sent, refused by the browser or cleared. Where a password is chosen, a bar and a sentence advise on length, common words, rows of keys and repeats.

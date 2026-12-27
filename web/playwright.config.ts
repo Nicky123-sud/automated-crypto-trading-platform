@@ -21,9 +21,10 @@ if (process.env.CI && !seeded && !matrixOnly) {
   throw new Error("E2E_USERS_FILE is not set: CI must run the full suite, not only the smoke tests");
 }
 
-// CI runs the suite as parts side by side, each on its own stack (TD-59, E2E_PART): `chromium`,
-// `firefox`, and the security-key tests as `chromium-keys-1-of-3` and so on. Without E2E_PART, all of
-// them run together. scripts/check-e2e-parts.mjs proves in CI that no test falls between the parts.
+// CI runs the suite as parts side by side, each on its own stack (TD-59, TD-63, E2E_PART):
+// `chromium`, `matrix`, `firefox`, and the security-key tests as `chromium-keys-1-of-3` and so on.
+// Without E2E_PART, all of them run together. scripts/check-e2e-parts.mjs proves in CI that no test
+// falls between the parts.
 const part = process.env.E2E_PART;
 
 // Software security keys exist only in Chromium (e2e/keys.ts). Their files are dealt out in turn, so
@@ -79,11 +80,12 @@ function projects() {
     case "chromium":
       return [
         smoke,
-        matrix,
         signIn,
         { ...chromium, testIgnore: [...chromium.testIgnore, KEYS] },
         { ...logout, dependencies: ["chromium"] },
       ];
+    case "matrix":
+      return [signIn, matrix];
     case "firefox":
       return [signIn, firefox];
     case undefined:
