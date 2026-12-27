@@ -12,6 +12,7 @@ import re
 import stat
 import sys
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -388,7 +389,7 @@ def test_every_service_restarts_is_limited_and_keeps_a_small_log() -> None:
     text = (ROOT / "infra" / "compose" / "compose.yaml").read_text(encoding="utf-8")
     services = text.split("\nservices:\n")[1].split("\nnetworks:\n")[0]
     names = re.findall(r"^  ([a-z]+):$", services, re.M)
-    assert len(names) == 8
+    assert len(names) == 10
     for name in names:
         head = services.split(f"  {name}:\n", 1)[1].splitlines()[:3]
         assert head[0] == "    <<: *unattended", name
@@ -465,3 +466,99 @@ def test_the_windows_command_runs_the_tool() -> None:
     text = (ROOT / "afrikafx.cmd").read_bytes().decode("ascii")
     assert "uv run --quiet --locked --python 3.12 python scripts\\afrikafx.py %*" in text
     assert "exit /b %ERRORLEVEL%" in text
+
+
+# Market data (S3-15) ------------------------------------------------------------------------------
+
+
+def up_and_healthy(**answers: tuple[int, str]) -> FakeRun:
+    ps = json.dumps({"Service": "db", "State": "running", "Health": "healthy"})
+    return FakeRun(ps=(0, ps), **answers)
+
+
+def test_market_data_is_remembered_and_stays_off_until_asked_for(env_file: Path) -> None:
+    write_env(env_file, full_env())
+    fake = up_and_healthy()
+    assert tool.main(["market-data"], tool.Stack(fake, {})) == 0
+    assert any("up -d --build candles recorder" in line for line in fake.commands())
+    assert tool.parse_env(env_file.read_text())["MARKET_DATA"] == "on"
+    assert tool.main(["market-data", "--off"], tool.Stack(fake, {})) == 0
+    assert "stop candles recorder" in fake.commands()[-1]
+    assert tool.parse_env(env_file.read_text())["MARKET_DATA"] == "off"
+
+
+@pytest.mark.parametrize(("setting", "started"), [({}, False), ({"MARKET_DATA": "on"}, True)])
+def test_start_brings_the_market_data_back_only_when_it_was_on(
+    env_file: Path, monkeypatch: pytest.MonkeyPatch, setting: dict[str, str], started: bool
+) -> None:
+    write_env(env_file, full_env(**setting))
+    monkeypatch.setattr(tool, "fetch", lambda *_: (200, "{}"))
+    monkeypatch.setattr(tool, "wait_for_dashboard", lambda: None)
+    fake = FakeRun()
+    tool.main(["start", "--no-browser"], tool.Stack(fake, {}))
+    assert any("candles" in line for line in fake.commands() if " up -d " in line) == started
+
+
+def test_market_data_needs_a_running_system(
+    env_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_env(env_file, full_env())
+    assert tool.main(["market-data"], tool.Stack(FakeRun(), {})) == 1
+    assert "Run the start command first" in capsys.readouterr().out
+    assert "MARKET_DATA" not in env_file.read_text()
+
+
+@pytest.mark.parametrize(
+    ("states", "rows", "ok", "words"),
+    [
+        ({"candles": "healthy", "recorder": "healthy"}, ["24"], True, "candles current"),
+        ({"candles": "healthy", "recorder": "healthy"}, ["23"], False, "23 of 24"),
+        ({"candles": "healthy", "recorder": "healthy"}, [], False, "0 of 24"),
+        ({"candles": "healthy", "recorder": "stopped"}, ["24"], False, "recorder is not"),
+        ({}, ["24"], False, "candles is not"),
+    ],
+)
+def test_the_market_data_line(
+    states: dict[str, str], rows: list[str], ok: bool, words: str
+) -> None:
+    line = tool.market_data_line(states, rows)
+    assert (line.ok, line.essential) == (ok, False)
+    assert words in line.detail
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_the_long_run_breaks_the_services_off_once_and_writes_a_report(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: int
+) -> None:
+    monkeypatch.setattr(tool, "MARKET_REPORTS", tmp_path / "reports")
+    clock = [datetime(2026, 12, 27, 12, tzinfo=UTC)]
+    log = "x WARNING reconnect 1 in 1 s\nx WARNING resync 1 for BTCUSDT\nx WARNING reconnect 2\n"
+    answers = {
+        "engine.marketdata.check": (code, f"| {MARKER}-postgres_password |"),
+        "logs": (0, log),
+    }
+    fake = FakeRun(**answers)
+    stack = tool.Stack(fake, {})
+    stack.values = full_env()
+    done: list[tuple[datetime, str]] = []
+
+    def run(command: Sequence[str], env: Mapping[str, str]) -> object:
+        done.append((clock[0], " ".join(command)))
+        return fake(command, env)
+
+    stack._run = run
+
+    def sleep(seconds: float) -> None:
+        clock[0] += timedelta(seconds=seconds)
+
+    assert tool.market_data_test(stack, 24, sleep, lambda: clock[0]) == code
+    start = datetime(2026, 12, 27, 12, tzinfo=UTC)
+    when = {word: at for at, line in done for word in ("kill", "up -d", "check") if word in line}
+    assert when["kill"] == start + timedelta(hours=12)
+    assert when["up -d"] == when["kill"] + timedelta(minutes=10)
+    assert when["check"] == start + timedelta(hours=24)
+    (report,) = (tmp_path / "reports").iterdir()
+    text = report.read_text(encoding="utf-8")
+    assert ("**PASSED**" in text) == (code == 0)
+    assert "log: 2" in text and "update: 1" in text
+    assert MARKER not in text

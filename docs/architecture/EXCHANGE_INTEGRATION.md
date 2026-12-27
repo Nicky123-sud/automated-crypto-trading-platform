@@ -8,6 +8,7 @@ Development exchange: **Binance spot testnet and public data** (P1, Provisional)
 |---|---|---|---|---|
 | Historical candles | `data.binance.vision` monthly kline archives plus `.CHECKSUM` | None | `engine/downloader` | **Built** (S1-08) |
 | Order books and trades | `wss://data-stream.binance.vision` (`@depth@100ms`, `@aggTrade`) and one public REST depth snapshot per resync | None | `engine/recorder` | PR #26 (S1-09) |
+| Closed candles, kept current | `https://data-api.binance.vision` `/api/v3/klines` and `/api/v3/time` (the exchange's clock decides what is closed) | None | `engine/marketdata` | **Built** (S3-15); compose profile `marketdata`, off by default |
 | Key permission check (testnet) | `testnet.binance.vision` `/api/v3/account` | Owner's testnet key, environment only | `engine/keycheck` | **Built** (S1-10); owner run outstanding |
 | Key permission check (production) | `/sapi/v1/account/apiRestrictions` | Production key: **never** used before Phase 8 | `tradecore.keycheck` adapter | Adapter built and tested on fixtures only |
 | Stop order behaviour | testnet `/api/v3/exchangeInfo`, order endpoints | Owner's testnet key | `spikes/m19` | `info` and `probe` not yet run (HTTP 451 to CI; needs the owner's machine) |
