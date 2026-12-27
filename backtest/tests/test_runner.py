@@ -22,7 +22,7 @@ from backtest import report as rpt
 from backtest.candles import TIMEFRAMES, Gap, GapError, check_period, gaps, load_candles
 from backtest.costs import NoCost
 from backtest.fills import Candle
-from backtest.freqtrade_job import MARKETS, rules_from_snapshot
+from backtest.freqtrade_job import LOG_NAME, MARKETS, rules_from_snapshot
 from backtest.minutes import Minutes
 from backtest.regime import WARMUP, label_at, labels
 from backtest.store import LocalStore
@@ -107,6 +107,7 @@ def seams(
     data: dict[str, list[Candle]] | None = None,
     exported: str | None = None,
     record: Any = None,
+    log: str | None = None,
 ) -> run.Seams:
     loaded = data if data is not None else series(("BTC/USDT", "ETH/USDT", "BNB/USDT"))
 
@@ -121,6 +122,8 @@ def seams(
     def backtest(workdir: Path, strategy: str, start: datetime, end: datetime) -> str:
         assert (workdir / "config.json").is_file()
         assert (workdir / "market" / "api" / "v3" / "exchangeInfo").is_file()
+        if log is not None:
+            (workdir / LOG_NAME).write_text(log)
         return exported if exported is not None else export(STRATEGY, default_trades())
 
     return run.Seams(
@@ -174,6 +177,34 @@ def test_one_command_produces_the_full_report(files: dict[str, Path]) -> None:
     summary = s.out.getvalue()  # type: ignore[attr-defined]
     assert summary.startswith("strategy=SignalWithStop verdict=inconclusive g1=fail inputs_hash=")
     assert "net_pnl" not in summary and "1000" not in summary  # no metrics, no balance
+
+
+def test_the_report_counts_refused_entries_and_names_what_is_not_simulated(
+    files: dict[str, Path],
+) -> None:
+    """S3-16 Part B: counts go to the private report only, never to the printed summary."""
+    recorded = Recorded()
+    line = "INFO - entry_refused stage=size reason=exposure_cap_pair\n"
+    s = seams(files, record=recorded, log=line * 3)
+    assert run.main(argv(files), ENV, s) == 0
+    ((report_json, report_md, _row, _commit),) = recorded.calls
+    report = json.loads(report_json)
+    assert report["entries_refused"] == {"exposure_cap_pair": 3}
+    assert b"exposure_cap_pair 3" in report_md
+    assert report["not_simulated"] == list(rpt.NOT_SIMULATED)
+    assert b"the daily pause after a 2% loss" in report_md
+    assert "exposure_cap_pair" not in s.out.getvalue()  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(("log", "said"), [(None, b"not counted"), ("quiet\n", b"): none")])
+def test_refusals_not_counted_differ_from_none_refused(
+    files: dict[str, Path], log: str | None, said: bytes
+) -> None:
+    recorded = Recorded()
+    assert run.main(argv(files), ENV, seams(files, record=recorded, log=log)) == 0
+    ((report_json, report_md, _row, _commit),) = recorded.calls
+    assert json.loads(report_json)["entries_refused"] == (None if log is None else {})
+    assert said in report_md
 
 
 def test_every_run_records_its_g1_verdict_and_criterion_flags(files: dict[str, Path]) -> None:

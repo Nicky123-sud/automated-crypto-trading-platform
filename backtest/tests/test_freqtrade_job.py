@@ -63,8 +63,10 @@ def test_a_compose_file_without_a_pin_is_refused(tmp_path: Path) -> None:
 
 
 class FakeRun:
-    def __init__(self, code: int = 0, *, write: str | None = "json") -> None:
-        self.code, self.write = code, write
+    def __init__(
+        self, code: int = 0, *, write: str | None = "json", log: str = "boom\nlast line"
+    ) -> None:
+        self.code, self.write, self.log = code, write, log
         self.command: list[str] = []
 
     def __call__(self, command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
@@ -80,7 +82,7 @@ class FakeRun:
             with zipfile.ZipFile(results / "backtest-result-2026.zip", "w") as archive:
                 archive.writestr("backtest-result-2026.json", body)
                 archive.writestr("backtest-result-2026_config.json", "{}")
-        return subprocess.CompletedProcess(command, self.code, "", "boom\nlast line")
+        return subprocess.CompletedProcess(command, self.code, "", self.log)
 
 
 @pytest.mark.parametrize("write", ["json", "zip"])
@@ -100,6 +102,51 @@ def test_run_in_docker_returns_the_export(
     assert "http.server" in script and f"--strategy {STRATEGY}" in script
     mounts = [command[i + 1] for i, v in enumerate(command) if v == "-v"]
     assert all(m.endswith(":ro") for m in mounts if not m.endswith(":/work:rw"))
+
+
+LOG = """\
+2026-01-01 - engine.strategy.base - INFO - entry_refused stage=size reason=exposure_cap_pair
+2026-01-01 - engine.strategy.base - INFO - entry_refused stage=size reason=exposure_cap_pair
+2026-01-01 - engine.strategy.base - INFO - entry_refused stage=approve reason=above_sized_quantity
+2026-01-01 - engine.strategy.base - WARNING - entry_refused stage=size error=MoneyError
+2026-01-01 - freqtrade.optimize.backtesting - INFO - Backtesting with data
+"""
+
+
+def exported(**fields: Any) -> str:
+    return json.dumps({"strategy": {STRATEGY: {"trades": [], **fields}}})
+
+
+def test_refused_entries_are_counted_by_reason(workdir: Path) -> None:
+    (workdir / job.LOG_NAME).write_text(LOG)
+    assert job.refused_entries(workdir, exported(rejected_signals=7), STRATEGY) == {
+        "MoneyError": 1,
+        "above_sized_quantity": 1,
+        "exposure_cap_pair": 2,
+        "max_open_trades": 7,
+    }
+    assert "max_open_trades" not in (job.refused_entries(workdir, exported(), STRATEGY) or {})
+
+
+def test_without_a_log_the_refusals_are_unknown_not_zero(workdir: Path) -> None:
+    assert job.refused_entries(workdir, exported(), STRATEGY) is None
+
+
+def test_run_in_docker_keeps_the_log_the_refusals_are_counted_in(
+    workdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("backtest.freqtrade_job.subprocess.run", FakeRun(log=LOG))
+    text = job.run_in_docker(workdir, STRATEGY, START, START + timedelta(days=1), image="i")
+    refused = job.refused_entries(workdir, text, STRATEGY)
+    assert refused is not None and refused["exposure_cap_pair"] == 2
+
+
+def test_the_strategy_base_still_logs_refusals_in_the_counted_form() -> None:
+    """The count reads the bot's own log line; a new wording there must not count as zero."""
+    source = (job.REPO_ROOT / "engine" / "strategy" / "base.py").read_text(encoding="utf-8")
+    logged = [line for line in source.splitlines() if '"entry_refused ' in line]
+    assert len(logged) == source.count("entry_refused ") >= 6
+    assert all(job._REFUSED.search(line.replace("%s", "x")) for line in logged)
 
 
 def test_run_in_docker_uses_the_pinned_image_by_default(

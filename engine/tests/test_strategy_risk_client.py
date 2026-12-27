@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
+from riskengine.checks import Exposure, ExposureCaps, steps
 
 from engine.guard.validate_config import APPROVED_PAIRS as GUARD_PAIRS
 from engine.strategy.risk_client import (
     APPROVED_PAIRS,
+    EXPOSURE_CAP_PAIR,
     GENERIC_RULES,
     BacktestRiskClient,
     EntryRequest,
@@ -21,6 +24,7 @@ from engine.strategy.risk_client import (
 )
 from tradecore.config import APPROVED_CEILINGS, RiskConfig
 from tradecore.money import MoneyError
+from tradecore.sizing import size_long_position
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RISK_TOML = REPO_ROOT / "config" / "risk.toml"
@@ -109,6 +113,60 @@ def test_refuse_all_refuses_everything() -> None:
     refuse = RefuseAllRiskClient()
     for decision in (refuse.size(request()), refuse.approve(request(quantity=Decimal(1)))):
         assert decision == RiskDecision(False, Decimal(0), "no_risk_service")
+
+
+# S3-16: the backtest applies the exposure cap per pair, as the risk service does (ADR-016). -------
+
+
+def with_pair_cap(cap: str) -> BacktestRiskClient:
+    return BacktestRiskClient(
+        RiskConfig(CEILING, Decimal("0.10"), Decimal("0.02"), Decimal(cap), Decimal("0.60"))
+    )
+
+
+def test_a_tight_stop_is_refused_at_the_pair_cap_and_not_shrunk() -> None:
+    # A stop 0.3% away needs about all of equity to risk 0.5% of it: refused, as in practice.
+    tight = request(stop_price=Decimal("59820"), quantity=Decimal("0.001"))
+    refused = RiskDecision(False, Decimal(0), "exposure_cap_pair")
+    assert client.size(tight) == refused
+    assert client.approve(tight) == refused
+
+
+@pytest.mark.parametrize(
+    ("cap", "approved"), [("0.25", True), ("0.2499999999", False), ("0.2500000001", True)]
+)
+def test_the_pair_cap_is_inclusive(cap: str, approved: bool) -> None:
+    # No fee, a stop 2% away and 0.5% at risk: exactly 25% of equity.
+    exact = request(fee_rate=Decimal(0), entry_price=Decimal(100), stop_price=Decimal(98))
+    decision = with_pair_cap(cap).size(exact)
+    assert (decision.approved, decision.reason) == (
+        approved,
+        "sized" if approved else "exposure_cap_pair",
+    )
+
+
+def test_the_refusal_has_the_risk_service_s_word_and_its_answer() -> None:
+    caps = ExposureCaps(per_pair=Decimal("0.30"), total=Decimal("0.60"))
+    assert EXPOSURE_CAP_PAIR == steps.EXPOSURE_CAP_PAIR
+    for stop in range(97_000, 99_990, 10):  # 3% down to 0.01% away
+        entry = request(entry_price=Decimal(100), stop_price=Decimal(stop) / 1000)
+        sized = size_long_position(
+            equity=entry.equity,
+            risk_per_trade=CEILING,
+            entry_price=entry.entry_price,
+            stop_price=entry.stop_price,
+            fee_rate=entry.fee_rate,
+            rules=GENERIC_RULES,
+        )
+        service = steps.exposure("BTCUSDT", sized.notional, entry.equity, caps, Exposure({}))
+        ours = client.size(entry)
+        assert (None if ours.approved else ours.reason) == service
+
+
+def test_the_backtest_s_open_trades_cannot_pass_the_total_cap() -> None:
+    config = json.loads((REPO_ROOT / "engine/config/config.dry-run.json").read_text("utf-8"))
+    risk = client._risk
+    assert config["max_open_trades"] * risk.max_pair_exposure <= risk.max_total_exposure
 
 
 def test_a_config_above_the_ceiling_is_refused(tmp_path: Path) -> None:

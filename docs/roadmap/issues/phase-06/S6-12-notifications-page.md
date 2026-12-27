@@ -4,7 +4,7 @@
 |---|---|
 | ID | S6-12 |
 | Phase | 6: Paper trading and operational monitoring (Sprint 6) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | **IN REVIEW** (READY by Claude Web, 27 Dec 2026), for practice accounts. The alerts, their stored state and the acknowledgement came with S6-16 (#334, PR #414). This ticket adds the paged history, the count and the page. Alerts sent by email or for testnet accounts stay with #86 and #329 |
 | GitHub | #302 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:medium`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S6-04 (#86, the `alerts` table and delivery); S2-15j |
@@ -26,7 +26,7 @@ Alerts sent to Telegram or email must also be visible and acknowledgeable in the
 **Out:** anything not listed; any live mode, production credential or host, real-money action, risk-limit change or cloud spend.
 
 ## Files or components (hypotheses until refined)
-`api/src/tradeapi/alerts/` (new), `web/src/features/notifications/` (new)
+`api/src/tradeapi/alerts/`, `web/src/features/notifications/`, `web/src/app/(app)/notifications/`, the bell in `web/src/features/shell/`
 
 ## Dependencies
 S6-04 (#86, the `alerts` table and delivery); S2-15j
@@ -38,8 +38,8 @@ Cross-account test; no recipient address, chat id or token served.
 - Cross-account probe; forbidden-field test; page states.
 
 ## Acceptance criteria
-- [ ] Alerts visible per account with severity and status.
-- [ ] No delivery-channel identifiers served (tested).
+- [x] Alerts visible per account with severity and status.
+- [x] No delivery-channel identifiers served (tested).
 
 ## Definition of done
 The general definition of done (`docs/quality/DEFINITION_OF_DONE.md`): every acceptance criterion met with evidence from real runs, CI green, documentation updated, progress register entry written.

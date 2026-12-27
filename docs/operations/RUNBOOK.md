@@ -85,6 +85,7 @@ The API connects as `api_login`: LOGIN, NOBYPASSRLS, and a member of `api_app`. 
    uv run python -m db.roles provision-api-login      # prints "api_login created" or "api_login updated"
    uv run python -m db.roles provision-risk-login     # S4-02: risk_login, password in RISK_DB_PASSWORD
    uv run python -m db.roles provision-feed-login     # TD-42: feed_login, password in FEED_DB_PASSWORD
+   uv run python -m db.roles provision-market-login   # S3-15: market_login, password in MARKET_DB_PASSWORD
    ```
    - The command never prints the password, and it sends the server only a SCRAM-SHA-256 verifier.
    - It exits 2 if `API_DB_PASSWORD` or `DATABASE_URL` is missing or invalid, naming only the variable.
@@ -193,6 +194,17 @@ Erasure is irreversible. It disables the user, ends their sessions, deletes thei
 
 ### 8.4 Upgrading to migration 0009 (once, TD-07)
 Before `alembic upgrade head` reaches 0009 on a database with users: add `PII_KEK` to `infra/compose/.env` (generation command in `.env.example`), back it up offline, and run the migration with `PII_KEK` and `AUTH_HMAC_KEY` exported (`set -a; . infra/compose/.env; set +a`). The migration encrypts every existing email and owned account name in place and aborts, changing nothing, if a key is missing. Then restart the API (it refuses to start without `PII_KEK`).
+
+### 8.5 Stored market data: start, stop and gap repair (Current, S3-15)
+Two opt-in services keep public market data: `candles` (closed candles of all six timeframes, every minute) and `recorder` (order books every 5 seconds, all trades). They use no exchange key, and nothing that trades reads what they store.
+
+- **On:** `.\afrikafx.cmd market-data`. It is remembered: `start` brings them back. **Off:** `.\afrikafx.cmd market-data --off`. What is recorded stays.
+- **State:** `.\afrikafx.cmd status` has a `Market data` line; then `logs candles` and `logs recorder`.
+- **Gap repair is automatic.** On start and once a day the whole stored history is checked. Missing candles are read again from Binance. An empty database gets the last 30 days; load older history with `python -m engine.downloader`, and the service checks that too.
+- **What stays missing** is in `market_data_gaps` with an empty `closed_at`: a candle the exchange never had (looked for again every day), and order books or trades from a time when the recorder was away. Those cannot be read again. The trades missing are counted exactly, by their numbers.
+- **Is everything there since a given time?** `uv run python -m engine.marketdata.check --since 2026-12-27T12:00:00+00:00` with `DATABASE_URL` set as in 6.1. Exit code 0 means yes.
+- **The proof run:** `.\afrikafx.cmd market-data --test-hours 24` breaks both services off for ten minutes half way, and writes a report into `reports/market-data/`.
+- **Disk:** nothing is deleted. The rule in `config/market_data.toml` is off until the owner approves both of its values; `python -m engine.marketdata.retention` shows how much space is used and what a rule would delete.
 
 ## 9. Handover and maintenance
 **Planned (S9-03, O13):**

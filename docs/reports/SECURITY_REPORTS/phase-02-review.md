@@ -36,11 +36,11 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 2.1.5 | Users can change their password | **fail** | No password-change route; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_the_new_password_works_and_the_old_one_does_not` |
 | 2.1.6 | Change needs the current password | **fail** | Follows 2.1.5; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_a_wrong_password_and_a_wrong_code_get_one_answer_and_change_nothing` |
 | 2.1.7 | Checked against breached passwords | **fail** | Not screened; #254 |
-| 2.1.8 | Strength meter | N/A | No password form in Part A (screens are Part B). **Part B: fail**: no meter; TD-55 (#382) |
+| 2.1.8 | Strength meter | N/A | No password form in Part A (screens are Part B). **Part B: fail**: no meter; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/src/lib/passwordAdvice.test.ts`, `web/e2e/password-fields.spec.ts` |
 | 2.1.9 | No composition rules | pass | Length only |
 | 2.1.10 | No periodic rotation or history requirement | pass | None |
 | 2.1.11 | Paste and password managers allowed | N/A | Screens are Part B. **Part B: pass**: nothing blocks paste, and every field names its purpose to password managers (`autoComplete`) |
-| 2.1.12 | Masked password can be shown | N/A | Screens are Part B. **Part B: fail**: no way to show the typed password; TD-55 (#382) |
+| 2.1.12 | Masked password can be shown | N/A | Screens are Part B. **Part B: fail**: no way to show the typed password; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/e2e/password-fields.spec.ts` |
 | 2.2.1 | Anti-automation against brute force and stuffing | pass | `api/tests/auth/test_throttle_rules.py::test_the_pair_delay_doubles_and_caps_at_one_hour`, `::test_one_address_guessing_many_emails_is_delayed`; `api/tests/auth/test_flow.py::test_rate_limit_per_ip_on_every_auth_route` |
 | 2.2.2 | Weak authenticators (SMS, email) only as secondary | pass | TOTP and WebAuthn only; no SMS or email codes |
 | 2.2.3 | Users notified after changes to authentication details | **fail** | Audited, but the holder is not notified; #254 |
@@ -152,7 +152,7 @@ Scope: the dashboard screens and the headers of the built web server, measured o
 |---|---|---|---|
 | #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | 2.1.5 and 2.1.6 fixed by TD-31 Part A (25 Dec 2026); the rest open (Parts B and C) |
 | #255 | Session lifetime beyond the L2 re-authentication rule; no session listing | 3.3.2, 3.3.4 | Fixed by TD-32 (25 Dec 2026) |
-| #382 | Headers missing on API answers and static files; no strength meter or "show" on password fields (Part B) | 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 | Headers, caching and methods fixed by TD-55 (27 Dec 2026); the password fields are open |
+| #382 | Headers missing on API answers and static files; no strength meter or "show" on password fields (Part B) | 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 | Fixed by TD-55 (27 Dec 2026) |
 
 Also open and already tracked (not new findings): attempts that fail the step-up count toward the key-submission limit until #242 merges (TD-15 item 1, #184); the strict approval-contract notations are #246 (TD-30); external audit anchors are #249 (S7-04 Part A); the halt re-check before an entry is sent is TD-21 (#217, with S4-09).
 
