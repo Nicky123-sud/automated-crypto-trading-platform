@@ -17,6 +17,7 @@
 
 import http from "node:http";
 
+import { applyResponseRules } from "./response-rules.mjs";
 import { proxyUpgrade } from "./ws-proxy.mjs";
 
 /** Headers a client may send that must never reach the API as if this server had set them. */
@@ -50,6 +51,9 @@ export function stampClientAddress(headers, remoteAddress) {
  * to Next.js, which would forward any `/api/*` upgrade with the browser's headers. The proxy
  * refuses every path but the price socket.
  *
+ * TD-55: a "request" then gets the headers every answer carries, and a method no page uses is
+ * answered here (`response-rules.mjs`).
+ *
  * @param {typeof http.Server} [server]
  * @param {{ onUpgrade?: typeof proxyUpgrade }} [options]
  */
@@ -71,6 +75,9 @@ export function install(server = http.Server, { onUpgrade = proxyUpgrade } = {})
     }
     if (event === "upgrade") {
       onUpgrade(request, args[1], args[2]);
+      return true;
+    }
+    if (event === "request" && args[1] && applyResponseRules(request, args[1])) {
       return true;
     }
     return original.call(this, event, ...args);

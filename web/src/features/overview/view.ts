@@ -163,6 +163,8 @@ export interface MetricsView {
   items: MetricItem[];
   reason: string | null;
   basis: string | null;
+  /** When the backend worked the metrics out. */
+  asOf?: string | null;
 }
 
 /** Net P&L, max drawdown, profit factor, Sharpe. Win rate is never shown alone (blueprint A5). */
@@ -195,5 +197,6 @@ export function metricsView(result: ApiResult<Metrics> | null): MetricsView {
     ],
     reason: null,
     basis: m.basis ?? null,
+    asOf: utcTime(m.as_of),
   };
 }

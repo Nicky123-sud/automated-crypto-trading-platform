@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Message, Receive, Scope, Send
 
@@ -64,6 +65,31 @@ def test_unhandled_exception_returns_internal_error_without_traceback(
     assert failure["request_id"] == body["request_id"]
     assert failure["route"] == "/boom"
     assert "boom-pw" not in logs.text
+
+
+@pytest.mark.parametrize(
+    ("path", "status"), [("/api/v1/health", 200), ("/missing", 404), ("/int", 422), ("/boom", 500)]
+)
+def test_every_answer_is_nosniff_and_not_stored(
+    client_for: AppFactory, path: str, status: int
+) -> None:
+    response = client_for(extra=_routes).get(path)
+    assert response.status_code == status
+    assert response.headers.get_list("x-content-type-options") == ["nosniff"]
+    assert response.headers.get_list("cache-control") == ["no-store"]
+
+
+def test_a_route_keeps_its_own_caching_rule(client_for: AppFactory) -> None:
+    async def cached() -> JSONResponse:
+        headers = {"Cache-Control": "private, max-age=60", "X-Content-Type-Options": "nosniff"}
+        return JSONResponse({}, headers=headers)
+
+    def routes(app: FastAPI) -> None:
+        app.add_api_route("/cached", cached, dependencies=[requires(Declaration.PUBLIC)])
+
+    response = client_for(extra=routes).get("/cached")
+    assert response.headers.get_list("cache-control") == ["private, max-age=60"]
+    assert response.headers.get_list("x-content-type-options") == ["nosniff"]
 
 
 def test_authorization_header_never_reaches_the_log(

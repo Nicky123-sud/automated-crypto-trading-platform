@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-29 |
 | Phase | 3 (research data). Batch 10, Track B3 |
-| State | READY (batch 10, named by the owner in the prompt refreshed by Claude Web on 10 Dec 2026); filed in step 0 |
+| State | **DONE** (PR #239, `3d9b4ef`) |
 | GitHub | #233 (published 11 Dec 2026 with `publish_phase_issues.sh`, batch 10 step 0) |
 | Labels | `priority:medium`, `type:feature`, `area:trading` |
 | Depends on | S1-08 (DONE, the public candle downloader and store) |

@@ -138,6 +138,25 @@ WITHDRAWAL_SHA256 = "ed895b28c8b46537bdecaf5d9d579a6172a8c9ec94d207e93d7ae42dd2f
 WITHDRAWAL = BASELINE.with_name("0028_withdraw_and_candle_size.py")
 PRACTICE_BOOKS_SHA256 = "a108a906e0514ad09e7eb6f950ec0c96aabee8d5bff39bfe65cc4363117eb307"
 PRACTICE_BOOKS = BASELINE.with_name("0029_practice_books_recovery.py")
+# TD-31: 0030 (TD-32) is frozen too now that 0031 builds on it.
+SESSION_LIFETIME_SHA256 = "a8fd6c84710c34f7391d1cf4e415f41880014875b5be1bf73dcda826983a78e4"
+SESSION_LIFETIME = BASELINE.with_name("0030_session_lifetime.py")
+# TD-54: 0031 (TD-31) is frozen too now that 0032 builds on it.
+CREDENTIAL_CHANGE_SHA256 = "541028902d79b445b6b427875aa4816c31108b76c83e5998c22ad31f36ef084d"
+CREDENTIAL_CHANGE = BASELINE.with_name("0031_password_change.py")
+# S4-26: 0032 (TD-54) is frozen too now that 0033 builds on it. Not a secret: the public SHA-256
+# of a committed file.
+RESET_LINK_SHA256 = "4e1a3b66e251a74a40685d0f7a146acfe2332e32f462b9f726fe7811bcc553b4"
+RESET_LINK = BASELINE.with_name("0032_password_reset_link.py")
+# S6-16: 0033 (S4-26) is frozen too now that 0034 builds on it.
+TRADING_SIGNALS_SHA256 = "60785e7f1e4aa3013e6f763c7b5c3be9a23463382958b09b0b2ef23aaec72a92"
+TRADING_SIGNALS = BASELINE.with_name("0033_trading_signals.py")
+# S6-16 Part B: 0034 (Part A) is frozen too now that 0035 builds on it.
+ALERTS_SHA256 = "3a8734f00e3325c8e3879398d30891d57f049e2ab3f31a45adbbceeffac877b0"
+ALERTS = BASELINE.with_name("0034_heartbeats_alerts.py")
+# TD-60: 0035 (S6-16 Part B) is frozen too now that 0036 builds on it.
+ALERT_NOTICES_SHA256 = "4c3eed000c86a45193c1776c6e54200d99823bbe105658afd06eaf84a9cf56ea"
+ALERT_NOTICES = BASELINE.with_name("0035_alert_notices.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -697,6 +716,124 @@ def test_withdrawal_migration_is_unchanged() -> None:
 def test_practice_books_migration_is_unchanged() -> None:
     content = PRACTICE_BOOKS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == PRACTICE_BOOKS_SHA256
+
+
+def test_session_lifetime_migration_is_unchanged() -> None:
+    content = SESSION_LIFETIME.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == SESSION_LIFETIME_SHA256
+
+
+def test_password_change_migration_is_unchanged() -> None:
+    content = CREDENTIAL_CHANGE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CREDENTIAL_CHANGE_SHA256
+
+
+def test_password_reset_link_migration_is_unchanged() -> None:
+    content = RESET_LINK.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == RESET_LINK_SHA256
+
+
+def test_trading_signals_migration_is_unchanged() -> None:
+    content = TRADING_SIGNALS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == TRADING_SIGNALS_SHA256
+
+
+def test_alerts_migration_is_unchanged() -> None:
+    assert hashlib.sha256(ALERTS.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == ALERTS_SHA256
+
+
+def test_alert_notices_migration_is_unchanged() -> None:
+    content = ALERT_NOTICES.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ALERT_NOTICES_SHA256
+
+
+def test_downgrade_of_the_approval_after_the_lock_restores_the_function_exactly() -> None:
+    """TD-60: 0036 changes one function and nothing else."""
+    signature = "strategy_config_approve(uuid,uuid,uuid,text,text)"
+    body = f"SELECT pg_get_functiondef('{signature}'::regprocedure)"
+    after = owner_execute(body)
+    command.downgrade(alembic_config(), "0035")
+    try:
+        before, shape = owner_execute(body), schema_shape()
+        assert before != after
+        command.upgrade(alembic_config(), "head")
+        assert owner_execute(body) == after
+        command.downgrade(alembic_config(), "0035")
+        assert (owner_execute(body), schema_shape()) == (before, shape)
+        command.downgrade(alembic_config(), "0027")
+        command.upgrade(alembic_config(), "0035")  # as 0028 itself wrote it
+        assert owner_execute(body) == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_alert_notices_restores_the_previous_shape_exactly() -> None:
+    """S6-16 Part B: 0035's downgrade drops its table, columns and functions, and gives
+    ``alert_raise`` its earlier body back."""
+    command.downgrade(alembic_config(), "0034")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0034")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_alerts_restores_the_previous_shape_exactly() -> None:
+    """S6-16: 0034's downgrade drops its three tables and seven functions."""
+    command.downgrade(alembic_config(), "0033")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0033")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_trading_signals_restores_the_previous_shape_exactly() -> None:
+    """S4-26: 0033's downgrade drops its table and two functions."""
+    previous = "0032"  # TD-54
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_password_reset_link_restores_the_previous_shape_exactly() -> None:
+    """TD-54: 0032's downgrade drops its table, trigger and functions."""
+    previous = "0031"  # TD-31
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_password_change_restores_the_previous_shape_exactly() -> None:
+    """TD-31: 0031's downgrade drops its one function."""
+    previous = "0030"  # TD-32
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_session_lifetime_restores_the_previous_shape_exactly() -> None:

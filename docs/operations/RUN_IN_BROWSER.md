@@ -71,7 +71,14 @@ Use `localhost`, not `127.0.0.1`, for the dashboard: security keys are tied to t
 
 `Practice account` has a note until your account has a practice starting balance. Everything else works without it. Its service records the pretend balance every 10 seconds; without that, the risk service refuses every practice entry.
 
-The balance must be exactly the bot's own pretend money (`dry_run_wallet` in `engine/config/config.dry-run.json`, now 1000 USDT). You set it **once**, with your security key, and it cannot be changed afterwards. The dashboard has no screen for this yet. The start command never sets it for you. After it is set, run start again.
+The balance must be exactly the bot's own pretend money (`dry_run_wallet` in `engine/config/config.dry-run.json`, now 1000 USDT). You set it **once**, with your security key, and it cannot be changed afterwards. The start command never sets it for you.
+
+1. On **Security keys**, register your security key if you have not yet.
+2. Choose **Open admin view** at the top and enter a new authenticator code.
+3. Open **Practice balance**, check the account, choose **Set 1,000.00 USDT (SIMULATED)**, type the phrase shown and touch your key.
+4. Run `.\afrikafx.cmd start` again.
+
+The account stays halted. This does not start trading.
 
 ## Check and stop
 
@@ -87,7 +94,21 @@ Stop everything. Your data is kept:
 .\afrikafx.cmd stop
 ```
 
+Make an encrypted backup, and prove that it restores: see [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
+
 Do not use `docker compose down -v` or Docker Desktop's "Clean / Purge data": they delete the database.
+
+## Leave it running
+
+Every service comes back by itself after a crash, and when Docker Desktop starts. `stop` is remembered: after it, nothing comes back until you run `start`. In Docker Desktop, **Settings > General > Start Docker Desktop when you sign in** makes it come back after a reboot too.
+
+`status` has a `Restarts` line. It names every service that failed and came back since the last start, and how often. The count begins again when Docker or the service is started.
+
+`status` also has an `Alerts` line. It says what is wrong now, for example that the trading bot is silent. If it says that nobody is watching the bot, look at `logs risk`: until the risk service runs again no new alert can appear. [Monitoring and alerting](MONITORING_AND_ALERTING.md) explains each alert.
+
+A restart never clears a halt. Nobody can trade while a part is missing: with no risk service, no database or no fresh balance, every new entry is refused.
+
+What a laptop cannot give: while it sleeps, has no power or has no internet, the bot does not run and **does not watch its open practice positions**. In Windows, set **Settings > System > Power** to never sleep when plugged in.
 
 ## If something is wrong
 
@@ -110,7 +131,7 @@ Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last mess
 
 ## What this does not do yet
 
-No practice trade happens yet. The bot stays in cash until you approve a strategy configuration, and even then every entry is refused until the permission gate has approved thresholds (#64). The full signal-to-dashboard test is #335. A failed service is not restarted automatically (#332).
+No practice trade happens yet. The bot stays in cash until you approve a strategy configuration, and even then every entry is refused until the permission gate has approved thresholds (#64). The full signal-to-dashboard test is #335.
 
 The bot keeps its simulated trades in the `freqtrade-state` volume, so `stop` and code updates keep them.
 

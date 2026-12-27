@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
  *   its own scripts, so every page is rendered dynamically.
  * - Referrer-Policy no-referrer; Permissions-Policy denies camera, microphone and geolocation.
  * - HSTS only in production (it would pin plain-HTTP local development otherwise).
- * - A page other than /login and /logout without the session cookie goes to /login. The cookie is
+ * - A page other than /login, /logout and /invite (S2-13b) without the session cookie goes to /login. The cookie is
  *   HttpOnly and only checked for presence here; the API decides whether it is valid.
  */
 
@@ -21,7 +21,7 @@ export const SESSION_COOKIE = "__Host-session";
  * from every bundle of the installed library, so an upgrade that changes it fails the build.
  */
 export const CHART_STYLE_HASH = "sha256-3pRED1tOXas1FXFoPb9TGCjmYe9XQsmO9OV23khV2nY=";
-const PUBLIC_PAGES = new Set(["/login", "/logout"]);
+const PUBLIC_PAGES = new Set(["/login", "/logout", "/invite", "/reset"]);
 
 export function securityHeaders(nonce: string, env: string | undefined): Record<string, string> {
   const dev = env === "development";

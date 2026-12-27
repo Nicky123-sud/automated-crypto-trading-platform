@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-02 |
 | Phase | 3: Trading research and backtesting |
-| State | REFINED (7 Dec 2026; Phase 3 development authorised, A37). Not READY until Claude Web marks it READY |
+| State | **DONE** (PR #154, `5836ef0`) |
 | GitHub | #48 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | S3-01 |

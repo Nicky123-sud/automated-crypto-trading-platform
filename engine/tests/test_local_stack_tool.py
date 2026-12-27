@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+import re
 import stat
 import sys
 from collections.abc import Mapping, Sequence
@@ -16,6 +17,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from riskengine.notify import WORDS
 
 ROOT = Path(__file__).resolve().parents[2]
 ACCOUNT = "7f3c2b1a-0000-4000-8000-000000000001"
@@ -24,6 +26,7 @@ WALLET = json.loads((ROOT / "engine/config/config.dry-run.json").read_text())["d
 
 
 def _load() -> ModuleType:
+    sys.path.insert(0, str(ROOT / "scripts"))  # as when the script itself is run
     spec = importlib.util.spec_from_file_location("afrikafx", ROOT / "scripts" / "afrikafx.py")
     assert spec is not None
     assert spec.loader is not None
@@ -325,6 +328,72 @@ def test_both_compose_ps_formats() -> None:
     expected = {"api": "healthy", "web": "running", "risk": "stopped"}
     assert tool.parse_ps("\n".join(json.dumps(r) for r in rows)) == expected
     assert tool.parse_ps(json.dumps(rows)) == expected
+
+
+def test_services_that_came_back_by_themselves_are_counted() -> None:
+    fake = FakeRun(ps=(0, "a1\nb2\n"), inspect=(0, "api 0\nfreqtrade 3\n"))
+    counted = tool.Stack(fake, {}).restarts()
+    assert counted == {"api": 0, "freqtrade": 3}
+    line = tool.restart_line(counted)
+    assert (line.ok, line.essential) == (False, False)
+    assert "freqtrade 3. See: logs freqtrade" in line.detail
+    assert tool.restart_line({"api": 0}).ok
+    assert not tool.restart_line(tool.Stack(FakeRun(ps=(1, "no")), {}).restarts()).ok
+
+
+@pytest.mark.parametrize(
+    ("rows", "ok", "essential", "words"),
+    [
+        (["12:::0"], True, True, "nothing is wrong"),
+        (["60:::0"], True, True, "nothing is wrong"),
+        (["61:::0"], False, True, "nobody is watching the bot"),
+        (["999999:0:balance_unknown:0"], False, True, "nobody is watching the bot"),
+        (
+            ["12:1:bot_silent,halted:0"],
+            False,
+            True,
+            "logs freqtrade; the system halted",
+        ),
+        (["12:1:stop_missing:0"], False, True, "no protective stop"),
+        (["12:0:balance_unknown:0"], False, False, "the balance is unknown"),
+        (["12:0:prices_stale:1"], False, False, "the message outside could not be sent"),
+        ([], False, True, "cannot be read"),
+        (["ERROR"], False, True, "cannot be read"),
+    ],
+)
+def test_the_alerts_line_never_takes_a_silent_watcher_for_no_alerts(
+    rows: list[str], ok: bool, essential: bool, words: str
+) -> None:
+    line = tool.watch_line(rows)
+    assert (line.ok, line.essential) == (ok, essential)
+    assert words in line.detail
+
+
+def test_a_nearly_full_computer_is_a_problem() -> None:
+    gib = 1 << 30
+    assert tool.disk_line(5 * gib).ok
+    low = tool.disk_line(5 * gib - 1)
+    assert (low.ok, low.essential) == (False, True)
+    assert "only 4 GB free" in low.detail
+
+
+def test_every_alert_the_monitor_raises_has_words() -> None:
+    source = (ROOT / "db/migrations/versions/0035_alert_notices.py").read_text(encoding="utf-8")
+    kinds = set(re.findall(r"'([a-z_]+)'", source.split("CHECK (kind IN (")[1].split("))")[0]))
+    assert len(kinds) == 8
+    assert set(tool.ALERTS) == kinds == set(WORDS)
+
+
+def test_every_service_restarts_is_limited_and_keeps_a_small_log() -> None:
+    text = (ROOT / "infra" / "compose" / "compose.yaml").read_text(encoding="utf-8")
+    services = text.split("\nservices:\n")[1].split("\nnetworks:\n")[0]
+    names = re.findall(r"^  ([a-z]+):$", services, re.M)
+    assert len(names) == 8
+    for name in names:
+        head = services.split(f"  {name}:\n", 1)[1].splitlines()[:3]
+        assert head[0] == "    <<: *unattended", name
+        assert head[1].startswith("    mem_limit: ") and head[2].startswith("    cpus: "), name
+    assert text.count("restart:") == 1  # nobody opts out
 
 
 # Safety -------------------------------------------------------------------------------------------

@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-59 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** by Claude Web, 25 Dec 2026, after #387 in dependency order |
+| State | **DONE** (PR #397, `063818b`) |
 | GitHub | #396 |
 | Labels | `priority:high`, `type:feature`, `area:infra` |
 | Depends on | #387 (same workflow file) |

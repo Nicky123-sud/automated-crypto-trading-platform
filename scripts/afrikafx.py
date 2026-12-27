@@ -6,6 +6,8 @@ On Windows, from the repository root, in PowerShell::
     .\\afrikafx.cmd status    # what is running, what is not, and what to do about it
     .\\afrikafx.cmd owner     # create your login (or replace a lost password or authenticator)
     .\\afrikafx.cmd logs api  # the last messages of one service
+    .\\afrikafx.cmd backup --folder D:\\AfrikaFX-backups   # an encrypted copy of the database
+    .\\afrikafx.cmd restore-check   # prove that the newest backup restores
     .\\afrikafx.cmd stop      # stop everything and keep all data
 
 It wraps the documented steps of docs/operations/LOCAL_STACK_RUNBOOK.md (compose, migrations, login
@@ -19,7 +21,7 @@ roles) and changes nothing about what the bot may do:
   that file. The three keys that protect stored data (``PROTECTED``) are generated only when no
   database exists yet, because a new key would make the existing logins unreadable.
 - **Data is never deleted.** ``stop`` runs ``docker compose stop``: it keeps the database volume and
-  the containers.
+  the containers. ``restore`` fills an empty database only (S6-15).
 
 Exit codes: 0 all essential services are healthy; 1 something needs attention (it says what);
 2 wrong usage.
@@ -33,6 +35,7 @@ import contextlib
 import http.client
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess  # nosec B404
@@ -41,11 +44,14 @@ import time
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Final
 from urllib.parse import quote
 from uuid import UUID
+
+import afrikafx_backup as backups
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 ENV_FILE: Final = ROOT / "infra" / "compose" / ".env"
@@ -91,6 +97,12 @@ WAIT_SECONDS: Final = 300
 BOT_WAIT_SECONDS: Final = 120
 DASHBOARD_WAIT_SECONDS: Final = 60
 MIN_FREE_GB: Final = 10
+# S6-15: chosen by the owner, and the key of the backups. Neither is needed to start.
+BACKUP_FOLDER: Final = "BACKUP_DIR"
+BACKUP_KEY: Final = "BACKUP_KEY"
+BACKUP_BEFORE_START: Final = timedelta(hours=20)
+BACKUP_TASK: Final = "AfrikaFX backup"
+BACKUP_AT: Final = "03:00"
 
 OWNER_ACCOUNT_SQL: Final = (
     "SELECT m.account_id FROM account_memberships m JOIN users u ON u.id = m.user_id"
@@ -99,6 +111,26 @@ OWNER_ACCOUNT_SQL: Final = (
 PRACTICE_CAPITAL_SQL: Final = (
     "SELECT concat_ws(':', account_id, label, starting_capital) FROM capital_floor_state"
 )
+WATCH_SECONDS: Final = 60  # the risk service looks every 10 seconds (S6-16)
+DISK_LOW_GB: Final = 5
+WATCH_SQL: Final = (
+    "SELECT concat(coalesce((SELECT floor(extract(epoch FROM clock_timestamp() - finished_at))"
+    " FROM monitor_rounds), 999999), (SELECT concat(':', max(CASE severity WHEN 'critical' THEN 1"
+    " ELSE 0 END), ':', string_agg(DISTINCT kind, ',' ORDER BY kind), ':', count(*) FILTER"
+    " (WHERE notified_at IS NULL AND acknowledged_at IS NULL"
+    " AND seen_at - opened_at > interval '2 minutes'))"
+    " FROM alerts WHERE resolved_at IS NULL))"
+)
+ALERTS: Final = {
+    "bot_silent": "the trading bot is silent. See: logs freqtrade",
+    "balance_unknown": "the balance is unknown, so no entry is possible. See: logs practicefeed",
+    "stop_missing": "an open position has no protective stop. See: logs freqtrade",
+    "halted": "the system halted trading. Look at the dashboard",
+    "prices_stale": "prices could not be read for two minutes. See: logs practicefeed",
+    "backup_failed": "the last backup failed or is late. Run: backup",
+    "disk_low": "Docker's disk is almost full. In Docker Desktop, remove unused images",
+    "memory_low": "Docker's memory is almost full. Close other programs",
+}
 OWNER_EXISTS_SQL: Final = "SELECT count(*) FROM users WHERE platform_role = 'owner'"
 
 
@@ -195,17 +227,20 @@ def ensure_env(path: Path, example: Path, database_exists: bool) -> list[str]:
         )
     if not missing:
         return []
-    updated = with_values(text, {name: new_value(name) for name in missing})
-    temporary = path.with_name(path.name + ".new")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(updated)
-    temporary.replace(path)
+    save_env(path, with_values(text, {name: new_value(name) for name in missing}))
     return missing
 
 
+def save_env(path: Path, text: str) -> None:
+    temporary = path.with_name(path.name + ".new")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    temporary.replace(path)
+
+
 def redact(text: str, values: Mapping[str, str]) -> str:
-    for name in REQUIRED:
+    for name in (*REQUIRED, BACKUP_KEY):
         value = values.get(name, "")
         if len(value) >= 8 and value != PLACEHOLDER:
             text = text.replace(value, "***")
@@ -266,6 +301,11 @@ class Stack:
         )
         return {**self._environ, **self.values, "DATABASE_URL": url, "PYTHONUTF8": "1"}
 
+    def database(self) -> backups.Database:
+        """The database in use, for a backup or a restore into it while it is empty."""
+        inside = ("docker", "compose", "-f", str(COMPOSE_FILE), "exec", "-T", "db")
+        return backups.Database(self.database_env()["DATABASE_URL"], inside, self.compose_env())
+
     # Commands -------------------------------------------------------------------------------------
 
     def docker(self, *args: str, env: Mapping[str, str] | None = None) -> Result:
@@ -277,6 +317,9 @@ class Stack:
                 "Install Docker Desktop from https://www.docker.com/products/docker-desktop/,"
                 " start it, then run this command again in a new PowerShell window.",
             ) from None
+
+    def command(self, *args: str) -> Result:
+        return self._run(args, self._environ)
 
     def compose(self, *args: str, env: Mapping[str, str] | None = None) -> Result:
         profiles = [part for name in PROFILES for part in ("--profile", name)]
@@ -346,6 +389,17 @@ class Stack:
         if done.code != 0:
             return {}
         return parse_ps(done.out)
+
+    def restarts(self) -> dict[str, int]:
+        """How often each service came back by itself since it was last started (S6-14)."""
+        listed = self.compose("ps", "--all", "--quiet")
+        ids = listed.out.split() if listed.code == 0 else []
+        if not ids:
+            return {}
+        service = '{{index .Config.Labels "com.docker.compose.service"}}'
+        done = self.docker("inspect", "--format", service + " {{.RestartCount}}", *ids)
+        rows = [line.split() for line in done.out.splitlines()] if done.code == 0 else []
+        return {row[0]: int(row[1]) for row in rows if len(row) == 2 and row[1].isdigit()}
 
     def bot_cannot_reach_binance(self) -> bool:
         """The bot gave up loading the market list. It then stays up but never answers."""
@@ -588,7 +642,58 @@ def collect(stack: Stack, get: Fetch = fetch) -> tuple[list[Line], str]:
     lines += [bot, price_line(states.get("marketfeed", ""), feed)]
     practice = stack.compose("logs", "--no-log-prefix", "--tail", "10", PRACTICE_FEED).out
     lines.append(practice_line(stack.practice_books(), states.get(PRACTICE_FEED, ""), practice))
+    lines.append(watch_line(stack.query(WATCH_SQL)))
+    lines.append(restart_line(stack.restarts()))
+    lines.append(disk_line(shutil.disk_usage(ROOT).free))
+    lines.append(backup_line(stack.values))
     return lines, mode
+
+
+def watch_line(rows: Sequence[str]) -> Line:
+    """The risk service watches the practice bot. Silence of the watcher is never "no alerts".
+    A warning is a note, as in the other lines: with Binance blocked the stack itself is fine."""
+    name = "Alerts"
+    row = rows[0].split(":") if len(rows) == 1 else []
+    if len(row) != 4 or not row[0].isdigit():
+        return Line(name, False, "cannot be read. See: logs db")
+    age, kinds = int(row[0]), [ALERTS.get(k, k) for k in row[2].split(",") if k]
+    if age > WATCH_SECONDS:
+        return Line(name, False, "nobody is watching the bot. See: logs risk")
+    if row[3] not in {"", "0"}:
+        kinds.append("the message outside could not be sent. See: logs risk")
+    if kinds:
+        return Line(name, False, "; ".join(kinds), essential=row[1] == "1")
+    return Line(name, True, "the bot is watched, nothing is wrong")
+
+
+def disk_line(free: int) -> Line:
+    """This computer's own disk. The risk service sees only the disk that Docker uses."""
+    room = free // (1 << 30)
+    words = f"{room} GB free on this computer"
+    if room < DISK_LOW_GB:
+        return Line("Disk", False, f"only {words}. Make room, or the database stops")
+    return Line("Disk", True, words)
+
+
+def restart_line(restarts: Mapping[str, int]) -> Line:
+    """A service that keeps failing must be seen, although it comes back each time."""
+    failed = {name: count for name, count in sorted(restarts.items()) if count}
+    if not restarts:
+        return Line("Restarts", False, "cannot be counted", essential=False)
+    if not failed:
+        return Line("Restarts", True, "no service has failed since the last start")
+    counts = ", ".join(f"{name} {count}" for name, count in failed.items())
+    detail = f"failed and came back by itself: {counts}. See: logs {next(iter(failed))}"
+    return Line("Restarts", False, detail, essential=False)
+
+
+def backup_line(values: Mapping[str, str]) -> Line:
+    """A failed, missing or late backup is a problem, once the owner has set backups up."""
+    folder = values.get(BACKUP_FOLDER, "")
+    if not folder:
+        return Line("Backups", False, "not set up. See: backup --folder", essential=False)
+    ok, detail = backups.last_result(Path(folder))
+    return Line("Backups", ok, detail)
 
 
 def report(lines: Sequence[Line], mode: str) -> int:
@@ -613,6 +718,24 @@ def links() -> None:
 # Commands -----------------------------------------------------------------------------------------
 
 
+def update_tables(stack: Stack) -> None:
+    """The migrations and the logins, after a backup if the last one is not from today."""
+    folder = stack.values.get(BACKUP_FOLDER, "")
+    if folder and not backups.last_result(Path(folder), late=BACKUP_BEFORE_START)[0]:
+        say("      Backing up the database first")
+        try:
+            backup(stack, None)
+        except backups.BackupError as error:  # said here and in the check below, never fatal
+            say(f"      Warning: {error.what}")
+    done = stack.python("-m", "alembic", "-c", "db/alembic.ini", "upgrade", "head")
+    if done.code != 0:
+        raise stack.explain("Updating the database tables", done.out)
+    for role in ("provision-api-login", "provision-risk-login", "provision-feed-login"):
+        done = stack.python("-m", "db.roles", role)
+        if done.code != 0:
+            raise stack.explain("Setting up the database logins", done.out)
+
+
 def start(stack: Stack, build: bool, browser: bool) -> int:
     say("Starting AfrikaFX in practice mode. The first start takes several minutes.")
     say("[1/6] Checking Docker and the settings file")
@@ -635,13 +758,7 @@ def start(stack: Stack, build: bool, browser: bool) -> int:
         raise stack.explain("Starting the database", done.out)
 
     say("[3/6] Updating the database tables")
-    done = stack.python("-m", "alembic", "-c", "db/alembic.ini", "upgrade", "head")
-    if done.code != 0:
-        raise stack.explain("Updating the database tables", done.out)
-    for role in ("provision-api-login", "provision-risk-login", "provision-feed-login"):
-        done = stack.python("-m", "db.roles", role)
-        if done.code != 0:
-            raise stack.explain("Setting up the database logins", done.out)
+    update_tables(stack)
 
     say("[4/6] Starting the backend, the risk service and the dashboard")
     env = stack.compose_env()  # read again: the owner account may exist now
@@ -756,6 +873,118 @@ def owner(stack: Stack, email: str | None, reset: bool) -> int:
     return 0
 
 
+def backup(stack: Stack, folder: str | None) -> int:
+    """One encrypted copy of the database in the owner's folder (S6-15)."""
+    chosen = backups.folder_of(folder or stack.values.get(BACKUP_FOLDER, ""))
+    new = {} if folder is None else {BACKUP_FOLDER: str(chosen)}
+    if not stack.values.get(BACKUP_KEY):
+        if backups.backups(chosen):
+            raise backups.BackupError(
+                "infra/compose/.env has no BACKUP_KEY, but that folder already holds backups.",
+                "Put the original key back, or choose an empty folder. A new key could not open"
+                " the backups that are there.",
+            )
+        new[BACKUP_KEY] = base64.b64encode(secrets.token_bytes(32)).decode()
+        say("Created the key of your backups in infra/compose/.env.")
+        say("Without that file no backup can be opened. Keep a copy of it, on paper or in a")
+        say("password manager, and never in the same folder as the backups.")
+    if new:
+        save_env(ENV_FILE, with_values(ENV_FILE.read_text(encoding="utf-8-sig"), new))
+        stack.load()
+    path = backups.take(stack.database(), chosen, backups.key_of(stack.values[BACKUP_KEY]))
+    say(f"      Backup made and read back: {path}")
+    return 0
+
+
+def backup_command(stack: Stack, folder: str | None, nightly: bool) -> int:
+    if nightly:
+        return nightly_backup(stack)
+    stack.check_docker()
+    stack.load()
+    if not stack.values:
+        raise StackError("There is no settings file yet.", "Run the start command first.")
+    return backup(stack, folder)
+
+
+def nightly_backup(stack: Stack, windows: bool = os.name == "nt") -> int:
+    """Let Windows run ``backup`` every night, or at the next chance if the computer was off."""
+    stack.load()
+    backups.folder_of(stack.values.get(BACKUP_FOLDER, ""))
+    if not windows:
+        say("Add this line to your crontab:")
+        say(f"0 3 * * * cd {ROOT} && python scripts/afrikafx.py backup")
+        return 1
+    quoted = {
+        name: "'" + str(value).replace("'", "''") + "'"
+        for name, value in (("tool", ROOT / "afrikafx.cmd"), ("root", ROOT), ("task", BACKUP_TASK))
+    }
+    command = (
+        "$ErrorActionPreference = 'Stop';"
+        f" $action = New-ScheduledTaskAction -Execute {quoted['tool']} -Argument 'backup'"
+        f" -WorkingDirectory {quoted['root']};"
+        f" $daily = New-ScheduledTaskTrigger -Daily -At '{BACKUP_AT}';"
+        " $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries"
+        " -DontStopIfGoingOnBatteries;"
+        f" Register-ScheduledTask -TaskName {quoted['task']} -Action $action -Trigger $daily"
+        " -Settings $settings -Force | Out-Null"
+    )
+    done = stack.command("powershell", "-NoProfile", "-NonInteractive", "-Command", command)
+    if done.code != 0:
+        raise stack.explain("Setting up the nightly backup", done.out)
+    say(f"Done. Windows makes a backup every night at {BACKUP_AT}, or as soon as it can if the")
+    say("computer was off. AfrikaFX must be started for it. The status command shows the last one.")
+    say(f"To stop it, delete '{BACKUP_TASK}' in the Windows Task Scheduler.")
+    return 0
+
+
+def database_image() -> str:
+    """The database's own pinned image, from the compose file."""
+    found = re.search(
+        r"^    image: (timescale/\S+@sha256:[0-9a-f]{64})$", COMPOSE_FILE.read_text(), re.M
+    )
+    if found is None:
+        raise StackError(
+            "The database image is not in compose.yaml.", "Restore that file from Git."
+        )
+    return found[1]
+
+
+def restore_check(stack: Stack, file: str | None) -> int:
+    """Prove that a backup restores, in a temporary database; the one in use is only read."""
+    stack.check_docker()
+    stack.load()
+    folder = backups.folder_of(stack.values.get(BACKUP_FOLDER, ""))
+    key = backups.key_of(stack.values.get(BACKUP_KEY, ""))
+    chosen = Path(file) if file else None
+    result = backups.check_restore(folder, key, database_image(), stack.database(), say, chosen)
+    say()
+    for line in result.lines:
+        say(f"  {line}")
+    return 0
+
+
+def restore(stack: Stack, file: str) -> int:
+    """Fill this computer's empty database from a backup. A database in use is never replaced."""
+    stack.check_docker()
+    stack.load()
+    key = backups.key_of(stack.values.get(BACKUP_KEY, ""))
+    path = Path(file).expanduser()
+    if not path.is_file():
+        raise StackError(f"There is no file {path}.", "Give the full path of a .backup file.")
+    wait = ("--wait", "--wait-timeout", str(WAIT_SECONDS))
+    done = stack.compose("up", "-d", *wait, "db", env=stack.compose_env())
+    if done.code != 0:
+        raise stack.explain("Starting the database", done.out)
+    later = backups.later_erasures(path.parent, path, key, None)
+    for line in backups.restore(stack.database(), path, key, say, later, for_use=True).lines:
+        say(f"  {line}")
+    say("Restored. Anyone erased after the newest backup in that folder must be erased again by")
+    say("hand. So must a password change, a revoked security key or a disabled user from after")
+    say("this backup: read BACKUP_AND_RECOVERY.md in docs/operations before you clear a halt.")
+    say("Now start AfrikaFX with:  .\\afrikafx.cmd start")
+    return 0
+
+
 def logs(stack: Stack, service: str) -> int:
     stack.check_docker()
     stack.load()
@@ -777,6 +1006,13 @@ def parser() -> argparse.ArgumentParser:
     login = commands.add_parser("owner", help="create your login, or reset it")
     login.add_argument("--email", help="your email address (asked for if left out)")
     login.add_argument("--reset", action="store_true", help="new password and authenticator entry")
+    copy = commands.add_parser("backup", help="make an encrypted copy of the database")
+    copy.add_argument("--folder", help="where backups go, outside this folder (remembered)")
+    copy.add_argument("--nightly", action="store_true", help="let Windows do it every night")
+    drill = commands.add_parser("restore-check", help="prove that a backup can be restored")
+    drill.add_argument("--file", help="a .backup file (the newest one if left out)")
+    back = commands.add_parser("restore", help="fill an empty database from a backup")
+    back.add_argument("--file", required=True, help="the .backup file")
     show = commands.add_parser("logs", help="the last messages of one service")
     show.add_argument("service", choices=SERVICES)
     return top
@@ -790,11 +1026,14 @@ def main(argv: Sequence[str] | None = None, stack: Stack | None = None) -> int:
         "status": lambda: status(stack),
         "stop": lambda: stop(stack),
         "owner": lambda: owner(stack, args.email, args.reset),
+        "backup": lambda: backup_command(stack, args.folder, args.nightly),
+        "restore-check": lambda: restore_check(stack, args.file),
+        "restore": lambda: restore(stack, args.file),
         "logs": lambda: logs(stack, args.service),
     }
     try:
         return commands[args.command]()
-    except StackError as error:
+    except (StackError, backups.BackupError) as error:
         say()
         say(f"PROBLEM: {error.what}")
         say(f"WHAT TO DO: {error.fix}")

@@ -451,6 +451,7 @@ def test_an_approval_never_risks_more_than_half_a_percent(desk: Practice) -> Non
     quantity = D(approved["quantity"])
     at_stop = quantity * (entry - stop) + quantity * (entry + stop) * D("0.001")
     assert D(approved["risk_amount"]) == at_stop <= D(50)
+    assert D(approved["entry_price"]) == entry  # TD-37: the bot may not enter above it
     assert at_stop > D("49.5")  # and it is not simply tiny
 
 
@@ -517,13 +518,33 @@ def test_entries_wait_for_the_first_check_after_a_start(
     assert desk.ask()["reasons"] == ["reconciliation_pending"]
 
 
+def test_after_the_service_starts_only_a_later_check_lets_an_entry_through(desk: Practice) -> None:
+    """S6-14: the whole stack stopped and is back within two minutes. The last check still looks
+    fresh, but nothing has been compared since, so the entry waits."""
+    assert desk.ask()["decision"] == "approve"
+    engine = create_async_engine(desk.url, poolclass=NullPool)
+    restarted = create_app(
+        engine,
+        TEST_KEY,
+        environment=paper,
+        limits=LIMITS,
+        practice_filters=FILTERS,
+        adjust=open_gate,
+        since=datetime.now(UTC),
+    )
+    desk.client = signing_client(restarted)
+    assert desk.ask()["reasons"] == ["reconciliation_pending"]
+    desk.run(lambda conn: practice.reconcile(conn, desk.account, "timer"))
+    assert desk.ask("ETH/USDT")["decision"] == "approve"  # the first one took BTC's room
+
+
 def test_two_entries_at_once_never_both_take_the_last_exposure(desk: Practice) -> None:
     """Eight identical entries at the same moment; the pair cap has room for one."""
     with ThreadPoolExecutor(8) as pool:
         clients = [Practice.__new__(Practice) for _ in range(8)]
         for clone in clients:
             clone.__dict__.update(desk.__dict__)
-            engine = create_async_engine(desk.url)
+            engine = create_async_engine(desk.url, poolclass=NullPool)
             clone.client = signing_client(
                 create_app(
                     engine,

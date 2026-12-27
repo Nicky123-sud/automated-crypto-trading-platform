@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-10 |
 | Phase | 2: Backend and owner dashboard (technical debt proposed in PR #160, S2-09; refined in the review of 8 Dec 2026) |
-| State | REFINED (8 Dec 2026). READY only when the owner names it in the Claude Code prompt or Claude Web marks it |
+| State | **DONE** (PR #168, `8c83918`) |
 | GitHub | #161 |
 | Labels | `priority:high`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-09 (#43, PR #160). Stack on PR #160 while it is unmerged (A38) |

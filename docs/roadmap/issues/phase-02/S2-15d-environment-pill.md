@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-15d |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **SPEC**: filed 15 Dec 2026 in the phase and issue sync (A62). Not READY: Claude Web refines it against the code and marks it READY; the owner's approvals below still apply |
+| State | **DONE** (PR #402, `9e36015`) |
 | GitHub | #287 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:feature`, `area:frontend` |
 | Depends on | S2-16a (`GET /api/v1/environment`), S2-15j |

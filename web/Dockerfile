@@ -32,8 +32,8 @@ COPY --from=build --chown=node:node /src/web/.next/static ./web/.next/static
 # TD-03: overwrite X-Forwarded-For with this server's TCP peer before Next.js proxies /api/* (Next.js
 # itself forwards the browser's value unchanged). Loaded with --import below. TD-11: the same preload
 # proxies the price WebSocket (/api/v1/ws/prices only) to API_ORIGIN, instead of Next.js forwarding
-# every /api/* upgrade with the browser's headers.
-COPY --from=build --chown=node:node /src/web/forwarded-for.mjs /src/web/forwarded-for-preload.mjs /src/web/ws-proxy.mjs ./web/
+# every /api/* upgrade with the browser's headers. TD-55: it also sets the headers every answer carries.
+COPY --from=build --chown=node:node /src/web/forwarded-for.mjs /src/web/forwarded-for-preload.mjs /src/web/response-rules.mjs /src/web/ws-proxy.mjs ./web/
 # TD-14: the runtime runs `node` only. npm, npx and corepack, and the dependencies npm bundles (which
 # Trivy flags: tar, pacote, sigstore, cross-spawn, brace-expansion, picomatch, ip-address), are
 # removed from this stage; the build stage keeps them (pnpm needs corepack there).
