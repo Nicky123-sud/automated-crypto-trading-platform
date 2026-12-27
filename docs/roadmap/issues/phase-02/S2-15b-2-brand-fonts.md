@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-15b-2 |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **IN REVIEW** (25 Dec 2026). Filed 15 Dec 2026 in the phase and issue sync (A62) |
+| State | **DONE** (PR #371, `f5c52da`) |
 | GitHub | #280 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S2-15b; D3 (approved 15 Dec 2026, 15:14 UTC) |

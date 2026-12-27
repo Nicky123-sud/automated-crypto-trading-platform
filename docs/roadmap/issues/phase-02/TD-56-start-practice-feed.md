@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-56 |
 | Phase | 2: Backend and dashboard |
-| State | **READY** (Claude Web, 25 Dec 2026, under the owner's completion directive of 24 Dec 2026) |
+| State | **DONE** (PR #384, `2f5fb66`) |
 | GitHub | #383 |
 | Labels | `priority:high`, `type:feature`, `area:infra` |
 | Depends on | TD-40 (#321), S4-21 (#326), S4-23 (#328), TD-42 (#344) |

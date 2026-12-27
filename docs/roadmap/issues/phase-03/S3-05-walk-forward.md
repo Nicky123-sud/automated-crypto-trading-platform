@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-05 |
 | Phase | 3: Trading research and backtesting |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | **DONE** (PR #207, `dd3e5dc`; the DSR is reported with no threshold, owner 10 Dec) |
 | GitHub | #51 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
 | Depends on | S3-04 (stack on it while unmerged) |

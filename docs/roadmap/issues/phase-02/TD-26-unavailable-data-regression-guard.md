@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-26 |
 | Phase | 2 (frontend follow-up to S2-10). Frontend track (A59) |
-| State | FILED (10 Dec 2026). Not READY: Claude Web marks READY |
+| State | **DONE** (PR #228, `3d89a8c`) |
 | GitHub | #211 |
 | Labels | `priority:high`, `type:testing`, `area:frontend` |
 | Depends on | S2-10 (#44, PR #170) merged. Best done before or with TD-23 to TD-25 |
