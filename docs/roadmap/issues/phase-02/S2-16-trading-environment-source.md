@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-16 (S2-16a API read, S2-16b risk-service refusal) |
 | Phase | 2: Backend and owner dashboard (backend track, A59). Prerequisite of the AfrikaFX environment indicator (S2-15d) |
-| State | **IN PROGRESS** since 25 Dec 2026: Part A (the read) is built; Part B (the risk refusal) follows |
+| State | **DONE** (Part A PR #372, `c9bc183`; Part B PR #390, `84694e9`) |
 | GitHub | #277 |
 | Labels | `priority:high`, `type:feature`, `area:backend` |
 | Depends on | S2-08 (read endpoints, DONE), S4-02 and S4-07a (risk pipeline and halt check, DONE) for S2-16b |

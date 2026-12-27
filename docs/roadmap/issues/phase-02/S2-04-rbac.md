@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-04 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (7 Dec 2026, Claude Web, A38 batch after PR #132 merged as `15a9818`). Refined in PR #136 |
+| State | **DONE** (PR #137, `43675f8`, 7 Dec 2026) |
 | GitHub | #38 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:backend` |
 | Depends on | S2-03 (merged, `f6b8ec2`) |

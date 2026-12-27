@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-51 |
 | Phase | 4: Risk and execution |
-| State | **IN PROGRESS**, filed 25 Dec 2026 from a CI failure on PR #357 |
+| State | **DONE** (PR #367, `63f78eb`) |
 | GitHub | #366 |
 | Labels | `priority:high`, `type:bug`, `area:trading` |
 | Depends on | S4-22, practice part (#346) |

@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-02 |
 | Phase | 4: Risk and execution |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt (A38) |
+| State | **DONE** (PR #190, `86096c5`) |
 | GitHub | #60 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk` |
 | Depends on | S4-01; S2-01 patterns |

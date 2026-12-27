@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-34 |
 | Phase | 4: Risk and execution (batch 11e fixes, Claude Web review, 14 Dec 2026) |
-| State | IN REVIEW (critical: risk service). Waits for its own "merge N" |
+| State | **DONE** (PR #263, `08bf31a`) |
 | GitHub | #262 (published 14 Dec 2026 with `.github/scripts/publish_phase_issues.sh 4 --apply`) |
 | Labels | `priority:medium`, `type:security`, `area:risk` |
 | Depends on | TD-18, TD-30 (#246) |

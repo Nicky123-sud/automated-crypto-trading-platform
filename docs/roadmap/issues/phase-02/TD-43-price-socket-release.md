@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-43 |
 | Phase | 2: Backend and dashboard |
-| State | **IN REVIEW**: named READY for the 25 Dec 2026 run (lane 3, S2) |
+| State | **DONE** (PR #370, `6a148e4`) |
 | GitHub | #347 |
 | Labels | `priority:low`, `type:bug`, `area:backend` |
 | Depends on | S2-07 (#41) |

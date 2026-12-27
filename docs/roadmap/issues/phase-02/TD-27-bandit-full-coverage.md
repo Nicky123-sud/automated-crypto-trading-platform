@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-27 |
 | Phase | 2 (CI hardening; it covers code of every phase). Batch 9, Track C |
-| State | READY (batch 9, named by the owner in the prompt of 10 Dec 2026); filed in step 0 |
+| State | **DONE** (PR #229, `5a302cc`) |
 | GitHub | #222 (published 10 Dec 2026 with `publish_phase_issues.sh`, batch 9 step 0) |
 | Labels | `priority:high`, `type:security`, `area:devops` |
 | Depends on | None |

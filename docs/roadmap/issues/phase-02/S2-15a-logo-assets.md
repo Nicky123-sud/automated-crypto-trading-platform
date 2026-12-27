@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-15a |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **IN REVIEW** (25 Dec 2026); the owner approved the artwork on 25 Dec 2026, 13:13 UTC |
+| State | **DONE** (PR #391, `bab69c6`) |
 | GitHub | #281 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S2-15h; D3 (approved); the owner's sign-off on the final artwork after an optical-kerning pass |

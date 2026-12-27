@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-39 |
 | Phase / sprint | 4: Risk and execution |
-| State | **SPEC**, filed 24 Dec 2026 from Claude Web's review of #316 (findings H-3, H-4, H-5). The owner starts it by naming it in a Claude Code prompt |
+| State | **DONE** (PR #354, `7df6703`) |
 | GitHub | #319 (filed 24 Dec 2026) |
 | Labels | `priority:high`, `type:security`, `area:risk` |
 | Depends on | S4-07b (#235, PR #316) merged |
