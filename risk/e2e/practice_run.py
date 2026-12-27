@@ -87,7 +87,6 @@ class Market:
         self.halted: set[str] = set()  # pairs the exchange says are not trading, to the feed only
         self.candle_size = ""  # of the last candles asked for
         self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
-        self.looked: dict[str, float] = {}  # when the bot last asked for a pair's order book
         # The price of a pair from the moment the bot next looks at its resting stop. Freqtrade asks
         # for 20 levels only there; if the price fell between that look and the bot's own price
         # check, the bot would rightly sell at market, and the stop would not be what is tested.
@@ -114,7 +113,6 @@ class Market:
             asks = [[f"{price + tick * (i + 1)}", "1000"] for i in range(20)]
             if query["limit"] != [str(LEVELS)]:  # the bot's own, not the feed's
                 self.prices[symbol] = self.falls.pop(symbol, price)
-                self.looked[symbol] = time.monotonic()
             return {"lastUpdateId": now, "bids": bids, "asks": asks}
         if name == "klines":
             self.candle_size = query["interval"][0]

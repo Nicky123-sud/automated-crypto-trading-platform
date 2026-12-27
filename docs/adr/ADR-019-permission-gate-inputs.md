@@ -73,11 +73,7 @@ A person who holds the research logins could still make up a run and its record.
 | **A minute** | **1,044, about 17%** |
 
 - The bot, the candle service (2 units a request) and the recorder share that address. Their use is NOT VERIFIED. Every answer says how much the address has used; step 2 records the peak of a full day before this is relied on.
-<<<<<<< HEAD
 - The market part is fetched once for everybody, never once for each account. Otherwise five accounts would use most of the limit. One shared row, `market_rounds`, holds whose turn it is and until when Binance asked for silence, so both hold for every feed and after a restart (added with step 2).
-=======
-- The market part is fetched once for everybody, never once for each account. Otherwise five accounts would use most of the limit.
->>>>>>> origin/main
 - Told to slow down (429) or banned (418), the feed asks for nothing until the time Binance names has passed. It writes no row meanwhile, so after 30 seconds the inputs are unavailable and entries are refused. It does not switch to another host or address.
 - A ban would also reach the bot's exits, because they use the same address. That is why the feed gives way at the first 429.
 
