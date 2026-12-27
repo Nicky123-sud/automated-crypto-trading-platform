@@ -78,7 +78,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed:** see the pull request for the counts. New: the order book by hand, candles with a hole, too few, late or from the future, stale and future rounds and prices, malformed books, one missing answer, a pair that stopped trading, five feeds at once, 429 on each request, and the exact database rights.
 - **Results:** VERIFIED in the practice end-to-end run: a service with nothing stubbed accepts the running feed's data, and refuses `exchange_unhealthy` while the pair does not trade. VERIFIED once against Binance's public host: 1,000 levels a side for all three pairs.
 - **Security findings:** none. No key, no new dependency, no new host.
-- **Known limitations:** no candles are stored in the end-to-end run, so volatility is shown by database tests only. The peak request use of a full day (ADR-019) is recorded but NOT VERIFIED until a day has run on the owner's computer.
+- **Known limitations:** no candles are stored in the end-to-end run, so volatility is shown by database tests only. The peak request use of a full day (ADR-019) is recorded but NOT VERIFIED until a day has run on the owner's computer. The bot and the candle service do not read the silence Binance asked for, so they still ask during it; a small ticket for the candle service would close half of that.
 - **Outstanding dependencies:** #438 (ADR-019) merges first; the owner's "merge N"; the owner's answers in ADR-019; #64; #223.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
 
