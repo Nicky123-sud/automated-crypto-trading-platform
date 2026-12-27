@@ -522,7 +522,7 @@ def test_after_the_service_starts_only_a_later_check_lets_an_entry_through(desk:
     """S6-14: the whole stack stopped and is back within two minutes. The last check still looks
     fresh, but nothing has been compared since, so the entry waits."""
     assert desk.ask()["decision"] == "approve"
-    engine = create_async_engine(desk.url)
+    engine = create_async_engine(desk.url, poolclass=NullPool)
     restarted = create_app(
         engine,
         TEST_KEY,
@@ -544,7 +544,7 @@ def test_two_entries_at_once_never_both_take_the_last_exposure(desk: Practice) -
         clients = [Practice.__new__(Practice) for _ in range(8)]
         for clone in clients:
             clone.__dict__.update(desk.__dict__)
-            engine = create_async_engine(desk.url)
+            engine = create_async_engine(desk.url, poolclass=NullPool)
             clone.client = signing_client(
                 create_app(
                     engine,
