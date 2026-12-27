@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 S4-20 (#325): ADR-017 names its required tests and its merged parts (Claude Code, owner's laptop)
+- **Objective:** close the last open point of #325: the ADR lists the tests that S4-21 and S4-22 must pass, a mode mix-up among them.
+- **Implementation completed:** ADR-017 gains the list of required tests and a list of what is not tested yet; its status names the four pull requests that merged its details (#341, #346, #367, #379); the ADR index matches. No rule of the decision changed.
+- **Technical decisions:** none new. The owner's decision is A72 (24 Dec 2026).
+- **Files changed:** `docs/adr/ADR-017-practice-account-books.md`, `docs/adr/README.md`, this file.
+- **Tests executed (VERIFIED):** every test the ADR names exists on `main` at `2af61a9`, and the four pull requests are merged with the commits given. Checks are listed in the pull request.
+- **Security findings:** none.
+- **Known limitations:** the gaps under "Not tested yet" in the ADR remain; the testnet parts (#326, #327) are not built.
+- **Outstanding dependencies:** the owner's "merge N", because it changes an ADR.
+- **Next recommended task:** the owner's laptop checks (#11, #323, #43).
+
 ## 2026-12-27 TD-55 item 4 (#382): show a typed password, and advice while choosing one (Claude Code, cloud session)
 - **Objective:** every password field can be shown and hidden, and a person choosing a password sees whether it is easy to guess.
 - **Implementation completed:** one shared `PasswordField` in the four forms (sign-in, joining, reset, settings). Its Show button works by keyboard and pointer; the field is masked again when the form is sent, refused by the browser or cleared. Where a password is chosen, a bar and a sentence advise on length, common words, rows of keys and repeats.
