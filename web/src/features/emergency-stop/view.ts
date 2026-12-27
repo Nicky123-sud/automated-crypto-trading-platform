@@ -151,6 +151,8 @@ export function clearOutcome(scope: Scope, answer: Cleared | null): Outcome {
   if (answer.result === "not_halted") return { tone: "done", text: `${startOf(scope)} was not halted. Nothing was changed.` };
   return {
     tone: "done",
-    text: `The halt of ${nameOf(scope)} is cleared. This starts no trade: every entry still needs the risk service's approval.`,
+    text: `The halt of ${nameOf(scope)} is cleared. This starts no trade: every entry still needs the risk service's approval.${
+      scope.kind === "account" ? " A halt of the whole platform, if there is one, still blocks every entry." : ""
+    }`,
   };
 }

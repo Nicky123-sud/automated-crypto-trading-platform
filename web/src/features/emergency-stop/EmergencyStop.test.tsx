@@ -175,6 +175,7 @@ describe("after a clear", () => {
 
   it("says what was cleared, and that no trade starts", () => {
     expect(clearOutcome(ACCOUNT, answer)).toMatchObject({ tone: "done", text: expect.stringContaining("The halt of Main is cleared. This starts no trade") });
+    expect(clearOutcome(ACCOUNT, answer).text).toContain("A halt of the whole platform, if there is one, still blocks every entry.");
     expect(clearOutcome(ACCOUNT, { ...answer, result: "not_halted" }).text).toContain("Nothing was changed.");
     expect(clearOutcome(PLATFORM, answer)).toMatchObject({ tone: "failed", text: expect.stringContaining("NOT CONFIRMED.") });
     expect(clearOutcome(ACCOUNT, null).tone).toBe("failed");
