@@ -198,6 +198,7 @@ def test_the_command_runs_the_walk_forward_and_records_a_private_report(
     report_json, report_md, row, commit = recorded.calls[0]
     report = json.loads(report_json)
     assert report["report_version"] == "s3-05/v2"
+    assert "the permission gate" in report["not_simulated"]  # S3-16
     assert report["trials"] == 10  # 2 variants in each of 5 windows
     assert len(report["windows"]) == 5
     assert report["verdict"]["verdict"] in {"pass", "fail"}

@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-16 |
 | Phase | 3: Trading research and backtesting |
-| State | **READY for Part A** by Claude Web, 27 Dec 2026 (owner's request in the project to do Claude's part of the live plan). Part B: SPEC |
+| State | Part A **DONE** (PR #429, `68ff08a`). Part B: **READY** by Claude Web, 27 Dec 2026 (after the merge of Part A); its code is **IN REVIEW**, the four judged runs are open and belong to the owner's laptop |
 | GitHub | #424 (filed 27 Dec 2026 on the owner's instruction to prepare for live trading) |
 | Labels | `priority:critical`, `type:feature`, `area:trading`, `area:risk` |
 | Depends on | S3-04 (#50, DONE), S4-04 Part B (#62, DONE), S3-06 (#52), S3-08 (#54), S3-14 (#323) |
@@ -37,6 +37,8 @@ Both candidates are written for 5m candles, so on 5m the bot would refuse nearly
 4. **Part B.** Review the trend strategy's fixed 4% target: on 4h candles it is about the size of the stop. Propose a target that scales with the stop, or none.
 5. **Part B.** Record in the report how many entries each limit refused, and state that the 2% daily pause is not simulated, or simulate it.
 
+**Part B, what was built.** The target is gone: a trend strategy earns from its few long moves, and a target that scales with the stop would be a fourth value to choose. The report of every backtest now counts refused entries by reason (`entries_refused`) and lists what is not simulated (`not_simulated`): the daily pause, the halt at the drawdown floor and the permission gate. Each of those can only stop entries. The count is of tries: a signal that lasts is tried again on every candle.
+
 ## Implementation scope
 **In:** the steps above, their tests and documentation.
 **Out:** Tuning a strategy until it passes; any change to a limit or to a gate's criteria. Any live mode, production credential or host, real money, risk-limit change or cloud spend.
@@ -56,7 +58,7 @@ Results, grids and tuned values stay out of the public repository (A32).
 - The container tests in the pinned Freqtrade still pass.
 
 ## Acceptance criteria
-- [ ] Part A: a backtest holds no position above 30% of equity at entry.
+- [x] Part A: a backtest holds no position above 30% of equity at entry.
 - [ ] Part B: the declared list exists before the first judged run.
 - [ ] Part B: each candidate has a G1 and G2 verdict on 1h and 4h, reported plainly even if it fails.
 

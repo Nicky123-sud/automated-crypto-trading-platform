@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 S3-16 Part B, the code (#424): no fixed target, and a report that counts refused entries (Claude Web, cloud session)
+- **Objective:** the strategies can be judged on 1h and 4h candles, and the report says what the limits refused and what it does not simulate.
+- **Implementation completed:** `TrendEmaRsi` has no profit target any more; it leaves when the averages cross back, or at its stop. Every backtest report counts refused entries by reason and lists the rules no backtest applies (daily pause, drawdown halt, permission gate); the walk-forward report carries the same list. Report version `s3-04/v3`; the sideways study and the paper comparison refuse older reports.
+- **Technical decisions:** no target instead of one that scales with the stop, because that would be a fourth value to choose. Decided before any judged run; no result was seen. The count reads the line the bot already logs, and a test fails if that wording changes. A reused export has no log, so its count is "not counted", never zero. No limit, gate criterion or parameter grid changed.
+- **Files changed:** `engine/user_data/strategies/trend_ema_rsi.py`, `backtest/src/backtest/{freqtrade_job,report,run,walkforward_run,paper_compare,sideways_sensitivity}.py`, their tests, BACKLOG, the tickets, the capability matrix.
+- **Tests executed (VERIFIED, cloud session):** `backtest/tests` 538 passed, 2 skipped (database, run in CI); `engine/tests` 1467 passed, 4 skipped (owner-only testnet tests); 23 strategy tests inside the pinned Freqtrade passed. Both strategies ran through the real Docker step on made-up 1h candles, and the refusals were counted. Ruff and mypy clean.
+- **Security findings:** none. No dependency, migration or workflow changed. Counts go to the private report only, not to the printed summary (A32).
+- **Known limitations:** the count is of tries, one per candle while a signal lasts, so it is not a number of lost trades. No judged run was made and no verdict exists.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code); then the calibration recording and the four declared runs on the owner's laptop.
+- **Next recommended task:** the four declared runs.
+
 ## 2026-12-27 S3-16 Part A (#424): the backtest refuses what the risk engine refuses, and five live-readiness specs (Claude Web, cloud session)
 - **Objective:** a gate verdict describes trades the platform would really take; the live plan has a ticket for everything it needs (owner's request in the project, 27 Dec 2026).
 - **Implementation completed:** `BacktestRiskClient` refuses an entry whose size at 0.5% risk is above the 30% cap per pair, with the risk service's own reason, and never shrinks it (ADR-016). Before, it held positions up to all of equity. New specs and issues: S3-16 (#424), S4-27 (#425), S4-28 (#426), S8-07 (#427), S8-08 (#428); none authorises work.

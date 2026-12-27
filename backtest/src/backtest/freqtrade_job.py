@@ -8,7 +8,8 @@ guard as the bot (``engine/guard/validate_config.py``) **before** Freqtrade star
 :func:`run_in_docker` runs ``freqtrade backtesting`` in the image ``infra/compose/compose.yaml``
 pins (no ``latest``), with the strategy base, ``tradecore`` and the risk ceiling mounted read-only,
 exactly like the compose service. It returns the export text, or raises :class:`FreqtradeError`
-(non-zero exit, timeout, no export).
+(non-zero exit, timeout, no export). Freqtrade's log is kept in the work directory:
+:func:`refused_entries` counts in it the entries the strategy base refused, by reason (S3-16).
 
 **No exchange call** (S3-04 decision 2): the container runs with ``--network none``. Freqtrade's
 market metadata comes from a committed snapshot of Binance's public ``exchangeInfo`` for the three
@@ -24,6 +25,7 @@ import re
 import shutil
 import subprocess  # nosec B404 - runs the pinned Docker image with a fixed argument list
 import zipfile
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal
@@ -39,6 +41,7 @@ __all__ = [
     "export_text",
     "pinned_image",
     "prepare",
+    "refused_entries",
     "rules_from_snapshot",
     "run_in_docker",
 ]
@@ -50,7 +53,13 @@ MARKET_URL: Final = f"http://127.0.0.1:{MARKET_PORT}/api/v3"
 DRY_RUN_CONFIG: Final = REPO_ROOT / "engine" / "config" / "config.dry-run.json"
 COMPOSE: Final = REPO_ROOT / "infra" / "compose" / "compose.yaml"
 TIMEOUT_SECONDS: Final = 1800
+LOG_NAME: Final = "freqtrade.log"
 _IMAGE: Final = re.compile(r"^\s*image:\s*(freqtradeorg/freqtrade:\S+@sha256:[0-9a-f]{64})\s*$")
+
+
+# What engine.strategy.base logs for each refusal, with a reason or the name of an error.
+_REFUSED: Final = re.compile(r"entry_refused stage=(?:size|approve) (?:reason|error)=(\S+)")
+MAX_OPEN_TRADES: Final = "max_open_trades"
 
 
 class FreqtradeError(RuntimeError):
@@ -191,6 +200,23 @@ def export_text(results: Path) -> str:
     return latest.read_text(encoding="utf-8")
 
 
+def refused_entries(workdir: Path, export: str, strategy: str) -> dict[str, int] | None:
+    """Entries refused, by reason, or ``None`` if this run kept no log (a reused export).
+
+    One count per refused try. A signal that lasts is tried again on every candle, so this is not
+    a number of lost trades. ``max_open_trades`` is Freqtrade's own count of the signals it dropped
+    because a position was already open in another pair.
+    """
+    log = workdir / LOG_NAME
+    if not log.is_file():
+        return None
+    counts = Counter(_REFUSED.findall(log.read_text(encoding="utf-8")))
+    dropped = json.loads(export)["strategy"][strategy].get("rejected_signals", 0)
+    if dropped:
+        counts[MAX_OPEN_TRADES] = int(dropped)
+    return dict(sorted(counts.items()))
+
+
 def _timerange(start: datetime, end: datetime) -> str:
     return f"{int(start.timestamp())}-{int(end.timestamp())}"
 
@@ -258,4 +284,5 @@ def run_in_docker(  # noqa: PLR0913 - the work directory, the strategy and the p
     if completed.returncode != 0:
         tail = "\n".join((completed.stderr or completed.stdout).splitlines()[-15:])
         raise FreqtradeError(f"Freqtrade exited {completed.returncode}:\n{tail}")
+    (workdir / LOG_NAME).write_text(completed.stdout + completed.stderr, encoding="utf-8")
     return export_text(workdir / "results")
