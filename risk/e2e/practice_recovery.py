@@ -158,7 +158,7 @@ class Recovery(Run):
 
         with self.step(service, next(step)):
             with self.dead(service):
-                market.exits.add(symbol)
+                market.leaving.add(symbol)
                 if meanwhile:
                     self.wait("the exit is placed", lambda: self.waiting(pair, "sell") == 1)
             self.wait("one exit waits", lambda: self.waiting(pair, "sell") == 1)
@@ -171,7 +171,7 @@ class Recovery(Run):
                     self.wait("the bot sells", lambda: self.waiting(pair, "sell") == 0)
             done["sell"] += 1
             self.settled(done, waiting=0)
-        market.exits.clear()
+        market.leaving.clear()
 
     @contextmanager
     def step(self, service: str, step: str) -> Iterator[None]:
