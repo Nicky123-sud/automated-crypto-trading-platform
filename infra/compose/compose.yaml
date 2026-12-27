@@ -214,6 +214,9 @@ services:
       API_ENV: ${API_ENV:-production}
       TRADING_MODE: ${TRADING_MODE-paper}
       TRADEPLAT_ENGINE_CONFIG: /opt/engine-config/config.dry-run.json
+      # S6-16: alerts to the owner's Telegram; off unless both are set.
+      ALERT_TELEGRAM_TOKEN: ${ALERT_TELEGRAM_TOKEN:-}
+      ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
     volumes:
       - ../../engine/config:/opt/engine-config:ro
       - ../../config/risk.toml:/opt/config/risk.toml:ro

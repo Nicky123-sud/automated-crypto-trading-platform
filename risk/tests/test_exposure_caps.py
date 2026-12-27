@@ -235,4 +235,5 @@ def test_the_environment_factory_never_adjusts_the_inputs() -> None:
         "environment",
         "since",
         "watch",
+        "channel",
     }

@@ -308,6 +308,9 @@ def test_the_monitor_functions_belong_to_one_service_each(conn: Connection) -> N
         "monitor_round_done()": "risk_app",
         "alert_raise(uuid, text, text, text)": "risk_app",
         "alert_resolve(uuid, text)": "risk_app",
+        "alerts_due(interval)": "risk_app",
+        "alert_notified(uuid, uuid)": "risk_app",
+        "monitor_backup()": "risk_app",
         "monitor_last_round()": "api_app",
         "alert_acknowledge(uuid, uuid, uuid)": "api_app",
     }
@@ -317,7 +320,7 @@ def test_the_monitor_functions_belong_to_one_service_each(conn: Connection) -> N
                 conn, "SELECT has_function_privilege(:r, :s, 'EXECUTE')", r=role, s=signature
             )
             assert runs == (role == only,), (role, signature)
-        for table in ("bot_heartbeats", "monitor_rounds", "alerts"):
+        for table in ("bot_heartbeats", "monitor_rounds", "backup_runs", "alerts"):
             for privilege in ("INSERT", "UPDATE", "SELECT"):
                 may = one(
                     conn,

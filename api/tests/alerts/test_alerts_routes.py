@@ -64,6 +64,8 @@ def test_an_account_reads_its_own_alerts_and_nobody_elses(
         "times",
         "resolved_at",
         "acknowledged_at",
+        "notices",
+        "notified_at",
         "source",
     }
     assert (item["id"], item["kind"], item["severity"]) == (alert, "bot_silent", "critical")

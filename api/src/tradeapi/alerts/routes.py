@@ -41,7 +41,8 @@ UNAVAILABLE: Final = ApiError(
 NOT_FOUND: Final = ApiError(HTTPStatus.NOT_FOUND, "not_found", "Not found")
 
 _LIVE: Final = text(
-    "SELECT id, kind, severity, detail, opened_at, seen_at, times, resolved_at, acknowledged_at"
+    "SELECT id, kind, severity, detail, opened_at, seen_at, times, resolved_at, acknowledged_at,"
+    " notices, notified_at"
     " FROM alerts WHERE account_id = :account"
     " AND (resolved_at IS NULL OR acknowledged_at IS NULL) ORDER BY opened_at DESC, id DESC"
 )
@@ -51,7 +52,16 @@ _ACKNOWLEDGE: Final = text("SELECT alert_acknowledge(:actor, :account, :alert)")
 
 class AlertOut(BaseModel):
     id: UUID
-    kind: Literal["bot_silent", "balance_unknown", "stop_missing", "halted"]
+    kind: Literal[
+        "bot_silent",
+        "balance_unknown",
+        "stop_missing",
+        "halted",
+        "prices_stale",
+        "backup_failed",
+        "disk_low",
+        "memory_low",
+    ]
     severity: Literal["warning", "critical"]
     detail: str | None
     opened_at: datetime
@@ -60,6 +70,9 @@ class AlertOut(BaseModel):
     times: int
     resolved_at: datetime | None
     acknowledged_at: datetime | None
+    notices: int
+    """How often it was told: written to the log and sent outside, if that is switched on."""
+    notified_at: datetime | None
     source: Literal["simulated"] = "simulated"
 
 
