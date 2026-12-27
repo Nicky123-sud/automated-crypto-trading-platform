@@ -21,6 +21,37 @@
   stroke-linejoin: round;
 }
 
+/* Password fields (TD-55) */
+.password-field {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* No width of its own: an input's default one is wider than a narrow phone leaves beside a button. */
+.password-field input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+.password-field button {
+  min-height: 44px;
+}
+
+.password-field button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--surface-hover);
+  font-weight: 600;
+}
+
+.password-advice meter {
+  width: 100%;
+}
+
+.password-advice p {
+  margin: 0;
+}
+
 /* Buttons */
 .btn {
   min-height: var(--control-md);
@@ -145,7 +176,7 @@
   box-shadow: var(--shadow-1);
 }
 
-.metric-card h3 {
+.metric-card h2 {
   margin: 0;
   color: var(--text-secondary);
   font: var(--type-label);
@@ -422,6 +453,8 @@
 
 .filters fieldset {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -551,4 +584,13 @@ a.nav-item:hover {
 
 .brand-accent {
   color: var(--teal-text);
+}
+
+/* A table or list right under its source and time. */
+.as-of + :is(.table-scroll, dl) {
+  margin-top: var(--space-2);
+}
+
+.data-table th .muted {
+  font-weight: 400;
 }

@@ -78,9 +78,28 @@ A run that cannot read the exchange is `stale` (R5c). The first run confirms bal
 ### 2.2 The practice account's books (S4-21, ADR-017)
 For an account labelled `simulated`, `riskengine.practice` supplies balances, exposure and prices. The bot reports each fill to `POST /v1/practice/fills` and its complete list of open orders to `POST /v1/practice/orders` (S4-22), and each exit order that closed unfilled to `POST /v1/practice/closed-orders` (TD-51). It also records each entry signal and what became of it at `POST /v1/practice/signals` (S4-26); that record decides nothing, never halts, and if it fails the bot counts the failure, keeps the record and sends it again on the next loop. `engine/practicefeed` writes prices, equity snapshots and a reconciliation run, as its own database role `feed_app` (TD-42). Nothing here reads Freqtrade's database. Run the whole loop with `risk/e2e/practice_run.py`.
 
+**Equity from before a fill (TD-62, #420).** The feed records equity every ten seconds, and a fill reaches the books at once. While the newest equity value is not newer than the last fill, an entry that passes the day, the capital and the floor checks is refused with `equity_older_than_fill`. The comparison uses the time of the value that is really used, and is made again under the account's lock before an approval is recorded. It never pauses the day, and the next value ends it, so after each fill the next entry waits up to about ten seconds. A testnet account has no practice books; its balance feed (#326) must meet the same rule.
+
 **The monitor (S6-16).** `riskengine.monitor` runs inside the risk service and looks at every heard practice account every 10 seconds. The bot reports each 15 seconds to `POST /v1/practice/heartbeat`. Forty-five seconds of silence raise a warning. Two minutes of silence with an approved configuration or an open position raise an account L2 halt (reason `bot_silent`); a bot in cash raises an alert only. The monitor can raise a halt and never clear one. It decides no entry: every entry check works without it. `riskengine.notify` can send its alerts, as fixed words, to the owner's Telegram; it is off by default and reads nothing back. Times, limits and cases: `docs/operations/MONITORING_AND_ALERTING.md`.
 
 The strategy base rounds a stop down to the pair's price tick before it asks. Without that, the exchange-filter check refused almost every computed stop as `price_off_tick`.
+
+### 2.3 What the dashboard reads (S4-17, S4-18)
+`GET /api/v1/accounts/{account_id}/risk` and `.../positions` (`tradeapi.risk_read`) show the state the risk service decides on. They decide nothing, write nothing and never call the risk service. Freqtrade's database is not read (ADR-011).
+
+| Value | Source | Not known when |
+|---|---|---|
+| Limits | Platform maximums: `tradecore.config`. In force: the same `config/risk.toml` the risk service reads, mounted read only. A stricter value per account does not exist yet and is null | The file cannot be read |
+| Equity | Newest periodic snapshot | None, or older than 90 seconds |
+| Daily loss | Start-of-day snapshot and equity; the pause row | No start-of-day snapshot within 5 minutes of 00:00 UTC, or no equity |
+| Capital floor | `capital_floor_state` | No starting capital |
+| Exposure | Holdings at the best bid plus approved entries that may still fill, as the caps count it | A held pair's price is older than 30 seconds, no equity, or the books are not trusted |
+| Positions | The recorded fills, at average cost (A71) | The last comparison of the books is unexplained, missing since the last start, or older than 120 seconds |
+| Stop | The open stop orders the bot lists | The bot was not heard, or sent no complete list, in the last 2 minutes. It sends an unchanged list again every minute |
+
+A stop is `confirmed` only if listed stops cover the whole position, and `missing` if they do not. "Confirmed" means the practice bot reports it: a simulated stop is on no exchange. Tests compare exposure, average cost and the age limits with the code that enforces them. A testnet account has no reconciled positions yet (S4-24), so exposure and positions are unavailable for it.
+
+A limit is the point where the service refuses or halts. It is not a promise that a loss stays below it.
 
 ## 3. Pipeline order inside the risk service
 

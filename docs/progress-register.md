@@ -82,6 +82,40 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N", because it changes an ADR.
 - **Next recommended task:** the owner's laptop checks (#11, #323, #43).
 
+## 2026-12-27 TD-55 item 4 (#382): show a typed password, and advice while choosing one (Claude Code, cloud session)
+- **Objective:** every password field can be shown and hidden, and a person choosing a password sees whether it is easy to guess.
+- **Implementation completed:** one shared `PasswordField` in the four forms (sign-in, joining, reset, settings). Its Show button works by keyboard and pointer; the field is masked again when the form is sent, refused by the browser or cleared. Where a password is chosen, a bar and a sentence advise on length, common words, rows of keys and repeats.
+- **Technical decisions:** the advice never decides and never says "safe" or "strong", and its bar never fills; the API's rule is unchanged. Spelling services are switched off on the field. No new package. The exchange key and secret fields are unchanged.
+- **Files changed:** `web/src/components/PasswordField.tsx`, `web/src/lib/passwordAdvice.ts`, the four forms, `components.css`, tests, documents.
+- **Tests executed (VERIFIED, cloud session):** web 915 passed; the five new browser tests passed in Chromium against a stand-in API. Against the real API, and in Firefox: CI.
+- **Security findings:** none new. This closes ASVS 2.1.8 and 2.1.12, the last open items of #382.
+- **Known limitations:** the word list is short and English; leaked passwords are not checked (#254 Part B). The advice is a hint, not a measure of strength.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the rest of #335.
+
+## 2026-12-26 S4-17 Part A and the read for S4-18 (#297, #298): risk state and open positions (Claude Web, cloud session)
+- **Objective:** the dashboard can show how close an account is to each limit, and whether each position has its stop, without working anything out itself.
+- **Implementation completed:** `GET /api/v1/accounts/{account_id}/risk` and `.../positions`, read only, for practice accounts (a testnet account answers unavailable where nothing is reconciled yet). Migration 0037 with four read functions. The API container gets the risk service's limits file, read only.
+- **Technical decisions:** the ticket's separate `/stops` read is the `stop` of each position, so a position and its stop come from one read. What the risk service would not trust (old equity, old prices, books not compared) is null with a fixed reason. A stop is confirmed only if the bot was heard and sent a complete list of its open orders, both within two minutes, and the listed stops cover the whole quantity. So the bot now sends an unchanged list again every minute, and `practice_order_lists.taken_at` keeps that time: `listed_at` also moves with a fill's report, which says nothing about a stop (review finding). Shares are rounded to the side that looks worse. No limit or risk rule changes.
+- **Files changed:** `api/src/tradeapi/{risk_read/,account/routes.py,app.py,settings.py}`, `db/migrations/versions/0037_risk_status_reads.py`, `engine/strategy/base.py`, `infra/compose/compose.yaml`, `api/openapi.json`, `web/src/api/schema.ts`, tests, architecture and security documents, both ticket files, BACKLOG.
+- **Tests executed (local, VERIFIED):** database 919 passed; the bot's own tests in the pinned Freqtrade: 114 ran with 17 errors, each a public exchange host this machine cannot reach (the same 17 without this change; NOT VERIFIED until CI runs them); API 1,794 (one failed, the list of settings, corrected and passed again); engine and risk 2,367 passed, 4 skipped (testnet key). Known answers for limits, cost and exposure; stale, missing and unknown states; another account is 404 and refused by each database function. Exposure, average cost and the age limits are compared with the code that enforces them. The downgrade restores the previous shape.
+- **Security findings:** none open. No new table right except four columns of `daily_loss_pauses` under forced row-level security; the cross-account probes are refused.
+- **Known limitations:** a practice stop is confirmed by the bot's own list, because a simulated stop is on no exchange. A stricter limit per account does not exist yet, so it is null. The unrealised result does not include the fee of selling. NOT VERIFIED: the compose mount in a running stack (CI).
+- **Outstanding dependencies:** The Risk Management page (Part B) and the Positions page (#298) follow.
+- **Next recommended task:** #297 Part B and #298, the two pages.
+
+## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
+- **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
+- **Implementation completed:** the risk service now reads whether the practice books hold a fill that is not older than the newest equity value. If so, an entry that passes the day, capital and floor checks is refused with `equity_older_than_fill`, until the feed's next value (about ten seconds). The question is asked for the time of the very value the decision uses, and again under the account's lock before an approval is recorded (both from the independent review of 82a4302).
+- **How it was found:** the practice check of PR #419 failed (VERIFIED in its log). A sale took the day's loss above 2% at 11:00:02, exactly at a change of candle, and the service approved two entries at 11:00:03 on the value from before the sale. The gap is on `main` since #341. Freqtrade's wait until the next candle hid it. Only simulated money was ever involved.
+- **Technical decisions:** a refusal and not a pause, because it lasts seconds. It comes after the day and floor checks, so a loss that is already visible is still named and still pauses the day. No limit, no feed interval and no table changed.
+- **Files changed:** `risk/src/riskengine/{app,pipeline,snapshots}.py`, `risk/tests/{test_practice_db,test_equity_capital}.py`, `risk/e2e/{practice_run,practice_screens}.py`, `web/src/features/signals/words.ts`, RISK_ENGINE_ARCHITECTURE, BACKLOG, the ticket file, this file.
+- **Tests executed (local, VERIFIED):** risk service 916 passed on a fresh database; each of the five new database tests fails without its part of the change. The practice run with the real bot: all checks passed. The signals page 11 passed. Ruff, mypy, the no-float check and the governance check are clean.
+- **Also in this pull request, tests only (`risk/e2e`):** the practice run on `main` (2af61a9) failed because its script gave the bot's own API another port, or none. The launcher ends a bot that is silent on port 8080 for 300 seconds (S6-14), so a healthy bot was ended whenever the run lasted longer than that after its last restart (VERIFIED in the log: 12:25:40 to 12:30:40). The script now uses the real port, and the run checks that the launcher never ended the bot. The real configuration was never affected. Two checks of the signal record depended on the minute the run started, one of them because of this change: the bot reports the first refusal of a candle, which can now be `equity_older_than_fill`. The script now works out from the run which reason must show for each pair and version, counts only the bot's own requests, and has one signal that is certain never to be asked for (VERIFIED: whole run passed locally, 6:17).
+- **Security findings:** none. The change can only refuse more, and reads two tables the service already reads, for its own account.
+- **Known limitations:** a fall in price between two rounds of the feed, without a sale, is seen at the next round. The balance feed of a testnet account does not exist yet and must meet the same rule (#326).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** bring it into PR #419.
 ## 2026-12-27 CO-7 (#29) and CO-1 (#2): evidence for the CodeQL alerts and branch protection (Claude Code, owner's laptop)
 - **Objective:** record the closing evidence for #29, and the part of the #2 evidence that GitHub's API can give.
 - **#29, VERIFIED (GitHub API, 27 Dec 2026):** code-scanning alerts 1 (`engine/keycheck/__main__.py`) and 2 (`.github/scripts/governance_check.py`) are both `fixed` since 2026-12-03 21:57:33 UTC, the scan after PR #34 (`c490963`). Neither was dismissed, so the code change closed them. No code-scanning alert is open. The latest CodeQL run on `main` (`2af61a9`) succeeded: [run 52107594669](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/52107594669). The unchanged output is tested in the CO-7 entry of 3 Dec below. The owner reports the same result from their own check.
@@ -93,6 +127,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the CodeQL row of `docs/security/SECURITY_CONTROLS.md` still says "tracked in #29"; that file needs the owner's "merge N", so it is not changed here.
 - **Outstanding dependencies:** the owner's two steps for #2.
 - **Next recommended task:** CO-3 (#11), the read-only key check with the owner.
+
+## 2026-12-25 S2-15f (#288): accessibility checks and screenshots of every page (Claude Code, cloud session)
+- **Objective:** a pull request that breaks how a page looks, reads or is reached by keyboard fails in CI.
+- **Implementation completed:** made-up answers (`web/e2e/fixtures/`, every source `simulated`; a test proves no application file imports them); 136 reference pictures (sign-in, Overview, Orders, backtest list and detail; both themes; 375, 768, 1024 and 1440 px; ready, unavailable, stale, halted; at most 0.1% may differ); axe on every page and on sign-in, joining and the new-password page (20 screens with sign-in); every control reached by keyboard with a visible focus; no sideways scrolling at 320 px. The axe check found three faults, now fixed: the chart was announced as a picture but holds a link, the metric cards skipped a heading level, and "Not trading because" had no main heading. After taking in the later pages it found two more, also fixed: two buttons on Strategies were announced by other words than they show, and the date filter was 4 px too wide at 320 px and lost its focus outline on the calendar button.
+- **Files changed:** `web/e2e/{fixtures,matrix}/`, `web/playwright.config.ts`, `web/src/fixtures-not-reachable.test.ts`, `web/package.json`, `pnpm-lock.yaml`, small fixes in `web/src/`, `docs/development/`, `docs/tooling-inventory.md`, ticket file, this register.
+- **Tests executed (VERIFIED, local, in the pinned Playwright image):** 95 of 95 passed (61 accessibility, 34 picture tests) on the merged pages; web suite 890 passed; lint, types and production build passed. The checks now also fail when a page that should be ready asks for something without a made-up answer: that had made Orders look unavailable in its own reference picture. GitHub's first run on the merged pages (86f619b) failed on 4 of 136 pictures: the sign for STALE DATA (◷) is not in the Inter font that we serve, so each computer drew it with a font of its own, in another width. The same 628 and 630 pixels appeared locally once other fonts were added to the image. The sign is now ↺, which Inter has; a test reads the font file and fails for any sign on any page that Inter lacks. The 32 "stale" pictures were made again, and all 95 checks pass with and without the other fonts. GitHub's repeat (ed6af9f) passed.
+- **Security findings:** one new development-only package, `@axe-core/playwright` 4.14.1 with `axe-core` 4.14.1 (MPL-2.0; D7); `pnpm audit`: no known vulnerabilities.
+- **Known limitations:** the pictures add about 12 MB to the repository, and more each time they change. The checklist for a person (screen readers, zoom, high contrast) is not done, so #288 stays open.
+- **Outstanding dependencies:** a person for `docs/development/ACCESSIBILITY_CHECKLIST.md`. PR #419 added the Positions and Risk Management pages, retook the pictures that show the menu, and checks sideways scrolling at 320, 360, 768, 1280 and 1440 px (criterion 10 of #276): 122 of 122 checks passed locally in the pinned image.
+- **Next recommended task:** close the S2-15 epic (#276) when its criteria have evidence.
 
 ## 2026-12-27 Backlog, ticket files and status tables brought up to `main` (Claude Web, cloud session)
 - **Objective:** the documents show what is merged, so that the next session starts from the truth.
@@ -124,16 +168,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** #335 stays open: partial fills, the remaining recovery cases and the run on the owner's computer. A refusal by a risk limit is recorded but no screen shows it yet (#331). The environment badge still says UNVERIFIED (#277), and prices are not part of this run.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
 - **Next recommended task:** #331, so that the owner sees why a signal was refused.
-## 2026-12-26 S4-26 Part A (#331): every entry signal of the practice bot is recorded once, with what became of it (Claude Web, cloud session)
-- **Objective:** the owner can see what the bot wanted to do and why it did or did not trade. Part A is the record and its read; Part B is the page.
-- **Implementation completed:** migration 0033 (`trading_signals`, written only through `trading_signal_record`, read only through `trading_signal_page`); `POST /v1/practice/signals` on the risk service; the strategy base records each entry signal of a loop on the next one (approved, refused or not asked, with a fixed reason word); `GET /api/v1/accounts/{account_id}/signals`.
-- **Technical decisions:** one row for each strategy, configuration version, pair and candle. The link to the decision is the bot's own request id, never a match on price or time. "Not asked" never replaces an answer and a refusal never replaces an approval; a second approval in the same candle (the first entry was cancelled) replaces the first. A refusal shows the risk service's own reasons, those of the first refusal with that answer. The API reads through a function, so it still has no access to `risk_approvals`.
-- **Files changed:** `db/migrations/versions/0033_trading_signals.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_client,risk_http}.py`, `api/src/tradeapi/{app.py,orders/routes.py,orders/signals.py}`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, three architecture documents, this file.
-- **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
-- **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
-- **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
-- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0033 follows 0032 (TD-54) since 26 Dec 2026.
-- **Next recommended task:** S4-26 Part B, the Trading signals page.
 ## 2026-12-26 TD-60 (#400): an approval that waited behind a withdrawal is refused (Claude Web, cloud session)
 - **Objective:** "approved" is answered only for a configuration that can take effect.
 - **Implementation completed:** migration 0036 changes `strategy_config_approve` only. An approval whose transaction began before a withdrawal of the same strategy records nothing and answers `superseded`, an answer the API already knows.
@@ -184,6 +218,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
 
 
+## 2026-12-26 S4-17 Part B (#297) and S4-18 (#298): the Risk Management and Positions pages (Claude Web, cloud session)
+- **Objective:** the owner sees how close an account is to each limit, and whether every open position has its stop.
+- **Implementation completed:** `/risk` (halts and pauses, equity, daily loss used, distance to the floor, limits, stops, exposure, recent risk events) and `/positions` (pair, stop, unrealised result, quantity, cost, price). Both are links in the menu. They read the two endpoints of Part A every 30 seconds.
+- **Technical decisions:** the browser works out no figure: it groups thousands and moves the decimal point of a fraction, on the text it received, and never rounds. Null reads "UNAVAILABLE" with the API's reason. Only the state `confirmed` looks calm; a missing stop, an unknown stop and any state this page does not know get a banner above the figures and a warning in the row. A position's stop stays visible on a phone; the other columns move to its details. Limits are named platform maximums, with the line that a limit is not a guarantee.
+- **Files changed:** `web/src/features/{risk,positions}/`, `web/src/app/(app)/{risk,positions}/`, `web/src/api/reads.ts`, `web/src/lib/{money,useAccountRead}.ts`, `web/src/components/{Figures.tsx,components.css}`, `web/src/features/shell/nav.ts`, their tests, `web/e2e/risk-positions.spec.ts`, `docs/brand/DESIGN_SYSTEM.md`, this file.
+- **Tests executed (local, VERIFIED):** 926 web tests and lint pass on main at #404; types and build passed together with Part A. Tests cover halted, paused, old, unavailable, no position and each stop state. Pictures at 1440, 1024, 375 and 320 px in both themes: no page wider than the screen.
+- **Security findings:** none. No change to the proxy, the API client, session or role logic, or any backend file. No browser storage. No new package.
+- **Known limitations:** no stricter limit per account exists, so the page says none is set. The unrealised result does not include the fee of selling. NOT VERIFIED: `web/e2e/risk-positions.spec.ts` (runs in CI only).
+- **Outstanding dependencies:** Part A and TD-60 (#416) first; independent review; the owner's "merge N".
+- **Next recommended task:** the accessibility checks and reference pictures (#288) take in both pages.
+
 ## 2026-12-26 S4-26 Part B (#331): the Trading signals page (Claude Code, cloud session)
 - **Objective:** the owner sees each time the practice bot's strategy wanted to buy, and why it did or did not.
 - **Implementation completed:** `/signals` lists the recorded signals, newest candle first, with the outcome, the order's own state for an approved signal, every reason in plain words, prices, stop, strategy version and source. A menu link stands beside "Not trading because".
@@ -194,6 +239,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** practice accounts only, as in Part A. The page is read once per visit and does not refresh itself.
 - **Outstanding dependencies:** Part A, #293 (the shared reads file), an independent review and the owner's "merge N".
 - **Next recommended task:** S2-15f (#288), the reference pictures.
+
+## 2026-12-26 TD-61 (#417): a random request ID no longer looks like a card number (Claude Code, cloud session)
+- **Objective:** the `dast` check fails only for a real finding.
+- **Implementation completed:** a generated request ID is the same random UUID in four groups of 8 characters, so at most 8 digits can stand in a row. The shortest card number that ZAP looks for has 12.
+- **Files changed:** `api/src/tradeapi/errors.py`, `api/tests/test_api_errors.py`, the ticket and the backlog.
+- **Tests executed (VERIFIED, local):** 1,737 API tests passed and 1 failed in the full run (it expected the old 32 characters). After its correction the 75 tests of the error model and the log pass, with lint and types. With `main` at `7612b93` merged in, all 1,842 API tests, lint and types pass.
+- **Security findings:** none. All random bits are kept. The ZAP rule and `zap_gate.py` are unchanged, and an ID that a caller sends is accepted as before.
+- **Known limitations:** the cause of the red check on PR #407 is INFERRED: the stored ZAP report was not opened.
+- **Outstanding dependencies:** none: the owner wrote "merge 418" on 27 Dec 2026.
+- **Next recommended task:** the open pull requests of the security lane.
 
 ## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
 - **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
@@ -227,7 +282,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
 - **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
 - **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
-- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0031 and 0032 are reserved by other branches: whichever merges second is re-pointed.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0033 follows 0032 (TD-54) since 26 Dec 2026.
 - **Next recommended task:** S4-26 Part B, the Trading signals page.
 
 
