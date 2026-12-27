@@ -20,9 +20,11 @@ async function walk(page: Page): Promise<{ stops: number; expected: number; bad:
     visible.forEach((e, i) => (e.dataset.walk = String(i)));
     return visible.length;
   });
+  // A date field has four stops of its own: month, day, year and the calendar button.
+  const presses = expected + 3 * (await page.locator("input[type=date]:visible").count()) + 5;
   const seen = new Set<string>();
   const bad = new Set<string>();
-  for (let i = 0; i < expected + 5 && seen.size < expected; i++) {
+  for (let i = 0; i < presses && seen.size < expected; i++) {
     await page.keyboard.press("Tab");
     const stop = await page.evaluate(() => {
       const e = document.activeElement;
