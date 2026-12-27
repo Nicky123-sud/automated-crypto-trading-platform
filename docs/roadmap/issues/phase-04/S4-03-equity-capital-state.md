@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-03 |
 | Phase | 4: Risk and execution |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | **DONE** (PR #200, `14058f8`) |
 | GitHub | #61 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:risk` |
 | Depends on | S4-02 (stack on it while unmerged); **TD-17 (#191, caller authentication) must be merged first: S4-03 is the first ticket that lets the service approve**; O12 decided (A44: 00:00 UTC); O10 decided with conditions (A45) |

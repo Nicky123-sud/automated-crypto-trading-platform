@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-07 |
 | Phase | 2: Backend and owner dashboard (technical debt from the review of PR #138, S2-06) |
-| State | **READY** (8 Dec 2026: the owner approved crypto-shredding with nine acceptance conditions, A48, and named TD-07 for implementation). Works after S2-13a in the Phase 2 track |
+| State | **DONE** (PR #173, `41c510d`) |
 | GitHub | #140 |
 | Labels | `priority:high`, `type:security`, `area:backend`, `area:database` |
 | Depends on | S2-06 (DONE); S2-13a (#110, PR #171): invitations create users, so they must create the user's data key; stack on it while unmerged. TD-07 reworks S2-13a's email lookups (acceptance, viewer grant, users list) onto the blind index and the per-user DEK. Design decided by the owner (A48, 8 Dec 2026). O22 (legal opinion, retention periods, ODPC registration) stays open and does not block this ticket |

@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-11 |
 | Phase | 2: Backend and owner dashboard |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | **DONE** (PR #181, `e07614d`) |
 | GitHub | #45 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:critical`, `type:security`, `area:devops` |
 | Depends on | S2-09 (DONE), S2-10 (stack on it while unmerged); Playwright, Trivy and OWASP ZAP approved by the owner (A43) |

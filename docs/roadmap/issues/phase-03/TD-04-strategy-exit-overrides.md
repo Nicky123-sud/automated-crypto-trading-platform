@@ -6,7 +6,7 @@
 |---|---|
 | ID | TD-04 |
 | Phase | 3: Trading research and backtesting (technical debt from the #122 review) |
-| State | REFINED (7 Dec 2026). Not READY until Claude Web marks it READY |
+| State | **DONE** (PR #156, `6cf8279`) |
 | GitHub | #134 |
 | Labels | `priority:high`, `type:security`, `area:trading`, `area:risk` |
 | Severity | MEDIUM (no concrete strategy exists yet, so not exploitable today) |

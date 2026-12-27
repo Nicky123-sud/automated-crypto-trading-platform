@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-54 |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN REVIEW** (25 Dec 2026). Direction chosen by the owner on a decision card, 25 Dec 2026, 13:22 UTC: "A one-time link from you" |
+| State | **DONE** (PR #407, `29b637f`) |
 | GitHub | #381 |
 | Labels | `priority:medium`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | TD-31 Part A (#254), S2-13b (#110) |

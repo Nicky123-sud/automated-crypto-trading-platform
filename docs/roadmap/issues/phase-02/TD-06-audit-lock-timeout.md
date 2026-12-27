@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-06 |
 | Phase | 2: Backend and owner dashboard (technical debt from the review of PR #138, S2-06) |
-| State | REFINED (7 Dec 2026). Not READY until Claude Web marks it READY |
+| State | **DONE** (PR #155, `7226796`) |
 | GitHub | #139 |
 | Labels | `priority:high`, `type:security`, `area:backend` |
 | Depends on | S2-06 (#40, DONE, PR #138). Must land before any Phase 3 or 4 engine code writes audit rows |

@@ -341,6 +341,7 @@ def take(database: Database, folder: Path, key: bytes) -> Path:
         why = exc.what if isinstance(exc, BackupError) else type(exc).__name__
         with contextlib.suppress(OSError):  # the folder itself may be what failed
             _log(folder, ok=False, error=why)
+        _tell(database, ok=False)
         if isinstance(exc, BackupError):
             raise
         raise BackupError(
@@ -349,7 +350,25 @@ def take(database: Database, folder: Path, key: bytes) -> Path:
         ) from exc
     for old in backups(folder)[:-KEEP]:
         old.unlink()
+    _tell(database, ok=True)
     return path
+
+
+GOOD_RUN: Final = """
+INSERT INTO backup_runs (id, finished_at, ok, last_good_at)
+VALUES (1, clock_timestamp(), true, clock_timestamp())
+ON CONFLICT (id) DO UPDATE SET finished_at = excluded.finished_at, ok = true,
+  last_good_at = excluded.last_good_at"""
+FAILED_RUN: Final = """
+INSERT INTO backup_runs (id, finished_at, ok) VALUES (1, clock_timestamp(), false)
+ON CONFLICT (id) DO UPDATE SET finished_at = excluded.finished_at, ok = false"""
+
+
+def _tell(database: Database, *, ok: bool) -> None:
+    """Tell the running system (S6-16), which raises an alert. The log above stays the record: the
+    database may be down, or older than this table."""
+    with contextlib.suppress(BackupError, OSError):
+        database.sql(DATABASE, GOOD_RUN if ok else FAILED_RUN)
 
 
 def _take(database: Database, folder: Path, key: bytes) -> Path:
