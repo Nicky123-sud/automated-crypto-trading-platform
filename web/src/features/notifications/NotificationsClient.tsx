@@ -34,10 +34,13 @@ export function NotificationsClient() {
   const result = useRef<HTMLDivElement>(null);
   const moreInFlight = useRef(false);
   const markInFlight = useRef(false);
+  /** The round on screen: an older page that was asked for before a mark no longer fits the list. */
+  const shownRound = useRef(0);
 
   useEffect(() => {
     if (accountId === null) return;
     let live = true;
+    shownRound.current = round;
     void readAlertHistory(accountId).then((page) => {
       if (live) setEarlier(historyView(page));
     });
@@ -54,8 +57,9 @@ export function NotificationsClient() {
   const more = useCallback(async () => {
     if (accountId === null || earlier.kind !== "ready" || !earlier.nextCursor) return;
     const next = historyView(await readAlertHistory(accountId, earlier.nextCursor));
+    if (shownRound.current !== round) return;
     setEarlier((shown) => appended(shown, next));
-  }, [accountId, earlier]);
+  }, [accountId, earlier, round]);
 
   async function mark(alertId: string) {
     if (accountId === null) return;
@@ -88,7 +92,7 @@ export function NotificationsClient() {
             {marked ? (
               <AlertBanner tone="positive">The alert is marked as seen.</AlertBanner>
             ) : (
-              <AlertBanner tone="warning">The alert could not be marked as seen. It is still open below.</AlertBanner>
+              <AlertBanner tone="warning">The mark could not be confirmed. The list below shows the current state.</AlertBanner>
             )}
           </div>
         )
