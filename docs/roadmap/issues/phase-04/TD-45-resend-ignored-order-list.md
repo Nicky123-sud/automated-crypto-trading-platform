@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-45 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 24 Dec 2026 from the independent review of PR #346 (follow-ups 1 and 2). Not READY |
+| State | **DONE** (PR #379, `ce64b74`) |
 | GitHub | #351 |
 | Labels | `priority:medium`, `type:bug`, `area:risk`, `area:trading` |
 | Depends on | S4-22 (#327), PR #346 |

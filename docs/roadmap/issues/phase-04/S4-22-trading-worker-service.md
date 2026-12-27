@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-22 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | Practice part **DONE** (PR #346, `a85b0fa`); the testnet worker is not authorised |
 | GitHub | #327 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:critical`, `type:feature`, `area:trading`, `area:devops` |
 | Depends on | S4-12 (#70), S4-07b (#235), TD-39 (#319), S4-10 (#68), S4-20 (#325), S4-21 (#326) |

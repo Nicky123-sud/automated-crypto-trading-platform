@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-47 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 25 Dec 2026 from the independent review of PR #354. Not READY |
+| State | **DONE** (PR #362, `a6dabc3`) |
 | GitHub | #359 |
 | Labels | `priority:critical`, `type:bug`, `area:trading` |
 | Depends on | S4-10 (#68), TD-39 (#319) |

@@ -51,7 +51,7 @@ docker compose -f infra/compose/compose.yaml logs freqtrade | grep -E "launcher:
 | `cash: no_approved_configuration` | None is in force. A new approval that raises risk waits 24 hours | Approve one, or wait |
 | `cash: risk_service_not_configured` | `TRADEPLAT_ACCOUNT_ID` is empty or wrong | Set it in `infra/compose/.env`, then `up -d` |
 | `cash: risk_service_unavailable` | The risk service did not answer at the start | Check that `risk` is healthy. The bot changes by itself once it answers |
-| `cash: several_strategies_in_force` | Two strategies are approved; one bot runs one | Withdraw the one you do not want (`POST /api/v1/configs/{config_id}/withdraw`, with your hardware key). The screen for it comes with S3-09b |
+| `cash: several_strategies_in_force` | Two strategies are approved; one bot runs one | Withdraw the one you do not want, on the Strategies page (`/strategies`), with your hardware key |
 | `cash: strategy_not_available` | The approved strategy has no file in this version of the platform | Approve one that exists |
 | `cash: configuration_invalid` | A stored configuration does not match its approved content | Treat it as a security incident: keep the database and find out what changed the row |
 | `cash: parameters_refused` | The strategy did not load with exactly the approved parameters and candle size. The line before gives the reason | Propose and approve a corrected version |
@@ -103,9 +103,29 @@ Compose passes these to the `api` service only; empty means the feature is off. 
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` | `localhost`, `http://localhost:3000` | Security-key routes answer 503 |
 | `FREQTRADE_DRYRUN_ACCOUNT_ID` | The owner's account id | Portfolio and metrics are `unavailable` for everyone |
 | `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD` | From `.env`, the bot's own values | Compose refuses to start |
-| `TRADING_MODE` | `paper` (compose's own default) | The dashboard shows an unverified environment |
+| `TRADING_MODE` | `paper` (compose's own default) | The dashboard shows an unverified environment and the risk service refuses every entry |
 
-`TRADING_MODE` is only a declaration: `development`, `testnet` or `paper`. `GET /api/v1/environment` checks it against the bot's configuration and answers `unverified` with reasons if they disagree. No value turns on live trading. The API's log line `trading_environment` shows the same answer at start.
+`TRADING_MODE` is only a declaration: `development`, `testnet` or `paper`. `GET /api/v1/environment` checks it against the bot's configuration and answers `unverified` with reasons if they disagree. No value turns on live trading. The risk service makes the same check on every decision: while the answer is `unverified`, every entry is refused with `environment_unverified`, and exits and stops keep working. The log line `trading_environment` of the API and of the risk service shows the answer at start.
+
+## Unattended running (S6-14)
+
+`compose.yaml` gives every service `restart: unless-stopped`, a memory and a CPU limit, and a log of at most 50 MB.
+
+| Service | Memory | CPUs | At its memory limit |
+|---|---|---|---|
+| `db` | 2 GB | 2 | One connection's process is ended and PostgreSQL recovers from its log |
+| `redis` | 256 MB | 0.5 | It restarts empty: prices refill, sessions are in PostgreSQL |
+| `freqtrade` | 1.5 GB | 2 | It restarts and takes its open positions and stops from its volume |
+| `api` | 768 MB | 2 | It restarts; the dashboard shows "unavailable" until then |
+| `risk` | 512 MB | 1 | It restarts; every entry is refused until then |
+| `web` | 512 MB | 1 | It restarts |
+| `marketfeed`, `practicefeed` | 256 MB each | 0.5 each | It restarts; without a fresh balance every entry is refused |
+
+Together that is at most 6.25 GB, which Docker Desktop must be allowed to use. PostgreSQL's own memory settings are fixed in `compose.yaml`, because the image otherwise sizes them from the whole computer.
+
+The launcher ends a bot whose web server has not answered for five minutes (for example when it started without internet). Compose then starts it again. On a network that blocks Binance this repeats, and `status` counts it.
+
+Docker does not restart a service that runs but is unhealthy. `status` shows it.
 
 ## Troubleshooting
 

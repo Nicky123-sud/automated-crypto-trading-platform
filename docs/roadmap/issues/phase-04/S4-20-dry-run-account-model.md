@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-20 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | **DONE for practice** (PR #341, `2e81675`; ADR-017) |
 | GitHub | #325 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:critical`, `type:research`, `area:risk` |
 | Depends on | S4-01 (ADR-011), S4-09 (#67), S4-12 (#70) |

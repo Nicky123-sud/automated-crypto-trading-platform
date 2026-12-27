@@ -4,7 +4,7 @@
 |---|---|
 | ID | S6-15 |
 | Phase | 6: Paper trading and operational monitoring |
-| State | **READY** by Claude Web, 26 Dec 2026, local only. It does not wait for the 72-hour run of #332 |
+| State | **DONE** (PR #401, `475f6d8`) |
 | GitHub | #333 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:high`, `type:feature`, `area:devops` |
 | Depends on | S6-14 (#332), TD-07 (#140, DONE) |

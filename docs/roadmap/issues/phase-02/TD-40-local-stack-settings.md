@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-40 |
 | Phase | 2: Backend and owner dashboard |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | **DONE** (PR #340, `d975315`) |
 | GitHub | #321 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:high`, `type:bug`, `area:devops`, `area:backend` |
 | Depends on | S2-05 (#39, DONE), S2-08 (#42, DONE). Before S2-05b (#221) |

@@ -1,33 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 
-import { type ApiResult, type Bot, createClient, type Halt, type Prices } from "@/api/client";
+import { type Bot, createClient, type Halt, type Prices } from "@/api/client";
 import { HaltBanner } from "@/components/HaltBanner";
 import { StatusBadge } from "@/components/StatusBadge";
 import { haltView } from "@/features/overview/view";
+import { usePolled } from "@/lib/usePolled";
 
+import { EnvironmentPill } from "./EnvironmentPill";
 import { botNote, botStatus, priceFreshness } from "./top-bar";
-
-const REFRESH_MS = 15_000;
-
-function usePolled<T>(read: () => Promise<ApiResult<T>>): ApiResult<T> | null {
-  const [result, setResult] = useState<ApiResult<T> | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = async () => {
-      const next = await read();
-      if (live) setResult(next); // a failed read replaces the old answer
-    };
-    void load();
-    const timer = window.setInterval(() => void load(), REFRESH_MS);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, [read]);
-  return result;
-}
 
 /** The environment, the bot and the age of the prices, on every signed-in page. */
 export function StatusBarClient() {
@@ -38,8 +20,7 @@ export function StatusBarClient() {
   const freshness = priceFreshness(prices);
   return (
     <div className="status-bar" role="group" aria-label="Current state">
-      {/* S2-15d (#287) reads GET /api/v1/environment once S2-16a serves it. */}
-      <StatusBadge status="ENVIRONMENT UNVERIFIED" />
+      <EnvironmentPill />
       <span>
         <span aria-hidden="true">Bot </span>
         <StatusBadge status={botStatus(bot)} about="Bot" />

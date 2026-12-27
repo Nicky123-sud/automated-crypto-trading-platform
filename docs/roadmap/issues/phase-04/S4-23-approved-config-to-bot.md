@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-23 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | **DONE** (PR #358, `12d4fdf`) |
 | GitHub | #328 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
 | Depends on | S3-09 (#55), S4-09 (#67), S4-06 (#64) |

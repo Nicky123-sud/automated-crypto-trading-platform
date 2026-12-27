@@ -11,6 +11,9 @@ const STATUSES = {
   UNVERIFIED: { tone: "warning", symbol: "?" },
   "STALE DATA": { tone: "warning", symbol: "◷" },
   "STOPS CONFIRMED": { tone: "info", symbol: "✓" },
+  "LOCAL DRY-RUN": { tone: "info", symbol: "◇" },
+  "PAPER TRADING": { tone: "info", symbol: "◇" },
+  TESTNET: { tone: "info", symbol: "◆" },
   "ENVIRONMENT UNVERIFIED": { tone: "warning", symbol: "▲" },
 } as const;
 

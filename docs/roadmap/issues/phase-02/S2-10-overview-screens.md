@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-10 |
 | Phase | 2: Backend and owner dashboard |
-| State | REFINED (8 Dec 2026). READY only when the owner names it in the Claude Code prompt or Claude Web marks it |
+| State | **DONE** (PR #170, `6a69693`; chart: Lightweight Charts 5.3.0, approved by the owner 8 Dec) |
 | GitHub | #44 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:feature`, `area:frontend` |
 | Depends on | S2-09 (#43, PR #160); TD-10 (#161, current-session endpoint). Stack on the TD-10 PR while it is unmerged (A38) |

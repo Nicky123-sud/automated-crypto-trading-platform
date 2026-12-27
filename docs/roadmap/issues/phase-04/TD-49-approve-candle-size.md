@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-49 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 25 Dec 2026 from S4-23 (#328, PR #358). Not READY |
+| State | **DONE** (PR #376, `4b1097b`) |
 | GitHub | #361 |
 | Labels | `priority:medium`, `type:feature`, `area:backend`, `area:trading` |
 | Depends on | S4-23 (#328), TD-46 (#353), S3-14 (#323) |

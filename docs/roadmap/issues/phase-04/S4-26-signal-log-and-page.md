@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-26 |
 | Phase | 4: Risk and execution |
-| State | **READY** by Claude Web, 26 Dec 2026, for practice (simulated) accounts only. Part A: the record and its read. Part B: the page. #64, #67 and #327 stay open for their testnet parts and do not block this scope |
+| State | **DONE** (Part A PR #413, `4f8a524`; Part B PR #404, `ac593c0`), for practice (simulated) accounts only. Part A: the record and its read. Part B: the page. #64, #67 and #327 stay open for their testnet parts and do not block this scope |
 | GitHub | #331 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:medium`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S4-09 (#67), S4-06 (#64), S4-22 (#327), S2-15j (#283) |

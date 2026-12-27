@@ -27,7 +27,7 @@ import pytest
 from db import roles
 from engine.practicefeed.__main__ import Feed, Tick, public_bids
 from fastapi.testclient import TestClient
-from risk_signing import TEST_KEY, signing_client
+from risk_signing import TEST_KEY, paper, signing_client
 from riskengine import auth, practice
 from riskengine.app import create_app
 from riskengine.checks import PreTrade
@@ -95,7 +95,12 @@ class Practice:
         self.prices = dict(PRICES)
         self.engine = create_async_engine(url, poolclass=NullPool)  # leaves no connection open
         self.app = create_app(
-            self.engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=open_gate
+            self.engine,
+            TEST_KEY,
+            environment=paper,
+            limits=LIMITS,
+            practice_filters=FILTERS,
+            adjust=open_gate,
         )
         self.client: TestClient = signing_client(self.app)
 
@@ -376,7 +381,7 @@ def test_one_account_never_reads_or_writes_anothers_books(
 def test_with_per_account_keys_a_bot_reports_for_its_own_account_only(desk: Practice) -> None:
     key = b"k" * 40
     caller = auth.CallerKey(account_id=uuid.uuid4(), current=key, previous=None)
-    app = create_app(desk.engine, TEST_KEY, key_map={"bot-1": caller})
+    app = create_app(desk.engine, TEST_KEY, environment=paper, key_map={"bot-1": caller})
     client = TestClient(app)
 
     def sign(request: Any) -> None:
@@ -446,6 +451,7 @@ def test_an_approval_never_risks_more_than_half_a_percent(desk: Practice) -> Non
     quantity = D(approved["quantity"])
     at_stop = quantity * (entry - stop) + quantity * (entry + stop) * D("0.001")
     assert D(approved["risk_amount"]) == at_stop <= D(50)
+    assert D(approved["entry_price"]) == entry  # TD-37: the bot may not enter above it
     assert at_stop > D("49.5")  # and it is not simply tiny
 
 
@@ -512,16 +518,41 @@ def test_entries_wait_for_the_first_check_after_a_start(
     assert desk.ask()["reasons"] == ["reconciliation_pending"]
 
 
+def test_after_the_service_starts_only_a_later_check_lets_an_entry_through(desk: Practice) -> None:
+    """S6-14: the whole stack stopped and is back within two minutes. The last check still looks
+    fresh, but nothing has been compared since, so the entry waits."""
+    assert desk.ask()["decision"] == "approve"
+    engine = create_async_engine(desk.url, poolclass=NullPool)
+    restarted = create_app(
+        engine,
+        TEST_KEY,
+        environment=paper,
+        limits=LIMITS,
+        practice_filters=FILTERS,
+        adjust=open_gate,
+        since=datetime.now(UTC),
+    )
+    desk.client = signing_client(restarted)
+    assert desk.ask()["reasons"] == ["reconciliation_pending"]
+    desk.run(lambda conn: practice.reconcile(conn, desk.account, "timer"))
+    assert desk.ask("ETH/USDT")["decision"] == "approve"  # the first one took BTC's room
+
+
 def test_two_entries_at_once_never_both_take_the_last_exposure(desk: Practice) -> None:
     """Eight identical entries at the same moment; the pair cap has room for one."""
     with ThreadPoolExecutor(8) as pool:
         clients = [Practice.__new__(Practice) for _ in range(8)]
         for clone in clients:
             clone.__dict__.update(desk.__dict__)
-            engine = create_async_engine(desk.url)
+            engine = create_async_engine(desk.url, poolclass=NullPool)
             clone.client = signing_client(
                 create_app(
-                    engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS, adjust=open_gate
+                    engine,
+                    TEST_KEY,
+                    environment=paper,
+                    limits=LIMITS,
+                    practice_filters=FILTERS,
+                    adjust=open_gate,
                 )
             )
         answers = list(pool.map(lambda d: d.ask(), clients))
@@ -538,7 +569,9 @@ def test_a_repeated_request_gets_its_first_answer(desk: Practice) -> None:
 
 
 def test_without_the_test_hook_the_same_account_is_refused_at_the_gate(desk: Practice) -> None:
-    production = create_app(desk.engine, TEST_KEY, limits=LIMITS, practice_filters=FILTERS)
+    production = create_app(
+        desk.engine, TEST_KEY, environment=paper, limits=LIMITS, practice_filters=FILTERS
+    )
     desk.client = signing_client(production)
     answer = desk.ask()
     assert answer["decision"] == "refuse"

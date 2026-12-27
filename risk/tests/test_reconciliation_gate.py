@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from risk_signing import PAPER
 from riskengine import pipeline
 from riskengine import reconciliation as gate
 from riskengine.contracts import ApprovalRequest
@@ -27,7 +28,13 @@ FRESH = Reconciliation(NOW - timedelta(seconds=30), "clean", NOW)
 def decide(reconciliation: Reconciliation | None, halt: Halt | None = NOT_HALTED) -> Any:
     request = ApprovalRequest.model_validate(body())
     return pipeline.decide_safely(
-        request, halt, good_day(), capital(), ready(), reconciliation=reconciliation
+        request,
+        halt,
+        good_day(),
+        capital(),
+        ready(),
+        environment=PAPER,
+        reconciliation=reconciliation,
     )
 
 
@@ -73,7 +80,14 @@ def test_a_halt_is_reported_before_the_reconciliation() -> None:
 
 def test_the_reconciliation_refuses_before_the_day_and_capital_checks() -> None:
     request = ApprovalRequest.model_validate(body())
-    decision = pipeline.decide_safely(request, NOT_HALTED, None, None, reconciliation=None)
+    decision = pipeline.decide_safely(
+        request,
+        NOT_HALTED,
+        None,
+        None,
+        environment=PAPER,
+        reconciliation=None,
+    )
     assert decision.reasons == (gate.UNKNOWN,)
 
 

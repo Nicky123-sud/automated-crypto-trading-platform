@@ -13,25 +13,33 @@ interface Page extends Omit<NavEntry, "otherView"> {
  */
 export const NAV: readonly Page[] = [
   { label: "Overview", icon: "overview", href: "/" },
-  { label: "Markets", icon: "markets", href: null },
-  { label: "Strategies", icon: "strategies", href: null },
+  { label: "Markets", icon: "markets", href: "/markets" },
+  { label: "Strategies", icon: "strategies", href: "/strategies", only: "viewer" },
   { label: "Research & backtests", icon: "research", href: "/backtests", only: "admin", child: true },
   { label: "Orders", icon: "orders", href: "/orders", only: "viewer" },
   { label: "Positions", icon: "positions", href: null },
-  { label: "Performance", icon: "performance", href: null },
+  { label: "Performance", icon: "performance", href: "/performance", only: "viewer" },
   { label: "Risk Management", icon: "risk", href: null },
   { label: "Capital Management", icon: "capital", href: null },
-  { label: "Activity Logs", icon: "activity", href: null },
+  { label: "Activity Logs", icon: "activity", href: "/activity" },
   { label: "Notifications", icon: "notifications", href: null },
-  { label: "System Health", icon: "health", href: null },
-  { label: "Settings", icon: "settings", href: null },
+  { label: "System Health", icon: "health", href: "/system-health" },
+  { label: "Settings", icon: "settings", href: "/settings" },
 ];
 
 /** Pages that are reached from the sidebar but are not one of its 13 items. */
 export const HELP_NAV: readonly Page[] = [
+  { label: "Trading signals", icon: "activity", href: "/signals", only: "viewer" },
   { label: "Not trading because", icon: "help", href: "/not-trading", only: "viewer" },
   { label: "Security keys", icon: "risk", href: "/security-keys" },
+  { label: "Exchange key", icon: "settings", href: "/exchange-key", only: "viewer" },
   { label: "Your sessions", icon: "activity", href: "/sessions" },
+];
+
+/** Listed in the admin view only: an account-only user never sees them (S2-13b). */
+export const ADMIN_NAV: readonly Page[] = [
+  { label: "Users and invitations", icon: "settings", href: "/users", only: "admin" },
+  { label: "Practice balance", icon: "capital", href: "/practice-balance", only: "admin" },
 ];
 
 const VIEW_NAMES: Record<Context, string> = { viewer: "Account view", admin: "Admin view" };
@@ -49,6 +57,6 @@ export function isActive(href: string | null, path: string): boolean {
 }
 
 export function pageTitle(path: string): string {
-  const page = [...NAV, ...HELP_NAV].find((entry) => isActive(entry.href, path));
+  const page = [...NAV, ...HELP_NAV, ...ADMIN_NAV].find((entry) => isActive(entry.href, path));
   return page?.label ?? "Page not found";
 }

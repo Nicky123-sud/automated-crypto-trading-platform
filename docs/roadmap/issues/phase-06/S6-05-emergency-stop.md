@@ -42,6 +42,8 @@ Stop is easy; clear is hard (asymmetric by design). Commands from other chat IDs
 ## Acceptance criteria
 Stop takes effect in under 5 s via both channels. The halt persists across restart and redeploy.
 
+- **Environment unverified (S2-16, #277):** while the environment is `unverified` (`riskengine.environment`), the emergency stop and its risk-reducing actions stay available on both channels; the stop never cancels a confirmed protective stop automatically; every action is recorded with the environment and its reasons. Tested.
+
 ## Definition of done
 Global definition of done.
 

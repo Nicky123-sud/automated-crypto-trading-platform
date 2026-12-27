@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-41 |
 | Phase | 2: Backend and owner dashboard |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | **DONE** (PR #394, `3a2fa15`) |
 | GitHub | #322 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S2-04 (#38, DONE), S2-09 (#43), S2-11 (#45) for the browser test. Before the admin screens of S2-13 (#110) |

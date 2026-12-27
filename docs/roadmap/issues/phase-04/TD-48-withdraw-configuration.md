@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-48 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 25 Dec 2026 from S4-23 (#328, PR #358). Not READY |
+| State | **DONE** (PR #376, `4b1097b`) |
 | GitHub | #360 |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:trading` |
 | Depends on | S4-23 (#328), S3-09 (#55) |

@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-05b |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN REVIEW** (25 Dec 2026): built, see Evidence. The owner's "merge N" is needed |
+| State | **DONE** (PR #375, `b95e3f6`) |
 | GitHub | #221 (published 10 Dec 2026 with `publish_phase_issues.sh`, batch 9 step 0) |
 | Labels | `priority:high`, `type:security`, `area:frontend` |
 | Depends on | S2-05 (DONE), S2-09 (DONE), S2-11 (Playwright in CI; stack on it while unmerged) |

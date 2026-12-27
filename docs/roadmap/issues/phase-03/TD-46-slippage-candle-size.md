@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-46 |
 | Phase | 3: Trading research and backtesting |
-| State | **SPEC**, filed 24 Dec 2026 from the independent review of PR #342 (F1). Not READY |
+| State | **DONE** (PR #357, `43f5213`) |
 | GitHub | #353 |
 | Labels | `priority:high`, `type:bug`, `area:backend` |
 | Depends on | S3-14 (#323) for the 15m and 4h candles |

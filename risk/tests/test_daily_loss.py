@@ -12,6 +12,7 @@ from decimal import Decimal
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from risk_signing import PAPER
 from riskengine import daily_loss, pipeline
 from riskengine.capital import CapitalState
 from riskengine.contracts import ApprovalRequest
@@ -78,7 +79,12 @@ def decide(
     daily: Daily | None, equity: D | None, halt: Halt | None = NOT_HALTED
 ) -> pipeline.Decision:
     decision = pipeline.decide_safely(
-        REQUEST, halt, daily, capital(equity), reconciliation=RECONCILED
+        REQUEST,
+        halt,
+        daily,
+        capital(equity),
+        environment=PAPER,
+        reconciliation=RECONCILED,
     )
     assert decision.decision == "refuse" and decision.quantity is None
     return decision
@@ -152,7 +158,14 @@ def test_an_unreadable_day_refuses_without_a_pause() -> None:
 
 def test_unreadable_capital_refuses_without_a_pause() -> None:
     """A read failure is not a measured loss: the capital check refuses, and nothing is paused."""
-    decision = pipeline.decide_safely(REQUEST, NOT_HALTED, day(), None, reconciliation=RECONCILED)
+    decision = pipeline.decide_safely(
+        REQUEST,
+        NOT_HALTED,
+        day(),
+        None,
+        environment=PAPER,
+        reconciliation=RECONCILED,
+    )
     assert decision.reasons == ("capital_unknown",) and decision.pause is None
 
 
@@ -176,7 +189,12 @@ def test_the_daily_check_comes_before_the_capital_floor() -> None:
     """Right after the halt (the ticket): a breach of both is reported as the daily loss."""
     below_floor = Capital(CapitalState(D("10000"), D("9000"), D("10000")), D("8000"))
     decision = pipeline.decide_safely(
-        REQUEST, NOT_HALTED, day(), below_floor, reconciliation=RECONCILED
+        REQUEST,
+        NOT_HALTED,
+        day(),
+        below_floor,
+        environment=PAPER,
+        reconciliation=RECONCILED,
     )
     assert decision.reasons == ("daily_loss_limit",)
 

@@ -92,7 +92,8 @@ export function OrdersClient() {
   );
 
   return (
-    <div className="page">
+    <div className="page stack">
+      <h1>Orders and fills</h1>
       <OrderList view={orders} onMore={() => void pageOrders()} loading={loadingOrders} />
       <FillList view={fills} onMore={() => void pageFills()} loading={loadingFills} />
     </div>
