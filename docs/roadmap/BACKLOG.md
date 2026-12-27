@@ -11,13 +11,13 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
 | 1 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Scripts built (PR #435); a trial passed; next is the owner's own run |
-| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 in review (PR #438, ADR-019) |
+| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 done (PR #438, ADR-019); step 2 in review |
 | 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | Built (PR #423); next is the 24-hour run on the owner's computer |
 | 4 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for its turn on `main`)** | #435 S7-02 Part A (#94); #438 S4-28 step 1 (#426); #441 S3-11 Part B (#57) |
+| **IN REVIEW (each waits for its turn on `main`)** | S4-28 step 2 (#426); #441 S3-11 Part B (#57) |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |

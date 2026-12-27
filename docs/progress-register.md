@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0038 (0039 with S4-28 step 2); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0039; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -80,8 +80,9 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Two end-to-end tests that failed by chance (cause VERIFIED for the first, INFERRED from the log for the second):** the ETH stop of the practice run was sometimes beaten by a market sale, when the price fell between the bot's look at its stop and at the price; and in the recovery run the bot sometimes cancelled its entry, when one of its rounds fell between the kill of the risk service and the move of the price. Both are safe behaviour of the bot. The scripts now place these moves exactly, and the practice run also checks that a stop sold ETH.
 - **Security findings:** none. No key, no new dependency, no new host.
 - **Known limitations:** no candles are stored in the end-to-end run, so volatility is shown by database tests only. The peak request use of a full day (ADR-019) is recorded but NOT VERIFIED until a day has run on the owner's computer. The bot and the candle service do not read the silence Binance asked for, so they still ask during it; a small ticket for the candle service would close half of that.
-- **Outstanding dependencies:** #438 (ADR-019) merges first; the owner's "merge N"; the owner's answers in ADR-019; #64; #223.
+- **Outstanding dependencies:** the owner's "merge N"; the owner's answers in ADR-019; #64; #223.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
+
 
 ## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
 - **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
