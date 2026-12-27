@@ -10,6 +10,8 @@ from engine.strategy.base import TradeSignalStrategy
 from freqtrade.strategy import DecimalParameter
 from pandas import DataFrame
 
+EXIT_VOLUME = 1500
+
 
 class PracticeLoop(TradeSignalStrategy):
     timeframe = "1d"  # not the approved size: the approval must decide
@@ -30,5 +32,6 @@ class PracticeLoop(TradeSignalStrategy):
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:  # type: ignore[type-arg]
-        dataframe["exit_long"] = 0
+        # An exit signal beside the entry signal: Freqtrade then never asks for the entry.
+        dataframe["exit_long"] = int(self.dp.ticker(metadata["pair"])["baseVolume"] > EXIT_VOLUME)
         return dataframe
