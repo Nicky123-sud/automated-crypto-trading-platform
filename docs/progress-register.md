@@ -56,7 +56,7 @@
 | Item | State |
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
-| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
+| CodeQL | Passing on every PR. No open alert; both #29 alerts fixed on 3 Dec 2026 (VERIFIED, 27 Dec 2026) |
 | Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image); TD-55 #382 item 4; TD-62 #420 (fix in PR #421) |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
@@ -65,7 +65,7 @@
 
 | Item | State |
 |---|---|
-| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
+| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
 | Awaiting the owner's merge | #421, #419 and #418, each on its own "merge N". #337 and #405 are approved |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
@@ -83,6 +83,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** a fall in price between two rounds of the feed, without a sale, is seen at the next round. The balance feed of a testnet account does not exist yet and must meet the same rule (#326).
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk engine).
 - **Next recommended task:** bring it into PR #419.
+## 2026-12-27 CO-7 (#29) and CO-1 (#2): evidence for the CodeQL alerts and branch protection (Claude Code, owner's laptop)
+- **Objective:** record the closing evidence for #29, and the part of the #2 evidence that GitHub's API can give.
+- **#29, VERIFIED (GitHub API, 27 Dec 2026):** code-scanning alerts 1 (`engine/keycheck/__main__.py`) and 2 (`.github/scripts/governance_check.py`) are both `fixed` since 2026-12-03 21:57:33 UTC, the scan after PR #34 (`c490963`). Neither was dismissed, so the code change closed them. No code-scanning alert is open. The latest CodeQL run on `main` (`2af61a9`) succeeded: [run 52107594669](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/52107594669). The unchanged output is tested in the CO-7 entry of 3 Dec below. The owner reports the same result from their own check.
+- **#2, VERIFIED (GitHub API, 27 Dec 2026):** squash merge on; merge commit and rebase merge off; delete branch on merge on; ruleset 28615675 `active` with 0 bypass actors, requiring a pull request and status checks, and refusing deletion and force-push.
+- **#2, NOT VERIFIED yet:** the owner's refused direct push to `main`, and the settings screenshot. #2 stays open until both are recorded.
+- **Files changed:** documents only (this file and BACKLOG).
+- **Tests executed:** listed in the pull request.
+- **Security findings:** none.
+- **Known limitations:** the CodeQL row of `docs/security/SECURITY_CONTROLS.md` still says "tracked in #29"; that file needs the owner's "merge N", so it is not changed here.
+- **Outstanding dependencies:** the owner's two steps for #2.
+- **Next recommended task:** CO-3 (#11), the read-only key check with the owner.
 
 ## 2026-12-27 Backlog, ticket files and status tables brought up to `main` (Claude Web, cloud session)
 - **Objective:** the documents show what is merged, so that the next session starts from the truth.
