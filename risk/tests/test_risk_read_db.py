@@ -37,6 +37,7 @@ def seen(desk: Practice) -> dict[str, tuple[Decimal, Decimal, Decimal]]:  # noqa
 
 def test_the_exposure_shown_is_the_exposure_the_caps_use(desk: Practice) -> None:  # noqa: F811
     bought = desk.buy()
+    desk.feed()  # the next entry waits for the equity after this fill (TD-62)
     waiting = desk.ask("ETH/USDT")
     assert waiting["decision"] == "approve"
 
@@ -81,6 +82,7 @@ def test_a_fills_report_is_not_a_list_of_open_orders(desk: Practice) -> None:  #
     listed = datetime.now(UTC)
     assert desk.report_open(at=listed.isoformat())[0] == 200
     assert orders_at() == listed
+    desk.feed()
     desk.buy("ETH/USDT")
     assert orders_at() == listed
     ahead = datetime.now(UTC) + timedelta(seconds=30)  # the bot's clock may be ahead of ours
