@@ -88,6 +88,66 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0033 follows 0032 (TD-54) since 26 Dec 2026.
 - **Next recommended task:** S4-26 Part B, the Trading signals page.
+## 2026-12-26 TD-60 (#400): an approval that waited behind a withdrawal is refused (Claude Web, cloud session)
+- **Objective:** "approved" is answered only for a configuration that can take effect.
+- **Implementation completed:** migration 0036 changes `strategy_config_approve` only. An approval whose transaction began before a withdrawal of the same strategy records nothing and answers `superseded`, an answer the API already knows.
+- **Technical decisions:** the approval keeps its date (the start of its transaction), and the check compares exactly that date with the withdrawal. So it refuses the approvals that could never take effect and no other. Nothing else in the function changes; it can only refuse more.
+- **Files changed:** `db/migrations/versions/0036_approve_after_lock.py`, `db/tests/{test_strategy_config,test_migrations}.py`, `docs/architecture/DATABASE_ARCHITECTURE.md`, the ticket file, this file.
+- **Tests executed (local, VERIFIED):** database 917, configuration and approval tests of the API and the risk service 41 passed. Two connections in both orders; the downgrade gives back the function that 0028 wrote.
+- **Security findings:** none. The owner check, the step-up proof, the 24 hours and the halt check are unchanged.
+- **Known limitations:** none known.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: approval of strategy configurations, migration). Stacked on S6-16 Part B because the migrations are numbered in order.
+- **Next recommended task:** none in this area.
+
+## 2026-12-26 S6-16 Part B (#334): the first alert within a minute, critical ones told again, and four more kinds (Claude Web, cloud session)
+- **Objective:** the owner learns quickly that something is wrong, and is told again until somebody has seen it.
+- **Implementation completed:** migration 0035 (`alerts.notices`, `alerts.notified_at`, `backup_runs`, three functions for the risk service); a warning after 45 seconds of silence; critical alerts told again every 15 minutes until acknowledged or over; alerts `prices_stale`, `backup_failed`, `disk_low` and `memory_low`; one outside channel, the owner's own Telegram bot, off unless two settings are filled in; the backup tool tells the database how each backup ended; a `Disk` line in `status`; the drill for the owner's computer, step by step.
+- **Technical decisions:** the bot reports every 15 seconds and the monitor looks every 10, so the first alert comes at most about 55 seconds after a crash. The warning halts nothing; the halt stays at two minutes, and both wait after a cold start or a sleep. A repeat changes the alert's one row. An alert counts as told only when the channel accepted it; otherwise it stays due and is tried again each minute, and `status` says so. A slow channel never delays a round. The channel uses the standard library, sends fixed words only, follows no redirect, never logs its address (the token is part of it) and reads nothing back.
+- **Operating settings for the owner to know (not risk limits):** warning after 45 seconds; repeat every 15 minutes; retry every minute; backup late after 36 hours; disk below 5 GB, critical below 1 GB; memory below 5% for two minutes; prices older than two minutes.
+- **Files changed:** `db/migrations/versions/0035_alert_notices.py`, `risk/src/riskengine/{app,monitor,notify}.py`, `api/src/tradeapi/alerts/routes.py`, `scripts/{afrikafx,afrikafx_backup}.py`, `infra/compose/{compose.yaml,.env.example}`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, `docs/operations/MONITORING_AND_ALERTING.md` and three other documents, this file.
+- **Tests executed (local, VERIFIED):** database 913, risk and engine 2,312 (4 skipped: testnet key), API 1,751 passed. **Practice run end to end: all checks passed. The bot's longest pause between two reports was 23 seconds, its restarts included, so 45 seconds does not flap. After it was killed the first alert came within 35 seconds, and the halt 81 seconds after that.** An earlier run failed and showed that the warning waited two minutes when the risk service itself had just started; fixed, with a test.
+- **Security findings:** none. No message was sent anywhere but to a fake server on the test machine; every token in the tests is made up. The three functions belong to the risk service only; `alerts_due` reads across accounts and returns ids, kinds and severities.
+- **Known limitations:** the drill on the owner's computer is NOT done. On Windows the risk service sees Docker's own disk and memory only. Practice accounts only: order errors at an exchange need their own alert with S4-24. If the whole computer is off nothing here can say so (the independent watchdog, #88). No dashboard page yet.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk service, migration, a new outgoing connection when switched on). Stacked on Part A.
+- **Next recommended task:** the owner's drill, then the dashboard page; #334 stays open until the drill is recorded.
+
+## 2026-12-26 S6-16 Part A (#334): a silent practice bot halts its account, and what is wrong is stored until the owner has seen it (Claude Web, cloud session)
+- **Objective:** a trading bot that stops is noticed and halted without anybody watching.
+- **Implementation completed:** migration 0034 (`bot_heartbeats`, `monitor_rounds`, `alerts`); the bot reports every 15 seconds to `POST /v1/practice/heartbeat`; `riskengine.monitor` looks at every heard practice account every 15 seconds inside the risk service; alerts `bot_silent`, `balance_unknown`, `stop_missing` and `halted`; `GET /api/v1/accounts/{account_id}/alerts` and `POST .../alerts/{alert_id}/acknowledge`; an `Alerts` line in `status`.
+- **Technical decisions:** two minutes of silence halt an account (L2) that has an approved configuration or an open position; a bot in cash gets a warning only. Silence is counted from the latest of the last report, the risk service's start and the end of a gap in the monitor's own rounds, so a normal restart or a laptop that slept halts nothing. A bot not heard since the risk service started gets five minutes: that delays the alert and allows no entry, because the service refuses every entry until the books were compared again. The monitor can raise a halt and never clear one. A monitor that does not finish its rounds shows as "nobody is watching", never as "no alerts".
+- **Files changed:** `db/migrations/versions/0034_heartbeats_alerts.py`, `risk/src/riskengine/{app,contracts,monitor}.py`, `engine/strategy/{base,risk_http}.py`, `api/src/tradeapi/{app.py,alerts/}`, `scripts/afrikafx.py`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/`, tests, `docs/operations/MONITORING_AND_ALERTING.md` (new) and four other documents, this file.
+- **Tests executed (local, VERIFIED):** database 911, risk service 816, engine 1,269 passed (4 skipped: testnet key), API 1,749 passed and 2 failed, only because that database had been used by an earlier run with another key; those files pass on a fresh one. Strategy base in the pinned Freqtrade: 113 tests, of which 17 need Binance's public data and run in CI. **Practice run end to end: all checks passed in 6 min 18 s. The running bot was never called silent; after it was killed its account was halted 115 seconds later, with a critical alert.** Not run here: the one-command start with the new `status` line (CI `local-start`).
+- **Security findings:** none. Forced row-level security, cross-account tests on both tables, the route and the functions; each function belongs to one service. An alert holds fixed words only (a database check refuses anything else). Marking as seen is owner-only, needs the CSRF token, is audited and changes no halt.
+- **Known limitations:** practice accounts only. No outside message yet, so an alert is seen only when somebody looks. The acceptance criterion of a first alert within 60 seconds is NOT met by this part: silence is judged after two minutes, as the ticket's first instruction says. If the risk service itself is down there is no new alert; every entry is refused then.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk service, strategy code, migration, access policy). Stacked on S4-26 Part A (#331) and S6-14 Part A (#332).
+- **Next recommended task:** S6-16 Part B: an outside channel behind an interface with repeats, alerts on disk, memory and backups, the dashboard page, and the drill on the owner's computer. #334 stays open.
+
+
+
+## 2026-12-26 S6-14 Part A (#332): the local stack comes back by itself (Claude Web, cloud session)
+- **Objective:** a crash, a Docker restart or a reboot no longer needs a person, and changes no halt.
+- **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`; the risk service counts only a reconciliation that succeeded after it started itself.
+- **Technical decisions:** `unless-stopped`, so `stop` stays a stop. A failure is counted and shown, not hidden. The five minutes and the limits are operating values, not trading limits.
+- **Entries after a restart:** the wait for a reconciliation existed (S4-12), but if the whole stack was back within two minutes, the last success from before still counted. Now the entry is refused with `reconciliation_pending` until the next check, at most a minute. It only adds refusals. Test: `test_after_the_service_starts_only_a_later_check_lets_an_entry_through`.
+- **Files changed:** `infra/compose/compose.yaml`, `risk/src/riskengine/app.py`, `engine/launcher/__main__.py`, `scripts/afrikafx.py`, `.github/scripts/local_start_check.py`, their tests, two runbooks, this file.
+- **Tests executed (local, VERIFIED):** 1,221 engine and tool tests passed, 4 skipped (testnet), and all 772 risk tests with a real database. The real database and Redis containers were ended with `kill -9` and came back healthy with a count of 1; after `stop` they stayed stopped.
+- **NOT VERIFIED until CI runs:** `local-start` now ends each of the eight services in turn, fills the backend's memory, and restarts Docker once with every halt set and once with none.
+- **Security findings:** none. No new port, secret or permission.
+- **Known limitations:** the testnet reconciler that writes these runs is #327. Windows and a real reboot are not tested. The 72-hour run needs the owner's laptop, so **#332 stays open**.
+- **Outstanding dependencies:** #333 (this is stacked on it); independent review; the owner's "merge N" (critical).
+- **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
+
+
+## 2026-12-26 S4-26 Part B (#331): the Trading signals page (Claude Code, cloud session)
+- **Objective:** the owner sees each time the practice bot's strategy wanted to buy, and why it did or did not.
+- **Implementation completed:** `/signals` lists the recorded signals, newest candle first, with the outcome, the order's own state for an approved signal, every reason in plain words, prices, stop, strategy version and source. A menu link stands beside "Not trading because".
+- **Technical decisions:** "Approved" and the order's state are separate, because an approval is not a trade. An unknown reason or state is shown as it came. A failed or unreadable answer says so and is never an empty list. The read goes through the shared request wrapper, so the page does not hold off the idle sign-out.
+- **Files changed:** `web/src/features/signals/`, `web/src/app/(app)/signals/page.tsx`, `web/src/api/reads.ts`, `web/src/features/{orders/Orders.tsx,orders/view.ts,gate/view.ts,shell/nav.ts}`, tests, `web/e2e/signals.spec.ts`, this file.
+- **Tests executed (local, VERIFIED):** web suite 871 passed; lint, types and production build passed; seen in Chromium with made-up answers at 320, 375 and 1440 px in both themes, no console error and no sideways scrolling. NOT VERIFIED until CI: `e2e/signals.spec.ts` against the seeded stack.
+- **Security findings:** none. No strategy parameter or indicator value is served or shown (A32); another account answers 404. No package added.
+- **Known limitations:** practice accounts only, as in Part A. The page is read once per visit and does not refresh itself.
+- **Outstanding dependencies:** Part A, #293 (the shared reads file), an independent review and the owner's "merge N".
+- **Next recommended task:** S2-15f (#288), the reference pictures.
 
 ## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
 - **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
@@ -112,6 +172,20 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the Windows nightly task is tested as a command only, NOT VERIFIED on Windows. The practice bot's own trade list is not in the backup. An erasure made after the newest backup is unknown if the database is lost.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
+
+## 2026-12-26 S4-26 Part A (#331): every entry signal of the practice bot is recorded once, with what became of it (Claude Web, cloud session)
+- **Objective:** the owner can see what the bot wanted to do and why it did or did not trade. Part A is the record and its read; Part B is the page.
+- **Implementation completed:** migration 0033 (`trading_signals`, written only through `trading_signal_record`, read only through `trading_signal_page`); `POST /v1/practice/signals` on the risk service; the strategy base records each entry signal of a loop on the next one (approved, refused or not asked, with a fixed reason word); `GET /api/v1/accounts/{account_id}/signals`.
+- **Technical decisions:** one row for each strategy, configuration version, pair and candle. The link to the decision is the bot's own request id, never a match on price or time. "Not asked" never replaces an answer and a refusal never replaces an approval; a second approval in the same candle (the first entry was cancelled) replaces the first. A refusal shows the risk service's own reasons, those of the first refusal with that answer. The API reads through a function, so it still has no access to `risk_approvals`.
+- **Files changed:** `db/migrations/versions/0033_trading_signals.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_client,risk_http}.py`, `api/src/tradeapi/{app.py,orders/routes.py,orders/signals.py}`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, three architecture documents, this file.
+- **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
+- **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
+- **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0031 and 0032 are reserved by other branches: whichever merges second is re-pointed.
+- **Next recommended task:** S4-26 Part B, the Trading signals page.
+
+
+
 
 
 ## 2026-12-25 S2-12 Part B (#46): threat model of the screens, header review and the package for O7 (Claude Code, cloud session)

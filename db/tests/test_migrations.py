@@ -148,6 +148,15 @@ CREDENTIAL_CHANGE = BASELINE.with_name("0031_password_change.py")
 # of a committed file.
 RESET_LINK_SHA256 = "4e1a3b66e251a74a40685d0f7a146acfe2332e32f462b9f726fe7811bcc553b4"
 RESET_LINK = BASELINE.with_name("0032_password_reset_link.py")
+# S6-16: 0033 (S4-26) is frozen too now that 0034 builds on it.
+TRADING_SIGNALS_SHA256 = "60785e7f1e4aa3013e6f763c7b5c3be9a23463382958b09b0b2ef23aaec72a92"
+TRADING_SIGNALS = BASELINE.with_name("0033_trading_signals.py")
+# S6-16 Part B: 0034 (Part A) is frozen too now that 0035 builds on it.
+ALERTS_SHA256 = "3a8734f00e3325c8e3879398d30891d57f049e2ab3f31a45adbbceeffac877b0"
+ALERTS = BASELINE.with_name("0034_heartbeats_alerts.py")
+# TD-60: 0035 (S6-16 Part B) is frozen too now that 0036 builds on it.
+ALERT_NOTICES_SHA256 = "4c3eed000c86a45193c1776c6e54200d99823bbe105658afd06eaf84a9cf56ea"
+ALERT_NOTICES = BASELINE.with_name("0035_alert_notices.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -722,6 +731,67 @@ def test_password_change_migration_is_unchanged() -> None:
 def test_password_reset_link_migration_is_unchanged() -> None:
     content = RESET_LINK.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == RESET_LINK_SHA256
+
+
+def test_trading_signals_migration_is_unchanged() -> None:
+    content = TRADING_SIGNALS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == TRADING_SIGNALS_SHA256
+
+
+def test_alerts_migration_is_unchanged() -> None:
+    assert hashlib.sha256(ALERTS.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == ALERTS_SHA256
+
+
+def test_alert_notices_migration_is_unchanged() -> None:
+    content = ALERT_NOTICES.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ALERT_NOTICES_SHA256
+
+
+def test_downgrade_of_the_approval_after_the_lock_restores_the_function_exactly() -> None:
+    """TD-60: 0036 changes one function and nothing else."""
+    signature = "strategy_config_approve(uuid,uuid,uuid,text,text)"
+    body = f"SELECT pg_get_functiondef('{signature}'::regprocedure)"
+    after = owner_execute(body)
+    command.downgrade(alembic_config(), "0035")
+    try:
+        before, shape = owner_execute(body), schema_shape()
+        assert before != after
+        command.upgrade(alembic_config(), "head")
+        assert owner_execute(body) == after
+        command.downgrade(alembic_config(), "0035")
+        assert (owner_execute(body), schema_shape()) == (before, shape)
+        command.downgrade(alembic_config(), "0027")
+        command.upgrade(alembic_config(), "0035")  # as 0028 itself wrote it
+        assert owner_execute(body) == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_alert_notices_restores_the_previous_shape_exactly() -> None:
+    """S6-16 Part B: 0035's downgrade drops its table, columns and functions, and gives
+    ``alert_raise`` its earlier body back."""
+    command.downgrade(alembic_config(), "0034")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0034")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_alerts_restores_the_previous_shape_exactly() -> None:
+    """S6-16: 0034's downgrade drops its three tables and seven functions."""
+    command.downgrade(alembic_config(), "0033")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0033")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_trading_signals_restores_the_previous_shape_exactly() -> None:
