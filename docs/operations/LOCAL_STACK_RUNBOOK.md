@@ -69,7 +69,7 @@ docker compose -f infra/compose/compose.yaml --profile practice up -d --build
 
 `afrikafx start` also starts the service and gives the account to the bot, once the balance below is set (TD-56). By hand it needs `TRADEPLAT_ACCOUNT_ID` in `infra/compose/.env`, starting capital set with the label `simulated`, and the bot's `dry_run_wallet` equal to that capital. **Entries are still refused**: the permission gate has no approved thresholds (#64) and the stop-distance limits have no approved values.
 
-To watch the whole loop work on a throwaway database, with a fake market and no internet (about four minutes):
+To watch the whole loop work, with a fake market and no internet, on Windows too: `afrikafx practice-test` ([RUN_IN_BROWSER.md](RUN_IN_BROWSER.md)). Its containers are named `practice-e2e-*`; `--only recovery` runs one part. On Linux the programs also run by themselves on a throwaway database:
 
 ```sh
 DATABASE_URL=<owner url of an empty throwaway database> \

@@ -9,6 +9,7 @@ On Windows, from the repository root, in PowerShell::
     .\\afrikafx.cmd backup --folder D:\\AfrikaFX-backups   # an encrypted copy of the database
     .\\afrikafx.cmd restore-check   # prove that the newest backup restores
     .\\afrikafx.cmd market-data   # also keep public market data current and record it (--off)
+    .\\afrikafx.cmd practice-test   # test whole practice trades beside AfrikaFX, never in it
     .\\afrikafx.cmd stop      # stop everything and keep all data
 
 It wraps the documented steps of docs/operations/LOCAL_STACK_RUNBOOK.md (compose, migrations, login
@@ -53,6 +54,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 import afrikafx_backup as backups
+import afrikafx_practice as practice
 
 ROOT: Final = Path(__file__).resolve().parents[1]
 ENV_FILE: Final = ROOT / "infra" / "compose" / ".env"
@@ -108,6 +110,7 @@ BACKUP_BEFORE_START: Final = timedelta(hours=20)
 BACKUP_TASK: Final = "AfrikaFX backup"
 BACKUP_AT: Final = "03:00"
 MARKET_REPORTS: Final = ROOT / "reports" / "market-data"
+PRACTICE_REPORTS: Final = ROOT / "reports" / "practice-test"
 MARKET_SERIES: Final = 24  # three pairs, each with six timeframes, order books and trades
 OUTAGE_SECONDS: Final = 600
 RECOVERY_SECONDS: Final = 300
@@ -337,6 +340,24 @@ class Stack:
     def compose(self, *args: str, env: Mapping[str, str] | None = None) -> Result:
         profiles = [part for name in PROFILES for part in ("--profile", name)]
         return self.docker("compose", "-f", str(COMPOSE_FILE), *profiles, *args, env=env)
+
+    @property
+    def environ(self) -> Mapping[str, str]:
+        """This window's own environment: nothing from the settings file."""
+        return self._environ
+
+    def run_with(self, command: Sequence[str], env: Mapping[str, str]) -> Result:
+        return self._run(command, env)
+
+    def commit(self) -> str:
+        try:
+            done = self.command("git", "rev-parse", "--short=8", "HEAD")
+            changed = self.command("git", "status", "--porcelain", "--untracked-files=no")
+        except FileNotFoundError:
+            return "unknown"
+        if done.code != 0:
+            return "unknown"
+        return done.out.strip() + (", with local changes" if changed.out.strip() else "")
 
     def python(self, *args: str) -> Result:
         return self._run((sys.executable, *args), self.database_env())
@@ -1111,6 +1132,50 @@ def market_data_test(
     return 0 if passed else 1
 
 
+@practice.one_ctrl_c()
+def practice_test(stack: Stack, parts: Sequence[str], clean: bool = False) -> int:
+    """Test whole practice trades in containers of their own (S7-09 Part C). AfrikaFX may be running
+    or not: its settings, database and containers are not used."""
+    stack.check_docker()
+    docker = (stack.run_with, stack.environ)
+    test = practice.PracticeTest(docker, ROOT, database_image(), say)
+    if clean:
+        left = test.remove()
+        test.remove_image()
+        say(f"Still there: {', '.join(left)}" if left else "Nothing of the practice test is left.")
+        return 1 if left else 0
+    free = shutil.disk_usage(ROOT).free // 10**9
+    if free < MIN_FREE_GB:
+        raise StackError(
+            f"Only {free} GB of disk space is free. The test needs {MIN_FREE_GB} GB.",
+            "Free some space, for example unused images in Docker Desktop, then run it again.",
+        )
+    started = datetime.now(UTC)
+    results = []
+    try:
+        test.prepare()
+        for number, name in enumerate(parts, start=1):
+            practice.wait_for_a_new_day(say)
+            say()
+            say(f"[{number}/{len(parts)}] {practice.PARTS[name][1]}. About eight minutes.")
+            results.append(test.run_part(name))
+    finally:
+        test.remove_image()
+    version = stack.docker("version", "--format", "{{.Server.Version}}").out.strip()
+    passed = all(part.passed for part in results)
+    path = PRACTICE_REPORTS / f"practice-test-{started:%Y-%m-%d-%H%M}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(practice.summary(results, started, stack.commit(), version), encoding="utf-8")
+    say()
+    say(f"{'PASSED' if passed else 'NOT PASSED'}. The result is in {path}")
+    if not passed:
+        messages = path.with_suffix(".log")
+        messages.write_text("\n".join(test.log), encoding="utf-8")
+        say(f"The messages of the programs are in {messages}")
+    say("Everything the test started is removed. Send the result file to Claude.")
+    return 0 if passed else 1
+
+
 def logs(stack: Stack, service: str) -> int:
     stack.check_docker()
     stack.load()
@@ -1145,6 +1210,11 @@ def parser() -> argparse.ArgumentParser:
     choice.add_argument(
         "--test-hours", type=int, choices=range(1, 73), metavar="HOURS", help="prove it (24)"
     )
+    trial = commands.add_parser("practice-test", help="test whole practice trades, simulated")
+    which = trial.add_mutually_exclusive_group()
+    which.add_argument("--all", action="store_true", help="also failures and refusals (longer)")
+    which.add_argument("--only", nargs="+", choices=tuple(practice.PARTS), help="these parts only")
+    which.add_argument("--clean", action="store_true", help="remove what a cut-off test left")
     show = commands.add_parser("logs", help="the last messages of one service")
     show.add_argument("service", choices=SERVICES)
     return top
@@ -1162,11 +1232,14 @@ def main(argv: Sequence[str] | None = None, stack: Stack | None = None) -> int:
         "restore-check": lambda: restore_check(stack, args.file),
         "restore": lambda: restore(stack, args.file),
         "market-data": lambda: market_data(stack, args.off, args.test_hours),
+        "practice-test": lambda: practice_test(
+            stack, args.only or (tuple(practice.PARTS) if args.all else ("run",)), args.clean
+        ),
         "logs": lambda: logs(stack, args.service),
     }
     try:
         return commands[args.command]()
-    except (StackError, backups.BackupError) as error:
+    except (StackError, backups.BackupError, practice.PracticeError) as error:
         say()
         say(f"PROBLEM: {error.what}")
         say(f"WHAT TO DO: {error.fix}")
