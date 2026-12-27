@@ -24,6 +24,7 @@ export const OTHER_SCREENS: readonly Screen[] = [
   { name: "system-health", path: "/system-health", view: "viewer", heading: /^System/ },
   { name: "not-trading", path: "/not-trading", view: "viewer", heading: /trading/i },
   { name: "signals", path: "/signals", view: "viewer", heading: /^Trading signals/ },
+  { name: "notifications", path: "/notifications", view: "viewer", heading: /^Notifications/ },
   { name: "security-keys", path: "/security-keys", view: "viewer", heading: /^Security keys/ },
   { name: "sessions", path: "/sessions", view: "viewer", heading: /^Your sessions/ },
   { name: "positions", path: "/positions", view: "viewer", heading: /^Positions/ },

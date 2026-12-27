@@ -22,7 +22,7 @@ export const NAV: readonly Page[] = [
   { label: "Risk Management", icon: "risk", href: "/risk", only: "viewer" },
   { label: "Capital Management", icon: "capital", href: null },
   { label: "Activity Logs", icon: "activity", href: "/activity" },
-  { label: "Notifications", icon: "notifications", href: null },
+  { label: "Notifications", icon: "notifications", href: "/notifications", only: "viewer" },
   { label: "System Health", icon: "health", href: "/system-health" },
   { label: "Settings", icon: "settings", href: "/settings" },
 ];

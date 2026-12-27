@@ -47,7 +47,7 @@ Trend-following is the SDLC document's core candidate and the simplest to valida
 
 ## Technical requirements
 - Signals on closed candles only: no use of the current, unfinished candle.
-- Entry when fast EMA > slow EMA and RSI is in a band; exit on cross-back or target.
+- Entry when fast EMA > slow EMA and RSI is in a band; exit on cross-back. (The fixed 4% target was removed by S3-16, #424.)
 - The stop comes from ATR × m and must be present on every signal.
 - At most 3 tuned parameters.
 - Long only (spot). No position adjustment (ADR-009).

@@ -1,4 +1,4 @@
-"""S6-16 (#334): the account's alerts, read and marked as seen, with the database."""
+"""S6-16 (#334), S6-12 (#302): the account's alerts, read and marked as seen, with the database."""
 
 from __future__ import annotations
 
@@ -125,7 +125,8 @@ def test_another_accounts_alerts_are_not_found(make_keys: Any, services: Service
     ):
         response = alice.post(path)
         assert (response.status_code, response.json()["code"]) == (404, "not_found")
-    assert alice.get(f"/accounts/{bob.user.accounts[0]}/alerts").status_code == 404
+    for tail in ("", "/history", "/count"):
+        assert alice.get(f"/accounts/{bob.user.accounts[0]}/alerts{tail}").status_code == 404
     seen = owner_rows(services, "SELECT acknowledged_at FROM alerts WHERE id = :i", i=theirs)
     assert seen == [(None,)]
 
@@ -156,5 +157,99 @@ def test_an_unavailable_database_is_503_not_an_empty_list(
         raise OperationalError("SELECT", {}, Exception("connection refused"))
 
     monkeypatch.setattr(routes, "account_tx", down)
-    for response in (alice.get(path), alice.post(f"{path}/{uuid.uuid4()}/acknowledge")):
+    reads = [alice.get(path + tail) for tail in ("", "/history", "/count")]
+    for response in (*reads, alice.post(f"{path}/{uuid.uuid4()}/acknowledge")):
         assert (response.status_code, response.json()["code"]) == (503, "unavailable")
+
+
+def past(services: Services, account: uuid.UUID, minutes_ago: int, kind: str = "halted") -> str:
+    """An alert that is over and seen."""
+    alert = str(uuid.uuid4())
+    owner_execute(
+        services,
+        "INSERT INTO alerts"
+        " (id, account_id, kind, severity, resolved_at, acknowledged_at, opened_at)"
+        " VALUES (:id, :a, :k, 'critical', now(), now(),"
+        " date_trunc('minute', now()) - :m * interval '1 minute')",
+        id=alert,
+        a=account,
+        k=kind,
+        m=minutes_ago,
+    )
+    return alert
+
+
+def test_history_holds_what_is_over_and_seen_newest_first_in_pages(
+    make_keys: Any, services: Services
+) -> None:
+    alice, bob = make_keys(), make_keys()
+    account = alice.user.accounts[0]
+    live, unseen = raised(services, account), raised(services, account, "halted", over=True)
+    # Two opened at the same moment: the id decides, so no page repeats or skips one.
+    same = sorted((past(services, account, 5), past(services, account, 5)), reverse=True)
+    expected = [past(services, account, 1), *same, past(services, account, 9)]
+    past(services, bob.user.accounts[0], 2)
+    path = f"/accounts/{account}/alerts"
+    assert {i["id"] for i in alice.get(path).json()["items"]} == {live, unseen}
+    found, cursor, pages = [], "", 0
+    while pages == 0 or cursor:
+        response = alice.get(f"{path}/history?limit=1" + (f"&cursor={cursor}" if cursor else ""))
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        body = response.json()
+        found += [i["id"] for i in body["items"]]
+        cursor, pages = body["next_cursor"], pages + 1
+    assert (found, pages) == (expected, 4)
+    whole = alice.get(f"{path}/history").json()
+    assert ([i["id"] for i in whole["items"]], whole["next_cursor"]) == (expected, None)
+    assert alice.get(f"{path}/history?cursor=nonsense").status_code == 422
+
+
+def test_the_count_is_of_what_nobody_has_seen(make_keys: Any, services: Services) -> None:
+    alice, bob = make_keys(), make_keys()
+    account = alice.user.accounts[0]
+    path = f"/accounts/{account}/alerts"
+    last_round(services, None)
+    body = alice.get(f"{path}/count").json()
+    assert (body["unseen"], body["critical"], body["watching"]) == (0, 0, "not_running")
+    last_round(services, 5)
+    first = raised(services, account)
+    raised(services, account, "halted", over=True)
+    owner_execute(services, "UPDATE alerts SET severity = 'warning' WHERE id = :i", i=first)
+    past(services, account, 3)
+    raised(services, bob.user.accounts[0])
+    response = alice.get(f"{path}/count")
+    body = response.json()
+    assert response.headers["cache-control"] == "no-store"
+    assert set(body) == {"watching", "unseen", "critical", "as_of"}
+    assert (body["unseen"], body["critical"], body["watching"]) == (2, 1, "running")
+    alice.post(f"{path}/{first}/acknowledge")
+    assert alice.get(f"{path}/count").json()["unseen"] == 1
+
+
+def test_alerts_about_the_machine_are_for_the_platform_owner(
+    make_keys: Any, services: Services
+) -> None:
+    for role, shown in (("none", {"prices_stale"}), ("owner", {"prices_stale", *routes.MACHINE})):
+        user = make_keys(platform_role=role)
+        account = user.user.accounts[0]
+        path = f"/accounts/{account}/alerts"
+        for kind in ("prices_stale", *routes.MACHINE):
+            raised(services, account, kind)
+            past(services, account, 1, kind)
+        assert {i["kind"] for i in user.get(path).json()["items"]} == shown
+        assert {i["kind"] for i in user.get(f"{path}/history").json()["items"]} == shown
+        assert user.get(f"{path}/count").json()["unseen"] == len(shown)
+
+
+def test_no_delivery_channel_is_named_in_any_answer(make_keys: Any, services: Services) -> None:
+    alice = make_keys()
+    account = alice.user.accounts[0]
+    raised(services, account)
+    past(services, account, 1)
+    owner_execute(services, "UPDATE alerts SET notices = 2, notified_at = now()")
+    for tail in ("", "/history", "/count"):
+        answer = alice.get(f"/accounts/{account}/alerts{tail}").text.lower()
+        for word in ("telegram", "chat", "token", "email", "recipient", "acknowledged_by"):
+            assert word not in answer
+        assert str(alice.user.id) not in answer

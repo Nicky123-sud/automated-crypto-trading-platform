@@ -5,6 +5,7 @@ container tests. Synthetic candles only; nothing from a real run is committed (A
 
 - entries only on closed candles after the fast EMA has crossed above the slow EMA, with the RSI
   in its band, and never during the warm-up;
+- no profit target: it leaves on the cross back or at its stop (S3-16);
 - a positive stop below the close on every signal row, and no stop anywhere else;
 - look-ahead: computing on a prefix of the candles gives exactly the signals of the full run;
 - at most three tuned parameters, defaults only in the file; a Freqtrade parameter file (what the
@@ -149,6 +150,9 @@ class TrendEmaRsiTests(unittest.TestCase):
         self.assertEqual(TrendEmaRsi.ema_fast.value, 12)
         self.assertEqual(TrendEmaRsi.ema_slow.value, 50)
         self.assertEqual(float(TrendEmaRsi.atr_mult.value), 2.0)
+
+    def test_no_profit_target_so_the_exit_does_not_depend_on_the_candle_size(self) -> None:
+        self.assertEqual(TrendEmaRsi.minimal_roi, {"0": 100})
 
     def test_long_only_and_no_position_adjustment(self) -> None:
         self.assertFalse(TrendEmaRsi.can_short)

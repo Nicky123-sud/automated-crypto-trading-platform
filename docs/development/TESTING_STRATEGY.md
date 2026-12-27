@@ -16,6 +16,8 @@
 | End-to-end | Owner flows in the browser | Playwright | `web/` | CI `e2e` (Phase 2+) |
 | Look and accessibility | Every page, with made-up answers: screenshots of login, Overview, Orders and backtests (both themes, four widths, four states; at most 0.1% of the pixels may differ), axe, the keyboard alone, no sideways scrolling from 320 to 1440 px | Playwright, `@axe-core/playwright` | `web/e2e/matrix/`; people check the rest with [ACCESSIBILITY_CHECKLIST.md](ACCESSIBILITY_CHECKLIST.md) | CI `e2e` |
 | Practice trade, signal to screen | The real dry-run bot, risk service, feed, API and dashboard on a made-up market; books, bot and screens must agree (#335 Part A) | `risk/e2e/practice_run.py --screens`, Playwright | `risk/e2e/`, `web/e2e-practice/` | CI `practice-e2e` |
+| Practice trade, failures | The risk service, price feed, bot and database each killed at five steps of a trade; no order twice or lost (#335) | `risk/e2e/practice_recovery.py` | `risk/e2e/` | CI `practice-failures` |
+| Practice trade, refusals | Orders filled in parts and every limit, each case once more with its check switched off, which must be noticed (#335) | `risk/e2e/practice_refusals.py` | `risk/e2e/` | CI `practice-failures` |
 | Testnet integration | Partial fills, duplicates, restart mid-order, stops | pytest plus harness | Owner's machine (HTTP 451 to CI) | Per issue, evidence recorded |
 | Adversarial | Attacker goals fail | pytest | Part A (S4-14): `risk/tests/test_adversarial_*.py`; Part B: `tests/adversarial` | CI (Phase 4+; Part A in the risk-service step) |
 | Chaos | Failure injection, recovery | scripts | `tests/chaos` | Phase 7 |

@@ -107,6 +107,14 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
       send<Schemas["SessionEndedOut"]>("DELETE", "/api/v1/auth/sessions/{session_id}", undefined, {
         session_id: id,
       }),
+    /** S6-12: the account owner has seen the alert. It changes nothing else. */
+    acknowledgeAlert: (accountId: string, alertId: string) =>
+      send<Schemas["AcknowledgeOut"]>(
+        "POST",
+        "/api/v1/accounts/{account_id}/alerts/{alert_id}/acknowledge",
+        undefined,
+        { account_id: accountId, alert_id: alertId },
+      ),
     keys: () => call<SecurityKey[]>(fetcher, "/api/v1/webauthn/credentials", { method: "GET" }),
     /** A challenge bound by the API to this session, the action and the payload's hash. */
     challenge: (action: string, payload: Payload) =>

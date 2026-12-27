@@ -1,5 +1,5 @@
 /**
- * The reads added by S2-15d, S2-20, S4-26, S4-17 and S4-18, kept out of `client.ts`, which those tickets may not change.
+ * The reads added by S2-15d, S2-20, S4-26, S4-17, S4-18 and S6-12, kept out of `client.ts`, which those tickets may not change.
  * GET only: this file cannot send a change. Same origin, nothing cached, and an answer that does
  * not come within ten seconds is a failure, so an old value never stays on screen as current.
  * Requests go through the shared `browserFetch`: a page refreshing itself must not count as use (A67).
@@ -14,6 +14,10 @@ export type SignalItem = components["schemas"]["SignalOut"];
 export type RiskAnswer = components["schemas"]["RiskOut"];
 export type PositionsAnswer = components["schemas"]["PositionsOut"];
 export type PositionItem = components["schemas"]["PositionOut"];
+export type AlertsAnswer = components["schemas"]["AlertsOut"];
+export type AlertItem = components["schemas"]["AlertOut"];
+export type AlertHistory = components["schemas"]["AlertHistoryPage"];
+export type AlertCount = components["schemas"]["AlertCountOut"];
 /** Checked where it is used: only a known mode that the API calls verified is ever named. */
 export type EnvironmentAnswer = Record<string, unknown>;
 
@@ -95,5 +99,39 @@ export async function readPositions(
   if (!result.ok) return result;
   return Array.isArray(result.data.positions)
     ? { ok: true, data: result.data as unknown as PositionsAnswer }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+const alertsPath = (accountId: string) => `/api/v1/accounts/${encodeURIComponent(accountId)}/alerts`;
+
+/** What is wrong with the account now, or was and nobody has marked as seen. */
+export async function readAlerts(accountId: string, fetcher: Fetcher = browserFetch): Promise<ApiResult<AlertsAnswer>> {
+  const result = await get(alertsPath(accountId), fetcher);
+  if (!result.ok) return result;
+  return Array.isArray(result.data.items)
+    ? { ok: true, data: result.data as unknown as AlertsAnswer }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+/** The alerts that are over and were marked as seen, newest first. */
+export async function readAlertHistory(
+  accountId: string,
+  cursor?: string,
+  fetcher: Fetcher = browserFetch,
+): Promise<ApiResult<AlertHistory>> {
+  const query = cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`;
+  const result = await get(`${alertsPath(accountId)}/history${query}`, fetcher);
+  if (!result.ok) return result;
+  return Array.isArray(result.data.items)
+    ? { ok: true, data: result.data as unknown as AlertHistory }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+/** How many alerts nobody has marked as seen; outside the API's limit of 20 a minute. */
+export async function readAlertCount(accountId: string, fetcher: Fetcher = browserFetch): Promise<ApiResult<AlertCount>> {
+  const result = await get(`${alertsPath(accountId)}/count`, fetcher);
+  if (!result.ok) return result;
+  return typeof result.data.unseen === "number" && typeof result.data.critical === "number"
+    ? { ok: true, data: result.data as unknown as AlertCount }
     : { ok: false, status: 200, code: "invalid_response" };
 }
