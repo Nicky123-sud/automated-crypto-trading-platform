@@ -82,6 +82,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
 
+## 2026-12-27 S2-17 (#290): the bot's state shows no host, address, port or account id, tested (Claude Code, cloud session)
+- **Objective:** the third acceptance criterion of #290, no infrastructure detail in any response, has a test for `GET /api/v1/bot` as well.
+- **Implementation completed:** one new test file. A small HTTP server stands in for the bot and puts markers (host, URL, address, port, key, account id) in its answers. The real client is used for a normal answer, a refusal, an unreadable answer, an unknown state, a bot that is off, and another account.
+- **Files changed:** `api/tests/test_bot_answer_forbidden_fields.py`, this register.
+- **Tests executed (VERIFIED, local):** the new file 8 passed; lint and types pass.
+- **Security findings:** none. The endpoint already behaved this way; no product code changed.
+- **Known limitations:** #290 stays open. Its first criterion asks for four states and a time per component; the API reports three states and one shared time of the check, with no last successful time. OWNER DECISION REQUIRED: accept that, or build the rest.
+- **Outstanding dependencies:** independent review.
+- **Next recommended task:** the decision on #290's first criterion.
+
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
 - **Implementation completed:** the API's outermost middleware adds `nosniff`, and `no-store` unless a route sets its own caching rule. The web server's preload adds `nosniff` and, in production, HSTS to every HTTP answer, and answers 405 to methods other than GET, HEAD and POST outside `/api/`.
