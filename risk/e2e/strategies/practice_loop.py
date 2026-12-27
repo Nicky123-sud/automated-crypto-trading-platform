@@ -1,7 +1,8 @@
 """A strategy for the practice end-to-end run only (risk/e2e). It is not a trading idea.
 
 It signals an entry while the pair's 24-hour volume is above ``signal_volume``, which the run's own
-market server controls per pair, with a stop 1.8% below the last price. By default nothing reaches
+market server controls per pair, with a stop 1.8% below the last price, and an exit while that
+volume is zero. By default nothing reaches
 that volume: only the parameter of the approved configuration makes it trade (S4-23). It reads the
 ticker, not the candles, so the run need not wait for the next candle of the approved size (TD-49).
 """
@@ -30,5 +31,5 @@ class PracticeLoop(TradeSignalStrategy):
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:  # type: ignore[type-arg]
-        dataframe["exit_long"] = 0
+        dataframe["exit_long"] = int(self.dp.ticker(metadata["pair"])["baseVolume"] == 0)
         return dataframe

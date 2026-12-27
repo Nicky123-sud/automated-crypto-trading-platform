@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 S7-09 Part B (#335): orders filled in parts, every refusal, and every service killed at every step (Claude Code, cloud session)
+- **Objective:** prove that a practice trade survives failures without a doubled or lost order, and that every limit refuses.
+- **Implementation completed:** `practice_recovery.py` runs the real dry-run bot, risk service, price feed and database, and kills each (SIGKILL) at five steps of a trade while the market moves: 20 cases. `practice_refusals.py` covers an entry and an exit filled in parts and ten refusals, each on a new practice account, then repeats a case with one safety check switched off, 12 times, and must notice each. Both print a result for every planned case; one that did not run is NOT RUN and fails the run. CI job `practice-failures` runs both. The test strategy can now also signal an exit.
+- **Files changed:** `risk/e2e/`, `risk/tests/test_practice_cases.py`, `.github/workflows/ci.yml`, `pyproject.toml` (type check list), four documents. No product code.
+- **Technical decisions:** the pinned Freqtrade never fills a dry-run order in part, so the parts are reported through the bot's own signed client. The switches that turn a check off are in the test's own service factory and throwaway database; a test shows that no image, service or configuration names them.
+- **Tests executed (VERIFIED, cloud session):** recovery: 20 of 20 cases pass in one run (6 min 39 s). Refusals: 11 of 11 cases pass, and all 12 switched-off checks were noticed. `risk/tests/test_practice_cases.py` 4 passed. Ruff, mypy and governance clean. `practice_run.py` itself runs in CI (result in the PR).
+- **Security findings:** none in the product.
+- **Known limitations:** a real venue's partial fills (an order still open with a part filled) need the testnet adapter (#329) and are not covered. A stop placed and cancelled within one loop reaches the books only with the trade's next fill (known from TD-51). The kills hit each step while it waits, not every instant inside a step. #335 stays open for the run on the owner's computer.
+- **Outstanding dependencies:** #421 first (this branch holds it); independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** the owner's run on Windows.
+
 ## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
 - **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
 - **Implementation completed:** the risk service now reads whether the practice books hold a fill that is not older than the newest equity value. If so, an entry that passes the day, capital and floor checks is refused with `equity_older_than_fill`, until the feed's next value (about ten seconds). The question is asked for the time of the very value the decision uses, and again under the account's lock before an approval is recorded (both from the independent review of 82a4302).
