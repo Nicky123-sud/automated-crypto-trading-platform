@@ -112,6 +112,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-57](issues/phase-02/TD-57-practice-starting-balance-screen.md) #386 | A screen to set the practice account's starting balance, once, with a security key. **DONE** (PR #395, `2d5df6b`) | high | #221, #322 | FR-03, NEW-6 |
 | [TD-58](issues/phase-02/TD-58-quality-job-in-parallel.md) ⚠ #387 | Split the `quality` check so its tests run side by side. **DONE** (PR #388, `7a282b2`) | high | None | NFR-03 |
 | [TD-59](issues/phase-02/TD-59-browser-check-in-parts.md) ⚠ #396 | Run the browser check (`e2e`) as parts side by side. **DONE** (PR #397, `063818b`) | high | TD-58 | NFR-03, A43 |
+| [TD-63](issues/phase-02/TD-63-pictures-part.md) ⚠ #437 | Pictures and accessibility checks as their own part of the browser check. **IN REVIEW** (critical: CI workflow) | medium | TD-59 | NFR-03, A43 |
 | [TD-61](issues/phase-02/TD-61-request-id-digits.md) #417 | A random request ID must not look like a card number to the ZAP check. **IN REVIEW** | medium | None | NFR-03, A43 |
 | [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check. Split: **S2-14a DONE** (PR #180, `8e40faf`, testnet only); S2-14b (screen) **DONE** (PR #408, `6b69db2`) | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review. Part A (API and tenant isolation, ASVS L2 V2/V3/V4/V7) **DONE** (PR #256, `9f4c60e`; findings #254, #255). Part B (dashboard screens, headers and CSP, the package for O7) **DONE** (PR #411, `7612b93`; finding #382); the package waits for the owner to name O7 | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
@@ -218,8 +219,8 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-48](issues/phase-04/TD-48-withdraw-configuration.md) ⚠ #360 | Withdraw an approved strategy configuration. **DONE** (PR #376, `4b1097b`) | high | S4-23 (#328), S3-09 (#55) | FR-11, FR-32, A15 |
 | [TD-49](issues/phase-04/TD-49-approve-candle-size.md) ⚠ #361 | Name the candle size in a strategy approval. **DONE** (PR #376, `4b1097b`) | medium | S4-23 (#328), TD-46 (#353), S3-14 (#323) | FR-11, A15 |
 | [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **DONE** (PR #377, `cf91c44`) | critical | TD-47 (#359) | ADR-011, NFR-05 |
-| [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **SPEC** | medium | TD-52 (#363) | NFR-03, A43 |
-| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **IN REVIEW** (critical: risk engine) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
+| [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **DONE** (PR #433) | medium | TD-52 (#363) | NFR-03, A43 |
+| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **DONE** (PR #421, `9616d0a`) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
 
 ### Phase 5: Machine learning (conditional)
 
