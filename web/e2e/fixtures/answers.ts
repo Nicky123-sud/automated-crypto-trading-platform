@@ -19,7 +19,7 @@ import type {
   Prices,
   SystemHealth,
 } from "../../src/api/client";
-import type { PositionItem, PositionsAnswer, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
+import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, PositionItem, PositionsAnswer, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
 import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
@@ -267,6 +267,38 @@ const positions: PositionsAnswer = {
   ],
 };
 
+const alert: AlertItem = {
+  id: "00000000-0000-4000-8000-0000000000d1",
+  kind: "halted",
+  severity: "critical",
+  detail: "account_l2",
+  opened_at: "2026-01-15T11:30:00.000Z",
+  seen_at: T,
+  times: 180,
+  resolved_at: null,
+  acknowledged_at: null,
+  notices: 2,
+  notified_at: "2026-01-15T11:45:00.000Z",
+  source,
+};
+const alerts = (state: FixtureState): AlertsAnswer => ({
+  watching: state === "stale" ? "not_running" : "running",
+  last_round_at: state === "stale" ? "2026-01-15T11:40:00.000Z" : T,
+  as_of: T,
+  items: [
+    alert,
+    { ...alert, id: "00000000-0000-4000-8000-0000000000d2", kind: "prices_stale", severity: "warning", detail: null, times: 12, resolved_at: T, notices: 1 },
+  ],
+});
+const alertHistory: AlertHistory = {
+  as_of: T,
+  next_cursor: "next",
+  items: [
+    { ...alert, id: "00000000-0000-4000-8000-0000000000d3", kind: "stop_missing", detail: "btc_usdt", opened_at: "2026-01-14T11:30:00.000Z", seen_at: "2026-01-14T11:40:00.000Z", resolved_at: "2026-01-14T11:40:00.000Z", acknowledged_at: "2026-01-14T11:45:00.000Z", notices: 1, notified_at: "2026-01-14T11:30:00.000Z" },
+  ],
+};
+const alertCount = (state: FixtureState): AlertCount => ({ watching: alerts(state).watching, unseen: 2, critical: 1, as_of: T });
+
 const activity: ActivityPage = {
   as_of: T,
   next_cursor: "next",
@@ -325,6 +357,9 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/accounts/${ACCOUNT_ID}/activity`]: activity,
     [`/accounts/${ACCOUNT_ID}/risk`]: risk(state),
     [`/accounts/${ACCOUNT_ID}/positions`]: positions,
+    [`/accounts/${ACCOUNT_ID}/alerts`]: alerts(state),
+    [`/accounts/${ACCOUNT_ID}/alerts/history`]: alertHistory,
+    [`/accounts/${ACCOUNT_ID}/alerts/count`]: alertCount(state),
     "/webauthn/credentials": keys,
     "/auth/sessions": ownSessions,
   };
