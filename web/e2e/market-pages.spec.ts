@@ -16,7 +16,7 @@ test("performance: an account without trades has no numbers and no chart", async
   await page.goto("/performance");
   const profit = page.getByRole("article", { name: "Net P&L" });
   await expect(profit).toContainText("UNAVAILABLE");
-  await expect(page.getByRole("img")).toHaveCount(0);
+  await expect(page.locator("main canvas, main .chart, main [role=img]")).toHaveCount(0);
 });
 
 test("system health: services as reported, and a user without a bot sees UNVERIFIED", async ({ page }) => {

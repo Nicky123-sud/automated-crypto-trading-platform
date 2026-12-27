@@ -110,6 +110,28 @@ A restart never clears a halt. Nobody can trade while a part is missing: with no
 
 What a laptop cannot give: while it sleeps, has no power or has no internet, the bot does not run and **does not watch its open practice positions**. In Windows, set **Settings > System > Power** to never sleep when plugged in.
 
+## Record market data (optional)
+
+This keeps Binance's public candles current, and records order books and trades for later research. It uses no exchange key and trades nothing. Order books and trades fill the disk slowly, so look at the `Disk` line of `status` now and then.
+
+```powershell
+.\afrikafx.cmd market-data
+```
+
+To turn it off again (what is recorded stays):
+
+```powershell
+.\afrikafx.cmd market-data --off
+```
+
+To prove that it works for a whole day. Keep the window open and the computer awake:
+
+```powershell
+.\afrikafx.cmd market-data --test-hours 24
+```
+
+At the end it says `PASSED` or `NOT PASSED`, and where the report is.
+
 ## If something is wrong
 
 Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last messages, for example the backend's:
@@ -127,6 +149,7 @@ Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last mess
 | `Database` is a problem | Database | Start again (it updates the tables); then `.\afrikafx.cmd logs db` |
 | Portfolio says `bot unreachable`, `Trading bot` is a problem | Freqtrade | Check the internet connection, start again; then `.\afrikafx.cmd logs freqtrade` |
 | `Practice account` has a note | Practice service | The note says what is missing; then `.\afrikafx.cmd logs practicefeed` |
+| `Market data` has a note | Candle service or recorder | Wait a few minutes after a start; then `.\afrikafx.cmd logs candles` and `.\afrikafx.cmd logs recorder` |
 | Prices say `UNAVAILABLE`, `Live prices` has a note | Price service | Binance may be blocked on this network. The rest works without it |
 
 ## What this does not do yet

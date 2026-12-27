@@ -70,5 +70,5 @@ export function CandleChart({ bars, label, extend }: Props) {
     };
   }, [bars, extend]);
 
-  return <div className="chart" ref={container} role="img" aria-label={label} />;
+  return <div className="chart" ref={container} role="group" aria-label={label} />;
 }

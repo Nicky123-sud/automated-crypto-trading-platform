@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-15 |
 | Phase | 3: Trading research and backtesting |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | **IN REVIEW** (27 Dec 2026). Public data only, opt-in services, retention off until the owner approves a period. The 24-hour run (criterion 1) needs the owner's computer, so the issue stays open after the PR. Critical: a new database role and CI. Owner's "merge N" |
 | GitHub | #324 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:devops` |
 | Depends on | S3-14 (#323), S1-09 (#10, DONE), S2-07 (#41) |
@@ -24,6 +24,13 @@ VERIFIED at `c2bd319`: the candle downloader and the recorder are command-line t
 2. On start and daily, detect gaps and refill them from the public archive or API; a gap that cannot be filled stays recorded.
 3. Write a last-success time per pair and timeframe for the health page (S2-17, #290).
 4. Set a retention rule for order books and trades by disk use, off until the owner approves a period.
+
+### As built (27 Dec 2026)
+- `engine/marketdata` reads `/api/v3/klines` for every pair and timeframe whose newest closed candle is not stored; the exchange's clock decides what is closed. All repair goes through that API (1,000 candles a request), not the archive. An empty database gets 30 days.
+- `engine/recorder` runs without an end and records what it missed: trades by their numbers, order books by time.
+- `market_data_status` and `market_data_gaps` (migration 0038) and the role `market_app`, which cannot delete. The health page (S2-17) does not show the status yet; `afrikafx status` does.
+- The retention rule works by whole days and disk use, is off in `config/market_data.toml`, and only the database owner can apply it.
+- The 24-hour run is one command: `.\afrikafx.cmd market-data --test-hours 24`.
 
 ## Implementation scope
 **In:** the steps above, their tests and documentation.

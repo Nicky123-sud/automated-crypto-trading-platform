@@ -54,7 +54,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src risk/src engine/practicefeed
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src risk/src engine/practicefeed engine/marketdata
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Capital ledger tests with coverage gate (S4-13, engine/ledger >= 95%)
@@ -315,7 +315,7 @@ jobs:
       - name: The risk-service key reaches only the risk service and Freqtrade (S4-09)
         run: |
           # Every service in the compose file, opt-in profiles included. Prints service names only.
-          docker compose -f infra/compose/compose.yaml --profile marketfeed --profile practice --profile web config --format json             | python3 -c '
+          docker compose -f infra/compose/compose.yaml --profile marketfeed --profile practice --profile marketdata --profile web config --format json             | python3 -c '
           import json, sys
           services = json.load(sys.stdin)["services"]
           def holders(name):
@@ -677,10 +677,10 @@ jobs:
         run: uv run --locked --python 3.12 python .github/scripts/local_start_check.py | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Service logs on failure (the services never log a secret)
         if: failure()
-        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice logs --no-color --tail 60
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice --profile marketdata logs --no-color --tail 60
       - name: Remove the throwaway stack
         if: always()
-        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice down -v
+        run: docker compose -f infra/compose/compose.yaml --profile web --profile marketfeed --profile practice --profile marketdata down -v
 
   # The owner runs Windows: the PowerShell entry point and the tool's tests on a Windows runner. Its
   # Docker cannot run Linux containers, so the full start is proven by local-start above.
@@ -723,7 +723,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [chromium, firefox, chromium-keys-1-of-3, chromium-keys-2-of-3, chromium-keys-3-of-3]
+        part: [chromium, matrix, firefox, chromium-keys-1-of-3, chromium-keys-2-of-3, chromium-keys-3-of-3]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -805,6 +805,7 @@ jobs:
           docker build -f risk/Dockerfile -t tradeplat-risk:ci .
           docker build -f engine/marketfeed/Dockerfile -t tradeplat-marketfeed:ci .
           docker build -f engine/practicefeed/Dockerfile -t tradeplat-practicefeed:ci .
+          docker build -f engine/marketdata/Dockerfile -t tradeplat-marketdata:ci .
       - name: Trivy (fails on CRITICAL or HIGH with a fix available)
         shell: bash
         run: |
@@ -813,7 +814,7 @@ jobs:
           ignore=()
           [ -f .trivyignore ] && ignore=(--ignorefile /src/.trivyignore)
           status=0
-          for image in tradeplat-api:ci tradeplat-web:ci tradeplat-risk:ci tradeplat-marketfeed:ci tradeplat-practicefeed:ci; do
+          for image in tradeplat-api:ci tradeplat-web:ci tradeplat-risk:ci tradeplat-marketfeed:ci tradeplat-practicefeed:ci tradeplat-marketdata:ci; do
             name=${image%%:*}
             # TD-15 item 3: the scanner reads a saved copy. It gets no Docker socket, which would
             # let it control the runner's Docker (":ro" does not limit the API behind the socket).

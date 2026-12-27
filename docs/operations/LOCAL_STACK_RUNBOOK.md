@@ -122,8 +122,9 @@ Compose passes these to the `api` service only; empty means the feature is off. 
 | `risk` | 512 MB | 1 | It restarts; every entry is refused until then |
 | `web` | 512 MB | 1 | It restarts |
 | `marketfeed`, `practicefeed` | 256 MB each | 0.5 each | It restarts; without a fresh balance every entry is refused |
+| `candles`, `recorder` (only with `market-data`) | 256 MB each | 0.5 each | It restarts, and finds and records what it missed |
 
-Together that is at most 6.25 GB, which Docker Desktop must be allowed to use. PostgreSQL's own memory settings are fixed in `compose.yaml`, because the image otherwise sizes them from the whole computer.
+Together that is at most 6.75 GB, which Docker Desktop must be allowed to use. PostgreSQL's own memory settings are fixed in `compose.yaml`, because the image otherwise sizes them from the whole computer.
 
 The launcher ends a bot whose web server has not answered for five minutes (for example when it started without internet). Compose then starts it again. On a network that blocks Binance this repeats, and `status` counts it.
 

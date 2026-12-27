@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-53 |
 | Phase | 4: Risk and execution |
-| State | **IN REVIEW**. Marked READY by Claude Web on 27 Dec 2026 (steps 1, 2 and 4, and a proposal for step 3) |
+| State | **DONE** (PR #433). Marked READY by Claude Web on 27 Dec 2026 (steps 1, 2 and 4, and a proposal for step 3) |
 | GitHub | #378 |
 | Labels | `priority:medium`, `type:security`, `area:infra` |
 | Depends on | TD-52 (#363, PR #369), which adds the report |
