@@ -138,7 +138,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-41](issues/phase-02/TD-41-dashboard-admin-view.md) ⚠ #322 | Switch to the platform admin view in the dashboard. **DONE** (PR #394, `3a2fa15`) | medium | S2-04 (#38, DONE), S2-09 (#43), S2-11 (#45) for the browser test. Before the admin screens of S2-13 (#110) | ADR-012, FR-02 |
 | [S2-23](issues/phase-02/S2-23-settings-page.md) #380 | Settings page: change password and links to the security pages. **DONE** (PR #403, `5c57fbb`) with TD-31 Part A (owner's request, 25 Dec 2026) | medium | TD-31 Part A, S2-05b, TD-32 | FR-01, ADR-012 |
 | [TD-54](issues/phase-02/TD-54-password-reset-link.md) #381 | Forgotten password: a one-time link from the platform owner, plus the person's authenticator code (owner's choice, 25 Dec 2026). **DONE** (PR #407, `29b637f`) | medium | TD-31 Part A, S2-13b | FR-01, A50, ASVS 2.5.x |
-| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **DONE** (PR #399, `f2fdc38`); item 4 (password fields) open | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
+| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **DONE** (PR #399, `f2fdc38`); item 4 (show button and advice on password fields) **IN REVIEW** (PR #422) | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 

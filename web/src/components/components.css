@@ -21,6 +21,37 @@
   stroke-linejoin: round;
 }
 
+/* Password fields (TD-55) */
+.password-field {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* No width of its own: an input's default one is wider than a narrow phone leaves beside a button. */
+.password-field input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+.password-field button {
+  min-height: 44px;
+}
+
+.password-field button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--surface-hover);
+  font-weight: 600;
+}
+
+.password-advice meter {
+  width: 100%;
+}
+
+.password-advice p {
+  margin: 0;
+}
+
 /* Buttons */
 .btn {
   min-height: var(--control-md);
