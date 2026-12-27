@@ -4,7 +4,7 @@
 |---|---|
 | ID | S7-02 |
 | Phase | 7: System validation |
-| State | Part A (local) **APPROVED** by the owner, 24 Dec 2026 (A69, request "D4"); not READY yet: Claude Web refines it to the full ticket standard first. The rest is SPEC and waits for Phase 6 |
+| State | Part A (local) **APPROVED** by the owner, 24 Dec 2026 (A69, request "D4"), marked READY 27 Dec 2026. The scripts and their safeguards are **IN REVIEW**; C1 and C2 have **not been run**. The rest is SPEC and waits for Phase 6 |
 | GitHub | #94 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:testing`, `area:infrastructure` |
 | Depends on | Phase 6 complete |
@@ -73,3 +73,5 @@ Run destructive scenarios against the cloud stack only in a maintenance window a
 C3 (stop the risk service during a dry-run entry) needs its own approval.
 
 **Safeguards, each tested to refuse:** its own compose project and throwaway volumes, never the owner's normal data; refuses to start if any exchange key variable is set or a host is not local; `dry_run: true` checked before and after; never in CI; asks for a typed "yes" and runs only on the owner's machine. No cloud resource and no cost.
+
+**How it is built:** `tests/chaos/chaos_stack.py` holds the throwaway stack and the safeguards, `c1_database_restart.py` and `c2_redis_outage.py` one scenario each. C1 does a normal restart and a crash, and also waits for a clean comparison of the practice books. Neither scenario places or needs an order. The safeguard tests (`engine/tests/test_chaos_safeguards.py`) run in CI with a fake `docker`, and show that each scenario fails when the platform misbehaves. Results: [phase-07-chaos.md](../../../reports/TEST_REPORTS/phase-07-chaos.md).

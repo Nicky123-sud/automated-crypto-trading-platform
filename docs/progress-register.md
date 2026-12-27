@@ -82,6 +82,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** The Risk Management page (Part B) and the Positions page (#298) follow.
 - **Next recommended task:** #297 Part B and #298, the two pages.
 
+## 2026-12-27 S7-02 Part A (#94): scripts for the first two chaos scenarios (Claude Web, cloud session)
+- **Objective:** the owner can prove on their own computer that a halt survives a database restart, and that nothing looks live or lets anyone in while Redis is gone.
+- **Implementation completed:** two scenarios in `tests/chaos` on a throwaway stack of their own, and the safeguards of A69: refuses in CI and in a cloud session, with an exchange key variable set, with Docker or a service address elsewhere, without `dry_run: true`, when anything would be shared with the owner's stack, and without a typed "yes". There is no option that skips one.
+- **C1 and C2 have NOT been run.** The approved text allows them on the owner's computer only. No result is claimed.
+- **Technical decisions:** the stack is the real `compose.yaml` with a small file on top for ports, network and image names, so a scenario tests what the owner runs. The check reads what Compose would start, not that file. Keys are made up in memory. C1 clears the halt at the end, in its own database, and asks again: otherwise a refusal for another reason could look like a pass. C2 needs a live price first, and its prices afterwards must be newer than the outage. The kill at each step of a trade is #335 and is not repeated here.
+- **Files changed:** `tests/chaos/`, `engine/tests/test_chaos_safeguards.py`, `pyproject.toml` (type check and lint cover the folder), runbook, testing strategy, ticket file, BACKLOG, the empty report `docs/reports/TEST_REPORTS/phase-07-chaos.md`.
+- **Tests executed (local, VERIFIED):** 60 safeguard and scenario tests with a fake `docker`, one of them against the real compose files; engine suite 1,521 passed, 4 skipped (testnet key); mypy, Ruff and the governance check clean. The SQL of C1 was tried on a fresh migrated database, without a restart.
+- **Security findings:** none. Bandit on `tests/chaos` finds nothing.
+- **Known limitations:** the CI security job does not run Bandit on `tests/chaos`; adding it changes a security workflow and needs its own approval. The price stream over WebSocket is not looked at in C2, only the prices read.
+- **Outstanding dependencies:** the run of C1 and C2; #94 stays open for it and for Phase 6. C3 is not approved.
+- **Next recommended task:** S4-28 step 1 (#426), the proposal for the gate's inputs.
+
 ## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
 - **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
 - **Implementation completed:** the risk service now reads whether the practice books hold a fill that is not older than the newest equity value. If so, an entry that passes the day, capital and floor checks is refused with `equity_older_than_fill`, until the feed's next value (about ten seconds). The question is asked for the time of the very value the decision uses, and again under the account's lock before an approval is recorded (both from the independent review of 82a4302).

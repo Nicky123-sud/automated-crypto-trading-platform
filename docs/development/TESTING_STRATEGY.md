@@ -18,7 +18,7 @@
 | Practice trade, signal to screen | The real dry-run bot, risk service, feed, API and dashboard on a made-up market; books, bot and screens must agree (#335 Part A) | `risk/e2e/practice_run.py --screens`, Playwright | `risk/e2e/`, `web/e2e-practice/` | CI `practice-e2e` |
 | Testnet integration | Partial fills, duplicates, restart mid-order, stops | pytest plus harness | Owner's machine (HTTP 451 to CI) | Per issue, evidence recorded |
 | Adversarial | Attacker goals fail | pytest | Part A (S4-14): `risk/tests/test_adversarial_*.py`; Part B: `tests/adversarial` | CI (Phase 4+; Part A in the risk-service step) |
-| Chaos | Failure injection, recovery | scripts | `tests/chaos` | Phase 7 |
+| Chaos | Failure injection, recovery: C1 (database restart during a halt) and C2 (Redis gone for a minute) are written and wait for their first run | scripts on a throwaway stack | `tests/chaos`; its safeguards, and that each scenario can fail: `engine/tests/test_chaos_safeguards.py` | The scenarios only on the owner's computer, never in CI (A69); the safeguard tests in CI. The rest: Phase 7 |
 | Drills | Kill switch, watchdog, restore | harness | reports in `docs/reports/` | Phases 4, 6, 7, then monthly |
 | Strategy validation | G1/G2 gates with realism costs | `backtest/` | private store plus a redacted summary | Phase 3+ |
 

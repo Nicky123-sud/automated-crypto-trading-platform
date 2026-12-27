@@ -12,7 +12,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 |---|---|---|---|---|---|
 | 1 | Backend | TD-62: no entry on an equity value from before the last fill | #420 | Yes | Built (PR #421); waits for the owner's "merge 421" |
 | 1 | Backend and dashboard | S4-17 and S4-18: risk status, open positions and both pages | #297, #298 | Yes | Built (PR #419); after #421; waits for the owner's "merge 419" |
-| 2 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Approved (A69); to be refined and marked READY |
+| 2 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | READY (27 Dec 2026); scripts and safeguards in review, C1 and C2 not run yet |
 | 3 | Backend | S3-15 Supervised market-data service | #324 | No | To be refined and marked READY |
 | 4 | Dashboard | The alert list of S6-16 | #334 | No | To be specified |
 | 5 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
@@ -259,7 +259,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
 | [S7-01](issues/phase-07/S7-01-calibration-report.md) #93 | Paper-versus-backtest calibration report. Part A (comparison tool, `paper_compare.py`, tolerances required) **DONE** (PR #250, `b76ecce`); Part B (the real comparison, re-fit, report) after S6-09 and O11 (not in batch 11e) | critical | S6-09 running for at least 4 weeks; O11 tolerances decided | NEW-2, G3, O11 |
-| [S7-02](issues/phase-07/S7-02-chaos-suite.md) #94 | Long-running reliability and chaos suite. Part A (local, no cloud) **approved** (A69, 24 Dec 2026), to be refined before READY | critical | Phase 6 complete; Part A: none | NFR-01, NFR-05; owner directive (failure simulation, recovery and restart testing) |
+| [S7-02](issues/phase-07/S7-02-chaos-suite.md) #94 | Long-running reliability and chaos suite. Part A (local, no cloud) **approved** (A69, 24 Dec 2026): scripts and safeguards in review, not run yet | critical | Phase 6 complete; Part A: none | NFR-01, NFR-05; owner directive (failure simulation, recovery and restart testing) |
 | [S7-03](issues/phase-07/S7-03-security-hardening.md) #95 | Security hardening and threat-model validation | critical | Phase 6 complete | NEW-5, NFR-03, NFR-04, A18 |
 | [S7-04](issues/phase-07/S7-04-audit-integrity.md) #96 | Audit-log integrity verification and tamper tests. Part A (local anchors, `verify --anchors`, the tamper drill) **DONE** (PR #249, `86bb42f`); Part B (nightly job, Object Lock bucket, alert) after S6-03 and the owner's A42 approval (not in batch 11e) | high | S2-06, S6-03 | FR-31, owner directive (audit-log integrity) |
 | [S7-05](issues/phase-07/S7-05-monthly-report.md) #97 | Monthly PDF/CSV report (FR-30) | medium | S4-13, S6-09 | FR-30 |
