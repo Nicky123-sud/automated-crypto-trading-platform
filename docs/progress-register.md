@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 S3-15 (#324): market data that keeps itself current and records what it missed (Claude Code, cloud session)
+- **Objective:** candles, order books and trades stay complete without anyone running a command, and every hole is on record.
+- **Implementation completed:** two opt-in compose services (profile `marketdata`): `candles` stores each closed candle of six timeframes and three pairs every minute, repairs gaps on start and daily; `recorder` now runs without an end and records what it missed. Migration 0038 (status, gaps, role `market_app`), a completeness report, a retention rule that is off, and `afrikafx market-data` with `--off` and `--test-hours 24`.
+- **Technical decisions:** the exchange's clock decides whether a candle is closed, because a stored candle is never changed. Nothing is remembered outside the database, so a kill needs no recovery step. Repair uses the public API only. Missing trades are counted by their numbers; order books by time. The services cannot delete; only the database owner can apply a retention rule, and only once both values are approved.
+- **Files changed:** `engine/marketdata/` (new), `engine/recorder/`, `db/migrations/versions/0038_market_data_status.py`, `db/roles.py`, `scripts/afrikafx.py`, `config/market_data.toml`, compose, CI, tests, eight documents.
+- **Tests executed (VERIFIED, cloud session):** see the pull request. A kill between two pages, a hole, month end, a cut WebSocket and a restart an hour later, against a real database; real candles across 30 November as the fixture.
+- **Security findings:** none. No key, no published port; the role reaches no account table (tested).
+- **Known limitations:** NOT VERIFIED against Binance itself: this session cannot reach it. The 24-hour run needs the owner's computer, so #324 stays open. The System Health page does not show the status yet. Order books and trades that were missed cannot be read again.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (critical: database role, CI workflow). Migration 0037 is in #419, which goes first.
+- **Next recommended task:** the owner's run, `.\afrikafx.cmd market-data --test-hours 24`.
+
 ## 2026-12-27 Backlog, ticket files and status tables brought up to `main` (Claude Web, cloud session)
 - **Objective:** the documents show what is merged, so that the next session starts from the truth.
 - **Implementation completed:** every ticket merged since 24 December is set to DONE with its pull request and commit, in BACKLOG and in its own file; the Now table and the status tables above are rewritten. It is part of PR #337, which also adds the specs of the 24 December audit.

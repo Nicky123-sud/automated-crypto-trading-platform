@@ -13,7 +13,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | 1 | Backend | TD-62: no entry on an equity value from before the last fill | #420 | Yes | Built (PR #421); waits for the owner's "merge 421" |
 | 1 | Backend and dashboard | S4-17 and S4-18: risk status, open positions and both pages | #297, #298 | Yes | Built (PR #419); after #421; waits for the owner's "merge 419" |
 | 2 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Approved (A69); to be refined and marked READY |
-| 3 | Backend | S3-15 Supervised market-data service | #324 | No | To be refined and marked READY |
+| 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | In review; then the 24-hour run on the owner's computer |
 | 4 | Dashboard | The alert list of S6-16 | #334 | No | To be specified |
 | 5 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
 
@@ -161,7 +161,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-05](issues/phase-03/TD-05-strategy-base-ci-coverage.md) ⚠ #135 | Measure and gate `engine/strategy/base.py` coverage in CI. **DONE** (PR #150, `6785d4b`) | medium | #122 | TESTING_STRATEGY |
 | [S3-13](issues/phase-03/S3-13-phase-3-completion-g1-g2.md) #296 | Phase 3 completion report with the G1 and G2 assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S3-11 (#57), S3-12 (#223), S3-06 (#52), S3-08 (#54); G1/G2 runs on the owner's machine (results stay outside the repository, A32) | Gates G1 and G2 (ACCEPTANCE_CRITERIA.md section 3); A32 |
 | [S3-14](issues/phase-03/S3-14-timeframes-15m-4h.md) ⚠ #323 | Add the 15m and 4h research timeframes end to end. **DONE in code** (PR #342, `2f755a6`, migration 0025); the real download is open | high | S1-08 (#9, DONE), TD-29 (#233, DONE) | FR-05, FR-06; owner directive, 24 Dec 2026 (section 2B) |
-| [S3-15](issues/phase-03/S3-15-market-data-service.md) ⚠ #324 | Supervised market-data service: scheduled candles, gap repair and the recorder. **SPEC** (filed 24 Dec 2026) | high | S3-14 (#323), S1-09 (#10, DONE), S2-07 (#41) | FR-05, NEW-2, NFR-01 |
+| [S3-15](issues/phase-03/S3-15-market-data-service.md) ⚠ #324 | Supervised market-data service: scheduled candles, gap repair and the recorder. **IN REVIEW** (27 Dec 2026); the 24-hour run is open | high | S3-14 (#323), S1-09 (#10, DONE), S2-07 (#41) | FR-05, NEW-2, NFR-01 |
 | [TD-46](issues/phase-03/TD-46-slippage-candle-size.md) ⚠ #353 | Charge the same slippage whatever the candle size. **DONE** (PR #357, `43f5213`) | high | S3-14 (#323) for the 15m and 4h candles | Owner directive, 24 Dec 2026 (realistic fees and slippage); G1, #64 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.

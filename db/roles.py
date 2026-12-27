@@ -15,6 +15,9 @@ S4-02: ``provision-risk-login`` does the same for the risk service: ``risk_login
 TD-42: ``provision-feed-login``: ``feed_login``, a member of ``feed_app``, for the practice feed,
 with its password in ``FEED_DB_PASSWORD``.
 
+S3-15: ``provision-market-login``: ``market_login``, a member of ``market_app``, for the candle
+service and the recorder, with its password in ``MARKET_DB_PASSWORD``.
+
 The password is read from the environment only. It is never printed or logged, never placed in a
 migration, and never sent to the server in plaintext: the server receives a SCRAM-SHA-256
 verifier computed here, so even a statement log holds no usable password.
@@ -66,6 +69,8 @@ LOGINS: Final = {
     "provision-risk-login": LoginSpec("risk_login", "risk_app", "RISK_DB_PASSWORD"),  # nosec B106
     # TD-42: the practice feed's own login role, with none of the risk service's rights.
     "provision-feed-login": LoginSpec("feed_login", "feed_app", "FEED_DB_PASSWORD"),  # nosec B106
+    # S3-15: the market-data services' login role. It can add market data, nothing else.
+    "provision-market-login": LoginSpec("market_login", "market_app", "MARKET_DB_PASSWORD"),  # nosec B106
 }
 
 
