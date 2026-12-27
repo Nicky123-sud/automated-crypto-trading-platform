@@ -129,6 +129,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
 
 
+## 2026-12-26 S4-17 Part B (#297) and S4-18 (#298): the Risk Management and Positions pages (Claude Web, cloud session)
+- **Objective:** the owner sees how close an account is to each limit, and whether every open position has its stop.
+- **Implementation completed:** `/risk` (halts and pauses, equity, daily loss used, distance to the floor, limits, stops, exposure, recent risk events) and `/positions` (pair, stop, unrealised result, quantity, cost, price). Both are links in the menu. They read the two endpoints of Part A every 30 seconds.
+- **Technical decisions:** the browser works out no figure: it groups thousands and moves the decimal point of a fraction, on the text it received, and never rounds. Null reads "UNAVAILABLE" with the API's reason. Only the state `confirmed` looks calm; a missing stop, an unknown stop and any state this page does not know get a banner above the figures and a warning in the row. A position's stop stays visible on a phone; the other columns move to its details. Limits are named platform maximums, with the line that a limit is not a guarantee.
+- **Files changed:** `web/src/features/{risk,positions}/`, `web/src/app/(app)/{risk,positions}/`, `web/src/api/reads.ts`, `web/src/lib/{money,useAccountRead}.ts`, `web/src/components/{Figures.tsx,components.css}`, `web/src/features/shell/nav.ts`, their tests, `web/e2e/risk-positions.spec.ts`, `docs/brand/DESIGN_SYSTEM.md`, this file.
+- **Tests executed (local, VERIFIED):** 926 web tests and lint pass on main at #404; types and build passed together with Part A. Tests cover halted, paused, old, unavailable, no position and each stop state. Pictures at 1440, 1024, 375 and 320 px in both themes: no page wider than the screen.
+- **Security findings:** none. No change to the proxy, the API client, session or role logic, or any backend file. No browser storage. No new package.
+- **Known limitations:** no stricter limit per account exists, so the page says none is set. The unrealised result does not include the fee of selling. NOT VERIFIED: `web/e2e/risk-positions.spec.ts` (runs in CI only).
+- **Outstanding dependencies:** Part A and TD-60 (#416) first; independent review; the owner's "merge N".
+- **Next recommended task:** the accessibility checks and reference pictures (#288) take in both pages.
+
 ## 2026-12-26 S4-26 Part B (#331): the Trading signals page (Claude Code, cloud session)
 - **Objective:** the owner sees each time the practice bot's strategy wanted to buy, and why it did or did not.
 - **Implementation completed:** `/signals` lists the recorded signals, newest candle first, with the outcome, the order's own state for an approved signal, every reason in plain words, prices, stop, strategy version and source. A menu link stands beside "Not trading because".

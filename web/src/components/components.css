@@ -552,3 +552,12 @@ a.nav-item:hover {
 .brand-accent {
   color: var(--teal-text);
 }
+
+/* A table or list right under its source and time. */
+.as-of + :is(.table-scroll, dl) {
+  margin-top: var(--space-2);
+}
+
+.data-table th .muted {
+  font-weight: 400;
+}

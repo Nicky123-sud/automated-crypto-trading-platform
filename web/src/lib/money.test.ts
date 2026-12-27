@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDecimal } from "./money";
+import { formatDecimal, formatExact, formatPercentExact } from "./money";
 
 describe("formatDecimal", () => {
   it.each([
@@ -55,5 +55,32 @@ describe("formatDecimal with an exponent (S2-10)", () => {
     ["1E-60", undefined, "0." + "0".repeat(59) + "1"],
   ])("formats %s (places %s) as %s", (input, places, expected) => {
     expect(formatDecimal(input, places === undefined ? {} : { places })).toBe(expected);
+  });
+});
+
+describe("figures next to a limit keep every digit served", () => {
+  it.each([
+    ["1000.00000000", "1,000.00"],
+    ["-0.00400000", "-0.004"],
+    ["87.65432100", "87.654321"],
+    ["5", "5.00"],
+    ["0E-8", "0.00"],
+    ["", null],
+    [null, null],
+  ])("%s -> %s", (value, shown) => {
+    expect(formatExact(value)).toBe(shown);
+  });
+
+  it.each([
+    ["0.005", "0.5%"],
+    ["0.10", "10%"],
+    ["1", "100%"],
+    ["0.012346", "1.2346%"],
+    ["-0.000001", "-0.0001%"],
+    ["0.000000", "0%"],
+    ["12.5", "1,250%"],
+    ["x", null],
+  ])("%s -> %s", (fraction, shown) => {
+    expect(formatPercentExact(fraction)).toBe(shown);
   });
 });
