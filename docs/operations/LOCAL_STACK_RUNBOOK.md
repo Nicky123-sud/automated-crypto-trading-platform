@@ -78,7 +78,7 @@ DATABASE_URL=<owner url of an empty throwaway database> \
 
 With `--screens`, a Redis address in `REDIS_URL` and a built dashboard (`pnpm --filter web build`, ports 3000 and 8000 free), the same run also compares the dashboard's screens with the books in Chromium.
 
-Two more runs, each on its own empty throwaway database, end with a table that has a result for every planned case; one that was not reached says NOT RUN and fails the run. `risk/e2e/practice_recovery.py` kills the risk service, the price feed, the bot and the database at each step of a trade. It kills **the container that publishes the port in `DATABASE_URL`**, so never point it at a database in use. `risk/e2e/practice_refusals.py` tests orders filled in parts and every refusal, then switches each safety check off once to show that the run notices.
+Two more runs, each on its own empty throwaway database, end with a table that has a result for every planned case; one that was not reached says NOT RUN and fails the run. `risk/e2e/practice_recovery.py` kills the risk service, the price feed, the bot and the database at each step of a trade. It kills **the container that publishes the port in `DATABASE_URL`**, so never point it at a database in use. `risk/e2e/practice_refusals.py` tests orders filled in parts and every refusal, then switches each safety check off once to show that the run notices. Do not start one shortly before 00:00 UTC: it may fail when the day changes.
 
 The bot's orders and fills appear on the dashboard's orders page, labelled SIMULATED. When the account is halted, the bot cancels an entry that has not filled; exits and stops stay.
 

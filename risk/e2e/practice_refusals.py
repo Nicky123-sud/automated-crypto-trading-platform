@@ -24,19 +24,23 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Final
 
-from engine.strategy.risk_client import EntryRequest, RiskDecision
-from engine.strategy.risk_http import (
+ROOT: Final = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from engine.strategy.risk_client import EntryRequest, RiskDecision  # noqa: E402
+from engine.strategy.risk_http import (  # noqa: E402
     APPROVALS_PATH,
     FilledOrder,
     HttpRiskClient,
     PlacedOrder,
     approval_body,
 )
-from practice_app import BREAKS
-from practice_cases import Cases
-from practice_run import CAPITAL, STRATEGY, Run, say
+from practice_app import BREAKS  # noqa: E402
+from practice_cases import Cases  # noqa: E402
+from practice_run import CAPITAL, STRATEGY, Run, say  # noqa: E402
 
 D = Decimal
 PRICES: Final = {"BTCUSDT": D("50000"), "ETHUSDT": D("2000"), "BNBUSDT": D("500")}
@@ -73,6 +77,7 @@ class Refusals(Run):
     def __init__(self, owner_url: str) -> None:
         super().__init__(owner_url)
         self.numbers = itertools.count(1)
+        self.missed: list[str] = []  # the failed checks of the present case
         self.steps: dict[str, tuple[Callable[[], None], tuple[str, ...]]] = {
             "an entry and an exit filled in parts": (self.in_parts, ("part_fill",)),
             "more than is held cannot be sold": (self.oversold, ("oversell",)),
@@ -115,6 +120,11 @@ class Refusals(Run):
         self.practice_feed()
         self.current_equity()
 
+    def check(self, what: str, ok: bool, detail: object = "") -> None:
+        super().check(what, ok, detail)
+        if not ok:
+            self.missed.append(what)
+
     def current_equity(self) -> None:
         self.wait("equity is the books at the market", self.equity_is_current, 40)
 
@@ -123,10 +133,10 @@ class Refusals(Run):
         say(f"\n{name}: at least one FAIL must follow")
         with self.noticed.case(name), self.switched_off(mutation):
             self.new_account()
-            before = self.failed
+            before, self.missed = self.failed, []
             case()
-            found, self.failed = self.failed - before, before
-            self.check("the run failed without this check", found > 0, f"{found} failed")
+            self.failed = before
+            self.check("the run failed without this check", bool(self.missed), self.missed)
 
     @contextmanager
     def switched_off(self, mutation: str) -> Iterator[None]:
