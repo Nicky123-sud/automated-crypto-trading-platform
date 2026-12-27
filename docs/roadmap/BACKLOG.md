@@ -44,7 +44,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | S1-11 Spikes | #12 / #25 | BLOCKED | CO-4; CO-8 not authorised |
 | S1-12 Terraform skeleton | #13 / #24 | DONE | Never applied |
 | S1-13 Knowledge base | #27, #32 / #33 | DONE | CO-6; merged by the owner 3 Dec (PR #28 superseded) |
-| #29 CodeQL alerts | #29 / #34 | BLOCKED | PR #34 merged 3 Dec (O20: fix-forward); the owner confirms both alerts closed |
+| #29 CodeQL alerts | #29 / #34 | IN REVIEW | PR #34 merged 3 Dec (O20: fix-forward); both alerts `fixed` on 3 Dec, evidence recorded 27 Dec |
 | #30 Merge rule | #30 / #31 | DONE | CO-2 |
 
 ### Closeout tickets
@@ -56,7 +56,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [CO-4](../sprint-1/closeout/CO-4-m19-info-evidence.md) | REFINED | CO-3 |
 | [CO-5](../sprint-1/closeout/CO-5-recorder-evidence.md) | DONE | O19 accepted; PR #26 merged on 4 Dec 2026 |
 | [CO-6](../sprint-1/closeout/CO-6-knowledge-base-merge.md) | DONE | PR #33 merged 3 Dec |
-| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | BLOCKED | PR #34 merged; the owner confirms the alerts closed |
+| [CO-7](../sprint-1/closeout/CO-7-codeql-29.md) | IN REVIEW | PR #34 merged; both alerts `fixed`, evidence recorded 27 Dec |
 | [CO-8](../sprint-1/closeout/CO-8-m19-probe.md) | NOT AUTHORISED | O18 |
 | [CO-9](../sprint-1/closeout/CO-9-phase-1-report.md) | BLOCKED | CO-1, CO-3, CO-4, CO-5, CO-7 |
 
@@ -215,6 +215,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-49](issues/phase-04/TD-49-approve-candle-size.md) ⚠ #361 | Name the candle size in a strategy approval. **DONE** (PR #376, `4b1097b`) | medium | S4-23 (#328), TD-46 (#353), S3-14 (#323) | FR-11, A15 |
 | [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **DONE** (PR #377, `cf91c44`) | critical | TD-47 (#359) | ADR-011, NFR-05 |
 | [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **IN REVIEW** | medium | TD-52 (#363) | NFR-03, A43 |
+| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **DONE** (PR #421, `9616d0a`) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
 
 ### Phase 5: Machine learning (conditional)
 

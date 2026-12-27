@@ -56,8 +56,8 @@
 | Item | State |
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
-| CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
-| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image: 13 judged, open until a release removes them); TD-55 #382 item 4; TD-62 #420 (fix in PR #421) |
+| CodeQL | Passing on every PR. No open alert; both #29 alerts fixed on 3 Dec 2026 (VERIFIED, 27 Dec 2026) |
+| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image: 13 judged, open until a release removes them); TD-55 #382 item 4 |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
@@ -65,11 +65,35 @@
 
 | Item | State |
 |---|---|
-| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
-| Awaiting the owner's merge | #421, #419 and #418, each on its own "merge N". #337 and #405 are approved |
+| Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
+| Awaiting the owner's merge | #378's pull request, on its own "merge N". #405, #419, #422 and #418 are approved |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
+- **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
+- **Implementation completed:** the risk service now reads whether the practice books hold a fill that is not older than the newest equity value. If so, an entry that passes the day, capital and floor checks is refused with `equity_older_than_fill`, until the feed's next value (about ten seconds). The question is asked for the time of the very value the decision uses, and again under the account's lock before an approval is recorded (both from the independent review of 82a4302).
+- **How it was found:** the practice check of PR #419 failed (VERIFIED in its log). A sale took the day's loss above 2% at 11:00:02, exactly at a change of candle, and the service approved two entries at 11:00:03 on the value from before the sale. The gap is on `main` since #341. Freqtrade's wait until the next candle hid it. Only simulated money was ever involved.
+- **Technical decisions:** a refusal and not a pause, because it lasts seconds. It comes after the day and floor checks, so a loss that is already visible is still named and still pauses the day. No limit, no feed interval and no table changed.
+- **Files changed:** `risk/src/riskengine/{app,pipeline,snapshots}.py`, `risk/tests/{test_practice_db,test_equity_capital}.py`, `risk/e2e/{practice_run,practice_screens}.py`, `web/src/features/signals/words.ts`, RISK_ENGINE_ARCHITECTURE, BACKLOG, the ticket file, this file.
+- **Tests executed (local, VERIFIED):** risk service 916 passed on a fresh database; each of the five new database tests fails without its part of the change. The practice run with the real bot: all checks passed. The signals page 11 passed. Ruff, mypy, the no-float check and the governance check are clean.
+- **Also in this pull request, tests only (`risk/e2e`):** the practice run on `main` (2af61a9) failed because its script gave the bot's own API another port, or none. The launcher ends a bot that is silent on port 8080 for 300 seconds (S6-14), so a healthy bot was ended whenever the run lasted longer than that after its last restart (VERIFIED in the log: 12:25:40 to 12:30:40). The script now uses the real port, and the run checks that the launcher never ended the bot. The real configuration was never affected. Two checks of the signal record depended on the minute the run started, one of them because of this change: the bot reports the first refusal of a candle, which can now be `equity_older_than_fill`. The script now works out from the run which reason must show for each pair and version, counts only the bot's own requests, and has one signal that is certain never to be asked for (VERIFIED: whole run passed locally, 6:17).
+- **Security findings:** none. The change can only refuse more, and reads two tables the service already reads, for its own account.
+- **Known limitations:** a fall in price between two rounds of the feed, without a sale, is seen at the next round. The balance feed of a testnet account does not exist yet and must meet the same rule (#326).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** bring it into PR #419.
+## 2026-12-27 CO-7 (#29) and CO-1 (#2): evidence for the CodeQL alerts and branch protection (Claude Code, owner's laptop)
+- **Objective:** record the closing evidence for #29, and the part of the #2 evidence that GitHub's API can give.
+- **#29, VERIFIED (GitHub API, 27 Dec 2026):** code-scanning alerts 1 (`engine/keycheck/__main__.py`) and 2 (`.github/scripts/governance_check.py`) are both `fixed` since 2026-12-03 21:57:33 UTC, the scan after PR #34 (`c490963`). Neither was dismissed, so the code change closed them. No code-scanning alert is open. The latest CodeQL run on `main` (`2af61a9`) succeeded: [run 52107594669](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/52107594669). The unchanged output is tested in the CO-7 entry of 3 Dec below. The owner reports the same result from their own check.
+- **#2, VERIFIED (GitHub API, 27 Dec 2026):** squash merge on; merge commit and rebase merge off; delete branch on merge on; ruleset 28615675 `active` with 0 bypass actors, requiring a pull request and status checks, and refusing deletion and force-push.
+- **#2, NOT VERIFIED yet:** the owner's refused direct push to `main`, and the settings screenshot. #2 stays open until both are recorded.
+- **Files changed:** documents only (this file and BACKLOG).
+- **Tests executed:** listed in the pull request.
+- **Security findings:** none.
+- **Known limitations:** the CodeQL row of `docs/security/SECURITY_CONTROLS.md` still says "tracked in #29"; that file needs the owner's "merge N", so it is not changed here.
+- **Outstanding dependencies:** the owner's two steps for #2.
+- **Next recommended task:** CO-3 (#11), the read-only key check with the owner.
 
 ## 2026-12-27 Backlog, ticket files and status tables brought up to `main` (Claude Web, cloud session)
 - **Objective:** the documents show what is merged, so that the next session starts from the truth.
@@ -86,8 +110,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Objective:** every fixable CRITICAL or HIGH finding in the Freqtrade image is judged, and reduced where possible.
 - **Implementation completed:** the 13 findings (seven weaknesses, all HIGH) are judged in THREAT_MODEL section 7, each with its evidence and the condition for looking again. Freqtrade runs with `cap_drop: ALL` and `no-new-privileges` in `infra/compose/compose.yaml`, as our own services do.
 - **Technical decisions:** no upgrade is proposed. 2026.11 is the newest release, and the development build of 26 December still has 12 of the 13. The database and Redis keep their settings: their official images start as root and then step down.
-- **Files changed:** `infra/compose/compose.yaml`, `risk/tests/test_compose_caller_keys.py`, THREAT_MODEL, SECURITY_CONTROLS, tooling inventory, ticket, backlog.
-- **Tests executed (VERIFIED, local):** the scan repeated with the CI's own Trivy image and flags: the same 13. The new compose test passes and fails on the old file. The bot started from compose on a data volume made with the old settings, on a fresh volume, and after a restart of each: healthy, its database written, complete and kept. Freqtrade changes file ownership only in its command that creates a data folder, which we do not use.
+- **Files changed:** `infra/compose/compose.yaml`, `risk/e2e/practice_run.py`, `risk/tests/test_compose_caller_keys.py`, THREAT_MODEL, SECURITY_CONTROLS, tooling inventory, ticket, backlog.
+- **Tests executed (VERIFIED, local):** the scan repeated with the CI's own Trivy image and flags: the same 13. The new compose test passes and fails on the old file. The bot started from compose on a data volume made with the old settings, on a fresh volume, and after a restart of each: healthy, its database written, complete and kept. The whole practice run (real bot, risk service, feed) passed with the same two settings (7:33). Freqtrade changes file ownership only in its command that creates a data folder, which we do not use.
 - **Security findings:** none of the 13 can be reached over the network in our setup.
 - **Known limitations:** the findings stay in the image until a release removes them. That local run used a price server of its own, because Binance is not reachable from the cloud session; the CI `stack` job uses the real public one.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N", which also accepts the open risk until the next monthly release.
@@ -163,7 +187,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`; the risk service counts only a reconciliation that succeeded after it started itself.
 - **Technical decisions:** `unless-stopped`, so `stop` stays a stop. A failure is counted and shown, not hidden. The five minutes and the limits are operating values, not trading limits.
 - **Entries after a restart:** the wait for a reconciliation existed (S4-12), but if the whole stack was back within two minutes, the last success from before still counted. Now the entry is refused with `reconciliation_pending` until the next check, at most a minute. It only adds refusals. Test: `test_after_the_service_starts_only_a_later_check_lets_an_entry_through`.
-- **Files changed:** `infra/compose/compose.yaml`, `risk/src/riskengine/app.py`, `engine/launcher/__main__.py`, `scripts/afrikafx.py`, `.github/scripts/local_start_check.py`, their tests, two runbooks, this file.
+- **Files changed:** `infra/compose/compose.yaml`, `risk/e2e/practice_run.py`, `risk/src/riskengine/app.py`, `engine/launcher/__main__.py`, `scripts/afrikafx.py`, `.github/scripts/local_start_check.py`, their tests, two runbooks, this file.
 - **Tests executed (local, VERIFIED):** 1,221 engine and tool tests passed, 4 skipped (testnet), and all 772 risk tests with a real database. The real database and Redis containers were ended with `kill -9` and came back healthy with a count of 1; after `stop` they stayed stopped.
 - **NOT VERIFIED until CI runs:** `local-start` now ends each of the eight services in turn, fills the backend's memory, and restarts Docker once with every halt set and once with none.
 - **Security findings:** none. No new port, secret or permission.
