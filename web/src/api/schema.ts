@@ -74,6 +74,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Signals */
+        get: operations["list_signals_api_v1_accounts__account_id__signals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/viewers": {
         parameters: {
             query?: never;
@@ -2081,6 +2098,62 @@ export interface components {
              */
             context: "viewer" | "admin";
         };
+        /** SignalOut */
+        SignalOut: {
+            /**
+             * Candle At
+             * Format: date-time
+             */
+            candle_at: string;
+            /** Config Version */
+            config_version: string;
+            /** Entry Price */
+            entry_price: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order State */
+            order_state: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "approved" | "refused" | "not_asked";
+            /** Pair */
+            pair: string;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "simulated" | "unavailable";
+            /** Stop Price */
+            stop_price: string | null;
+            /** Strategy */
+            strategy: string;
+            /** Timeframe */
+            timeframe: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SignalPage */
+        SignalPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["SignalOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /** SignedInOut */
         SignedInOut: {
             /** Accounts */
@@ -2521,6 +2594,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_signals_api_v1_accounts__account_id__signals_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalPage"];
                 };
             };
             /** @description Validation Error */
