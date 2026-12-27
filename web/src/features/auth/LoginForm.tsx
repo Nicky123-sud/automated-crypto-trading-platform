@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { createClient } from "@/api/client";
+import { PasswordField } from "@/components/PasswordField";
 
 import { messageFor, restartAfter, type Step } from "./messages";
 
@@ -69,8 +70,7 @@ export function LoginForm() {
         <form onSubmit={submitPassword}>
           <label htmlFor="email">Email</label>
           <input id="email" name="email" type="email" autoComplete="username" required />
-          <label htmlFor="password">Password</label>
-          <input id="password" name="password" type="password" autoComplete="current-password" required />
+          <PasswordField id="password" name="password" label="Password" kind="current" />
           <button type="submit" disabled={busy}>Continue</button>
           <p className="muted">Forgot your password? Ask the person who invited you for a reset link.</p>
         </form>
