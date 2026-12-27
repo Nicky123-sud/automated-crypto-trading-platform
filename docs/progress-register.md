@@ -83,6 +83,29 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N" (critical: database role, CI workflow).
 - **Next recommended task:** the owner's run, `.\afrikafx.cmd market-data --test-hours 24`.
 
+## 2026-12-27 S3-16 Part A (#424): the backtest refuses what the risk engine refuses, and five live-readiness specs (Claude Web, cloud session)
+- **Objective:** a gate verdict describes trades the platform would really take; the live plan has a ticket for everything it needs (owner's request in the project, 27 Dec 2026).
+- **Implementation completed:** `BacktestRiskClient` refuses an entry whose size at 0.5% risk is above the 30% cap per pair, with the risk service's own reason, and never shrinks it (ADR-016). Before, it held positions up to all of equity. New specs and issues: S3-16 (#424), S4-27 (#425), S4-28 (#426), S8-07 (#427), S8-08 (#428); none authorises work.
+- **Technical decisions:** the total cap needs no check in the backtest, because one open trade is allowed; a test keeps `max_open_trades` full positions within it. No limit was changed.
+- **Finding (VERIFIED on public monthly candles, three sample months):** both candidate strategies are written for 5-minute candles, where a stop of two average true ranges is almost never the 1.47% away that the cap needs. They would be refused nearly always. Part B declares 1h and 4h runs before any result is seen.
+- **Files changed:** `engine/strategy/risk_client.py`, its test, five ticket files, BACKLOG, the issue index, the Phase 8 plan, RISK_ENGINE_ARCHITECTURE.
+- **Tests executed (VERIFIED, cloud session):** `engine/tests` 1463 passed, 4 skipped (owner-only testnet tests); `backtest/tests` 531 passed, 2 skipped (database, run in CI); 114 strategy tests inside the pinned Freqtrade: the only errors were tests that need Binance's exchange information, which this container cannot reach (CI runs them); ruff and mypy clean on the changed files.
+- **Security findings:** none. No dependency, migration or workflow changed.
+- **Known limitations:** the backtest does not simulate the 2% daily pause or the permission gate. No real backtest was run and no verdict exists.
+- **Outstanding dependencies:** the owner's "merge N" (critical); the calibration recording for the first judged run.
+- **Next recommended task:** S3-16 Part B, then the G1 and G2 runs on the owner's laptop.
+
+## 2026-12-27 S4-20 (#325): ADR-017 names its required tests and its merged parts (Claude Code, owner's laptop)
+- **Objective:** close the last open point of #325: the ADR lists the tests that S4-21 and S4-22 must pass, a mode mix-up among them.
+- **Implementation completed:** ADR-017 gains the list of required tests and a list of what is not tested yet; its status names the four pull requests that merged its details (#341, #346, #367, #379); the ADR index matches. No rule of the decision changed.
+- **Technical decisions:** none new. The owner's decision is A72 (24 Dec 2026).
+- **Files changed:** `docs/adr/ADR-017-practice-account-books.md`, `docs/adr/README.md`, this file.
+- **Tests executed (VERIFIED):** every test the ADR names exists on `main` at `2af61a9`, and the four pull requests are merged with the commits given. Checks are listed in the pull request.
+- **Security findings:** none.
+- **Known limitations:** the gaps under "Not tested yet" in the ADR remain; the testnet parts (#326, #327) are not built.
+- **Outstanding dependencies:** the owner's "merge N", because it changes an ADR.
+- **Next recommended task:** the owner's laptop checks (#11, #323, #43).
+
 ## 2026-12-27 TD-55 item 4 (#382): show a typed password, and advice while choosing one (Claude Code, cloud session)
 - **Objective:** every password field can be shown and hidden, and a person choosing a password sees whether it is easy to guess.
 - **Implementation completed:** one shared `PasswordField` in the four forms (sign-in, joining, reset, settings). Its Show button works by keyboard and pointer; the field is masked again when the form is sent, refused by the browser or cleared. Where a password is chosen, a bar and a sentence advise on length, common words, rows of keys and repeats.
@@ -149,6 +172,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the older entries below are not rewritten.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
+
+## 2026-12-27 S2-17 (#290): the bot's state shows no host, address, port or account id, tested (Claude Code, cloud session)
+- **Objective:** the third acceptance criterion of #290, no infrastructure detail in any response, has a test for `GET /api/v1/bot` as well.
+- **Implementation completed:** one new test file. A small HTTP server stands in for the bot and puts markers (host, URL, address, port, key, account id) in its answers. The real client is used for a normal answer, a refusal, an unreadable answer, an unknown state, a bot that is off, and another account.
+- **Files changed:** `api/tests/test_bot_answer_forbidden_fields.py`, this register.
+- **Tests executed (VERIFIED, local):** the new file 8 passed; lint and types pass.
+- **Security findings:** none. The endpoint already behaved this way; no product code changed.
+- **Owner's decision (27 Dec 2026, 12:38 UTC):** "Accept it as it is": the backend reports healthy, unavailable or unknown, with one check time for all its services. This settles the first criterion of #290, which asked for four states and a time per component.
+- **Known limitations:** there is no "degraded" state from the backend and no last successful time per component (accepted, see above).
+- **Outstanding dependencies:** none; independent review passed at `c7ee927`.
+- **Next recommended task:** the next READY ticket in BACKLOG.
 
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
