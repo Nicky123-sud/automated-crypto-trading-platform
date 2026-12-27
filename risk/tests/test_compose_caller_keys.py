@@ -80,6 +80,20 @@ def test_single_key_mode_renders_as_before(tmp_path: Path) -> None:
     assert "secrets" not in config["services"]["risk"]
 
 
+def test_every_application_container_has_the_same_hardening(tmp_path: Path) -> None:
+    """TD-53: all but the two stores, whose official images start as root and then step down."""
+    code, config, _ = render(tmp_path, MAIN, extra={"COMPOSE_PROFILES": "*"})
+    assert code == 0
+    services = {name: s for name, s in config["services"].items() if name not in ("db", "redis")}
+    ours = {"api", "risk", "marketfeed", "practicefeed", "web"}
+    assert set(services) >= ours | {"freqtrade"}  # the optional profiles too
+    for name, service in services.items():
+        assert service.get("cap_drop") == ["ALL"], name
+        assert not service.get("cap_add"), name
+        assert not service.get("privileged"), name
+        assert service.get("security_opt") == ["no-new-privileges:true"], name
+
+
 def test_a_keys_file_in_the_environment_alone_does_not_switch_the_mode(tmp_path: Path) -> None:
     """Without the override file nothing passes the map on: one mode at a time, never half."""
     code, config, _ = render(tmp_path, MAIN, extra={"RISK_SERVICE_KEYS_FILE": str(tmp_path)})

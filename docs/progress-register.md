@@ -57,7 +57,7 @@
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
 | CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
-| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image); TD-55 #382 item 4; TD-62 #420 (fix in PR #421) |
+| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image: 13 judged, open until a release removes them); TD-55 #382 item 4; TD-62 #420 (fix in PR #421) |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
@@ -81,6 +81,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the older entries below are not rewritten.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
+
+## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)
+- **Objective:** every fixable CRITICAL or HIGH finding in the Freqtrade image is judged, and reduced where possible.
+- **Implementation completed:** the 13 findings (seven weaknesses, all HIGH) are judged in THREAT_MODEL section 7, each with its evidence and the condition for looking again. Freqtrade runs with `cap_drop: ALL` and `no-new-privileges` in `infra/compose/compose.yaml`, as our own services do.
+- **Technical decisions:** no upgrade is proposed. 2026.11 is the newest release, and the development build of 26 December still has 12 of the 13. The database and Redis keep their settings: their official images start as root and then step down.
+- **Files changed:** `infra/compose/compose.yaml`, `risk/tests/test_compose_caller_keys.py`, THREAT_MODEL, SECURITY_CONTROLS, tooling inventory, ticket, backlog.
+- **Tests executed (VERIFIED, local):** the scan repeated with the CI's own Trivy image and flags: the same 13. The new compose test passes and fails on the old file. The bot started from compose on a data volume made with the old settings, on a fresh volume, and after a restart of each: healthy, its database written, complete and kept. Freqtrade changes file ownership only in its command that creates a data folder, which we do not use.
+- **Security findings:** none of the 13 can be reached over the network in our setup.
+- **Known limitations:** the findings stay in the image until a release removes them. That local run used a price server of its own, because Binance is not reachable from the cloud session; the CI `stack` job uses the real public one.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N", which also accepts the open risk until the next monthly release.
+- **Next recommended task:** S7-02 Part A (#94).
 
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.

@@ -181,3 +181,20 @@ A-23 (one declaration per route, the permission matrix over all of them) and A-1
 | `health`, `ready` | Public by design: a status word per dependency, no address or version (`api/tests/test_api_health.py`) |
 
 **Findings of Part B** (described by class; nothing is fixed here): TD-55 (#382), headers on API answers and static files, and help in the password fields. Two findings of Part A are now fixed in part or whole: #255, and 2.1.5 and 2.1.6 of #254.
+
+## 7. Freqtrade image: known findings (TD-53 #378, 27 Dec 2026)
+CI counts the fixable CRITICAL and HIGH findings of the third-party Freqtrade image and does not block on them (TD-52). `freqtradeorg/freqtrade:2026.11` (digest `a12ed0f7…`) has 13, all HIGH, from seven weaknesses (Trivy 0.77.0). **None can be reached over the network in our setup.** "Local only" means that someone must already run code inside the bot's container.
+
+| Finding | Package (installed, fixed) | Rows | Reachable in our setup | Evidence |
+|---|---|---|---|---|
+| CVE-2026-107494 | OpenSSL 3.5.9, 3.5.10 | 3 | No | Only the QUIC part. Python's `ssl` module, which the bot uses, has no QUIC |
+| CVE-2026-124709 | OpenSSL 3.5.9, 3.5.10 | 3 | No | Only QUIC servers; the bot runs none |
+| CVE-2026-124851 | libzstd 1.5.7, `+deb13u1` | 1 | No | Needs someone who sends compressed data and reads the output. The bot unpacks answers of the exchange over TLS and passes none back |
+| CVE-2026-150135 | sudo 1.9.16p2 `deb13u5`, `deb13u8` | 1 | No | Only the log server `sudo_logsrvd`, which is installed and never started |
+| CVE-2025-47273 | setuptools 70.3.0, 78.1.1 | 1 | No, false match | `setuptools` is not installed. `pip` carries only its `pkg_resources` part, without the faulty `PackageIndex` |
+| CVE-2026-136270 | glibc 2.41 `deb13u5`, `deb13u6` | 2 | Local only; the hardening below covers it | Needs a program that runs with more rights than its caller |
+| CVE-2026-150246 | shadow 4.17.4, 4.17.5 | 2 | Local only; the hardening below covers it | Needs a privileged process that runs `usermod` with an attacker's text; the container has none |
+
+- **Control:** Freqtrade now has the same hardening as our other services in `infra/compose/compose.yaml` (`cap_drop: ALL`, `no-new-privileges`). Test: `risk/tests/test_compose_caller_keys.py::test_every_application_container_has_the_same_hardening`; the CI `stack` job runs the bot and its container tests with it.
+- **Upgrade:** none is available. 2026.11 is the newest release, and the development build of 26 December 2026 (digest `42e30f16…`) still has 12 of the 13. An unreleased build is not an option for the program that places orders.
+- **Open risk, for the owner to accept:** the 13 rows stay in the image until a release removes them. Look again at the next monthly Freqtrade release, or when the bot is exposed differently (another port, a proxy, a plugin that opens connections); the upgrade is a dependency change and waits for the owner's "merge N". Nothing is suppressed.
