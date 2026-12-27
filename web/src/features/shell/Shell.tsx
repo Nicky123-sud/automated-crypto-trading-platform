@@ -143,12 +143,16 @@ export function Shell({ view, onSwitch, path = "/", status, bell, halt, children
             <IconButton icon="menu" label="Open the menu" onClick={() => setMenuOpen(true)} />
           </span>
           <p className="topbar-title">{pageTitle(path)}</p>
-          {ready && canStop(ready) && path !== STOP_PAGE.href ? (
-            <Link className="btn btn-destructive stop-link" href={STOP_PAGE.href}>
-              {STOP_PAGE.label}
-            </Link>
+          {ready ? (
+            <div className="topbar-actions">
+              {canStop(ready) && path !== STOP_PAGE.href ? (
+                <Link className="btn btn-destructive stop-link" href={STOP_PAGE.href}>
+                  {STOP_PAGE.label}
+                </Link>
+              ) : null}
+              {bell}
+            </div>
           ) : null}
-          {ready ? bell : null}
           {ready ? status : null}
           <div className="account-menu">
             {ready ? (
