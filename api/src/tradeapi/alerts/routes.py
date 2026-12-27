@@ -59,24 +59,26 @@ NOT_FOUND: Final = ApiError(HTTPStatus.NOT_FOUND, "not_found", "Not found")
 
 MACHINE: Final = ("backup_failed", "disk_low", "memory_low")
 
-_FIELDS: Final = (
-    "SELECT id, kind, severity, detail, opened_at, seen_at, times, resolved_at, acknowledged_at,"
-    " notices, notified_at"
-)
-_MINE: Final = " FROM alerts WHERE account_id = :account AND kind <> ALL(CAST(:hidden AS text[]))"
+# Whole statements, without any put-together text: nothing but the bound values ever varies.
 _LIVE: Final = text(
-    f"{_FIELDS}{_MINE}"
+    "SELECT id, kind, severity, detail, opened_at, seen_at, times, resolved_at, acknowledged_at,"
+    " notices, notified_at FROM alerts"
+    " WHERE account_id = :account AND kind <> ALL(CAST(:hidden AS text[]))"
     " AND (resolved_at IS NULL OR acknowledged_at IS NULL) ORDER BY opened_at DESC, id DESC"
 )
 _PAST: Final = text(
-    f"{_FIELDS}{_MINE} AND resolved_at IS NOT NULL AND acknowledged_at IS NOT NULL"
+    "SELECT id, kind, severity, detail, opened_at, seen_at, times, resolved_at, acknowledged_at,"
+    " notices, notified_at FROM alerts"
+    " WHERE account_id = :account AND kind <> ALL(CAST(:hidden AS text[]))"
+    " AND resolved_at IS NOT NULL AND acknowledged_at IS NOT NULL"
     " AND (CAST(:after_at AS timestamptz) IS NULL"
     " OR (opened_at, id) < (CAST(:after_at AS timestamptz), CAST(:after_id AS uuid)))"
     " ORDER BY opened_at DESC, id DESC LIMIT :limit"
 )
 _COUNT: Final = text(
     "SELECT count(*) AS unseen, count(*) FILTER (WHERE severity = 'critical') AS critical"
-    f"{_MINE} AND acknowledged_at IS NULL"
+    " FROM alerts WHERE account_id = :account AND kind <> ALL(CAST(:hidden AS text[]))"
+    " AND acknowledged_at IS NULL"
 )
 _WATCH: Final = text("SELECT monitor_last_round() AS last_round, clock_timestamp() AS now")
 _ACKNOWLEDGE: Final = text("SELECT alert_acknowledge(:actor, :account, :alert)")
