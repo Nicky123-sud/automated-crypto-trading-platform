@@ -80,6 +80,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N"; #64 (values), #223 (regime rule), #324 (complete candles).
 - **Next recommended task:** the owner's answers to questions 3 to 7, then S4-28 step 2.
 
+## 2026-12-27 TD-55 item 4 (#382): show a typed password, and advice while choosing one (Claude Code, cloud session)
+- **Objective:** every password field can be shown and hidden, and a person choosing a password sees whether it is easy to guess.
+- **Implementation completed:** one shared `PasswordField` in the four forms (sign-in, joining, reset, settings). Its Show button works by keyboard and pointer; the field is masked again when the form is sent, refused by the browser or cleared. Where a password is chosen, a bar and a sentence advise on length, common words, rows of keys and repeats.
+- **Technical decisions:** the advice never decides and never says "safe" or "strong", and its bar never fills; the API's rule is unchanged. Spelling services are switched off on the field. No new package. The exchange key and secret fields are unchanged.
+- **Files changed:** `web/src/components/PasswordField.tsx`, `web/src/lib/passwordAdvice.ts`, the four forms, `components.css`, tests, documents.
+- **Tests executed (VERIFIED, cloud session):** web 915 passed; the five new browser tests passed in Chromium against a stand-in API. Against the real API, and in Firefox: CI.
+- **Security findings:** none new. This closes ASVS 2.1.8 and 2.1.12, the last open items of #382.
+- **Known limitations:** the word list is short and English; leaked passwords are not checked (#254 Part B). The advice is a hint, not a measure of strength.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the rest of #335.
+
 ## 2026-12-26 S4-17 Part A and the read for S4-18 (#297, #298): risk state and open positions (Claude Web, cloud session)
 - **Objective:** the dashboard can show how close an account is to each limit, and whether each position has its stop, without working anything out itself.
 - **Implementation completed:** `GET /api/v1/accounts/{account_id}/risk` and `.../positions`, read only, for practice accounts (a testnet account answers unavailable where nothing is reconciled yet). Migration 0037 with four read functions. The API container gets the risk service's limits file, read only.
