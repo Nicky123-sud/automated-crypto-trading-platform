@@ -114,7 +114,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, local):** the scan repeated with the CI's own Trivy image and flags: the same 13. The new compose test passes and fails on the old file. The bot started from compose on a data volume made with the old settings, on a fresh volume, and after a restart of each: healthy, its database written, complete and kept. The whole practice run (real bot, risk service, feed) passed with the same two settings (7:33). Freqtrade changes file ownership only in its command that creates a data folder, which we do not use.
 - **Security findings:** none of the 13 can be reached over the network in our setup.
 - **Known limitations:** the findings stay in the image until a release removes them. That local run used a price server of its own, because Binance is not reachable from the cloud session; the CI `stack` job uses the real public one.
-- **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N", which also accepts the open risk until the next monthly release.
+- **Outstanding dependencies:** none. The risk is accepted until the next monthly release by the owner on 27 Dec 2026, 17:44 UTC (card: "You accept 13 judged findings in the Freqtrade image until its next release").
 - **Next recommended task:** S7-02 Part A (#94).
 
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
