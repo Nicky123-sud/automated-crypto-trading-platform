@@ -32,7 +32,7 @@ Command line (output only under ``backtest/.private/``, git-ignored, A32)::
         --tol-expectancy 0.30 --tol-win-rate 0.30 --tol-slippage-ratio 2
 
 ``--paper`` is a summary file (:data:`SUMMARY_VERSION`, the fields of :class:`Summary` as strings);
-``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v2``) or a summary file. A report with
+``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v3``) or a summary file. A report with
 an order left out because it could not be charged (``no_data``) is refused, with the count. A
 summary file has no such count: whoever writes one from a backtest must have checked it.
 """
@@ -51,7 +51,7 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from backtest.g1 import uncharged
-from backtest.report import REPORT_VERSION  # v1 charged slippage by candle size: refused
+from backtest.report import REPORT_VERSION  # an older report used other rules: refused
 from tradecore.metrics import Metrics
 from tradecore.money import MoneyError, to_decimal
 

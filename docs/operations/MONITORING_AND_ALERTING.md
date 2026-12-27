@@ -61,7 +61,13 @@ then does not mean that nothing is wrong. While the risk service is down every e
 ## Reading them
 - `.\afrikafx.cmd status`: the `Alerts` line. A critical alert, or a monitor that does not run, shows as `PROBLEM`; a warning as `NOTE`.
 - `GET /api/v1/accounts/{account_id}/alerts`, and `POST .../alerts/{alert_id}/acknowledge` for the account owner. Marking
-  as seen is recorded in the audit log and changes nothing else. The page on the dashboard is not built yet.
+  as seen is recorded in the audit log and changes nothing else. `.../alerts/history` pages through the alerts that are over
+  and were marked as seen, and `.../alerts/count` counts those that nobody has marked.
+- **Notifications** on the dashboard (S6-12, #302): what is wrong now, with the "Mark as seen" button for the account owner,
+  and the earlier alerts. The bell in the top bar shows how many wait, on every page of the account view, at most a minute old.
+  "!" on the bell means that nobody is watching the bot, "?" that the count could not be read.
+- `backup_failed`, `disk_low` and `memory_low` are about the computer, not an account: only the platform owner reads and
+  counts them on the dashboard.
 
 An alert holds fixed words only: no amount, email address or account id. Nothing here can clear a halt, open a trade or close one.
 
@@ -102,7 +108,7 @@ It shows that a dead bot is noticed. It places no order. Do it when the bot hold
 7. Write the two times and what you saw into #334. They hold no private data.
 
 ## Not covered yet
-The recorded drill above; the dashboard page; email; testnet accounts, whose order errors at the exchange need their own alert
+The recorded drill above; email; testnet accounts, whose order errors at the exchange need their own alert
 (S4-24, #329); the independent watchdog (#88). If the whole computer is off, nothing here can tell you.
 
 Messages do not say which account they concern, and all go to one chat. Before a second account has a bot, the channel must

@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from backtest import g1, regime
-from backtest.report import REPORT_VERSION  # v1 charged slippage by candle size (TD-46)
+from backtest.report import REPORT_VERSION  # an older report used other rules
 
 __all__ = [
     "BAND_GRID",

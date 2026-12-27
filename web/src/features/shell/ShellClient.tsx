@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/api/client";
+import { BellClient } from "@/features/notifications/BellClient";
 
 import { ActiveAccountContext } from "./active-account";
 import { Shell, type ShellView } from "./Shell";
@@ -70,8 +71,12 @@ export function ShellClient({ children }: { children: ReactNode }) {
   ) : (
     <p className="muted">Halt state is shown in the account view.</p>
   );
+  const bell =
+    view.kind === "ready" && view.context === "viewer" && active ? (
+      <BellClient key={account} accountId={account} />
+    ) : null;
   return (
-    <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient key={account} />} halt={halt}>
+    <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient key={account} />} bell={bell} halt={halt}>
       <Fragment key={account}>
         <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
       </Fragment>

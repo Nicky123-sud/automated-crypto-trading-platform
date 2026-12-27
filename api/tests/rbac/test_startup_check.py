@@ -51,6 +51,8 @@ EXPECTED_ROUTES = {
     "GET /api/v1/accounts/{account_id}/orders": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/signals": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/alerts": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/alerts/history": Declaration.ACCOUNT_VIEWER,
+    "GET /api/v1/accounts/{account_id}/alerts/count": Declaration.ACCOUNT_VIEWER,
     "POST /api/v1/accounts/{account_id}/alerts/{alert_id}/acknowledge": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/risk": Declaration.ACCOUNT_VIEWER,

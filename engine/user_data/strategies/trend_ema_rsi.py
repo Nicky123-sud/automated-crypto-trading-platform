@@ -5,7 +5,9 @@
   earlier candles, so adding later candles never changes an earlier signal.
 - **Stop:** ``close - atr_mult * ATR`` on every signal row (``stop_price``). A row whose stop is
   missing, not positive or not below the close never signals; the base refuses it anyway.
-- **Exit:** the fast EMA crosses back below the slow EMA, or the target in ``minimal_roi``.
+- **Exit:** the fast EMA crosses back below the slow EMA. There is no profit target (S3-16): a trend
+  strategy earns from its few long moves, and a fixed percentage means something else on every
+  candle size (4% is far away on 5m and about one stop away on 4h).
 - Long only (spot), no position adjustment: the base enforces both (ADR-009).
 
 Tuned parameters, at most three (ticket decision): ``ema_fast``, ``ema_slow`` and ``atr_mult``.
@@ -55,7 +57,7 @@ def atr(dataframe: DataFrame, period: int = ATR_PERIOD) -> Series:
 
 class TrendEmaRsi(TradeSignalStrategy):
     timeframe = "5m"
-    minimal_roi = {"0": 0.04}  # noqa: RUF012 - the target; Freqtrade reads it as a class attribute
+    minimal_roi = {"0": 100}  # noqa: RUF012 - no target: the exit is the cross back
     startup_candle_count = 400  # three times the longest slow EMA allowed below
 
     ema_fast = IntParameter(5, 40, default=12, space="buy")

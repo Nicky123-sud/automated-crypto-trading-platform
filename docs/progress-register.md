@@ -71,6 +71,29 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+
+## 2026-12-27 S6-12 (#302): the alerts on the dashboard (Claude Code, cloud session)
+- **Objective:** whoever looks at the dashboard sees what is wrong with the practice account, and an empty list is never false comfort.
+- **Implementation completed:** `GET .../alerts/history` (paged) and `GET .../alerts/count`; the Notifications page (what is wrong now, the earlier alerts, "Mark as seen" for the account owner) and a bell with the number in the top bar of the account view.
+- **Technical decisions:** the bell's count is outside the 20-a-minute limit that sign-in shares, because every open page reads it once a minute; it needs a live session like every read. Alerts about the computer (backup, disk, memory) are served to the platform owner only. No migration, grant or policy changed.
+- **Files changed:** `api/src/tradeapi/alerts/routes.py`, `api/src/tradeapi/app.py`, `web/src/features/{notifications,shell}/`, `web/src/api/`, tests, reference pictures, MONITORING_AND_ALERTING, SYSTEM_ARCHITECTURE, DESIGN_SYSTEM, ticket, backlog.
+- **Tests executed (VERIFIED, cloud session):** API alerts 12 passed (995 with the role and route tests), among them another account's id, paging and no channel word in any answer; web suite 970 passed; the page in the accessibility checks (both themes, keyboard, 320 px), and a mark that is sent once, moves the bell and keeps the focus; all 127 page checks passed in the pinned image. Lint, types and build clean.
+- **Security findings:** Semgrep refused three statements that were put together from fixed parts (first CI run); they are whole literals now. No recipient, chat id or token is stored in `alerts` or served; the outside channel stays off.
+- **Known limitations:** the page does not say who marked an alert: the API's database role may not read that column, and only the account's owner can mark. Practice accounts only.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
+
+## 2026-12-27 S3-16 Part B, the code (#424): no fixed target, and a report that counts refused entries (Claude Web, cloud session)
+- **Objective:** the strategies can be judged on 1h and 4h candles, and the report says what the limits refused and what it does not simulate.
+- **Implementation completed:** `TrendEmaRsi` has no profit target any more; it leaves when the averages cross back, or at its stop. Every backtest report counts refused entries by reason and lists the rules no backtest applies (daily pause, drawdown halt, permission gate); the walk-forward report carries the same list. Report versions `s3-04/v3` and `s3-05/v3`; the sideways study and the paper comparison refuse older reports.
+- **Technical decisions:** no target instead of one that scales with the stop, because that would be a fourth value to choose. Decided before any judged run; no result was seen. The count reads the line the bot already logs, and a test fails if that wording changes. A reused export has no log, so its count is "not counted", never zero. No limit, gate criterion or parameter grid changed.
+- **Files changed:** `engine/user_data/strategies/trend_ema_rsi.py`, `backtest/src/backtest/{freqtrade_job,report,run,walkforward,walkforward_run,paper_compare,sideways_sensitivity}.py`, their tests, BACKLOG, the tickets, the capability matrix.
+- **Tests executed (VERIFIED, cloud session):** `backtest/tests` 538 passed, 2 skipped (database, run in CI); `engine/tests` 1467 passed, 4 skipped (owner-only testnet tests); 23 strategy tests inside the pinned Freqtrade passed. Both strategies ran through the real Docker step on made-up 1h candles, and the refusals were counted. Ruff and mypy clean.
+- **Security findings:** none. No dependency, migration or workflow changed. Counts go to the private report only, not to the printed summary (A32).
+- **Known limitations:** the count is of tries, one per candle while a signal lasts, so it is not a number of lost trades. No judged run was made and no verdict exists.
+- **Outstanding dependencies:** the calibration recording and the four declared runs on the owner's laptop.
+- **Next recommended task:** the four declared runs.
+
 ## 2026-12-27 S7-09 Part B (#335): orders filled in parts, every refusal, and every service killed at every step (Claude Code, cloud session)
 - **Objective:** prove that a practice trade survives failures without a doubled or lost order, and that every limit refuses.
 - **Implementation completed:** `practice_recovery.py` runs the real dry-run bot, risk service, price feed and database, and kills each (SIGKILL) at five steps of a trade while the market moves: 20 cases. `practice_refusals.py` covers an entry and an exit filled in parts and ten refusals, each on a new practice account, then repeats a case with one safety check switched off, 12 times, and must notice each. Both print a result for every planned case; one that did not run is NOT RUN and fails the run. CI job `practice-failures` runs both. The test strategy can now also signal an exit.
@@ -147,6 +170,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N"; #64 (values), #223 (regime rule), #324 (complete candles).
 - **Next recommended task:** the owner's answers to questions 3 to 7, then S4-28 step 2.
 
+
 ## 2026-12-27 TD-55 item 4 (#382): show a typed password, and advice while choosing one (Claude Code, cloud session)
 - **Objective:** every password field can be shown and hidden, and a person choosing a password sees whether it is easy to guess.
 - **Implementation completed:** one shared `PasswordField` in the four forms (sign-in, joining, reset, settings). Its Show button works by keyboard and pointer; the field is masked again when the form is sent, refused by the browser or cleared. Where a password is chosen, a bar and a sentence advise on length, common words, rows of keys and repeats.
@@ -168,6 +192,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** a practice stop is confirmed by the bot's own list, because a simulated stop is on no exchange. A stricter limit per account does not exist yet, so it is null. The unrealised result does not include the fee of selling. NOT VERIFIED: the compose mount in a running stack (CI).
 - **Outstanding dependencies:** The Risk Management page (Part B) and the Positions page (#298) follow.
 - **Next recommended task:** #297 Part B and #298, the two pages.
+
+## 2026-12-27 S7-02 Part A (#94): scripts for the first two chaos scenarios (Claude Web, cloud session)
+- **Objective:** the owner can prove on their own computer that a halt survives a database restart, and that nothing looks live or lets anyone in while Redis is gone.
+- **Implementation completed:** two scenarios in `tests/chaos` on a throwaway stack of their own, and the safeguards of A69: refuses in CI and in a cloud session, with an exchange key variable set, with Docker or a service address elsewhere, without `dry_run: true`, when anything would be shared with the owner's stack, and without a typed "yes". There is no option that skips one.
+- **The run that counts, on the owner's computer, is NOT done.** A trial of both in the cloud workspace, allowed once by the owner on 27 Dec 2026, 19:36 UTC, passed on the first try (VERIFIED): [phase-07-chaos.md](reports/TEST_REPORTS/phase-07-chaos.md). It ticks no criterion.
+- **Technical decisions:** the stack is the real `compose.yaml` with a small file on top for ports, network and image names, so a scenario tests what the owner runs. The check reads what Compose would start, not that file. Keys are made up in memory. C1 clears the halt at the end, in its own database, and asks again: otherwise a refusal for another reason could look like a pass. C2 needs a live price first, and its prices afterwards must be newer than the outage. The kill at each step of a trade is #335 and is not repeated here.
+- **Files changed:** `tests/chaos/`, `engine/tests/test_chaos_safeguards.py`, `pyproject.toml` (type check and lint cover the folder), runbook, testing strategy, ticket file, BACKLOG, the empty report `docs/reports/TEST_REPORTS/phase-07-chaos.md`.
+- **Tests executed (local, VERIFIED):** 60 safeguard and scenario tests with a fake `docker`, one of them against the real compose files; engine suite 1,521 passed, 4 skipped (testnet key); mypy, Ruff and the governance check clean. The SQL of C1 was tried on a fresh migrated database, without a restart.
+- **Security findings:** none. Bandit on `tests/chaos` finds nothing.
+- **Known limitations:** the CI security job does not run Bandit on `tests/chaos`; adding it changes a security workflow and needs its own approval. The price stream over WebSocket is not looked at in C2, only the prices read.
+- **Outstanding dependencies:** the owner's run of C1 and C2; #94 stays open for it and for Phase 6. C3 is not approved.
+- **Next recommended task:** S4-28 step 1 (#426), the proposal for the gate's inputs.
 
 ## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
 - **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
