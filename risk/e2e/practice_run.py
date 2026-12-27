@@ -46,6 +46,7 @@ import psycopg  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from db import roles  # noqa: E402
+from engine.launcher.__main__ import PING_URL  # noqa: E402
 from engine.practicefeed.__main__ import Feed  # noqa: E402
 from engine.strategy.risk_client import EntryRequest  # noqa: E402
 from engine.strategy.risk_http import HttpRiskClient  # noqa: E402
@@ -170,6 +171,8 @@ class Run:
         self.children: dict[str, subprocess.Popen[bytes]] = {}
         self.failed = 0
         self.capital = CAPITAL
+        self.bot_login = ("practice-e2e", secrets.token_urlsafe(24))
+        self.bot_url = PING_URL.removesuffix("/api/v1/ping")
         self.screens = Screens(self) if screens else None
 
     # Reporting ------------------------------------------------------------------------------
@@ -479,11 +482,15 @@ class Run:
             timeframe="1m",
             internals={"process_throttle_secs": 1},
         )
-        login: dict[str, str] = {}
-        if self.screens:
-            config["api_server"], login = self.screens.bot_api()
-        else:
-            del config["api_server"]
+        # The bot's own API, as in the real configuration and on its port: the launcher asks there
+        # whether the bot still answers, and ends one that is silent for five minutes (S6-14).
+        config["api_server"]["listen_ip_address"] = "127.0.0.1"
+        name, password = self.bot_login
+        login = {
+            "FREQTRADE__API_SERVER__USERNAME": name,
+            "FREQTRADE__API_SERVER__PASSWORD": password,
+            "FREQTRADE__API_SERVER__JWT_SECRET_KEY": secrets.token_urlsafe(32),
+        }
         api = f"http://127.0.0.1:{MARKET_PORT}/api/v3"
         config["exchange"]["ccxt_config"]["urls"]["api"]["public"] = api
         config["exchange"]["enable_ws"] = False
@@ -866,6 +873,7 @@ class Run:
         """S6-16: the bot dies, and nobody but the risk service is there to notice."""
         silences = "SELECT count(*) FROM alerts WHERE account_id = :a AND kind = 'bot_silent'"
         self.check("the running bot was never called silent", self.rows(silences)[0][0] == 0)
+        self.check("and its launcher never ended it as silent", not self.said("; ending it"))
         pause = f"{self.longest:.0f} s"
         say(f"NOTE  its longest pause between two reports, its restarts included  [{pause}]")
         halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"

@@ -39,7 +39,6 @@ ROOT: Final = Path(__file__).resolve().parents[2]
 WEB: Final = ROOT / "web"
 SITE: Final = "http://localhost:3000"
 API: Final = "http://127.0.0.1:8000"  # the address the dashboard's build has by default
-BOT_PORT: Final = 18080
 LOOK_SECONDS: Final = 180
 
 
@@ -49,21 +48,8 @@ class Screens:
         self.keys = {name: secrets.token_bytes(32) for name in ("TOTP_KEK", "PII_KEK")}
         self.hmac = secrets.token_urlsafe(32)
         self.password = secrets.token_urlsafe(18)
-        self.bot_login = ("practice-e2e", secrets.token_urlsafe(24))
         self.totp_secret = new_secret()
         self.users_file = run.work / "users.json"
-
-    def bot_api(self) -> tuple[dict[str, object], dict[str, str]]:
-        """The settings and environment that give the bot its own read API on this machine."""
-        name, password = self.bot_login
-        return (
-            {"enabled": True, "listen_ip_address": "127.0.0.1", "listen_port": BOT_PORT},
-            {
-                "FREQTRADE__API_SERVER__USERNAME": name,
-                "FREQTRADE__API_SERVER__PASSWORD": password,
-                "FREQTRADE__API_SERVER__JWT_SECRET_KEY": secrets.token_urlsafe(32),
-            },
-        )
 
     def start(self) -> None:
         """After the run's own set-up: a sign-in for its user, then the API and the dashboard."""
@@ -71,7 +57,7 @@ class Screens:
         plain = self.run.owner_url.replace("postgresql+psycopg://", "postgresql://", 1)
         with psycopg.connect(plain) as raw, raw.cursor() as cur:
             api_url = self.run.login(cur, "provision-api-login")
-        name, password = self.bot_login
+        name, password = self.run.bot_login
         self.run.spawn(
             "api",
             *("uvicorn", "tradeapi.app:create_app_from_env", "--factory"),
@@ -84,7 +70,7 @@ class Screens:
             TRADING_MODE="paper",
             TRADEPLAT_ENGINE_CONFIG=str(ROOT / "engine" / "config" / "config.dry-run.json"),
             FREQTRADE_DRYRUN_ACCOUNT_ID=str(self.run.account),
-            FREQTRADE_API_URL=f"http://127.0.0.1:{BOT_PORT}",
+            FREQTRADE_API_URL=self.run.bot_url,
             FREQTRADE_API_USERNAME=name,
             FREQTRADE_API_PASSWORD=password,
         )
@@ -235,4 +221,4 @@ class Screens:
 
     def secrets(self) -> list[str]:
         keys = [base64.b64encode(key).decode() for key in self.keys.values()]
-        return [self.password, self.bot_login[1], self.hmac, self.totp_secret, *keys]
+        return [self.password, self.run.bot_login[1], self.hmac, self.totp_secret, *keys]
