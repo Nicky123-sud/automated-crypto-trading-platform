@@ -12,6 +12,9 @@ reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
 users. About eight minutes; exit code 0 only if every check passed.
+
+With ``--screens`` (S7-09, #335) the API and the dashboard run beside it, and Playwright compares
+the screens with the books at three moments: see ``practice_screens``.
 """
 
 from __future__ import annotations
@@ -46,6 +49,7 @@ from db import roles  # noqa: E402
 from engine.practicefeed.__main__ import Feed  # noqa: E402
 from engine.strategy.risk_client import EntryRequest  # noqa: E402
 from engine.strategy.risk_http import HttpRiskClient  # noqa: E402
+from practice_screens import Screens  # noqa: E402
 from riskengine.configuration import Configuration, config_hash  # noqa: E402
 from riskengine.equity import Mark  # noqa: E402
 from sqlalchemy import create_engine, make_url, text  # noqa: E402
@@ -151,7 +155,7 @@ class Market:
 
 
 class Run:
-    def __init__(self, owner_url: str) -> None:
+    def __init__(self, owner_url: str, *, screens: bool = False) -> None:
         self.owner_url = owner_url
         self.db = create_engine(owner_url)
         self.market = Market()
@@ -161,14 +165,23 @@ class Run:
         self.bot_db = self.work / "user_data" / "tradesv3.dryrun.sqlite"
         self.asked: set[Decimal] = set()  # the stops of this script's own direct requests
         self.version = 0  # of the approved configuration the direct requests name
+        self.risk_since = datetime.now(UTC)  # the risk service's last start
+        self.longest = 0.0  # seconds between two of the bot's reports, as the database saw them
         self.children: dict[str, subprocess.Popen[bytes]] = {}
         self.failed = 0
+        self.capital = CAPITAL
+        self.screens = Screens(self) if screens else None
 
     # Reporting ------------------------------------------------------------------------------
 
     def check(self, what: str, ok: bool, detail: object = "") -> None:
         self.failed += not ok
         say(f"{'PASS' if ok else 'FAIL'}  {what}" + (f"  [{detail}]" if detail != "" else ""))
+
+    def look(self, moment: str) -> None:
+        """Compare the dashboard with the books (only with ``--screens``)."""
+        if self.screens:
+            self.screens.look(moment)
 
     def wait(self, what: str, ready: Callable[[], bool], seconds: int = 90) -> None:
         """Pass as soon as ``ready``; fail after ``seconds``."""
@@ -418,6 +431,7 @@ class Run:
         child.wait(20)
 
     def risk_service(self) -> None:
+        self.risk_since = datetime.now(UTC)
         self.spawn(
             "risk",
             *("uvicorn", "practice_app:create", "--factory", "--app-dir", "risk/e2e"),
@@ -465,7 +479,11 @@ class Run:
             timeframe="1m",
             internals={"process_throttle_secs": 1},
         )
-        del config["api_server"]
+        login: dict[str, str] = {}
+        if self.screens:
+            config["api_server"], login = self.screens.bot_api()
+        else:
+            del config["api_server"]
         api = f"http://127.0.0.1:{MARKET_PORT}/api/v3"
         config["exchange"]["ccxt_config"]["urls"]["api"]["public"] = api
         config["exchange"]["enable_ws"] = False
@@ -494,12 +512,14 @@ class Run:
             "FT_CONFIG": "/config.json",
             "TRADEPLAT_STRATEGIES": "/strategies",
         }
+        hidden = {"RISK_SERVICE_KEY": self.key, **login}  # by name only on the command line
         docker(
             *("run", "-d", "--name", BOT, "--network", "host", "--tmpfs", "/tmp"),  # noqa: S108
             *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
             *[part for k, v in env.items() for part in ("-e", f"{k}={v}")],
-            *("--entrypoint", "python", "-e", "RISK_SERVICE_KEY", IMAGE, "-m", "engine.launcher"),
-            RISK_SERVICE_KEY=self.key,
+            *[part for name in hidden for part in ("-e", name)],
+            *("--entrypoint", "python", IMAGE, "-m", "engine.launcher"),
+            env=hidden,
         )
 
     def bot_money(self) -> tuple[Decimal, dict[str, Decimal]]:
@@ -585,6 +605,7 @@ class Run:
         self.wait("the bot places two approved entries", lambda: self.bot_orders() == 2, 90)
         placed = {("BTC/USDT", "buy", "submitted"), ("ETH/USDT", "buy", "submitted")}
         self.wait("both are on record as open orders", lambda: set(self.orders()) == placed, 30)
+        self.look("waiting")
         for symbol in ("BTCUSDT", "ETHUSDT"):  # they rest at the bid; one tick down fills them
             market.prices[symbol] -= D("0.01")
         self.wait("both fill and reach the books", lambda: len(self.fills()) == 2)
@@ -601,6 +622,8 @@ class Run:
         risked, largest = self.rows(limit + " WHERE account_id = :a AND decision = 'approve'")[0]
         self.check("no entry risks more than 0.5% (50 USDT)", risked <= 50, f"{risked:.2f}")
         self.check("no entry is above 30% (3,000 USDT)", largest <= 3000, f"{largest:.2f}")
+        self.wait("each position's stop is on record", lambda: len(self.orders()) == 4, 30)
+        self.look("holding")
 
         market.signals.add("BNBUSDT")
         self.wait(
@@ -771,6 +794,12 @@ class Run:
         self.check("every check of the books was clean", set(runs) == {"clean"}, runs)
         self.check("no entry was made after the refusals", len(self.fills()) == 6, self.fills())
         self.wait("every order of the bot is on record once, as it ended", self.orders_agree, 30)
+        self.signals_on_record()
+        placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
+        self.check("no exchange order was recorded", placed == 0)
+        self.look("halted")
+
+    def signals_on_record(self) -> None:
         recorded = lambda: not self.unrecorded_signals()  # noqa: E731
         self.wait("every signal the bot asked about is on record once, as asked", recorded, 30)
         seen = list(self.signals().values())
@@ -787,8 +816,6 @@ class Run:
             "refused signals show the limit that refused them", refused >= limits, sorted(refused)
         )
         self.check("and some were never asked for", "not_asked" in told, sorted(told))
-        placed = self.rows("SELECT count(*) FROM orders WHERE account_id = :a")[0][0]
-        self.check("no exchange order was recorded", placed == 0)
 
     def halted_entry(self) -> None:
         """A halt while the third entry waits: the bot cancels it, and asks again once cleared."""
@@ -796,6 +823,10 @@ class Run:
         self.wait("a halt cancels the entry that has not filled", lambda: self.open_buys() == 0, 30)
         cancelled = lambda: ("BNB/USDT", "buy", "cancelled") in self.orders()  # noqa: E731
         self.wait("the record shows it cancelled", cancelled, 30)
+        self.clear_halt()
+        self.wait("once cleared, the entry is approved again", lambda: self.open_buys() == 1, 150)
+
+    def clear_halt(self) -> None:
         with self.db.begin() as conn:  # in use the owner clears it with a hardware key
             conn.execute(
                 text(
@@ -808,7 +839,41 @@ class Run:
                 text("UPDATE halt_state SET halted = FALSE, level = NULL WHERE account_id = :a"),
                 {"a": self.account},
             )
-        self.wait("once cleared, the entry is approved again", lambda: self.open_buys() == 1, 150)
+
+    def alerts(self) -> set[tuple[str, str]]:
+        """What is wrong now, as the dashboard would show it."""
+        live = "SELECT kind, severity FROM alerts WHERE account_id = :a AND resolved_at IS NULL"
+        return {(kind, severity) for kind, severity in self.rows(live)}
+
+    def measure_reports(self) -> None:
+        heard = "SELECT heard_at FROM bot_heartbeats WHERE account_id = :a"
+        last: datetime | None = None
+        while True:
+            for (at,) in self.rows(heard):
+                if last is not None and last > self.risk_since:  # it cannot be heard before that
+                    self.longest = max(self.longest, (at - last).total_seconds())
+                last = at
+            time.sleep(1)
+
+    def silent_bot(self) -> None:
+        """S6-16: the bot dies, and nobody but the risk service is there to notice."""
+        silences = "SELECT count(*) FROM alerts WHERE account_id = :a AND kind = 'bot_silent'"
+        self.check("the running bot was never called silent", self.rows(silences)[0][0] == 0)
+        pause = f"{self.longest:.0f} s"
+        say(f"NOTE  its longest pause between two reports, its restarts included  [{pause}]")
+        halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
+        docker("kill", BOT)
+        self.clear_halt()
+        warned = lambda: ("bot_silent", "warning") in self.alerts()  # noqa: E731
+        self.wait("a killed bot raises its first alert within 60 seconds", warned, 60)
+        self.check("which halts nothing yet", not self.rows(halted))
+        by_the_service = lambda: [tuple(r) for r in self.rows(halted)] == [("risk service",)]  # noqa: E731
+        self.wait(
+            "a killed bot halts its account within two and a half minutes", by_the_service, 150
+        )
+        self.wait("with a critical alert", lambda: ("bot_silent", "critical") in self.alerts(), 20)
+        told = "SELECT notices FROM alerts WHERE account_id = :a AND kind = 'bot_silent'"
+        self.wait("which was told twice, on one row", lambda: self.rows(told) == [(2,)], 20)
 
     def main(self) -> int:
         try:
@@ -817,8 +882,12 @@ class Run:
             self.market.signals = {"BTCUSDT", "ETHUSDT"}
             self.risk_service()
             self.practice_feed()
+            if self.screens:
+                self.screens.start()
             self.bot()
+            threading.Thread(target=self.measure_reports, daemon=True).start()
             self.scenario()
+            self.silent_bot()
         finally:
             logs = docker("logs", BOT, check=False)
             (self.work / "bot.log").write_text(logs)
@@ -829,6 +898,10 @@ class Run:
                 say(f"logs: {self.work}")
         leaked = any(self.key in p.read_text(errors="ignore") for p in self.work.glob("*.log"))
         self.check("the service key is in no log", not leaked)
+        if self.screens:
+            shown = "".join(p.read_text(errors="ignore") for p in self.work.glob("*.log"))
+            leaks = any(secret in shown for secret in self.screens.secrets())
+            self.check("no sign-in secret is in a log", not leaks)
         leaked = any(SIGNAL_VOLUME in p.read_text(errors="ignore") for p in self.work.glob("*.log"))
         self.check("the approved parameter's value is in no log", not leaked)
         say("some checks failed" if self.failed else "all checks passed")
@@ -837,10 +910,10 @@ class Run:
         return 1 if self.failed else 0
 
 
-def docker(*args: str, check: bool = True, **env: str) -> str:
+def docker(*args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
     done = subprocess.run(  # noqa: S603 - fixed arguments; the key only in the environment
         [shutil.which("docker") or "docker", *args],
-        env={**os.environ, **env},
+        env={**os.environ, **(env or {})},
         capture_output=True,
         text=True,
         check=False,
@@ -857,6 +930,6 @@ def say(line: str) -> None:
 
 if __name__ == "__main__":
     began = time.monotonic()
-    code = Run(os.environ["DATABASE_URL"]).main()
+    code = Run(os.environ["DATABASE_URL"], screens="--screens" in sys.argv[1:]).main()
     say(f"({timedelta(seconds=int(time.monotonic() - began))})")
     sys.exit(code)

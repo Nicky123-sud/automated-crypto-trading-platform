@@ -42,13 +42,18 @@ export async function openScreen(page: Page, screen: Screen, state: FixtureState
     { name: "__Host-session", value: "made-up", domain: "localhost", path: "/", secure: true },
   ]);
   await page.routeWebSocket(/.*/, () => undefined); // connects and stays silent
+  const unanswered: string[] = [];
   await page.route("**/api/v1/**", async (route) => {
-    const body = answer(new URL(route.request().url()), state, screen.view);
+    const url = new URL(route.request().url());
+    const body = answer(url, state, screen.view);
+    if (body === null) unanswered.push(url.pathname);
     await (body ? route.fulfill({ json: body }) : route.fulfill({ status: 503, json: { code: "unavailable" } }));
   });
   await page.goto(screen.path, { waitUntil: "networkidle" });
   await expect(page.getByRole("main").getByRole("heading", { level: 1, name: screen.heading })).toBeVisible();
   await expect(page.getByText(/^(Loading|Checking)/)).toHaveCount(0);
+  // A read without a made-up answer would make every state look like "unavailable".
+  if (state !== "unavailable") expect(unanswered).toEqual([]);
 }
 
 export async function openLogin(page: Page): Promise<void> {

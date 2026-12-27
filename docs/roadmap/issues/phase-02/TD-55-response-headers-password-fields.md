@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-55 |
 | Phase | 2: Backend and owner dashboard |
-| State | **SPEC** (25 Dec 2026). Findings of the S2-12 Part B review; Claude Web marks it READY |
+| State | **READY** (Claude Web, 26 Dec 2026): items 1 to 3; item 4 (password fields) not yet |
 | GitHub | #382 |
 | Labels | `priority:medium`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-12 Part B (#46) |
@@ -63,3 +63,6 @@ A wrong caching header could slow the dashboard; static files keep theirs. Rollb
 
 ## Owner approvals
 The owner's "merge N".
+
+## Implementation note (items 1 to 3)
+Items 2 and 3 are in the web server's preload, not in `next.config.ts` and `src/proxy.ts`: Next.js fails on `TRACE` before it runs `src/proxy.ts`, and that file does not see `/api/*`, static files, prefetched pages or Next.js's own redirects.
