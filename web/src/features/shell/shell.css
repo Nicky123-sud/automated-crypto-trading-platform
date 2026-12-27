@@ -211,7 +211,8 @@
     width: 100%;
   }
 
-  .account-menu .badge {
+  /* A person with two views always sees which one is open (TD-41). */
+  .account-menu .badge:not(.view-name) {
     display: none;
   }
 }

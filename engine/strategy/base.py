@@ -30,6 +30,9 @@ Everything that turns a signal into an order belongs to this class:
   own database, so an entry keeps them whenever the bot restarts. If they cannot be saved, there is
   no entry.
   TD-45: a list of open orders counts as delivered only once the books took it.
+  S4-26: ``bot_loop_start`` also records each entry signal of the last loop once, with what became
+  of it (approved, refused or not asked, and why). It only reads what was already decided. A
+  record that fails is counted, kept and sent again; it never changes a decision.
 - ``version`` (S4-23) reports the approved configuration the launcher (``engine.launcher``) started,
   or why the bot stays in cash.
 - ``check_entry_timeout`` (S4-22) cancels an entry that has not filled when the account or the
@@ -53,16 +56,17 @@ Freqtrade image and is tested there (``container_tests``).
 
 from __future__ import annotations
 
+import atexit
 import json
 import logging
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Final, final
 
 from freqtrade.enums import RunMode
-from freqtrade.strategy import IStrategy, stoploss_from_absolute
+from freqtrade.strategy import IStrategy, stoploss_from_absolute, timeframe_to_minutes
 
 from engine.strategy.guards import check_strategy_class
 from engine.strategy.risk_client import (
@@ -77,7 +81,7 @@ from tradecore.money import MoneyError, floor_to_increment, to_decimal
 if TYPE_CHECKING:
     from freqtrade.persistence import Trade
 
-    from engine.strategy.risk_http import PlacedOrder
+    from engine.strategy.risk_http import PlacedOrder, Signal
 
 __all__ = ["DEFAULT_FEE_RATE", "EXIT_STOP_MISSING", "RISK_CONFIG_ENV", "TradeSignalStrategy"]
 
@@ -114,6 +118,11 @@ EXIT_STOP_MISSING: Final = "stop_missing"
 # TD-44: the stop distance when the price is already at or below the approved stop. Freqtrade
 # ignores a distance of 0; this one is far below any price tick, so the stop is the price itself.
 STOP_AT_PRICE: Final = 1e-9
+# S4-26: what became of an entry signal.
+APPROVED: Final = "approved"
+REFUSED: Final = "refused"
+NOT_ASKED: Final = "not_asked"
+MAX_SIGNALS_WAITING: Final = 200  # unsent records kept while the risk service is away
 
 
 def _dec(value: object, name: str) -> Decimal:
@@ -295,21 +304,27 @@ class TradeSignalStrategy(IStrategy):
                 return 0.0
             if self._unreported():
                 log.warning("entry_refused stage=size reason=fills_unreported")
+                self._answered(pair, REFUSED, "fills_unreported")
                 return 0.0
             stop = self._signal_stop(pair)
             request = self._entry_request(pair, current_rate, stop, Decimal(0), current_time)
             decision = self._risk_client().size(request)
             if not is_approved(decision):
                 log.info("entry_refused stage=size reason=%s", getattr(decision, "reason", "?"))
+                self._answered(pair, REFUSED, decision.reason, decision.request_id)
                 return 0.0
             stake = decision.quantity * request.entry_price * STAKE_MARGIN
             if stake <= 0 or stake > _dec(max_stake, "max_stake"):
                 log.info("entry_refused stage=size reason=stake_out_of_range")
+                self._answered(pair, REFUSED, "stake_out_of_range", decision.request_id)
                 return 0.0
             self._pending_stops()[pair] = stop
+            # Until confirm_trade_entry: Freqtrade itself may still drop the entry.
+            self._answered(pair, REFUSED, "not_ordered", decision.request_id)
             return float(stake)
         except Exception as exc:  # fail closed: a stake of 0 means no trade
             log.warning("entry_refused stage=size error=%s", type(exc).__name__)
+            self._answered(pair, REFUSED, "entry_error")
             return 0.0
 
     @final
@@ -336,10 +351,13 @@ class TradeSignalStrategy(IStrategy):
                 if ids != (None, None):
                     self._save_entry(pair, stop, ids)
                     self._pending_approvals()[pair] = ids
+                self._answered(pair, APPROVED)
                 return True
             log.info("entry_refused stage=approve reason=%s", getattr(decision, "reason", "?"))
+            self._answered(pair, REFUSED, decision.reason)
         except Exception as exc:  # fail closed: Freqtrade's wrapper would return True
             log.warning("entry_refused stage=approve error=%s", type(exc).__name__)
+            self._answered(pair, REFUSED, "entry_error")
         self._pending_stops().pop(pair, None)
         return False
 
@@ -368,6 +386,127 @@ class TradeSignalStrategy(IStrategy):
                 self._report_open_orders(Trades.get_open_trades())
         except Exception as exc:
             log.warning("fills_unreadable error=%s", type(exc).__name__)
+        self._record_signals()
+
+    @final
+    def _answered(
+        self, pair: str, outcome: str, reason: str | None = None, request_id: str | None = None
+    ) -> None:
+        """S4-26: note what became of the pair's signal in this loop. ``request_id`` is kept from
+        the sizing step when the confirming step adds none. Never raises."""
+        answers: dict[str, tuple[str, str | None, str | None]] = getattr(
+            self, "_signal_answers", {}
+        )
+        if request_id is None and pair in answers:
+            request_id = answers[pair][2]
+        answers[pair] = (outcome, reason, request_id)
+        self._signal_answers = answers
+
+    @final
+    def _record_signals(self) -> None:
+        """S4-26: record the entry signals of the loop that just ended. Everything was decided by
+        then, so nothing here can change a decision. Never raises. It runs once more when the bot
+        stops, for its last loop."""
+        if not getattr(self, "_signals_at_exit", False):
+            self._signals_at_exit = True
+            atexit.register(self._record_signals)
+        answers = getattr(self, "_signal_answers", {})
+        self._signal_answers = {}
+        try:
+            self._collect_signals(answers)
+            self._send_signals()
+        except Exception as exc:
+            self._signals_failed = getattr(self, "_signals_failed", 0) + 1
+            log.warning(
+                "signals_unreadable failures=%s error=%s", self._signals_failed, type(exc).__name__
+            )
+
+    @final
+    def _collect_signals(self, answers: dict[str, tuple[str, str | None, str | None]]) -> None:
+        """Queue each signal that is new, or whose outcome is."""
+        from engine.strategy.risk_http import Signal  # noqa: PLC0415
+
+        known: dict[str, tuple[Any, ...]] = getattr(self, "_signals_known", {})
+        waiting: dict[tuple[str, datetime], Signal] = getattr(self, "_signals_waiting", {})
+        self._signals_known, self._signals_waiting = known, waiting
+        for pair in self.dp.current_whitelist():
+            dataframe, _ = self.dp.get_analyzed_dataframe(pair, self.timeframe)
+            if dataframe is None or len(dataframe) == 0:
+                continue
+            last = dataframe.iloc[-1]
+            if last.get("enter_long") != 1:
+                continue
+            candle = last["date"].to_pydatetime()
+            outcome, reason, request_id = answers.get(pair) or self._unasked(pair, last, candle)
+            before = known.get(pair)
+            if before is not None and before[0] == candle:
+                # Freqtrade offers a signal again on every loop of its candle. A later "not asked"
+                # or refusal never replaces an approval, nor "not asked" an answer.
+                if outcome == NOT_ASKED or (outcome == REFUSED and before[1] == APPROVED):
+                    continue
+                if before[1:3] == (outcome, reason) and (
+                    outcome == REFUSED or before[3] == request_id
+                ):
+                    continue
+            try:
+                stop = self._signal_stop(pair)
+            except MoneyError:
+                stop = None
+            waiting[pair, candle] = Signal(
+                pair=pair,
+                timeframe=self.timeframe,
+                candle_at=candle,
+                entry_price=_dec(last["close"], "close"),
+                stop_price=stop if stop is not None and stop > 0 else None,
+                outcome=outcome,
+                reason=reason,
+                request_id=request_id,
+            )
+            known[pair] = (candle, outcome, reason, request_id)
+
+    @final
+    def _unasked(self, pair: str, last: Any, candle: datetime) -> tuple[str, str, None]:
+        """Why Freqtrade never asked for this entry, as far as the bot can tell."""
+        from freqtrade.persistence import Trade as Trades  # noqa: PLC0415
+
+        trades = Trades.get_open_trades()
+        held = next((trade for trade in trades if trade.pair == pair), None)
+        closes = candle + timedelta(minutes=timeframe_to_minutes(self.timeframe))
+        if last.get("exit_long") == 1:
+            reason = "exit_signal"
+        elif held is not None:
+            # Opened on this very signal, but the bot restarted before it was recorded.
+            reason = "outcome_unknown" if held.open_date_utc >= closes else "trade_open"
+        elif self.is_pair_locked(pair):
+            reason = "pair_paused"
+        elif len(trades) >= self.config["max_open_trades"]:
+            reason = "no_free_slot"
+        else:
+            reason = "no_answer"
+        return NOT_ASKED, reason, None
+
+    @final
+    def _send_signals(self) -> None:
+        """Send what waits, oldest first, up to the first failure (at most one timeout a loop)."""
+        waiting = self._signals_waiting
+        while len(waiting) > MAX_SIGNALS_WAITING:
+            dropped = waiting.pop(next(iter(waiting)))
+            log.warning("signal_dropped pair=%s", dropped.pair)
+        while waiting:
+            key = next(iter(waiting))
+            signal = waiting.pop(key)
+            if not self._risk_client().report_signal(signal):  # type: ignore[attr-defined]
+                waiting[key] = signal  # last, so one the service refuses holds back no other
+                self._signals_failed = getattr(self, "_signals_failed", 0) + 1
+                if not getattr(self, "_signals_late", False):  # said once, sent on every loop
+                    self._signals_late = True
+                    log.warning(
+                        "signals_unrecorded waiting=%s failures=%s",
+                        len(waiting),
+                        self._signals_failed,
+                    )
+                return
+        self._signals_late = False
 
     @final
     def _report_open_orders(self, trades: list[Trade]) -> None:

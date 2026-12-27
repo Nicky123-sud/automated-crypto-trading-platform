@@ -24,6 +24,7 @@ WALLET = json.loads((ROOT / "engine/config/config.dry-run.json").read_text())["d
 
 
 def _load() -> ModuleType:
+    sys.path.insert(0, str(ROOT / "scripts"))  # as when the script itself is run
     spec = importlib.util.spec_from_file_location("afrikafx", ROOT / "scripts" / "afrikafx.py")
     assert spec is not None
     assert spec.loader is not None
