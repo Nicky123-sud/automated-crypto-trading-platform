@@ -45,6 +45,7 @@ describe("capital", () => {
     ]) {
       expect(shown).toContain(value);
     }
+    expect(shown).toContain("new entries stop and protective stops stay in place"); // A53
     expect(shown).not.toMatch(/\blive\b/i);
   });
 

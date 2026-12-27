@@ -98,7 +98,8 @@ function Ready({ view }: { view: CapitalReady }) {
           )}
         </DataView>
         <p className="muted">
-          Trading is halted when the equity reaches the floor. That is not a guarantee: a fast market can take a loss past it.
+          When the equity reaches the floor, new entries stop and protective stops stay in place. Nothing is sold
+          automatically. The floor is not a guarantee: a fast market can take a loss past it.
         </p>
       </Section>
       <section className="panel" aria-label="Profit split">
