@@ -56,8 +56,8 @@ __all__ = [
 REPORT_VERSION: Final = "s3-04/v3"
 BALANCE_LABEL: Final = "simulated (dry-run); not a real balance"
 MIN_TRADES_FOR_VERDICT: Final = 30
-# Rules of the platform that no backtest applies. Each can only stop entries, so practice may trade
-# less than this report shows.
+# Rules of the platform that no backtest applies. Each can only stop entries, but a stopped entry
+# can make room for a later one, so practice may trade differently and not only less.
 NOT_SIMULATED: Final = (
     "the daily pause after a 2% loss",
     "the halt at the 10% drawdown floor",
@@ -482,7 +482,7 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f"- Inputs hash: `{report['inputs_hash']}`",
         f"- 1m candles missing (a fill there is no_data): {report['missing_minutes'] or 'none'}",
         f"- Entries refused (tries, one per candle while a signal lasts): {_refused_text(report)}",
-        f"- Not simulated, each can only mean fewer entries: {'; '.join(report['not_simulated'])}",
+        f"- Not simulated, so practice may trade differently: {'; '.join(report['not_simulated'])}",
         f"- Verdict: **{report['verdict']}** ({report['verdict_basis']})",
     ]
     if "g1" in report:  # S3-11 Part A: the runner adds the G1 verdict and its reasons
