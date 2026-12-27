@@ -27,6 +27,11 @@ VERIFIED at `2af61a9`: only `config_effective` is set, in `riskengine/configurat
 5. Define the expected edge from out-of-sample results and compare it with the round-trip cost.
 6. Take the regime from the rule the owner approves in #223.
 
+## Progress
+- **Step 1:** ADR-019 names one source and one age limit for each input.
+- **Step 2:** volatility, spread, depth, data age and exchange health are measured for practice accounts (instruction 4; `depth_band_fraction` is used, not dropped).
+- **Open, each waiting for the owner (the eight questions of ADR-019, #223):** instructions 2, 3, 5 and 6, and every input of a testnet account.
+
 ## Implementation scope
 **In:** the steps above for practice and testnet accounts, their tests and documentation.
 **Out:** Threshold values (#64); the machine-learning drift reading (#81). Any live mode, production credential or host, real money, risk-limit change or cloud spend.

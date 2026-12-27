@@ -833,6 +833,9 @@ def test_the_feeds_role_has_exactly_the_rights_it_uses(desk: Practice) -> None:
             ("practice_marks", "SELECT"),
             ("practice_marks", "INSERT"),
             ("equity_snapshots", "INSERT"),
+            ("market_books", "SELECT"),  # 0039 (S4-28)
+            ("market_books", "INSERT"),
+            ("market_rounds", "SELECT"),
         }
         assert {tuple(r) for r in columns} == {
             ("equity_snapshots", name, "SELECT")

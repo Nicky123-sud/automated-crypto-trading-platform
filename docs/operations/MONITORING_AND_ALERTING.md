@@ -25,6 +25,13 @@ Messages to your phone are off until you switch them on (below). Until then an a
 The values above are operating settings (`risk/src/riskengine/monitor.py`), not risk limits. On Windows the risk service
 sees Docker's own disk and memory only; `status` also shows the free space of the computer (`Disk`, a problem below 5 GB).
 
+## When Binance asks us to slow down
+The practice feed then asks for nothing until the time Binance names, at least one minute, also after a restart. Its log says
+`market_round_rate_limited` or `practice_prices_rate_limited` with the seconds, then `practice_prices_waiting`. New entries are
+refused meanwhile. Do not restart it to speed this up: it would keep waiting, and asking anyway leads to a longer ban that
+also reaches the bot's exits. `peak_weight` in the table `market_rounds` is the most units used in one minute today; Binance
+allows 6,000.
+
 ## Telling you again
 Each alert is told once: one line in the risk service's log, and a message if that is switched on. A **critical** alert is told
 again every 15 minutes until somebody marks it as seen or the problem is over. It stays one alert: repeats add no second one.
