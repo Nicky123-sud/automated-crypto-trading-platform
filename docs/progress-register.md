@@ -78,7 +78,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** `engine/marketdata/` (new), `engine/recorder/`, `db/migrations/versions/0038_market_data_status.py`, `db/roles.py`, `scripts/afrikafx.py`, `config/market_data.toml`, compose, CI, tests, eight documents.
 - **Tests executed (VERIFIED, cloud session):** see the pull request. A kill between two pages, a hole, month end, a cut WebSocket and a restart an hour later, against a real database; real candles across 30 November as the fixture.
 - **Security findings:** none. No key, no published port; the role reaches no account table (tested).
-- **Known limitations:** NOT VERIFIED against Binance itself: this session cannot reach it. The 24-hour run needs the owner's computer, so #324 stays open. The System Health page does not show the status yet. Order books and trades that were missed cannot be read again.
+- **Real run (VERIFIED, cloud session, 27 Dec 2026):** about ten minutes against Binance's public data, both services killed for two minutes: 30 days of candles for all 18 series, every gap found and filled, missed trades counted. The 1,440 one-minute candles of 1 December equal the checksum-verified archive.
+- **Known limitations:** the 24-hour run needs the owner's computer, so #324 stays open. The System Health page does not show the status yet. Order books and trades that were missed cannot be read again.
 - **Outstanding dependencies:** independent review and the owner's "merge N" (critical: database role, CI workflow). Migration 0037 is in #419, which goes first.
 - **Next recommended task:** the owner's run, `.\afrikafx.cmd market-data --test-hours 24`.
 

@@ -3,8 +3,9 @@
     DATABASE_URL=... python -m engine.marketdata.check --since 2026-12-27T12:00:00+00:00
 
 Prints a report in Markdown. Exit code 0: every timeframe of every pair has all its closed candles
-since then, no hole in a candle series is open, and order books and trades are being recorded. Holes
-in order books and trades are listed; they cannot be filled, so they do not fail the check.
+since then, and order books and trades are being recorded. The holes that were found are listed too.
+A hole in the order books or trades cannot be filled, so it does not fail the check, and neither
+does a candle hole from before that time: the exchange may never have had those candles.
 """
 
 from __future__ import annotations
@@ -99,10 +100,14 @@ def report(
     for symbol, series, start, end, missing, _found, closed in conn.execute(
         _GAPS, (exchange, since)
     ).fetchall():
-        candle = series in TIMEFRAMES
-        if candle and closed is None:
-            complete = False
-        result = f"filled {_utc(closed)}" if closed else "OPEN" if candle else "cannot be filled"
+        if closed is not None:
+            result = f"filled {_utc(closed)}"
+        elif series not in TIMEFRAMES:
+            result = "cannot be filled"
+        elif end >= floor_time(since, series):
+            result = "OPEN"  # the first table counts it as well: this is what fails the check
+        else:
+            result = "open, older than this check"
         lines.append(
             f"| {symbol} | {series} | {_utc(start)} | {_utc(end)} | {missing} | {result} |"
         )

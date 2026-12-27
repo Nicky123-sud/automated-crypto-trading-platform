@@ -405,6 +405,33 @@ def test_the_report_names_what_is_missing() -> None:
         conn.rollback()
 
 
+def test_only_a_hole_inside_the_checked_time_fails_the_report() -> None:
+    now = MIDNIGHT + timedelta(hours=6)
+    since = MIDNIGHT + timedelta(hours=2)
+    for timeframe in TIMEFRAMES:
+        seed(timeframe, MIDNIGHT - timedelta(days=2), MIDNIGHT - timedelta(days=2))
+    exchange = Exchange(now)
+    old, inside = MIDNIGHT - timedelta(days=1), since + timedelta(hours=1)
+    exchange.never = {("5m", old)}
+    assert service(exchange).round() == []
+    with connect(None) as conn:
+        for pair in APPROVED_PAIRS:
+            conn.execute(recorder._SNAPSHOT_SQL, (EXCHANGE, pair, now, 1, 20, "[]", "[]"))
+            conn.execute(recorder._TRADE_SQL, (EXCHANGE, pair, "1", now, 1, 1, "buy"))
+        conn.commit()
+        lines, complete = check.report(conn, since, now, EXCHANGE)
+        assert complete, lines
+        assert sum("open, older than this check" in line for line in lines) == len(APPROVED_PAIRS)
+        conn.execute("DELETE FROM candles WHERE exchange = 'test' AND open_time = %s", (inside,))
+        conn.commit()
+        exchange.never.add(("5m", inside))  # the exchange does not have this one either
+        service(exchange).round()
+        lines, complete = check.report(conn, since, now, EXCHANGE)
+        assert not complete
+        assert sum(line.endswith("| OPEN |") for line in lines) == len(APPROVED_PAIRS)
+        assert sum("NOT COMPLETE" in line for line in lines) == len(APPROVED_PAIRS)
+
+
 def test_retention_deletes_only_what_an_approved_rule_allows(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
