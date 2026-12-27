@@ -96,14 +96,17 @@ class Market:
 
     @contextmanager
     def still(self) -> Iterator[None]:
-        """The bot stops at its next question to the market. What happens meanwhile happens at one
-        moment for it: it sees all of it or, in the round it was finishing, nothing."""
+        """What happens meanwhile, happens between two rounds of the bot. A round is a burst of
+        questions once a second, so a short silence is its end; the next one waits for its answer.
+        """
+        while time.monotonic() - self.asked < 0.3:
+            time.sleep(0.02)
         self.open.clear()
         try:
-            time.sleep(0.5)
             yield
         finally:
             self.open.set()
+        self.asked: float = 0.0  # when the last question came
 
     def answer(self, path: str, query: dict[str, list[str]]) -> Any:
         name = path.rsplit("/", 1)[-1]
@@ -162,6 +165,7 @@ class Market:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
+                market.asked = time.monotonic()
                 market.open.wait(20)
                 parts = urlsplit(self.path)
                 try:
