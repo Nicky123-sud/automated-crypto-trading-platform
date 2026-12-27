@@ -68,6 +68,25 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S7-09 Part A (#335): a whole practice trade, checked on the dashboard (Claude Code, cloud session)
+- **Objective:** prove that what the bot does with simulated money is what the owner sees.
+- **Implementation completed:** `practice_run.py --screens` also starts the real API and the built dashboard on its throwaway database, signs its user in with a password and code, and has Playwright compare the screens with the books at three moments (entries waiting; positions with stops; three exits, a cancelled entry and a halt). The CI job `practice-e2e` runs it and keeps the pictures.
+- **Files changed:** `risk/e2e/practice_run.py`, `risk/e2e/practice_screens.py`, `web/e2e-practice/`, `web/playwright.practice.config.ts`, `.github/workflows/ci.yml`, four documents.
+- **Tests executed (VERIFIED, cloud session):** the whole run passes. Seven planted differences (order quantity, price, state, filled amount, a missing order, fill price, fee) each make the comparison fail. Ruff, mypy, ESLint, types and governance clean. The CI run is in the PR.
+- **Security findings:** none. The user, its secrets and the bot's password are random, exist for one run, and are searched for in every log. Everything listens on this machine only.
+- **Known limitations:** #335 stays open: partial fills, the remaining recovery cases and the run on the owner's computer. A refusal by a risk limit is recorded but no screen shows it yet (#331). The environment badge still says UNVERIFIED (#277), and prices are not part of this run.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow).
+- **Next recommended task:** #331, so that the owner sees why a signal was refused.
+## 2026-12-26 S4-26 Part A (#331): every entry signal of the practice bot is recorded once, with what became of it (Claude Web, cloud session)
+- **Objective:** the owner can see what the bot wanted to do and why it did or did not trade. Part A is the record and its read; Part B is the page.
+- **Implementation completed:** migration 0033 (`trading_signals`, written only through `trading_signal_record`, read only through `trading_signal_page`); `POST /v1/practice/signals` on the risk service; the strategy base records each entry signal of a loop on the next one (approved, refused or not asked, with a fixed reason word); `GET /api/v1/accounts/{account_id}/signals`.
+- **Technical decisions:** one row for each strategy, configuration version, pair and candle. The link to the decision is the bot's own request id, never a match on price or time. "Not asked" never replaces an answer and a refusal never replaces an approval; a second approval in the same candle (the first entry was cancelled) replaces the first. A refusal shows the risk service's own reasons, those of the first refusal with that answer. The API reads through a function, so it still has no access to `risk_approvals`.
+- **Files changed:** `db/migrations/versions/0033_trading_signals.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_client,risk_http}.py`, `api/src/tradeapi/{app.py,orders/routes.py,orders/signals.py}`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, three architecture documents, this file.
+- **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
+- **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
+- **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0033 follows 0032 (TD-54) since 26 Dec 2026.
+- **Next recommended task:** S4-26 Part B, the Trading signals page.
 ## 2026-12-26 TD-60 (#400): an approval that waited behind a withdrawal is refused (Claude Web, cloud session)
 - **Objective:** "approved" is answered only for a configuration that can take effect.
 - **Implementation completed:** migration 0036 changes `strategy_config_approve` only. An approval whose transaction began before a withdrawal of the same strategy records nothing and answers `superseded`, an answer the API already knows.
