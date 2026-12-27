@@ -147,7 +147,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Security findings:** none.
 - **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: halt). OWNER DECISION REQUIRED: the ticket asks for a stop without a security key; the merged API requires one.
-- **Next recommended task:** TD-63 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
+- **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
 
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
