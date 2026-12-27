@@ -504,6 +504,7 @@ def test_the_10_percent_floor_refuses_on_a_day_that_lost_nothing(
 
 def test_a_stale_price_or_a_missing_feed_refuses(desk: Practice) -> None:
     desk.buy()
+    desk.feed()
     old = datetime.now(UTC) - timedelta(seconds=31)
     with desk.owner.begin() as conn:
         conn.execute(text("UPDATE practice_marks SET marked_at = :t"), {"t": old})
@@ -889,3 +890,47 @@ def test_the_feed_reaches_only_the_sessions_account(desk: Practice, risk_url: st
             "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day, source)"
             " VALUES (:b, 'periodic', 1, now(), current_date, 'simulated')"
         )
+
+
+# TD-62: equity from before a fill -----------------------------------------------------------------
+
+
+def pauses(desk: Practice) -> list[str]:
+    with desk.owner.begin() as conn:
+        set_scope(conn, desk.account)
+        rows = conn.execute(
+            text("SELECT reason FROM daily_loss_pauses WHERE account_id = :a"), {"a": desk.account}
+        )
+        return [r[0] for r in rows]
+
+
+def test_a_loss_the_equity_does_not_show_yet_refuses_the_next_entry(desk: Practice) -> None:
+    """The sale passes the 2% limit between two rounds of the feed."""
+    fill = desk.buy("BTC/USDT", "0.98")
+    desk.feed()
+    desk.prices["BTC/USDT"] = "45000"  # a fall far below the stop: a loss of more than 2%
+    with desk.owner.begin() as conn:  # the market moved, and no round of the feed has seen it
+        conn.execute(text("UPDATE practice_marks SET bid = 45000 WHERE symbol = 'BTC/USDT'"))
+    assert desk.report(quantity=fill["quantity"], price="45000")[0] == 200
+    assert desk.balances()["USDT"] < D("9800")
+    assert desk.ask("ETH/USDT")["reasons"] == ["equity_older_than_fill"]
+    assert pauses(desk) == []  # a wait of seconds, never a pause of the day
+    desk.feed()
+    assert desk.ask("ETH/USDT")["reasons"] == ["daily_loss_limit"]
+    assert pauses(desk) == ["daily_loss_limit"]
+
+
+def test_an_entry_waits_for_the_equity_after_a_buy_too(desk: Practice) -> None:
+    desk.buy("BTC/USDT")
+    assert desk.ask("ETH/USDT")["reasons"] == ["equity_older_than_fill"]
+    desk.feed()
+    assert desk.ask("ETH/USDT")["decision"] == "approve"
+
+
+def test_a_fill_at_the_very_time_of_the_equity_counts_as_newer(desk: Practice) -> None:
+    desk.buy("BTC/USDT")
+    with desk.owner.begin() as conn:
+        set_scope(conn, desk.account)
+        at = conn.execute(text("SELECT max(recorded_at) FROM practice_fills")).scalar_one()
+    desk.feed(at=at)
+    assert desk.ask("ETH/USDT")["reasons"] == ["equity_older_than_fill"]

@@ -741,6 +741,10 @@ class Run:
         self.wait("it fills and reaches the books", lambda: len(self.fills()) >= 5)
         self.wait("it is closed at once, not at the 10% backstop", lambda: len(self.fills()) == 6)
         self.agree("after three exits")
+        self.the_day_is_over()
+
+    def the_day_is_over(self) -> None:
+        market = self.market
         market.signals |= {"BTCUSDT", "ETHUSDT"}  # whichever pair Freqtrade unlocks first
         cash = self.balances()["USDT"]
         self.check("the day has lost more than 2%", cash < CAPITAL * D("0.98"), f"{cash:.2f}")
@@ -749,6 +753,9 @@ class Run:
             lambda: any("daily_loss_limit" in self.refusals(p) for p in PAIRS),
             330,  # Freqtrade leaves a pair alone until the candle after its exit
         )
+        # TD-62: also when the bot asks before the feed's next round has seen the last sale.
+        placed = [o for o in self.orders() if o[1] == "buy" and o[2] == "submitted"]
+        self.check("no entry was placed between the loss and that refusal", not placed, placed)
         # Unknown equity refuses with the same reason, so the recorded cause is checked too.
         pauses = [
             r[0] for r in self.rows("SELECT reason FROM daily_loss_pauses WHERE account_id = :a")

@@ -28,6 +28,10 @@ starting capital (C0) with ``no_starting_capital``; unknown equity (no fresh sna
 with ``equity_unknown``; equity at or below the effective floor with ``capital_floor_breached``.
 Acting on a breach (halting, the exit ladder) is S4-05 and S4-08.
 
+TD-62: then an equity value from before the account's last fill refuses with
+``equity_older_than_fill``, without a pause: the next value, ten seconds later, ends it. A loss or
+a breach that is already visible is named first.
+
 S4-04 Part A (#62): then, in this order, the permission gate (S4-06; its stub passes only behind a
 test flag production cannot set), stop validation, sizing at 0.5% of equity with fees, the
 exposure caps, the exchange filters and the deterministic client order id (``riskengine.checks``).
@@ -58,6 +62,7 @@ __all__ = [
     "CAPITAL_UNKNOWN",
     "DAILY_LOSS_LIMIT_HIT",
     "DAILY_LOSS_UNKNOWN",
+    "EQUITY_OLDER_THAN_FILL",
     "EQUITY_UNKNOWN",
     "FLOOR_BREACHED",
     "GATE_STAGE",
@@ -78,6 +83,7 @@ HALT_UNKNOWN: Final = "halt_unknown"
 CAPITAL_UNKNOWN: Final = "capital_unknown"
 NO_STARTING_CAPITAL: Final = "no_starting_capital"
 EQUITY_UNKNOWN: Final = "equity_unknown"
+EQUITY_OLDER_THAN_FILL: Final = "equity_older_than_fill"
 FLOOR_BREACHED: Final = "capital_floor_breached"
 DAILY_LOSS_LIMIT_HIT: Final = "daily_loss_limit"
 DAILY_LOSS_UNKNOWN: Final = "daily_loss_unknown"
@@ -87,10 +93,11 @@ START_OF_DAY_UNKNOWN: Final = "start_of_day_unknown"
 @dataclass(frozen=True)
 class Capital:
     """What the pipeline knows about an account's capital: its state (``None``: no C0) and its
-    current equity (``None``: unknown)."""
+    current equity (``None``: unknown), and whether a fill came after that equity (TD-62)."""
 
     state: CapitalState | None
     equity: Decimal | None
+    older_than_fill: bool = False
 
 
 @dataclass(frozen=True)
@@ -162,6 +169,8 @@ def _capital_check(capital: Capital | None) -> Decision | Decimal:
     if capital.equity <= floor:
         details = {"equity": str(capital.equity), "floor": str(floor)}
         return Decision("refuse", (FLOOR_BREACHED,), details=details)
+    if capital.older_than_fill:
+        return Decision("refuse", (EQUITY_OLDER_THAN_FILL,))
     return capital.equity
 
 

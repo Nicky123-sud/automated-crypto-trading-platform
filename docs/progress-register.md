@@ -68,6 +68,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
+- **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
+- **Implementation completed:** the risk service now reads whether the practice books hold a fill that is not older than the newest equity value. If so, an entry that passes the day, capital and floor checks is refused with `equity_older_than_fill`, until the feed's next value (about ten seconds).
+- **How it was found:** the practice check of PR #419 failed (VERIFIED in its log). A sale took the day's loss above 2% at 11:00:02, exactly at a change of candle, and the service approved two entries at 11:00:03 on the value from before the sale. The gap is on `main` since #341. Freqtrade's wait until the next candle hid it. Only simulated money was ever involved.
+- **Technical decisions:** a refusal and not a pause, because it lasts seconds. It comes after the day and floor checks, so a loss that is already visible is still named and still pauses the day. No limit, no feed interval and no table changed.
+- **Files changed:** `risk/src/riskengine/{app,pipeline,snapshots}.py`, `risk/tests/{test_practice_db,test_equity_capital}.py`, `risk/e2e/practice_run.py`, `web/src/features/signals/words.ts`, RISK_ENGINE_ARCHITECTURE, BACKLOG, the ticket file, this file.
+- **Tests executed (local, VERIFIED):** risk service 914 passed on a fresh database; the three new database tests fail without the change. The practice run with the real bot: all checks passed. The signals page 11 passed. Ruff, mypy, the no-float check and the governance check are clean.
+- **Security findings:** none. The change can only refuse more, and reads two tables the service already reads, for its own account.
+- **Known limitations:** a fall in price between two rounds of the feed, without a sale, is seen at the next round. The balance feed of a testnet account does not exist yet and must meet the same rule (#326).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk engine).
+- **Next recommended task:** bring it into PR #419.
+
 ## 2026-12-26 TD-60 (#400): an approval that waited behind a withdrawal is refused (Claude Web, cloud session)
 - **Objective:** "approved" is answered only for a configuration that can take effect.
 - **Implementation completed:** migration 0036 changes `strategy_config_approve` only. An approval whose transaction began before a withdrawal of the same strategy records nothing and answers `superseded`, an answer the API already knows.

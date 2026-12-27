@@ -198,6 +198,7 @@ State at `main` = `f2821a7` (25 Dec 2026). A47 stands: every PR waits for the ow
 | [S4-18](issues/phase-04/S4-18-positions-page.md) #298 | Positions page from the reconciled positions read. **SPEC** (filed 15 Dec 2026, #275) | medium | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j | Pack D.1 (Positions); ADR-011 (exchange is the source of truth); A40 |
 | [S4-19](issues/phase-04/S4-19-phase-4-completion-report.md) #299 | Phase 4 completion report with the kill-switch drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S4-01 to S4-16 closed or deferred by the owner; S4-15 (#73) drill run by the owner | Phase 4 exit gate (kill-switch drill); risk engine coverage >= 80%, financial >= 95% |
 | [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **SPEC** | medium | TD-52 (#363) | NFR-03, A43 |
+| [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **IN REVIEW** (critical: risk engine) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
 
 ### Phase 5: Machine learning (conditional)
 

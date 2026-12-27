@@ -34,6 +34,7 @@ __all__ = [
     "EQUITY_MAX_AGE",
     "Snapshot",
     "latest_equity",
+    "older_than_fill",
     "start_of_day_equity",
     "take_snapshot",
     "trading_day",
@@ -114,6 +115,23 @@ async def latest_equity(
         )
     ).first()
     return None if row is None else Decimal(row[0])
+
+
+async def older_than_fill(conn: AsyncConnection, account_id: UUID, now: datetime) -> bool:
+    """TD-62: whether the practice books hold a fill the newest periodic equity cannot know of.
+
+    The feed takes ``taken_at`` before it locks the books, so a fill recorded at or after it may be
+    missing from the equity. An account without practice fills (testnet) is never older."""
+    await _account(conn, account_id)
+    found = await conn.execute(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM practice_fills f WHERE f.account_id = :a"
+            " AND f.recorded_at >= (SELECT max(s.taken_at) FROM equity_snapshots s"
+            " WHERE s.account_id = :a AND s.kind = 'periodic' AND s.taken_at <= :now))"
+        ),
+        {"a": account_id, "now": utc(now)},
+    )
+    return bool(found.scalar_one())
 
 
 async def start_of_day_equity(conn: AsyncConnection, account_id: UUID, day: date) -> Decimal | None:

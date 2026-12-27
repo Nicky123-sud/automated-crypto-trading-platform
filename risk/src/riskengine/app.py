@@ -122,7 +122,7 @@ from riskengine.halt import Halt, account_active, read_halt
 from riskengine.limits import Limits, limits_from_env, pre_trade
 from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.reconciliation import Reconciliation, read_reconciliation
-from riskengine.snapshots import latest_equity
+from riskengine.snapshots import latest_equity, older_than_fill
 from riskengine.store import record
 from tradecore.environment import Environment
 from tradecore.money import SymbolRules
@@ -787,10 +787,11 @@ async def _capital_of(
         async with engine.begin() as conn:
             state = await read_capital(conn, account_id)
             equity = await latest_equity(conn, account_id, now)
+            older = await older_than_fill(conn, account_id, now)
     except Exception as exc:
         log.error("capital_unreadable", error_type=type(exc).__name__)
         return None
-    return Capital(state, equity)
+    return Capital(state, equity, older)
 
 
 async def _account_refusal(
