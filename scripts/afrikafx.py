@@ -1151,27 +1151,36 @@ def practice_test(stack: Stack, parts: Sequence[str], clean: bool = False) -> in
             "Free some space, for example unused images in Docker Desktop, then run it again.",
         )
     started = datetime.now(UTC)
-    results = []
+    results: list[practice.Part] = []
+    problem: practice.PracticeError | None = None
     try:
         test.prepare()
         for number, name in enumerate(parts, start=1):
             practice.wait_for_a_new_day(say)
             say()
             say(f"[{number}/{len(parts)}] {practice.PARTS[name][1]}. About eight minutes.")
-            results.append(test.run_part(name))
+            try:
+                results.append(test.run_part(name))
+            except practice.PracticeError as stopped:
+                problem = stopped
+                break
     finally:
         test.remove_image()
     version = stack.docker("version", "--format", "{{.Server.Version}}").out.strip()
-    passed = all(part.passed for part in results)
+    passed = problem is None and all(part.passed for part in results)
+    why = problem.what.splitlines()[0] if problem else ""  # below it: Docker's own words
     path = PRACTICE_REPORTS / f"practice-test-{started:%Y-%m-%d-%H%M}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(practice.summary(results, started, stack.commit(), version), encoding="utf-8")
+    text = practice.summary(results, started, stack.commit(), version, why)
+    path.write_text(text, encoding="utf-8")
     say()
     say(f"{'PASSED' if passed else 'NOT PASSED'}. The result is in {path}")
     if not passed:
         messages = path.with_suffix(".log")
         messages.write_text("\n".join(test.log), encoding="utf-8")
         say(f"The messages of the programs are in {messages}")
+    if problem is not None:
+        raise problem
     say("Everything the test started is removed. Send the result file to Claude.")
     return 0 if passed else 1
 

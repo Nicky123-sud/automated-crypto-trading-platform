@@ -35,6 +35,8 @@ def _load() -> ModuleType:
 
 tool = _load()
 practice = tool.practice
+from practice_no_network import ways_out  # noqa: E402 - on the path since the tool is loaded
+
 IMAGE = "timescale/x@sha256:1"
 NOW = datetime(2026, 12, 27, 12, tzinfo=UTC)
 
@@ -166,23 +168,67 @@ def test_settings_that_are_not_the_bots_are_refused() -> None:
         test.asked({**CREATE, "env": {**SETTINGS, "DOCKER_HOST": "tcp://other"}})
 
 
-@pytest.mark.parametrize("answer", ["", "it has a network", "it can reach the internet"])
+@pytest.mark.parametrize("answer", ["", "the network interface eth0 is up"])
 def test_a_runner_with_a_network_is_stopped_before_anything_runs(answer: str) -> None:
     docker = FakeDocker()
     docker.probe = answer
-    with pytest.raises(practice.PracticeError, match="could reach a network"):
+    with pytest.raises(practice.PracticeError, match=answer or "no answer"):
         make(docker, reports("PASS  a")).run_part("run")
     assert docker.names == set()
     assert not programs(docker)
 
 
-def test_the_network_check_finds_the_network_of_this_computer() -> None:
-    """The same check, where there is a network: it must not pass."""
-    found = subprocess.run(  # noqa: S603 - our own text, under this Python
-        [sys.executable, "-c", practice.NO_NETWORK], capture_output=True, text=True, check=False
+ROUTES = "Iface\tDestination\tGateway\n"
+SIX = "0" * 32 + " 00 " + "0" * 32 + " 00 " + "0" * 32 + " ffffffff 00000001 00000000 00200200 {}\n"
+
+
+def computer(root: Path, devices: Mapping[str, str], routes: str = ROUTES, six: str = "lo") -> Path:
+    """The files of a made-up computer: each interface with its flags, and its routes."""
+    for name, flags in devices.items():
+        folder = root / "sys/class/net" / name
+        folder.mkdir(parents=True)
+        (folder / "flags").write_text(flags + "\n")
+    (root / "proc/net").mkdir(parents=True)
+    (root / "proc/net/route").write_text(routes)
+    if six:
+        (root / "proc/net/ipv6_route").write_text(SIX.format(six))
+    return root
+
+
+DOWN = {"tunl0": "0x80", "sit0": "0x80", "ip6tnl0": "0x80", "gre0": "0x80", "gretap0": "0x1002"}
+
+
+@pytest.mark.parametrize("devices", [{"lo": "0x9"}, {"lo": "0x9", **DOWN}])
+@pytest.mark.parametrize("six", ["lo", ""])
+def test_interfaces_that_are_down_are_no_way_out(
+    tmp_path: Path, devices: dict[str, str], six: str
+) -> None:
+    assert ways_out(computer(tmp_path, devices, six=six)) == []
+
+
+def test_every_way_out_is_named(tmp_path: Path) -> None:
+    devices = {"lo": "0x9", **DOWN, "eth0": "0x1003", "tunl0": "0x81"}
+    root = computer(tmp_path, devices, ROUTES + "eth0\t00000000\t010011AC\n", "eth1")
+    assert ways_out(root) == [
+        "the network interface eth0 is up",
+        "the network interface tunl0 is up",
+        "a route leaves by eth0",
+        "a route leaves by eth1",
+    ]
+
+
+def test_a_check_that_cannot_read_does_not_pass(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        ways_out(tmp_path)
+
+
+def test_the_network_check_does_not_pass_on_this_computer() -> None:
+    """The same program, where there is a network (or no Linux at all)."""
+    found = subprocess.run(  # noqa: S603 - our own program, under this Python
+        [sys.executable, ROOT / practice.NO_NETWORK], capture_output=True, text=True, check=False
     )
     assert found.returncode == 1
-    assert "it has a network" in found.stderr
+    assert "no way out" not in found.stdout
 
 
 # One part ----------------------------------------------------------------------------------------
@@ -330,7 +376,8 @@ def run(monkeypatch: pytest.MonkeyPatch, docker: FakeDocker, program: Lines, *op
 
 
 def programs(docker: FakeDocker) -> list[str]:
-    return [call[-1] for call in docker.calls if call[-1].startswith("risk/e2e/practice_")]
+    run = [call[-1] for call in docker.calls if call[-1].startswith("risk/e2e/practice_")]
+    return [program for program in run if program != practice.NO_NETWORK]
 
 
 @pytest.mark.parametrize(
@@ -366,6 +413,28 @@ def test_the_result_file_says_what_passed_and_nothing_personal(
     assert str(Path.home()) not in text
     assert not re.search(r"\d+\.\d+\.\d+\.\d+", text.replace("29.0.0", "").split("## ")[1])
     assert "[no fill]" in result.with_suffix(".log").read_text(encoding="utf-8")
+
+
+def test_a_run_that_was_stopped_says_why_in_the_file(
+    ready: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    docker = FakeDocker()
+    docker.probe = "the network interface eth0 is up"
+    assert run(monkeypatch, docker, reports("PASS  a"), "--all") == 1
+    (result,) = ready.glob("*.md")
+    text = result.read_text(encoding="utf-8")
+    assert "**NOT PASSED**" in text
+    assert "the network interface eth0 is up" in text
+    assert "PROBLEM: " in capsys.readouterr().out
+
+
+def test_a_path_in_dockers_own_words_stays_out_of_the_file(
+    ready: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert run(monkeypatch, FakeDocker("run"), reports("PASS  a")) == 1
+    (result,) = ready.glob("*.md")
+    assert "it did not work" not in result.read_text(encoding="utf-8")
+    assert "it did not work" in capsys.readouterr().out
 
 
 def test_too_little_disk_space_is_refused_before_anything_starts(

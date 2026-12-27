@@ -290,7 +290,7 @@ jobs:
     # its own throwaway database and gives the programs no network. No key, no secret.
     name: practice ${{ matrix.part }} (the owner's command, real services)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40  # a part that would run across 00:00 UTC waits up to 12 minutes
     strategy:
       fail-fast: false
       matrix:

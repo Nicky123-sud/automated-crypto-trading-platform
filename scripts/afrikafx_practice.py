@@ -51,18 +51,7 @@ PARTS: Final = {
     "refusals": ("practice_refusals.py", "Orders filled in parts, and every refusal"),
 }
 
-#: Run in the runner: it must find no network interface but its inner one, and no way out.
-NO_NETWORK: Final = """
-import socket, sys
-if [name for _, name in socket.if_nameindex() if name != "lo"]:
-    sys.exit("it has a network")
-try:
-    socket.create_connection(("1.1.1.1", 443), timeout=5)
-except OSError:
-    print("no way out")
-else:
-    sys.exit("it can reach the internet")
-"""
+NO_NETWORK: Final = "risk/e2e/practice_no_network.py"
 
 _CHECK: Final = re.compile(r"(PASS|FAIL)  (.+?)(?:  \[(.*)\])?")
 _CASE: Final = re.compile(r"\| (.+) \| (PASS|FAIL|NOT RUN) \|")
@@ -232,10 +221,11 @@ class PracticeTest:
             *(*HARDENED, "--read-only", "--tmpfs", "/tmp"),  # noqa: S108  # nosec B108
             *("--tmpfs", "/work:uid=10006,gid=10006,mode=0755", *volumes, IMAGE),
         )
-        shut = self.docker("exec", RUNNER, "python", "-c", NO_NETWORK)
+        shut = self.docker("exec", RUNNER, "python", NO_NETWORK)
         if shut.code != 0 or shut.out.strip() != "no way out":
             raise PracticeError(
-                "The test could reach a network, which it must never do. It was stopped.",
+                "The test must have no network, and the check of that did not pass:"
+                f" {_last_line(shut.out)}. It was stopped.",
                 "Nothing of yours was touched. Send this message to Claude.",
             )
         self._say("Checked: the test has no network, so it cannot reach an exchange.")
@@ -336,9 +326,15 @@ def wait_for_a_new_day(
         sleep(min(left, 30))
 
 
-def summary(parts: Sequence[Part], started: datetime, commit: str, docker: str) -> str:
+def _last_line(text: str) -> str:
+    return (text.strip().splitlines() or ["no answer"])[-1]
+
+
+def summary(
+    parts: Sequence[Part], started: datetime, commit: str, docker: str, problem: str = ""
+) -> str:
     """The result to hand back. It names no person, folder, address or balance."""
-    passed = all(part.passed for part in parts)
+    passed = not problem and all(part.passed for part in parts)
     lines = [
         "# Practice trade test (S7-09, #335)",
         "",
@@ -349,6 +345,7 @@ def summary(parts: Sequence[Part], started: datetime, commit: str, docker: str) 
         f"- Started {started:%Y-%m-%d %H:%M} UTC",
         f"- Computer: {platform.system()} {platform.release()}, Docker {docker}",
         f"- Version of AfrikaFX: {commit}",
+        *([f"- Stopped: {problem}"] if problem else []),
     ]
     for part in parts:
         minutes, seconds = divmod(part.seconds, 60)
