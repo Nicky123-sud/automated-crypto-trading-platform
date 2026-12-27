@@ -91,6 +91,7 @@ class Market:
         self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
         self.open = threading.Event()  # not set: every question waits for its answer
         self.open.set()
+        self.asked = 0.0  # when the last question came
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
         self.info = info.read_bytes()
 
@@ -106,7 +107,6 @@ class Market:
             yield
         finally:
             self.open.set()
-        self.asked: float = 0.0  # when the last question came
 
     def answer(self, path: str, query: dict[str, list[str]]) -> Any:
         name = path.rsplit("/", 1)[-1]

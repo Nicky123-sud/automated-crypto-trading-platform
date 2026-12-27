@@ -132,6 +132,18 @@ The launcher ends a bot whose web server has not answered for five minutes (for 
 
 Docker does not restart a service that runs but is unhealthy. `status` shows it.
 
+## Chaos scenarios (S7-02 Part A)
+
+Two scripts break something on purpose and check that the platform stays safe. They run only on the owner's own computer, never in CI (A69). They need Docker and Binance's public prices, and cost nothing.
+
+1. Stop the normal stack first, so that the computer has enough memory: `.\afrikafx.cmd stop`. Its data is kept.
+2. The database restarts while a platform halt is set: `uv run --locked python tests/chaos/c1_database_restart.py`
+3. Redis is gone for 60 seconds: `uv run --locked python tests/chaos/c2_redis_outage.py`
+
+Each script asks you to type `yes`. It then builds its own stack, `afrikafx-chaos`, with made-up keys, its own data, ports and network, and removes it at the end. It never reads `infra/compose/.env`. The last line says `PASSED`, `FAILED`, `NOT RUN` (it could not be prepared) or `REFUSED` (a safeguard stopped it and nothing was started). Copy the output into [phase-07-chaos.md](../reports/TEST_REPORTS/phase-07-chaos.md). A `FAILED` gets its own issue.
+
+If a script was closed halfway, the next run removes what is left. To remove it yourself: `docker compose -p afrikafx-chaos down -v`.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Action |

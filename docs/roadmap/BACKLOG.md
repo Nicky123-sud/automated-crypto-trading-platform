@@ -6,20 +6,18 @@ Last updated: 27 Dec 2026 (every ticket merged since 24 Dec set to DONE with its
 
 ## Now
 
-State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner's "merge N", except the eligible ones of A73. The owner lifted the limit of three open PRs for the push to 47 closed issues (26 Dec 2026). The order below is the proposed order of work; it marks nothing READY.
+State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner's "merge N", except the eligible ones of A73. The owner lifted the limit of three open PRs for the push to 47 closed issues (26 Dec 2026). The order below is the proposed order of work; it marks nothing READY.
 
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
-| 1 | Backend | TD-62: no entry on an equity value from before the last fill | #420 | Yes | Built (PR #421); waits for the owner's "merge 421" |
-| 1 | Backend and dashboard | S4-17 and S4-18: risk status, open positions and both pages | #297, #298 | Yes | Built (PR #419); after #421; waits for the owner's "merge 419" |
-| 2 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Approved (A69); to be refined and marked READY |
-| 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | In review; then the 24-hour run on the owner's computer |
-| 4 | Dashboard | The alert list of S6-16 | #334 | No | To be specified |
-| 5 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
+| 1 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Scripts built (PR #435); a trial passed; next is the owner's own run |
+| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 in review (PR #438, ADR-019) |
+| 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | Built (PR #423); next is the 24-hour run on the owner's computer |
+| 4 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for its turn on `main`)** | #337 this backlog and the specs; #405 S2-15f; #418 TD-61 (#417); #419 S4-17 and S4-18; #421 TD-62 (#420) |
+| **IN REVIEW (each waits for its turn on `main`)** | #435 S7-02 Part A (#94); #438 S4-28 step 1 (#426); #441 S3-11 Part B (#57) |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |
@@ -200,8 +198,8 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S4-13](issues/phase-04/S4-13-capital-ledger-split.md) ⚠ #71 | Capital ledger and profit-split instruction. Part A **DONE** (PR #317, `c2bd319`, migration 0023). Part B (the ratio, O1) waits for the owner | high | S4-12; O1 (split ratio, no default) | FR-26, FR-27, ADR-002, P4 |
 | [S4-14](issues/phase-04/S4-14-adversarial-suite.md) #72 | Adversarial test suite. Part A (adversarial tests for the merged risk service) **DONE** (PR #244, `7633d66`). Part B (S4-09 client and S4-10 lifecycle, tests only) **DONE** (PR #272, `6e295ac`; follow-ups **DONE** in PR #312, `6c544cf`). Part C (adversarial tests for the work merged since) not started | critical | S4-02..S4-13 | NEW-5 (adversarial layer), blueprint A4 |
 | [S4-15](issues/phase-04/S4-15-kill-switch-drill.md) ⚠ #73 | Kill-switch drill on testnet. **REFINED** (8 Dec; criteria updated for A53) | critical | S4-07, S4-08, S4-12; the owner's machine and testnet key; **explicit owner authorisation for the order-generating testnet runs (A21)** | ADR-007 drill criteria, A7 (watchdog and kill-switch testing) |
-| [S4-17](issues/phase-04/S4-17-risk-status-read.md) #297 | Risk status and stop-verification reads, and the Risk Management page. **IN REVIEW** (27 Dec 2026; Parts A and B) | high | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page | Pack D.1 (Risk Management); approved limits 0.5% / 2% / 10% shown as platform maximums; A40 |
-| [S4-18](issues/phase-04/S4-18-positions-page.md) #298 | Positions page from the reconciled positions read. **IN REVIEW** (27 Dec 2026, in the pull request of #297) | medium | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j | Pack D.1 (Positions); ADR-011 (exchange is the source of truth); A40 |
+| [S4-17](issues/phase-04/S4-17-risk-status-read.md) #297 | Risk status and stop-verification reads, and the Risk Management page. **DONE** (PR #419, 27 Dec 2026; Parts A and B) | high | S4-03 and S4-05 (equity, floor, daily loss; DONE), S4-04 (#62) for exposure, S4-11 (#69) and S4-12 (#70) for stop status; S2-15j for the page | Pack D.1 (Risk Management); approved limits 0.5% / 2% / 10% shown as platform maximums; A40 |
+| [S4-18](issues/phase-04/S4-18-positions-page.md) #298 | Positions page from the reconciled positions read. **DONE** (PR #419, 27 Dec 2026, with #297) | medium | S4-12 Part C (#70, positions read model); S4-17 for stop status; S2-15j | Pack D.1 (Positions); ADR-011 (exchange is the source of truth); A40 |
 | [S4-19](issues/phase-04/S4-19-phase-4-completion-report.md) #299 | Phase 4 completion report with the kill-switch drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S4-01 to S4-16 closed or deferred by the owner; S4-15 (#73) drill run by the owner | Phase 4 exit gate (kill-switch drill); risk engine coverage >= 80%, financial >= 95% |
 | [S4-20](issues/phase-04/S4-20-dry-run-account-model.md) #325 | ADR: how equity, reconciliation and order records work for a dry-run account. **DONE for practice** (PR #341, `2e81675`; ADR-017) | critical | S4-01 (ADR-011), S4-09 (#67), S4-12 (#70) | ADR-011 R3 and R7, ADR-014, FR-18 |
 | [S4-21](issues/phase-04/S4-21-balance-equity-feed.md) ⚠ #326 | Balance and equity feed: write the snapshots the risk service needs. Practice part **DONE** (PR #341, `2e81675`); testnet part open | critical | S4-03 (#61, DONE), S4-20 (#325), S2-07 (#41), S2-14 (#111) | FR-22, FR-23, A5, A44, ADR-011 R1 |
@@ -252,7 +250,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S6-09](issues/phase-06/S6-09-paper-trading-run.md) #91 | Paper trading run and calibration capture. Part A (weekly paper-report builder in `backtest/`, synthetic fixtures) **DONE** (PR #251, `bbdfeac`); Part B (`engine/paper`, shared fill model, the real run) after S6-02..S6-08 (not in batch 11e) | high | S6-02..S6-08; at least one G2-passing strategy with an approved configuration | FR-18, NEW-2 |
 | [S6-10](issues/phase-06/S6-10-operational-runbooks.md) #92 | Operational runbooks. Part A (local demo runbook, investor wording) **DONE** (PR #241, `26a6b55`); the deployed-system runbooks stay SPEC | high | S6-02..S6-08; Part A: none | SDLC document section 9.3; Phase 0 report section B (runbooks missing) |
 | [S6-11](issues/phase-06/S6-11-observability-logs-dashboard.md) #301 | Centralised logs, metrics, retention and an operations dashboard. **SPEC** (filed 15 Dec 2026, #275) | high | S6-01 (spend approval, owner), S6-02 (#84) | NFR-01 (availability), NFR-07; constitution (security, least privilege); public-repository rules |
-| [S6-12](issues/phase-06/S6-12-notifications-page.md) #302 | Alert history read API and the Notifications page. **SPEC** (filed 15 Dec 2026, #275) | medium | S6-04 (#86, the `alerts` table and delivery); S2-15j | Pack D.1 (Notifications); ADR-007 escalation and acknowledgement |
+| [S6-12](issues/phase-06/S6-12-notifications-page.md) #302 | Alert history read API and the Notifications page. **IN REVIEW** (READY by Claude Web, 27 Dec 2026) | medium | S6-04 (#86, the `alerts` table and delivery); S2-15j | Pack D.1 (Notifications); ADR-007 escalation and acknowledgement |
 | [S6-13](issues/phase-06/S6-13-phase-6-completion-report.md) #303 | Phase 6 completion report with the watchdog and restore drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S6-01 to S6-12; S6-03 restore drill; S6-08 watchdog drills | Phase 6 exit gate (watchdog and restore drills) |
 | [S6-14](issues/phase-06/S6-14-local-unattended-operation.md) ⚠ #332 | Local stack runs unattended: restart rules, resource limits and safe start order. Part A **DONE** (PR #412, `2eac9b7`); the 72-hour run needs the owner's computer | high | S1-04 (#5, DONE), S4-22 (#327), S2-17 (#290) | NFR-01; owner directive, 24 Dec 2026 (section 2J) |
 | [S6-15](issues/phase-06/S6-15-local-backup-restore.md) ⚠ #333 | Local encrypted database backup and a restore drill. **DONE** (PR #401, `475f6d8`) | high | S6-14 (#332), TD-07 (#140, DONE) | NFR-07; owner directive, 24 Dec 2026 (sections 2I and 2J) |
@@ -263,7 +261,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | Ticket | Title | Priority | Depends on | Requirements |
 |---|---|---|---|---|
 | [S7-01](issues/phase-07/S7-01-calibration-report.md) #93 | Paper-versus-backtest calibration report. Part A (comparison tool, `paper_compare.py`, tolerances required) **DONE** (PR #250, `b76ecce`); Part B (the real comparison, re-fit, report) after S6-09 and O11 (not in batch 11e) | critical | S6-09 running for at least 4 weeks; O11 tolerances decided | NEW-2, G3, O11 |
-| [S7-02](issues/phase-07/S7-02-chaos-suite.md) #94 | Long-running reliability and chaos suite. Part A (local, no cloud) **approved** (A69, 24 Dec 2026), to be refined before READY | critical | Phase 6 complete; Part A: none | NFR-01, NFR-05; owner directive (failure simulation, recovery and restart testing) |
+| [S7-02](issues/phase-07/S7-02-chaos-suite.md) #94 | Long-running reliability and chaos suite. Part A (local, no cloud) **approved** (A69, 24 Dec 2026): scripts and safeguards in review; a trial passed, the owner's own run is open | critical | Phase 6 complete; Part A: none | NFR-01, NFR-05; owner directive (failure simulation, recovery and restart testing) |
 | [S7-03](issues/phase-07/S7-03-security-hardening.md) #95 | Security hardening and threat-model validation | critical | Phase 6 complete | NEW-5, NFR-03, NFR-04, A18 |
 | [S7-04](issues/phase-07/S7-04-audit-integrity.md) #96 | Audit-log integrity verification and tamper tests. Part A (local anchors, `verify --anchors`, the tamper drill) **DONE** (PR #249, `86bb42f`); Part B (nightly job, Object Lock bucket, alert) after S6-03 and the owner's A42 approval (not in batch 11e) | high | S2-06, S6-03 | FR-31, owner directive (audit-log integrity) |
 | [S7-05](issues/phase-07/S7-05-monthly-report.md) #97 | Monthly PDF/CSV report (FR-30) | medium | S4-13, S6-09 | FR-30 |
