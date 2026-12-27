@@ -195,6 +195,16 @@ def test_the_risk_login_reads_its_own_password_variable(
     assert "RISK_DB_PASSWORD" in capsys.readouterr().err
 
 
+def test_the_market_login_is_a_member_of_its_own_group() -> None:
+    """S3-15: the market-data services share no role with anything that knows an account."""
+    spec = roles.LOGINS["provision-market-login"]
+    assert (spec.login, spec.group, spec.secret_env_name) == (
+        "market_login",
+        "market_app",
+        "MARKET_DB_PASSWORD",
+    )
+
+
 def test_the_feed_login_is_a_member_of_its_own_group() -> None:
     """TD-42: the practice feed never connects as the risk service."""
     spec = roles.LOGINS["provision-feed-login"]

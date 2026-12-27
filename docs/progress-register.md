@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0036; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). 0037 is in PR #419 |
+| Migrations on `main` | 0001 to 0038; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -70,6 +70,18 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-27 S3-15 (#324): market data that keeps itself current and records what it missed (Claude Code, cloud session)
+- **Objective:** candles, order books and trades stay complete without anyone running a command, and every hole is on record.
+- **Implementation completed:** two opt-in compose services (profile `marketdata`): `candles` stores each closed candle of six timeframes and three pairs every minute, repairs gaps on start and daily; `recorder` now runs without an end and records what it missed. Migration 0038 (status, gaps, role `market_app`), a completeness report, a retention rule that is off, and `afrikafx market-data` with `--off` and `--test-hours 24`.
+- **Technical decisions:** the exchange's clock decides whether a candle is closed, because a stored candle is never changed. Nothing is remembered outside the database, so a kill needs no recovery step. Repair uses the public API only. Missing trades are counted by their numbers; order books by time. The services cannot delete; only the database owner can apply a retention rule, and only once both values are approved.
+- **Files changed:** `engine/marketdata/` (new), `engine/recorder/`, `db/migrations/versions/0038_market_data_status.py`, `db/roles.py`, `scripts/afrikafx.py`, `config/market_data.toml`, compose, CI, tests, eight documents.
+- **Tests executed (VERIFIED, cloud session):** see the pull request. A kill between two pages, a hole, month end, a cut WebSocket and a restart an hour later, against a real database; real candles across 30 November as the fixture.
+- **Security findings:** none. No key, no published port; the role reaches no account table (tested).
+- **Real run (VERIFIED, cloud session, 27 Dec 2026):** about ten minutes against Binance's public data, both services killed for two minutes: 30 days of candles for all 18 series, every gap found and filled, missed trades counted. The 1,440 one-minute candles of 1 December equal the checksum-verified archive.
+- **Known limitations:** the 24-hour run needs the owner's computer, so #324 stays open. The System Health page does not show the status yet. Order books and trades that were missed cannot be read again.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (critical: database role, CI workflow).
+- **Next recommended task:** the owner's run, `.\afrikafx.cmd market-data --test-hours 24`.
 
 ## 2026-12-27 S3-16 Part A (#424): the backtest refuses what the risk engine refuses, and five live-readiness specs (Claude Web, cloud session)
 - **Objective:** a gate verdict describes trades the platform would really take; the live plan has a ticket for everything it needs (owner's request in the project, 27 Dec 2026).
