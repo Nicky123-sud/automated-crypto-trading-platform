@@ -31,10 +31,10 @@ from tradeapi.auth import audit
 from tradeapi.auth import sessions as auth_store
 from tradeapi.auth.routes import (
     CSRF,
-    _check_totp,
     _totp_failed,
     auth_service,
     check_throttle,
+    check_totp,
     client_of,
     rate_limit,
     record_attempt,
@@ -186,7 +186,7 @@ async def register_options(body: RegisterOptionsIn, request: Request) -> JSONRes
         ) is not None:
             failure = refused
         else:
-            result = await _check_totp(conn, service, user, body.code)
+            result = await check_totp(conn, service, user, body.code)
             if result != "ok":
                 if result == "bad":
                     await _totp_failed(conn, user, client, "webauthn")

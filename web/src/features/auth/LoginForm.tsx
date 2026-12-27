@@ -72,6 +72,7 @@ export function LoginForm() {
           <label htmlFor="password">Password</label>
           <input id="password" name="password" type="password" autoComplete="current-password" required />
           <button type="submit" disabled={busy}>Continue</button>
+          <p className="muted">Forgot your password? Ask the person who invited you for a reset link.</p>
         </form>
       ) : (
         <form onSubmit={submitCode}>

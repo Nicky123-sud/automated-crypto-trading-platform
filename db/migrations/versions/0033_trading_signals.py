@@ -15,7 +15,7 @@ Functions, for the session's own account only (SQLSTATE 42501 otherwise):
   order reference, so ``api_app`` needs no access to ``risk_approvals``.
 
 Revision ID: 0033
-Revises: 0030 (0031 and 0032 are reserved by other branches: whichever merges second is re-pointed)
+Revises: 0032
 Create Date: 2026-12-26
 """
 
@@ -24,7 +24,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0033"
-down_revision = "0030"
+down_revision = "0032"
 branch_labels = None
 depends_on = None
 

@@ -11,7 +11,7 @@ import { NavItem } from "@/components/NavItem";
 import { Wordmark } from "@/components/Wordmark";
 import { ViewSwitch } from "@/features/admin-view/ViewSwitch";
 
-import { entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
+import { ADMIN_NAV, entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
 
 /**
  * The protected shell (S2-09, S2-15j): sidebar, top bar and halt banner around every signed-in
@@ -98,7 +98,7 @@ function Navigation({ context, path, onNavigate }: { context: Ready["context"]; 
   return (
     <nav aria-label="Main">
       <ul>{entriesFor(NAV, context).map(item)}</ul>
-      <ul className="nav-help">{entriesFor(HELP_NAV, context).map(item)}</ul>
+      <ul className="nav-help">{entriesFor(context === "admin" ? [...ADMIN_NAV, ...HELP_NAV] : HELP_NAV, context).map(item)}</ul>
     </nav>
   );
 }
