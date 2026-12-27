@@ -83,6 +83,15 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** seen on Windows: NOT VERIFIED until the owner has run it; Windows CI tests the tool without containers. Closing the window instead of Ctrl+C leaves containers behind, which `--clean` removes. The comparison with the dashboard's screens stays in CI only (`practice-e2e`).
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow); the owner's run on Windows. #335 stays open for that and the testnet cases.
 - **Next recommended task:** the owner runs `.\afrikafx.cmd practice-test --all` and hands back the result file.
+## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
+- **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
+- **Implementation completed:** ADR-019 (Provisional), its rows in the ADR index and the decision register (P18), and a line in the owner decision queue. Documents only: no code, threshold or migration.
+- **Findings (VERIFIED on `969e72f`):** a stored G2 result cannot be matched with an approved configuration today, because its hash covers the test run's settings; the gate runs before sizing, so depth has no order size yet; a recorded practice sale names no strategy.
+- **Tests executed:** the governance check passes.
+- **Security findings:** none. **Known limitations:** eight questions stay open for the owner, and each unanswered one keeps its input unavailable.
+- **Outstanding dependencies:** the owner's "merge N"; #64 (values), #223 (regime rule), #324 (complete candles).
+- **Next recommended task:** the owner's answers to questions 3 to 7, then S4-28 step 2.
+
 ## 2026-12-27 S6-12 (#302): the alerts on the dashboard (Claude Code, cloud session)
 - **Objective:** whoever looks at the dashboard sees what is wrong with the practice account, and an empty list is never false comfort.
 - **Implementation completed:** `GET .../alerts/history` (paged) and `GET .../alerts/count`; the Notifications page (what is wrong now, the earlier alerts, "Mark as seen" for the account owner) and a bell with the number in the top bar of the account view.
