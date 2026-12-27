@@ -37,6 +37,9 @@ export interface Proposal {
 export type Proposed = Schemas["ProposedOut"];
 export type Approved = Schemas["ApprovedOut"];
 export type Withdrawn = Schemas["WithdrawnOut"];
+// S6-05 Part A: the emergency stop and the clear (S4-07a).
+export type Stopped = Schemas["StopOut"];
+export type Cleared = Schemas["ClearOut"];
 export type Payload = Record<string, unknown>;
 
 export interface Challenge {
@@ -153,6 +156,13 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         { user_id: userId },
         { "Idempotency-Key": key },
       ),
+    stopAccount: (payload: Payload, proof: StepUpProof) =>
+      send<Stopped>("POST", "/api/v1/halt/stop", { payload, step_up: proof }),
+    /** The platform owner, in the admin view, like `clearHalt`. */
+    stopPlatform: (payload: Payload, proof: StepUpProof) =>
+      send<Stopped>("POST", "/api/v1/halt/platform/stop", { payload, step_up: proof }),
+    clearHalt: (payload: Payload, proof: StepUpProof) =>
+      send<Cleared>("POST", "/api/v1/halt/clear", { payload, step_up: proof }),
     exchangeKey: (accountId: string) =>
       call<ExchangeKeyStatus>(fetcher, EXCHANGE_KEY, { method: "GET" }, undefined, {
         account_id: accountId,

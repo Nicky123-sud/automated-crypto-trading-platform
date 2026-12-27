@@ -11,7 +11,7 @@ import { NavItem } from "@/components/NavItem";
 import { Wordmark } from "@/components/Wordmark";
 import { ViewSwitch } from "@/features/admin-view/ViewSwitch";
 
-import { ADMIN_NAV, entriesFor, HELP_NAV, isActive, NAV, pageTitle } from "./nav";
+import { ADMIN_NAV, entriesFor, HELP_NAV, isActive, NAV, pageTitle, STOP_PAGE } from "./nav";
 
 /**
  * The protected shell (S2-09, S2-15j): sidebar, top bar and halt banner around every signed-in
@@ -89,6 +89,11 @@ function Switcher({ view, onSwitch }: { view: Ready; onSwitch: Props["onSwitch"]
   );
 }
 
+/** Offered to whoever the API lets stop something: the account's owner, or the admin view. */
+function canStop({ context, accounts, activeAccountId }: Ready): boolean {
+  return context === "admin" || accounts.some((a) => a.account_id === activeAccountId && a.role === "account_owner");
+}
+
 function Navigation({ context, path, onNavigate }: { context: Ready["context"]; path: string; onNavigate?: () => void }) {
   const item = (entry: ReturnType<typeof entriesFor>[number]) => (
     <li key={entry.label}>
@@ -136,6 +141,11 @@ export function Shell({ view, onSwitch, path = "/", status, halt, children }: Pr
             <IconButton icon="menu" label="Open the menu" onClick={() => setMenuOpen(true)} />
           </span>
           <p className="topbar-title">{pageTitle(path)}</p>
+          {ready && canStop(ready) && path !== STOP_PAGE.href ? (
+            <Link className="btn btn-destructive stop-link" href={STOP_PAGE.href}>
+              {STOP_PAGE.label}
+            </Link>
+          ) : null}
           {ready ? status : null}
           <div className="account-menu">
             {ready ? (

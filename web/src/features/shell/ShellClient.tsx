@@ -6,6 +6,7 @@ import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } f
 import { createClient } from "@/api/client";
 
 import { ActiveAccountContext } from "./active-account";
+import { STOP_PAGE } from "./nav";
 import { Shell, type ShellView } from "./Shell";
 import { GlobalHaltClient, StatusBarClient } from "./StatusBarClient";
 import { viewForSession } from "./session";
@@ -65,7 +66,7 @@ export function ShellClient({ children }: { children: ReactNode }) {
   // account's data nor an answer still on its way for it can show under the new one.
   const account = active?.account_id ?? "none";
   // The halt endpoint answers in the account view only (the API refuses it to the admin view).
-  const halt = view.kind !== "ready" || path === "/" ? null : view.context === "viewer" ? (
+  const halt = view.kind !== "ready" || path === "/" || path === STOP_PAGE.href ? null : view.context === "viewer" ? (
     <GlobalHaltClient key={account} />
   ) : (
     <p className="muted">Halt state is shown in the account view.</p>

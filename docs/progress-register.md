@@ -82,6 +82,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
 
+## 2026-12-27 S6-05 Part A (#87): the emergency stop in the dashboard (Claude Code, cloud session)
+- **Objective:** the owner can stop an account or the whole platform, and clear a halt, without calling the API by hand.
+- **Implementation completed:** page `/emergency-stop`, reached from a link at the top of every page. The account view stops that account. The admin view stops the platform and clears a halt with an incident report. The merged endpoints of S4-07a are used unchanged, security key included. A stop that was refused says NOT STOPPED; one without a clear answer says NOT CONFIRMED.
+- **Technical decisions:** "stopped" is said only from the API's answer, and for an account only if the halt state read afterwards agrees. The page warns when there is no active security key.
+- **Files changed:** `web/src/features/emergency-stop/`, its page, `web/src/api/security.ts`, `web/src/features/security-keys/stepup.ts`, `web/src/features/shell/`, styles, `web/e2e/emergency-stop.keys.spec.ts`, `api/tests/halt/`, documents. No API or migration change.
+- **Tests executed (VERIFIED, local):** web 919 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. No sideways scrolling at 320, 390 and 1440 px.
+- **Security findings:** none.
+- **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: halt). OWNER DECISION REQUIRED: the ticket asks for a stop without a security key; the merged API requires one.
+- **Next recommended task:** a read of all halts for the platform owner, so that the admin view can show and clear them.
+
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
 - **Implementation completed:** the API's outermost middleware adds `nosniff`, and `no-store` unless a route sets its own caching rule. The web server's preload adds `nosniff` and, in production, HSTS to every HTTP answer, and answers 405 to methods other than GET, HEAD and POST outside `/api/`.
