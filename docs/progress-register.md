@@ -68,6 +68,19 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-26 S6-16 Part A (#334): a silent practice bot halts its account, and what is wrong is stored until the owner has seen it (Claude Web, cloud session)
+- **Objective:** a trading bot that stops is noticed and halted without anybody watching.
+- **Implementation completed:** migration 0034 (`bot_heartbeats`, `monitor_rounds`, `alerts`); the bot reports every 15 seconds to `POST /v1/practice/heartbeat`; `riskengine.monitor` looks at every heard practice account every 15 seconds inside the risk service; alerts `bot_silent`, `balance_unknown`, `stop_missing` and `halted`; `GET /api/v1/accounts/{account_id}/alerts` and `POST .../alerts/{alert_id}/acknowledge`; an `Alerts` line in `status`.
+- **Technical decisions:** two minutes of silence halt an account (L2) that has an approved configuration or an open position; a bot in cash gets a warning only. Silence is counted from the latest of the last report, the risk service's start and the end of a gap in the monitor's own rounds, so a normal restart or a laptop that slept halts nothing. A bot not heard since the risk service started gets five minutes: that delays the alert and allows no entry, because the service refuses every entry until the books were compared again. The monitor can raise a halt and never clear one. A monitor that does not finish its rounds shows as "nobody is watching", never as "no alerts".
+- **Files changed:** `db/migrations/versions/0034_heartbeats_alerts.py`, `risk/src/riskengine/{app,contracts,monitor}.py`, `engine/strategy/{base,risk_http}.py`, `api/src/tradeapi/{app.py,alerts/}`, `scripts/afrikafx.py`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/`, tests, `docs/operations/MONITORING_AND_ALERTING.md` (new) and four other documents, this file.
+- **Tests executed (local, VERIFIED):** database 911, risk service 816, engine 1,269 passed (4 skipped: testnet key), API 1,749 passed and 2 failed, only because that database had been used by an earlier run with another key; those files pass on a fresh one. Strategy base in the pinned Freqtrade: 113 tests, of which 17 need Binance's public data and run in CI. **Practice run end to end: all checks passed in 6 min 18 s. The running bot was never called silent; after it was killed its account was halted 115 seconds later, with a critical alert.** Not run here: the one-command start with the new `status` line (CI `local-start`).
+- **Security findings:** none. Forced row-level security, cross-account tests on both tables, the route and the functions; each function belongs to one service. An alert holds fixed words only (a database check refuses anything else). Marking as seen is owner-only, needs the CSRF token, is audited and changes no halt.
+- **Known limitations:** practice accounts only. No outside message yet, so an alert is seen only when somebody looks. The acceptance criterion of a first alert within 60 seconds is NOT met by this part: silence is judged after two minutes, as the ticket's first instruction says. If the risk service itself is down there is no new alert; every entry is refused then.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: risk service, strategy code, migration, access policy). Stacked on S4-26 Part A (#331) and S6-14 Part A (#332).
+- **Next recommended task:** S6-16 Part B: an outside channel behind an interface with repeats, alerts on disk, memory and backups, the dashboard page, and the drill on the owner's computer. #334 stays open.
+
+
+
 ## 2026-12-26 S6-14 Part A (#332): the local stack comes back by itself (Claude Web, cloud session)
 - **Objective:** a crash, a Docker restart or a reboot no longer needs a person, and changes no halt.
 - **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`; the risk service counts only a reconciliation that succeeded after it started itself.
@@ -81,6 +94,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** #333 (this is stacked on it); independent review; the owner's "merge N" (critical).
 - **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
 
+
 ## 2026-12-26 S4-26 Part B (#331): the Trading signals page (Claude Code, cloud session)
 - **Objective:** the owner sees each time the practice bot's strategy wanted to buy, and why it did or did not.
 - **Implementation completed:** `/signals` lists the recorded signals, newest candle first, with the outcome, the order's own state for an approved signal, every reason in plain words, prices, stop, strategy version and source. A menu link stands beside "Not trading because".
@@ -91,17 +105,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** practice accounts only, as in Part A. The page is read once per visit and does not refresh itself.
 - **Outstanding dependencies:** Part A, #293 (the shared reads file), an independent review and the owner's "merge N".
 - **Next recommended task:** S2-15f (#288), the reference pictures.
-
-## 2026-12-26 S4-26 Part A (#331): every entry signal of the practice bot is recorded once, with what became of it (Claude Web, cloud session)
-- **Objective:** the owner can see what the bot wanted to do and why it did or did not trade. Part A is the record and its read; Part B is the page.
-- **Implementation completed:** migration 0033 (`trading_signals`, written only through `trading_signal_record`, read only through `trading_signal_page`); `POST /v1/practice/signals` on the risk service; the strategy base records each entry signal of a loop on the next one (approved, refused or not asked, with a fixed reason word); `GET /api/v1/accounts/{account_id}/signals`.
-- **Technical decisions:** one row for each strategy, configuration version, pair and candle. The link to the decision is the bot's own request id, never a match on price or time. "Not asked" never replaces an answer and a refusal never replaces an approval; a second approval in the same candle (the first entry was cancelled) replaces the first. A refusal shows the risk service's own reasons, those of the first refusal with that answer. The API reads through a function, so it still has no access to `risk_approvals`.
-- **Files changed:** `db/migrations/versions/0033_trading_signals.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_client,risk_http}.py`, `api/src/tradeapi/{app.py,orders/routes.py,orders/signals.py}`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, three architecture documents, this file.
-- **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
-- **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
-- **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
-- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0033 follows 0032 (TD-54) since 26 Dec 2026.
-- **Next recommended task:** S4-26 Part B, the Trading signals page.
 
 ## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
 - **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
@@ -126,6 +129,20 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the Windows nightly task is tested as a command only, NOT VERIFIED on Windows. The practice bot's own trade list is not in the backup. An erasure made after the newest backup is unknown if the database is lost.
 - **Outstanding dependencies:** independent review; the owner's "merge N" (critical: key and personal-data material); the owner's own first `backup` and `restore-check`.
 - **Next recommended task:** S6-14 (#332), the local stack runs unattended.
+
+## 2026-12-26 S4-26 Part A (#331): every entry signal of the practice bot is recorded once, with what became of it (Claude Web, cloud session)
+- **Objective:** the owner can see what the bot wanted to do and why it did or did not trade. Part A is the record and its read; Part B is the page.
+- **Implementation completed:** migration 0033 (`trading_signals`, written only through `trading_signal_record`, read only through `trading_signal_page`); `POST /v1/practice/signals` on the risk service; the strategy base records each entry signal of a loop on the next one (approved, refused or not asked, with a fixed reason word); `GET /api/v1/accounts/{account_id}/signals`.
+- **Technical decisions:** one row for each strategy, configuration version, pair and candle. The link to the decision is the bot's own request id, never a match on price or time. "Not asked" never replaces an answer and a refusal never replaces an approval; a second approval in the same candle (the first entry was cancelled) replaces the first. A refusal shows the risk service's own reasons, those of the first refusal with that answer. The API reads through a function, so it still has no access to `risk_approvals`.
+- **Files changed:** `db/migrations/versions/0033_trading_signals.py`, `risk/src/riskengine/{app,contracts,practice}.py`, `engine/strategy/{base,guards,risk_client,risk_http}.py`, `api/src/tradeapi/{app.py,orders/routes.py,orders/signals.py}`, `api/openapi.json`, `web/src/api/schema.ts`, `risk/e2e/practice_run.py`, tests, three architecture documents, this file.
+- **Tests executed (local, VERIFIED):** risk 790, database 898, API 1,719, engine 1,211 passed (4 skipped: testnet key); strategy base in the pinned Freqtrade 112 tests, of which 17 need Binance's public data and cannot run in this session (CI runs them); the practice run end to end, all checks passed, with four new ones on the signals (its first run found that a stopped bot lost its last loop; fixed).
+- **Security findings:** none. Forced row-level security, no table grant to any service, cross-account tests on the table, both functions, the route and the risk service. No parameter or indicator value is stored or served (A32).
+- **Known limitations:** practice accounts only: a testnet bot has no signal source yet. The bot records its last loop when it is stopped normally; if it is killed, that loop's signals are lost unless it is back within the candle (an entry it made then shows as `outcome_unknown`). While the risk service is down the bot keeps up to 200 records in memory and a restart loses them. The page (Part B) is not built, so #331 stays open.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: strategy code, access policy, migration). 0031 and 0032 are reserved by other branches: whichever merges second is re-pointed.
+- **Next recommended task:** S4-26 Part B, the Trading signals page.
+
+
+
 
 
 ## 2026-12-25 S2-12 Part B (#46): threat model of the screens, header review and the package for O7 (Claude Code, cloud session)

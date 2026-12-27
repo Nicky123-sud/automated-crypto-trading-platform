@@ -130,9 +130,10 @@ Since 0002, `halt_state_guard` is an allow-list. A change of `halted` from true 
 | 0031 | TD-31 Part A (revises 0030) | One function, `auth_change_password` (SECURITY DEFINER, the session user only): replaces the password hash and revokes every session and remembered device of that user. No table change |
 | 0032 | TD-54 (revises 0031) | `password_resets`: at most one open reset link per user, only the HMAC of its token (forced RLS, platform rows, no grant to any service). `api_app` may execute four functions that make, look up, count a wrong code against, and use a link. A trigger on `users` ends the link when the password changes or the user is disabled or erased |
 | 0033 | S4-26 (revises 0032) | `trading_signals` (forced RLS, no table grant to any service): each entry signal of a practice account's bot once per configuration version, pair and candle, with what became of it. Written only by `trading_signal_record` (`risk_app`); read only through `trading_signal_page` (`api_app`), which returns no request id, approval id or order reference |
+| 0034 | S6-16 Part A (revises 0033) | `bot_heartbeats` (one row per practice account: when its bot was last heard), `monitor_rounds` (one row: the last complete round of the risk service's monitor) and `alerts` (forced RLS; one live row per account and kind, fixed words only). Written only through functions: `bot_heartbeat_record`, `monitor_round_done`, `alert_raise`, `alert_resolve` (`risk_app`) and `alert_acknowledge` (`api_app`, account owner only, audited). `monitor_accounts` gives the risk service the ids of the heard practice accounts, nothing else. `api_app` reads `alerts` without `acknowledged_by` |
 | 0005 | S4-04..S4-12 | `risk_approvals` (0011), `orders`, `fills`, `reconciliation_runs`, `kill_events`, `v_order_trace`; `risk_app` |
 | 0006 | S5-05, S5-09 | `models`, `model_promotions`, `regime_labels` |
-| 0007 | S6-04 | `heartbeats`, `alerts`, `backup_runs` |
+| 0007 | S6-04 | `backup_runs`, and the service heartbeats beyond S6-16 |
 | later | S8-03 | `live_approvals` (owner-merged only) |
 
 Numbers are provisional; the actual order follows merge order.

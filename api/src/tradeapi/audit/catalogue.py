@@ -51,6 +51,7 @@ EVENTS: Final[dict[str, Event]] = {
     "risk.daily_loss.cleared": Event(
         "risk", "info", "The daily pause ended with the trading day", ("trading_day",)
     ),
+    "alert.acknowledge": Event("risk", "info", "An alert was marked as seen", ("kind",)),
     "account.exchange_key.stored": Event(
         "security", "warning", "An exchange key was stored", ("result",)
     ),

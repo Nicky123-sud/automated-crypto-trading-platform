@@ -148,6 +148,9 @@ CREDENTIAL_CHANGE = BASELINE.with_name("0031_password_change.py")
 # of a committed file.
 RESET_LINK_SHA256 = "4e1a3b66e251a74a40685d0f7a146acfe2332e32f462b9f726fe7811bcc553b4"
 RESET_LINK = BASELINE.with_name("0032_password_reset_link.py")
+# S6-16: 0033 (S4-26) is frozen too now that 0034 builds on it.
+TRADING_SIGNALS_SHA256 = "60785e7f1e4aa3013e6f763c7b5c3be9a23463382958b09b0b2ef23aaec72a92"
+TRADING_SIGNALS = BASELINE.with_name("0033_trading_signals.py")
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -722,6 +725,24 @@ def test_password_change_migration_is_unchanged() -> None:
 def test_password_reset_link_migration_is_unchanged() -> None:
     content = RESET_LINK.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == RESET_LINK_SHA256
+
+
+def test_trading_signals_migration_is_unchanged() -> None:
+    content = TRADING_SIGNALS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == TRADING_SIGNALS_SHA256
+
+
+def test_downgrade_of_the_alerts_restores_the_previous_shape_exactly() -> None:
+    """S6-16: 0034's downgrade drops its three tables and seven functions."""
+    command.downgrade(alembic_config(), "0033")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0033")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_trading_signals_restores_the_previous_shape_exactly() -> None:

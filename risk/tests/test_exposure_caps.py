@@ -234,4 +234,5 @@ def test_the_environment_factory_never_adjusts_the_inputs() -> None:
         "practice_filters",
         "environment",
         "since",
+        "watch",
     }
