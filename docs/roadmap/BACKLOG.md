@@ -6,11 +6,12 @@ Last updated: 27 Dec 2026 (every ticket merged since 24 Dec set to DONE with its
 
 ## Now
 
-State at `main` = `ab3d166` (27 Dec 2026). A47 stands: a PR waits for the owner's "merge N", except the eligible ones of A73. The owner lifted the limit of three open PRs for the push to 47 closed issues (26 Dec 2026). The order below is the proposed order of work; it marks nothing READY.
+State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner's "merge N", except the eligible ones of A73. The owner lifted the limit of three open PRs for the push to 47 closed issues (26 Dec 2026). The order below is the proposed order of work; it marks nothing READY.
 
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
-| 1 | Backend and dashboard | S4-17 and S4-18: risk status, open positions and both pages | #297, #298 | Yes | Built (PR #419); waits for the owner's "merge 419" |
+| 1 | Backend | TD-62: no entry on an equity value from before the last fill | #420 | Yes | Built (PR #421); waits for the owner's "merge 421" |
+| 1 | Backend and dashboard | S4-17 and S4-18: risk status, open positions and both pages | #297, #298 | Yes | Built (PR #419); after #421; waits for the owner's "merge 419" |
 | 2 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Approved (A69); to be refined and marked READY |
 | 3 | Backend | S3-15 Supervised market-data service | #324 | No | To be refined and marked READY |
 | 4 | Dashboard | The alert list of S6-16 | #334 | No | To be specified |
@@ -18,7 +19,7 @@ State at `main` = `ab3d166` (27 Dec 2026). A47 stands: a PR waits for the owner'
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for its turn on `main`)** | #416 TD-60 (#400); #398 S7-09 Part A; #399 TD-55; #337 this backlog and the specs; #405 S2-15f |
+| **IN REVIEW (each waits for its turn on `main`)** | #337 this backlog and the specs; #405 S2-15f; #418 TD-61 (#417); #419 S4-17 and S4-18; #421 TD-62 (#420) |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |
@@ -114,7 +115,7 @@ State at `main` = `ab3d166` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check. Split: **S2-14a DONE** (PR #180, `8e40faf`, testnet only); S2-14b (screen) **DONE** (PR #408, `6b69db2`) | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review. Part A (API and tenant isolation, ASVS L2 V2/V3/V4/V7) **DONE** (PR #256, `9f4c60e`; findings #254, #255). Part B (dashboard screens, headers and CSP, the package for O7) **DONE** (PR #411, `7612b93`; finding #382); the package waits for the owner to name O7 | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 | [S2-15](issues/phase-02/S2-15-afrikafx-branding.md) #276 | AfrikaFX brand identity and design system (epic; logo and palette updated for A74). **SPEC** (published 15 Dec 2026, #275) | medium | S2-15a to S2-15k | owner's brand direction; D1 to D3 (A74) |
-| S2-16 (spec in PR #206) #277 | Authoritative trading environment and mode, verified server-side (spec in open PR #206). **SPEC** (published 15 Dec 2026, #275) | high | S2-08, S4-02, S4-07a (DONE) | S2-15 C5 |
+| S2-16 (spec in PR #206) #277 | Authoritative trading environment and mode, verified server-side. **DONE** (Part A PR #372, `c9bc183`; Part B PR #390, `84694e9`) | high | S2-08, S4-02, S4-07a (DONE) | S2-15 C5 |
 | [S2-15h](issues/phase-02/S2-15h-brand-design-system-docs.md) #278 | AfrikaFX brand guidelines, design-system and asset-register documents. **DONE** (PR #368, `4ebbdef`) | high | S2-15 (#206 merged, epic spec), owner decisions D1, D2 (15 Dec 2026, 15:07 UTC) and D3 (15:14 UTC) | Owner decisions D1 (logo Concept 2), D2 (15 Dec palette), D3 (logo and OFL font files may be committed to the public repository); the AfrikaFX design-system pro |
 | [S2-15b](issues/phase-02/S2-15b-design-tokens-themes.md) #279 | Design tokens, dark and light themes, typography scale. **DONE** (PR #371, `f5c52da`) | high | S2-15h; PR #228 (TD-23 to TD-26, same Overview files) merged | the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `proposals/2026-12-15-afrikafx-design-system/`, sections C, G.2 FE-1); D4 (dark default, |
 | [S2-15b-2](issues/phase-02/S2-15b-2-brand-fonts.md) #280 | Inter and Space Grotesk fonts (OFL) served locally. **DONE** (PR #371, `f5c52da`) | medium | S2-15b; D3 (approved 15 Dec 2026, 15:14 UTC) | D3: only the original OFL font files, with `OFL.txt` and an asset-register entry; the AfrikaFX design-system proposal pack of 15 Dec 2026 (project files, `propo |
@@ -136,7 +137,7 @@ State at `main` = `ab3d166` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-41](issues/phase-02/TD-41-dashboard-admin-view.md) ⚠ #322 | Switch to the platform admin view in the dashboard. **DONE** (PR #394, `3a2fa15`) | medium | S2-04 (#38, DONE), S2-09 (#43), S2-11 (#45) for the browser test. Before the admin screens of S2-13 (#110) | ADR-012, FR-02 |
 | [S2-23](issues/phase-02/S2-23-settings-page.md) #380 | Settings page: change password and links to the security pages. **DONE** (PR #403, `5c57fbb`) with TD-31 Part A (owner's request, 25 Dec 2026) | medium | TD-31 Part A, S2-05b, TD-32 | FR-01, ADR-012 |
 | [TD-54](issues/phase-02/TD-54-password-reset-link.md) #381 | Forgotten password: a one-time link from the platform owner, plus the person's authenticator code (owner's choice, 25 Dec 2026). **DONE** (PR #407, `29b637f`) | medium | TD-31 Part A, S2-13b | FR-01, A50, ASVS 2.5.x |
-| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) #382 | Response headers on API answers and static files, and help in password fields (S2-12 Part B finding). **SPEC** (critical: security headers) | medium | S2-12 Part B | NFR-03, ASVS 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 |
+| [TD-55](issues/phase-02/TD-55-response-headers-password-fields.md) ⚠ #382 | Protection headers on every answer, 405 for unused page methods. Items 1 to 3 **DONE** (PR #399, `f2fdc38`); item 4 (password fields) open | medium | S2-12 | NFR-03, ASVS 14.4.4, 14.4.5, 14.5.1 |
 
 ### Phase 3: Trading research and backtesting Exit: G1, G2.
 
@@ -263,7 +264,7 @@ State at `main` = `ab3d166` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S7-06](issues/phase-07/S7-06-external-code-review.md) #98 | External independent code review (O7) | critical | O7: owner names and engages an external reviewer | A7, A18, blueprint A4 (human review from outside) |
 | [S7-07](issues/phase-07/S7-07-penetration-test.md) #99 | External penetration test (O8) | critical | O8: owner names the provider and budget | A7, blueprint A4 / D8 |
 | [S7-08](issues/phase-07/S7-08-g3-readiness-report.md) #100 | Gate G3 readiness report | critical | S7-01..S7-07 | G3, A7, A18 |
-| [S7-09](issues/phase-07/S7-09-full-system-e2e.md) ⚠ #335 | Full-system end-to-end test: from signal to dashboard in one run. **SPEC** (filed 24 Dec 2026) | critical | TD-40 (#321), S4-21 (#326), S4-22 (#327), S4-23 (#328), S2-11 (#45). Testnet cases also S4-24 (#329) and S4-11 (#69) | Owner directive, 24 Dec 2026 (section 5) |
+| [S7-09](issues/phase-07/S7-09-full-system-e2e.md) ⚠ #335 | Full-system end-to-end test: from signal to dashboard in one run. Part A (practice) **DONE** (PR #398, `906f04c`); the rest **SPEC** | critical | TD-40 (#321), S4-21 (#326), S4-22 (#327), S4-23 (#328), S2-11 (#45). Testnet cases also S4-24 (#329) and S4-11 (#69) | Owner directive, 24 Dec 2026 (section 5) |
 | [S7-10](issues/phase-07/S7-10-completion-validation-report.md) #336 | Extended local validation and the AfrikaFX completion report. **SPEC** (filed 24 Dec 2026) | high | S7-09 (#335), S6-14 (#332) to S6-16 (#334), S4-15 (#73), S4-24 (#329), S3-13 (#296), S5-10 (#300) | Owner directive, 24 Dec 2026 (section 5); G3 inputs |
 
 ### Phase 8: Small-live readiness (separate owner decision) Exit: G4 if kept (O17).

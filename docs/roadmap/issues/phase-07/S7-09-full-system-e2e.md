@@ -4,7 +4,7 @@
 |---|---|
 | ID | S7-09 |
 | Phase | 7: System validation |
-| State | **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
+| State | Part A (practice) **DONE** (PR #398, `906f04c`); the rest **SPEC**, filed 24 Dec 2026 (owner's completion directive). Not READY: Claude Web refines it against the code and marks it READY |
 | GitHub | #335 (filed 24 Dec 2026 on the owner's completion directive) |
 | Labels | `priority:critical`, `type:testing`, `area:trading`, `area:risk` |
 | Depends on | TD-40 (#321), S4-21 (#326), S4-22 (#327), S4-23 (#328), S2-11 (#45). Testnet cases also S4-24 (#329) and S4-11 (#69) |
