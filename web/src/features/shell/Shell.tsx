@@ -41,6 +41,8 @@ interface Props {
   path?: string;
   /** Environment, bot state and price age. */
   status?: ReactNode;
+  /** The bell with the unseen alerts, in the account view. */
+  bell?: ReactNode;
   /** The halt banner, above the page's own content. */
   halt?: ReactNode;
   /** The page body once the session is known. */
@@ -103,7 +105,7 @@ function Navigation({ context, path, onNavigate }: { context: Ready["context"]; 
   );
 }
 
-export function Shell({ view, onSwitch, path = "/", status, halt, children }: Props) {
+export function Shell({ view, onSwitch, path = "/", status, bell, halt, children }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const ready = view.kind === "ready" ? view : null;
@@ -136,6 +138,7 @@ export function Shell({ view, onSwitch, path = "/", status, halt, children }: Pr
             <IconButton icon="menu" label="Open the menu" onClick={() => setMenuOpen(true)} />
           </span>
           <p className="topbar-title">{pageTitle(path)}</p>
+          {ready ? bell : null}
           {ready ? status : null}
           <div className="account-menu">
             {ready ? (

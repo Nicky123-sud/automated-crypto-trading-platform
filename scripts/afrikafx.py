@@ -8,6 +8,7 @@ On Windows, from the repository root, in PowerShell::
     .\\afrikafx.cmd logs api  # the last messages of one service
     .\\afrikafx.cmd backup --folder D:\\AfrikaFX-backups   # an encrypted copy of the database
     .\\afrikafx.cmd restore-check   # prove that the newest backup restores
+    .\\afrikafx.cmd market-data   # also keep public market data current and record it (--off)
     .\\afrikafx.cmd stop      # stop everything and keep all data
 
 It wraps the documented steps of docs/operations/LOCAL_STACK_RUNBOOK.md (compose, migrations, login
@@ -44,7 +45,7 @@ import time
 import webbrowser
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Final
@@ -58,7 +59,7 @@ ENV_FILE: Final = ROOT / "infra" / "compose" / ".env"
 COMPOSE_FILE: Final = ROOT / "infra" / "compose" / "compose.yaml"
 BOT_CONFIG: Final = ROOT / "engine" / "config" / "config.dry-run.json"
 DATA_VOLUME: Final = "tradeplat_db-data"
-PROFILES: Final = ("web", "marketfeed", "practice")
+PROFILES: Final = ("web", "marketfeed", "practice", "marketdata")
 
 DASHBOARD: Final = "http://localhost:3000"
 API_HEALTH: Final = "http://localhost:8000/api/v1/health"
@@ -74,6 +75,7 @@ GENERATED: Final = (
     "API_DB_PASSWORD",
     "RISK_DB_PASSWORD",
     "FEED_DB_PASSWORD",
+    "MARKET_DB_PASSWORD",
     "RISK_SERVICE_KEY",
 )
 # Losing or changing one of these makes stored data unreadable or the database unreachable.
@@ -92,7 +94,9 @@ LOCAL_API_SETTINGS: Final = {
 ESSENTIAL: Final = ("risk", "api", "web")
 OPTIONAL: Final = ("freqtrade", "marketfeed")
 PRACTICE_FEED: Final = "practicefeed"
-SERVICES: Final = ("db", "redis", *ESSENTIAL, *OPTIONAL, PRACTICE_FEED)
+MARKET_DATA: Final = ("candles", "recorder")  # S3-15: public market data, off until turned on
+MARKET_DATA_ON: Final = "MARKET_DATA"  # remembered in the settings file: on or off
+SERVICES: Final = ("db", "redis", *ESSENTIAL, *OPTIONAL, PRACTICE_FEED, *MARKET_DATA)
 WAIT_SECONDS: Final = 300
 BOT_WAIT_SECONDS: Final = 120
 DASHBOARD_WAIT_SECONDS: Final = 60
@@ -103,6 +107,15 @@ BACKUP_KEY: Final = "BACKUP_KEY"
 BACKUP_BEFORE_START: Final = timedelta(hours=20)
 BACKUP_TASK: Final = "AfrikaFX backup"
 BACKUP_AT: Final = "03:00"
+MARKET_REPORTS: Final = ROOT / "reports" / "market-data"
+MARKET_SERIES: Final = 24  # three pairs, each with six timeframes, order books and trades
+OUTAGE_SECONDS: Final = 600
+RECOVERY_SECONDS: Final = 300
+# How many series were complete, or recorded, in the last five minutes.
+MARKET_DATA_SQL: Final = (
+    "SELECT count(*) FROM market_data_status WHERE exchange = 'binance'"
+    " AND last_success_at > clock_timestamp() - interval '5 minutes'"
+)
 
 OWNER_ACCOUNT_SQL: Final = (
     "SELECT m.account_id FROM account_memberships m JOIN users u ON u.id = m.user_id"
@@ -642,11 +655,29 @@ def collect(stack: Stack, get: Fetch = fetch) -> tuple[list[Line], str]:
     lines += [bot, price_line(states.get("marketfeed", ""), feed)]
     practice = stack.compose("logs", "--no-log-prefix", "--tail", "10", PRACTICE_FEED).out
     lines.append(practice_line(stack.practice_books(), states.get(PRACTICE_FEED, ""), practice))
+    if stack.values.get(MARKET_DATA_ON) == "on":
+        lines.append(market_data_line(states, stack.query(MARKET_DATA_SQL)))
     lines.append(watch_line(stack.query(WATCH_SQL)))
     lines.append(restart_line(stack.restarts()))
     lines.append(disk_line(shutil.disk_usage(ROOT).free))
     lines.append(backup_line(stack.values))
     return lines, mode
+
+
+def market_data_line(states: Mapping[str, str], rows: Sequence[str]) -> Line:
+    """Never essential: nothing that trades reads this data."""
+    name = "Market data"
+    for service in MARKET_DATA:
+        if states.get(service, "stopped") == "stopped":
+            return Line(name, False, f"{service} is not running. Run market-data again", False)
+    current = int(rows[0]) if len(rows) == 1 and rows[0].isdigit() else 0
+    if current < MARKET_SERIES:
+        detail = (
+            f"{current} of {MARKET_SERIES} series are current. Just started, or see: logs candles,"
+            " logs recorder"
+        )
+        return Line(name, False, detail, False)
+    return Line(name, True, "candles current, order books and trades recorded", False)
 
 
 def watch_line(rows: Sequence[str]) -> Line:
@@ -730,7 +761,12 @@ def update_tables(stack: Stack) -> None:
     done = stack.python("-m", "alembic", "-c", "db/alembic.ini", "upgrade", "head")
     if done.code != 0:
         raise stack.explain("Updating the database tables", done.out)
-    for role in ("provision-api-login", "provision-risk-login", "provision-feed-login"):
+    for role in (
+        "provision-api-login",
+        "provision-risk-login",
+        "provision-feed-login",
+        "provision-market-login",
+    ):
         done = stack.python("-m", "db.roles", role)
         if done.code != 0:
             raise stack.explain("Setting up the database logins", done.out)
@@ -774,6 +810,10 @@ def start(stack: Stack, build: bool, browser: bool) -> int:
     done = stack.compose("up", "-d", *fresh, *OPTIONAL, *practice, env=env)
     if done.code != 0:
         say("      One of them did not start; the check below says which.")
+    if stack.values.get(MARKET_DATA_ON) == "on":
+        done = stack.compose("up", "-d", *fresh, *MARKET_DATA, env=env)
+        if done.code != 0:
+            say("      Recording market data did not start; the check below says more.")
     if stack.states().get("freqtrade") in ("starting", "unhealthy") and (
         stack.bot_cannot_reach_binance()
     ):
@@ -985,6 +1025,92 @@ def restore(stack: Stack, file: str) -> int:
     return 0
 
 
+def market_data(stack: Stack, off: bool, test_hours: int | None) -> int:
+    """Turn the two market-data services on or off (S3-15), or prove them with a long run."""
+    stack.check_docker()
+    stack.load()
+    if missing_names(stack.values) or stack.states().get("db") != "healthy":
+        raise StackError("AfrikaFX is not running.", "Run the start command first.")
+    text = ENV_FILE.read_text(encoding="utf-8-sig")
+    save_env(ENV_FILE, with_values(text, {MARKET_DATA_ON: "off" if off else "on"}))
+    if off:
+        done = stack.compose("stop", *MARKET_DATA, env=stack.compose_env())
+        if done.code != 0:
+            raise stack.explain("Stopping the market data", done.out)
+        say("Market data is off. Everything recorded so far is kept.")
+        return 0
+    say("Turning on public market data: candles, order books and trades. No exchange key is used.")
+    say("Order books and trades fill the disk slowly, and nothing is deleted. The status command")
+    say("shows the free space. To turn it off:  .\\afrikafx.cmd market-data --off")
+    turn_market_data_on(stack, "--build")
+    if test_hours is not None:
+        return market_data_test(stack, test_hours)
+    say("On. In a few minutes the status command shows whether every series is current.")
+    return 0
+
+
+def turn_market_data_on(stack: Stack, build: str) -> None:
+    done = stack.compose("up", "-d", build, *MARKET_DATA, env=stack.compose_env())
+    if done.code != 0:
+        raise stack.explain("Starting the market data", done.out)
+
+
+def market_data_test(
+    stack: Stack,
+    hours: int,
+    sleep: Callable[[float], None] = time.sleep,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> int:
+    """Run for ``hours``, break the services off half way, and write what the database holds."""
+
+    def wait_until(moment: datetime) -> None:
+        # In short steps by the clock: a computer that slept is then not waited for again.
+        while (left := (moment - now()).total_seconds()) > 0:
+            sleep(min(left, 60))
+
+    started = now()
+    end, middle = started + timedelta(hours=hours), started + timedelta(hours=hours) / 2
+    say()
+    say(f"The test runs until {end.astimezone():%A %H:%M}. Keep this window open and the computer")
+    say("awake (Settings, System, Power: never sleep). The report is written at the end.")
+    wait_until(middle)
+    say("Half way: breaking both services off for ten minutes, on purpose.")
+    broken = now()
+    done = stack.compose("kill", *MARKET_DATA, env=stack.compose_env())
+    if done.code != 0:
+        raise stack.explain("Breaking the services off", done.out)
+    sleep(OUTAGE_SECONDS)
+    turn_market_data_on(stack, "--no-build")
+    back = now()
+    say("Both are on again.")
+    wait_until(max(end, back + timedelta(seconds=RECOVERY_SECONDS)))
+    checked = stack.python("-m", "engine.marketdata.check", "--since", started.isoformat())
+    # Only the recorder reconnects; the candle service asks again every minute.
+    log = stack.compose("logs", "--no-log-prefix", "--since", started.isoformat(), "recorder").out
+    passed = checked.code == 0
+    lines = [
+        f"# Market data test, {hours} hours (S3-15, #324)",
+        "",
+        f"Result: **{'PASSED' if passed else 'NOT PASSED'}**",
+        "",
+        f"- Started {started:%Y-%m-%d %H:%M:%S} UTC, ended {now():%Y-%m-%d %H:%M:%S} UTC",
+        f"- Both services broken off at {broken:%H:%M:%S} UTC and on again at {back:%H:%M:%S} UTC",
+        f"- Reconnects in the recorder's log: {log.count(' WARNING reconnect ')}",
+        f"- Order books built again after a skipped update: {log.count(' WARNING resync ')}",
+        "",
+        redact(checked.out, stack.values).strip(),
+        "",
+    ]
+    MARKET_REPORTS.mkdir(parents=True, exist_ok=True)
+    path = MARKET_REPORTS / f"market-data-{started:%Y-%m-%d-%H%M}.md"
+    path.write_text("\n".join(lines), encoding="utf-8")
+    say()
+    say(f"{'PASSED' if passed else 'NOT PASSED'}. The report is in {path}")
+    say("It holds only public market data counts. Send it to Claude.")
+    say("Recording goes on. To turn it off:  .\\afrikafx.cmd market-data --off")
+    return 0 if passed else 1
+
+
 def logs(stack: Stack, service: str) -> int:
     stack.check_docker()
     stack.load()
@@ -1013,6 +1139,12 @@ def parser() -> argparse.ArgumentParser:
     drill.add_argument("--file", help="a .backup file (the newest one if left out)")
     back = commands.add_parser("restore", help="fill an empty database from a backup")
     back.add_argument("--file", required=True, help="the .backup file")
+    market = commands.add_parser("market-data", help="keep public market data current")
+    choice = market.add_mutually_exclusive_group()
+    choice.add_argument("--off", action="store_true", help="stop recording; the data is kept")
+    choice.add_argument(
+        "--test-hours", type=int, choices=range(1, 73), metavar="HOURS", help="prove it (24)"
+    )
     show = commands.add_parser("logs", help="the last messages of one service")
     show.add_argument("service", choices=SERVICES)
     return top
@@ -1029,6 +1161,7 @@ def main(argv: Sequence[str] | None = None, stack: Stack | None = None) -> int:
         "backup": lambda: backup_command(stack, args.folder, args.nightly),
         "restore-check": lambda: restore_check(stack, args.file),
         "restore": lambda: restore(stack, args.file),
+        "market-data": lambda: market_data(stack, args.off, args.test_hours),
         "logs": lambda: logs(stack, args.service),
     }
     try:

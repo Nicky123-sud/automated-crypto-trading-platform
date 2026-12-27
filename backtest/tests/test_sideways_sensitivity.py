@@ -295,7 +295,7 @@ def test_a_candidates_g1_verdict_follows_the_cell() -> None:
 def test_a_candidate_report_of_an_older_version_is_refused() -> None:
     old = _report(START, START + timedelta(days=60)) | {"report_version": "s3-04/v1"}
     closes = {"BTC/USDT": series(flat(60, "300"), START)}
-    with pytest.raises(ValueError, match="a report must be s3-04/v2"):
+    with pytest.raises(ValueError, match="a report must be s3-04/v3"):
         study.analyse(
             closes,
             [study.Period(START, START + timedelta(days=60))],

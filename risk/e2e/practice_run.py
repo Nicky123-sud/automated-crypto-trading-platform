@@ -80,6 +80,7 @@ class Market:
         self.prices = {"BTCUSDT": D("50000"), "ETHUSDT": D("2000"), "BNBUSDT": D("500")}
         self.signals: set[str] = set()
         self.exits: set[str] = set()  # pairs that signal an entry and an exit at once
+        self.leaving: set[str] = set()  # pairs that signal an exit alone, which sells
         self.candle_size = ""  # of the last candles asked for
         self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
@@ -124,13 +125,18 @@ class Market:
                 "askPrice": str(p + D("0.01")),
                 "askQty": "1000",
                 "quoteVolume": "1000000",
-                # What the test strategy reads: nothing, an entry, or an entry and an exit.
-                "volume": "2000" if s in self.exits else "1000" if s in self.signals else "1",
+                "volume": self.volume(s),  # what the test strategy reads
                 "closeTime": now,
             }
             for s, p in self.prices.items()
         ]
         return next(r for r in rows if r["symbol"] == symbol) if symbol else rows
+
+    def volume(self, symbol: str) -> str:
+        """The strategy's signal: an exit, an entry and an exit, an entry, or nothing."""
+        if symbol in self.leaving:
+            return "0"
+        return "2000" if symbol in self.exits else "1000" if symbol in self.signals else "1"
 
     def serve(self) -> None:
         market = self
@@ -158,6 +164,8 @@ class Market:
 
 
 class Run:
+    has_bot = True  # practice_refusals speaks for the bot itself
+
     def __init__(self, owner_url: str, *, screens: bool = False) -> None:
         self.owner_url = owner_url
         self.db = create_engine(owner_url)
@@ -234,9 +242,11 @@ class Run:
             )
             return int(found.fetchone()[0])
 
-    def orders_agree(self) -> bool:
+    def orders_agree(self, *, trade_open: bool = False) -> bool:
         """Every order the bot still knows is on record once, in the same state, and the others
-        are the entries it cancelled unfilled (Freqtrade deletes those)."""
+        are the entries it cancelled unfilled (Freqtrade deletes those). With ``trade_open``, a
+        stop placed and cancelled within one loop may be missing: the bot reports it with the
+        trade's next fill (TD-51)."""
         with sqlite3.connect(f"file:{self.bot_db}?mode=ro", uri=True) as conn:
             found = conn.execute("SELECT order_id, ft_is_open, filled, amount FROM orders")
             bots = {
@@ -253,6 +263,8 @@ class Run:
                 "SELECT order_ref, state, side FROM practice_orders WHERE account_id = :a"
             )
         }
+        if trade_open:
+            bots = {ref: s for ref, s in bots.items() if ref in ours or s != "cancelled"}
         gone = {ref: ours[ref] for ref in ours.keys() - bots.keys()}
         return all(v == ("cancelled", "buy") for v in gone.values()) and bots == {
             ref: state for ref, (state, _) in ours.items() if ref not in gone
@@ -330,13 +342,19 @@ class Run:
         with self.db.begin() as conn:
             if conn.execute(text("SELECT count(*) FROM users")).scalar_one():
                 raise SystemExit("this database has users: use an empty throwaway database")
-            self.user = user = conn.execute(
+            self.user = conn.execute(
                 text(
                     "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash) VALUES"
                     " (repeat('0', 64), '\\x01', decode(repeat('00', 12), 'hex'), 'none')"
                     " RETURNING id"
                 )
             ).scalar_one()
+        self.open_account()
+
+    def open_account(self) -> None:
+        """A practice account with its starting capital, not halted, owned by the run's user."""
+        user = self.user
+        with self.db.begin() as conn:
             conn.execute(
                 text("INSERT INTO accounts (id, display_name) VALUES (:a, 'practice e2e')"),
                 {"a": self.account},
@@ -474,6 +492,9 @@ class Run:
             await engine.dispose()
 
         asyncio.run(midnight())
+        self.feed_process()
+
+    def feed_process(self) -> None:
         self.spawn(
             "feed",
             "risk.e2e.practice_feed",
@@ -530,6 +551,7 @@ class Run:
         hidden = {"RISK_SERVICE_KEY": self.key, **login}  # by name only on the command line
         docker(
             *("run", "-d", "--name", BOT, "--network", "host", "--tmpfs", "/tmp"),  # noqa: S108
+            *("--cap-drop", "ALL", "--security-opt", "no-new-privileges:true"),  # as in compose
             *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
             *[part for k, v in env.items() for part in ("-e", f"{k}={v}")],
             *[part for name in hidden for part in ("-e", name)],
@@ -614,6 +636,8 @@ class Run:
 
     def scenario(self) -> None:
         market = self.market
+        threading.Thread(target=self.measure_reports, daemon=True).start()
+        market.signals = {"BTCUSDT", "ETHUSDT"}
         ready = "SELECT 1 FROM equity_snapshots WHERE account_id = :a AND kind = 'periodic'"
         self.wait("the feed records equity", lambda: len(self.rows(ready)) > 1)
         self.starts_with_the_approval()
@@ -664,6 +688,7 @@ class Run:
         self.changed_configuration()
 
         self.losses()
+        self.silent_bot()
 
     def said(self, words: str) -> int:
         return docker("logs", BOT).count(words)
@@ -907,19 +932,17 @@ class Run:
         try:
             self.setup()
             self.market.serve()
-            self.market.signals = {"BTCUSDT", "ETHUSDT"}
             self.risk_service()
             self.practice_feed()
             if self.screens:
                 self.screens.start()
-            self.bot()
-            threading.Thread(target=self.measure_reports, daemon=True).start()
+            if self.has_bot:
+                self.bot()
             self.scenario()
-            self.silent_bot()
         finally:
-            logs = docker("logs", BOT, check=False)
-            (self.work / "bot.log").write_text(logs)
-            docker("rm", "-f", BOT, check=False)
+            if self.has_bot:
+                (self.work / "bot.log").write_text(docker("logs", BOT, check=False))
+                docker("rm", "-f", BOT, check=False)
             for name in list(self.children):
                 self.stop(name)
             if self.failed:

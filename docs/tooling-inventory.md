@@ -47,7 +47,7 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 | Next.js, React, TypeScript, ESLint (+ eslint-config-next), Vitest, openapi-typescript, @types/* | Dashboard (`web/`, S2-09) | npm registry | Approved (owner, 7 Dec 2026, 17:37 UTC: "Approve the web package set"); exact versions in the pinned table, confirmed at merge | Critical PR: the owner's "merge N" |
 | TradingView Lightweight Charts (+ fancy-canvas) | Candlestick chart on the Overview (S2-10) | npm registry (tradingview/lightweight-charts) | Approved (owner, 8 Dec 2026, 01:36 UTC: pinned, licence-verified, advisory-checked; no trading permission or execution path) | Apache-2.0; upstream NOTICE kept in `web/NOTICE`; attribution logo stays on. Critical PR (new dependency): the owner's "merge N" |
 | Docker + Compose | Local stack | docker.com | Provisional | S1-04 |
-| Freqtrade (one pinned release, dry-run only) | Execution engine | github.com/freqtrade | Provisional (ADR-001) | GPL-3.0; private use |
+| Freqtrade (one pinned release, dry-run only) | Execution engine | github.com/freqtrade | Provisional (ADR-001) | GPL-3.0; private use. Known findings in the image are judged in `docs/security/THREAT_MODEL.md` section 7 (TD-53); no release without them exists yet (27 Dec 2026) |
 | PostgreSQL + TimescaleDB | Candles, ledger, audit | timescale official image | Provisional (P16) | Not RDS: TimescaleDB is not an RDS for PostgreSQL extension |
 | Redis | Live prices, pub/sub | official image | Provisional | |
 | Alembic | Migrations | PyPI | Provisional | S1-05 |

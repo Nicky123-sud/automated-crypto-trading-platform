@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-62 |
 | Phase | 4: Risk and execution |
-| State | **IN REVIEW**, filed 27 Dec 2026 from a failed practice check of PR #419 |
+| State | **DONE** (PR #421, `9616d0a`, 27 Dec 2026) |
 | GitHub | #420 |
 | Labels | `priority:high`, `type:bug`, `area:trading` |
 | Depends on | S4-21 practice part (#341, merged) |
