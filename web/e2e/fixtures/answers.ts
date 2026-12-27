@@ -19,7 +19,7 @@ import type {
   Prices,
   SystemHealth,
 } from "../../src/api/client";
-import type { SignalPage, StrategyConfigs } from "../../src/api/reads";
+import type { PositionItem, PositionsAnswer, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
 import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
@@ -196,6 +196,77 @@ const signals: SignalPage = {
   ],
 };
 
+const limit = (value: string) => ({ platform_maximum: value, account_value: null, in_force: value });
+const known = { status: "known" as const, reason: null };
+/** Whole numbers on a starting capital of 1000, and one of each stop state. */
+const risk = (state: FixtureState): RiskAnswer => {
+  const paused = state === "halted";
+  const { account, platform } = halt(state);
+  return {
+    source,
+    reason: null,
+    as_of: T,
+    limits: {
+      ...known,
+      risk_per_trade: limit("0.005"),
+      daily_loss: limit("0.02"),
+      max_drawdown: limit("0.10"),
+      pair_exposure: limit("0.30"),
+      total_exposure: limit("0.60"),
+    },
+    equity: { ...known, value: "1000.00", taken_at: T },
+    daily_loss: {
+      ...known,
+      trading_day: "2026-01-15",
+      resets_at: "2026-01-16T00:00:00.000Z",
+      start_equity: "1000.00",
+      start_taken_at: "2026-01-15T00:00:10.000Z",
+      loss_fraction: paused ? "0.020000" : "0.010000",
+      limit_used_fraction: paused ? "1.000000" : "0.500000",
+      paused,
+      pause_reason: paused ? "daily_loss_limit" : null,
+      paused_at: paused ? T : null,
+    },
+    capital: { ...known, starting: "1000.00", floor: "900.00", floor_updated_at: T, above_floor: "100.00" },
+    exposure: {
+      ...known,
+      total: "100.00",
+      equity_fraction: "0.100000",
+      pairs: [{ pair: "BTC/USDT", held: "100.00", pending: "0.00", total: "100.00", equity_fraction: "0.100000", price: "50000.00", price_at: T }],
+    },
+    account_halt: account,
+    platform_halt: platform,
+    events: [{ at: T, type: "daily_loss_pause", severity: "warning", pair: null, reasons: ["daily_loss_limit"] }],
+  };
+};
+
+const position: PositionItem = {
+  pair: "BTC/USDT",
+  quantity: "0.0020",
+  average_cost: "49000.00",
+  cost: "98.00",
+  opened_at: "2026-01-15T10:00:00.000Z",
+  price_status: "known",
+  price: "50000.00",
+  price_at: T,
+  value: "100.00",
+  unrealised_pnl: "2.00",
+  unrealised_pnl_fraction: "0.020000",
+  stop: { status: "confirmed", reason: null, price: "48000.00", quantity: "0.0020", checked_at: T },
+};
+const noStop = { price: null, quantity: null, checked_at: T };
+const positions: PositionsAnswer = {
+  source,
+  reason: null,
+  as_of: T,
+  compared_at: T,
+  positions: [
+    position,
+    { ...position, pair: "ETH/USDT", stop: { ...noStop, status: "missing", reason: "no_stop" } },
+    { ...position, pair: "BNB/USDT", stop: { ...noStop, status: "unknown", reason: "bot_not_heard" } },
+  ],
+};
+
 const activity: ActivityPage = {
   as_of: T,
   next_cursor: "next",
@@ -252,6 +323,8 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/accounts/${ACCOUNT_ID}/exchange-key`]: exchangeKey,
     "/platform/users": users,
     [`/accounts/${ACCOUNT_ID}/activity`]: activity,
+    [`/accounts/${ACCOUNT_ID}/risk`]: risk(state),
+    [`/accounts/${ACCOUNT_ID}/positions`]: positions,
     "/webauthn/credentials": keys,
     "/auth/sessions": ownSessions,
   };

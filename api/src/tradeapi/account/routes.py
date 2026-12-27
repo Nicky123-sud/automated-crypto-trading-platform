@@ -37,7 +37,7 @@ from tradeapi.settings import Settings
 from tradecore.metrics import Trade, compute_metrics
 from tradecore.money import MoneyError, to_decimal
 
-__all__ = ["router"]
+__all__ = ["HaltRow", "read_halts", "router"]
 
 Source = Literal["live", "testnet", "simulated", "unavailable"]
 NOT_BOUND: Final = "no simulated account bound"
@@ -90,8 +90,7 @@ def _halt(row: Any) -> HaltRow:
     return HaltRow(source="live", halted=bool(row[0]), level=row[1], reason=row[2], set_at=row[3])
 
 
-@router.get("/halt", response_model=HaltOut, dependencies=ACCOUNT)
-async def halt(request: Request) -> HaltOut:
+async def read_halts(request: Request) -> HaltOut:
     authz = _authz(request)
     async with account_tx(engine_of(request), authz) as conn:
         account = (
@@ -113,6 +112,11 @@ async def halt(request: Request) -> HaltOut:
             )
         ).first()
     return HaltOut(as_of=_now(), account=_halt(account), platform=_halt(platform))
+
+
+@router.get("/halt", response_model=HaltOut, dependencies=ACCOUNT)
+async def halt(request: Request) -> HaltOut:
+    return await read_halts(request)
 
 
 # Portfolio ----------------------------------------------------------------------------------------
