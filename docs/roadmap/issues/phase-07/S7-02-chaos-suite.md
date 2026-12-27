@@ -4,7 +4,7 @@
 |---|---|
 | ID | S7-02 |
 | Phase | 7: System validation |
-| State | Part A (local) **APPROVED** by the owner, 24 Dec 2026 (A69, request "D4"), marked READY 27 Dec 2026. The scripts and their safeguards are **IN REVIEW**; C1 and C2 have **not been run**. The rest is SPEC and waits for Phase 6 |
+| State | Part A (local) **APPROVED** by the owner, 24 Dec 2026 (A69, request "D4"), marked READY 27 Dec 2026. The scripts and their safeguards are **IN REVIEW**; C1 and C2 passed a **trial** in the cloud workspace (27 Dec 2026, allowed once by the owner); the run that counts, on the owner's computer, is still **NOT RUN**. The rest is SPEC and waits for Phase 6 |
 | GitHub | #94 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:testing`, `area:infrastructure` |
 | Depends on | Phase 6 complete |
