@@ -14,7 +14,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | 1 | Backend and dashboard | S4-17 and S4-18: risk status, open positions and both pages | #297, #298 | Yes | Built (PR #419); after #421; waits for the owner's "merge 419" |
 | 2 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Approved (A69); to be refined and marked READY |
 | 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | In review; then the 24-hour run on the owner's computer |
-| 4 | Dashboard | The alert list of S6-16 | #334 | No | To be specified |
+| 4 | Dashboard | S6-12, the alerts on the dashboard | #302 | No | In review (PR #436); the owner said "merge 436" |
 | 5 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
 
 | State | Tickets |
@@ -252,7 +252,7 @@ State at `main` = `f2fdc38` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S6-09](issues/phase-06/S6-09-paper-trading-run.md) #91 | Paper trading run and calibration capture. Part A (weekly paper-report builder in `backtest/`, synthetic fixtures) **DONE** (PR #251, `bbdfeac`); Part B (`engine/paper`, shared fill model, the real run) after S6-02..S6-08 (not in batch 11e) | high | S6-02..S6-08; at least one G2-passing strategy with an approved configuration | FR-18, NEW-2 |
 | [S6-10](issues/phase-06/S6-10-operational-runbooks.md) #92 | Operational runbooks. Part A (local demo runbook, investor wording) **DONE** (PR #241, `26a6b55`); the deployed-system runbooks stay SPEC | high | S6-02..S6-08; Part A: none | SDLC document section 9.3; Phase 0 report section B (runbooks missing) |
 | [S6-11](issues/phase-06/S6-11-observability-logs-dashboard.md) #301 | Centralised logs, metrics, retention and an operations dashboard. **SPEC** (filed 15 Dec 2026, #275) | high | S6-01 (spend approval, owner), S6-02 (#84) | NFR-01 (availability), NFR-07; constitution (security, least privilege); public-repository rules |
-| [S6-12](issues/phase-06/S6-12-notifications-page.md) #302 | Alert history read API and the Notifications page. **SPEC** (filed 15 Dec 2026, #275) | medium | S6-04 (#86, the `alerts` table and delivery); S2-15j | Pack D.1 (Notifications); ADR-007 escalation and acknowledgement |
+| [S6-12](issues/phase-06/S6-12-notifications-page.md) #302 | Alert history read API and the Notifications page. **IN REVIEW** (READY by Claude Web, 27 Dec 2026) | medium | S6-04 (#86, the `alerts` table and delivery); S2-15j | Pack D.1 (Notifications); ADR-007 escalation and acknowledgement |
 | [S6-13](issues/phase-06/S6-13-phase-6-completion-report.md) #303 | Phase 6 completion report with the watchdog and restore drill assessment. **SPEC** (filed 15 Dec 2026, #275) | high | S6-01 to S6-12; S6-03 restore drill; S6-08 watchdog drills | Phase 6 exit gate (watchdog and restore drills) |
 | [S6-14](issues/phase-06/S6-14-local-unattended-operation.md) ⚠ #332 | Local stack runs unattended: restart rules, resource limits and safe start order. Part A **DONE** (PR #412, `2eac9b7`); the 72-hour run needs the owner's computer | high | S1-04 (#5, DONE), S4-22 (#327), S2-17 (#290) | NFR-01; owner directive, 24 Dec 2026 (section 2J) |
 | [S6-15](issues/phase-06/S6-15-local-backup-restore.md) ⚠ #333 | Local encrypted database backup and a restore drill. **DONE** (PR #401, `475f6d8`) | high | S6-14 (#332), TD-07 (#140, DONE) | NFR-07; owner directive, 24 Dec 2026 (sections 2I and 2J) |

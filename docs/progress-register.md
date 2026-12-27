@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 S6-12 (#302): the alerts on the dashboard (Claude Code, cloud session)
+- **Objective:** whoever looks at the dashboard sees what is wrong with the practice account, and an empty list is never false comfort.
+- **Implementation completed:** `GET .../alerts/history` (paged) and `GET .../alerts/count`; the Notifications page (what is wrong now, the earlier alerts, "Mark as seen" for the account owner) and a bell with the number in the top bar of the account view.
+- **Technical decisions:** the bell's count is outside the 20-a-minute limit that sign-in shares, because every open page reads it once a minute; it needs a live session like every read. Alerts about the computer (backup, disk, memory) are served to the platform owner only. No migration, grant or policy changed.
+- **Files changed:** `api/src/tradeapi/alerts/routes.py`, `api/src/tradeapi/app.py`, `web/src/features/{notifications,shell}/`, `web/src/api/`, tests, reference pictures, MONITORING_AND_ALERTING, SYSTEM_ARCHITECTURE, DESIGN_SYSTEM, ticket, backlog.
+- **Tests executed (VERIFIED, cloud session):** API alerts 12 passed (995 with the role and route tests), among them another account's id, paging and no channel word in any answer; web suite 970 passed; the page in the accessibility checks (both themes, keyboard, 320 px), and a mark that is sent once, moves the bell and keeps the focus; all 127 page checks passed in the pinned image. Lint, types and build clean.
+- **Security findings:** Semgrep refused three statements that were put together from fixed parts (first CI run); they are whole literals now. No recipient, chat id or token is stored in `alerts` or served; the outside channel stays off.
+- **Known limitations:** the page does not say who marked an alert: the API's database role may not read that column, and only the account's owner can mark. Practice accounts only.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
+
 ## 2026-12-27 S3-16 Part B, the code (#424): no fixed target, and a report that counts refused entries (Claude Web, cloud session)
 - **Objective:** the strategies can be judged on 1h and 4h candles, and the report says what the limits refused and what it does not simulate.
 - **Implementation completed:** `TrendEmaRsi` has no profit target any more; it leaves when the averages cross back, or at its stop. Every backtest report counts refused entries by reason and lists the rules no backtest applies (daily pause, drawdown halt, permission gate); the walk-forward report carries the same list. Report versions `s3-04/v3` and `s3-05/v3`; the sideways study and the paper comparison refuse older reports.
