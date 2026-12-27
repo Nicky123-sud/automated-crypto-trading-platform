@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-32 |
 | Phase | 2: Backend and owner dashboard (security follow-up) |
-| State | **IN REVIEW** (25 Dec 2026). Scope approved by the owner (A67); built, see Evidence. The owner's "merge N" is needed |
+| State | **DONE** (PR #385, `558cf04`) |
 | GitHub | #255 |
 | Labels | `type:security`, `priority:medium`, `area:backend` |
 | Depends on | S2-03, S2-12 Part A |

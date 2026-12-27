@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-42 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 24 Dec 2026 from the independent review of PR #341 (R3, R5, R6). Not READY |
+| State | **DONE** (PR #379, `ce64b74`) |
 | GitHub | #344 |
 | Labels | `priority:medium`, `type:feature`, `area:risk`, `area:trading` |
 | Depends on | S4-21 (#326, PR #341) |

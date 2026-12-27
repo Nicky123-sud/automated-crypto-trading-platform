@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-58 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (Claude Web, 25 Dec 2026, in #387) |
+| State | **DONE** (PR #388, `7a282b2`) |
 | GitHub | #387 |
 | Labels | `priority:high`, `type:feature`, `area:infra` |
 | Depends on | None |

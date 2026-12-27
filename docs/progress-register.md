@@ -1,6 +1,6 @@
 # Progress register
 
-## Status (24 Dec 2026; update with every entry)
+## Status (27 Dec 2026; update with every entry)
 
 ### 1. Overall
 
@@ -8,10 +8,10 @@
 |---|---|
 | Current phase | Phase 2 (backend and dashboard) closing; Phase 3 research and Phase 4 risk and execution in development (A37). Phase 1 closeout continues alongside |
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
-| Issues closed per phase (GitHub milestones, 25 Dec, read from the API; #289 moved to Phase 8) | P1 14/18; P2 31/71; P3 11/20; P4 16/43; P5 0/10; P6 0/16; P7 0/10; P8 0/7; P9 0/3 (includes the 16 tickets #321 to #336 whose specs are in PR #337, and the follow-up tickets filed since) |
+| Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0026 (0019 reconciliation, #309; 0020 column grant, #310; 0021 not-trading reasons, #311; 0022 account status for the risk service, #315; 0023 capital ledger, #317; 0024 practice account books, #341; 0025 candle timeframes, #342; 0026 practice orders, #346) |
-| CI on `main` | Every merge up to `f2821a7` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
+| Migrations on `main` | 0001 to 0036; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). 0037 is in PR #419 |
+| CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
 ### 2. Backend
@@ -19,8 +19,8 @@
 | Component | Status | PR | Tests |
 |---|---|---|---|
 | API, auth, RBAC, step-up, audit chain (S2-01 to S2-06) | Completed | #112, #116, #120, #137, #145, #138 | See each entry; `tradeapi` 96.29% in CI at `732f5f0` |
-| Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed (API and database; screens open) | #171, #173, #180 | Database and API suites in CI |
-| Database and migrations | Completed to 0026, RLS forced on every per-account table | | Database suite in CI (`database` job) |
+| Invitations and user administration (S2-13a), crypto-shredding (TD-07), per-account testnet keys (S2-14a) | Completed | #171, #173, #180; screens #406, #408 | Database and API suites in CI |
+| Database and migrations | Completed to 0036, RLS forced on every per-account table | | Database suite in CI (`database` job) |
 | Financial library (tradecore) | Completed for Phase 1 scope | Sprint 1 PRs | Coverage 99.09% in CI (gate 95%) |
 | Risk service (S4-02), caller authentication (TD-17), persistent halt (S4-07a) | Completed; still refuses every entry | #190, #194, #193 | `riskengine` 99.24% in CI at `732f5f0` (gate 80%); halt survives restarts (CI `stack` job) |
 | Risk checks (S4-03 equity and floor, S4-05 daily loss), contract notations (TD-30), order lifecycle (S4-10), parser recursion (TD-34) | Completed; the service still refuses every entry until the S4-06 thresholds and stop-distance limits have approved values | #200, #203, #246, #219, #263 | Risk and database suites in CI |
@@ -35,6 +35,8 @@
 | Research store and catalog (S3-10) | Completed; the S3 bucket is not created (needs the owner's spend approval) | #189 | Local and Stubber tests, catalog database tests |
 | Backtest runner, baselines, doubled costs (S3-04) | Completed | #195 | `backtest` 98.76% in CI (gate 95%) |
 | Strategy configuration approval (S3-09a) | Completed | #197 | |
+| The bot runs only the approved configuration (S4-23), its orders are on record (S4-22, practice part), withdrawal and candle size (TD-48, TD-49) | Completed for practice accounts; a real entry still needs the S4-06 thresholds and the stop-distance limits | #346, #358, #376, #416 | `risk/e2e/practice_run.py`, risk, database and API suites in CI |
+| Local operation: restart rules and limits (S6-14 Part A), encrypted backups (S6-15), heartbeats and alerts (S6-16) | Completed in code; the 72-hour run and the alert drill need the owner's computer; the phone channel is off | #412, #401, #414, #415 | `local-start` and `windows-tool` jobs in CI |
 | Watchdog (S6-06 to S6-08) | Not started | | |
 
 ### 3. Frontend
@@ -43,9 +45,10 @@
 |---|---|---|---|
 | Dashboard foundation and login (S2-09) | Completed; the issue waits for the owner's local login check | #160 | Vitest in CI |
 | Live prices through the web server (TD-11) | Completed | #178 | |
-| Overview screens (S2-10) | Completed; follow-ups TD-23 to TD-26 wait for the owner's screenshot review | #170, #228 | Vitest in CI |
-| CI web, Playwright, Trivy, ZAP (S2-11) | HELD | #181 | |
-| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b, S3-09b) | S2-05b merged (PR #375); S2-13b, S2-14b and S3-09b in review | | |
+| Overview screens (S2-10) | Completed, with TD-23 to TD-26 | #170, #228 | Vitest in CI |
+| CI web, Playwright, Trivy, ZAP (S2-11) | Completed | #181, #397 | |
+| Step-up, admin and key screens (S2-05b, S2-13b, S2-14b, S3-09b) | Completed | #375, #406, #408, #409 | Vitest and Playwright in CI |
+| AfrikaFX design, page shell and the pages of the dashboard (S2-15a to e, h to k; S2-17 to S2-21; S2-23; S4-26 Part B) | Completed. Risk and Positions (S4-17, S4-18) are in PR #419 | #368, #371, #373, #391, #392, #393, #402, #403, #404, #410 | Vitest and Playwright in CI |
 
 
 ### 4. Security and infrastructure
@@ -54,7 +57,7 @@
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
 | CodeQL | Passing on every PR. #29 alert closure NOT VERIFIED (the token gets HTTP 403 on the alerts API): owner to confirm |
-| Open findings | TD-14 #183 partly done (Debian findings wait for TD-16 #188); TD-15 #184 items 2 to 4; TD-31 #254 and TD-32 #255; TD-37 #268; TD-38 #318; TD-39 #319 |
+| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image); TD-55 #382 item 4; TD-62 #420 (fix in PR #421) |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
@@ -63,10 +66,21 @@
 | Item | State |
 |---|---|
 | Blocked on the owner | CO-1 (#2), CO-3 (#11), CO-4 (#12), #29 alert closure, #41 24-hour relay run, #43 local login check, #127 check; M19 probe run (unblocks S4-11); the recorder run for calibration (then S4-06 thresholds); O22 |
-| Awaiting the owner's merge | #306, #206, #228, #337, #343, #354, #355, #356, #357, each on its own "merge N" (or A73 where it applies). #181 is held |
+| Awaiting the owner's merge | #421, #419 and #418, each on its own "merge N". #337 and #405 are approved |
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-27 Backlog, ticket files and status tables brought up to `main` (Claude Web, cloud session)
+- **Objective:** the documents show what is merged, so that the next session starts from the truth.
+- **Implementation completed:** every ticket merged since 24 December is set to DONE with its pull request and commit, in BACKLOG and in its own file; the Now table and the status tables above are rewritten. It is part of PR #337, which also adds the specs of the 24 December audit.
+- **Technical decisions:** a ticket is DONE only if its issue is closed or its part is merged. Tickets whose issue is still open (#41, #43, #127 and others) keep their earlier text. Practice parts are named as such: nothing testnet or live is marked done.
+- **Files changed:** documents only.
+- **Tests executed (local, VERIFIED):** `governance_check.py` without problems; `engine/tests/test_publish_issues.py` 20 passed; the state of every issue behind a changed ticket file read from the GitHub API.
+- **Security findings:** none.
+- **Known limitations:** the older entries below are not rewritten.
+- **Outstanding dependencies:** none; the owner approved #337 on 26 December.
+- **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
 
 ## 2026-12-26 TD-55 items 1 to 3 (#382): protection headers on every answer (Claude Code, cloud session)
 - **Objective:** API answers and static files carry the same basic headers as the pages; an unused method on a page is refused properly.
@@ -702,6 +716,16 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** NOT VERIFIED until this is on `main`: the check turning red on a real PR when auto-merge is switched on. One GitHub account for the owner and Claude (O14), so the review rule is not enforced by GitHub. Dashboard PRs stay owner-merged until the `e2e` job is required (#45, PR #181).
 - **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N" (critical: CI workflow and governance documents), then the ruleset change.
 - **Next recommended task:** the ruleset change, then one eligible documents-only PR as the first trial.
+
+## 2026-12-24 Full-system completion audit: 16 missing tickets filed (Claude Web)
+- **Objective:** the owner's completion directive (24 Dec 2026, 16:33 UTC): audit `main`, find missing work and create scoped issues for it.
+- **Implementation completed:** specs and issues for work no ticket covered: TD-40 #321, TD-41 #322, S3-14 #323, S3-15 #324, S4-20 to S4-26 #325 to #331, S6-14 to S6-16 #332 to #334, S7-09 #335, S7-10 #336. TD-45 #351 and TD-46 #353 were added after the reviews of #346 and #342. On 25 Dec TD-47 #359 (from the review of #354; to be fixed before any testnet order), TD-48 #360 TD-49 #361 (from S4-23, #358) and TD-50 #364 (from the review of #362, also before any testnet order), and the missing BACKLOG and index rows were added. Specs only, none READY.
+- **Files changed:** the ticket files under `docs/roadmap/issues/`, `BACKLOG.md`, this file. No code.
+- **Tests executed (VERIFIED, cloud session, `c2bd319`):** API, risk service and dashboard run from source with a throwaway owner: sign-in and pages work; both halts start on; with halts off the risk service answers `reconciliation_pending`; `/portfolio` is `unavailable`. `publish_issues.py` dry run for phases 2, 3, 4, 6 and 7: 0 to create after filing. `test_publish_issues.py` and `test_governance_check.py`: see the PR.
+- **Security findings:** none new.
+- **Known limitations:** Freqtrade and the price relay were not run (Binance is blocked from the session). BACKLOG and `issues/README.md` rows are left out to avoid conflicts with #270 and #306; add them after those merge. The issues were created through the REST API with the same title, labels and milestone as `publish_phase_issues.sh`.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: the testnet execution ADR (S4-24); whether a test-only strategy may trade on testnet if none passes G2 (ADR-008).
+- **Next recommended task:** TD-40, then S4-20, once Claude Web refines and marks them READY.
 
 ## 2026-12-24 Owner decisions of 24 Dec 2026 recorded (A64 to A70) (Claude Web, cloud session, docs only)
 - **Objective:** record the owner's written decisions of 24 Dec 2026, 15:56 UTC.

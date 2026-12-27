@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-08 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (marked by the owner, 7 Dec 2026, A38 second batch). **Stopped at the ticket stage (A38):** S2-07 (#41) is not implemented: no PR exists to merge or stack on; it starts when its prerequisite is READY and has a PR. Refined 7 Dec 2026 (PR #146) |
+| State | **DONE** (PR #158, `b985d60`) |
 | GitHub | #42 (published 3 Dec 2026, A25; Phase 2 approved, A26) |
 | Labels | `priority:high`, `type:feature`, `area:backend` |
 | Depends on | S2-04, S2-07 |

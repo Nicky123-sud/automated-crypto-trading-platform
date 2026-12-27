@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-15d |
 | Phase | 2: Backend and owner dashboard (Sprint 2) |
-| State | **IN REVIEW** (25 Dec 2026), started on the owner's 47-issue push of 25 Dec 2026 |
+| State | **DONE** (PR #402, `9e36015`) |
 | GitHub | #287 (filed 15 Dec 2026 in the phase and issue sync, #275) |
 | Labels | `priority:high`, `type:feature`, `area:frontend` |
 | Depends on | S2-16a (`GET /api/v1/environment`), S2-15j |

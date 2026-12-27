@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-23 |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN PROGRESS**: asked for by the owner on 25 Dec 2026 ("account settings"), built with TD-31 Part A |
+| State | **DONE** (PR #403, `5c57fbb`) |
 | GitHub | #380 |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | TD-31 Part A (#254), S2-05b (#221), TD-32 (#255); S2-14b (#111) and S3-09b (#55) for their links |

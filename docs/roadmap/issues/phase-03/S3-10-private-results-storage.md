@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-10 |
 | Phase | 3: Trading research and backtesting |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | **DONE** (PR #189, `5e38cdb`; the bucket is not created: `terraform apply` needs the owner's spend approval) |
 | GitHub | #56 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:security`, `area:infrastructure`, `needs:owner-decision` |
 | Depends on | A42 (owner, 8 Dec 2026: Amazon S3 for datasets, reports and artifacts; PostgreSQL for metadata and queryable results). Creating the bucket (`terraform apply`) needs the owner's separate cloud-spend approval |
