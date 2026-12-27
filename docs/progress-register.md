@@ -92,6 +92,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** S6-16 Part B: an outside channel behind an interface with repeats, alerts on disk, memory and backups, the dashboard page, and the drill on the owner's computer. #334 stays open.
 
 
+
 ## 2026-12-26 S6-14 Part A (#332): the local stack comes back by itself (Claude Web, cloud session)
 - **Objective:** a crash, a Docker restart or a reboot no longer needs a person, and changes no halt.
 - **Implementation completed:** restart rules, memory and CPU limits and 50 MB logs on all eight services; PostgreSQL memory settings that fit its limit; the launcher ends a bot that has not answered for five minutes, so it starts again; a `Restarts` line in `status`; the risk service counts only a reconciliation that succeeded after it started itself.
@@ -104,6 +105,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the testnet reconciler that writes these runs is #327. Windows and a real reboot are not tested. The 72-hour run needs the owner's laptop, so **#332 stays open**.
 - **Outstanding dependencies:** #333 (this is stacked on it); independent review; the owner's "merge N" (critical).
 - **Next recommended task:** S6-16 (#334), local heartbeats and alerts.
+
 
 ## 2026-12-25 TD-37 (#268): no entry above the price its risk was approved at (Claude Web, cloud session)
 - **Objective:** the loss at the stop never passes the approved 0.5%, even if the price rises between the approval and the order.
