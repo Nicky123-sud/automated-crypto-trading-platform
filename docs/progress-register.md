@@ -71,6 +71,18 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-27 S3-16 Part A (#424): the backtest refuses what the risk engine refuses, and five live-readiness specs (Claude Web, cloud session)
+- **Objective:** a gate verdict describes trades the platform would really take; the live plan has a ticket for everything it needs (owner's request in the project, 27 Dec 2026).
+- **Implementation completed:** `BacktestRiskClient` refuses an entry whose size at 0.5% risk is above the 30% cap per pair, with the risk service's own reason, and never shrinks it (ADR-016). Before, it held positions up to all of equity. New specs and issues: S3-16 (#424), S4-27 (#425), S4-28 (#426), S8-07 (#427), S8-08 (#428); none authorises work.
+- **Technical decisions:** the total cap needs no check in the backtest, because one open trade is allowed; a test keeps `max_open_trades` full positions within it. No limit was changed.
+- **Finding (VERIFIED on public monthly candles, three sample months):** both candidate strategies are written for 5-minute candles, where a stop of two average true ranges is almost never the 1.47% away that the cap needs. They would be refused nearly always. Part B declares 1h and 4h runs before any result is seen.
+- **Files changed:** `engine/strategy/risk_client.py`, its test, five ticket files, BACKLOG, the issue index, the Phase 8 plan, RISK_ENGINE_ARCHITECTURE.
+- **Tests executed (VERIFIED, cloud session):** `engine/tests` 1463 passed, 4 skipped (owner-only testnet tests); `backtest/tests` 531 passed, 2 skipped (database, run in CI); 114 strategy tests inside the pinned Freqtrade: the only errors were tests that need Binance's exchange information, which this container cannot reach (CI runs them); ruff and mypy clean on the changed files.
+- **Security findings:** none. No dependency, migration or workflow changed.
+- **Known limitations:** the backtest does not simulate the 2% daily pause or the permission gate. No real backtest was run and no verdict exists.
+- **Outstanding dependencies:** the owner's "merge N" (critical); the calibration recording for the first judged run.
+- **Next recommended task:** S3-16 Part B, then the G1 and G2 runs on the owner's laptop.
+
 ## 2026-12-27 S4-20 (#325): ADR-017 names its required tests and its merged parts (Claude Code, owner's laptop)
 - **Objective:** close the last open point of #325: the ADR lists the tests that S4-21 and S4-22 must pass, a mode mix-up among them.
 - **Implementation completed:** ADR-017 gains the list of required tests and a list of what is not tested yet; its status names the four pull requests that merged its details (#341, #346, #367, #379); the ADR index matches. No rule of the decision changed.
