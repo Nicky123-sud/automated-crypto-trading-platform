@@ -1,4 +1,4 @@
-"""The account's own capital and its ledger, read only (S4-13 Part C, #71; migration 0039).
+"""The account's own capital and its ledger, read only (S4-13 Part C, #71; migration 0040).
 
 - ``GET /api/v1/accounts/{account_id}/capital``: starting capital, floor, equity, and what is free
   and what is tied up. The figures and their ages are those of the risk read (``read_state``).

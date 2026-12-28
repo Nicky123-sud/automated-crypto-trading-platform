@@ -1,4 +1,4 @@
-"""S4-13 Part C (#71, migration 0039): what ``api_app`` may read of an account's capital."""
+"""S4-13 Part C (#71, migration 0040): what ``api_app`` may read of an account's capital."""
 
 from __future__ import annotations
 

@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0039; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0040; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -73,11 +73,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 ## 2026-12-27 S4-13 Part C (#71): the Capital page, read only (Claude Code, cloud session)
 - **Objective:** the owner sees what the account started with, what is free and what is tied up, and its ledger, without a figure that nobody recorded.
-- **Implementation completed:** `GET .../capital` and `GET .../capital/postings`; the Capital Management page, which replaces the last PLANNED item of the menu; migration 0039.
+- **Implementation completed:** `GET .../capital` and `GET .../capital/postings`; the Capital Management page, which replaces the last PLANNED item of the menu; migration 0040.
 - **Technical decisions:** capital, equity and exposure come from the same read as the Risk page, so the two cannot disagree. Cash, holdings and waiting entries come from one statement, so a fill is never in one and missing in another. Free is the cash less what approved entries may still take, with the 0.1% fee the books charge; it is unavailable, never negative. A ledger without rows is "unknown", because nothing writes postings for practice trades yet (#327).
-- **Files changed:** `db/migrations/versions/0039_capital_reads.py`, `api/src/tradeapi/risk_read/`, `web/src/features/capital/`, the menu, the reads, tests, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, SECURITY_CONTROLS, DESIGN_SYSTEM, ticket, backlog.
+- **Files changed:** `db/migrations/versions/0040_capital_reads.py`, `api/src/tradeapi/risk_read/`, `web/src/features/capital/`, the menu, the reads, tests, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, SECURITY_CONTROLS, DESIGN_SYSTEM, ticket, backlog.
 - **Tests executed (VERIFIED, cloud session):** API suite 2013 passed; database suite 977 passed, among them another account, a session without an account, the other roles, rows of one moment, the row limit, the down migration and the frozen 0038; the cash and the fee compared with the risk service's own; risk suite 932 passed; web suite 1012 passed; the page in the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean. The browser test against the seeded backend runs in CI only (NOT VERIFIED yet)
-- **Security findings:** none open. 0039 adds functions that read across row-level security (critical): own account only, also refused without an account in the session; no other role may call them; `api_app` still has no right on the two tables.
+- **Security findings:** none open. 0040 adds functions that read across row-level security (critical): own account only, also refused without an account in the session; no other role may call them; `api_app` still has no right on the two tables.
 - **Known limitations:** no posting exists yet for any account, so the ledger table is shown with made-up answers in tests only. Testnet accounts have no books to show (S4-24). The split ratio (O1) stays undecided: no figure, form or instruction.
 - **Outstanding dependencies:** the reference pictures (the menu changed; after #87), independent review and the owner's "merge N".
 - **Next recommended task:** postings for practice trades (#327), which would fill this ledger.
@@ -92,6 +92,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
 - **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
 - **Next recommended task:** #432, the recovery and refusal tests.
+
+## 2026-12-27 S4-28 step 2 (#426): the permission gate measures the market (Claude Web, cloud session)
+- **Objective:** real values for every gate input whose source ADR-019 settles without an open question: volatility, spread, depth, data age and exchange health.
+- **Implementation completed:** `riskengine/market.py` measures them for practice accounts at the decision; the practice feed asks for order books and the pairs' status once for all accounts (`engine/practicefeed/market.py`); migration 0039; the research's average true range moved to `tradecore.volatility`, so both use the same code. `create_app` takes the gate's thresholds; the production service passes none, so **every entry is still refused**.
+- **Technical decisions:** one database row decides whose turn it is to ask and keeps the exchange's request for silence across restarts, which the ADR did not name as a table. A failed round stores that it failed and no book, so nothing old stands in.
+- **Tests executed:** see the pull request for the counts. New: the order book by hand, candles with a hole, too few, late or from the future, stale and future rounds and prices, malformed books, one missing answer, a pair that stopped trading, five feeds at once, 429 on each request, and the exact database rights.
+- **Results:** VERIFIED in the practice end-to-end run: a service with nothing stubbed accepts the running feed's data, and refuses `exchange_unhealthy` while the pair does not trade. VERIFIED once against Binance's public host: 1,000 levels a side for all three pairs.
+- **An end-to-end test that failed by chance (cause VERIFIED):** the ETH stop of the practice run was sometimes beaten by a market sale, when the price fell between the bot's look at its stop and at the price. Both are safe. The price now falls together with the look at the stop, and the run checks that a stop sold ETH.
+- **Security findings:** none. No key, no new dependency, no new host.
+- **Known limitations:** no candles are stored in the end-to-end run, so volatility is shown by database tests only. The peak request use of a full day (ADR-019) is recorded but NOT VERIFIED until a day has run on the owner's computer. The bot and the candle service do not read the silence Binance asked for, so they still ask during it; a small ticket for the candle service would close half of that.
+- **Outstanding dependencies:** the owner's "merge N"; the owner's answers in ADR-019; #64; #223.
+- **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
+
 ## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
 - **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
 - **Implementation completed:** ADR-019 (Provisional), its rows in the ADR index and the decision register (P18), and a line in the owner decision queue. Documents only: no code, threshold or migration.

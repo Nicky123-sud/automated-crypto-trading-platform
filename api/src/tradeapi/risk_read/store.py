@@ -1,5 +1,5 @@
 """The reads behind the risk, positions and capital routes (S4-17 Part A, S4-13 Part C; migrations
-0037 and 0039).
+0037 and 0040).
 
 Every query runs inside ``tradeapi.db.account_tx`` and names the account as well (defence in
 depth). Ages are judged by the database clock, with the same limits as the risk service (a test
