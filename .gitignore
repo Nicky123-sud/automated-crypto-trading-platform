@@ -39,3 +39,5 @@ web/test-results/
 
 # S3-15: reports of the market data test (.\afrikafx.cmd market-data --test-hours 24)
 reports/market-data/
+# S7-09: results of .\afrikafx.cmd practice-test
+reports/practice-test/
