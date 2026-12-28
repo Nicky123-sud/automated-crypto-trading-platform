@@ -39,6 +39,10 @@ EXPECTED_ROUTES = {
     "POST /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,
     "POST /api/v1/auth/reset-password": Declaration.PUBLIC,  # TD-54: the link is checked
     "POST /api/v1/platform/users/{user_id}/password-reset": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/platform/users/{user_id}/authenticator-reset": Declaration.PLATFORM_OWNER,
+    # TD-70: the link, the password and the security key are checked in the route
+    "POST /api/v1/auth/authenticator-reset/start": Declaration.PUBLIC,
+    "POST /api/v1/auth/authenticator-reset/confirm": Declaration.PUBLIC,
     "GET /api/v1/platform/users": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,

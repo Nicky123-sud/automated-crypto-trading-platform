@@ -106,6 +106,30 @@ export function resetRequest(user: UserRow): StepUpRequest {
   };
 }
 
+/** What to check comes first: the link is as good as the platform owner's check of the person. */
+export function authenticatorRequest(user: UserRow): StepUpRequest {
+  return {
+    action: "platform.user.totp_reset",
+    payload: { user_id: user.id },
+    summary: [
+      { name: "User", value: user.name },
+      { name: "User ID", value: user.id },
+      {
+        name: "Check first",
+        value:
+          "Speak to them, by a way you already know and not one given in the request. Never act on an email or a " +
+          "message alone.",
+      },
+      {
+        name: "What happens",
+        value:
+          "You get a link that works once and for 1 hour. Their authenticator changes only when they use it, with their " +
+          "password and, if they have one, their own security key. An open password link stops working.",
+      },
+    ],
+  };
+}
+
 export const ERASE_TEXT =
   "Their email, name and sign-in details are destroyed. This cannot be undone. An account they own is not stopped by this. Financial records and " +
   "records the law requires are kept, without the email or name. How long they are kept is pending legal review.";
@@ -133,7 +157,9 @@ export function actionRefusal(failure: ApiFailure): string | null {
   const known: Record<string, string> = {
     cannot_change_self: "You cannot do this to yourself. Nothing was changed.",
     cannot_change_owner: "A platform owner cannot be disabled here. Nothing was changed.",
-    cannot_reset_owner: "A platform owner's password is not reset here. No link was made.",
+    cannot_reset_owner: "A platform owner's sign-in is not reset here. No link was made.",
+    other_link_just_used:
+      "This user used the other kind of link in the last 24 hours. No link was made. Wait until 24 hours have passed.",
     user_not_active: "This user is disabled or erased. No link was made.",
     last_owner: "The last platform owner cannot be erased. Nothing was changed.",
     not_found: "This user no longer exists. The list was read again.",
@@ -145,20 +171,26 @@ export function actionRefusal(failure: ApiFailure): string | null {
 // The link, shown once ----------------------------------------------------------------------------
 
 export interface OneTimeLink {
-  kind: "invitation" | "reset";
+  kind: "invitation" | "reset" | "authenticator";
   email: string;
   url: string;
   expires: string;
 }
 
 const TOKEN = /^#token=([A-Za-z0-9_-]{20,100})$/;
+/** TD-70: the same page as a password link, told apart by this name. */
+const AUTHENTICATOR = /^#authenticator=([A-Za-z0-9_-]{20,100})$/;
 
-const LINK_PAGES = { invitation: "/invite", reset: "/reset" } as const;
+const LINK_PAGES = {
+  invitation: { page: "/invite", token: TOKEN },
+  reset: { page: "/reset", token: TOKEN },
+  authenticator: { page: "/reset", token: AUTHENTICATOR },
+} as const;
 
 /** Null when the API's answer is not a link to this site's own page for it. */
 function linkTo(kind: OneTimeLink["kind"], origin: string, email: string, path: string, expires: string): OneTimeLink | null {
-  const page = LINK_PAGES[kind];
-  if (!path.startsWith(page) || !TOKEN.test(path.slice(page.length))) return null;
+  const { page, token } = LINK_PAGES[kind];
+  if (!path.startsWith(page) || !token.test(path.slice(page.length))) return null;
   return { kind, email, url: `${origin}${path}`, expires: when(expires) };
 }
 
@@ -168,10 +200,17 @@ export const oneTimeLink = (origin: string, email: string, invitation: Invitatio
 export const resetLink = (origin: string, email: string, made: ResetLink): OneTimeLink | null =>
   linkTo("reset", origin, email, made.reset_path, made.expires_at);
 
+export const authenticatorLink = (origin: string, email: string, made: ResetLink): OneTimeLink | null =>
+  linkTo("authenticator", origin, email, made.reset_path, made.expires_at);
+
 // Acceptance ----------------------------------------------------------------------------------------
 
 export function tokenFrom(hash: string): string | null {
   return TOKEN.exec(hash)?.[1] ?? null;
+}
+
+export function authenticatorTokenFrom(hash: string): string | null {
+  return AUTHENTICATOR.exec(hash)?.[1] ?? null;
 }
 
 /** The authenticator secret in groups of 4, to type by hand. Null when the answer is not one. */

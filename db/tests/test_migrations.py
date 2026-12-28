@@ -172,6 +172,9 @@ GATE_MARKET_INPUTS_SHA256 = "0ae39929e325bf9aa9ed7b2fc7afb03a970fb94e72cd2bd67bb
 # TD-68: 0040 (S4-13 Part C) is frozen too now that 0043 builds on it.
 CAPITAL_READS = BASELINE.with_name("0040_capital_reads.py")
 CAPITAL_READS_SHA256 = "03ee29a0feaa781cd42cc2cc0b68cffad1a95f2d5a7a7257d80e714389750aa9"
+# TD-70: 0043 (TD-68) is frozen too now that 0046 builds on it.
+VIEWER_ACCESS = BASELINE.with_name("0043_viewer_access.py")
+VIEWER_ACCESS_SHA256 = "af9ade14439ea6f4edfd31731bd8583f610e6843fa39de6d0a6e693215fc5476"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -800,6 +803,25 @@ def test_gate_market_inputs_migration_is_unchanged() -> None:
 def test_capital_reads_migration_is_unchanged() -> None:
     content = CAPITAL_READS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == CAPITAL_READS_SHA256
+
+
+def test_viewer_access_migration_is_unchanged() -> None:
+    content = VIEWER_ACCESS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == VIEWER_ACCESS_SHA256
+
+
+def test_downgrade_of_the_lost_authenticator_link_restores_the_previous_shape_exactly() -> None:
+    """TD-70: 0046's downgrade drops its two tables, its column, trigger and functions, and gives
+    the two functions of 0032 back word for word."""
+    command.downgrade(alembic_config(), "0043")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0043")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_viewer_access_restores_the_previous_shape_exactly() -> None:

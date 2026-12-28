@@ -540,6 +540,177 @@
         "title": "ArtifactOut",
         "type": "object"
       },
+      "AuthenticatorChangedOut": {
+        "properties": {
+          "next": {
+            "const": "login",
+            "title": "Next",
+            "type": "string"
+          },
+          "status": {
+            "const": "changed",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "next"
+        ],
+        "title": "AuthenticatorChangedOut",
+        "type": "object"
+      },
+      "AuthenticatorConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "email",
+          "password",
+          "code"
+        ],
+        "title": "AuthenticatorConfirmIn",
+        "type": "object"
+      },
+      "AuthenticatorLinkOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "reset_path": {
+            "title": "Reset Path",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "token",
+          "reset_path",
+          "expires_at"
+        ],
+        "title": "AuthenticatorLinkOut",
+        "type": "object"
+      },
+      "AuthenticatorStartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "credential": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "pattern": "^[^@\\s]+@[^@\\s]+$",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "maxLength": 100,
+            "minLength": 20,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "email",
+          "password"
+        ],
+        "title": "AuthenticatorStartIn",
+        "type": "object"
+      },
+      "AuthenticatorStartOut": {
+        "description": "``key``: confirm ``options`` with the security key and ask again. ``code``: the new\nsecret, shown once, to be confirmed with a code from it.",
+        "properties": {
+          "next": {
+            "enum": [
+              "key",
+              "code"
+            ],
+            "title": "Next",
+            "type": "string"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "totp_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Uri"
+          }
+        },
+        "required": [
+          "next"
+        ],
+        "title": "AuthenticatorStartOut",
+        "type": "object"
+      },
       "Balance": {
         "properties": {
           "asset": {
@@ -1254,6 +1425,22 @@
             "title": "As Of",
             "type": "string"
           },
+          "authenticator_change_is_new": {
+            "title": "Authenticator Change Is New",
+            "type": "boolean"
+          },
+          "authenticator_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authenticator Changed At"
+          },
           "context": {
             "enum": [
               "viewer",
@@ -1273,6 +1460,8 @@
           "active_account_id",
           "accounts",
           "admin_view_available",
+          "authenticator_changed_at",
+          "authenticator_change_is_new",
           "expires_at",
           "as_of"
         ],
@@ -6286,6 +6475,88 @@
         ]
       }
     },
+    "/api/v1/auth/authenticator-reset/confirm": {
+      "post": {
+        "operationId": "confirm_api_v1_auth_authenticator_reset_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthenticatorConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorChangedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/authenticator-reset/start": {
+      "post": {
+        "operationId": "start_api_v1_auth_authenticator_reset_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthenticatorStartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorStartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/context": {
       "post": {
         "operationId": "context_api_v1_auth_context_post",
@@ -7715,6 +7986,59 @@
           }
         },
         "summary": "User Status",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/users/{user_id}/authenticator-reset": {
+      "post": {
+        "operationId": "create_authenticator_link_api_v1_platform_users__user_id__authenticator_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorLinkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Authenticator Link",
         "tags": [
           "platform"
         ]
