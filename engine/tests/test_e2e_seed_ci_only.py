@@ -127,8 +127,11 @@ def test_the_users_path_runs_with_both_variables_exactly_true(
 
     monkeypatch.setattr(seed, "create_engine", lambda _url: Engine())
     monkeypatch.setattr(seed, "seed_user", lambda _engine, label, _keys: {"label": label})
+    sample_runs: list[object] = []
+    monkeypatch.setattr(seed, "seed_sample_run", sample_runs.append)
     monkeypatch.setattr(seed.sys, "argv", ["e2e_seed.py"])
     seed.main()
+    assert len(sample_runs) == 1
     assert [u["label"] for u in json.loads(stack.read_text())] == ["A", "B", "C", "O"]
 
 
