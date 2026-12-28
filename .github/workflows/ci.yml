@@ -176,9 +176,11 @@ jobs:
         run: uv run --locked pre-commit run gitleaks --all-files --show-diff-on-failure
       - name: Bandit
         # TD-27: every Python package, engine, risk and backtest included; tests excluded. TD-73:
-        # tests/chaos holds programs that start and stop containers, so it is read too. Written
-        # without a leading ./, or the pattern for tests below would leave it out.
-        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src tests/chaos -x '*/tests/*,*/container_tests/*'
+        # tests/chaos holds programs that start and stop containers, so it is read too, like
+        # db, risk/e2e, .github/zap and spikes. Written without a leading ./, or the pattern for
+        # tests below would leave tests/chaos out. The baseline holds one judged point (B101 in
+        # migration 0009, which a test keeps unchanged, so it cannot carry a mark of its own).
+        run: uv run --locked bandit -r libs api .github/scripts .github/zap scripts engine risk/src risk/e2e backtest/src db spikes tests/chaos -x '*/tests/*,*/container_tests/*' -b .github/bandit-baseline.json
       - name: pip-audit (locked dependencies)
         run: |
           uv export --locked --no-emit-workspace --no-hashes --format requirements-txt > "$RUNNER_TEMP/req.txt"

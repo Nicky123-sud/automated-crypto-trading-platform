@@ -71,16 +71,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
-## 2026-12-28 TD-73 Part B (#453): the security scan also reads the chaos programs (Claude Code, cloud session)
-- **Objective:** Bandit in CI reads `tests/chaos`, whose programs start and stop containers.
-- **Implementation completed:** the folder is added to the Bandit step.
-- **Technical decisions:** no rule is skipped and no exception is added.
-- **Files changed:** `.github/workflows/ci.yml`, CI_CD_STRATEGY, this file.
-- **Tests executed (VERIFIED, local):** the exact CI command read 212 files instead of 209, the three new ones being the chaos programs, and found nothing.
-- **Security findings:** none in `tests/chaos`.
-- **Known limitations:** `db/`, `risk/e2e`, `.github/zap` and `spikes` are still not read by Bandit in CI. Run by hand, it reports 11 points there, all of kinds that are marked with a reason elsewhere in the repository; none is judged here.
+## 2026-12-28 TD-73 Part B (#453): the security scan reads every folder of ours (Claude Code, cloud session)
+- **Objective:** Bandit in CI reads all our Python code outside the tests, and also `tests/chaos`, whose programs start and stop containers.
+- **Implementation completed:** `tests/chaos`, `risk/e2e`, `db`, `.github/zap` and `spikes` are added to the Bandit step. The 11 points it reported there are judged: ten in `risk/e2e` are marked in the code with their rule and reason, and one is in a baseline file.
+- **Technical decisions:** no rule is skipped and no level is lowered. The point in migration 0009 (an `assert` that only a downgrade reaches) cannot carry a mark, because a test keeps every merged migration unchanged. The baseline names that one rule in that one file; any other rule there, and the same rule elsewhere, still fails the step.
+- **Files changed:** `.github/workflows/ci.yml`, `.github/bandit-baseline.json`, `risk/e2e/` (comments, and two lines split), CI_CD_STRATEGY, this file.
+- **Tests executed (VERIFIED, local):** the exact CI command passes. On a copy, an `assert` added to migration 0010 and an unsafe call added to 0009 each made it fail. Lint, format and types pass.
+- **Security findings:** none of the 11 points is a weakness: fixed commands without a shell, a fixed address on the same machine, and a folder inside a container.
+- **Known limitations:** the practice programs were not run again for the two split lines; CI runs them.
 - **Outstanding dependencies:** the independent review and the owner's "merge N" (critical: a security workflow). Part A (documents) is separate.
-- **Next recommended task:** the folders named above, as a step of their own.
+- **Next recommended task:** Part A of TD-73.
 
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
 - **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
