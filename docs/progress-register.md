@@ -114,6 +114,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-28 TD-73 Part A (#453): the status documents say what the code does (Claude Web, cloud session)
+- **Objective:** a reviewer or a new session no longer reads "not built" for a control that works.
+- **Implementation completed:** every status in FINANCIAL_SAFETY_SPEC, SYSTEM_ARCHITECTURE and the traceability matrix was compared with the code, and each built one now names its test. What is built but was never run against an exchange says so. Documents only.
+- **Technical decisions:** no value changed. Three rows showed owner decisions as open that are approved: O12 (A44), O10 (A45) and O4 (A53). "Built" is never written for a gate: the evidence still owed is named.
+- **Files changed:** the three documents and this entry.
+- **Tests executed (VERIFIED):** the governance check; every file named in a changed line exists in the repository (checked by a script).
+- **Security findings:** none.
+- **Known limitations:** Part B (Bandit on `tests/chaos`) is a CI change and stays open. DATABASE_ARCHITECTURE and the register's status table were not checked again.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (financial safety document).
+- **Next recommended task:** TD-73 Part B, when it is marked READY.
+
 ## 2026-12-27 S3-16 Part B, the code (#424): no fixed target, and a report that counts refused entries (Claude Web, cloud session)
 - **Objective:** the strategies can be judged on 1h and 4h candles, and the report says what the limits refused and what it does not simulate.
 - **Implementation completed:** `TrendEmaRsi` has no profit target any more; it leaves when the averages cross back, or at its stop. Every backtest report counts refused entries by reason and lists the rules no backtest applies (daily pause, drawdown halt, permission gate); the walk-forward report carries the same list. Report versions `s3-04/v3` and `s3-05/v3`; the sideways study and the paper comparison refuse older reports.

@@ -55,26 +55,28 @@ flowchart TB
 | tradecore | `libs/tradecore` | Decimal money, exchange rounding, sizing, risk ceilings, metrics, key-permission checks, no-float lint | **Built** (S1-06, S1-07, S1-10) |
 | Engine guard | `engine/guard` | Refuses any config that is live, force-entry, position-adjustment, non-spot, margin, has credentials, or uses pairs outside BTC/USDT, ETH/USDT and BNB/USDT (A30) | **Built** (S1-04, S1-11) |
 | Candle downloader | `engine/downloader` | Public monthly archives, SHA-256 verified, idempotent insert, gap report | **Built** (S1-08) |
-| Order-book recorder | `engine/recorder` | Public diff-depth plus trades, sequence-checked local book, snapshots | PR #26 (S1-09) |
+| Order-book recorder | `engine/recorder` | Public diff-depth plus trades, sequence-checked local book, snapshots | **Built** (S1-09) |
 | Key-check CLI | `engine/keycheck` | Testnet key verdict, fail closed | **Built** (S1-10) |
-| Database | `db/` | Alembic migrations, roles, grants | **Built**: baseline 0001 |
-| Local stack | `infra/compose` | TimescaleDB, Redis, Freqtrade (dry-run), pinned by digest, bound to 127.0.0.1 | **Built** (S1-04) |
+| Database | `db/` | Alembic migrations, roles, grants, row-level security per account | **Built**; the migrations are listed in [DATABASE_ARCHITECTURE.md](DATABASE_ARCHITECTURE.md) |
+| Local stack | `infra/compose`, `scripts/afrikafx.py` | Database, Redis, risk service, API, dashboard, feeds and Freqtrade (dry-run), pinned by digest, bound to 127.0.0.1; one command starts it | **Built** (S1-04, S6-14 Part A); the 72-hour run is owed |
 | Terraform | `infra/terraform` | Platform and watchdog account skeletons; validate only | **Built** (S1-12), never applied |
-| API | `api/` | FastAPI: auth, RBAC, audit, market/portfolio/halt endpoints, control | Planned (Phase 2) |
-| Dashboard | `web/` | Next.js, phone-first owner UI | Planned (Phase 2) |
-| Market feed | `engine/marketfeed` | Public tickers into Redis | Planned (S2-07) |
+| API | `api/` | FastAPI: sign-in, roles, audit, market, portfolio, risk, orders, strategies, halt | **Built** (Phase 2, and the reads of Phases 3, 4 and 6) |
+| Dashboard | `web/` | Next.js, phone-first | **Built** (Phase 2; design system S2-15). The capital page is in work (#71) |
+| Market feed | `engine/marketfeed` | Public tickers into Redis, for display only (TD-11) | **Built** (S2-07); the owner's 24-hour run is owed (#41) |
 | Stored market data | `engine/marketdata`, `engine/recorder` | Two opt-in services: closed candles every minute with gap repair, and order books with trades. Public data, their own database role | **Built** (S3-15); 24-hour run outstanding |
-| Strategy base | `engine/strategy/` (`base.py`, `risk_client.py`, `guards.py`) | Signals only; final, fail-closed sizing and risk callbacks; every entry carries an enforced stop; forbidden overrides and imports refused. Refuses every entry outside backtesting until the risk-service client (S4-09) | **Built** (S3-01); risk-service client planned (S4-09) |
-| Backtest realism | `backtest/` | Fill rules, cost model, walk-forward | Planned (Phase 3) |
-| Risk service | `risk/` | Approvals, gate, limits, halt, kill switch, reconciler, ledger | Planned (Phase 4); see [RISK_ENGINE_ARCHITECTURE.md](RISK_ENGINE_ARCHITECTURE.md) |
+| Strategy base | `engine/strategy/` (`base.py`, `risk_client.py`, `risk_http.py`, `guards.py`) | Signals only; final, fail-closed sizing and risk callbacks; every entry carries an enforced stop; forbidden overrides and imports refused. Outside backtesting an entry needs the risk service's signed approval | **Built** (S3-01, S4-09) |
+| Backtest realism | `backtest/` | Fill rules, cost model, walk-forward, G1 and G2 verdicts | **Built** (S3-02 to S3-05, S3-12); no strategy has been judged yet |
+| Risk service | `risk/` | Approvals, gate, limits, halt, practice books, monitor | **Built** for practice accounts; every entry is still refused, because the gate has no approved thresholds (#64). The L3 step (S4-08) and testnet accounts are planned; see [RISK_ENGINE_ARCHITECTURE.md](RISK_ENGINE_ARCHITECTURE.md) |
+| Practice feed and launcher | `engine/practicefeed`, `engine/launcher` | Prices, equity, reconciliation and market inputs of a practice account; the bot starts only with the approved configuration | **Built** (S4-21 to S4-23, S4-28) |
+| Order execution, reconciler, ledger | `engine/{execution,reconcile,ledger}` | Order lifecycle with fixed ids, comparison with the exchange, realised profit | **Built and tested without an exchange**; no service runs them yet (#327), and no testnet order was sent |
 | ML | `ml/` | Features, labels, registry, filter, drift, regime | Planned (Phase 5); see [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) |
 | Watchdog | `watchdog/` | Independent detection and halt | Planned (Phase 6) |
 
-## 4. Backend (API) architecture (Phase 2; skeleton built in S2-01)
+## 4. Backend (API) architecture
 
 ### 4.1 Built (S2-01): `api/`, package `tradeapi`
 
-A uv workspace member (`api/pyproject.toml`). It has no user model yet: accounts, memberships and row-level security start at S2-02 (ADR-012).
+A uv workspace member (`api/pyproject.toml`). Accounts, memberships and row-level security came with S2-02 (ADR-012).
 
 | Module | Responsibility |
 |---|---|
@@ -119,12 +121,12 @@ The API image installs neither `backtest` nor `boto3` (`api/tests/backtests/test
 
 The account always comes from the session, never from a parameter. The Freqtrade client is standard-library HTTP with a 2 s timeout, Basic auth from settings (never logged), JSON parsed with `parse_float=Decimal`. `api/openapi.json` is generated by `api/scripts/export_openapi.py` from the production route set; a test fails when the committed copy is stale.
 
-### 4.3 Planned
+### 4.3 Rules every route follows (built)
 
-- FastAPI app factory, Pydantic v2 contracts, SQLAlchemy Core (async), structlog JSON logs with redaction, and one error model `{code, message, request_id}`.
-- Versioned `/api/v1`. Every route declares a minimum role; an undeclared route stops the app from starting (S2-04).
+- Pydantic v2 contracts, SQLAlchemy Core (async), structlog JSON logs with redaction, and one error model `{code, message, request_id}`.
+- Versioned `/api/v1`. Every route declares a minimum role; an undeclared route stops the app from starting (S2-04, `api/tests/rbac/test_startup_check.py`).
 - Database role `api_app`: least privilege; INSERT and SELECT only on the audit log.
-- Owner actions: a WebAuthn assertion bound to `{action, payload hash}`, plus a typed confirmation (S2-05).
+- Owner actions: a WebAuthn assertion bound to `{action, payload hash}`, plus a typed confirmation (S2-05, `api/tests/owner/test_stepup.py`).
 - The OpenAPI schema is exported to `api/openapi.json` and drives the typed web client.
 
 ## 5. Frontend architecture (Phase 2; foundation built in S2-09)
@@ -139,17 +141,17 @@ The account always comes from the session, never from a parameter. The Freqtrade
 - Overview (S2-10, `/`, inside the shell once the session is known; `web/src/features/overview/`): halt banner (account and platform rows separately; a failed read says "halt state unavailable", never "running"), price tiles (one `GET /api/v1/prices`, then `WS /api/v1/ws/prices`; polling every 5 s while the socket is down; a pair is stale after 31 s of silence or when the relay says so), portfolio value and key metrics with a source badge (`UNAVAILABLE` with the reason, never zero; win rate never alone), then the candlestick chart. Everything is for the active account only and remounts on an account switch; no platform total across accounts. No order, trade or control action.
 - Chart: TradingView Lightweight Charts 5.3.0 (Apache-2.0, owner approval 8 Dec 2026, 01:36 UTC) with fancy-canvas 2.1.0 (MIT); 1m, 5m, 15m, 1h, 4h and 1d; zoom, pan and crosshair from the library; an `extend` hook for later volume, indicators and trade markers. `web/src/features/overview/chartData.ts` is the one file allowed to turn a Decimal string into a JavaScript number, to plot it only (ESLint exception with its reason). The attribution logo stays on and `web/NOTICE` keeps the upstream NOTICE. CSP: the library injects one fixed `<style>` for that logo; its SHA-256 is allowed in `style-src` (`CHART_STYLE_HASH` in `proxy.ts`), never `unsafe-inline`; `web/src/chart-csp.test.ts` recomputes the hash from the installed bundles.
 
-**Still planned:**
+**Rules of every page (built):**
 - Phone-first (NFR-08). Every money value is rendered from Decimal strings.
 - Every figure carries a data-source badge (`LIVE`, `TESTNET`, `SIMULATED` for dry-run or backtest, `UNAVAILABLE` when there is no fresh value); sources are never mixed in a total. A value that cannot be obtained is shown as unavailable, never as zero or a stale number (constitution section 4.3). **Rule (TD-26): unavailable means no value; never substitute a value; HALTED is always visible.** Market data names itself (`LIVE MARKET DATA`, `MARKET DATA UNAVAILABLE`, TD-25) so it is never read as the trading environment (TESTNET / SIMULATED) or the execution state (HALTED). Regression tests in `web/src/features/overview/Overview.test.tsx` fail if either rule breaks.
-- "Not trading because" panel and emergency stop (Phases 4 and 6). The halt banner is built (S2-10).
+- "Not trading because" (S4-06 Part A, `web/src/features/gate/`), the emergency stop (S6-05 Part A, `web/src/features/emergency-stop/`) and the halt banner (S2-10) are built. Stopping by Telegram is planned (S6-05 Part B).
 
 ## 6. Infrastructure
 
 | Environment | Where | State |
 |---|---|---|
 | Local | Docker Compose on the owner's machine; ports on 127.0.0.1 | **Built** |
-| CI | GitHub Actions: `quality`, `security`, `database`, `stack`, `terraform`, `governance-checks` (required) | **Built** |
+| CI | GitHub Actions. `governance-checks` needs every other job of `ci.yml`; the ruleset requires it, `automerge-policy` and CodeQL | **Built** |
 | Cloud dry-run | Platform account: one Graviton EC2 with an Elastic IP, Secrets Manager, CloudWatch, SES, encrypted S3 backups; watchdog account: Lambda and SNS | Planned (Phase 6); needs written spend approval (S6-01) |
 
 - Deploys use GitHub OIDC to SSM: no SSH and no stored AWS keys.
@@ -160,11 +162,11 @@ The account always comes from the session, never from a parameter. The Freqtrade
 
 | From → to | Contract | Status |
 |---|---|---|
-| Engine → risk | `ApprovalRequest` / `ApprovalResponse` v1, Decimal strings, 1 s timeout, refuse on any failure | Planned (S4-02) |
-| Market feed → API | Redis `prices.<symbol>`: `{symbol, bid, ask, last, exchange_ts, received_ts, source}` | Planned (S2-07) |
-| API → web | OpenAPI `api/openapi.json`; every payload has `source` and `as_of` | Planned (S2-08) |
+| Engine → risk | `ApprovalRequest` / `ApprovalResponse` v1, Decimal strings, 1 s timeout, refuse on any failure; both directions signed | **Built** (S4-02, TD-17, S4-09) |
+| Market feed → API | Redis `prices:last:<SYMBOL>`: `{symbol, bid, ask, last, exchange_ts, received_ts, source}` | **Built** (S2-07) |
+| API → web | OpenAPI `api/openapi.json`; every payload has `source` and `as_of` | **Built** (S2-08) |
 | Watchdog → API | Set-halt-only credential | Planned (S6-07) |
-| Everyone → database | Migrations only; role-scoped grants | **Built** (0001) |
+| Everyone → database | Migrations only; role-scoped grants | **Built** |
 
 ## 8. Separation of financial data responsibilities
 
