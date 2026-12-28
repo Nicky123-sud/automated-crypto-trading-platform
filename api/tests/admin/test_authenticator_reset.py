@@ -183,6 +183,11 @@ def test_the_person_is_told_at_the_first_sign_in_after_it(
         browser.clock.now += 61
         browser.sign_in(renewed)
         seen.append(browser.client.get(f"{AUTH}/session").json())
+        # Switching the account makes a new session of the same sign-in: the notice stays as it was.
+        switched = browser.post("/account", {"account_id": str(user.accounts[0])})
+        assert switched.status_code == 200
+        after = browser.client.get(f"{AUTH}/session").json()
+        assert after["authenticator_change_is_new"] == seen[-1]["authenticator_change_is_new"]
     assert [s["authenticator_change_is_new"] for s in seen] == [True, False]
     assert seen[0]["authenticator_changed_at"] == seen[1]["authenticator_changed_at"]
     changed = datetime.fromisoformat(seen[0]["authenticator_changed_at"])

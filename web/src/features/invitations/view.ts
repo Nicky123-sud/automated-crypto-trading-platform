@@ -100,7 +100,7 @@ export function resetRequest(user: UserRow): StepUpRequest {
         name: "What happens",
         value:
           "You get a link that works once and for 24 hours. Their password changes only when they use it, with " +
-          "their own authenticator code. An earlier link stops working.",
+          "their own authenticator code. An earlier link, also one for a new authenticator, stops working.",
       },
     ],
   };
