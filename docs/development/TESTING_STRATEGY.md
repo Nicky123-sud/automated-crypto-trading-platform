@@ -20,7 +20,7 @@
 | Practice trade, refusals | Orders filled in parts and every limit, each case once more with its check switched off, which must be noticed (#335) | `risk/e2e/practice_refusals.py` | `risk/e2e/` | CI `practice-failures` |
 | Testnet integration | Partial fills, duplicates, restart mid-order, stops | pytest plus harness | Owner's machine (HTTP 451 to CI) | Per issue, evidence recorded |
 | Adversarial | Attacker goals fail | pytest | Part A (S4-14): `risk/tests/test_adversarial_*.py`; Part B: `tests/adversarial` | CI (Phase 4+; Part A in the risk-service step) |
-| Chaos | Failure injection, recovery | scripts | `tests/chaos` | Phase 7 |
+| Chaos | Failure injection, recovery: C1 (database restart during a halt) and C2 (Redis gone for a minute) passed a trial and wait for the run on the owner's computer | scripts on a throwaway stack | `tests/chaos`; its safeguards, and that each scenario can fail: `engine/tests/test_chaos_safeguards.py` | The scenarios only on the owner's computer, never in CI (A69); the safeguard tests in CI. The rest: Phase 7 |
 | Drills | Kill switch, watchdog, restore | harness | reports in `docs/reports/` | Phases 4, 6, 7, then monthly |
 | Strategy validation | G1/G2 gates with realism costs | `backtest/` | private store plus a redacted summary | Phase 3+ |
 

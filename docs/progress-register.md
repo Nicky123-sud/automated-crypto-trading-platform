@@ -82,6 +82,25 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the reference pictures (the menu changed; after #87), independent review and the owner's "merge N".
 - **Next recommended task:** postings for practice trades (#327), which would fill this ledger.
 
+## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
+- **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
+- **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
+- **Technical decisions:** the CI seed stores one run, because pages with made-up answers are already covered by the `matrix` pictures. Every value in it is made up and its name is `sample_not_a_result` (A32). The seed still refuses to run outside GitHub Actions. The page has no "sample" label of its own: the name says it, beside the SIMULATED label.
+- **Files changed:** `.github/scripts/e2e_seed.py`, `web/e2e/backtests.spec.ts`, `engine/tests/test_e2e_seed_ci_only.py`, BROWSER_TESTS, the S3-11 ticket (B1 and C2 were merged but still shown as READY), BACKLOG, this file.
+- **Tests executed (VERIFIED, cloud session):** the sample run was stored in a throwaway database with every migration, and read with the API's own query and answer. The page checks of both new tests passed in Chromium on that answer. The seed's 34 tests, Ruff, mypy, types and ESLint passed. The sign-in steps, the API's refusal and Firefox: CI only.
+- **Security findings:** none. No product code changed.
+- **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
+- **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
+- **Next recommended task:** #432, the recovery and refusal tests.
+## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
+- **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
+- **Implementation completed:** ADR-019 (Provisional), its rows in the ADR index and the decision register (P18), and a line in the owner decision queue. Documents only: no code, threshold or migration.
+- **Findings (VERIFIED on `969e72f`):** a stored G2 result cannot be matched with an approved configuration today, because its hash covers the test run's settings; the gate runs before sizing, so depth has no order size yet; a recorded practice sale names no strategy.
+- **Tests executed:** the governance check passes.
+- **Security findings:** none. **Known limitations:** eight questions stay open for the owner, and each unanswered one keeps its input unavailable.
+- **Outstanding dependencies:** the owner's "merge N"; #64 (values), #223 (regime rule), #324 (complete candles).
+- **Next recommended task:** the owner's answers to questions 3 to 7, then S4-28 step 2.
+
 ## 2026-12-27 S6-12 (#302): the alerts on the dashboard (Claude Code, cloud session)
 - **Objective:** whoever looks at the dashboard sees what is wrong with the practice account, and an empty list is never false comfort.
 - **Implementation completed:** `GET .../alerts/history` (paged) and `GET .../alerts/count`; the Notifications page (what is wrong now, the earlier alerts, "Mark as seen" for the account owner) and a bell with the number in the top bar of the account view.
@@ -182,6 +201,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** a practice stop is confirmed by the bot's own list, because a simulated stop is on no exchange. A stricter limit per account does not exist yet, so it is null. The unrealised result does not include the fee of selling. NOT VERIFIED: the compose mount in a running stack (CI).
 - **Outstanding dependencies:** The Risk Management page (Part B) and the Positions page (#298) follow.
 - **Next recommended task:** #297 Part B and #298, the two pages.
+
+## 2026-12-27 S7-02 Part A (#94): scripts for the first two chaos scenarios (Claude Web, cloud session)
+- **Objective:** the owner can prove on their own computer that a halt survives a database restart, and that nothing looks live or lets anyone in while Redis is gone.
+- **Implementation completed:** two scenarios in `tests/chaos` on a throwaway stack of their own, and the safeguards of A69: refuses in CI and in a cloud session, with an exchange key variable set, with Docker or a service address elsewhere, without `dry_run: true`, when anything would be shared with the owner's stack, and without a typed "yes". There is no option that skips one.
+- **The run that counts, on the owner's computer, is NOT done.** A trial of both in the cloud workspace, allowed once by the owner on 27 Dec 2026, 19:36 UTC, passed on the first try (VERIFIED): [phase-07-chaos.md](reports/TEST_REPORTS/phase-07-chaos.md). It ticks no criterion.
+- **Technical decisions:** the stack is the real `compose.yaml` with a small file on top for ports, network and image names, so a scenario tests what the owner runs. The check reads what Compose would start, not that file. Keys are made up in memory. C1 clears the halt at the end, in its own database, and asks again: otherwise a refusal for another reason could look like a pass. C2 needs a live price first, and its prices afterwards must be newer than the outage. The kill at each step of a trade is #335 and is not repeated here.
+- **Files changed:** `tests/chaos/`, `engine/tests/test_chaos_safeguards.py`, `pyproject.toml` (type check and lint cover the folder), runbook, testing strategy, ticket file, BACKLOG, the empty report `docs/reports/TEST_REPORTS/phase-07-chaos.md`.
+- **Tests executed (local, VERIFIED):** 60 safeguard and scenario tests with a fake `docker`, one of them against the real compose files; engine suite 1,521 passed, 4 skipped (testnet key); mypy, Ruff and the governance check clean. The SQL of C1 was tried on a fresh migrated database, without a restart.
+- **Security findings:** none. Bandit on `tests/chaos` finds nothing.
+- **Known limitations:** the CI security job does not run Bandit on `tests/chaos`; adding it changes a security workflow and needs its own approval. The price stream over WebSocket is not looked at in C2, only the prices read.
+- **Outstanding dependencies:** the owner's run of C1 and C2; #94 stays open for it and for Phase 6. C3 is not approved.
+- **Next recommended task:** S4-28 step 1 (#426), the proposal for the gate's inputs.
 
 ## 2026-12-27 TD-62 (#420): no entry on an equity value from before the last fill (Claude Web, cloud session)
 - **Objective:** the 2% daily loss limit, the capital floor, the sizing and the caps see every loss that is already in the books.
