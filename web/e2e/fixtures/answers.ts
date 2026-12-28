@@ -19,7 +19,7 @@ import type {
   Prices,
   SystemHealth,
 } from "../../src/api/client";
-import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, PositionItem, PositionsAnswer, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
+import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
 import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
@@ -240,6 +240,24 @@ const risk = (state: FixtureState): RiskAnswer => {
   };
 };
 
+const capital = (state: FixtureState): CapitalAnswer => {
+  const { equity, capital: own } = risk(state);
+  const funds = { cash: "900.00", reserved: "50.05", free: "849.95", free_reason: null, in_positions: "100.00", in_positions_reason: null };
+  return { source, reason: null, as_of: T, equity, capital: own, funds: { ...known, ...funds } };
+};
+const posting = { recorded_at: T, reverses: null, pair: "BTC/USDT", currency: "USDT", in_result: false };
+const postings: PostingPage = {
+  source,
+  ...known,
+  as_of: T,
+  next_cursor: "next",
+  items: [
+    { ...posting, id: 3, type: "reversal", reverses: "realised_pnl", amount: "-2.00" },
+    { ...posting, id: 2, type: "fee", amount: "-0.10", in_result: true },
+    { ...posting, id: 1, type: "realised_pnl", amount: "2.00" },
+  ],
+};
+
 const position: PositionItem = {
   pair: "BTC/USDT",
   quantity: "0.0020",
@@ -356,6 +374,8 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     "/platform/users": users,
     [`/accounts/${ACCOUNT_ID}/activity`]: activity,
     [`/accounts/${ACCOUNT_ID}/risk`]: risk(state),
+    [`/accounts/${ACCOUNT_ID}/capital`]: capital(state),
+    [`/accounts/${ACCOUNT_ID}/capital/postings`]: postings,
     [`/accounts/${ACCOUNT_ID}/positions`]: positions,
     [`/accounts/${ACCOUNT_ID}/alerts`]: alerts(state),
     [`/accounts/${ACCOUNT_ID}/alerts/history`]: alertHistory,

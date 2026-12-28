@@ -18,6 +18,8 @@ COPY pyproject.toml uv.lock ./
 COPY libs/tradecore libs/tradecore
 COPY api api
 COPY backtest backtest
+# Research only (S5-02): its definition is in the lock file, its code is in no image.
+COPY ml/pyproject.toml ml/pyproject.toml
 COPY risk risk
 RUN uv sync --locked --no-dev --no-install-project
 
