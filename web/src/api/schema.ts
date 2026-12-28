@@ -1030,6 +1030,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/market-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Market Data */
+        get: operations["market_data_api_v1_system_market_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webauthn/credentials": {
         parameters: {
             query?: never;
@@ -1771,6 +1788,23 @@ export interface components {
              */
             status: "known" | "unknown";
         };
+        /** GapsOut */
+        GapsOut: {
+            /** Count */
+            count: number;
+            /**
+             * First
+             * Format: date-time
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date-time
+             */
+            last: string;
+            /** Missing */
+            missing: number;
+        };
         /** GateReasons */
         GateReasons: {
             /**
@@ -2020,6 +2054,30 @@ export interface components {
              * @constant
              */
             status: "logged_out";
+        };
+        /** MarketDataOut */
+        MarketDataOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Late After Seconds */
+            late_after_seconds: number;
+            /** Services */
+            services: components["schemas"]["MarketServiceOut"][];
+        };
+        /** MarketServiceOut */
+        MarketServiceOut: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "candles" | "recorder";
+            /** Running */
+            running: boolean;
+            /** Series */
+            series: components["schemas"]["SeriesOut"][];
         };
         /** MetricsOut */
         MetricsOut: {
@@ -2621,6 +2679,24 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** SeriesOut */
+        SeriesOut: {
+            gaps: components["schemas"]["GapsOut"] | null;
+            /** Last Complete At */
+            last_complete_at: string | null;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "1m" | "5m" | "15m" | "1h" | "4h" | "1d" | "book" | "trades";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "late" | "not_running" | "never";
+            /** Symbol */
+            symbol: string;
         };
         /** SessionEndedOut */
         SessionEndedOut: {
@@ -4778,6 +4854,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemHealthOut"];
+                };
+            };
+        };
+    };
+    market_data_api_v1_system_market_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketDataOut"];
                 };
             };
         };

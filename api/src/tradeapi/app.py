@@ -51,6 +51,7 @@ from tradeapi.risk_read.capital import router as capital_read_router
 from tradeapi.risk_read.routes import router as risk_read_router
 from tradeapi.settings import Settings, load_settings
 from tradeapi.strategies.routes import router as strategies_router
+from tradeapi.system.market_data import router as market_data_router
 from tradeapi.system.routes import router as system_router
 
 log = get_logger("tradeapi.app")
@@ -195,6 +196,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.state.settings = settings
     app.include_router(market_router)
     app.include_router(account_router)
+    app.include_router(market_data_router)  # TD-66: is the stored market data current
     app.include_router(system_router)  # S2-17: component health and the bot's state, read only
     app.include_router(environment_router)  # S2-16 Part A: which environment this is, verified
     app.include_router(webauthn_router)

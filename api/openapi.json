@@ -1802,6 +1802,36 @@
         "title": "FundsOut",
         "type": "object"
       },
+      "GapsOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date-time",
+            "title": "Last",
+            "type": "string"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "missing",
+          "first",
+          "last"
+        ],
+        "title": "GapsOut",
+        "type": "object"
+      },
       "GateReasons": {
         "properties": {
           "as_of": {
@@ -2489,6 +2519,63 @@
           "status"
         ],
         "title": "LogoutOut",
+        "type": "object"
+      },
+      "MarketDataOut": {
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "late_after_seconds": {
+            "title": "Late After Seconds",
+            "type": "integer"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/MarketServiceOut"
+            },
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked_at",
+          "late_after_seconds",
+          "services"
+        ],
+        "title": "MarketDataOut",
+        "type": "object"
+      },
+      "MarketServiceOut": {
+        "properties": {
+          "name": {
+            "enum": [
+              "candles",
+              "recorder"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesOut"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "running",
+          "series"
+        ],
+        "title": "MarketServiceOut",
         "type": "object"
       },
       "MetricsOut": {
@@ -4123,6 +4210,69 @@
           "total"
         ],
         "title": "RunPage",
+        "type": "object"
+      },
+      "SeriesOut": {
+        "properties": {
+          "gaps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GapsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_complete_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Complete At"
+          },
+          "series": {
+            "enum": [
+              "1m",
+              "5m",
+              "15m",
+              "1h",
+              "4h",
+              "1d",
+              "book",
+              "trades"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "current",
+              "late",
+              "not_running",
+              "never"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "series",
+          "state",
+          "last_complete_at",
+          "gaps"
+        ],
+        "title": "SeriesOut",
         "type": "object"
       },
       "SessionEndedOut": {
@@ -7675,6 +7825,27 @@
           }
         },
         "summary": "System Health",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/system/market-data": {
+      "get": {
+        "operationId": "market_data_api_v1_system_market_data_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketDataOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Market Data",
         "tags": [
           "system"
         ]
