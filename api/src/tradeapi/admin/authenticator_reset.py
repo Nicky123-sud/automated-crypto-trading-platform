@@ -290,9 +290,9 @@ async def start(body: AuthenticatorStartIn, request: Request, service: Service) 
                     reason, proved_by = await _key(conn, config, attempt, user_id, body.credential)
                 if reason == "ok":
                     out = await _new_secret(conn, attempt, user_id, proved_by)
-                    reason = "key" if out is None else "ok"
         if out is None:
-            await _refuse(conn, attempt, reason, user_id)
+            # "ok" here: the link ended while this request was being answered.
+            await _refuse(conn, attempt, "link" if reason == "ok" else reason, user_id)
         elif out.next == "code":
             await audit.record(conn, "auth.authenticator.reset_started", user_id, key=bool(keys))
     if out is None:
