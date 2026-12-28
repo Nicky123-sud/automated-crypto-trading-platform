@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 TD-68 (#448): a screen to give and take back read-only access (Claude Code, cloud session)
+- **Objective:** an account owner can let another person look at their account, see who may, and end it, without calling the API by hand.
+- **Implementation completed:** the page **Settings > Read-only access**; `GET /api/v1/accounts/{id}/viewers`; ending access by the line's id; migration 0043 (`viewer_access`, three functions, a trigger).
+- **Technical decisions:** the ticket asks for "who has access now". The owner decided on 8 Dec 2026 that a grant never tells whether an address has a login, and a list of memberships would tell exactly that. **The 8 Dec decision wins:** the list is the account owner's own record of the addresses they gave access to, the same with and without a login, and the page says so. An erased person's line stays, without the address: a line that vanished would also tell. Memberships from before get a line without an address, which a new grant never changes. `api_app` can no longer give access without a line.
+- **Files changed:** `db/migrations/versions/0043_viewer_access.py`, `api/src/tradeapi/admin/`, `api/src/tradeapi/auth/pii.py`, `web/src/features/settings/`, the page `/read-only-access`, the step-up list, tests, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, SECURITY_CONTROLS, THREAT_MODEL, RUNBOOK, DESIGN_SYSTEM.
+- **Tests executed (VERIFIED, cloud session):** database suite 1016 passed, API suite 2058 passed, risk suite 1010 passed, web suite 1069 passed. Among them: given, twice, ended by line and by address, unknown address, own address, disabled login, erased person, a login made later, access from before the migration, another account for reading, giving and ending, a viewer refused, direct table access, the down migration, 0040 frozen, and every route called as a viewer (RBAC matrix). A viewer whose access ended is refused on the next request. The page and Settings pass the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean.
+- **Security findings:** one fixed. Ending access by address did nothing while the login was disabled, so the access came back when the login was enabled again; it now ends in that case too.
+- **Known limitations:** the account owner can still learn that somebody had a login if a line loses its address after an erasure. An address without a login stays on the list until the account owner ends it. The browser test with a real key runs only in CI.
+- **Outstanding dependencies:** #446 first (this branch stands on it); independent review; critical (access rights, a migration with row-level security): the owner's "merge N".
+- **Next recommended task:** none in this lane without a new READY ticket.
+
 ## 2026-12-28 TD-66 (#446): the System Health page says whether market data is current (Claude Code, cloud session)
 - **Objective:** the owner sees for each pair and candle size when it was last complete, and what was missed.
 - **Implementation completed:** `GET /api/v1/system/market-data` (signed in) and a "Market data" part on the System Health page: 18 candle series and 6 order book and trade series, each with a state, the last complete time and the gaps still open.

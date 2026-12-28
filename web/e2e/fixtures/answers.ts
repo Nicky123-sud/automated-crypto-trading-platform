@@ -21,7 +21,7 @@ import type {
   SystemHealth,
 } from "../../src/api/client";
 import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
-import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey } from "../../src/api/security";
+import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
 export type FixtureState = (typeof STATES)[number];
@@ -139,6 +139,15 @@ const health: SystemHealth = {
 };
 
 const PAIRS = ["BTC/USDT", "ETH/USDT", "BNB/USDT"] as const;
+
+const viewers: Viewers = {
+  account_id: ACCOUNT_ID,
+  entries: [
+    { id: "00000000-0000-4000-8000-0000000000c1", email: "accountant@example.invalid", recorded: true, granted_at: T },
+    { id: "00000000-0000-4000-8000-0000000000c2", email: null, recorded: true, granted_at: T },
+    { id: "00000000-0000-4000-8000-0000000000c3", email: null, recorded: false, granted_at: T },
+  ],
+};
 
 /** The candle service runs with one late series and one with a gap; the recorder is off. */
 const marketData: MarketData = {
@@ -413,6 +422,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     "/strategies": strategies,
     [`/accounts/${ACCOUNT_ID}/signals`]: signals,
     [`/accounts/${ACCOUNT_ID}/exchange-key`]: exchangeKey,
+    [`/accounts/${ACCOUNT_ID}/viewers`]: viewers,
     "/platform/users": users,
     [`/accounts/${ACCOUNT_ID}/activity`]: activity,
     [`/accounts/${ACCOUNT_ID}/risk`]: risk(state),

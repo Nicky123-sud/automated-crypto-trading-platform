@@ -43,6 +43,7 @@ EXPECTED_ROUTES = {
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
     "POST /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,
+    "GET /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,  # TD-68
     "POST /api/v1/admin/users/{user_id}/erase": Declaration.PLATFORM_OWNER,  # TD-07
     # S2-14a: testnet exchange keys
     "GET /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
