@@ -114,6 +114,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-28 TD-71 (#451): the backtest stops for the day after a 2% loss (Claude Web, cloud session)
+- **Objective:** a judged run counts only the trades the risk engine would have allowed after a losing day.
+- **Implementation completed:** the UTC day, the loss and the limit moved into `tradecore.dayloss`; the risk service and the new `backtest.daily_pause` both call it. The runner and the walk-forward refuse entries until 00:00 UTC once 2% of the day's opening equity is lost, open positions included, and count them (`s3-04/v4`, `s3-05/v4`).
+- **Technical decisions:** open positions count at the lower of the previous close and the open; one that closes in the same candle still counts as open; a missing price pauses, as unknown equity does in the risk service. The fall later in a candle is not used, because that would refuse losing entries with knowledge of the future.
+- **Files changed:** `libs/tradecore/src/tradecore/dayloss.py`, `backtest/src/backtest/{daily_pause,fills,report,run,walkforward,paper_compare}.py`, `risk/src/riskengine/{daily_loss,pipeline,snapshots}.py`, tests, ADR-005, TESTING_STRATEGY, the tickets TD-71 and S3-16.
+- **Tests executed (VERIFIED, cloud session):** risk, backtest and library suites with a real database: 2,834 passed. Both rules agree at 1.999%, exactly 2%, just over, across midnight, and for 150 made-up accounts judged by `riskengine.pipeline`. Ruff, mypy, the no-float check and Bandit pass.
+- **Security findings:** none. No dependency, migration, workflow or limit changed; the risk service decides as before.
+- **Known limitations:** Freqtrade chose its entries without the pause, so a trade that a refused entry would have made room for is missing. The permission gate and the halt at the 10% floor are still not simulated. No judged run was made and no verdict exists.
+- **Outstanding dependencies:** independent review and the owner's "merge N"; then the four declared runs of #424.
+- **Next recommended task:** TD-69 (#449), the exchange's order rules kept current.
+
 ## 2026-12-27 S3-16 Part B, the code (#424): no fixed target, and a report that counts refused entries (Claude Web, cloud session)
 - **Objective:** the strategies can be judged on 1h and 4h candles, and the report says what the limits refused and what it does not simulate.
 - **Implementation completed:** `TrendEmaRsi` has no profit target any more; it leaves when the averages cross back, or at its stop. Every backtest report counts refused entries by reason and lists the rules no backtest applies (daily pause, drawdown halt, permission gate); the walk-forward report carries the same list. Report versions `s3-04/v3` and `s3-05/v3`; the sideways study and the paper comparison refuse older reports.

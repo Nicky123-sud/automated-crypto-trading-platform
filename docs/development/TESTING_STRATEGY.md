@@ -57,6 +57,8 @@ The inputs hash covers the candles, the strategy source, the config, the cost fi
 
 Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_db.py` (catalog, CI database). The run against the pinned image is local evidence for each PR.
 
+**The daily pause (TD-71).** `backtest.daily_pause` refuses entries for the rest of the UTC day after a 2% loss, in the runner and in the walk-forward. The rule is `tradecore.dayloss`, which the risk service uses too. `backtest/tests/test_daily_pause.py` gives the same made-up accounts to `riskengine.pipeline` and expects the same answer: at, under and over 2%, across midnight, and for 150 generated accounts.
+
 **Walk-forward and G2 (S3-05).** `backtest.walkforward.run` evaluates a strategy, seen as an intent source, over at least 5 rolling windows. In each window it tries every variant of a grid of at most 3 tuned parameters in sample. It picks the variant with the highest in-sample equity change at 1× costs, then tests that variant on the next period at 1× and 2× costs through the same realism layer. The standard library and `Decimal` only, with no NumPy or pandas (owner, 10 Dec 2026).
 - **No leakage.** In-sample and out-of-sample periods never overlap. A source is handed only its period's candles, plus a warm-up before it, and never a candle at or after the period's end. An intent at or after the end is refused.
 - **Look-ahead check.** Each out-of-sample run is repeated on the period cut short. If the entries before a cut change, the source looked ahead. Its window is void: it counts as unprofitable and is left out of the statistics. The comparison leaves out the last candle before the cut, because an honest entry there fills on the next candle, which the shortened run does not have.
