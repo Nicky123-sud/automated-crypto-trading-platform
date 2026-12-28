@@ -4,7 +4,7 @@
 |---|---|
 | ID | S3-11 |
 | Phase | 3: Trading research and backtesting |
-| State | Part A **DONE** (PR #252, `2cacb50`); Part B **DONE** (PR #253, `07ad29a`) except its Playwright case (after #181); B1 **READY** (batch 11e); the Phase 3 gate report needs real G1/G2 runs. #57 stays open |
+| State | Part A **DONE** (PR #252, `2cacb50`); Part B **DONE** (PR #253, `07ad29a`); B1 **DONE** (PR #259, `848d9a4`) and C2 **DONE** (PR #260, `aad5027`); the browser case of Part B **IN REVIEW** (#181 is merged); the Phase 3 gate report needs real G1/G2 runs. #57 stays open |
 | GitHub | #57 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:medium`, `type:feature`, `area:frontend`, `area:backend` |
 | Depends on | S3-04, S3-05, S3-10; S2-11 (Playwright in CI); reuses S2-10's chart library |
@@ -52,7 +52,7 @@ Revert the PR.
 4. **Metrics** are only those the runner wrote to the `metrics` JSONB.
 5. **Serving report bodies later** needs a separate read-only worker and the owner's approval of the S3 bucket's creation and spend (A42).
 
-## Part B: backtest pages (DONE, PR #253, `07ad29a`, except the Playwright case)
+## Part B: backtest pages (DONE, PR #253, `07ad29a`; browser case in review)
 
 | Item | Value |
 |---|---|
@@ -60,10 +60,10 @@ Revert the PR.
 | Critical? | No: UI only, no package, CSP unchanged |
 | Scope | `web/src/app/backtests/` (runs list, run detail) reading only Part A's endpoints; every value SIMULATED or UNAVAILABLE; report bodies and charts an explicit UNAVAILABLE state with the API's reason; verdict badge pass, fail, inconclusive or "not evaluated"; win rate never alone; admin context only (others get the forbidden state) |
 | Acceptance (met) | Vitest (18): no number on screen when the backend answers nothing; labels; the badge; role gating; win rate never alone. Screenshots at 390 px and 1440 px on the never-merged branch `screenshots/57-backtest-pages` |
-| Deferred | The Playwright end-to-end case waits for #181 (S2-11); not stubbed or faked |
+| Browser case | `web/e2e/backtests.spec.ts`, now that #181 is merged: the platform owner opens the list and one report, and an ordinary account cannot. The run is made up, named `sample_not_a_result` and stored by the CI seed, so the real API answers. Charts and the report body stay unavailable (Part A, limits 1 and 2) |
 | Rollback | Revert PR #253 |
 
-## B1: G1 verdict marked provisional while #223 is open (READY, batch 11e)
+## B1: G1 verdict marked provisional while #223 is open (DONE, PR #259, `848d9a4`)
 
 | Item | Value |
 |---|---|
@@ -71,7 +71,7 @@ Revert the PR.
 | Finding | R1 from Claude Web's review of #252: `backtest/g1.py` said no real verdict is recorded before the owner decides the sideways rule, but the runner records a G1 verdict on every new run |
 | Scope | No criterion changes. `g1.py` gains `SIDEWAYS_RULE_STATUS = "proposed"` (the owner's decision sets `"approved"`); the runner writes `g1rule_sideways` with that value (the key never starts with `g1_`, so it is never read as a criterion); the API's `VerdictOut` gains `provisional: bool` (true when the marker is `"proposed"` or absent on an evaluated run) and the fixed `provisional_reason` "The sideways-period rule awaits the owner's decision (#223)"; `api/openapi.json` and `web/src/api/schema.ts` regenerated; `g1.py`'s docstring corrected |
 | Tests | The runner records the marker; the API shows `provisional: true` for an evaluated run with the marker and for one without it, `false` for `"approved"`; `not_evaluated` runs unchanged; the forbidden-field check still passes |
-| Follow-up | C2 (stacked on B1): the pages show "fail (provisional)" and the reason |
+| Follow-up | C2 (**DONE**, PR #260, `aad5027`): the pages show "fail (provisional)" and the reason |
 | Rollback | Revert |
 
 ## Objective
