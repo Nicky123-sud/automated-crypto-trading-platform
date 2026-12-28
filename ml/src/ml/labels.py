@@ -137,16 +137,14 @@ def triple_barrier(  # noqa: PLR0913 - every input is explicit, as in backtest.f
         if filled.status == "open_at_end" or (filled.exit_time or limit) >= limit:
             # Nothing was touched before the time limit: the same trade, sold there.
             filled = trade("market", limit - timeframe)
-        if filled.status != "filled":
-            return Label(signal.id, signal.decided_at, None, filled.reason)
         return _labelled(signal, filled, limit + timeframe)
 
     return [label(signal) for signal in signals]
 
 
 def _labelled(signal: Signal, trade: Fill, known_from: datetime) -> Label:
-    assert trade.entry_price is not None  # noqa: S101 - a filled trade has both
-    assert trade.exit_price is not None  # noqa: S101
+    if trade.status != "filled" or trade.entry_price is None or trade.exit_price is None:
+        return Label(signal.id, signal.decided_at, None, trade.reason)
     net = (
         (trade.exit_price - trade.entry_price) * trade.quantity
         - trade.entry_costs.total
