@@ -4,10 +4,10 @@
 |---|---|
 | ID | S5-03 |
 | Phase | 5: Machine learning (conditional) |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | **READY** (marked by Claude Web on 28 Dec 2026 under A75), built on S5-02 |
 | GitHub | #76 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:high`, `type:feature`, `area:ml` |
-| Depends on | S5-02 |
+| Depends on | S5-02. The tool choice (S5-01) is no longer needed first (A75) |
 | Requirements | FR-13 (SDLC document 5.4) |
 
 ## Objective
@@ -29,7 +29,7 @@ Labels that ignore the stop or costs teach the model the wrong question.
 `ml/src/ml/labels.py`, tests.
 
 ## Dependencies
-S5-02.
+S5-02. The tool choice (S5-01) is no longer needed first (A75).
 
 ## Security considerations
 None special.
@@ -51,3 +51,26 @@ Branch `feat/<issue>-ml-labels`.
 
 ## Risks and rollback
 Low. Rollback: revert.
+
+## Ticket control
+(Added 28 Dec 2026 to bring the ticket to the full standard, EXECUTION_PROTOCOL section 6.)
+
+- **Prerequisites and approvals:** S5-02 and A75. It does not open #74, a trained model or any use in trading.
+- **Files (hypotheses until built):** `ml/src/ml/labels.py`, `ml/tests/test_labels.py`, `docs/architecture/ML_ARCHITECTURE.md`.
+- **API and data contracts:** no endpoint, message, table or migration.
+- **Rules it must share, not copy:** the fills of `backtest.fills` (a target must be traded through by one tick, a stop fills at the stop or at a worse open, the stop wins inside one candle) and the costs of `backtest.costs`.
+- **The stop** is the one the strategy had at the signal.
+- **Security and financial impact:** none on trading. The import test of S5-02 covers this file.
+- **Failure modes:** a missing candle, missing cost inputs, or a window that is not complete yet gives no label, with the reason. A label is never guessed.
+- **Implementation steps:** the outcome of one signal; its cost; the purge and the embargo; the tests.
+- **Migration and compatibility:** none.
+- **Test commands:** as in S5-02.
+- **Acceptance criteria, made exact:**
+  - [ ] Hand-built price paths for the target, the stop, the time limit, a gap below the stop and both barriers in one candle.
+  - [ ] The outcome equals what `backtest.fills.simulate` gives for the same trade.
+  - [ ] A win that costs more than it earned is not a win.
+  - [ ] An incomplete window gives no label.
+  - [ ] After the purge no training label's window overlaps the test window, and the embargo holds.
+- **Evidence:** the pull request and its CI run.
+- **Rollback:** revert the pull request; nothing else uses the file.
+- **Owner approvals:** A75 to start.

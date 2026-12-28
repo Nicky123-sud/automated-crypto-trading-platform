@@ -54,7 +54,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src risk/src engine/practicefeed engine/marketdata
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src ml/src risk/src engine/practicefeed engine/marketdata
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Capital ledger tests with coverage gate (S4-13, engine/ledger >= 95%)
@@ -113,6 +113,10 @@ jobs:
         run: >-
           uv run --locked pytest risk/tests --cov=risk/src --cov-branch
           --cov-fail-under=80 --cov-report=term-missing
+      - name: Feature tests with coverage gate (S5-02, ml >= 90%)
+        run: >-
+          uv run --locked pytest ml/tests --cov=ml/src --cov-branch
+          --cov-fail-under=90 --cov-report=term-missing
 
   quality-api:
     name: quality-api (API tests, coverage)
@@ -176,7 +180,7 @@ jobs:
         run: uv run --locked pre-commit run gitleaks --all-files --show-diff-on-failure
       - name: Bandit
         # TD-27: every Python package, engine, risk and backtest included; tests excluded.
-        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
+        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src ml/src -x '*/tests/*,*/container_tests/*'
       - name: pip-audit (locked dependencies)
         run: |
           uv export --locked --no-emit-workspace --no-hashes --format requirements-txt > "$RUNNER_TEMP/req.txt"
