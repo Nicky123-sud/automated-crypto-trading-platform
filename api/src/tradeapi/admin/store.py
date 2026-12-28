@@ -72,6 +72,7 @@ AdminAction = Literal[
     "account.strategy_config.withdrawn",
     "account.strategy_config.superseded",
     "account.strategy_config.refused",
+    "account.risk_limits.refused",
     "admin.halt.clear_refused",  # S4-07a: a clear without a valid incident report
     "admin.capital.refused",  # S4-03: starting capital already set, or a bad ratchet value
 ]

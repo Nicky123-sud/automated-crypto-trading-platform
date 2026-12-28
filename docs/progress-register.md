@@ -138,6 +138,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-29 TD-67 Part B (#447): the owner changes the account's own risk limits on the Risk page (Claude Web, cloud session)
+- **Objective:** an account's owner lowers their own limits, or goes back, with their security key, and knows beforehand what it does.
+- **Implementation completed:** `POST .../risk-limits` with step-up `risk.limits.change`, and `.../risk-limits/{change}/cancel`. The Risk page shows the platform's maximum, the account's own value, the value in force and a change that waits, and has the form for the owner. A viewer reads only.
+- **Technical decisions:** the warning of A76 stands in the confirmation, above the phrase and the key. It names today's loss or the present drawdown when the chosen limit is already passed, and says so when they are not known. The figures are read again just before. The Risk page and the Capital page now show the floor in use, not only the stored one, and none if the limits cannot be read. Zeros at the end of a value mean nothing. A refusal because of a halt is audited (`account.risk_limits.refused`).
+- **Files changed:** `api/src/tradeapi/risk_read/{limits,routes,store,capital}.py`, step-up and audit lists, `web/src/features/risk/`, the confirmation dialog (a place for warnings), `web/src/lib/money.ts`, tests, four documents.
+- **Tests executed (VERIFIED, cloud session):** API suite 2,058 passed and one failed, the list of step-up actions, which now names the new one (that file and every risk, role and contract test again: 1,121 passed); database suite 1,023 passed; risk suite 1,097 passed, with the floor compared with the risk service's; web suite 1,085 passed; accessibility and widths of every page 104 passed. The new browser test, the Risk, Capital and emergency-stop browser tests passed against a local backend with made-up users. Lint, types, build and the governance check clean. CI has not run yet (NOT VERIFIED).
+- **Security findings:** none. The route decides nothing itself: the database compares, keeps the time and writes the audit log.
+- **Known limitations:** limits per account do not apply in backtests. No password-only way: without a security key the limits cannot be changed.
+- **Outstanding dependencies:** Part A and #449 (this branch contains both); independent review and the owner's "merge N".
+- **Next recommended task:** #450 and the exchange snapshot of #424 keep their place in the merge order.
+
 ## 2026-12-28 TD-67 Part A (#447): an account's own stricter risk limits, database and risk service (Claude Web, cloud session)
 - **Objective:** an account's owner can lower their own risk per trade, daily loss and drawdown. 0.5%, 2% and 10% stay the most that is ever allowed.
 - **Implementation completed:** migration 0045 (`account_risk_limits`, with a first row for every account, and the functions to read, choose and cancel). The risk service uses the lower of the platform's value and the account's for every decision, and reads the account's again under its lock before an approval. Limits that cannot be read refuse with `account_limits_unknown`. Daily loss and drawdown now come from `config/risk.toml` too, still refused above the approved ceilings; before, two constants with the same values were used.

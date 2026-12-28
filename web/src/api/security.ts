@@ -40,6 +40,8 @@ export type Withdrawn = Schemas["WithdrawnOut"];
 // S6-05 Part A: the emergency stop and the clear (S4-07a).
 export type Stopped = Schemas["tradeapi__halt__routes__StopOut"];
 export type Cleared = Schemas["ClearOut"];
+// TD-67: the account's own, stricter risk limits.
+export type LimitsChanged = Schemas["LimitsChangedOut"];
 export type Payload = Record<string, unknown>;
 
 export interface Challenge {
@@ -171,6 +173,21 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
       send<Stopped>("POST", "/api/v1/halt/platform/stop", { payload, step_up: proof }),
     clearHalt: (payload: Payload, proof: StepUpProof) =>
       send<Cleared>("POST", "/api/v1/halt/clear", { payload, step_up: proof }),
+    changeLimits: (accountId: string, payload: Payload, proof: StepUpProof) =>
+      send<LimitsChanged>(
+        "POST",
+        "/api/v1/accounts/{account_id}/risk-limits",
+        { payload, step_up: proof },
+        { account_id: accountId },
+      ),
+    /** No key: the limits in force stay as they are. */
+    cancelLimits: (accountId: string, changeId: string) =>
+      send<Schemas["LimitsCancelledOut"]>(
+        "POST",
+        "/api/v1/accounts/{account_id}/risk-limits/{change_id}/cancel",
+        undefined,
+        { account_id: accountId, change_id: changeId },
+      ),
     exchangeKey: (accountId: string) =>
       call<ExchangeKeyStatus>(fetcher, EXCHANGE_KEY, { method: "GET" }, undefined, {
         account_id: accountId,

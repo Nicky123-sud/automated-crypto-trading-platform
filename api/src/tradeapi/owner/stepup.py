@@ -102,6 +102,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "capital.ratchet.set": ActionSpec("SET FLOOR RATCHET", "user"),
     # S4-13: the account owner states the USDT they moved by hand for a sweep instruction.
     "capital.sweep.confirm": ActionSpec("CONFIRM SWEEP", "account"),
+    # TD-67: the account owner changes the account's own risk limits (bound to all three values).
+    "risk.limits.change": ActionSpec("CHANGE LIMITS", "account"),
 }
 
 UNAVAILABLE: Final = ApiError(

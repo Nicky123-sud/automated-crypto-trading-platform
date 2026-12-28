@@ -12,7 +12,16 @@ from typing import Any
 
 import pytest
 from engine.ledger import accounting
-from riskengine import checks, daily_loss, equity, monitor, practice, reconciliation, snapshots
+from riskengine import (
+    capital,
+    checks,
+    daily_loss,
+    equity,
+    monitor,
+    practice,
+    reconciliation,
+    snapshots,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from test_practice_db import Practice, desk  # noqa: F401
@@ -164,3 +173,15 @@ def test_the_average_cost_is_the_ledgers_own() -> None:
     assert shown.opened_at == rows[0].filled_at
     with pytest.raises(positions.PositionError):
         positions.open_positions([replace(mine[0], side="sell")])
+
+
+@pytest.mark.parametrize("drawdown", ["0.10", "0.05", "0.000001"])
+@pytest.mark.parametrize("stored", ["900", "960"])
+@pytest.mark.parametrize("fraction", [None, "0.10", "0.02"])
+def test_the_floor_is_the_risk_services(drawdown: str, stored: str, fraction: str | None) -> None:
+    high = D(1050)
+    share = None if fraction is None else D(fraction)
+    theirs = capital.CapitalState(D(1000), D(stored), high, share is not None, share)
+    ratchet = None if share is None else high * (1 - share)
+    mine = store.Capital("simulated", D(1000), D(stored), START, ratchet)
+    assert mine.floor_in_use(D(drawdown)) == capital.effective_floor(theirs, D(drawdown))

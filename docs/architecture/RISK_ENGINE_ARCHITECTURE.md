@@ -100,6 +100,8 @@ The strategy base rounds a stop down to the pair's price tick before it asks. Wi
 ### 2.3 What the dashboard reads (S4-17, S4-18)
 `GET /api/v1/accounts/{account_id}/risk` and `.../positions` (`tradeapi.risk_read`) show the state the risk service decides on. They decide nothing, write nothing and never call the risk service. Freqtrade's database is not read (ADR-011).
 
+The limits in force are worked out as the service does it: the lower of the file's value and the account's own, from the same database function (TD-67). The floor is the one in use, on the Risk page and the Capital page: the highest of the stored floor, `C0 x (1 - drawdown in force)` and the ratchet's; a test compares it with `riskengine.capital`. If the limits cannot be read, no floor is shown. The owner changes the account's own limits on the Risk page. Before the key is asked for, the page says so if today's loss or the present drawdown already passes the chosen limit, or if that is not known: no new trade opens from then on, and open positions and their stops stay (A76).
+
 | Value | Source | Not known when |
 |---|---|---|
 | Limits | Platform maximums: `tradecore.config`. In force: the same `config/risk.toml` the risk service reads, mounted read only. A stricter value per account does not exist yet and is null | The file cannot be read |

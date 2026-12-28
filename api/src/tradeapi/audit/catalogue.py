@@ -60,6 +60,9 @@ EVENTS: Final[dict[str, Event]] = {
     "risk.limits.cancelled": Event(
         "risk", "info", "A waiting change of the risk limits was cancelled", ("version",)
     ),
+    "account.risk_limits.refused": Event(
+        "risk", "warning", "A change of the account's risk limits was refused", ("reason",)
+    ),
     "alert.acknowledge": Event("risk", "info", "An alert was marked as seen", ("kind",)),
     "account.exchange_key.stored": Event(
         "security", "warning", "An exchange key was stored", ("result",)

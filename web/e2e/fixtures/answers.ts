@@ -213,6 +213,7 @@ const risk = (state: FixtureState): RiskAnswer => {
       max_drawdown: limit("0.10"),
       pair_exposure: limit("0.30"),
       total_exposure: limit("0.60"),
+      waiting: null,
     },
     equity: { ...known, value: "1000.00", taken_at: T },
     daily_loss: {
@@ -227,7 +228,7 @@ const risk = (state: FixtureState): RiskAnswer => {
       pause_reason: paused ? "daily_loss_limit" : null,
       paused_at: paused ? T : null,
     },
-    capital: { ...known, starting: "1000.00", floor: "900.00", floor_updated_at: T, above_floor: "100.00" },
+    capital: { ...known, starting: "1000.00", floor: "900.00", floor_updated_at: T, above_floor: "100.00", drawdown_fraction: "0.000000" },
     exposure: {
       ...known,
       total: "100.00",
