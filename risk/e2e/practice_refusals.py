@@ -352,11 +352,15 @@ class Refusals(Run):
         self.refused("equity at the floor refuses an entry", entry, "capital_floor_breached")
 
     def stale_price(self) -> None:
-        """The feed dies: its last price is too old before its last equity is."""
+        """The feed dies: its last order rules and its last price are too old before its last
+        equity is. The rules refuse first; with fresh rules (TD-69) the old price still does."""
         client = self.client()
         self.hold(client, "BTC/USDT")
         self.stop("feed")
         time.sleep(32)
+        entry = self.ask(client, "ETH/USDT", "0.982")
+        self.refused("the exchange's order rules are too old", entry, "exchange_rules_unknown")
+        self.rows("UPDATE market_rules SET seen_at = now()")
         entry = self.ask(client, "ETH/USDT", "0.982")
         self.practice_feed()
         self.refused("a held pair's price is too old", entry, "exposure_unknown")
