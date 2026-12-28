@@ -36,6 +36,7 @@ from tradeapi.environment import log_environment
 from tradeapi.environment import router as environment_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.gate.routes import router as gate_router
+from tradeapi.halt.routes import read_router as halt_read_router
 from tradeapi.halt.routes import router as halt_router
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
@@ -206,6 +207,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(keys_router)  # S2-14a: testnet exchange keys
     app.include_router(strategies_router)  # S3-09a: owner-approved strategy configurations
     app.include_router(halt_router)  # S4-07a: emergency stop and clear
+    app.include_router(halt_read_router)  # TD-64: every halt, for the platform owner
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only

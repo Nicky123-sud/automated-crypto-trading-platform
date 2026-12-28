@@ -249,6 +249,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
 
+## 2026-12-28 TD-64 (#454): the platform owner sees and clears every halt (Claude Code, cloud session)
+- **Objective:** the only person who can clear a halt sees what is halted, for the platform and every account, on the page where they clear it.
+- **Implementation completed:** migration 0042 (`platform_halts`, read only); `GET /api/v1/halt/all`, for the platform owner in the admin view; the admin view of `/emergency-stop` lists every halt, the halted ones first, with a Clear button for each. After a stop or a clear the list is read again and compared, and after an account is cleared the page says whether the platform is still halted.
+- **Technical decisions:** account names are stored encrypted, so the function returns them as stored and the API opens them; a name that does not open is left out and logged, because it must not hide a halt. A missing halt row reads as unknown. The read has no request limit of its own, so that it never uses up the requests a stop needs. The stop comes first on the page. The choice to clear lists only what is halted or unknown.
+- **Files changed:** `db/migrations/versions/0042_platform_halts.py`, `api/src/tradeapi/halt/`, `api/openapi.json`, `web/src/features/emergency-stop/`, `web/src/api/`, tests, documents. The stop and clear endpoints are unchanged.
+- **Tests executed (VERIFIED, local):** database suite 966 passed; API suite 1,990 passed; web 1,038 passed, lint, types and build. New: the function is refused to a platform admin, to an account owner, to someone who names the owner, and to every other database role; the scope is restored and the policies on `halt_state` are unchanged; a failing read is an error; a missing row is unknown. In Chromium, with real sign-in and signatures, the owner saw and cleared the halt of another person, and the page said that the platform was still halted. Accessibility checks of both views passed (axe in both themes, keyboard, no sideways scrolling at 320 px). This page has no stored pictures.
+- **Security findings:** none.
+- **Known limitations:** the page cannot stop another person's account (out of scope). NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** the independent review and the owner's "merge N" (critical: a read across accounts, a new grant).
+- **Next recommended task:** TD-67 (#447), once the owner has chosen.
+
 ## 2026-12-27 S6-05 Part A (#87): the emergency stop in the dashboard (Claude Code, cloud session)
 - **Objective:** the owner can stop an account or the whole platform, and clear a halt, without calling the API by hand.
 - **Implementation completed:** page `/emergency-stop`, reached from a link at the top of every page. The account view stops that account. The admin view stops the platform and clears a halt with an incident report. The merged endpoints of S4-07a are used unchanged, security key included. A stop that was refused says NOT STOPPED; one without a clear answer says NOT CONFIRMED.
@@ -257,7 +268,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, local):** web 1,032 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. The accessibility checks of S2-15f passed (67), with both views of this page added to their list: axe in both themes, the keyboard alone, and no sideways scrolling at 320 px. The 128 pictures with a top bar were retaken and looked at: only the top bar changed, and what is below it moved down where the bar needs another line.
 - **Security findings:** none.
 - **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
-- **Outstanding dependencies:** none for Part A. The independent review passed. The owner chose "Merge 442" on 28 Dec 2026, with stopping and clearing behind the security key, as the merged API requires.
+- **Outstanding dependencies:** none for Part A. The independent review passed. Merged as `80eb80b` on 28 Dec 2026 after the owner chose "Merge 442", with stopping and clearing behind the security key, as the merged API requires.
 - **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
 
 ## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)
