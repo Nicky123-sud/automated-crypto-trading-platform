@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 Runs on the owner's laptop: candles, login limit, practice test on Windows (#323, #324, #127, #335, #332, #41) (Claude Code, laptop session)
+- **Objective:** the evidence that only the owner's computer can give, while the owner is away.
+- **Implementation completed:** no code. Everything is in [2026-12-28-laptop-runs.md](evidence/laptop/2026-12-28-laptop-runs.md).
+- **Files changed:** that file and this entry.
+- **Tests executed (VERIFIED, laptop):** 15m and 4h downloaded for the three pairs; the second run inserted 0 rows in all six series. The login limit counts two addresses apart and ignores forged ones. Practice test on Windows: **NOT PASSED**, twice; in the second run 15 of 20 recovery cases passed. The refusals part then passed on its own, 23 of 23.
+- **Results:** #323 criterion 1 is shown. #335 stays open. The 24-hour (#324, #41) and 72-hour (#332) runs are under way and prove nothing yet.
+- **Security findings:** none.
+- **Known limitations:** the laptop ran the long tests at the same time, with about 0.45 GB of memory free. The chart (#323 criterion 2) needs the owner's sign-in.
+- **Outstanding dependencies:** three tickets to be written: the slow check for missing candles; a late approval that keeps a pair refused for up to 15 minutes; the start date of the declared backtests, which leaves the warm-up inside 2022. OWNER DECISION REQUIRED: whether the two-address test counts for #127.
+- **Next recommended task:** repeat `practice-test --all` when the long runs are over and the normal stack is stopped.
+
 ## 2026-12-27 S4-13 Part C (#71): the Capital page, read only (Claude Code, cloud session)
 - **Objective:** the owner sees what the account started with, what is free and what is tied up, and its ledger, without a figure that nobody recorded.
 - **Implementation completed:** `GET .../capital` and `GET .../capital/postings`; the Capital Management page, which replaces the last PLANNED item of the menu; migration 0040.
