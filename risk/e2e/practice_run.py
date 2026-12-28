@@ -7,7 +7,9 @@ What runs: the pinned Freqtrade in dry-run behind the launcher and its config gu
 base, the risk service over HTTP, the practice feed and PostgreSQL. What is synthetic: the market
 (a local server with fixed prices this script moves, no internet), the test strategy, and the
 permission gate, which has no approved threshold and is stubbed open by ``practice_app``, except for
-the check that the bot runs the approved strategy configuration (S4-23). Nothing here can
+the check that the bot runs the approved strategy configuration (S4-23). For a moment a second
+service runs with nothing stubbed, to show that the feed's market data satisfies the gate (S4-28).
+Nothing here can
 reach an exchange, and no key is used.
 
 It uses a throwaway database only: it creates an account and refuses a database that already has
@@ -53,6 +55,7 @@ from alembic.config import Config  # noqa: E402
 from db import roles  # noqa: E402
 from engine.launcher.__main__ import PING_URL  # noqa: E402
 from engine.practicefeed.__main__ import Feed  # noqa: E402
+from engine.practicefeed.market import LEVELS  # noqa: E402
 from engine.strategy.risk_client import EntryRequest  # noqa: E402
 from engine.strategy.risk_http import HttpRiskClient  # noqa: E402
 from practice_bot import (  # noqa: E402
@@ -72,7 +75,7 @@ from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 D = Decimal
 CAPITAL: Final = 10_000
 CAPS: Final = (D("0.30"), D("0.60"))
-MARKET_PORT: Final = 18200
+MARKET_PORT, GATE_PORT = 18200, 18101
 ASKED: Final = os.environ.get("PRACTICE_ASK") == "1"  # S7-09 Part C: no Docker of its own
 PAIRS: Final = ("BNB/USDT", "BTC/USDT", "ETH/USDT")
 CANDLES: Final = "5m"  # the approved size; the strategy's code says 1d, the settings 1m
@@ -87,11 +90,16 @@ class Market:
         self.signals: set[str] = set()
         self.exits: set[str] = set()  # pairs that signal an entry and an exit at once
         self.leaving: set[str] = set()  # pairs that signal an exit alone, which sells
+        self.halted: set[str] = set()  # pairs the exchange says are not trading, to the feed only
         self.candle_size = ""  # of the last candles asked for
         self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
         self.open = threading.Event()  # not set: every question waits for its answer
         self.open.set()
         self.asked = 0.0  # when the last question came
+        # The price of a pair from the moment the bot next looks at its resting stop. Freqtrade asks
+        # for 20 levels only there; if the price fell between that look and the bot's own price
+        # check, the bot would rightly sell at market, and the stop would not be what is tested.
+        self.stop_falls: dict[str, D] = {}
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
         self.info = info.read_bytes()
 
@@ -113,17 +121,20 @@ class Market:
         symbol = query.get("symbol", [""])[0]
         now = int(time.time() * 1000)
         if name == "exchangeInfo":
-            return self.info
+            return self.status(query["symbols"][0]) if "symbols" in query else self.info
         if name == "ping":
             return {}
         if name == "time":
             return {"serverTime": now}
         if name == "depth":
+            if query["limit"] == ["20"] and symbol in self.stop_falls:
+                self.prices[symbol] = self.stop_falls.pop(symbol)
             price = self.prices[symbol]
             tick = D("0.01")
             bids = [[f"{price - tick * i}", "1000"] for i in range(20)]
             asks = [[f"{price + tick * (i + 1)}", "1000"] for i in range(20)]
-            self.prices[symbol] = self.falls.pop(symbol, price)
+            if query["limit"] != [str(LEVELS)]:  # the bot's own, not the feed's
+                self.prices[symbol] = self.falls.pop(symbol, price)
             return {"lastUpdateId": now, "bids": bids, "asks": asks}
         if name == "klines":
             self.candle_size = query["interval"][0]
@@ -153,6 +164,11 @@ class Market:
             for s, p in self.prices.items()
         ]
         return next(r for r in rows if r["symbol"] == symbol) if symbol else rows
+
+    def status(self, asked: str) -> dict[str, list[dict[str, str]]]:
+        """What the feed asks: whether each pair is trading."""
+        words = {s: "BREAK" if s in self.halted else "TRADING" for s in json.loads(asked)}
+        return {"symbols": [{"symbol": s, "status": word} for s, word in words.items()]}
 
     def volume(self, symbol: str) -> str:
         """The strategy's signal: an exit, an entry and an exit, an entry, or nothing."""
@@ -487,10 +503,13 @@ class Run:
 
     def risk_service(self) -> None:
         self.risk_since = datetime.now(UTC)
+        self.service("risk", "create", RISK_PORT)
+
+    def service(self, name: str, factory: str, port: int) -> None:
         self.spawn(
-            "risk",
-            *("uvicorn", "practice_app:create", "--factory", "--app-dir", "risk/e2e"),
-            *("--host", "127.0.0.1", "--port", str(RISK_PORT)),
+            name,
+            *("uvicorn", f"practice_app:{factory}", "--factory", "--app-dir", "risk/e2e"),
+            *("--host", "127.0.0.1", "--port", str(port)),
             RISK_SERVICE_KEY=self.key,
             TRADEPLAT_RISK_CONFIG=str(ROOT / "config" / "risk.toml"),
             TRADEPLAT_PRACTICE_FILTERS=str(ROOT / "config" / "practice_filters.toml"),
@@ -618,29 +637,29 @@ class Run:
         gap = max([abs(ours["USDT"] - cash), *(abs(ours[a] - q) for a, q in held.items())])
         self.check(f"{when}: our books equal the bot's orders", gap < D("1e-6"), f"gap {gap}")
 
-    def client(self) -> HttpRiskClient:
+    def client(self, port: int = RISK_PORT) -> HttpRiskClient:
         return HttpRiskClient(
-            f"http://127.0.0.1:{RISK_PORT}",
+            f"http://127.0.0.1:{port}",
             self.key.encode(),
             account_id=str(self.account),
             strategy=STRATEGY,
             config_version=str(self.version),
         )
 
-    def direct(self, pair: str, entry: str, stop: str) -> str:
+    def direct(self, pair: str, entry: str, stop: str, port: int = RISK_PORT) -> str:
         """One signed request of the bot's own client: the refusal reasons the service records."""
         request = EntryRequest(
             pair, D(entry), D(stop), D(0), D("0.001"), D(CAPITAL), datetime.now(UTC)
         )
         self.asked.add(D(stop))
-        if self.client().size(request).approved:
+        if self.client(port).size(request).approved:
             return "approved"
         found = self.rows(
             "SELECT reasons FROM risk_approvals WHERE account_id = :a AND stop_price = :s"
             " ORDER BY decided_at DESC LIMIT 1",
             s=D(stop),  # never one of the bot's own stops
         )
-        return ",".join(found[0][0])
+        return ",".join(found[0][0]) if found else "no answer yet"
 
     # The scenario ---------------------------------------------------------------------------
 
@@ -659,6 +678,7 @@ class Run:
             market.prices[symbol] -= D("0.01")
         self.wait("both fill and reach the books", lambda: len(self.fills()) == 2)
         self.agree("after two entries")
+        self.market_gate()
         size = market.candle_size
         self.check("the bot runs on the approved candle size", size == CANDLES, size)
 
@@ -699,6 +719,38 @@ class Run:
 
         self.losses()
         self.silent_bot()
+
+    def market_gate(self) -> None:
+        """S4-28 step 2: a second risk service whose gate is **not** stubbed. Its synthetic
+        thresholds are for the order book, the data's age and the exchange, so these must come from
+        the running feed. The other checks refuse, as in production; no candles are stored here."""
+        self.service("gate", "create_with_gate", GATE_PORT)
+        words = {"spread", "depth", "liquidity", "data", "exchange"}
+
+        def reasons() -> list[str]:
+            return self.direct("BNB/USDT", "500", "484", GATE_PORT).split(",")
+
+        def market_words() -> list[str]:
+            return [reason for reason in reasons() if reason.split("_")[0] in words]
+
+        self.wait(
+            "the unstubbed gate answers", lambda: "strategy_pause_not_configured" in reasons(), 30
+        )
+        found = reasons()
+        self.check(
+            "the feed's order book, data age and exchange status satisfy the unstubbed gate",
+            not market_words() and "volatility_input_unavailable" in found,
+            ",".join(found),
+        )
+        self.market.halted = {"BNBUSDT"}
+        self.wait(
+            "a pair that stops trading is refused",
+            lambda: market_words() == ["exchange_unhealthy"],
+            40,
+        )
+        self.market.halted = set()
+        self.wait("and accepted again once it trades", lambda: not market_words(), 40)
+        self.stop("gate")
 
     def said(self, words: str) -> int:
         return control("logs", BOT).count(words)
@@ -749,11 +801,14 @@ class Run:
             == "environment_unverified,environment:engine_config_refused",
             why,
         )
-        self.market.prices["ETHUSDT"] = D("1945")
+        self.market.stop_falls["ETHUSDT"] = D("1945")
         self.wait(
             "a fall still closes ETH and reaches the books, environment unverified or not",
             lambda: len(self.fills()) == 4,
         )
+        sold = "SELECT order_type FROM practice_orders WHERE account_id = :a AND side = 'sell'"
+        sold += " AND symbol = 'ETH/USDT' AND state = 'filled'"
+        self.check("by its resting stop", (how := self.rows(sold)) == [("stop",)], str(how))
         self.engine_config()
         self.approve("0.9")
         answer = self.client().configurations()

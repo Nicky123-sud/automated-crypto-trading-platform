@@ -1,4 +1,4 @@
-"""S2-11 end-to-end fixtures for the CI compose stack: three throwaway users and simulated prices.
+"""S2-11 end-to-end fixtures for the CI compose stack: users, one sample run, simulated prices.
 
 Run from the repository root against the stack, with the stack's own secrets::
 
@@ -15,6 +15,8 @@ Run from the repository root against the stack, with the stack's own secrets::
   sealed exactly as the API seals them (TD-07): random emails under ``example.invalid``, random
   passwords, random TOTP secrets. They are written **only** to ``E2E_USERS_FILE`` (mode 0600,
   the runner's temp directory) for the Playwright suite; nothing about them is printed.
+- One research run named ``sample_not_a_result`` (S3-11, #57), for the backtest pages. Every value
+  in it is made up: no strategy, backtest or report exists behind it (A32).
 - One recorded price per pair is published on the relay's Redis keys and channels with
   ``source: "simulated"`` (A40): the e2e stack never reads a live feed.
 
@@ -28,6 +30,7 @@ the api container, so the workflow passes both variables with ``exec -e``.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import secrets
@@ -48,6 +51,17 @@ PRICES = {  # a recorded snapshot; labelled simulated wherever it is shown
     "BTC/USDT": ("64000.10", "64000.20", "64000.15"),
     "ETH/USDT": ("3100.01", "3100.05", "3100.03"),
     "BNB/USDT": ("580.10", "580.20", "580.15"),
+}
+
+# web/e2e/backtests.spec.ts opens this run. Whole numbers and a name that nobody takes for a result.
+SAMPLE_RUN_ID = "00000000-0000-4000-8000-00000000057a"
+SAMPLE_METRICS = {
+    "net_pnl": "-10.00",
+    "trade_count": "10",
+    "max_drawdown": None,  # a missing value: the page must say unavailable
+    "g1_data_coverage": "1",
+    "g1_trade_count": "0",
+    "g1rule_sideways": "proposed",  # as the runner writes it while #223 is open
 }
 
 
@@ -143,6 +157,36 @@ def seed_user(engine: object, label: str, keys: dict[str, bytes]) -> dict[str, s
     }
 
 
+def seed_sample_run(engine: object) -> None:
+    def made_up(name: str) -> str:
+        return hashlib.sha256(f"sample {name}, not a result".encode()).hexdigest()
+
+    with engine.begin() as conn:  # type: ignore[attr-defined]
+        conn.execute(
+            text(  # no code_commit: a second missing value
+                "INSERT INTO research_artifacts (sha256, kind, size_bytes, backend, object_key)"
+                " VALUES (:sha, 'report', 0, 'file', :sha)"
+            ),
+            {"sha": made_up("report")},
+        )
+        conn.execute(
+            text(
+                "INSERT INTO research_runs (id, strategy, run_kind, period_start, period_end,"
+                " pairs, config_hash, inputs_hash, artifact_sha256, verdict, metrics)"
+                " VALUES (:id, 'sample_not_a_result', 'backtest', '2024-01-01T00:00:00Z',"
+                " '2025-01-01T00:00:00Z', ARRAY['BTC/USDT', 'ETH/USDT'], :config, :inputs, :sha,"
+                " 'fail', CAST(:metrics AS jsonb))"
+            ),
+            {
+                "id": SAMPLE_RUN_ID,
+                "config": made_up("config"),
+                "inputs": made_up("inputs"),
+                "sha": made_up("report"),
+                "metrics": json.dumps(SAMPLE_METRICS),
+            },
+        )
+
+
 def publish_prices(client: redis.Redis) -> int:
     now = datetime.now(UTC).isoformat()
     for pair, (bid, ask, last) in PRICES.items():
@@ -177,12 +221,13 @@ def main() -> None:
     engine = create_engine(_env("DATABASE_URL"))
     try:
         users = [seed_user(engine, label, keys) for label in ("A", "B", "C", "O")]
+        seed_sample_run(engine)
     finally:
         engine.dispose()
     target = Path(_env("E2E_USERS_FILE"))
     target.write_text(json.dumps(users))
     target.chmod(0o600)
-    print(f"e2e_seed: {len(users)} users")
+    print(f"e2e_seed: {len(users)} users, 1 sample research run")
 
 
 if __name__ == "__main__":

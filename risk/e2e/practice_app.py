@@ -23,6 +23,7 @@ from riskengine import auth, pipeline, practice, store
 from riskengine.app import create_app
 from riskengine.checks import PreTrade, StopBounds, steps
 from riskengine.environment import environment_from_env
+from riskengine.gate import parse
 from riskengine.limits import limits_from_env
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -69,18 +70,39 @@ def _switch_off(name: str) -> None:
     setattr(module, attribute, value)
 
 
+# Synthetic values for the checks the running feed must satisfy (S4-28); no proposal.
+_MARKET_GATE: Final = {
+    "approved": True,
+    "volatility": {"atr_pct_min": "0", "atr_pct_max": "1"},
+    "liquidity": {
+        "spread_max_fraction": "0.001",
+        "depth_band_fraction": "0.005",
+        "depth_min_multiple": "10",
+    },
+    "data_health": {"max_data_age_seconds": "30"},
+}
+
+
+def create_with_gate() -> FastAPI:
+    """The service with nothing stubbed. It has no monitor: the first service has it."""
+    return _service(gate=parse(_MARKET_GATE))
+
+
 def create() -> FastAPI:
+    if broken := os.environ.get("PRACTICE_BREAK"):
+        _switch_off(broken)
+    return _service(adjust=_open_gate, watch=True)
+
+
+def _service(**choices: Any) -> FastAPI:
     url = make_url(os.environ["DATABASE_URL"])
     if url.host != "127.0.0.1":
         raise SystemExit("the practice end-to-end service runs against a local database only")
-    if broken := os.environ.get("PRACTICE_BREAK"):
-        _switch_off(broken)
     return create_app(
         create_async_engine(url, pool_pre_ping=True),
         auth.key_from_env(os.environ),
         limits=limits_from_env(os.environ),
         practice_filters=practice.filters_from_env(os.environ),
         environment=environment_from_env,
-        adjust=_open_gate,
-        watch=True,
+        **choices,
     )

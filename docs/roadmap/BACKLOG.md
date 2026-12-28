@@ -11,13 +11,13 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
 | 1 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Scripts built (PR #435); a trial passed; next is the owner's own run |
-| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 in review (PR #438, ADR-019) |
+| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 done (PR #438, ADR-019); step 2 in review |
 | 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | Built (PR #423); next is the 24-hour run on the owner's computer |
 | 4 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for its turn on `main`)** | #435 S7-02 Part A (#94); #438 S4-28 step 1 (#426); #441 S3-11 Part B (#57) |
+| **IN REVIEW (each waits for its turn on `main`)** | S4-28 step 2 (#426); #441 S3-11 Part B (#57) |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |
@@ -153,7 +153,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S3-08](issues/phase-03/S3-08-range-mean-reversion.md) #54 | Candidate: range mean-reversion. **DONE** (PR #227, `61ca09e`); the issue stays open for the G1/G2 evidence | high | S3-01, S3-05 | FR-10 (Grid replacement), ADR-006, P13 |
 | [S3-09](issues/phase-03/S3-09-config-approval.md) ⚠ #55 | Owner-approved strategy configuration with 24-hour delay. S3-09a **DONE** (PR #197, `ac77dd7`); S3-09b (the form) **DONE** (PR #409, `6dcd3c6`) | critical | S2-05 (Owner step-up), S2-06 (audit) | FR-11, FR-32 (Must, A15) |
 | [S3-10](issues/phase-03/S3-10-private-results-storage.md) #56 | Private storage for results and parameters. **DONE** (PR #189, `5e38cdb`; the bucket is not created: `terraform apply` needs the owner's spend approval) | high | Owner decision on the storage location | CLAUDE.md public-repository rule |
-| [S3-11](issues/phase-03/S3-11-backtest-ui-gate-report.md) #57 | Backtest pages and G1/G2 gate report. Part A (report read API, PostgreSQL metadata only; G1 in the runner) **DONE** (PR #252, `2cacb50`). Part B (pages) **DONE** (PR #253, `07ad29a`) except its Playwright case, deferred to #181. B1 (G1 verdict marked provisional while #223 is open) **DONE** (PR #259, `848d9a4`); C2 (the marker on the pages) **DONE** (PR #260, `aad5027`). The Phase 3 gate report needs real G1/G2 runs; #57 stays open | medium | S3-04, S3-05, S3-10, S3-12 | FR-16 (reports in the UI), FR-17 |
+| [S3-11](issues/phase-03/S3-11-backtest-ui-gate-report.md) #57 | Backtest pages and G1/G2 gate report. Part A (report read API, PostgreSQL metadata only; G1 in the runner) **DONE** (PR #252, `2cacb50`). Part B (pages) **DONE** (PR #253, `07ad29a`); its browser case **IN REVIEW**. B1 (G1 verdict marked provisional while #223 is open) **DONE** (PR #259, `848d9a4`); C2 (the marker on the pages) **DONE** (PR #260, `aad5027`). The Phase 3 gate report needs real G1/G2 runs; #57 stays open | medium | S3-04, S3-05, S3-10, S3-12 | FR-16 (reports in the UI), FR-17 |
 | [S3-12](issues/phase-03/S3-12-g1-evaluator.md) #223 | G1 evaluator: a recorded G1 verdict from a backtest run. **DONE** (PR #226, `bb18a53`); #223 stays open for the owner's sideways-period definition (OWNER DECISION REQUIRED). Part C (sideways-rule sensitivity) **DONE** (PR #273, `359333a`); the comparative analysis **READY** (batch 14 step R); the rule is deferred (owner, 15 Dec 2026) | high | S3-04, S3-05 | FR-16, FR-17, G1 |
 | [TD-29](issues/phase-03/TD-29-daily-archive-candles.md) #233 | Candle downloader: daily archives for the current month, so the store reaches the last complete UTC day. **DONE** (PR #239, `3d9b4ef`) | medium | S1-08 | FR-16, NFR-06 |
 | [TD-01](issues/phase-03/TD-01-downloader-cli-tests.md) #58 | Unit tests for the candle downloader CLI and store. **DONE** (PR #149, `882feb8`) | medium | Owner approval of Phase 3 | FR-06, NFR-10 |
@@ -209,7 +209,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S4-25](issues/phase-04/S4-25-bot-per-account.md) ⚠ #330 | One isolated bot, worker and key per account. **SPEC** (filed 24 Dec 2026) | medium | S4-22 (#327), S4-23 (#328), S4-24 (#329), TD-38 (#318) | ADR-012, ADR-014, A27 |
 | [S4-26](issues/phase-04/S4-26-signal-log-and-page.md) ⚠ #331 | Record every trading signal and show it. **DONE** (Part A PR #413, `4f8a524`; Part B PR #404, `ac593c0`) | medium | S4-09 (#67), S4-06 (#64), S4-22 (#327), S2-15j (#283) | NFR-06; owner directive, 24 Dec 2026 (section 2G) |
 | [S4-27](issues/phase-04/S4-27-stop-distance-limits.md) ⚠ #425 | Smallest and largest allowed stop distance: approved values and where they are read. **SPEC** (filed 27 Dec 2026) | critical | S4-04 (#62), S3-16 (#424), G1 and G2 runs | ADR-003, ADR-016, FR-20 |
-| [S4-28](issues/phase-04/S4-28-permission-gate-inputs.md) ⚠ #426 | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge. **SPEC** (filed 27 Dec 2026) | critical | S4-06 (#64), S3-12 (#223), S3-15 (#324) | ADR-008, NEW-4, FR-25 |
+| [S4-28](issues/phase-04/S4-28-permission-gate-inputs.md) ⚠ #426 | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge. **IN REVIEW** (27 Dec 2026): step 1 is ADR-019; step 2 measures the market inputs for practice accounts. The rest waits for the owner's answers in ADR-019, #223 and #64 | critical | S4-06 (#64), S3-12 (#223), S3-15 (#324) | ADR-008, NEW-4, FR-25 |
 | [TD-42](issues/phase-04/TD-42-practice-books-hardening.md) ⚠ #344 | Practice account books: recovery after a lost approval, price checks and a separate role. **DONE** (PR #379, `ce64b74`) | medium | S4-21 (#326, PR #341) | ADR-017, ADR-011 |
 | [TD-44](issues/phase-04/TD-44-stop-already-passed.md) ⚠ #349 | Close a trade at once when the price has already passed its approved stop. **DONE** (PR #350, `03deed0`) | critical | S3-01 (#121), S4-21 (#326) | A3, #122, ADR-009 |
 | [TD-45](issues/phase-04/TD-45-resend-ignored-order-list.md) ⚠ #351 | Send the practice bot's order list again when the books ignored it. **DONE** (PR #379, `ce64b74`) | medium | S4-22 (#327), PR #346 | ADR-017 |
@@ -243,7 +243,8 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S6-02](issues/phase-06/S6-02-platform-deployment.md) ⚠ #84 | Platform deployment in dry-run via OIDC and SSM | critical | S6-01 approval recorded | NFR-01, NFR-03, NFR-04, NFR-10, P16 |
 | [S6-03](issues/phase-06/S6-03-backups-restore.md) #85 | Encrypted backups and restore drill | high | S6-02 | NFR-07 (daily encrypted backups, 90 days; Provisional quarterly restore test) |
 | [S6-04](issues/phase-06/S6-04-monitoring-alerts.md) #86 | Monitoring, heartbeats, Telegram and email alerts | critical | S6-02; owner provides alert recipients (M16) and creates the Telegram bot token, stored in Secrets Manager | FR-28, NFR-01, ADR-007 escalation |
-| [S6-05](issues/phase-06/S6-05-emergency-stop.md) ⚠ #87 | Emergency stop (web and Telegram), persistent | critical | S4-07, S6-04 | FR-29, NEW-7 |
+| [S6-05](issues/phase-06/S6-05-emergency-stop.md) ⚠ #87 | Emergency stop (web and Telegram), persistent. Part A (the dashboard) **IN REVIEW**; Part B (Telegram) waits: Telegram stays off | critical | S4-07, S6-04 | FR-29, NEW-7 |
+| [TD-64](issues/phase-06/TD-64-all-halts-for-the-platform-owner.md) | The platform owner can see every halt in the admin view (SPEC; found in S6-05 Part A) | high | S6-05 Part A | FR-29, NEW-7 |
 | [S6-06](issues/phase-06/S6-06-watchdog-service.md) ⚠ #88 | Watchdog service in the separate account | critical | S6-01 (watchdog account), S6-02; owner creates a **read-only** testnet key for the watchdog | NEW-1, ADR-004, P6 |
 | [S6-07](issues/phase-06/S6-07-watchdog-halt-escalation.md) ⚠ #89 | Watchdog halt path and escalation | critical | S6-06, S4-07 | NEW-1, ADR-004 |
 | [S6-08](issues/phase-06/S6-08-watchdog-drills.md) #90 | Watchdog drills | critical | S6-06, S6-07, S6-04 | A7 (watchdog testing before real capital), ADR-004 |

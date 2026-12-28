@@ -9,8 +9,10 @@ only the first. A check that raises refuses with ``<check>_error``.
 (``approved = true``). A missing, unapproved or malformed value refuses with
 ``<check>_not_configured``; a configuration that cannot be read refuses every check
 (``permission_gate_config_unreadable``). An input the service does not have yet refuses with
-``<check>_input_unavailable``: nothing is assumed. In Part A no threshold is approved and no
-market input is wired, so every entry is refused here, with every reason.
+``<check>_input_unavailable``: nothing is assumed. No threshold is approved yet, so
+every entry is refused here, with every reason. ``riskengine.market`` measures the inputs of checks
+4, 5 and 6 for a practice account (ADR-019); the others still have no source, except
+``config_effective``.
 
 The checks (ADR-008):
 
@@ -48,6 +50,7 @@ __all__ = [
     "evaluate",
     "load",
     "parse",
+    "thresholds",
 ]
 
 CHECKS: Final = (
@@ -158,7 +161,7 @@ def load(path: Path) -> GateConfig:
         return parse(tomllib.load(handle))
 
 
-def _thresholds(config: GateConfig, check: str) -> Mapping[str, object] | None:
+def thresholds(config: GateConfig, check: str) -> Mapping[str, object] | None:
     """The check's thresholds when every key is present and the owner approved them."""
     needed = THRESHOLDS[check]
     section = config.values.get(check, {})
@@ -273,11 +276,11 @@ def evaluate(config: GateConfig | None, inputs: GateInputs) -> tuple[str, ...]:
     reasons: list[str] = []
     for check in CHECKS:
         try:
-            thresholds = _thresholds(config, check)
-            if thresholds is None:
+            approved = thresholds(config, check)
+            if approved is None:
                 reasons.append(f"{check}_not_configured")
                 continue
-            reasons.extend(_RUN[check](thresholds, inputs))
+            reasons.extend(_RUN[check](approved, inputs))
         except Exception:
             reasons.append(f"{check}_error")
     return tuple(reasons)
