@@ -44,7 +44,7 @@ describe("read-only access", () => {
         error={null}
       />,
     );
-    expect(html).toContain("Address removed at the person&#x27;s request");
+    expect(html).toContain("Address removed: this person&#x27;s data was erased");
     expect(html).toContain("Given before this list was kept, address not recorded");
     expect(html.match(/aria-label="End access: the access given on /g)).toHaveLength(2);
   });

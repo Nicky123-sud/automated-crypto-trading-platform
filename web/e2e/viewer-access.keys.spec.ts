@@ -33,7 +33,7 @@ test("read-only access: given, listed the same with and without a login, and end
     await page.getByLabel("The email address they sign in with").fill(email);
     await page.getByRole("button", { name: "Give access" }).click();
     await confirm(page, "account.viewer.grant", "GRANT VIEWER");
-    await expect(page.getByText("Your request is recorded. The address is on the list below.")).toBeVisible();
+    await expect(page.getByText("Your request is recorded. The list below is up to date.")).toBeVisible();
     await expect(list.getByRole("rowheader", { name: email })).toBeVisible();
   }
   await expect(list.getByRole("rowheader")).toHaveCount(2);

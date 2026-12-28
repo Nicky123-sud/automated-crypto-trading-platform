@@ -29,7 +29,7 @@ type Entry = Viewers["entries"][number];
 function row({ id, email, recorded, granted_at }: Entry): ViewerRow {
   const given = when(granted_at);
   const name =
-    email ?? (recorded ? "Address removed at the person's request" : "Given before this list was kept, address not recorded");
+    email ?? (recorded ? "Address removed: this person's data was erased" : "Given before this list was kept, address not recorded");
   return { id, name, title: email ?? `the access given on ${given}`, given };
 }
 

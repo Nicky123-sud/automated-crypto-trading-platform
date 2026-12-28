@@ -68,7 +68,7 @@ export function ViewersClient() {
     if (view.kind !== "ready") return;
     const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
     event.currentTarget.reset();
-    open(view.account.id, giveRequest(view.account, email), "Your request is recorded. The address is on the list below.");
+    open(view.account.id, giveRequest(view.account, email), "Your request is recorded. The list below is up to date.");
   }
 
   function end(row: ViewerRow) {

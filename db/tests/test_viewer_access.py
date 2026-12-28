@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import threading
+import time
 import uuid
 
 import pytest
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
 
 from .test_invitations import (  # noqa: F401 - conn and world are fixtures
     INSUFFICIENT_PRIVILEGE,
+    URL,
     World,
     act_as,
+    add_account,
     add_user,
     conn,
     one,
@@ -113,7 +117,27 @@ def test_ending_a_line_really_ends_the_membership(
     assert end(conn, world, **how) == ("ok", uuid.UUID(world.bob))
     assert not may_look(conn, world, world.bob)
     assert listed(conn, world) == []
-    assert end(conn, world, **how) == ("unchanged", None)
+    again = uuid.UUID(world.bob) if by == "address" else None  # for the audit row only
+    assert end(conn, world, **how) == ("unchanged", again)
+
+
+def test_a_membership_without_a_line_can_still_be_ended_by_address(
+    conn: Connection,  # noqa: F811
+    world: World,  # noqa: F811
+) -> None:
+    grant(conn, world, world.bob_email_hash)
+    conn.execute(text("RESET ROLE"))
+    conn.execute(text("DELETE FROM viewer_access WHERE viewer_id = :u"), {"u": world.bob})
+    assert end(conn, world, address=world.bob_email_hash)[0] == "ok"
+    assert not may_look(conn, world, world.bob)
+
+
+def test_the_account_owner_cannot_end_their_own_access(
+    conn: Connection,  # noqa: F811
+    world: World,  # noqa: F811
+) -> None:
+    assert end(conn, world, address=world.alice_email_hash)[0] == "unchanged"
+    assert may_look(conn, world, world.alice)
 
 
 def test_ending_a_line_without_a_login_removes_it(
@@ -254,3 +278,61 @@ def test_the_api_has_no_right_on_the_table(conn: Connection, statement: str) -> 
     act_as(conn, "api_app")
     with pytest.raises(DBAPIError, match="permission denied"), conn.begin_nested():
         conn.execute(text(statement))
+
+
+# Two connections (commits; cleans up after itself) ------------------------------------------------
+
+
+@pytest.mark.parametrize("by", ["entry", "address"])
+def test_giving_and_ending_at_once_never_leave_access_without_a_line(by: str) -> None:
+    """A line from before its person had a login: access is given again while the line is ended."""
+    assert URL is not None
+    engine = create_engine(URL)
+    with engine.begin() as setup:
+        alice, _ = add_user(setup)
+        bob, bob_hash = add_user(setup)
+        account = add_account(setup, alice)
+        line = "INSERT INTO viewer_access (account_id, email_hash) VALUES (:a, :h) RETURNING id"
+        entry = one(setup, line, a=account, h=bob_hash)[0]
+    of_entry, of_address = (entry, None) if by == "entry" else (None, bob_hash)
+    outcome: list[tuple[object, ...]] = []
+
+    def ending() -> None:
+        with engine.begin() as second:
+            act_as(second, "api_app", alice, account)
+            outcome.append(one(second, END, u=alice, a=account, e=of_entry, h=of_address))
+
+    try:
+        worker = threading.Thread(target=ending)
+        with engine.begin() as first:
+            act_as(first, "api_app", alice, account)
+            assert one(first, GRANT, u=alice, a=account, h=bob_hash)[0] == "ok"
+            worker.start()
+            waiting = (
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                " AND query LIKE '%account_viewer_end%' AND pid <> pg_backend_pid()"
+            )
+            with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as watch:
+                for _ in range(100):
+                    if one(watch, waiting)[0]:
+                        break
+                    time.sleep(0.05)
+                else:
+                    pytest.fail("the end did not wait for the grant")
+        worker.join(timeout=10)
+        assert outcome == [("ok", uuid.UUID(bob))]
+        with engine.connect() as after:
+            for table in ("account_memberships WHERE role = 'viewer' AND", "viewer_access WHERE"):
+                left = f"SELECT count(*) FROM {table} account_id = :a"  # noqa: S608
+                assert one(after, left, a=account) == (0,)
+    finally:
+        with engine.begin() as clean:
+            for sql in (
+                "DELETE FROM viewer_access WHERE account_id = :a",
+                "DELETE FROM account_memberships WHERE account_id = :a",
+                "DELETE FROM halt_state WHERE account_id = :a",
+                "DELETE FROM accounts WHERE id = :a",
+            ):
+                clean.execute(text(sql), {"a": account})
+            clean.execute(text("DELETE FROM users WHERE id IN (:x, :y)"), {"x": alice, "y": bob})
+        engine.dispose()

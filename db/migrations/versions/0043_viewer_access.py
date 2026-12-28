@@ -14,7 +14,9 @@ memberships would say exactly that, so the list is kept apart from them:
 - ``account_viewer_grant`` gives access (through ``account_set_viewer``) and writes the row, in one
   transaction. ``account_viewer_end`` takes a row or an address, and removes the rows and the
   membership behind them, also when that login is disabled. ``account_viewers`` lists. All three:
-  the account owner, in their own session's account only.
+  the account owner, in their own session's account only. Giving and ending wait for each other,
+  one account at a time, so a membership is never left without a row; and an end by address finds
+  the membership even without one. A grant also waits for the erasure of the person it names.
 - When a user is erased, ``viewer_access_forget`` removes the address from every row about them. The
   row itself stays, without a name, so that the account owner can still end it.
 
@@ -119,6 +121,8 @@ BEGIN
     THEN
         RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'an address is needed';
     END IF;
+    PERFORM 1 FROM public.accounts WHERE id = account_viewer_grant.account FOR NO KEY UPDATE;
+    PERFORM 1 FROM public.users WHERE email_hash = account_viewer_grant.address_hash FOR KEY SHARE;
     SELECT s.result, s.viewer_id INTO outcome, viewer
       FROM public.account_set_viewer(account_viewer_grant.actor, account_viewer_grant.account,
                                      account_viewer_grant.address_hash, true) s;
@@ -143,15 +147,24 @@ CREATE FUNCTION account_viewer_end(actor uuid, account uuid, entry uuid, address
     SET search_path = pg_catalog, public, pg_temp AS $$
 #variable_conflict use_column
 DECLARE
+    address TEXT := account_viewer_end.address_hash;
     viewer UUID;
     changed INTEGER;
 BEGIN
     PERFORM public.viewer_access_require_owner(
         account_viewer_end.actor, account_viewer_end.account);
-    SELECT v.viewer_id INTO viewer FROM public.viewer_access v
-     WHERE v.account_id = account_viewer_end.account AND v.viewer_id IS NOT NULL
+    PERFORM 1 FROM public.accounts WHERE id = account_viewer_end.account FOR NO KEY UPDATE;
+    SELECT v.viewer_id, coalesce(v.email_hash, address) INTO viewer, address
+      FROM public.viewer_access v
+     WHERE v.account_id = account_viewer_end.account
        AND (v.id = account_viewer_end.entry OR v.email_hash = account_viewer_end.address_hash)
-     LIMIT 1;
+     ORDER BY v.viewer_id NULLS LAST LIMIT 1;
+    IF NOT FOUND THEN
+        address := account_viewer_end.address_hash;  -- SELECT INTO emptied it
+    END IF;
+    IF viewer IS NULL THEN
+        SELECT u.id INTO viewer FROM public.users u WHERE u.email_hash = address;
+    END IF;
     DELETE FROM public.account_memberships m
      WHERE m.account_id = account_viewer_end.account AND m.user_id = viewer
        AND m.role = 'viewer';
