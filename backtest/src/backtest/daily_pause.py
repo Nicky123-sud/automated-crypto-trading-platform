@@ -22,7 +22,8 @@ Only what was known when the entry was asked for is used:
 Costs are part of the equity, so a day can be paused at doubled costs and not at normal ones.
 
 **What this cannot show:** Freqtrade made its entries without the pause. An entry that is refused
-here would have left room for another one, which is not in the export.
+here would have left room for another one, which is not in the export. A trade whose exit has no
+costs (``no_data``) is never counted as held; a report with one of those is refused anyway.
 """
 
 from __future__ import annotations
