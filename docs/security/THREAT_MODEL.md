@@ -146,6 +146,7 @@ Scope: the screens of S2-05b (#221), S2-13b (#110), S2-14b (#111), TD-32 (#255),
 | B-28 | Strategies page (S3-09b) | Tampering: the owner approves other values than the ones shown | The page works out the fingerprint of the values it shows and refuses to approve if it differs from the API's; every value is in the dialog | `web/src/features/strategy-approval/Strategies.test.tsx::binds the configuration and shows everything it contains`; `web/e2e/strategies.keys.spec.ts` | As B-6 |
 | B-29 | Withdrawing a configuration | Denial of service or elevation: someone else takes a strategy out of force, or trading resumes without a new approval | The account's owner with a step-up of its own; a new approval waits its full delay again | `api/tests/strategies/test_strategy_routes.py::test_a_withdrawal_needs_its_own_step_up_and_the_accounts_owner`, `::test_a_withdrawal_means_cash_at_once_and_a_new_approval_waits_again` | None known |
 | B-30 | Trading environment | Spoofing: practice trading shown as something else, or the reverse | The server compares the declared mode with the bot's own configuration; any doubt answers "unverified", and the risk service then refuses every new entry; a live mode does not exist | `api/tests/test_environment_unit.py::test_a_live_mode_does_not_exist`, `::test_a_check_that_fails_answers_unverified`, `::test_signed_out_callers_get_401`; `risk/tests/test_environment_refusal.py::test_every_reason_refuses_an_entry_and_is_reported` | An override in the bot's own environment is not seen: only its configuration file is read |
+| B-31 | Emergency stop page (S6-05 Part A) | Denial of service or repudiation: a stop that did not go through is taken for one that did | "Stopped" is said only from the API's answer for the same scope, and for an account checked against the halt state read after it; a lost answer is NOT CONFIRMED; the step-up binds the account, the reason and the whole report | `web/e2e/emergency-stop.keys.spec.ts`, `web/src/features/emergency-stop/EmergencyStop.test.tsx`, `api/tests/halt/test_halt_restart.py` | A stop needs the security key: without one, nothing can be stopped from the dashboard (the owner approved the page this way, 28 Dec 2026) |
 
 ### 6.3 Every route and its rows
 
@@ -167,7 +168,7 @@ A-23 (one declaration per route, the permission matrix over all of them) and A-1
 | `accounts/{id}/orders`, `accounts/{id}/fills` | B-16, B-17 |
 | `webauthn/credentials`, `.../revoke`, `webauthn/register/options`, `.../verify` | A-7, B-7 |
 | `owner/challenge` | A-7, A-8, B-6 |
-| `halt`, `halt/stop`, `halt/platform/stop`, `halt/clear` | A-22, A-28, B-20, B-21 |
+| `halt`, `halt/stop`, `halt/platform/stop`, `halt/clear` | A-22, A-28, B-20, B-21, B-31 |
 | `capital/starting`, `capital/ratchet` | B-22, B-27 |
 | `capital/sweeps`, `capital/sweeps/confirm` | B-23 |
 | `strategies`, `strategies/{name}/configs`, `configs/{id}/approve`, `configs/{id}/cancel`, `configs/{id}/withdraw` | B-24, B-28, B-29 |

@@ -29,6 +29,7 @@ Follow ADR-007 escalation. Do not clear until the incident report shows the caus
 
 **Stopping and clearing a halt (S4-07a, from 9 Dec 2026).** Testnet and paper only.
 
+0. From the dashboard (S6-05 Part A): **Emergency stop** at the top of every page. In the account view it stops that account; in the admin view it stops the platform and clears a halt. Both need your security key, so register it before you need it. "NOT STOPPED" and "NOT CONFIRMED" mean what they say: read the halt state and try again. The admin view cannot show the halt state, and it can clear only the platform's halt and those of your own accounts. For another person's account use the call in step 4.
 1. Stop: the account owner calls `POST /api/v1/halt/stop` for their own account (step-up `halt.stop.account`, phrase `STOP ACCOUNT`); the platform owner calls `POST /api/v1/halt/platform/stop` for every account (step-up `halt.stop.platform`, phrase `STOP PLATFORM`). Both set L2, are idempotent and never lower a halt. Open entry orders are not yet cancelled by the stop (S4-07b): check the testnet account by hand.
 2. Investigate while halted: the risk service refuses every entry for the halted account (or for all accounts under the platform halt), including after any restart.
 3. Write the incident report (section 3): cause, realised loss, and what was checked. Until the reconciler exists (S4-12) there is no reconciliation run ID; the clear records "not available", so state in the report how the exchange and the database were compared by hand.
