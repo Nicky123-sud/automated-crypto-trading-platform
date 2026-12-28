@@ -1,4 +1,4 @@
-"""The candle service keeps the silence the exchange asked for (TD-65, #445; ADR-019).
+"""The market-data services keep the silence the exchange asked for (TD-65, #445; ADR-019).
 
 Every service on this computer reaches Binance from one address, so a request to slow down (429) or
 to stop (418) is for all of them. ``market_rounds.quiet_until`` (0039) holds its end; until now only
@@ -23,7 +23,8 @@ depends_on = None
 
 UPGRADE = """
 CREATE FUNCTION market_silence(wait_seconds INTEGER) RETURNS void
-    LANGUAGE sql STRICT SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    LANGUAGE sql STRICT SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp
+    AS $$
     UPDATE public.market_rounds SET quiet_until = greatest(
         quiet_until,
         clock_timestamp() + make_interval(secs => least(wait_seconds, 259200)));

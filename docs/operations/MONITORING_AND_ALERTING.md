@@ -31,11 +31,12 @@ The practice feed then asks for nothing until the time Binance names, at least o
 refused meanwhile. Do not restart it to speed this up: it would keep waiting, and asking anyway leads to a longer ban that
 also reaches the bot's exits.
 
-The candle service (`market-data`) keeps the same silence, and either service tells the other: the end is stored once, in
+The candle service and the recorder (`market-data`) keep the same silence, and each service tells the others: the end is stored once, in
 `market_rounds.quiet_until`, and is only ever moved later. Its log says `quiet wait_seconds=...`, `status` says
 `Binance asked for silence` with the minutes left, and Docker shows `candles` as unhealthy until it is over. The candles
-missed are read afterwards by themselves. If that time cannot be read, it asks for nothing. The recorder and the bot do not
-read it: the recorder still asks for an order book when its connection starts or breaks (`market-data --off` stops it).
+missed are read afterwards by themselves. If that time cannot be read, they ask for nothing. The recorder goes on with the
+trades and with every order book it already has. A book it has to start again waits until the silence is over; the hole is
+then in `market_data_gaps`, and `recorder` is unhealthy meanwhile. The bot asks through Freqtrade and does not read it.
 
 `peak_weight` in the table `market_rounds` is the most units used in one minute today; Binance
 allows 6,000.

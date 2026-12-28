@@ -22,10 +22,11 @@ S4-28 step 2 stores the end of the silence in `market_rounds.quiet_until`, and t
 ## Detailed instructions
 1. Let the candle service read the end of the silence before each request, and wait.
 2. When the candle service itself gets 429 or 418, store the end the same way, never shorter than what is stored.
-3. Show the wait in the log and in the service status.
+3. The recorder does the same before each order book request, and keeps the trades going (added by Claude Web in the review, 28 Dec 2026).
+4. Show the wait in the log and in the service status.
 
 ## Scope
-**In:** The candle service, one database right if it is needed, tests.
+**In:** The candle service, the recorder's order book requests, one database right if it is needed, tests.
 **Out:** The bot's own requests; the recorder's open WebSocket. Any live mode, production credential or host, real money, risk-limit change or cloud spend.
 
 ## Files or components (hypotheses until refined)

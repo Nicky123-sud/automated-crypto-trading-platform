@@ -10,7 +10,8 @@ import argparse
 import asyncio
 import json
 import os
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -457,12 +458,27 @@ def frames(first_trade: int, at: datetime, update: int) -> list[str]:
     return out
 
 
-def record(monkeypatch: pytest.MonkeyPatch, *connections: list[str]) -> recorder.Totals:
+def books(asked: list[str], *answers: Exception | None) -> Callable[[str, str], dict[str, Any]]:
+    """The exchange's order book request: each answer in turn, then always a book."""
+    turn = iter(answers)
+
+    def fetch(_base: str, symbol: str) -> dict[str, Any]:
+        asked.append(symbol)
+        if (error := next(turn, None)) is not None:
+            raise error
+        return {"lastUpdateId": 100, "bids": [], "asks": []}
+
+    return fetch
+
+
+def record(
+    monkeypatch: pytest.MonkeyPatch,
+    *connections: list[str],
+    fetch: Callable[[str, str], dict[str, Any]] | None = None,
+) -> recorder.Totals:
     """Run the recorder against a server that sends each list on its own connection, then cuts."""
-    monkeypatch.setenv("DATABASE_URL", URL)
-    monkeypatch.setattr(
-        recorder, "_fetch_snapshot", lambda *_: {"lastUpdateId": 100, "bids": [], "asks": []}
-    )
+    monkeypatch.setenv("DATABASE_URL", URL + "?options=-c%20role%3Dmarket_app")
+    monkeypatch.setattr(recorder, "_fetch_snapshot", fetch or books([]))
     monkeypatch.setattr(recorder, "backoff", lambda _attempt: 0.05)
     left = list(connections)
 
@@ -515,6 +531,92 @@ def test_what_a_cut_connection_or_a_stop_missed_is_recorded(
         "book": much_later,
         "trades": much_later,
     }
+
+
+def test_the_recorder_asks_for_no_order_book_during_a_silence_and_keeps_the_trades(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    record(monkeypatch, frames(10, MIDNIGHT, 100))
+    with connect() as conn:
+        silence(conn, 600)
+    asked: list[str] = []
+    during = MIDNIGHT + timedelta(minutes=1)
+    # Two connections, and each run is a new process.
+    first, second = frames(11, during, 100), frames(12, during + timedelta(seconds=1), 100)
+    totals = record(monkeypatch, first, second, fetch=books(asked))
+    assert asked == []
+    assert (totals.trades, totals.snapshots, totals.resyncs) == (6, 0, 0)
+    assert "quiet wait_seconds=" in caplog.text
+    assert gaps("trades") == []
+    # Over: the books are taken up again, and the hole is on record.
+    quiet("-infinity")
+    after = MIDNIGHT + timedelta(minutes=5)
+    record(monkeypatch, frames(13, after, 100), fetch=books(asked))
+    assert set(asked) == {pair.replace("/", "") for pair in APPROVED_PAIRS}
+    assert gaps("trades") == []
+    assert gaps("book")[0][:2] == (MIDNIGHT, after)
+
+
+def test_the_recorder_takes_the_books_up_again_on_the_same_connection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(recorder, "SILENCE_CHECK_SECONDS", 0.05)
+    with connect() as conn:
+        silence(conn, 1)
+    asked: list[str] = []
+    totals = record(monkeypatch, fetch=books(asked))
+    assert len(asked) == len(APPROVED_PAIRS)
+    assert (totals.reconnects, totals.resyncs) == (0, 0)
+
+
+@pytest.mark.parametrize("stored", [True, False])
+def test_the_recorder_told_to_slow_down_tells_the_others_and_does_not_reconnect_to_ask(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, stored: bool
+) -> None:
+    if not stored:
+        monkeypatch.setattr(recorder, "SILENCE_SQL", "SELECT not_there(%s)")
+    asked: list[str] = []
+    limited = [RateLimitedError(300)] * 3
+    totals = record(
+        monkeypatch,
+        frames(10, MIDNIGHT, 100),
+        frames(11, MIDNIGHT + MINUTE, 100),
+        fetch=books(asked, *limited),
+    )
+    assert 1 <= len(asked) <= len(APPROVED_PAIRS)  # those already on their way, none after
+    assert (totals.trades, totals.snapshots) == (6, 0)
+    assert totals.reconnects == 2  # the server's own cuts
+    assert ("silence_not_stored reason=UndefinedFunction" in caplog.text) is not stored
+    if stored:
+        assert 290 < left() <= 300
+        exchange = Exchange(MIDNIGHT)
+        with pytest.raises(QuietError):
+            service(exchange).round()
+        assert exchange.requests == 0
+
+
+def test_an_answer_on_its_way_when_the_connection_ends_still_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def late(_base: str, _symbol: str) -> dict[str, Any]:
+        time.sleep(1)  # the server cuts after 0.6 s
+        raise RateLimitedError(300)
+
+    record(monkeypatch, frames(10, MIDNIGHT, 100), fetch=late)
+    assert left() > 200
+
+
+def test_the_recorder_that_cannot_read_the_silence_asks_for_nothing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(recorder, "SILENCE_LEFT_SQL", "SELECT quiet_until FROM not_there")
+    totals = record(monkeypatch, frames(10, MIDNIGHT, 100), fetch=books(asked))
+    assert (asked, totals.trades) == ([], 3)
+    assert "silence_not_read reason=UndefinedTable" in caplog.text
+    monkeypatch.setattr(recorder, "SILENCE_LEFT_SQL", "SELECT 1 WHERE false")  # the row is gone
+    record(monkeypatch, frames(11, MIDNIGHT, 100), fetch=books(asked))
+    assert asked == []
 
 
 # The report and the retention rule ----------------------------------------------------------------
