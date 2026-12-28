@@ -260,6 +260,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
 
+## 2026-12-27 S6-05 Part A (#87): the emergency stop in the dashboard (Claude Code, cloud session)
+- **Objective:** the owner can stop an account or the whole platform, and clear a halt, without calling the API by hand.
+- **Implementation completed:** page `/emergency-stop`, reached from a link at the top of every page. The account view stops that account. The admin view stops the platform and clears a halt with an incident report. The merged endpoints of S4-07a are used unchanged, security key included. A stop that was refused says NOT STOPPED; one without a clear answer says NOT CONFIRMED.
+- **Technical decisions:** "stopped" is said only from the API's answer, and for an account only if the halt state read afterwards agrees. The page warns when there is no active security key.
+- **Files changed:** `web/src/features/emergency-stop/`, its page, `web/src/api/security.ts`, `web/src/features/security-keys/stepup.ts`, `web/src/features/shell/`, styles, `web/e2e/emergency-stop.keys.spec.ts`, `api/tests/halt/`, documents. No API or migration change.
+- **Tests executed (VERIFIED, local):** web 1,032 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. The accessibility checks of S2-15f passed (67), with both views of this page added to their list: axe in both themes, the keyboard alone, and no sideways scrolling at 320 px. The 128 pictures with a top bar were retaken and looked at: only the top bar changed, and what is below it moved down where the bar needs another line.
+- **Security findings:** none.
+- **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none for Part A. The independent review passed. The owner chose "Merge 442" on 28 Dec 2026, with stopping and clearing behind the security key, as the merged API requires.
+- **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
+
 ## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)
 - **Objective:** every fixable CRITICAL or HIGH finding in the Freqtrade image is judged, and reduced where possible.
 - **Implementation completed:** the 13 findings (seven weaknesses, all HIGH) are judged in THREAT_MODEL section 7, each with its evidence and the condition for looking again. Freqtrade runs with `cap_drop: ALL` and `no-new-privileges` in `infra/compose/compose.yaml`, as our own services do.

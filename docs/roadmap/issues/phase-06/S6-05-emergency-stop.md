@@ -4,7 +4,7 @@
 |---|---|
 | ID | S6-05 |
 | Phase | 6: Paper trading and operational monitoring |
-| State | NOT AUTHORISED, SPEC: its phase needs the owner's written approval, and Claude Web refines it to the full ticket standard before it can be READY (docs/EXECUTION_PROTOCOL.md, sections 2 and 6) |
+| State | **Part A IN REVIEW** (READY from Claude Web, 27 Dec 2026): a Stop control in the dashboard for the signed-in account and, for the platform owner, the platform stop and Clear with its incident report, all through the merged endpoints (`/halt/stop`, `/halt/platform/stop`, `/halt/clear`, #65) exactly as they are, security key included. Tests show the halt after a restart. This ticket asks for a stop without a security key and the merged API requires one: that is an open owner decision, so do not loosen it in Part A. Part B (Telegram `/stop`) waits: Telegram stays off. The issue stays open after Part A. Critical (halt): the owner's "merge N" |
 | GitHub | #87 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:frontend`, `area:backend` |
 | Depends on | S4-07, S6-04 |
