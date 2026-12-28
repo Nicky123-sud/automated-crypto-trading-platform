@@ -21,7 +21,7 @@ Verdicts: **pass** (evidence on `main`), **fail** (shown not to hold), **not sho
 | 4 | TD-41 #322 | The owner opens Backtests from the dashboard | pass | [admin-view.spec.ts](../../web/e2e/admin-view.spec.ts), CI `e2e` |
 | 5 | TD-41 #322 | An account-only user never sees the control and the API refuses it | pass | Same file, second case |
 | 6 | TD-41 #322 | A wrong code changes nothing | pass | Same file, first case |
-| 7 | S3-14 #323 | A real download of 15m and 4h reports rows and gaps, and a second run inserts nothing | not shown | Needs the laptop; no record on `main` |
+| 7 | S3-14 #323 | A real download of 15m and 4h reports rows and gaps, and a second run inserts nothing | not shown | Done on the laptop on 28 December: the second run inserted 0 rows. Its record is not on `main` yet, so this becomes **pass** when that is merged |
 | 8 | S3-14 #323 | The API and the chart serve both | not shown | Code and tests are there ([ChartParts.tsx](../../web/src/features/overview/ChartParts.tsx)); nobody has recorded seeing real 15m and 4h candles in the chart |
 | 9 | S3-15 #324 | A 24-hour local run keeps every timeframe current, with one interruption recovered | not shown | No finished run |
 | 10 | S3-15 #324 | Row counts, gaps and reconnects recorded | not shown | Comes with row 9 |
@@ -46,16 +46,18 @@ Verdicts: **pass** (evidence on `main`), **fail** (shown not to hold), **not sho
 | 29 | S6-16 #334 | The first alert arrives within 60 seconds in a recorded drill | not shown | The drill on the owner's computer has not been done |
 | 30 | S6-16 #334 | An unacknowledged critical alert repeats | pass | Same file, `test_a_critical_alert_is_told_again_until_it_is_seen` |
 | 31 | S7-09 #335 | The whole run is green in CI from one command | pass, practice only | CI `practice end-to-end`, `practice recovery`, `practice refusals` |
-| 32 | S7-09 #335 | The whole run is green on the owner's machine from one command | not shown | The Windows command is in PR #444, not on `main` |
-| 33 | S7-09 #335 | Every scenario has a result and no skipped one counts as passed | pass in CI, not shown on Windows | [practice_cases.py](../../risk/e2e/practice_cases.py), [test_practice_cases.py](../../risk/tests/test_practice_cases.py) |
+| 32 | S7-09 #335 | The whole run is green on the owner's machine from one command | **fail** | `practice-test --all` ended NOT PASSED twice on 28 December (version `8fd5956d`), on a laptop that also ran the long tests. In the second run 15 of 20 recovery cases passed. The record is not on `main` yet |
+| 33 | S7-09 #335 | Every scenario has a result and no skipped one counts as passed | pass in CI, incomplete on Windows | [practice_cases.py](../../risk/e2e/practice_cases.py), [test_practice_cases.py](../../risk/tests/test_practice_cases.py) |
 | 34 | S7-10 #336 | Full run on practice and on testnet, with planned interruptions, a restore and a kill-switch drill | not shown | The kill-switch drill is #73; testnet runs are not authorised |
 | 35 | S7-10 #336 | Results compared with the backtest over the same period, with costs | not shown | No strategy has a G1 or G2 verdict; the judged runs wait for #451 |
 | 36 | S7-10 #336 | The owner signs or rejects the report | not shown | Draft |
 
 ## Failures and limits
 
-No row is a **fail**: no requirement is known to be broken on `main`. That is not completion. Of 36 rows, 12 are not shown, 3 are shown in CI but not on Windows, and 9 hold for practice accounts only.
+One row is a **fail**: the practice test on the owner's computer (row 32). Of the other 35 rows, 11 are not shown, 3 are shown in CI but not on Windows, and 9 hold for practice accounts only.
 
+- **On a slow computer one late approval can keep a pair refused for up to 15 minutes.** Seen in the practice test on Windows; the cause is inferred. It never allows too much exposure.
+- The check for missing candles took 18 minutes for one series with a five-year history.
 - **The bot cannot take an ordinary practice trade yet.** The permission gate has no approved thresholds (#64), so every entry is refused. The end-to-end run replaces those thresholds with test-only ones.
 - Freqtrade fills a stop that the price jumped over at the stop's own price, so practice results are optimistic.
 - Order books and trades that were missed cannot be read again.
