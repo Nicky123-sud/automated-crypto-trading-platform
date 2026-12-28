@@ -4,6 +4,7 @@ itself uses no third-party package and reaches nothing that trades."""
 from __future__ import annotations
 
 import ast
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -79,3 +80,21 @@ def test_no_image_holds_the_code_of_ml() -> None:
     copied = {word for line in lines if line[:1] == ["COPY"] for word in line[1:-1]}
     assert {c for c in copied if c.split("/")[0] == "ml"} == {"ml/pyproject.toml"}
     assert "." not in copied
+
+
+def test_every_image_built_from_the_lock_file_copies_every_member() -> None:
+    """``uv sync --locked`` stops if the definition of one workspace member is missing."""
+    root = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    members = root["tool"]["uv"]["workspace"]["members"]
+    assert "ml" in members
+    checked = 0
+    for path in (p for p in ROOT.rglob("Dockerfile*") if "node_modules" not in p.parts):
+        text = path.read_text(encoding="utf-8")
+        if not re.search(r"^RUN .*uv sync .*--locked", text, re.MULTILINE):
+            continue
+        checked += 1
+        words = [line.split() for line in text.splitlines() if line.startswith("COPY ")]
+        copied = {word for line in words for word in line[1:-1]}
+        for member in members:
+            assert {member, f"{member}/pyproject.toml"} & copied, f"{path} does not copy {member}"
+    assert checked >= 5

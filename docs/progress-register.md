@@ -76,7 +76,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Implementation completed:** the package `ml/` with 17 features from closed candles and order books, a hash of exactly what was computed, and a scaler that learns from the training window only. Research only: no model, no service imports it, no image holds it (A75).
 - **Technical decisions:** a feature receives a view of its moment and never the history, so looking ahead is not possible by accident. All windows have a fixed length, so a value does not depend on how much history was handed in. The average true range is the gate's own code.
 - **Files changed:** `ml/`, `pyproject.toml`, `uv.lock` (our own package only), `ci.yml`, `.pre-commit-config.yaml`, one line in five Dockerfiles, the two tickets and the documents they name.
-- **Tests executed and results:** 227 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). The lookahead check also catches two features that peek on purpose.
+- **Tests executed and results:** 228 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). The lookahead check also catches two features that peek on purpose.
 - **Security findings:** none. No third-party package, no key, no network.
 - **Known limitations:** tested on made-up prices only (A75). There is no recorded order book from before the recorder ran, so the two book features are unavailable for older history. Whether any feature is useful is NOT VERIFIED and not claimed. Labels are S5-03.
 - **Outstanding dependencies:** S5-01 (#74) still needs a strategy with a G2 pass; training and any use in trading stay closed.
