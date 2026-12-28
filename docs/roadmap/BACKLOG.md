@@ -112,6 +112,10 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-59](issues/phase-02/TD-59-browser-check-in-parts.md) ⚠ #396 | Run the browser check (`e2e`) as parts side by side. **DONE** (PR #397, `063818b`) | high | TD-58 | NFR-03, A43 |
 | [TD-63](issues/phase-02/TD-63-pictures-part.md) ⚠ #437 | Pictures and accessibility checks as their own part of the browser check. **IN REVIEW** (critical: CI workflow) | medium | TD-59 | NFR-03, A43 |
 | [TD-61](issues/phase-02/TD-61-request-id-digits.md) #417 | A random request ID must not look like a card number to the ZAP check. **IN REVIEW** | medium | None | NFR-03, A43 |
+| [TD-66](issues/phase-02/TD-66-market-data-on-health-page.md) #446 | The System Health page shows whether market data is current. **SPEC** (filed 28 Dec 2026) | medium | S3-15 (#324) | FR-25, NFR-01 |
+| [TD-68](issues/phase-02/TD-68-viewer-access-screen.md) ⚠ #448 | A screen to give and take back read-only access to an account. **SPEC** (filed 28 Dec 2026) | medium | S2-13a (DONE), S2-13b (#110, DONE) | FR-02, ADR-012 |
+| [TD-70](issues/phase-02/TD-70-lost-authenticator.md) ⚠ #450 | A user who lost their authenticator can get back in safely. **SPEC** (filed 28 Dec 2026) | medium | TD-54 (#381, DONE) | FR-01, NFR-03 |
+| [TD-73](issues/phase-02/TD-73-upkeep-documents-and-scan.md) ⚠ #453 | Bring the status documents up to date, and scan the chaos scripts too. **SPEC** (filed 28 Dec 2026) | low | None | NEW-5 |
 | [S2-14](issues/phase-02/S2-14-user-exchange-key-storage.md) ⚠ #111 | Per-user exchange key storage with permission check. Split: **S2-14a DONE** (PR #180, `8e40faf`, testnet only); S2-14b (screen) **DONE** (PR #408, `6b69db2`) | critical | S2-02, S2-05, S2-13, TD-02 | NEW-8, FR-03, FR-04, NFR-03 |
 | [S2-12](issues/phase-02/S2-12-auth-threat-model-review.md) #46 | Auth and tenant-isolation threat-model update and phase security review. Part A (API and tenant isolation, ASVS L2 V2/V3/V4/V7) **DONE** (PR #256, `9f4c60e`; findings #254, #255). Part B (dashboard screens, headers and CSP, the package for O7) **DONE** (PR #411, `7612b93`; finding #382); the package waits for the owner to name O7 | high | S2-01..S2-11, S2-13, S2-14 | NEW-5, NEW-8, A18 (preparation) |
 | [S2-15](issues/phase-02/S2-15-afrikafx-branding.md) #276 | AfrikaFX brand identity and design system (epic; logo and palette updated for A74). **SPEC** (published 15 Dec 2026, #275) | medium | S2-15a to S2-15k | owner's brand direction; D1 to D3 (A74) |
@@ -163,6 +167,8 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S3-14](issues/phase-03/S3-14-timeframes-15m-4h.md) ⚠ #323 | Add the 15m and 4h research timeframes end to end. **DONE in code** (PR #342, `2f755a6`, migration 0025); the real download is open | high | S1-08 (#9, DONE), TD-29 (#233, DONE) | FR-05, FR-06; owner directive, 24 Dec 2026 (section 2B) |
 | [S3-15](issues/phase-03/S3-15-market-data-service.md) ⚠ #324 | Supervised market-data service: scheduled candles, gap repair and the recorder. **DONE in code** (PR #423, `cafd41c`); the 24-hour run is open | high | S3-14 (#323), S1-09 (#10, DONE), S2-07 (#41) | FR-05, NEW-2, NFR-01 |
 | [S3-16](issues/phase-03/S3-16-backtest-matches-live-limits.md) ⚠ #424 | The backtest refuses what the risk engine refuses, and the candidates run on 1h and 4h candles. Part A **DONE** (PR #429, `68ff08a`); Part B **DONE in code** (PR #440); the judged runs are open | critical | S3-04 (#50), S4-04 Part B (#62), S3-06 (#52), S3-08 (#54), S3-14 (#323) | ADR-005, ADR-016, A72, FR-16, FR-17 |
+| [TD-65](issues/phase-03/TD-65-candle-service-pause.md) ⚠ #445 | The candle service stops asking while Binance wants silence. **SPEC** (filed 28 Dec 2026) | medium | S4-28 step 2 (#426), S3-15 (#324) | NFR-05 |
+| [TD-71](issues/phase-03/TD-71-daily-pause-in-backtest.md) ⚠ #451 | The backtest stops for the day after a 2% loss, like the risk engine. **SPEC** (filed 28 Dec 2026) | high | S3-16 (#424) | NEW-2, FR-16, FR-22, A5 |
 | [TD-46](issues/phase-03/TD-46-slippage-candle-size.md) ⚠ #353 | Charge the same slippage whatever the candle size. **DONE** (PR #357, `43f5213`) | high | S3-14 (#323) for the 15m and 4h candles | Owner directive, 24 Dec 2026 (realistic fees and slippage); G1, #64 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
@@ -219,6 +225,9 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-50](issues/phase-04/TD-50-resend-after-timeout.md) ⚠ #364 | Never send an order twice after a timeout. **DONE** (PR #377, `cf91c44`) | critical | TD-47 (#359) | ADR-011, NFR-05 |
 | [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **DONE** (PR #433) | medium | TD-52 (#363) | NFR-03, A43 |
 | [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **DONE** (PR #421, `9616d0a`) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
+| [TD-67](issues/phase-04/TD-67-stricter-limits-per-account.md) ⚠ #447 | An account can choose stricter risk limits than the platform. **SPEC** (filed 28 Dec 2026) | high | S4-03 to S4-05 (DONE), S4-17 (#297) | ADR-012, FR-21, FR-22, FR-23, A27 |
+| [TD-69](issues/phase-04/TD-69-exchange-rules-current.md) ⚠ #449 | Notice when Binance changes the order rules of a pair. **SPEC** (filed 28 Dec 2026) | medium | S4-28 step 2 (#426) | FR-19, NEW-6 |
+| [TD-72](issues/phase-04/TD-72-freqtrade-next-release.md) ⚠ #452 | Move to the next Freqtrade release and look at the 13 accepted findings again. **SPEC** (filed 28 Dec 2026) | medium | TD-53 (#378, DONE) | NFR-03, P3 |
 
 ### Phase 5: Machine learning (conditional)
 

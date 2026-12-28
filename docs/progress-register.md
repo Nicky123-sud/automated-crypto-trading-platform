@@ -71,6 +71,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
+- **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
+- **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, has its specification in PR #442.
+- **Files changed:** nine ticket files, BACKLOG and this entry.
+- **Tests executed and results:** `test_publish_issues.py` and the governance check pass (VERIFIED). Each gap was checked in the code at `9323824`.
+- **Security findings:** none new.
+- **Known limitations:** `publish_issues.py --apply` calls `gh issue create`, which a cloud session refuses, so the issues were created with the REST call. New candidate strategies are not filed: they are needed only if the four declared runs of #424 all fail.
+- **Outstanding dependencies:** every ticket is SPEC. TD-67, TD-70 and TD-71 need the owner's word first.
+- **Next recommended task:** TD-71, before the declared runs of #424 are judged.
+
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
 - **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
 - **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
