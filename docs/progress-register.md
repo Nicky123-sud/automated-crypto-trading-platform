@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 S5-03 (#76): labels that follow the backtest's own fills and costs (Claude Web, cloud session)
+- **Objective:** say for each past signal whether its target, its stop or the time limit came first, after costs, and keep training data apart from test data.
+- **Implementation completed:** `ml/src/ml/labels.py`: `triple_barrier` and `divide` (purge and embargo). Research only, as S5-02 (A75).
+- **Technical decisions:** the trade is filled by `backtest.fills.simulate`, not by a copy of its rules. A target that does not pay its costs is 0, not +1. A window that is not complete gives no label even when a barrier was already touched. The embargo counts from the moment the last test label is known.
+- **Files changed:** `ml/src/ml/labels.py`, `ml/tests/test_labels.py` and the documents.
+- **Tests executed and results:** 259 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). 400 made-up markets agree with the rules written a second time.
+- **Security findings:** none. No third-party package, no key, no network.
+- **Known limitations:** made-up prices only. The trend strategy has no fixed target (S3-16), so the target to train it with is open for S5-04.
+- **Outstanding dependencies:** #74 for every later step.
+- **Next recommended task:** none in Phase 5 before a strategy passes G2.
+
 ## 2026-12-28 S5-02 (#75): features that know nothing from after their moment (Claude Web, cloud session)
 - **Objective:** the features a later signal filter may use, computed only from data available at the decision, and proof of it.
 - **Implementation completed:** the package `ml/` with 17 features from closed candles and order books, a hash of exactly what was computed, and a scaler that learns from the training window only. Research only: no model, no service imports it, no image holds it (A75).

@@ -67,7 +67,7 @@ flowchart TB
 | Strategy base | `engine/strategy/` (`base.py`, `risk_client.py`, `guards.py`) | Signals only; final, fail-closed sizing and risk callbacks; every entry carries an enforced stop; forbidden overrides and imports refused. Refuses every entry outside backtesting until the risk-service client (S4-09) | **Built** (S3-01); risk-service client planned (S4-09) |
 | Backtest realism | `backtest/` | Fill rules, cost model, walk-forward | Planned (Phase 3) |
 | Risk service | `risk/` | Approvals, gate, limits, halt, kill switch, reconciler, ledger | Planned (Phase 4); see [RISK_ENGINE_ARCHITECTURE.md](RISK_ENGINE_ARCHITECTURE.md) |
-| ML | `ml/` | Features, labels, registry, filter, drift, regime | Features **built** (S5-02), research only: in no image and imported by no service. The rest planned (Phase 5); see [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) |
+| ML | `ml/` | Features, labels, registry, filter, drift, regime | Features and labels **built** (S5-02, S5-03), research only: in no image and imported by no service. The rest planned (Phase 5); see [ML_ARCHITECTURE.md](ML_ARCHITECTURE.md) |
 | Watchdog | `watchdog/` | Independent detection and halt | Planned (Phase 6) |
 
 ## 4. Backend (API) architecture (Phase 2; skeleton built in S2-01)

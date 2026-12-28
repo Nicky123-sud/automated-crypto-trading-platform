@@ -1,6 +1,6 @@
 # Machine-learning architecture
 
-Status: **Planned (Phase 5), conditional. Built so far: the features (S5-02), before the tool choice (A75).** The ML filter ships only if the filtered strategy beats the unfiltered one out of sample, net of costs (FR-13, Provisional). The regime detector (FR-12) ships regardless.
+Status: **Planned (Phase 5), conditional. Built so far: the features (S5-02) and the labels (S5-03), before the tool choice (A75).** The ML filter ships only if the filtered strategy beats the unfiltered one out of sample, net of costs (FR-13, Provisional). The regime detector (FR-12) ships regardless.
 
 ## 1. Role and limits
 - ML is a **filter**: it can remove a strategy signal before the risk request. It can never create, resize or approve a trade, and the risk service never reads a model output for its decision (S5-07 structural test; CLAUDE.md).
@@ -23,7 +23,7 @@ flowchart LR
 ## 3. Leakage controls
 - Features use only closed candles and snapshots at or before decision time. The lookahead test (append future data, recompute, results must be identical) runs in CI (S5-02).
 - Scalers are fitted on training windows only (`ml.features.Scaler`; a test per feature).
-- Purging and embargo remove samples whose label horizon overlaps the test window (S5-03).
+- Purging and embargo remove samples whose label horizon overlaps the test window (`ml.labels.divide`, S5-03).
 - Threshold selection happens in-sample only.
 - The deflated Sharpe ratio counts every variant tried (S3-05, S5-04).
 
@@ -43,6 +43,21 @@ flowchart LR
 | `hour` | clock | Hour of the day, UTC |
 
 `feature_hash()` covers the names, their order, the parameters and the source of the code that computes them, so any change gives a new hash. S5-05 stores it with each model. The periods are common textbook values and not tuned. Exchange history holds no order books, so the two book features exist only from the day the recorder ran.
+
+### 3.2 The labels (S5-03, `ml/src/ml/labels.py`)
+
+`triple_barrier(...)` says what became of each signal. The trade is filled by `backtest.fills.simulate` itself, so a label cannot disagree with a backtest, and it is charged by the same cost model. A cost model without costs is refused.
+
+| Label | When |
+|---|---|
+| +1 | The target came first, and the trade earned money after costs |
+| -1 | The stop came first, or in the same candle as the target. The stop is the strategy's own at the signal |
+| 0 | The time limit, sold at that candle's open; or a target too close to pay its costs |
+| none | A candle or a cost input is missing, the entry never filled, or the window is not complete. The reason is kept |
+
+- An incomplete window gives no label **also when a barrier was already touched**. Otherwise the newest signals would have labels only if they moved fast.
+- A signal carries its own stop and target. The trend strategy has no fixed target since S3-16, so which target to train it with is a question for S5-04. No value is proposed here.
+- `divide` keeps a training label only if it was fully known before the test window, or if its signal came after the last test label was known plus the embargo. The features look back up to 80 hours, so S5-04 must use an embargo of at least that length; otherwise training rows after the test window are still computed from it.
 
 `ml` uses no third-party package. A test fails if a service imports it, if a service's package depends on it, or if an image holds its code.
 
