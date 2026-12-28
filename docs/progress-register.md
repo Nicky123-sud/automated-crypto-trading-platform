@@ -94,6 +94,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** the owner's "merge N"; the owner's answers in ADR-019; #64; #223.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
 
+
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
 - **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
 - **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
