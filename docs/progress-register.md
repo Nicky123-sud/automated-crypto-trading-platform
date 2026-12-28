@@ -82,6 +82,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** S5-01 (#74) still needs a strategy with a G2 pass; training and any use in trading stay closed.
 - **Next recommended task:** S5-03 (#76), the labels.
 
+
 ## 2026-12-27 S4-28 step 2 (#426): the permission gate measures the market (Claude Web, cloud session)
 - **Objective:** real values for every gate input whose source ADR-019 settles without an open question: volatility, spread, depth, data age and exchange health.
 - **Implementation completed:** `riskengine/market.py` measures them for practice accounts at the decision; the practice feed asks for order books and the pairs' status once for all accounts (`engine/practicefeed/market.py`); migration 0039; the research's average true range moved to `tradecore.volatility`, so both use the same code. `create_app` takes the gate's thresholds; the production service passes none, so **every entry is still refused**.
@@ -95,6 +96,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
 
 
+
+## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
+- **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
+- **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
+- **Technical decisions:** the CI seed stores one run, because pages with made-up answers are already covered by the `matrix` pictures. Every value in it is made up and its name is `sample_not_a_result` (A32). The seed still refuses to run outside GitHub Actions. The page has no "sample" label of its own: the name says it, beside the SIMULATED label.
+- **Files changed:** `.github/scripts/e2e_seed.py`, `web/e2e/backtests.spec.ts`, `engine/tests/test_e2e_seed_ci_only.py`, BROWSER_TESTS, the S3-11 ticket (B1 and C2 were merged but still shown as READY), BACKLOG, this file.
+- **Tests executed (VERIFIED, cloud session):** the sample run was stored in a throwaway database with every migration, and read with the API's own query and answer. The page checks of both new tests passed in Chromium on that answer. The seed's 34 tests, Ruff, mypy, types and ESLint passed. The sign-in steps, the API's refusal and Firefox: CI only.
+- **Security findings:** none. No product code changed.
+- **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
+- **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
+- **Next recommended task:** #432, the recovery and refusal tests.
 ## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
 - **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
 - **Implementation completed:** ADR-019 (Provisional), its rows in the ADR index and the decision register (P18), and a line in the owner decision queue. Documents only: no code, threshold or migration.
@@ -262,6 +274,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the older entries below are not rewritten.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
+
+## 2026-12-27 S6-05 Part A (#87): the emergency stop in the dashboard (Claude Code, cloud session)
+- **Objective:** the owner can stop an account or the whole platform, and clear a halt, without calling the API by hand.
+- **Implementation completed:** page `/emergency-stop`, reached from a link at the top of every page. The account view stops that account. The admin view stops the platform and clears a halt with an incident report. The merged endpoints of S4-07a are used unchanged, security key included. A stop that was refused says NOT STOPPED; one without a clear answer says NOT CONFIRMED.
+- **Technical decisions:** "stopped" is said only from the API's answer, and for an account only if the halt state read afterwards agrees. The page warns when there is no active security key.
+- **Files changed:** `web/src/features/emergency-stop/`, its page, `web/src/api/security.ts`, `web/src/features/security-keys/stepup.ts`, `web/src/features/shell/`, styles, `web/e2e/emergency-stop.keys.spec.ts`, `api/tests/halt/`, documents. No API or migration change.
+- **Tests executed (VERIFIED, local):** web 1,032 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. The accessibility checks of S2-15f passed (67), with both views of this page added to their list: axe in both themes, the keyboard alone, and no sideways scrolling at 320 px. The 128 pictures with a top bar were retaken and looked at: only the top bar changed, and what is below it moved down where the bar needs another line.
+- **Security findings:** none.
+- **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none for Part A. The independent review passed. The owner chose "Merge 442" on 28 Dec 2026, with stopping and clearing behind the security key, as the merged API requires.
+- **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
 
 ## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)
 - **Objective:** every fixable CRITICAL or HIGH finding in the Freqtrade image is judged, and reduced where possible.
