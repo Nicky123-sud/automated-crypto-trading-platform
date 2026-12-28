@@ -5,7 +5,7 @@ Playwright opens a real browser, uses AfrikaFX like a person, and reports what w
 | Suite | Runs against | What it needs | Where |
 |---|---|---|---|
 | `smoke` | Your own running AfrikaFX. Signed out, read-only | `.\afrikafx.cmd start` first | Your computer and CI |
-| Full suite, in Chromium and Firefox | A throwaway system with four made-up users | Nothing from you | GitHub Actions, on every pull request (job `e2e`, in parts) |
+| Full suite, in Chromium and Firefox | A throwaway system with four made-up users and one made-up backtest run | Nothing from you | GitHub Actions, on every pull request (job `e2e`, in parts) |
 | `matrix`: screenshots and accessibility | The dashboard with made-up answers; nothing is asked of the API | Docker | CI, as its own part of the full suite; or by hand, below |
 
 In GitHub Actions the full suite runs as parts side by side, each with its own system and users: `chromium`, `matrix`, `firefox`, and three for the security-key tests (`chromium-keys-1-of-3` and so on). A new test joins a part by itself: name a file `*.keys.spec.ts` when it uses security keys. Those files are dealt out in turn and never split, so a key test may rely on earlier tests in its own file only. For a fourth part, change the names in `ci.yml` (`1-of-4` to `4-of-4`). `web/scripts/check-e2e-parts.mjs` lists the tests on every pull request and fails if one is in no part, or in two.
@@ -95,12 +95,12 @@ In a trace, the **Network** tab settles it: a red `/api/...` request is the back
 
 ## What is covered, and what is not yet
 
-Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, the platform owner entering and leaving the admin view, inviting a person who then joins, is disabled and is erased, service health, trading mode, halt banner, the three pairs, stale prices, empty states, a failing backend, the list of your sessions, showing and masking a typed password on every form, changing a password, a forgotten password (link, new password, reused link refused), the practice balance (set once, then refused), the activity log, and security keys (register, confirm, revoke, and each refusal), and the exchange-key screen (refused, saved, deleted; the save and delete are answered by the test, never by the testnet), and strategy approval (propose, approve with a key, the 24-hour delay, cancel, withdraw).
+Covered: sign-in, sign-out, wrong credentials, sessions, restricted pages, two users kept apart, the platform owner entering and leaving the admin view, inviting a person who then joins, is disabled and is erased, service health, trading mode, halt banner, the three pairs, stale prices, empty states, a failing backend, the list of your sessions, showing and masking a typed password on every form, changing a password, a forgotten password (link, new password, reused link refused), the practice balance (set once, then refused), the activity log, and security keys (register, confirm, revoke, and each refusal), and the exchange-key screen (refused, saved, deleted; the save and delete are answered by the test, never by the testnet), strategy approval (propose, approve with a key, the 24-hour delay, cancel, withdraw), and the emergency stop (a lost answer, the clear with a report, the stop and its banner; the platform stop is cut off by the test, because it would halt the other tests).
 
 Tests named `*.keys.spec.ts` use a software key that only Chromium offers, so they do not run in Firefox. Each takes about four minutes, because it waits for new authenticator codes and for the API's own request limit.
 
 **A whole practice trade** (#335 Part A) is checked in Chromium by the CI job `practice-e2e`, not by `e2e`. The real bot trades simulated money in a made-up market. At three moments the screens must equal the books: two entries waiting; both filled, with their stops; and the end, after three losing exits and a halt. Every order and fill is compared. At the end the portfolio value, the net result, the halt banner and the reasons on "Not trading because" are compared too. The pictures are in the artifact **practice-screens**. The tests are in `web/e2e-practice/`, and only `risk/e2e/practice_run.py --screens` can start them.
 
-**Not covered, because the feature does not exist yet:** strategy signals and refusals by a risk limit as seen in the browser (#331), and halt controls.
+**Not covered, because the feature does not exist yet:** strategy signals and refusals by a risk limit as seen in the browser (#331).
 
 **Not covered yet:** partial fills, and the rest of #335 (every recovery case, and the same run on your computer). AfrikaFX is not fully tested until those pass. The limits themselves are tested in the risk service's own suite.
