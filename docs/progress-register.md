@@ -114,6 +114,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-28 S3-16 (#424): the exchange's order rules of 28 December for the judged runs (Claude Web, cloud session)
+- **Objective:** the judged runs use the order rules a strategy would trade with now.
+- **Implementation completed:** a new snapshot of Binance's public `exchangeInfo` for the three pairs, now the default of both runners. Both reports name the snapshot and each pair's price step, and list the rules of past days as not simulated.
+- **Technical decisions:** Binance changed BNB/USDT's price step from 0.01 to 0.1 since 9 Dec 2026; the only other difference is the largest market order, which changes daily and is not read. One snapshot covers the whole period. The older file stays for older reports. No declaration of #424 names a file, so none had to change.
+- **Files changed:** `backtest/markets/`, `backtest/src/backtest/{freqtrade_job,report,run,walkforward_run}.py`, two tests, TESTING_STRATEGY, the ticket S3-16.
+- **Tests executed (VERIFIED, cloud session):** backtest suite 558 passed (2 database modules run in CI). Ruff, mypy, no-float and governance clean.
+- **Security findings:** none. The file holds public market data; no dependency, limit or workflow changed.
+- **Known limitations:** past BNB prices are rounded more coarsely than the exchange did then, which weighs more where BNB was cheap. No judged run was made.
+- **Outstanding dependencies:** independent review and the owner's "merge N"; #451 first.
+- **Next recommended task:** the four declared runs on the owner's laptop.
+
 ## 2026-12-28 TD-71 (#451): the backtest stops for the day after a 2% loss (Claude Web, cloud session)
 - **Objective:** a judged run counts only the trades the risk engine would have allowed after a losing day.
 - **Implementation completed:** the UTC day, the loss and the limit moved into `tradecore.dayloss`; the risk service and the new `backtest.daily_pause` both call it. The runner and the walk-forward refuse entries until 00:00 UTC once 2% of the day's opening equity is lost, open positions included, and count them (`s3-04/v4`, `s3-05/v4`).

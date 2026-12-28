@@ -47,7 +47,7 @@ __all__ = [
 ]
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[3]
-MARKETS: Final = REPO_ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
+MARKETS: Final = REPO_ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-28.json"
 MARKET_PORT: Final = 18080
 MARKET_URL: Final = f"http://127.0.0.1:{MARKET_PORT}/api/v3"
 DRY_RUN_CONFIG: Final = REPO_ROOT / "engine" / "config" / "config.dry-run.json"

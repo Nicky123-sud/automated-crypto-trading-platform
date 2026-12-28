@@ -47,7 +47,7 @@
 
 **The runner (S3-04).** One command, `python -m backtest.run`, does a full backtest:
 - It reads gapless candles from the local `candles` table; any gap refuses the run.
-- It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from.
+- It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from. The default is the newest snapshot (28 Dec 2026); the report names the file and each pair's price step. One snapshot is used for the whole period: on 28 Dec 2026 BNB/USDT's step was 0.1 and no longer 0.01, so runs over older months round BNB prices more coarsely than the exchange did then, which weighs more where BNB was cheap. The snapshot of 9 Dec 2026 stays for older reports (`--markets`).
 - It re-fills every intent with the pessimistic rules at 1× and 2× costs. `NoCost` is refused.
 - It computes the full metric set at each cost level, with both baselines and splits by pair and by regime label.
 - It writes the JSON and Markdown report to the research store, and the JSON gets a `research_runs` row.
