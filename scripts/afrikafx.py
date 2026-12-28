@@ -140,6 +140,7 @@ ALERTS: Final = {
     "stop_missing": "an open position has no protective stop. See: logs freqtrade",
     "halted": "the system halted trading. Look at the dashboard",
     "prices_stale": "prices could not be read for two minutes. See: logs practicefeed",
+    "exchange_rules_changed": "Binance changed the order rules of a pair. See the dashboard",
     "backup_failed": "the last backup failed or is late. Run: backup",
     "disk_low": "Docker's disk is almost full. In Docker Desktop, remove unused images",
     "memory_low": "Docker's memory is almost full. Close other programs",

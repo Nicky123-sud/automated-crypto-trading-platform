@@ -50,17 +50,26 @@ def test_a_held_coin_without_a_fresh_mark_makes_exposure_unknown(age: float) -> 
     assert practice.exposure(books(BTC="0.01"), mark("BTC/USDT", "60000", 30), NOW) is not None
 
 
+# What Binance changed after the snapshot of 9 Dec 2026. Add a line with each change of ours.
+CHANGED_SINCE = {("BNB/USDT", "tick_size"): D("0.1")}  # seen 28 Dec 2026
+
+
 def test_the_filters_are_the_exchanges_own() -> None:
     found = practice.load_filters(ROOT / "config" / "practice_filters.toml")
     assert set(found) == set(PAIRS)
     info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
     for symbol in json.loads(info.read_text("utf-8"))["symbols"]:
-        rules = found[f"{symbol['baseAsset']}/{symbol['quoteAsset']}"]
+        pair = f"{symbol['baseAsset']}/{symbol['quoteAsset']}"
+        rules = found[pair]
         filters = {f["filterType"]: f for f in symbol["filters"]}
-        assert rules.tick_size == D(filters["PRICE_FILTER"]["tickSize"])
-        assert rules.step_size == D(filters["LOT_SIZE"]["stepSize"])
-        assert rules.min_qty == D(filters["LOT_SIZE"]["minQty"])
-        assert rules.min_notional == D(filters["NOTIONAL"]["minNotional"])
+        published = {
+            "tick_size": D(filters["PRICE_FILTER"]["tickSize"]),
+            "step_size": D(filters["LOT_SIZE"]["stepSize"]),
+            "min_qty": D(filters["LOT_SIZE"]["minQty"]),
+            "min_notional": D(filters["NOTIONAL"]["minNotional"]),
+        }
+        for name, value in published.items():
+            assert getattr(rules, name) == CHANGED_SINCE.get((pair, name), value), (pair, name)
 
 
 def test_unusable_filters_configure_nothing(tmp_path: Path) -> None:

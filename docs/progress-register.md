@@ -114,6 +114,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-28 TD-69 (#449): notice when Binance changes the order rules of a pair (Claude Web, cloud session)
+- **Objective:** practice trading uses the exchange's order rules as they are today, or stops.
+- **Implementation completed:** the practice feed stores the price step, quantity step and minimums from the `exchangeInfo` answer it already gets (migration 0044, `market_rules`). The risk service compares them with `config/practice_filters.toml` at each decision and refuses entries for a pair that differs (`exchange_rules_changed`) or was not read in the last 30 seconds (`exchange_rules_unknown`). One alert names the pair and the rule, on the dashboard, in `status` and in the log. The steps to accept a new rule are in MONITORING_AND_ALERTING.
+- **Finding (VERIFIED, 28 Dec 2026):** the price step of BNB/USDT at Binance is 0.1. Our file, copied on 9 Dec, said 0.01. The file is corrected here.
+- **Technical decisions:** a looser rule stops entries too, because nobody decided to use it. The exchange's value never replaces ours. No extra request is made.
+- **Files changed:** `risk/src/riskengine/{exchange_rules,app,market,monitor,notify,pipeline}.py`, `engine/practicefeed/market.py`, migration 0044, `config/practice_filters.toml`, the alert's words in `api/`, `web/` and `scripts/`, `risk/e2e/practice_run.py`, tests, four documents and the ticket.
+- **Tests executed (VERIFIED, cloud session):** risk and feed suites 1,097 passed, database suite 962 passed, API alerts 12 passed, dashboard words 38 passed. The practice run with the real bot passes all 76 checks: a rule changed while the account held ETH, its entries stopped, the alert appeared, and the resting stop still closed the position. The first run failed at a later step, because one of its new checks was itself an approved request; that check was removed, a database test covers it.
+- **Security findings:** none. Public data; the service may only read the new table, and the feed may not delete from it.
+- **Known limitations:** only the four rules the platform applies are compared. The backtest still uses the snapshot of 9 Dec, so BNB/USDT is tested with the smaller price step. Practice accounts only.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the owner decides whether a new exchange snapshot is taken before the declared runs of #424.
+
 ## 2026-12-27 S3-16 Part B, the code (#424): no fixed target, and a report that counts refused entries (Claude Web, cloud session)
 - **Objective:** the strategies can be judged on 1h and 4h candles, and the report says what the limits refused and what it does not simulate.
 - **Implementation completed:** `TrendEmaRsi` has no profit target any more; it leaves when the averages cross back, or at its stop. Every backtest report counts refused entries by reason and lists the rules no backtest applies (daily pause, drawdown halt, permission gate); the walk-forward report carries the same list. Report versions `s3-04/v3` and `s3-05/v3`; the sideways study and the paper comparison refuse older reports.

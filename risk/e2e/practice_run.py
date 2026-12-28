@@ -22,6 +22,7 @@ the screens with the books at three moments: see ``practice_screens``.
 from __future__ import annotations
 
 import asyncio
+import copy
 import json
 import os
 import secrets
@@ -92,7 +93,10 @@ class Market:
         # check, the bot would rightly sell at market, and the stop would not be what is tested.
         self.stop_falls: dict[str, D] = {}
         info = ROOT / "backtest" / "markets" / "binance_spot_exchange_info_2026-12-09.json"
-        self.info = info.read_bytes()
+        # As Binance answers since December 2026: the price step of BNB/USDT is 0.1.
+        self.info = json.loads(info.read_text("utf-8"))
+        self.rule("BNBUSDT", "PRICE_FILTER", tickSize="0.10000000", minPrice="0.10000000")
+        self.steps: dict[str, str] = {}  # a quantity step the exchange changed, to the feed only
 
     def answer(self, path: str, query: dict[str, list[str]]) -> Any:
         name = path.rsplit("/", 1)[-1]
@@ -143,10 +147,19 @@ class Market:
         ]
         return next(r for r in rows if r["symbol"] == symbol) if symbol else rows
 
-    def status(self, asked: str) -> dict[str, list[dict[str, str]]]:
-        """What the feed asks: whether each pair is trading."""
-        words = {s: "BREAK" if s in self.halted else "TRADING" for s in json.loads(asked)}
-        return {"symbols": [{"symbol": s, "status": word} for s, word in words.items()]}
+    def rule(self, symbol: str, kind: str, **values: str) -> None:
+        row = next(row for row in self.info["symbols"] if row["symbol"] == symbol)
+        next(one for one in row["filters"] if one["filterType"] == kind).update(values)
+
+    def status(self, asked: str) -> dict[str, list[dict[str, Any]]]:
+        """What the feed asks: whether each pair is trading, and its order rules."""
+        rows = copy.deepcopy([r for r in self.info["symbols"] if r["symbol"] in json.loads(asked)])
+        for row in rows:
+            row["status"] = "BREAK" if row["symbol"] in self.halted else "TRADING"
+            if row["symbol"] in self.steps:
+                lot = next(one for one in row["filters"] if one["filterType"] == "LOT_SIZE")
+                lot["stepSize"] = self.steps[row["symbol"]]
+        return {"symbols": rows}
 
     def volume(self, symbol: str) -> str:
         """The strategy's signal: an exit, an entry and an exit, an entry, or nothing."""
@@ -779,6 +792,7 @@ class Run:
     def withdrawn(self) -> None:
         """TD-48: with a position open the owner withdraws the configuration. The bot goes to cash,
         and the stop still closes the position. The same content then waits 24 hours again."""
+        self.rules_change()
         self.withdraw()
         cash = "cash: no_approved_configuration"
         self.wait("a withdrawal puts the bot in cash", lambda: cash in self.beats()[-1])
@@ -799,6 +813,13 @@ class Run:
         sold = "SELECT order_type FROM practice_orders WHERE account_id = :a AND side = 'sell'"
         sold += " AND symbol = 'ETH/USDT' AND state = 'filled'"
         self.check("by its resting stop", (how := self.rows(sold)) == [("stop",)], str(how))
+        self.check(
+            "while its order rules still differ",
+            ("exchange_rules_changed", "warning") in self.alerts(),
+        )
+        self.market.steps = {}
+        over = lambda: ("exchange_rules_changed", "warning") not in self.alerts()  # noqa: E731
+        self.wait("the alert ends when the rules are equal again", over, 40)
         self.engine_config()
         self.approve("0.9")
         answer = self.client().configurations()
@@ -808,6 +829,24 @@ class Run:
         )
         self.two_days_pass()
         self.wait("then the bot runs version 3", lambda: self.reports(3))
+
+    def rules_change(self) -> None:
+        """TD-69: Binance changes the quantity step of ETH while the account holds ETH. It stays
+        changed until the stop has closed the position, which it may not prevent."""
+        alert = ("exchange_rules_changed", "warning")
+        self.check("equal order rules raise no alert", alert not in self.alerts())
+        self.market.steps = {"ETHUSDT": "0.00100000"}
+        self.wait(
+            "a changed quantity step refuses entries for its pair",
+            lambda: self.direct("ETH/USDT", "2000", "1938") == "exchange_rules_changed",
+            40,
+        )
+        self.wait("and raises one alert", lambda: alert in self.alerts(), 40)
+        self.check(
+            "which names the pair and the rule",
+            self.rows("SELECT detail FROM alerts WHERE account_id = :a AND kind = :k", k=alert[0])
+            == [("eth_usdt_step_size",)],
+        )
 
     def beats(self) -> list[str]:
         return [line for line in docker("logs", BOT).splitlines() if "Bot heartbeat" in line]
