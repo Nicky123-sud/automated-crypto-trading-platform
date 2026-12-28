@@ -25,7 +25,7 @@ import os
 import secrets
 import shutil
 import sqlite3
-import subprocess
+import subprocess  # fixed arguments, no shell  # nosec B404
 import sys
 import tempfile
 import threading
@@ -446,7 +446,7 @@ class Run:
 
     def spawn(self, name: str, *command_line: str, **env: str) -> None:
         log = (self.work / f"{name}.log").open("ab")
-        self.children[name] = subprocess.Popen(  # noqa: S603 - fixed arguments
+        self.children[name] = subprocess.Popen(  # noqa: S603 - fixed arguments # nosec B603
             [sys.executable, "-m", *command_line],
             cwd=ROOT,
             env={**os.environ, "DATABASE_URL": self.risk_url, **env},
@@ -549,8 +549,10 @@ class Run:
             "TRADEPLAT_STRATEGIES": "/strategies",
         }
         hidden = {"RISK_SERVICE_KEY": self.key, **login}  # by name only on the command line
+        # --tmpfs is the container's own /tmp, in memory and empty: no file on this machine.
         docker(
-            *("run", "-d", "--name", BOT, "--network", "host", "--tmpfs", "/tmp"),  # noqa: S108
+            *("run", "-d", "--name", BOT, "--network", "host"),
+            *("--tmpfs", "/tmp"),  # noqa: S108 # nosec B108
             *("--cap-drop", "ALL", "--security-opt", "no-new-privileges:true"),  # as in compose
             *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
             *[part for k, v in env.items() for part in ("-e", f"{k}={v}")],
@@ -962,7 +964,7 @@ class Run:
 
 
 def docker(*args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
-    done = subprocess.run(  # noqa: S603 - fixed arguments; the key only in the environment
+    done = subprocess.run(  # noqa: S603 - fixed arguments; the key only in the environment # nosec B603
         [shutil.which("docker") or "docker", *args],
         env={**os.environ, **(env or {})},
         capture_output=True,
