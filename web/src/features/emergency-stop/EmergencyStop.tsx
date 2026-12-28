@@ -165,30 +165,33 @@ export function EmergencyStop({ view, onStop, onClear, chosen = "", onChoose, on
           audit log. Clearing starts no trade.
         </p>
         {options.length === 0 ? <p>Nothing is halted, so there is nothing to clear.</p> : null}
-        <form className={styles.form} onSubmit={onClear} hidden={options.length === 0}>
-          <label htmlFor="clear-scope">Halt to clear</label>
-          <select
-            id="clear-scope"
-            name="scope"
-            required
-            value={options.some(({ id }) => id === chosen) ? chosen : ""}
-            onChange={(event) => onChoose?.(event.target.value)}
-          >
-            <option value="" disabled>
-              Choose one
-            </option>
-            {options.map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
+        {/* Hidden, not removed: a report being typed is kept if the list changes. */}
+        <div hidden={options.length === 0}>
+          <form className={styles.form} onSubmit={onClear}>
+            <label htmlFor="clear-scope">Halt to clear</label>
+            <select
+              id="clear-scope"
+              name="scope"
+              required
+              value={options.some(({ id }) => id === chosen) ? chosen : ""}
+              onChange={(event) => onChoose?.(event.target.value)}
+            >
+              <option value="" disabled>
+                Choose one
               </option>
-            ))}
-          </select>
-          <label htmlFor="clear-report">
-            Incident report: what happened, what you checked, and why it is safe to go on
-          </label>
-          <textarea id="clear-report" name="report" rows={6} minLength={REPORT_MIN} maxLength={REPORT_MAX} required />
-          <Button type="submit">Clear this halt</Button>
-        </form>
+              {options.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="clear-report">
+              Incident report: what happened, what you checked, and why it is safe to go on
+            </label>
+            <textarea id="clear-report" name="report" rows={6} minLength={REPORT_MIN} maxLength={REPORT_MAX} required />
+            <Button type="submit">Clear this halt</Button>
+          </form>
+        </div>
       </section>
     </>
   );

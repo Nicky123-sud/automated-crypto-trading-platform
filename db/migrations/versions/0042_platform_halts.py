@@ -30,7 +30,8 @@ CREATE FUNCTION platform_halts(actor uuid)
                    name_nonce bytea, name_key_user uuid, wrapped_dek bytea, dek_nonce bytea,
                    kek_version integer, halted boolean, level text, reason text,
                    set_at timestamptz)
-    LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
     previous_account TEXT := current_setting('app.account_id', true);
     previous_scope TEXT := current_setting('app.scope', true);

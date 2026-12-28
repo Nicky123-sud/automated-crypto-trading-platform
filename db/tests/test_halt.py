@@ -180,7 +180,9 @@ def test_functions_are_security_definer_with_a_fixed_search_path(
         s=signature,
     )
     assert definer is True
-    assert config == ["search_path=pg_catalog, public"]
+    # Newer functions name pg_temp last, so that a temporary object can never come first.
+    path = "pg_catalog, public" + (", pg_temp" if signature == "platform_halts(uuid)" else "")
+    assert config == [f"search_path={path}"]
 
 
 # The risk service -------------------------------------------------------------------------------
