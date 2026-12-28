@@ -57,7 +57,7 @@ flowchart LR
 
 - An incomplete window gives no label **also when a barrier was already touched**. Otherwise the newest signals would have labels only if they moved fast.
 - A signal carries its own stop and target. The trend strategy has no fixed target since S3-16, so which target to train it with is a question for S5-04. No value is proposed here.
-- `divide` keeps a training label only if it was fully known before the test window, or if its signal came after the last test label was known plus the embargo.
+- `divide` keeps a training label only if it was fully known before the test window, or if its signal came after the last test label was known plus the embargo. The features look back up to 80 hours, so S5-04 must use an embargo of at least that length; otherwise training rows after the test window are still computed from it.
 
 `ml` uses no third-party package. A test fails if a service imports it, if a service's package depends on it, or if an image holds its code.
 

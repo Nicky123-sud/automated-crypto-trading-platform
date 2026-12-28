@@ -193,10 +193,10 @@ def test_the_real_cost_model_is_used_and_missing_inputs_give_no_label() -> None:
         for i in range(9 * 60)
     ]
 
-    def run(minutes: list[Candle]) -> Label:
+    def run(minutes: list[Candle], second: Path4 = QUIET) -> Label:
         return triple_barrier(
             [signal()],
-            {PAIR: path(*[QUIET] * 6)},
+            {PAIR: path(QUIET, second, *[QUIET] * 4)},
             RULES,
             costs,
             timeframe=HOUR,
@@ -211,6 +211,18 @@ def test_the_real_cost_model_is_used_and_missing_inputs_give_no_label() -> None:
     assert run(at_entry).reason == "cost inputs missing at entry"
     assert run(at_exit).reason == "cost inputs missing at exit"
     assert run(at_exit).value is None
+
+    # The same when the target or the stop was touched: never a "time" instead, and no zero.
+    touch = START + 2 * HOUR + 30 * MINUTE
+    others = [c for c in one_minute if c.open_time != touch]
+    for second, high, low, value in ((UP, 111, 99, 1), (DOWN, 101, 89, -1)):
+        minute = Candle(touch, D(100), D(high), D(low), D(100), D(1000))
+        assert run([*others, minute], second).value == value
+        no_volume = [*others, replace(minute, volume=None)]
+        for missing in (others, no_volume):
+            found = run(missing, second)
+            assert (found.value, found.touched, found.net) == (None, None, None)
+            assert found.reason == "cost inputs missing at exit"
 
 
 def test_what_is_refused() -> None:

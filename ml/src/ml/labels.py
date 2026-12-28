@@ -134,8 +134,9 @@ def triple_barrier(  # noqa: PLR0913 - every input is explicit, as in backtest.f
         limit = filled.entry_time + max_hold * timeframe
         if last[signal.pair] < limit:
             return Label(signal.id, signal.decided_at, None, "the window is not complete")
-        if filled.status == "open_at_end" or (filled.exit_time or limit) >= limit:
-            # Nothing was touched before the time limit: the same trade, sold there.
+        if filled.status == "open_at_end" or (
+            filled.exit_time is not None and filled.exit_time >= limit
+        ):  # nothing was touched before the time limit: the same trade, sold there
             filled = trade("market", limit - timeframe)
         return _labelled(signal, filled, limit + timeframe)
 
