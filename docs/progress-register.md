@@ -73,12 +73,12 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 
 ## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
 - **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
-- **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, has its specification in PR #442.
-- **Files changed:** nine ticket files, BACKLOG and this entry.
+- **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, was specified in PR #442 and is now #454.
+- **Files changed:** nine ticket files, the state of TD-64, BACKLOG and this entry.
 - **Tests executed and results:** `test_publish_issues.py` and the governance check pass (VERIFIED). Each gap was checked in the code at `9323824`.
 - **Security findings:** none new.
 - **Known limitations:** `publish_issues.py --apply` calls `gh issue create`, which a cloud session refuses, so the issues were created with the REST call. New candidate strategies are not filed: they are needed only if the four declared runs of #424 all fail.
-- **Outstanding dependencies:** every ticket is SPEC. TD-67, TD-70 and TD-71 need the owner's word first.
+- **Outstanding dependencies:** Claude Web marked TD-64, TD-69, TD-71 and Part A of TD-73 READY; the others are SPEC. TD-67 and TD-70 need the owner's word first.
 - **Next recommended task:** TD-71, before the declared runs of #424 are judged.
 
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
@@ -258,6 +258,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the older entries below are not rewritten.
 - **Outstanding dependencies:** none; the owner approved #337 on 26 December.
 - **Next recommended task:** S7-02 Part A (#94), after #421 and #419.
+
+## 2026-12-27 S6-05 Part A (#87): the emergency stop in the dashboard (Claude Code, cloud session)
+- **Objective:** the owner can stop an account or the whole platform, and clear a halt, without calling the API by hand.
+- **Implementation completed:** page `/emergency-stop`, reached from a link at the top of every page. The account view stops that account. The admin view stops the platform and clears a halt with an incident report. The merged endpoints of S4-07a are used unchanged, security key included. A stop that was refused says NOT STOPPED; one without a clear answer says NOT CONFIRMED.
+- **Technical decisions:** "stopped" is said only from the API's answer, and for an account only if the halt state read afterwards agrees. The page warns when there is no active security key.
+- **Files changed:** `web/src/features/emergency-stop/`, its page, `web/src/api/security.ts`, `web/src/features/security-keys/stepup.ts`, `web/src/features/shell/`, styles, `web/e2e/emergency-stop.keys.spec.ts`, `api/tests/halt/`, documents. No API or migration change.
+- **Tests executed (VERIFIED, local):** web 1,032 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. The accessibility checks of S2-15f passed (67), with both views of this page added to their list: axe in both themes, the keyboard alone, and no sideways scrolling at 320 px. The 128 pictures with a top bar were retaken and looked at: only the top bar changed, and what is below it moved down where the bar needs another line.
+- **Security findings:** none.
+- **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none for Part A. The independent review passed. The owner chose "Merge 442" on 28 Dec 2026, with stopping and clearing behind the security key, as the merged API requires.
+- **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
 
 ## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)
 - **Objective:** every fixable CRITICAL or HIGH finding in the Freqtrade image is judged, and reduced where possible.

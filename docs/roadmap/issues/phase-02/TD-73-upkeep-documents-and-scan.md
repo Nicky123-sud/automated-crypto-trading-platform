@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-73 |
 | Phase | 2: Backend and owner dashboard |
-| State | **SPEC**, filed 28 Dec 2026 after the owner asked what is still missing. Not READY: Claude Web refines it against the code and marks it READY |
+| State | Part A (the documents): **READY** (marked by Claude Web on 28 Dec 2026). Part B (the scan of the chaos scripts): **SPEC** |
 | GitHub | #453 |
 | Labels | `priority:low`, `type:documentation`, `area:devops` |
 | Depends on | None |

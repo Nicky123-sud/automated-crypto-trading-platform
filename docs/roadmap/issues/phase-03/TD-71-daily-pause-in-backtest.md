@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-71 |
 | Phase | 3: Trading research and backtesting |
-| State | **SPEC**, filed 28 Dec 2026 after the owner asked what is still missing. Not READY: Claude Web refines it against the code and marks it READY |
+| State | **READY** (marked by Claude Web on 28 Dec 2026) |
 | GitHub | #451 |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
 | Depends on | S3-16 (#424) |

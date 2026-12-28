@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-69 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, filed 28 Dec 2026 after the owner asked what is still missing. Not READY: Claude Web refines it against the code and marks it READY |
+| State | **READY** (marked by Claude Web on 28 Dec 2026) |
 | GitHub | #449 |
 | Labels | `priority:medium`, `type:feature`, `area:trading`, `area:risk` |
 | Depends on | S4-28 step 2 (#426) |

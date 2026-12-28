@@ -124,6 +124,32 @@
   font: var(--type-section);
 }
 
+/* Kept together, so that a narrow screen never leaves the bell on a line of its own. */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.topbar-actions:empty {
+  display: none;
+}
+
+/* The way to the emergency stop, on every page and at every width (S6-05). */
+.topbar .stop-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--negative-text);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topbar .stop-link:hover {
+  background: var(--danger-tint);
+}
+
 .status-bar {
   display: flex;
   flex-wrap: wrap;
@@ -226,6 +252,7 @@
 
   .shell .topbar {
     position: static;
+    column-gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
   }
 
@@ -233,7 +260,8 @@
     display: block;
   }
 
-  .bell {
+  .topbar-actions {
+    gap: var(--space-2);
     margin-left: auto;
   }
 
