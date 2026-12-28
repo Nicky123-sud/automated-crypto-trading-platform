@@ -47,6 +47,7 @@ from tradeapi.orders.routes import router as orders_router
 from tradeapi.orders.signals import router as signals_router
 from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
+from tradeapi.risk_read.capital import router as capital_read_router
 from tradeapi.risk_read.routes import router as risk_read_router
 from tradeapi.settings import Settings, load_settings
 from tradeapi.strategies.routes import router as strategies_router
@@ -211,6 +212,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
     app.include_router(alert_count_router)
     app.include_router(alerts_router)  # S6-16: what is wrong, until the owner has seen it
+    app.include_router(capital_read_router)  # S4-13 Part C: the account's capital and its ledger
     app.include_router(risk_read_router)  # S4-17: limits, use of each limit, positions, stops
     app.include_router(signals_router)  # S4-26: the bot's entry signals and their outcomes
     app.include_router(activity_router)  # S2-21: the audit log, read only

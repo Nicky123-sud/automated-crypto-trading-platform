@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Fetcher } from "./client";
-import { readEnvironment, readPositions, readRisk, readSignals, readStrategies } from "./reads";
+import { readEnvironment, readCapital, readPositions, readPostings, readRisk, readSignals, readStrategies } from "./reads";
 
 const answers =
   (status: number, body: string): Fetcher =>
@@ -79,6 +79,24 @@ describe("the risk and positions reads", () => {
     const invalid = { ok: false, status: 200, code: "invalid_response" };
     expect(await readRisk("a1", answering({ ...parts, limits: null }))).toEqual(invalid);
     expect(await readPositions("a1", answering({ positions: null }))).toEqual(invalid);
+  });
+});
+
+describe("the capital reads", () => {
+  it("ask for the one account and page, and refuse an answer with a part missing", async () => {
+    const urls: string[] = [];
+    const answering =
+      (body: object): Fetcher =>
+      (url) => {
+        urls.push(url);
+        return Promise.resolve(Response.json(body));
+      };
+    expect((await readCapital("a1/x", answering({ equity: {}, capital: {}, funds: {} }))).ok).toBe(true);
+    expect((await readPostings("a1", "x&limit=9", answering({ status: "known", items: [] }))).ok).toBe(true);
+    expect(urls).toEqual(["/api/v1/accounts/a1%2Fx/capital", "/api/v1/accounts/a1/capital/postings?cursor=x%26limit%3D9"]);
+    const invalid = { ok: false, status: 200, code: "invalid_response" };
+    expect(await readCapital("a1", answering({ equity: {}, capital: {} }))).toEqual(invalid);
+    expect(await readPostings("a1", undefined, answering({ items: [] }))).toEqual(invalid);
   });
 });
 
