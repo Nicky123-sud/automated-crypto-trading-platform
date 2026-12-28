@@ -150,6 +150,7 @@ Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last mess
 | Portfolio says `bot unreachable`, `Trading bot` is a problem | Freqtrade | Check the internet connection, start again; then `.\afrikafx.cmd logs freqtrade` |
 | `Practice account` has a note | Practice service | The note says what is missing; then `.\afrikafx.cmd logs practicefeed` |
 | `Market data` has a note | Candle service or recorder | Wait a few minutes after a start; then `.\afrikafx.cmd logs candles` and `.\afrikafx.cmd logs recorder` |
+| `Market data` says `Binance asked for silence` | Nobody: Binance limits requests | Wait. It goes on by itself; a restart does not help |
 | Prices say `UNAVAILABLE`, `Live prices` has a note | Price service | Binance may be blocked on this network. The rest works without it |
 
 ## What this does not do yet

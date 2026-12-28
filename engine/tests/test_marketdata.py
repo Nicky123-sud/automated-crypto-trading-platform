@@ -160,7 +160,7 @@ def test_http_failures(monkeypatch: pytest.MonkeyPatch) -> None:
     answer(b"x" * (klines.MAX_ANSWER_BYTES + 1))
     with pytest.raises(UpstreamError, match="large"):
         klines.http_get("https://x")
-    for code, header, wait in ((429, "120", 120), (418, "999999", 3600), (429, "soon", 60)):
+    for code, header, wait in ((429, "120", 120), (418, "999999", 259200), (429, "soon", 60)):
         answer(http_error(code, header))
         with pytest.raises(RateLimitedError) as limited:
             klines.http_get("https://x")

@@ -29,10 +29,13 @@ from engine.downloader.binance_vision import Candle
 from engine.downloader.store import TIMEFRAMES, insert_candles
 from engine.marketdata import __main__ as service_module
 from engine.marketdata import check, retention
-from engine.marketdata.__main__ import BACKFILL, CandleService, serve
+from engine.marketdata.__main__ import BACKFILL, CandleService, QuietError, serve
 from engine.marketdata.klines import PAGE, RateLimitedError, UpstreamError, floor_time
+from engine.marketdata.store import silence
+from engine.practicefeed.market import Market
 from engine.recorder import __main__ as recorder
 from engine.recorder.session import APPROVED_PAIRS
+from sqlalchemy.ext.asyncio import create_async_engine
 
 URL = os.environ["DATABASE_URL"].replace("postgresql+psycopg://", "postgresql://", 1)
 EXCHANGE = "test"
@@ -59,6 +62,7 @@ def clean() -> None:
     with connect(None) as conn:
         for table in tables:
             conn.execute(f"DELETE FROM {table} WHERE exchange = 'test'")  # noqa: S608
+        conn.execute("UPDATE market_rounds SET quiet_until = '-infinity'")
 
 
 @pytest.fixture(autouse=True)
@@ -76,6 +80,17 @@ def rows(sql: str, *params: object) -> list[tuple[Any, ...]]:
         return conn.execute(sql, params).fetchall()
 
 
+def quiet(until: str) -> None:
+    with connect(None) as conn:
+        conn.execute("UPDATE market_rounds SET quiet_until = %s", (until,))
+
+
+def left() -> float:
+    """Seconds of silence that are stored."""
+    sql = "SELECT extract(epoch FROM quiet_until - clock_timestamp()) FROM market_rounds"
+    return float(rows(sql)[0][0])
+
+
 class Killed(BaseException):
     """The process is gone: nothing in the service may catch this."""
 
@@ -89,11 +104,14 @@ class Exchange:
         self.asked: list[tuple[str, str, datetime, datetime]] = []
         self.fail: BaseException | None = None
         self.fail_at: int | None = None
+        self.requests = 0  # of any kind
 
     def server_time(self) -> datetime:
+        self.requests += 1
         return self.now
 
     def candles(self, pair: str, timeframe: str, first: datetime, last: datetime) -> list[Candle]:
+        self.requests += 1
         self.asked.append((pair, timeframe, first, last))
         if self.fail is not None and self.fail_at in {None, len(self.asked)}:
             raise self.fail
@@ -247,6 +265,7 @@ def test_serve_waits_when_told_to_and_survives_every_failure(
         waits.append(seconds)
         exchange.fail = None
         exchange.now += MINUTE
+        quiet("-infinity")  # as if the time had passed
         if len(waits) == 1:
             exchange.fail = RateLimitedError(300)
         if len(waits) == 2:
@@ -264,6 +283,115 @@ def test_serve_waits_when_told_to_and_survives_every_failure(
     assert service_module.HEARTBEAT.exists()
 
 
+# Silence (TD-65) ----------------------------------------------------------------------------------
+
+
+def test_a_stored_silence_stops_every_request_until_it_ends(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    seed_all(MIDNIGHT)
+    exchange = Exchange(MIDNIGHT + 5 * MINUTE)
+    with connect() as conn:
+        silence(conn, 7200)
+    waits: list[int] = []
+    for _ in range(2):  # each is a new process, as after a restart
+        serve(service(exchange), sleep=waits.append, rounds=1)
+    assert exchange.requests == 0
+    assert waits == [3600, 3600]  # the end may have moved: it is read again after an hour
+    assert "quiet wait_seconds=7" in caplog.text
+    assert not service_module.HEARTBEAT.exists()
+    quiet("-infinity")
+    assert service(exchange).round() == []
+    have = stored("1m")
+    assert have[-1] == MIDNIGHT + 4 * MINUTE
+    assert have == [have[0] + i * MINUTE for i in range(len(have))]
+
+
+def test_a_silence_that_begins_during_a_round_stops_it_and_loses_no_candle() -> None:
+    now = MIDNIGHT + timedelta(days=2)
+    seed_all(MIDNIGHT)
+    exchange = Exchange(now)
+    candles = service(exchange)
+    candles.pause = lambda: quiet("infinity") if len(exchange.asked) == 1 else None
+    quiet("-infinity")
+    with pytest.raises(QuietError):
+        candles.round()
+    assert len(exchange.asked) == 1
+    quiet("-infinity")
+    candles.pause = lambda: None
+    assert candles.round() == []
+    for timeframe, step in TIMEFRAMES.items():
+        have = stored(timeframe)
+        assert have == [have[0] + i * step for i in range(len(have))]
+        assert have[-1] == floor_time(now, timeframe) - step
+        assert all(gap[3] for gap in gaps(timeframe))
+
+
+@pytest.mark.parametrize("at", ["time", "candles"])
+def test_told_to_slow_down_it_tells_the_practice_feed_and_never_shortens(at: str) -> None:
+    seed_all(MIDNIGHT)
+    exchange = Exchange(MIDNIGHT + MINUTE)
+    limited = RateLimitedError(300)
+    if at == "time":
+        exchange.server_time = lambda: (_ for _ in ()).throw(limited)  # type: ignore[method-assign]
+    else:
+        exchange.fail, exchange.fail_at = limited, 2
+    with pytest.raises(RateLimitedError):
+        service(exchange).round()
+    assert len(exchange.asked) == (0 if at == "time" else 2)
+    assert 290 < left() <= 300
+
+    async def feed_is_quiet() -> bool:
+        engine = create_async_engine(os.environ["DATABASE_URL"])
+        try:
+            return await Market(engine).quiet()
+        finally:
+            await engine.dispose()
+
+    assert asyncio.run(feed_is_quiet())
+    with connect() as conn:
+        silence(conn, 60)
+        assert left() > 200
+        silence(conn, -60)
+        conn.execute("SELECT market_silence(NULL)")
+        assert left() > 200
+        silence(conn, 2_000_000_000)
+    assert 259_100 < left() <= 259_200  # three days at most
+
+
+def test_an_end_that_cannot_be_read_means_no_request() -> None:
+    exchange = Exchange(MIDNIGHT)
+    candles = service(exchange)
+    candles.connect = lambda: connect("api_app")  # has no right to it
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        candles.round()
+    with connect(None) as conn:
+        conn.execute("DELETE FROM market_rounds")
+    try:
+        with pytest.raises(QuietError):
+            service(exchange).round()
+    finally:
+        with connect(None) as conn:
+            conn.execute("INSERT INTO market_rounds DEFAULT VALUES")
+    assert exchange.requests == 0
+
+
+def test_a_silence_that_cannot_be_stored_is_kept_all_the_same(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(*_: object) -> None:
+        raise psycopg.OperationalError("host=secret")
+
+    monkeypatch.setattr(service_module, "silence", broken)
+    exchange = Exchange(MIDNIGHT)
+    exchange.fail = RateLimitedError(900)
+    waits: list[int] = []
+    serve(service(exchange), sleep=waits.append, rounds=1)
+    assert waits == [900]
+    assert "silence_not_stored reason=OperationalError" in caplog.text
+    assert "secret" not in caplog.text
+
+
 # Rights -------------------------------------------------------------------------------------------
 
 
@@ -277,6 +405,13 @@ def test_the_role_adds_market_data_and_can_do_nothing_else() -> None:
         "UPDATE market_data_gaps SET gap_start = now()",
         "SELECT drop_chunks('public_trades', older_than => now())",
         "CREATE TABLE extra (id int)",
+        "UPDATE market_rounds SET quiet_until = '-infinity'",
+        "UPDATE market_rounds SET claimed_at = now()",
+        "SELECT claimed_at FROM market_rounds",
+        "SELECT * FROM market_rounds",
+        "DELETE FROM market_rounds",
+        "INSERT INTO market_rounds DEFAULT VALUES",
+        "SELECT * FROM market_books",
     ]
     for sql in refused:
         with connect() as conn, pytest.raises(psycopg.Error):
@@ -289,9 +424,18 @@ def test_the_role_adds_market_data_and_can_do_nothing_else() -> None:
         "candles",
         "market_data_gaps",
         "market_data_status",
+        "market_rounds",
         "orderbook_snapshots",
         "public_trades",
     ]
+    assert rows(
+        "SELECT column_name::text, privilege_type::text FROM information_schema.column_privileges"
+        " WHERE grantee = 'market_app' AND table_name = 'market_rounds'"
+    ) == [("quiet_until", "SELECT")]
+    assert rows(
+        "SELECT rolname::text FROM pg_roles WHERE rolname LIKE '%%\\_app'"
+        " AND has_function_privilege(oid, 'market_silence(integer)', 'EXECUTE')"
+    ) == [("market_app",)]
     assert len(stored("1m")) == 1
 
 

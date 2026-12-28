@@ -29,7 +29,15 @@ sees Docker's own disk and memory only; `status` also shows the free space of th
 The practice feed then asks for nothing until the time Binance names, at least one minute, also after a restart. Its log says
 `market_round_rate_limited` or `practice_prices_rate_limited` with the seconds, then `practice_prices_waiting`. New entries are
 refused meanwhile. Do not restart it to speed this up: it would keep waiting, and asking anyway leads to a longer ban that
-also reaches the bot's exits. `peak_weight` in the table `market_rounds` is the most units used in one minute today; Binance
+also reaches the bot's exits.
+
+The candle service (`market-data`) keeps the same silence, and either service tells the other: the end is stored once, in
+`market_rounds.quiet_until`, and is only ever moved later. Its log says `quiet wait_seconds=...`, `status` says
+`Binance asked for silence` with the minutes left, and Docker shows `candles` as unhealthy until it is over. The candles
+missed are read afterwards by themselves. If that time cannot be read, it asks for nothing. The recorder and the bot do not
+read it: the recorder still asks for an order book when its connection starts or breaks (`market-data --off` stops it).
+
+`peak_weight` in the table `market_rounds` is the most units used in one minute today; Binance
 allows 6,000.
 
 ## Telling you again

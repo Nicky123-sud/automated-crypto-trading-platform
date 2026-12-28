@@ -71,6 +71,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 TD-65 (#445): the candle service keeps the silence Binance asks for (Claude Web, cloud session)
+- **Objective:** when Binance answers "too many requests", the candle service and the practice feed are both silent for the time it names.
+- **Implementation completed:** the candle service reads `market_rounds.quiet_until` before every request and asks for nothing until then; on its own 429 or 418 it stores the end there. Migration 0041; a line in `status`; the operations and database documents.
+- **Technical decisions:** the service gets no right to change the table. The function `market_silence` moves the end later, never earlier, by three days at most (the longest ban Binance documents). It waits in steps of one hour at most and then reads the end again. If the end cannot be read, nothing is asked. If it cannot be stored, this service still waits.
+- **Tests executed:** see the pull request for the counts. New, on a real database: a stored silence across restarts, one that begins in the middle of a round and the repair afterwards without a missing candle, 429 on the time and on the candles, a shorter, negative, empty and huge wait, an end that is unreadable or not there, and the exact rights.
+- **Security findings:** none. No key, no new dependency, no new host.
+- **Known limitations:** the recorder still asks for an order book when its connection starts or breaks, and the bot asks through Freqtrade; neither reads the silence (outside this ticket). A real 429 from Binance was not provoked: NOT VERIFIED.
+- **Outstanding dependencies:** #443 and migration 0040 (the Capital page) first; the owner's "merge N".
+- **Next recommended task:** let the recorder read the silence before it asks for an order book.
+
 ## 2026-12-27 S4-28 step 2 (#426): the permission gate measures the market (Claude Web, cloud session)
 - **Objective:** real values for every gate input whose source ADR-019 settles without an open question: volatility, spread, depth, data age and exchange health.
 - **Implementation completed:** `riskengine/market.py` measures them for practice accounts at the decision; the practice feed asks for order books and the pairs' status once for all accounts (`engine/practicefeed/market.py`); migration 0039; the research's average true range moved to `tradecore.volatility`, so both use the same code. `create_app` takes the gate's thresholds; the production service passes none, so **every entry is still refused**.

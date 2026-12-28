@@ -12,6 +12,10 @@ exchange has no candles for stays in ``market_data_gaps``.
 A series with nothing stored starts :data:`BACKFILL` back; older history is the downloader's job
 (``engine.downloader``). Each answer is stored before the next request, and storing a candle twice
 does nothing. The service never deletes or changes a candle.
+
+Before every request it reads until when the exchange wants silence (TD-65), and asks for nothing
+until then, also if that cannot be read. When it is told itself (429 or 418) it stores the end at
+the same place, so that the practice feed is silent too. What it missed is read by the next round.
 """
 
 from __future__ import annotations
@@ -37,7 +41,13 @@ from engine.marketdata.klines import (
     UpstreamError,
     last_closed,
 )
-from engine.marketdata.store import bounds, record_gaps, record_success
+from engine.marketdata.store import (
+    bounds,
+    record_gaps,
+    record_success,
+    seconds_of_silence,
+    silence,
+)
 from engine.recorder.session import APPROVED_PAIRS
 
 __all__ = ["BACKFILL", "CandleService", "main", "seconds_to_next_round"]
@@ -47,6 +57,7 @@ BACKFILL: Final = timedelta(days=30)
 ROUND_SECONDS: Final = 60
 SETTLE_SECONDS: Final = 3  # a candle needs a moment to appear after it closed
 PAUSE_MS: Final = 100  # at most 10 requests a second: a fifth of the public limit
+MAX_SLEEP_SECONDS: Final = 3600  # of a stored silence: then it is read again
 HEARTBEAT: Final = Path(tempfile.gettempdir()) / "marketdata.tick"
 
 log = logging.getLogger("engine.marketdata")
@@ -57,6 +68,14 @@ class Klines(Protocol):
     def candles(
         self, pair: str, timeframe: str, first: datetime, last: datetime
     ) -> list[Candle]: ...
+
+
+class QuietError(Exception):
+    """The exchange may not be asked now: it wants silence, or nobody can say whether it does."""
+
+    def __init__(self, wait_seconds: int) -> None:
+        super().__init__(f"no request for {wait_seconds} s")
+        self.wait_seconds = wait_seconds
 
 
 Connect = Callable[[], psycopg.Connection[Any]]
@@ -85,6 +104,7 @@ class CandleService:
         """Read and store the candles from ``first`` to ``last``. Returns how many were new."""
         stored = 0
         while first <= last:
+            _may_ask(conn)
             page = self.klines.candles(pair, timeframe, first, last)
             if not page:
                 break  # the exchange has none
@@ -146,22 +166,42 @@ class CandleService:
 
     def round(self) -> list[str]:
         """One pass over every series. Returns the ones that are not current."""
+        with self.connect() as conn:
+            try:
+                return self._round(conn)
+            except RateLimitedError as limited:
+                try:
+                    conn.rollback()
+                    silence(conn, limited.wait_seconds)
+                except psycopg.Error as error:  # this service waits all the same
+                    log.error("silence_not_stored reason=%s", _reason(error))
+                raise
+
+    def _round(self, conn: psycopg.Connection[Any]) -> list[str]:
+        _may_ask(conn)
         now = self.klines.server_time()  # before the candles: what it calls closed is closed
         behind = []
-        with self.connect() as conn:
-            for pair in APPROVED_PAIRS:
-                for timeframe in TIMEFRAMES:
-                    name = f"{pair} {timeframe}"
-                    try:
-                        if not self._series(conn, pair, timeframe, now):
-                            behind.append(name)
-                    except RateLimitedError:
-                        raise
-                    except (UpstreamError, psycopg.DataError, psycopg.IntegrityError) as error:
-                        conn.rollback()  # the other series go on
+        for pair in APPROVED_PAIRS:
+            for timeframe in TIMEFRAMES:
+                name = f"{pair} {timeframe}"
+                try:
+                    if not self._series(conn, pair, timeframe, now):
                         behind.append(name)
-                        log.warning("unavailable series=%s reason=%s", name, _reason(error))
+                except RateLimitedError:
+                    raise
+                except (UpstreamError, psycopg.DataError, psycopg.IntegrityError) as error:
+                    conn.rollback()  # the other series go on
+                    behind.append(name)
+                    log.warning("unavailable series=%s reason=%s", name, _reason(error))
         return behind
+
+
+def _may_ask(conn: psycopg.Connection[Any]) -> None:
+    left = seconds_of_silence(conn)
+    if left is None:
+        raise QuietError(ROUND_SECONDS)
+    if left > 0:
+        raise QuietError(left)
 
 
 def _reason(error: Exception) -> str:
@@ -194,6 +234,9 @@ def serve(
         except RateLimitedError as error:
             wait = error.wait_seconds
             log.warning("rate_limited wait_seconds=%d", wait)
+        except QuietError as error:
+            wait = min(error.wait_seconds, MAX_SLEEP_SECONDS)
+            log.warning("quiet wait_seconds=%d", error.wait_seconds)
         except (UpstreamError, psycopg.Error) as error:
             log.warning("round_failed reason=%s", _reason(error))
         done += 1
