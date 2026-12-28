@@ -114,6 +114,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-28 TD-67 Part A (#447): an account's own stricter risk limits, database and risk service (Claude Web, cloud session)
+- **Objective:** an account's owner can lower their own risk per trade, daily loss and drawdown. 0.5%, 2% and 10% stay the most that is ever allowed.
+- **Implementation completed:** migration 0045 (`account_risk_limits`, with a first row for every account, and the functions to read, choose and cancel). The risk service uses the lower of the platform's value and the account's for every decision, and reads the account's again under its lock before an approval. Limits that cannot be read refuse with `account_limits_unknown`. Daily loss and drawdown now come from `config/risk.toml` too, still refused above the approved ceilings; before, two constants with the same values were used.
+- **Decision recorded:** A76, the owner's two answers of 28 Dec 2026: going back takes the security key and 24 hours; a limit that is already passed is accepted after a clear warning.
+- **Technical decisions:** one looser value makes the whole change wait. A newer change replaces a waiting one. Times come from the database clock after the lock, so two changes at once are compared in order. A stricter drawdown is never written to the stored floor. Values have at most six decimals. Cancelling a waiting change needs no key: the values in force stay.
+- **Files changed:** migration 0045, `risk/src/riskengine/{limits,pipeline,app,daily_loss,capital}.py`, `risk/e2e/practice_{app,refusals}.py`, the audit log's words in `api/`, one reason's words in `web/`, tests, six documents.
+- **Tests executed (VERIFIED, cloud session):** risk suite 1,076 passed; API suite 1,973 passed; database suite 999 passed and one failed, the list of tables with row-level security, which now names the new table (that file again: 224 passed). In the practice run a stricter risk per trade makes the approved size smaller, and a stricter daily loss and a stricter drawdown each refuse an entry that the platform's values allow; each of the three fails when its check is switched off. The whole refusals run passes: 14 cases, and all 15 switched-off checks are noticed (7 minutes).
+- **Security findings:** none. No role writes the table; only the account's owner changes it, through one function that also writes the audit log.
+- **Known limitations:** nobody can change the limits yet: the route and the page are Part B, so until then every account keeps the platform's values. Backtests use the platform's values.
+- **Outstanding dependencies:** #449 first (this branch contains it); independent review and the owner's "merge N".
+- **Next recommended task:** Part B, the route with the security key and the risk page.
+
 ## 2026-12-28 TD-69 (#449): notice when Binance changes the order rules of a pair (Claude Web, cloud session)
 - **Objective:** practice trading uses the exchange's order rules as they are today, or stops.
 - **Implementation completed:** the practice feed stores the price step, quantity step and minimums from the `exchangeInfo` answer it already gets (migration 0044, `market_rules`). The risk service compares them with `config/practice_filters.toml` at each decision and refuses entries for a pair that differs (`exchange_rules_changed`) or was not read in the last 30 seconds (`exchange_rules_unknown`). One alert names the pair and the rule, on the dashboard, in `status` and in the log. The steps to accept a new rule are in MONITORING_AND_ALERTING.
