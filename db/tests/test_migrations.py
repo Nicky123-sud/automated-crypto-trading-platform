@@ -166,7 +166,7 @@ RISK_STATUS_READS_SHA256 = "245e6386ea5fb0912cc15160638b92b389ea04d0ffedb2c820a6
 # S4-28: 0038 (S3-15) is frozen too now that 0039 builds on it.
 MARKET_DATA_STATUS = BASELINE.with_name("0038_market_data_status.py")
 MARKET_DATA_STATUS_SHA256 = "f3f11b917a25599e7c90bf7b6cb45e2e34f846000f1292abb813d5ae3e5576cb"
-# TD-69: 0039 (S4-28) is frozen too now that 0044 builds on it.
+# S4-13 Part C: 0039 (S4-28) is frozen too now that 0040 builds on it.
 GATE_MARKET_INPUTS = BASELINE.with_name("0039_gate_market_inputs.py")
 GATE_MARKET_INPUTS_SHA256 = "0ae39929e325bf9aa9ed7b2fc7afb03a970fb94e72cd2bd67bbaa3771c75c5d4"
 
@@ -800,7 +800,7 @@ def test_downgrade_of_the_account_limits_restores_the_previous_shape_exactly() -
     try:
         before = schema_shape()
         command.upgrade(alembic_config(), "head")
-        assert schema_shape() != before
+        assert schema_shape() != before  # the comparison below is not vacuous
         command.downgrade(alembic_config(), "0044")
         assert schema_shape() == before
     finally:
@@ -809,11 +809,24 @@ def test_downgrade_of_the_account_limits_restores_the_previous_shape_exactly() -
 
 def test_downgrade_of_the_exchange_rules_restores_the_previous_shape_exactly() -> None:
     """TD-69: 0044's downgrade drops its table and the new kind of alert."""
+    command.downgrade(alembic_config(), "0040")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0040")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_capital_reads_restores_the_previous_shape_exactly() -> None:
+    """S4-13 Part C: 0040's downgrade drops its two functions and touches nothing else."""
     command.downgrade(alembic_config(), "0039")
     try:
         before = schema_shape()
         command.upgrade(alembic_config(), "head")
-        assert schema_shape() != before
+        assert schema_shape() != before  # the comparison below is not vacuous
         command.downgrade(alembic_config(), "0039")
         assert schema_shape() == before
     finally:

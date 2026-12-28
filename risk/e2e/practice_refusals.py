@@ -39,8 +39,9 @@ from engine.strategy.risk_http import (  # noqa: E402
     approval_body,
 )
 from practice_app import BREAKS  # noqa: E402
+from practice_bot import STRATEGY  # noqa: E402
 from practice_cases import Cases  # noqa: E402
-from practice_run import CAPITAL, STRATEGY, Run, say  # noqa: E402
+from practice_run import CAPITAL, Run, say  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 D = Decimal

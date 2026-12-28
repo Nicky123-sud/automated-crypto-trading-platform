@@ -858,6 +858,54 @@
         "title": "CapitalOut",
         "type": "object"
       },
+      "CapitalStateOut": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "capital": {
+            "$ref": "#/components/schemas/CapitalOut"
+          },
+          "equity": {
+            "$ref": "#/components/schemas/EquityOut"
+          },
+          "funds": {
+            "$ref": "#/components/schemas/FundsOut"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "reason",
+          "as_of",
+          "equity",
+          "capital",
+          "funds"
+        ],
+        "title": "CapitalStateOut",
+        "type": "object"
+      },
       "ChallengeIn": {
         "additionalProperties": false,
         "properties": {
@@ -1652,6 +1700,107 @@
           "as_of"
         ],
         "title": "FillPage",
+        "type": "object"
+      },
+      "FundsOut": {
+        "properties": {
+          "cash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash"
+          },
+          "free": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free"
+          },
+          "free_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Reason"
+          },
+          "in_positions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Positions"
+          },
+          "in_positions_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Positions Reason"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reserved": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reserved"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "cash",
+          "reserved",
+          "free",
+          "free_reason",
+          "in_positions",
+          "in_positions_reason"
+        ],
+        "title": "FundsOut",
         "type": "object"
       },
       "GateReasons": {
@@ -3198,6 +3347,148 @@
           "positions"
         ],
         "title": "PositionsOut",
+        "type": "object"
+      },
+      "PostingOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "in_result": {
+            "title": "In Result",
+            "type": "boolean"
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "reverses": {
+            "anyOf": [
+              {
+                "enum": [
+                  "realised_pnl",
+                  "fee",
+                  "reconciliation_adjustment"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reverses"
+          },
+          "type": {
+            "enum": [
+              "deposit",
+              "withdrawal",
+              "realised_pnl",
+              "fee",
+              "sweep_confirmed",
+              "reconciliation_adjustment",
+              "reversal"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "recorded_at",
+          "type",
+          "reverses",
+          "pair",
+          "amount",
+          "currency",
+          "in_result"
+        ],
+        "title": "PostingOut",
+        "type": "object"
+      },
+      "PostingPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PostingOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source": {
+            "enum": [
+              "testnet",
+              "simulated",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "known",
+              "unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "status",
+          "reason",
+          "items",
+          "next_cursor",
+          "as_of"
+        ],
+        "title": "PostingPage",
         "type": "object"
       },
       "PriceOut": {
@@ -4977,6 +5268,121 @@
         "summary": "Acknowledge",
         "tags": [
           "alerts"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/capital": {
+      "get": {
+        "operationId": "capital_api_v1_accounts__account_id__capital_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapitalStateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capital",
+        "tags": [
+          "capital"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/capital/postings": {
+      "get": {
+        "operationId": "postings_api_v1_accounts__account_id__capital_postings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostingPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Postings",
+        "tags": [
+          "capital"
         ]
       }
     },

@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/capital": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capital */
+        get: operations["capital_api_v1_accounts__account_id__capital_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/capital/postings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Postings */
+        get: operations["postings_api_v1_accounts__account_id__capital_postings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/exchange-key": {
         parameters: {
             query?: never;
@@ -1413,6 +1447,24 @@ export interface components {
              */
             status: "known" | "unknown";
         };
+        /** CapitalStateOut */
+        CapitalStateOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            capital: components["schemas"]["CapitalOut"];
+            equity: components["schemas"]["EquityOut"];
+            funds: components["schemas"]["FundsOut"];
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
+        };
         /** ChallengeIn */
         ChallengeIn: {
             /** Action */
@@ -1696,6 +1748,28 @@ export interface components {
             items: components["schemas"]["FillOut"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** FundsOut */
+        FundsOut: {
+            /** Cash */
+            cash: string | null;
+            /** Free */
+            free: string | null;
+            /** Free Reason */
+            free_reason: string | null;
+            /** In Positions */
+            in_positions: string | null;
+            /** In Positions Reason */
+            in_positions_reason: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reserved */
+            reserved: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
         };
         /** GateReasons */
         GateReasons: {
@@ -2266,6 +2340,55 @@ export interface components {
              * @enum {string}
              */
             source: "testnet" | "simulated" | "unavailable";
+        };
+        /** PostingOut */
+        PostingOut: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /** Id */
+            id: number;
+            /** In Result */
+            in_result: boolean;
+            /** Pair */
+            pair: string | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Reverses */
+            reverses: ("realised_pnl" | "fee" | "reconciliation_adjustment") | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "deposit" | "withdrawal" | "realised_pnl" | "fee" | "sweep_confirmed" | "reconciliation_adjustment" | "reversal";
+        };
+        /** PostingPage */
+        PostingPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["PostingOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
         };
         /** PriceOut */
         PriceOut: {
@@ -2988,6 +3111,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AcknowledgeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capital_api_v1_accounts__account_id__capital_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapitalStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    postings_api_v1_accounts__account_id__capital_postings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingPage"];
                 };
             };
             /** @description Validation Error */

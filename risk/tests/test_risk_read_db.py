@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from engine.ledger import accounting
-from riskengine import daily_loss, equity, monitor, practice, reconciliation, snapshots
+from riskengine import checks, daily_loss, equity, monitor, practice, reconciliation, snapshots
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from test_practice_db import Practice, desk  # noqa: F401
@@ -98,6 +98,8 @@ def test_a_fills_report_is_not_a_list_of_open_orders(desk: Practice) -> None:  #
         "SELECT * FROM practice_open_fills(:a)",
         "SELECT * FROM practice_watch(:a)",
         "SELECT * FROM risk_event_page(:a, 5)",
+        "SELECT * FROM capital_postings(:a, NULL, NULL, 5)",
+        "SELECT practice_cash(:a)",
     ],
 )
 def test_the_reads_refuse_another_account(desk: Practice, call: str) -> None:  # noqa: F811
@@ -111,12 +113,27 @@ def test_the_reads_refuse_another_account(desk: Practice, call: str) -> None:  #
     assert getattr(refused.value.orig, "sqlstate", None) == "42501"
 
 
+def test_the_cash_shown_is_the_cash_in_the_books(desk: Practice) -> None:  # noqa: F811
+    desk.buy()
+
+    async def books(conn: Any) -> Any:
+        return await practice.read_balances(conn, desk.account)
+
+    held = {b.asset: b.total for b in desk.run(books)}
+    with desk.owner.begin() as conn:
+        set_scope(conn, desk.account)
+        conn.execute(text("SET LOCAL ROLE api_app"))
+        shown = conn.execute(text("SELECT practice_cash(:a)"), {"a": desk.account}).scalar_one()
+    assert shown == held["USDT"]
+
+
 def test_the_ages_are_the_risk_services_own() -> None:
     assert store.EQUITY_MAX_AGE == snapshots.EQUITY_MAX_AGE
     assert (store.MARK_MAX_AGE, store.MARK_AHEAD) == (equity.MARK_MAX_AGE, practice.MARK_AHEAD)
     assert store.START_OF_DAY_TOLERANCE == daily_loss.START_OF_DAY_TOLERANCE
     assert store.COMPARED_MAX_AGE == reconciliation.STALE_AFTER
     assert store.BOT_SILENT_AFTER == monitor.SILENT_AFTER
+    assert store.FEE_RATE == checks.MIN_FEE_RATE  # what an approved entry reserves
 
 
 def test_the_average_cost_is_the_ledgers_own() -> None:
