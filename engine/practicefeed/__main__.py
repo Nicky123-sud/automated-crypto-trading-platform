@@ -9,7 +9,12 @@ Every :data:`TICK_SECONDS` it
    the equity snapshot the risk service decides on. The first one after 00:00 UTC is the day's
    start (A44). If a held coin has no fresh price, nothing is recorded: equity becomes unknown
    after 90 seconds and every entry is refused;
-3. on start and every minute, checks the books and records the run (ADR-011 R4, R7).
+3. asks for the order books and whether the pairs are trading, for the permission gate
+   (``market.py``, ADR-019). One feed asks for all of them;
+4. on start and every minute, checks the books and records the run (ADR-011 R4, R7).
+
+Told to slow down (429) or stop (418), it asks for nothing until the time the exchange names. A held
+coin then has no price, so equity becomes unknown and entries are refused; it never asks elsewhere.
 
 Freqtrade's database is never read. The process holds no exchange key and places no order. Its
 database role (``feed_app``, TD-42) cannot read or write an approval, an order or a fill. It serves
@@ -27,7 +32,6 @@ import json
 import os
 import sys
 import tempfile
-import urllib.request
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -45,6 +49,7 @@ from riskengine.equity import Mark
 from riskengine.snapshots import take_snapshot
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from engine.practicefeed.market import Market, RateLimitedError, fetch
 from engine.recorder.binance_public import REST_BASE_URL
 from tradecore.money import to_decimal
 
@@ -61,8 +66,6 @@ __all__ = [
 
 TICK_SECONDS: Final = 10
 RECONCILE_SECONDS: Final = 60  # ADR-011 R4b
-HTTP_TIMEOUT_SECONDS: Final = 5
-MAX_ANSWER_BYTES: Final = 65_536
 HEARTBEAT: Final = Path(tempfile.gettempdir()) / "practicefeed.tick"
 
 log = structlog.get_logger("practicefeed")
@@ -92,24 +95,14 @@ def marks_from(raw: bytes, at: datetime) -> dict[str, Mark]:
     return found
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args: object, **kwargs: object) -> None:
-        return None
-
-
 def public_bids(base: str = REST_BASE_URL) -> Bids:
     """Best bids from ``GET /api/v3/ticker/bookTicker``: public market data, no key, no redirect."""
     symbols = json.dumps([p.replace("/", "") for p in PAIRS], separators=(",", ":"))
     url = f"{base}/api/v3/ticker/bookTicker?symbols={quote(symbols)}"
-    opener = urllib.request.build_opener(_NoRedirect)
-
-    def fetch() -> bytes:
-        with opener.open(url, timeout=HTTP_TIMEOUT_SECONDS) as answer:
-            return bytes(answer.read(MAX_ANSWER_BYTES))
 
     async def bids() -> Mapping[str, Mark]:
         at = datetime.now(UTC)
-        return marks_from(await asyncio.to_thread(fetch), at)
+        return marks_from((await asyncio.to_thread(fetch, url)).body, at)
 
     return bids
 
@@ -127,11 +120,20 @@ class Feed:
     account_id: UUID
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     last_check: datetime | None = None
+    market: Market | None = None  # None only in tests of the books alone
 
     async def _marks(self) -> Mapping[str, Mark]:
         """No answer is no prices: an account without coins still has a known equity."""
+        if self.market is not None and await self.market.quiet():
+            log.warning("practice_prices_waiting")  # the exchange asked for silence
+            return {}
         try:
             return await self.bids()
+        except RateLimitedError as exc:
+            log.warning("practice_prices_rate_limited", wait_seconds=exc.wait_seconds)
+            if self.market is not None:
+                await self.market.silence(exc.wait_seconds)
+            return {}
         except (OSError, ValueError) as exc:
             log.warning("practice_prices_unavailable", error_type=type(exc).__name__)
             return {}
@@ -159,6 +161,8 @@ class Feed:
             snapshot = await take_snapshot(
                 conn, self.account_id, balances, marks, now, source="simulated"
             )
+        if self.market is not None:  # after the snapshot, so slow answers never delay the equity
+            await self.market.round(priced=set(marks) == set(PAIRS))
         return Tick(None if snapshot is None else snapshot.equity, checked)
 
 
@@ -197,7 +201,8 @@ def main(env: Mapping[str, str] | None = None) -> int:
     async def run() -> None:
         engine = create_async_engine(env["DATABASE_URL"], pool_pre_ping=True)
         try:
-            await serve(Feed(engine, public_bids(), account), asyncio.Event())
+            feed = Feed(engine, public_bids(), account, market=Market(engine))
+            await serve(feed, asyncio.Event())
         finally:
             await engine.dispose()
 

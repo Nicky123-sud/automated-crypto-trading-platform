@@ -30,6 +30,7 @@ accepts it, by the database clock: equity 90 seconds, prices 30, the comparison 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from http import HTTPStatus
@@ -41,6 +42,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from tradeapi.account.routes import HaltRow, read_halts
 from tradeapi.auth.routes import NO_STORE, auth_service, rate_limit
@@ -54,7 +56,22 @@ from tradeapi.risk_read.positions import Position, PositionError, open_positions
 from tradeapi.settings import Settings
 from tradecore.config import APPROVED_CEILINGS, RiskConfig, load_risk_config
 
-__all__ = ["router"]
+__all__ = [
+    "MONEY",
+    "NOT_BUILT",
+    "NO_CAPITAL",
+    "PRACTICE",
+    "UNAVAILABLE",
+    "CapitalOut",
+    "EquityOut",
+    "ExposureOut",
+    "Known",
+    "Source",
+    "State",
+    "read_state",
+    "router",
+    "source_of",
+]
 
 EVENTS: Final = 20
 ZERO: Final = Decimal(0)
@@ -312,13 +329,9 @@ def _no_exposure(reason: str) -> ExposureOut:
     return ExposureOut(status="unknown", reason=reason, total=None, equity_fraction=None, pairs=[])
 
 
-def _exposure(
-    pairs: list[store.Valued], equity: Decimal | None, watch: store.Watch, now: datetime
-) -> ExposureOut:
+def _exposure(pairs: list[store.Valued], equity: Decimal | None, now: datetime) -> ExposureOut:
     """As the exposure caps count it (``riskengine.practice.exposure``): one stale price of a held
     pair makes the whole unknown."""
-    if (why := watch.distrust(now)) is not None:
-        return _no_exposure(why)
     if equity is None or equity <= 0:
         return _no_exposure("equity_unknown")
     items: list[PairExposure] = []
@@ -395,6 +408,45 @@ def _position(
     )
 
 
+@dataclass(frozen=True)
+class State:
+    """What the risk page and the capital page (S4-13 Part C) both show, read and judged once."""
+
+    now: datetime
+    capital: store.Capital | None
+    fresh: Decimal | None  # the equity, if it is young enough to be shown
+    equity: EquityOut
+    part: CapitalOut
+    exposure: ExposureOut
+    distrust: str | None  # why the practice books are not to be shown as known
+    pairs: list[store.Valued]
+    cash: Decimal | None
+
+
+async def read_state(conn: AsyncConnection, account_id: UUID) -> State:
+    now = (await database_now(conn)).astimezone(UTC)
+    capital = await store.capital(conn, account_id)
+    found = None if capital is None else await store.equity(conn, account_id, capital.label)
+    fresh = _fresh(found, now)
+    why: str | None = NO_CAPITAL if capital is None else NOT_BUILT
+    pairs: list[store.Valued] = []
+    cash = None
+    if capital is not None and capital.label == PRACTICE:
+        why = (await store.watch(conn, account_id)).distrust(now)
+        pairs, cash = await store.exposure_and_cash(conn, account_id)
+    return State(
+        now=now,
+        capital=capital,
+        fresh=fresh,
+        equity=_equity(found, now),
+        part=_capital(capital, fresh),
+        exposure=_no_exposure(why) if why is not None else _exposure(pairs, fresh, now),
+        distrust=why,
+        pairs=pairs,
+        cash=cash,
+    )
+
+
 # Routes ------------------------------------------------------------------------------------------
 
 
@@ -406,34 +458,26 @@ async def risk(account_id: UUID, request: Request) -> JSONResponse:
     try:
         halts = await read_halts(request)
         async with account_tx(auth_service(request).engine, authz_of(request)) as conn:
-            now = (await database_now(conn)).astimezone(UTC)
-            capital = await store.capital(conn, account_id)
-            found = start = None
+            state = await read_state(conn, account_id)
+            now, capital = state.now, state.capital
+            start = None
             if capital is not None:
-                found = await store.equity(conn, account_id, capital.label)
                 start = await store.start_of_day(conn, account_id, capital.label, now.date())
             pause = await store.pause(conn, account_id, now.date())
-            if capital is not None and capital.label == PRACTICE:
-                watch = await store.watch(conn, account_id)
-                pairs = await store.exposure(conn, account_id)
-                exposure = _exposure(pairs, _fresh(found, now), watch, now)
-            else:
-                exposure = _no_exposure(NO_CAPITAL if capital is None else NOT_BUILT)
             events = await store.events(conn, account_id, EVENTS)
     except (DBAPIError, OSError):
         raise UNAVAILABLE from None
-    equity = _fresh(found, now)
     out = RiskOut(
-        source=_source(capital),
+        source=source_of(state.capital),
         reason=NO_CAPITAL if capital is None else None,
         as_of=now,
         limits=_limits(config),
-        equity=_equity(found, now),
+        equity=state.equity,
         daily_loss=_daily(
-            now, start, equity, pause, None if config is None else config.daily_loss_limit
+            now, start, state.fresh, pause, None if config is None else config.daily_loss_limit
         ),
-        capital=_capital(capital, equity),
-        exposure=exposure,
+        capital=state.part,
+        exposure=state.exposure,
         account_halt=halts.account,
         platform_halt=halts.platform,
         events=[
@@ -450,7 +494,7 @@ async def risk(account_id: UUID, request: Request) -> JSONResponse:
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
-def _source(capital: store.Capital | None) -> Source:
+def source_of(capital: store.Capital | None) -> Source:
     if capital is None:
         return "unavailable"
     return "simulated" if capital.label == PRACTICE else "testnet"

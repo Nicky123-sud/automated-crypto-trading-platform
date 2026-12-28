@@ -99,7 +99,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, configuration, monitor, notify, practice
+from riskengine import auth, configuration, market, monitor, notify, practice
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -118,6 +118,7 @@ from riskengine.contracts import (
 from riskengine.daily_loss import Daily, expire_pauses, pause, read_daily
 from riskengine.environment import UNSET, environment_from_env
 from riskengine.equity import utc
+from riskengine.gate import GateConfig
 from riskengine.halt import Halt, account_active, read_halt
 from riskengine.limits import Limits, limits_from_env, pre_trade
 from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
@@ -246,6 +247,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     limits: Limits | None = None,
     practice_filters: Mapping[str, SymbolRules] | None = None,
     environment: Callable[[], Environment] = lambda: UNSET,
+    gate: GateConfig | None = GateConfig(),  # noqa: B008 - frozen: nothing approved
     adjust: Callable[[PreTrade], PreTrade] | None = None,
     since: datetime | None = None,
     watch: bool = False,
@@ -254,10 +256,12 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
     limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
     filters of practice orders (ADR-017). ``environment`` is read for every decision (S2-16;
-    without it every entry is refused: unverified). ``clock`` (authentication), ``now``
-    (the UTC day, equity freshness) and ``adjust`` (the pre-trade inputs, to reach checks behind a
-    gate that has no approved threshold) are for tests: :func:`create_app_from_env` passes none of
-    them, and a test checks that. ``since`` is when this service started: only a reconciliation
+    without it every entry is refused: unverified). ``gate`` holds the permission gate's approved
+    thresholds; the production factory passes none until the owner approves them (#64).
+    ``clock`` (authentication), ``now`` (the UTC day, equity freshness) and ``adjust`` (the
+    pre-trade inputs, to reach checks behind a gate that has no approved threshold) are for tests:
+    :func:`create_app_from_env` passes none of them, and a test checks that.
+    ``since`` is when this service started: only a reconciliation
     that succeeded later counts (S6-14). ``None``, for tests, counts any fresh one. ``watch`` runs
     the monitor of the practice bots (S6-16) for as long as the service runs; ``channel`` also sends
     its alerts outside."""
@@ -330,7 +334,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 started,
                 lambda: utc(now()),
                 caller=_caller(request),
-                inputs=_Inputs(limits, practice_filters or {}, adjust, since),
+                inputs=_Inputs(limits, practice_filters or {}, adjust, since, gate),
                 environment=environment(),
                 failures=app.state.auth_failures,
             )
@@ -424,6 +428,7 @@ class _Inputs:
     practice_filters: Mapping[str, SymbolRules] = field(default_factory=dict)
     adjust: Callable[[PreTrade], PreTrade] | None = None
     since: datetime | None = None
+    gate: GateConfig | None = field(default_factory=GateConfig)
 
     async def pre_trade(
         self,
@@ -434,16 +439,32 @@ class _Inputs:
     ) -> PreTrade:
         """ADR-017: a practice account's exposure and filters come from its own books. Any other
         account has no exposure source yet, so its entries are refused (``exposure_unknown``).
-        S4-23: whether the request names the approved configuration in force."""
+        S4-23: whether the request names the approved configuration in force. S4-28: what the
+        market looks like now, for the permission gate; for a practice account only."""
         state = None if capital is None else capital.state
+        marks = None
         pre = pre_trade(self.limits, state)
         if conn is not None and state is not None and state.label == practice.LABEL:
             books = await practice.read_books(conn, request.account_id)
-            found = practice.exposure(books, await practice.read_marks(conn), now)
+            marks = await practice.read_marks(conn)
+            found = practice.exposure(books, marks, now)
             pre = pre_trade(self.limits, state, exposure=found, rules=self.practice_filters)
+        pre = replace(pre, gate=self.gate)
         if conn is not None:
             approved = await configuration.in_force(conn, request.account_id, now)
             pre = configuration.applied(pre, request, approved)
+            if marks is not None and capital is not None:
+                named = configuration.named(request, approved)
+                size = None if named is None else named.candle_size
+                pre = await market.measured(
+                    conn,
+                    pre,
+                    symbol=request.symbol,
+                    size=size,
+                    equity=capital.equity,
+                    marks=marks,
+                    now=now,
+                )
         return pre if self.adjust is None else self.adjust(pre)
 
 

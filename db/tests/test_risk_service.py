@@ -64,7 +64,7 @@ def test_exact_table_grants(conn: Connection) -> None:
         for table, privilege in conn.execute(
             text(
                 "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
-                " WHERE grantee = 'risk_app'"
+                " WHERE grantee = 'risk_app' AND table_schema = 'public'"  # not a chunk's own copy
             )
         )
     }
@@ -92,6 +92,10 @@ def test_exact_table_grants(conn: Connection) -> None:
         # 0027 (S4-23): the approved configuration is read, to judge entries and to hand to the bot.
         ("config_approvals", "SELECT"),
         ("strategy_configs", "SELECT"),
+        # 0039 (S4-28): what the market looks like, for the permission gate; written by the feed
+        # and by the candle service.
+        ("market_books", "SELECT"),
+        ("candles", "SELECT"),
     }
     columns = {
         column
