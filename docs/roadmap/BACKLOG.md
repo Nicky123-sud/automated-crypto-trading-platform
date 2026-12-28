@@ -226,7 +226,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 |---|---|---|---|---|
 | [S5-01](issues/phase-05/S5-01-ml-stack-evaluation.md) #74 | ML stack evaluation (FreqAI versus standalone LightGBM) and dependency approval | high | Owner approval of Phase 5; at least one strategy with a G2 pass | FR-13, owner directive (validate technology before locking it in) |
 | [S5-02](issues/phase-05/S5-02-features-no-leakage.md) #75 | Point-in-time feature pipeline with leakage tests. **IN REVIEW**, built before S5-01 (A75) | critical | None since A75 (was S5-01) | FR-13, owner directive (data leakage prevention) |
-| [S5-03](issues/phase-05/S5-03-triple-barrier-labels.md) #76 | Triple-barrier labelling. **READY** after S5-02 (A75) | high | S5-02 | FR-13 (SDLC document 5.4) |
+| [S5-03](issues/phase-05/S5-03-triple-barrier-labels.md) #76 | Triple-barrier labelling. **IN REVIEW**, after S5-02 (A75) | high | S5-02 | FR-13 (SDLC document 5.4) |
 | [S5-04](issues/phase-05/S5-04-walk-forward-evaluation.md) #77 | Walk-forward training and filtered-versus-unfiltered evaluation | critical | S5-02, S5-03, S3-05 | FR-13 (ship only if it beats the unfiltered strategy out of sample), FR-14 |
 | [S5-05](issues/phase-05/S5-05-model-registry.md) #78 | Model registry, artefact verification, rollback | high | S5-04 (only if ML ships), S3-10 | FR-15 |
 | [S5-06](issues/phase-05/S5-06-promotion-policy.md) #79 | Promotion policy and guarded retraining | high | S5-05 | FR-14 |
