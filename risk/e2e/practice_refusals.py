@@ -41,6 +41,7 @@ from engine.strategy.risk_http import (  # noqa: E402
 from practice_app import BREAKS  # noqa: E402
 from practice_cases import Cases  # noqa: E402
 from practice_run import CAPITAL, STRATEGY, Run, say  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 
 D = Decimal
 PRICES: Final = {"BTCUSDT": D("50000"), "ETHUSDT": D("2000"), "BNBUSDT": D("500")}
@@ -86,6 +87,9 @@ class Refusals(Run):
             "over the 60% total cap": (self.total_cap, ("total_cap",)),
             "at the 2% daily loss": (self.daily_loss, ("daily_loss",)),
             "at the 10% floor": (self.floor, ("floor",)),
+            "above the account's own risk": (self.own_risk, ("own_risk",)),
+            "at the account's own daily loss": (self.own_daily_loss, ("own_daily_loss",)),
+            "at the account's own drawdown": (self.own_floor, ("own_floor",)),
             "a stale price": (self.stale_price, ("stale_price",)),
             "halted": (self.halted, ("halt",)),
             "a repeated request": (self.repeated_request, ("request_reuse",)),
@@ -350,6 +354,68 @@ class Refusals(Run):
         )
         entry = self.ask(client, "ETH/USDT", "0.95")
         self.refused("equity at the floor refuses an entry", entry, "capital_floor_breached")
+
+    def choose(self, risk: str, daily_loss: str, drawdown: str) -> None:
+        """The account's own limits, through the database's own function (in use through the API
+        with a security key)."""
+        with self.db.begin() as conn:
+            conn.execute(
+                text(
+                    "SELECT set_config('app.user_id', :u, true),"
+                    " set_config('app.account_id', :a, true)"
+                ),
+                {"a": str(self.account), "u": str(self.user)},
+            )
+            result = conn.execute(
+                text(
+                    "SELECT result FROM account_risk_limits_set(:u, :a, :r, :d, :m,"
+                    " repeat('0', 64))"
+                ),
+                {"u": self.user, "a": self.account}
+                | {"r": D(risk), "d": D(daily_loss), "m": D(drawdown)},
+            ).scalar_one()
+        self.check("the stricter limits are in force at once", result == "set", result)
+
+    def own_risk(self) -> None:
+        client = self.client()
+        whole = self.ask(client, "BTC/USDT", "0.965")
+        self.choose("0.002", "0.02", "0.10")
+        smaller = self.ask(client, "BTC/USDT", "0.965")
+        sizes = (smaller.quantity, whole.quantity)
+        both = smaller.approved and whole.approved
+        self.check("both are approved", both, (smaller.reason, whole.reason))
+        self.check("the second is smaller", D(sizes[0] or 0) < D(sizes[1] or 0), sizes)
+        risked = self.rows(
+            "SELECT risk_amount FROM risk_approvals WHERE account_id = :a"
+            " ORDER BY decided_at DESC LIMIT 1"
+        )[0][0]
+        self.check(
+            "it risks at most 0.2%", risked is not None and risked <= CAPITAL * D("0.002"), risked
+        )
+
+    def small_loss(self, client: HttpRiskClient) -> None:
+        """A loss that no limit of the platform minds."""
+        self.hold(client, "BTC/USDT")
+        self.market.prices["BTCUSDT"] = D("48000")
+        self.current_equity()
+        lost = 1 - self.equity() / CAPITAL
+        self.check("between 0.5% and 2% is lost", D("0.005") < lost < D("0.02"), lost)
+        allowed = self.ask(client, "ETH/USDT", "0.95")
+        self.check("the platform's limits allow an entry", allowed.approved, allowed.reason)
+
+    def own_daily_loss(self) -> None:
+        client = self.client()
+        self.small_loss(client)
+        self.choose("0.005", "0.005", "0.10")
+        entry = self.ask(client, "ETH/USDT", "0.95")
+        self.refused("the account's own daily loss refuses it", entry, "daily_loss_limit")
+
+    def own_floor(self) -> None:
+        client = self.client()
+        self.small_loss(client)
+        self.choose("0.005", "0.02", "0.005")
+        entry = self.ask(client, "ETH/USDT", "0.95")
+        self.refused("the account's own drawdown refuses it", entry, "capital_floor_breached")
 
     def stale_price(self) -> None:
         """The feed dies: its last price is too old before its last equity is."""

@@ -794,6 +794,19 @@ def test_gate_market_inputs_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == GATE_MARKET_INPUTS_SHA256
 
 
+def test_downgrade_of_the_account_limits_restores_the_previous_shape_exactly() -> None:
+    """TD-67: 0045's downgrade drops its table, its trigger and its functions."""
+    command.downgrade(alembic_config(), "0044")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0044")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
 def test_downgrade_of_the_exchange_rules_restores_the_previous_shape_exactly() -> None:
     """TD-69: 0044's downgrade drops its table and the new kind of alert."""
     command.downgrade(alembic_config(), "0039")

@@ -12,9 +12,9 @@ Related documents:
 
 | Parameter | Value | Status | Where enforced | Built? |
 |---|---|---|---|---|
-| Risk per trade | 0.5% of current equity, as a ceiling, never a target | **Approved (A3)** | `config/risk.toml`; `tradecore.config` refuses higher values; `tradecore.sizing` | Built (S1-06) |
-| Maximum drawdown | 10%; floor F = C0 × 0.90 | **Approved (A4)** | Ceiling at load (built); runtime floor check S4-03 | Ceiling built; runtime **not built** |
-| Daily loss limit | 2% of start-of-day equity | **Approved (A5)** | Ceiling at load (built); runtime check S4-05 | Ceiling built; runtime **not built** |
+| Risk per trade | 0.5% of current equity, as a ceiling, never a target | **Approved (A3)** | `config/risk.toml`; `tradecore.config` refuses higher values; `tradecore.sizing`; an account's own stricter value (TD-67) | Built (S1-06) |
+| Maximum drawdown | 10%; floor F = C0 × 0.90 | **Approved (A4)** | `config/risk.toml`, refused above the ceiling; `riskengine.capital` refuses an entry at or below the floor; an account's own stricter value (TD-67) | Built (S4-03). It refuses new entries; the automatic exit of ADR-007 (L3) is **not built** |
+| Daily loss limit | 2% of start-of-day equity | **Approved (A5)** | `config/risk.toml`, refused above the ceiling; `riskengine.daily_loss` pauses new entries until 00:00 UTC; an account's own stricter value (TD-67) | Built (S4-05) |
 | Daily reset time | 00:00 UTC proposed; 00:00 Nairobi is the alternative | **Open (O12)** | S4-05 | Not built |
 | Starting capital C0 | Undecided by design | **Open (O3, A6)** | Risk service refuses everything while C0 is unset | Not built |
 | Floor ratchet | None, on new highs, or on owner instruction | **Open (O10)** | S4-03 | Not built |

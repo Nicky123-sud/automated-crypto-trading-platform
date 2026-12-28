@@ -388,6 +388,7 @@ def _cleanup_race(token_hash: str, owner: str) -> None:
         c.execute(text("DELETE FROM invitations WHERE id = :i"), {"i": invitation_id})
         set_local(c, "app.account_id", str(account_id))
         c.execute(text("DELETE FROM account_memberships WHERE account_id = :a"), {"a": account_id})
+        c.execute(text("DELETE FROM account_risk_limits WHERE account_id = :a"), {"a": account_id})
         c.execute(text("DELETE FROM halt_state WHERE account_id = :a"), {"a": account_id})
         c.execute(text("DELETE FROM totp_secrets WHERE user_id = :u"), {"u": user_id})
         c.execute(text("DELETE FROM user_data_keys WHERE user_id = :u"), {"u": user_id})  # TD-07
