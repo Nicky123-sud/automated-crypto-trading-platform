@@ -20,6 +20,7 @@ COPY pyproject.toml uv.lock ./
 COPY libs/tradecore libs/tradecore
 COPY api api
 COPY backtest backtest
+COPY ml/pyproject.toml ml/pyproject.toml
 COPY risk risk
 RUN uv sync --locked --no-dev --no-editable
 

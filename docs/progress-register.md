@@ -71,6 +71,19 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 S5-02 (#75): features that know nothing from after their moment (Claude Web, cloud session)
+- **Objective:** the features a later signal filter may use, computed only from data available at the decision, and proof of it.
+- **Implementation completed:** the package `ml/` with 17 features from closed candles and order books, a hash of exactly what was computed, and a scaler that learns from the training window only. Research only: no model, no service imports it, no image holds it (A75).
+- **Technical decisions:** a feature receives a view of its moment and never the history, so looking ahead is not possible by accident. All windows have a fixed length, so a value does not depend on how much history was handed in. The average true range is the gate's own code.
+- **Files changed:** `ml/`, `pyproject.toml`, `uv.lock` (our own package only), `ci.yml`, `.pre-commit-config.yaml`, one line in five Dockerfiles, the two tickets and the documents they name.
+- **Tests executed and results:** 228 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). The lookahead check also catches two features that peek on purpose.
+- **Security findings:** none. No third-party package, no key, no network.
+- **Known limitations:** tested on made-up prices only (A75). There is no recorded order book from before the recorder ran, so the two book features are unavailable for older history. Whether any feature is useful is NOT VERIFIED and not claimed. Labels are S5-03.
+- **Outstanding dependencies:** S5-01 (#74) still needs a strategy with a G2 pass; training and any use in trading stay closed.
+- **Next recommended task:** S5-03 (#76), the labels.
+
+
+
 ## 2026-12-27 S4-13 Part C (#71): the Capital page, read only (Claude Code, cloud session)
 - **Objective:** the owner sees what the account started with, what is free and what is tied up, and its ledger, without a figure that nobody recorded.
 - **Implementation completed:** `GET .../capital` and `GET .../capital/postings`; the Capital Management page, which replaces the last PLANNED item of the menu; migration 0040.
@@ -107,6 +120,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
 
 
+
+
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
 - **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
 - **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
@@ -117,6 +132,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
 - **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
 - **Next recommended task:** #432, the recovery and refusal tests.
+
 
 ## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
 - **Objective:** settle where each input of the gate comes from and how old it may be, before any code.

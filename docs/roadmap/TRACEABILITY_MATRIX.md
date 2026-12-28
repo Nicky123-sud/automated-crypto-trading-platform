@@ -24,7 +24,7 @@ Generated from the specifications on 3 Dec 2026, then checked by hand.
 | FR-10 | Built-in Grid, capped DCA, trend strategies | Must | engine/strategies | S3-01, S3-06, S3-08 (S3-07 DROPPED, A64) | Strategy base: `engine/strategy/` (S3-01); strategies planned (S3-06, S3-08) | `engine/tests/test_strategy_*.py`; `engine/strategy/container_tests/` in the CI `stack` job (S3-01) | Each strategy passes Gate G1 under ADR-005 costs | G1 |
 | FR-11 | Configure strategy pairs, parameters and allocation from the UI | Must | api/, web/ | S3-09 | Planned | Planned | Tests that an unapproved change has no live effect | Phase exit |
 | FR-12 | Regime detector enabling or pausing strategies | Should | risk/, ml/ | S5-09 | Planned | Planned | Backtest report by regime | Phase exit |
-| FR-13 | ML scores each signal; trade only above threshold | Must | ml/ | S5-01, S5-02, S5-03, S5-04, S5-07 | Planned | Planned | Walk-forward comparison report | Phase 5 exit |
+| FR-13 | ML scores each signal; trade only above threshold | Must | ml/ | S5-01, S5-02, S5-03, S5-04, S5-07 | Features (S5-02) built; the rest planned | `ml/tests` for S5-02 | Walk-forward comparison report | Phase 5 exit |
 | FR-14 | Weekly retraining with walk-forward; promote only if better | Must | ml/ | S5-04, S5-06, S9-02 | Planned | Planned | Promotion test with a deliberately worse model | Phase exit |
 | FR-15 | Model registry with versions, metrics, rollback | Should | ml/, db/ | S5-05 | Planned | Planned | Rollback drill | Phase exit |
 | FR-16 | Backtest any strategy with fees and slippage; report metrics | Must | backtest/ | S3-02, S3-03, S3-04, S3-11 | Planned | Planned | Same strategy reported under normal and doubled costs | G1 |
