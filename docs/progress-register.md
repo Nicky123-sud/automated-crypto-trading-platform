@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 TD-73 Part B (#453): the security scan also reads the chaos programs (Claude Code, cloud session)
+- **Objective:** Bandit in CI reads `tests/chaos`, whose programs start and stop containers.
+- **Implementation completed:** the folder is added to the Bandit step.
+- **Technical decisions:** no rule is skipped and no exception is added.
+- **Files changed:** `.github/workflows/ci.yml`, CI_CD_STRATEGY, this file.
+- **Tests executed (VERIFIED, local):** the exact CI command read 212 files instead of 209, the three new ones being the chaos programs, and found nothing.
+- **Security findings:** none in `tests/chaos`.
+- **Known limitations:** `db/`, `risk/e2e`, `.github/zap` and `spikes` are still not read by Bandit in CI. Run by hand, it reports 11 points there, all of kinds that are marked with a reason elsewhere in the repository; none is judged here.
+- **Outstanding dependencies:** the independent review and the owner's "merge N" (critical: a security workflow). Part A (documents) is separate.
+- **Next recommended task:** the folders named above, as a step of their own.
+
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
 - **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
 - **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.

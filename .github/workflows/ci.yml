@@ -175,8 +175,10 @@ jobs:
       - name: gitleaks (SHA-pinned pre-commit hook) on all files
         run: uv run --locked pre-commit run gitleaks --all-files --show-diff-on-failure
       - name: Bandit
-        # TD-27: every Python package, engine, risk and backtest included; tests excluded.
-        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
+        # TD-27: every Python package, engine, risk and backtest included; tests excluded. TD-73:
+        # tests/chaos holds programs that start and stop containers, so it is read too. Written
+        # without a leading ./, or the pattern for tests below would leave it out.
+        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src tests/chaos -x '*/tests/*,*/container_tests/*'
       - name: pip-audit (locked dependencies)
         run: |
           uv export --locked --no-emit-workspace --no-hashes --format requirements-txt > "$RUNNER_TEMP/req.txt"
