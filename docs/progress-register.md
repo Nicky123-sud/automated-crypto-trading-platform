@@ -82,17 +82,6 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review. The owner approved the merge on 28 Dec 2026 (17:49 UTC, on a decision card), if the review finds no blocker and every check is green.
 - **Next recommended task:** postings for practice trades (#327), which would fill this ledger.
 
-## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
-- **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
-- **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
-- **Technical decisions:** the CI seed stores one run, because pages with made-up answers are already covered by the `matrix` pictures. Every value in it is made up and its name is `sample_not_a_result` (A32). The seed still refuses to run outside GitHub Actions. The page has no "sample" label of its own: the name says it, beside the SIMULATED label.
-- **Files changed:** `.github/scripts/e2e_seed.py`, `web/e2e/backtests.spec.ts`, `engine/tests/test_e2e_seed_ci_only.py`, BROWSER_TESTS, the S3-11 ticket (B1 and C2 were merged but still shown as READY), BACKLOG, this file.
-- **Tests executed (VERIFIED, cloud session):** the sample run was stored in a throwaway database with every migration, and read with the API's own query and answer. The page checks of both new tests passed in Chromium on that answer. The seed's 34 tests, Ruff, mypy, types and ESLint passed. The sign-in steps, the API's refusal and Firefox: CI only.
-- **Security findings:** none. No product code changed.
-- **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
-- **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
-- **Next recommended task:** #432, the recovery and refusal tests.
-
 ## 2026-12-27 S4-28 step 2 (#426): the permission gate measures the market (Claude Web, cloud session)
 - **Objective:** real values for every gate input whose source ADR-019 settles without an open question: volatility, spread, depth, data age and exchange health.
 - **Implementation completed:** `riskengine/market.py` measures them for practice accounts at the decision; the practice feed asks for order books and the pairs' status once for all accounts (`engine/practicefeed/market.py`); migration 0039; the research's average true range moved to `tradecore.volatility`, so both use the same code. `create_app` takes the gate's thresholds; the production service passes none, so **every entry is still refused**.
@@ -104,6 +93,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no candles are stored in the end-to-end run, so volatility is shown by database tests only. The peak request use of a full day (ADR-019) is recorded but NOT VERIFIED until a day has run on the owner's computer. The bot and the candle service do not read the silence Binance asked for, so they still ask during it; a small ticket for the candle service would close half of that.
 - **Outstanding dependencies:** the owner's "merge N"; the owner's answers in ADR-019; #64; #223.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
+
+## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
+- **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
+- **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
+- **Technical decisions:** the CI seed stores one run, because pages with made-up answers are already covered by the `matrix` pictures. Every value in it is made up and its name is `sample_not_a_result` (A32). The seed still refuses to run outside GitHub Actions. The page has no "sample" label of its own: the name says it, beside the SIMULATED label.
+- **Files changed:** `.github/scripts/e2e_seed.py`, `web/e2e/backtests.spec.ts`, `engine/tests/test_e2e_seed_ci_only.py`, BROWSER_TESTS, the S3-11 ticket (B1 and C2 were merged but still shown as READY), BACKLOG, this file.
+- **Tests executed (VERIFIED, cloud session):** the sample run was stored in a throwaway database with every migration, and read with the API's own query and answer. The page checks of both new tests passed in Chromium on that answer. The seed's 34 tests, Ruff, mypy, types and ESLint passed. The sign-in steps, the API's refusal and Firefox: CI only.
+- **Security findings:** none. No product code changed.
+- **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
+- **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
+- **Next recommended task:** #432, the recovery and refusal tests.
 
 ## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
 - **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
