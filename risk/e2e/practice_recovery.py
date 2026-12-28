@@ -11,7 +11,8 @@ trade must have gone on once: no order twice or missing, the bot and the books e
 market, nothing halted.
 
 PostgreSQL must run in a container on this machine that publishes the port of ``DATABASE_URL``:
-that container is killed and started again. Exit code 0 only if every case ran and passed.
+that container is killed and started again. Under ``afrikafx practice-test`` that tool does it.
+Exit code 0 only if every case ran and passed.
 """
 
 from __future__ import annotations
@@ -26,8 +27,9 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Final
 
+from practice_bot import BOT
 from practice_cases import Cases
-from practice_run import BOT, Run, docker, say
+from practice_run import ASKED, Run, control, docker, say
 from sqlalchemy import make_url
 from sqlalchemy.exc import OperationalError
 
@@ -48,6 +50,9 @@ class Recovery(Run):
     def __init__(self, owner_url: str) -> None:
         super().__init__(owner_url)
         self.cases = Cases(self, (f"{s} killed: {step}" for s in SERVICES for step in STEPS))
+        if ASKED:
+            self.database = "database"
+            return
         port = make_url(owner_url).port
         found = docker("ps", "--quiet", "--filter", f"publish={port}").split()
         if len(found) != 1:
@@ -67,7 +72,7 @@ class Recovery(Run):
 
     def kill(self, service: str) -> None:
         if service in ("bot", "database"):
-            docker("kill", "--signal", "KILL", BOT if service == "bot" else self.database)
+            control("kill", BOT if service == "bot" else self.database)
             return
         child = self.children.pop("risk" if service == "risk service" else "feed")
         child.kill()
@@ -80,12 +85,12 @@ class Recovery(Run):
             self.feed_process()
         elif service == "bot":
             starts = self.said("Changing state to: RUNNING")
-            docker("start", BOT)
+            control("start", BOT)
             self.wait(
                 "the bot runs again", lambda: self.said("Changing state to: RUNNING") > starts
             )
         else:
-            docker("start", self.database)
+            control("start", self.database)
             self.wait("the database answers again", self.database_answers)
 
     def database_answers(self) -> bool:
@@ -96,9 +101,13 @@ class Recovery(Run):
             return False
 
     @contextmanager
-    def dead(self, service: str) -> Iterator[None]:
-        """The service is killed; the body is what happens meanwhile; then it is started."""
-        self.kill(service)
+    def dead(self, service: str, moves: tuple[str, Decimal] | None = None) -> Iterator[None]:
+        """The service is killed; the body is what happens meanwhile; then it is started. With
+        ``moves``, a price moves at the same moment."""
+        with self.market.still():
+            self.kill(service)
+            if moves is not None:
+                self.market.prices[moves[0]] += moves[1]
         yield
         time.sleep(DEAD_SECONDS)
         self.start(service)
@@ -144,8 +153,9 @@ class Recovery(Run):
             self.settled(done, waiting=1)
 
         with self.step(service, next(step)):
-            with self.dead(service):
-                market.prices[symbol] -= D("0.01")
+            # At one moment: an entry that still waits when nobody can say whether the account is
+            # halted is cancelled by the bot, as it must be (S4-22).
+            with self.dead(service, (symbol, -D("0.01"))):
                 if meanwhile:
                     self.wait("the bot fills it", lambda: self.waiting(pair, "buy") == 0)
             done["buy"] += 1
