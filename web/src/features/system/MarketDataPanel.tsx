@@ -42,12 +42,12 @@ export function MarketDataPanel({ view }: { view: MarketDataView }) {
     <section className="panel stack" aria-label="Market data">
       <h2>Market data</h2>
       <p className="muted">
-        Public prices kept for the charts and for research. Checked at {view.checkedAt}. Both services are optional, and
-        the trading bot does not use what they store.
+        Public prices that this system stores. Checked at {view.checkedAt}.
       </p>
       {view.services.map((service) => (
         <section key={service.title} aria-label={service.title}>
           <h3>{service.title}</h3>
+          <p className="muted">{service.use}</p>
           <p>
             {service.running ? null : <span aria-hidden="true">▲ </span>}
             {service.text}

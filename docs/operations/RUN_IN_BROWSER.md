@@ -110,9 +110,9 @@ A restart never clears a halt. Nobody can trade while a part is missing: with no
 
 What a laptop cannot give: while it sleeps, has no power or has no internet, the bot does not run and **does not watch its open practice positions**. In Windows, set **Settings > System > Power** to never sleep when plugged in.
 
-## Record market data (optional)
+## Record market data
 
-This keeps Binance's public candles current, and records order books and trades for later research. It uses no exchange key and trades nothing. Order books and trades fill the disk slowly, so look at the `Disk` line of `status` now and then.
+This keeps Binance's public candles current, and records order books and trades for later research. It is off until you turn it on. Practice entries need the candles: without them the check before an entry cannot measure volatility and refuses it. It uses no exchange key and trades nothing. Order books and trades fill the disk slowly, so look at the `Disk` line of `status` now and then.
 
 ```powershell
 .\afrikafx.cmd market-data

@@ -36,8 +36,17 @@ describe("stored market data", () => {
   it("a current series, with the time it was last complete", () => {
     const words = page(answer([line()]));
     expect(words).toContain("Checked at 2026-12-28 18:30:20 UTC");
-    expect(words).toContain("Stored candles Running.");
+    expect(words).toContain("refuses the entry. Running.");
     expect(words).toContain("BTC/USDT 1m current 2026-12-28 18:30:03 UTC None recorded");
+  });
+
+  it("says what each service is for, so nobody switches the candles off without knowing", () => {
+    expect(page(answer([line()]))).toContain(
+      "by the check before a practice entry. Without current candles that check cannot measure volatility, and it refuses the entry.",
+    );
+    expect(page(answer([line({ series: "book" })], { name: "recorder" }))).toContain(
+      "For research only. Trading does not use it.",
+    );
   });
 
   it.each<[Partial<Series>, string]>([
@@ -52,7 +61,7 @@ describe("stored market data", () => {
     const words = page(answer([line({ state: "not_running" })], { running: false }));
     expect(words).toContain("▲ Not running: nothing was completed in the last 5 minutes.");
     expect(words).toContain("BTC/USDT 1m ▲ not running 2026-12-28 18:30:03 UTC");
-    expect(words).not.toMatch(/current|Running\./);
+    expect(words.replace("Without current candles", "")).not.toMatch(/current|Running\./);
   });
 
   it.each<[Partial<Series>, number, number, string]>([

@@ -1,10 +1,11 @@
 """Is the stored market data current, and what was missed? (TD-66, #446). Reads only.
 
 ``GET /api/v1/system/market-data`` (any signed-in user): one line for each approved pair and series
-of the two optional services of S3-15 (#324). ``candles`` keeps the six candle sizes and
-``recorder`` the order books and trades. Both write to ``market_data_status`` when a series was last
-complete, so a service that stopped is seen by its silence, at the latest after
-:data:`LATE_AFTER`:
+of the two market-data services (S3-15, #324). ``candles`` keeps the six candle sizes; the
+permission gate needs them to measure volatility (S4-28), so without them it refuses entries.
+``recorder`` keeps order books and trades, for research only. Both write to
+``market_data_status`` when a series was last complete, so a service that stopped is seen by its
+silence, at the latest after :data:`LATE_AFTER`:
 
 - ``current``: complete within that time.
 - ``late``: not since then, while the same service still completes other series.

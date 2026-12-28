@@ -19,6 +19,8 @@ export interface SeriesRow {
 
 export interface MarketServiceView {
   title: string;
+  /** What stops working without it. */
+  use: string;
   running: boolean;
   text: string;
   rows: SeriesRow[];
@@ -32,6 +34,12 @@ export type MarketDataView =
 const TITLES: Record<Service["name"], string> = {
   candles: "Stored candles",
   recorder: "Order books and trades",
+};
+
+const USES: Record<Service["name"], string> = {
+  candles:
+    "Used for the charts, for research and by the check before a practice entry. Without current candles that check cannot measure volatility, and it refuses the entry.",
+  recorder: "For research only. Trading does not use it.",
 };
 
 const STATES: Record<Series["state"], string> = {
@@ -58,6 +66,7 @@ function missing({ gaps, series }: Series): string {
 function service(one: Service, minutes: number): MarketServiceView {
   return {
     title: TITLES[one.name],
+    use: USES[one.name],
     running: one.running,
     text: one.running
       ? "Running."
