@@ -36,7 +36,7 @@ from riskengine.checks import ExposureCaps, PreTrade
 from riskengine.contracts import PAIRS, ApprovalRequest
 from riskengine.equity import utc
 
-__all__ = ["Configuration", "InForce", "applied", "config_hash", "in_force"]
+__all__ = ["Configuration", "InForce", "applied", "config_hash", "in_force", "named"]
 
 TIMEFRAMES: Final = ("5m", "15m", "1h", "4h", "1d")
 UNNAMED_TIMEFRAME: Final = "5m"
@@ -131,12 +131,9 @@ async def in_force(conn: AsyncConnection, account_id: UUID, now: datetime) -> In
     return InForce(tuple(c for c in parsed if c is not None), parsed.count(None))
 
 
-def applied(pre: PreTrade, request: ApprovalRequest, found: InForce) -> PreTrade:
-    """``pre`` with what the approved configuration says about ``request``.
-
-    The permission gate learns whether the request's strategy, version and pair are in force. The
-    allocation only ever lowers the caps: 30% per pair and 60% in total stay the most."""
-    match = next(
+def named(request: ApprovalRequest, found: InForce) -> Configuration | None:
+    """The configuration in force that ``request`` names for its pair, or ``None``."""
+    return next(
         (
             c
             for c in found.configurations
@@ -146,6 +143,14 @@ def applied(pre: PreTrade, request: ApprovalRequest, found: InForce) -> PreTrade
         ),
         None,
     )
+
+
+def applied(pre: PreTrade, request: ApprovalRequest, found: InForce) -> PreTrade:
+    """``pre`` with what the approved configuration says about ``request``.
+
+    The permission gate learns whether the request's strategy, version and pair are in force. The
+    allocation only ever lowers the caps: 30% per pair and 60% in total stay the most."""
+    match = named(request, found)
     pre = replace(pre, gate_inputs=replace(pre.gate_inputs, config_effective=match is not None))
     if match is None or pre.caps is None:
         return pre

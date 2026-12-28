@@ -11,13 +11,13 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
 | 1 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Scripts built (PR #435); a trial passed; next is the owner's own run |
-| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 in review (PR #438, ADR-019) |
+| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 done (PR #438, ADR-019); step 2 in review |
 | 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | Built (PR #423); next is the 24-hour run on the owner's computer |
 | 4 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for its turn on `main`)** | #435 S7-02 Part A (#94); #438 S4-28 step 1 (#426); #441 S3-11 Part B (#57) |
+| **IN REVIEW (each waits for its turn on `main`)** | S4-28 step 2 (#426); #441 S3-11 Part B (#57) |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |
@@ -209,7 +209,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S4-25](issues/phase-04/S4-25-bot-per-account.md) ⚠ #330 | One isolated bot, worker and key per account. **SPEC** (filed 24 Dec 2026) | medium | S4-22 (#327), S4-23 (#328), S4-24 (#329), TD-38 (#318) | ADR-012, ADR-014, A27 |
 | [S4-26](issues/phase-04/S4-26-signal-log-and-page.md) ⚠ #331 | Record every trading signal and show it. **DONE** (Part A PR #413, `4f8a524`; Part B PR #404, `ac593c0`) | medium | S4-09 (#67), S4-06 (#64), S4-22 (#327), S2-15j (#283) | NFR-06; owner directive, 24 Dec 2026 (section 2G) |
 | [S4-27](issues/phase-04/S4-27-stop-distance-limits.md) ⚠ #425 | Smallest and largest allowed stop distance: approved values and where they are read. **SPEC** (filed 27 Dec 2026) | critical | S4-04 (#62), S3-16 (#424), G1 and G2 runs | ADR-003, ADR-016, FR-20 |
-| [S4-28](issues/phase-04/S4-28-permission-gate-inputs.md) ⚠ #426 | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge. **SPEC** (filed 27 Dec 2026) | critical | S4-06 (#64), S3-12 (#223), S3-15 (#324) | ADR-008, NEW-4, FR-25 |
+| [S4-28](issues/phase-04/S4-28-permission-gate-inputs.md) ⚠ #426 | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge. **IN REVIEW** (27 Dec 2026): step 1 is ADR-019; step 2 measures the market inputs for practice accounts. The rest waits for the owner's answers in ADR-019, #223 and #64 | critical | S4-06 (#64), S3-12 (#223), S3-15 (#324) | ADR-008, NEW-4, FR-25 |
 | [TD-42](issues/phase-04/TD-42-practice-books-hardening.md) ⚠ #344 | Practice account books: recovery after a lost approval, price checks and a separate role. **DONE** (PR #379, `ce64b74`) | medium | S4-21 (#326, PR #341) | ADR-017, ADR-011 |
 | [TD-44](issues/phase-04/TD-44-stop-already-passed.md) ⚠ #349 | Close a trade at once when the price has already passed its approved stop. **DONE** (PR #350, `03deed0`) | critical | S3-01 (#121), S4-21 (#326) | A3, #122, ADR-009 |
 | [TD-45](issues/phase-04/TD-45-resend-ignored-order-list.md) ⚠ #351 | Send the practice bot's order list again when the books ignored it. **DONE** (PR #379, `ce64b74`) | medium | S4-22 (#327), PR #346 | ADR-017 |
