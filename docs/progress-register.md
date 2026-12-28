@@ -78,7 +78,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed and results:** `test_publish_issues.py` and the governance check pass (VERIFIED). Each gap was checked in the code at `9323824`.
 - **Security findings:** none new.
 - **Known limitations:** `publish_issues.py --apply` calls `gh issue create`, which a cloud session refuses, so the issues were created with the REST call. New candidate strategies are not filed: they are needed only if the four declared runs of #424 all fail.
-- **Outstanding dependencies:** Claude Web marked TD-64, TD-69, TD-71 and Part A of TD-73 READY; the others are SPEC. TD-67 and TD-70 need the owner's word first.
+- **Outstanding dependencies:** Claude Web marked TD-64, TD-69, TD-71 and TD-73 READY; the others are SPEC. TD-67 and TD-70 need the owner's word first.
 - **Next recommended task:** TD-71, before the declared runs of #424 are judged.
 
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
