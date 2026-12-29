@@ -246,7 +246,7 @@ class TestRow:
     verdict: str
     trades: int
     expected_edge: Decimal | None
-    created_at: datetime
+    created_at: datetime  # when the test ran, not when it was recorded
     stands: bool  # a pass, and no later test of the same strategy failed
     approved: bool  # the approval names it
 
@@ -255,13 +255,13 @@ class TestRow:
 # comes before a newer one.
 _TESTS: Final = text(
     "SELECT DISTINCT ON (c.id, g.pair) c.id AS config_id, g.id AS record_id, g.record_hash,"
-    " g.pair, g.verdict, g.trades, g.expected_edge, g.created_at,"
+    " g.pair, g.verdict, g.trades, g.expected_edge, g.ran_at AS created_at,"
     " g2_record_stands(g.id) AS stands, b.record_id IS NOT NULL AS approved"
     " FROM strategy_configs c JOIN g2_records g ON g.strategy = c.strategy"
     " AND g.timeframe = coalesce(c.timeframe, '5m') AND g.pair = ANY (c.pairs)"
     " AND g.params_hash = g2_params_hash(c.params)"
     " LEFT JOIN config_g2_records b ON b.config_id = c.id AND b.record_id = g.id"
-    " ORDER BY c.id, g.pair, (b.record_id IS NOT NULL) DESC, g.created_at DESC"
+    " ORDER BY c.id, g.pair, (b.record_id IS NOT NULL) DESC, g.ran_at DESC"
 )
 
 
