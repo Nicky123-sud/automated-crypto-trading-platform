@@ -163,3 +163,20 @@ def test_the_limit_is_the_approved_ten_percent() -> None:
 def test_a_fail_is_a_valid_result_not_an_error() -> None:
     bad = replace(result(), jumps=(Jump(1, "lookback", 2),))
     assert verdict.g2(bad)["verdict"] == "fail"
+
+
+# Per pair (ADR-013) ------------------------------------------------------------------------------
+
+
+def test_a_pair_passes_on_its_own_trades_and_only_in_a_run_that_passes() -> None:
+    pairs = {"BTC/USDT": result(), "ETH/USDT": result(profitable=(2, 2))}
+    whole = replace(result(), by_pair=pairs)
+    found = verdict.g2_by_pair(whole, verdict.g2(whole))
+    assert {pair: v["verdict"] for pair, v in found.items()} == {
+        "BTC/USDT": "pass",
+        "ETH/USDT": "fail",
+    }
+    failed = replace(result(profitable=(2, 2)), by_pair=pairs)
+    found = verdict.g2_by_pair(failed, verdict.g2(failed))
+    assert {v["verdict"] for v in found.values()} == {"fail"}
+    assert found["BTC/USDT"]["reasons"] == ["the whole run did not pass"]

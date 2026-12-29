@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S4-28 (#426), ADR-013: a strategy test records what the permission gate will need (Claude Code, cloud session)
+- **Objective:** the judged walk-forward runs of #424 give a verdict per pair, the expected profit before costs and the exact code tested, so that no run has to be made a second time.
+- **Implementation completed:** the walk-forward report (`s3-05/v5`) holds a G2 verdict per pair, every out-of-sample trade with its result before costs, the plain average for the run and for each pair, and what was tested. `tradecore.strategycode` makes the hash; the risk service will use the same function later.
+- **Technical decisions:** the owner chose the plain average on 29 Dec 2026, 06:27 UTC, on a decision card ("Use all four"). ADR-013 already asks for a verdict per pair; until now the runner gave one verdict for all pairs together. The criteria of G2 did not change. A pair passes only if the whole run passes too, a rule set before any judged result.
+- **Files changed:** `backtest/src/backtest/walkforward.py`, `verdict.py`, `walkforward_run.py`, `libs/tradecore/src/tradecore/strategycode.py`, tests, TESTING_STRATEGY, S3-16.
+- **Tests executed (VERIFIED, cloud session):** backtest and tradecore suites pass. On the same made-up run, every number that the report held before is unchanged. Two pairs seen alone add up to the whole; with one pair, the pair is the whole run; higher costs leave the edge as it is.
+- **Security findings:** none. Trades and averages go to the private research store only; the printed line names verdicts, criteria and window counts.
+- **Known limitations:** nothing reads these values yet: the record that ties a result to an approved configuration comes next. Which market types a result supports waits for the sideways rule (#223); the trades hold their times, so that can be worked out without a new run.
+- **Outstanding dependencies:** critical (it feeds G2): an independent review and the owner's "merge N". It goes after #463.
+- **Next recommended task:** the G2 record of #426.
+
 ## 2026-12-29 TD-76 (#463): a backtest passes over the one hour Binance never traded (Claude Web, cloud session)
 - **Objective:** the 1h runs of #424 can cover the years G1 asks for, without a guessed price.
 - **Implementation completed:** `backtest.halts` names the candles Binance does not have on 24 March 2023: one of 1 hour and 80 of 1 minute, for each of the three pairs, with the source. The loader passes over a gap only if it equals an entry exactly. The re-fill, the equity, the daily pause, the baseline and the walk-forward treat the hour as time without a trade, and both reports name it.

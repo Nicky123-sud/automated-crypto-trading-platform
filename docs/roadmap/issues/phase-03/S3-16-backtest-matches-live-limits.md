@@ -43,6 +43,8 @@ Both candidates are written for 5m candles, so on 5m the bot would refuse nearly
 
 **The hour Binance never traded (29 Dec 2026, #463).** Both 1h runs cross 24 March 2023, when Binance halted trading and has no 1h candle for 13:00 UTC. By the owner's choice of 29 Dec the 4h runs go first, and the runner now passes over exactly that hour, named in `backtest.halts`. The declared periods, grids and strategies did not change. Known limit, on 1h and 4h: a market order due at 12:00 UTC that day meets a minute without volume and is `no_data`. Rule, set before any result: such a run has no verdict, the cause is fixed, and the same run is made again.
 
+**What the report holds for the permission gate (29 Dec 2026, #426).** Added before any judged run, so that none has to be made again: a verdict per pair (ADR-013 asks for one, the runner gave only the verdict of all pairs together), every out-of-sample trade with its result before costs, and one hash of the code that was tested. No criterion, grid, period or strategy changed, and the verdict of the whole run is computed as before. Rule, set before any result: a pair passes only if its own trades meet every G2 criterion and the whole run passes.
+
 ## Implementation scope
 **In:** the steps above, their tests and documentation.
 **Out:** Tuning a strategy until it passes; any change to a limit or to a gate's criteria. Any live mode, production credential or host, real money, risk-limit change or cloud spend.
