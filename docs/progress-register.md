@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 3: the risk service checks the test and the running code (Claude Code, cloud session)
+
+- **Objective:** the permission gate's `g2_passed` and `expected_edge` come from the approved record, never from the bot.
+- **Implementation completed:** `riskengine/evidence.py` reads the record at every request and hashes the deployed strategy code itself. The launcher hashes what it starts; the bot sends that with each approval request (`code_sha256`, optional in the contract), and a missing or different hash refuses. Compose gives the risk service the same read-only folders and image digest as the bot.
+- **Files changed:** `risk/src/riskengine/{evidence,app,contracts}.py`, `engine/launcher/`, `engine/strategy/{base,risk_http}.py`, `infra/compose/compose.yaml`, `risk/e2e/`, tests, ADR-019, RISK_ENGINE_ARCHITECTURE, THREAT_MODEL (B-36).
+- **Tests executed and results (VERIFIED, local):** risk suite 1,126 passed on PostgreSQL 16; engine tests 1,687 passed; `practice_run.py` with the real bot in the pinned Freqtrade: 79 checks passed, its entries need the approved test and the code hash its launcher found; `practice_refusals.py` passed, every safety check switched off was noticed; container tests: 101 of 118 passed, the 17 others need the exchange's public market list, which only CI reaches.
+- **Security findings:** none new. A bot container that lies about its own hash is not detected (ADR-019); it still gets only what the service approves.
+- **Known limitations:** no gate threshold is approved, so the production service still refuses every entry. The practice run stubs the rest of the gate; its strategy test is made up and says nothing about a strategy. The Windows practice test is NOT VERIFIED. The approval row does not store the code hash.
+- **Outstanding dependencies:** parts 1 and 2; the owner's answers to question 4 and the pair rule.
+- **Next recommended task:** question 7, the market types.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 2: the owner approves the test with the settings (Claude Code, cloud session)
 
 - **Objective:** a passed strategy test counts only when the account's owner names it in an approval signed with the security key.
@@ -78,7 +89,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** `api/src/tradeapi/strategies/`, `web/src/features/strategy-approval/`, the API contract and types, tests, ADR-019, THREAT_MODEL (B-36).
 - **Tests executed and results (VERIFIED, local):** API strategy and contract tests 23 passed on PostgreSQL 16; web suite passed; ruff, mypy, eslint, no-float clean. The browser suite is NOT VERIFIED here, it runs in CI.
 - **Security findings:** none new. A test that does not count approves nothing and leaves an audit row.
-- **Known limitations:** nothing reads the bound test yet, so no entry becomes possible (part 3: risk service). Which settings a passed test stands for (question 4) and whether a pair may pass alone are with the owner.
+- **Known limitations:** the risk service reads the bound test in part 3. Which settings a passed test stands for (question 4) and whether a pair may pass alone are with the owner.
 - **Outstanding dependencies:** part 1 (migration 0051).
 - **Next recommended task:** part 3.
 

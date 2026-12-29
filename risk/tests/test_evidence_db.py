@@ -93,7 +93,9 @@ class Desk:
         return str(version)
 
     def ask(self, version: str, *, client: Any = None, **changes: Any) -> GateInputs:
-        asked = {"config_version": version, "symbol": PAIR, "code_sha256": self.code} | changes
+        asked = {"config_version": version, "symbol": PAIR} | changes
+        if "code_sha256" not in asked:
+            asked["code_sha256"] = self.code
         body = {k: v for k, v in request(self.account.id, **asked).items() if v is not None}
         answer = (client or self.client).post("/v1/approvals", json=body)
         assert answer.json()["decision"] == "refuse"  # no threshold is approved
