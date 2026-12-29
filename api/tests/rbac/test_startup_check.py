@@ -39,10 +39,15 @@ EXPECTED_ROUTES = {
     "POST /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,
     "POST /api/v1/auth/reset-password": Declaration.PUBLIC,  # TD-54: the link is checked
     "POST /api/v1/platform/users/{user_id}/password-reset": Declaration.PLATFORM_OWNER,
+    "POST /api/v1/platform/users/{user_id}/authenticator-reset": Declaration.PLATFORM_OWNER,
+    # TD-70: the link, the password and the security key are checked in the route
+    "POST /api/v1/auth/authenticator-reset/start": Declaration.PUBLIC,
+    "POST /api/v1/auth/authenticator-reset/confirm": Declaration.PUBLIC,
     "GET /api/v1/platform/users": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
     "POST /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,
+    "GET /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,  # TD-68
     "POST /api/v1/admin/users/{user_id}/erase": Declaration.PLATFORM_OWNER,  # TD-07
     # S2-14a: testnet exchange keys
     "GET /api/v1/accounts/{account_id}/exchange-key": Declaration.ACCOUNT_OWNER,
@@ -56,6 +61,8 @@ EXPECTED_ROUTES = {
     "POST /api/v1/accounts/{account_id}/alerts/{alert_id}/acknowledge": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/fills": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/risk": Declaration.ACCOUNT_VIEWER,
+    "POST /api/v1/accounts/{account_id}/risk-limits": Declaration.ACCOUNT_OWNER,  # TD-67
+    "POST /api/v1/accounts/{account_id}/risk-limits/{change_id}/cancel": Declaration.ACCOUNT_OWNER,
     "GET /api/v1/accounts/{account_id}/capital": Declaration.ACCOUNT_VIEWER,  # S4-13 Part C
     "GET /api/v1/accounts/{account_id}/capital/postings": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/accounts/{account_id}/positions": Declaration.ACCOUNT_VIEWER,
@@ -74,6 +81,7 @@ EXPECTED_ROUTES = {
     "POST /api/v1/halt/stop": Declaration.ACCOUNT_OWNER,
     "POST /api/v1/halt/platform/stop": Declaration.PLATFORM_OWNER,
     "POST /api/v1/halt/clear": Declaration.PLATFORM_OWNER,
+    "GET /api/v1/halt/all": Declaration.PLATFORM_OWNER,  # TD-64
     # S4-03: starting capital and the floor ratchet
     "POST /api/v1/capital/starting": Declaration.PLATFORM_OWNER,
     "POST /api/v1/capital/ratchet": Declaration.PLATFORM_OWNER,
@@ -92,6 +100,7 @@ EXPECTED_ROUTES = {
     "GET /api/v1/metrics": Declaration.ACCOUNT_VIEWER,
     # S2-17: component health and the bot's state, read only
     "GET /api/v1/system/health": Declaration.SESSION,
+    "GET /api/v1/system/market-data": Declaration.SESSION,  # TD-66: public data
     "GET /api/v1/bot": Declaration.ACCOUNT_VIEWER,
     "GET /api/v1/environment": Declaration.SESSION,
 }

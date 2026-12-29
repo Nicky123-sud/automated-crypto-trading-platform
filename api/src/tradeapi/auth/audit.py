@@ -35,6 +35,10 @@ Action = Literal[
     "auth.password.change_failed",
     "auth.password.reset",  # TD-54: with a link from the platform owner; every session ended
     "auth.password.reset_refused",  # reason only; no user unless the link and email were right
+    # TD-70: a one-time link for a lost authenticator
+    "auth.authenticator.reset",
+    "auth.authenticator.reset_started",
+    "auth.authenticator.reset_refused",
     "auth.bootstrap",
     # S2-05: hardware keys and step-up
     "auth.webauthn.registered",

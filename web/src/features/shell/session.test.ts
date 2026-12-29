@@ -15,6 +15,8 @@ function ok(data: Partial<CurrentSession>): ApiResult<CurrentSession> {
       active_account_id: null,
       accounts: [],
       admin_view_available: false,
+      authenticator_changed_at: null,
+      authenticator_change_is_new: false,
       expires_at: "2026-12-08T10:00:00+00:00",
       as_of: "2026-12-08T09:00:00+00:00",
       ...data,
@@ -30,8 +32,18 @@ describe("viewForSession (TD-10)", () => {
       accounts: [A, B],
       activeAccountId: "b-2",
       adminView: false,
+      authenticatorChanged: null,
       switchError: null,
     });
+  });
+
+  it.each([
+    ["the first sign-in after it", "2026-12-28T19:00:00Z", true, "2026-12-28T19:00:00Z"],
+    ["a later sign-in", "2026-12-28T19:00:00Z", false, null],
+    ["no change at all", null, false, null],
+  ])("tells of a replaced authenticator only during %s (TD-70)", (_name, at, isNew, expected) => {
+    const view = viewForSession(ok({ authenticator_changed_at: at, authenticator_change_is_new: isNew }));
+    expect(view).toMatchObject({ authenticatorChanged: expected });
   });
 
   it("sends a 401 (expired, revoked, logged out) to sign-in", () => {

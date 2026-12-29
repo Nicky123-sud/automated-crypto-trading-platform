@@ -95,6 +95,7 @@ class AlertOut(BaseModel):
         "backup_failed",
         "disk_low",
         "memory_low",
+        "exchange_rules_changed",
     ]
     severity: Literal["warning", "critical"]
     detail: str | None

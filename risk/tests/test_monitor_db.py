@@ -21,7 +21,14 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 from test_configuration_db import Account
-from test_practice_db import FILTERS, LIMITS, Practice, desk, open_gate  # noqa: F401
+from test_practice_db import (  # noqa: F401
+    FILTERS,
+    LIMITS,
+    Practice,
+    desk,
+    exchange_says,
+    open_gate,
+)
 from test_risk_service_db import new_account, owner, risk_url, set_scope  # noqa: F401
 
 LONG_AGO = timedelta(hours=1)
@@ -588,6 +595,28 @@ def test_prices_that_cannot_be_read_are_an_alert(watch: Watch) -> None:
     watch.round()
     assert watch.alerts() == {"prices_stale": ("warning", None)}
     watch.desk.feed()
+    watch.round()
+    assert watch.alerts() == {}
+
+
+def test_changed_order_rules_are_one_alert_that_ends(watch: Watch) -> None:
+    """TD-69: it names the first difference, stays one alert, and ends when they are equal."""
+    kind = "exchange_rules_changed"
+    watch.round()
+    assert watch.alerts() == {}
+    exchange_says(watch.desk, step_size=Decimal(1), min_qty=None)
+    for _ in range(3):
+        watch.round()
+    assert watch.alerts() == {kind: ("warning", "btc_usdt_step_size")}
+    count = "SELECT count(*) FROM alerts WHERE account_id = :a"
+    assert watch.rows(count)[0][0] == 1
+    assert watch.halt()[:2] == RUNNING
+    # Without an answer nothing is known to be equal again.
+    with watch.desk.owner.begin() as conn:
+        conn.execute(text("DELETE FROM market_rules"))
+    watch.round()
+    assert kind in watch.alerts()
+    exchange_says(watch.desk)
     watch.round()
     assert watch.alerts() == {}
 

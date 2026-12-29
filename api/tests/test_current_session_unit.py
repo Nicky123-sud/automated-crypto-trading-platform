@@ -31,6 +31,8 @@ def test_the_response_has_exactly_the_contract_fields() -> None:
         "active_account_id",
         "accounts",
         "admin_view_available",  # TD-41: about the caller only
+        "authenticator_changed_at",  # TD-70: about the caller only
+        "authenticator_change_is_new",
         "expires_at",
         "as_of",
     }

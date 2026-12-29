@@ -17,7 +17,7 @@ import json
 import os
 import secrets
 import shutil
-import subprocess
+import subprocess  # fixed arguments, no shell  # nosec B404
 import time
 import urllib.error
 import urllib.request
@@ -84,7 +84,7 @@ class Screens:
             raise SystemExit("build the dashboard first: pnpm --filter web build")
         shutil.copytree(WEB / ".next" / "static", server / ".next" / "static", dirs_exist_ok=True)
         with (self.run.work / "web.log").open("ab") as log:
-            self.run.children["web"] = subprocess.Popen(  # noqa: S603 - fixed arguments
+            self.run.children["web"] = subprocess.Popen(  # noqa: S603 - fixed arguments # nosec B603
                 [
                     shutil.which("node") or "node",
                     *("--import", (WEB / "forwarded-for-preload.mjs").as_uri()),
@@ -104,7 +104,9 @@ class Screens:
 
     def _up(self) -> bool:
         try:
-            with urllib.request.urlopen(f"{SITE}/api/v1/ready", timeout=3) as answer:  # noqa: S310
+            # SITE is a constant http address on this machine, so no file or other scheme can open.
+            ready = f"{SITE}/api/v1/ready"
+            with urllib.request.urlopen(ready, timeout=3) as answer:  # noqa: S310 # nosec B310
                 return bool(answer.status == 200)
         except (OSError, urllib.error.URLError):
             return False
@@ -197,7 +199,7 @@ class Screens:
         """Playwright reads the screens of this moment: do they show exactly these facts?"""
         state = self.run.work / f"screens-{moment}.json"
         state.write_text(json.dumps(facts))
-        done = subprocess.run(  # noqa: S603 - fixed arguments
+        done = subprocess.run(  # noqa: S603 - fixed arguments # nosec B603
             [
                 shutil.which("node") or "node",
                 str(WEB / "node_modules" / "@playwright" / "test" / "cli.js"),

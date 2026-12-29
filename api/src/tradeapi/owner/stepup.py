@@ -47,10 +47,12 @@ from tradeapi.settings import WebAuthnConfig
 __all__ = [
     "ACTIONS",
     "ActionSpec",
+    "KeyCheck",
     "StepUp",
     "StepUpBody",
     "StepUpIn",
     "binding_for",
+    "check_key",
     "config_of",
     "session_hash_of",
     "step_up",
@@ -78,6 +80,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "platform.user.enable": ActionSpec("ENABLE USER", "user"),
     # TD-54: a one-time link for a forgotten password (bound to the user id)
     "platform.user.password_reset": ActionSpec("RESET PASSWORD", "user"),
+    # TD-70: a one-time link for a lost authenticator (bound to the user id)
+    "platform.user.totp_reset": ActionSpec("RESET AUTHENTICATOR", "user"),
     "platform.account.disable": ActionSpec("DISABLE ACCOUNT", "user"),
     "platform.account.enable": ActionSpec("ENABLE ACCOUNT", "user"),
     # ... and the account owner, bound to the session's active account.
@@ -102,6 +106,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "capital.ratchet.set": ActionSpec("SET FLOOR RATCHET", "user"),
     # S4-13: the account owner states the USDT they moved by hand for a sweep instruction.
     "capital.sweep.confirm": ActionSpec("CONFIRM SWEEP", "account"),
+    # TD-67: the account owner changes the account's own risk limits (bound to all three values).
+    "risk.limits.change": ActionSpec("CHANGE LIMITS", "account"),
 }
 
 UNAVAILABLE: Final = ApiError(
@@ -252,18 +258,41 @@ async def _check(
     challenge = await store.consume_challenge(conn, proof.challenge_id, binding)
     if challenge is None:
         return "challenge", None, None
+    checked = await check_key(conn, config, binding.user_id, proof.credential, challenge)
+    if checked.credential_id is None:
+        return checked.reason, checked.ref, None
+    return "ok", checked.ref, StepUp(binding.action, checked.credential_id, binding.payload_hash)
+
+
+@dataclass(frozen=True)
+class KeyCheck:
+    reason: str  # "ok", or why it was refused (audit only)
+    ref: str | None = None
+    credential_id: bytes | None = None  # set only when ok
+
+
+async def check_key(
+    conn: AsyncConnection,
+    config: WebAuthnConfig,
+    user_id: UUID,
+    credential: dict[str, Any],
+    challenge: bytes,
+) -> KeyCheck:
+    """Whether ``credential`` answers ``challenge`` with an active key of ``user_id``, whom this
+    transaction acts as (row-level security). The caller has
+    made sure that the challenge is theirs and is used once."""
     try:
-        claimed = raw_id_of(proof.credential)
+        claimed = raw_id_of(credential)
     except CeremonyError:
-        return "malformed", None, None
+        return KeyCheck("malformed")
     ref = credential_ref(claimed)
     key = await store.key_by_id(conn, claimed)
     if key is None or not key.active:
-        return "credential", ref, None
+        return KeyCheck("credential", ref)
     try:
         verified = verify_assertion(
             config,
-            proof.credential,
+            credential,
             challenge=challenge,
             public_key=key.public_key,
             stored_sign_count=key.sign_count,
@@ -273,15 +302,15 @@ async def _check(
             await audit.record(
                 conn,
                 "auth.webauthn.sign_count_regression",
-                binding.user_id,
+                user_id,
                 credential=ref,
                 stored=key.sign_count,
             )
-        return refused.reason, ref, None
+        return KeyCheck(refused.reason, ref)
     if verified.credential_id != key.credential_id:  # the library compares id and rawId
-        return "credential", ref, None
+        return KeyCheck("credential", ref)
     await store.record_use(conn, key.credential_id, verified.new_sign_count, verified.backup_state)
-    return "ok", ref, StepUp(binding.action, key.credential_id, binding.payload_hash)
+    return KeyCheck("ok", ref, key.credential_id)
 
 
 def step_up(action: str) -> Any:

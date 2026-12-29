@@ -44,6 +44,7 @@ from backtest import walkforward as wf
 from backtest.candles import TIMEFRAMES, GapError, check_period
 from backtest.freqtrade_job import MARKETS, FreqtradeError, rules_from_snapshot
 from backtest.freqtrade_source import FreqtradeSource
+from backtest.halts import closed_times, passed_over, passed_over_text
 from backtest.intents import IntentFormatError
 from backtest.store import StoreError
 from backtest.store.catalog import Run
@@ -111,6 +112,8 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f"- Starting balance: {report['start_balance']['value']} USDT,"
         f" {report['start_balance']['label']}",
         f"- Variants tried: {report['trials']}",
+        *([rpt.exchange_rules_text(report)] if "exchange_rules" in report else []),
+        *([passed_over_text(report)] if "passed_over" in report else []),
         "",
         *(f"- {reason}" for reason in report["verdict"]["reasons"]),
         "",
@@ -170,6 +173,7 @@ def main(
             warmup=warmup,
             seed=args.seed,
             entry_window=args.entry_window,
+            closed=closed_times(sorted(args.pairs), args.timeframe, args.start, args.end),
         )
         store = seams.store(env)
         minutes = runner.minutes_for(seams, env, candles, args.timeframe, args.start, args.end)
@@ -234,8 +238,12 @@ def main(
         minutes=minutes.digests,
     )
     built["inputs_hash"] = hashed
-    built["missing_minutes"] = dict(minutes.missing)
-    built["not_simulated"] = list(rpt.NOT_SIMULATED)
+    built |= {
+        "missing_minutes": dict(minutes.missing),
+        "exchange_rules": rpt.exchange_rules(args.markets, rules),
+        "not_simulated": list(rpt.NOT_SIMULATED),
+        "passed_over": passed_over(sorted(args.pairs), args.timeframe, args.start, args.end),
+    }
     catalog_row = Run(
         strategy=name,
         run_kind="walk_forward",

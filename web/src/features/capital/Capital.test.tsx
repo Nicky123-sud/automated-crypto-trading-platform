@@ -14,7 +14,7 @@ const CAPITAL: CapitalAnswer = {
   reason: null,
   as_of: NOW,
   equity: { status: "known", reason: null, value: "1000.50000000", taken_at: "2026-12-27T11:59:30+00:00" },
-  capital: { status: "known", reason: null, starting: "1000.00", floor: "900.00", floor_updated_at: NOW, above_floor: "100.50000000" },
+  capital: { status: "known", reason: null, starting: "1000.00", floor: "900.00", floor_updated_at: NOW, above_floor: "100.50000000", drawdown_fraction: "0.012346" },
   funds: {
     status: "known", reason: null, cash: "850.12000000", reserved: "50.05000000", free: "800.07000000", free_reason: null,
     in_positions: "150.38000000", in_positions_reason: null,

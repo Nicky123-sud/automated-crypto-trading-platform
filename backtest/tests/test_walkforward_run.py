@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 from backtest import walkforward_run as wfr
 from backtest.fills import Candle
+from backtest.freqtrade_job import MARKETS
 from backtest.freqtrade_source import FreqtradeSource, parameter_file
 from backtest.run import Seams
 from backtest.store import LocalStore
@@ -197,8 +198,9 @@ def test_the_command_runs_the_walk_forward_and_records_a_private_report(
     assert wfr.main(argv(files), ENV, s) == 0
     report_json, report_md, row, commit = recorded.calls[0]
     report = json.loads(report_json)
-    assert report["report_version"] == "s3-05/v3"
+    assert report["report_version"] == "s3-05/v4"
     assert "the permission gate" in report["not_simulated"]  # S3-16
+    assert report["exchange_rules"]["snapshot"] == MARKETS.name
     assert report["trials"] == 10  # 2 variants in each of 5 windows
     assert len(report["windows"]) == 5
     assert report["verdict"]["verdict"] in {"pass", "fail"}

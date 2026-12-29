@@ -13,6 +13,10 @@ Each rule is its own function, and each is never better for the trader than the 
 - Quantities round **down** to the step; prices round against the trader (up for buys, down for
   sells); an intent below the minimum quantity or notional is rejected and reported.
 - A missing candle is ``no_data``: nothing is ever filled at a guessed price.
+- A candle the exchange itself never had (``backtest.halts``, TD-76) is time that passed without a
+  trade. No order fills in it; an entry that would fill in it or straight after it, or whose signal
+  comes from it, is ``never_traded``. An open position goes on at the first candle afterwards: a
+  stop that was passed meanwhile fills at that candle's open, or at the stop if that is lower.
 - Slippage is charged on the 1-minute volume and ATR at the fill (``backtest.minutes``, TD-46),
   whatever the candles' timeframe; without them a realistic cost model refuses the fill.
 
@@ -30,6 +34,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Final, Literal
 
 from backtest.costs import NO_COSTS, CostBreakdown, CostModel, FillContext, OrderKind, Side
+from backtest.halts import NOTHING, Closed
 from backtest.intents import Intent
 from tradecore.money import MoneyError, SymbolRules, to_decimal
 
@@ -48,7 +53,9 @@ __all__ = [
     "to_json",
 ]
 
-Status = Literal["filled", "not_filled", "no_data", "rejected", "open_at_end"]
+Status = Literal[
+    "filled", "not_filled", "no_data", "rejected", "open_at_end", "daily_pause", "never_traded"
+]
 ZERO: Final = Decimal(0)
 ATR_PERIOD: Final = 14
 
@@ -120,15 +127,21 @@ class _Series:
 
     by_time: Mapping[datetime, Candle]
     last: datetime
+    closed: frozenset[datetime]  # named times nothing traded in, and the data has no candle for
 
     @classmethod
-    def of(cls, candles: Sequence[Candle]) -> _Series | None:
+    def of(cls, candles: Sequence[Candle], closed: frozenset[datetime]) -> _Series | None:
         by_time = {c.open_time: c for c in candles}
-        return cls(by_time, max(by_time)) if by_time else None
+        return cls(by_time, max(by_time), closed - by_time.keys()) if by_time else None
 
 
 def _not_done(intent: Intent, status: Status, reason: str, quantity: Decimal) -> Fill:
     return Fill(intent.id, intent.pair, status, reason, quantity)
+
+
+def _halted(series: _Series, at: datetime, timeframe: timedelta) -> bool:
+    """Whether the candle ``at`` was never traded, or comes straight after one that was not."""
+    return at in series.closed or at - timeframe in series.closed
 
 
 def _entry(
@@ -140,8 +153,13 @@ def _entry(
 ) -> tuple[Candle, Decimal] | Status:
     # Loop invariants are computed once, outside the per-candle loop.
     limit = rules.round_price_up(intent.entry_price) if intent.entry_type != "market" else None
+    if _halted(series, intent.entry_time, timeframe):  # asked for in the halt, or by its candle
+        return "never_traded"
     for k in range(1, entry_window + 1):
-        candle = series.by_time.get(intent.entry_time + k * timeframe)
+        at = intent.entry_time + k * timeframe
+        if _halted(series, at, timeframe):
+            return "never_traded"
+        candle = series.by_time.get(at)
         if candle is None:
             return "no_data"
         if limit is None:
@@ -175,6 +193,8 @@ def _exit(
             if target is not None and limit_sell_fills(candle, target, tick):
                 return candle, target, "limit"
         nxt = candle.open_time + timeframe
+        while nxt in series.closed:
+            nxt += timeframe
         candle = by_time.get(nxt)
         if candle is None:
             return "open_at_end" if nxt > series.last else "no_data"
@@ -183,13 +203,25 @@ def _exit(
 
 
 def atr_at(
-    by_time: Mapping[datetime, Candle], candle: Candle, timeframe: timedelta
+    by_time: Mapping[datetime, Candle],
+    candle: Candle,
+    timeframe: timedelta,
+    closed: frozenset[datetime] = frozenset(),
 ) -> Decimal | None:
-    """Average true range over the ATR_PERIOD candles ending at ``candle``; None without history."""
+    """Average true range over the ATR_PERIOD candles ending at ``candle``; None without history.
+
+    If the exchange never traded in a candle of that history (``closed``), only the candles since
+    then are averaged, the first of them measured from the last close before the halt. The flat
+    candles before a halt would make the first ones after it look calm, and the slippage too low.
+    """
     ranges: list[Decimal] = []
     current = candle
     for _ in range(ATR_PERIOD):
-        previous = by_time.get(current.open_time - timeframe)
+        before = current.open_time - timeframe
+        reopened = before in closed and before not in by_time
+        while before in closed and before not in by_time:
+            before -= timeframe
+        previous = by_time.get(before)
         if previous is None:
             return None
         ranges.append(
@@ -199,8 +231,10 @@ def atr_at(
                 abs(current.low - previous.close),
             )
         )
+        if reopened:
+            break
         current = previous
-    return sum(ranges, ZERO) / ATR_PERIOD
+    return sum(ranges, ZERO) / len(ranges)
 
 
 def _met(  # noqa: PLR0913, PLR0917 - the order, its candle and its price
@@ -337,14 +371,18 @@ def simulate(  # noqa: PLR0913 - every input is explicit; nothing is read from a
     timeframe: timedelta,
     entry_window: int = 1,
     minutes: Minutes | None = None,
+    closed: Closed = NOTHING,
 ) -> list[Fill]:
     """Re-fill every intent with the pessimistic rules; one ``Fill`` per intent, in input order.
 
     ``minutes`` holds the 1-minute candles slippage is charged on. Without it only ``NoCost`` (and
-    a model with no slippage) fills anything; ``RealisticCosts`` refuses every fill."""
+    a model with no slippage) fills anything; ``RealisticCosts`` refuses every fill. ``closed``
+    names the candles the exchange never had; without it each of them is a missing candle."""
     if entry_window < 1:
         raise ValueError("entry_window must be at least one candle")
-    indexed = {pair: _Series.of(series) for pair, series in candles.items()}
+    indexed = {
+        pair: _Series.of(series, closed.get(pair, frozenset())) for pair, series in candles.items()
+    }
     fills: list[Fill] = []
     for intent in intents:
         series = indexed.get(intent.pair)

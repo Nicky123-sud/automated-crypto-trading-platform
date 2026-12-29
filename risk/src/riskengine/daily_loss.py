@@ -1,9 +1,10 @@
 """The daily loss limit and the L1 pause (S4-05, #63; FR-22, A5, A44, ADR-007 L1).
 
 ``daily_loss = (start_of_day_equity - equity) / start_of_day_equity``, Decimal only. At or above
-:data:`DAILY_LOSS_LIMIT` (2%, the approved ceiling; A5) the account pauses new entries (L1) for the
-rest of the UTC day; the pause ends by itself at the next 00:00 UTC (A44), when the service records
-that it expired (logged and audited, migration 0016). Unknown equity counts as breached (ticket
+the limit in force (:data:`DAILY_LOSS_LIMIT`, 2%, the approved ceiling, A5; or the account's own
+stricter one, TD-67) the account pauses new entries (L1) for the rest of the UTC day; the pause ends
+by itself at the next 00:00 UTC (A44), when the service records that it expired (logged and audited,
+migration 0016). Unknown equity counts as breached (ticket
 decision 2): it pauses too.
 
 Start of day (owner's acceptance criterion, batch 8b): the daily loss is computed only from a
@@ -14,12 +15,14 @@ day's. The lateness is stored with the snapshot.
 
 The pause is not the persistent halt (``halt_state`` is never touched) and only entries ask for an
 approval (contract v1), so it never blocks an exit.
+
+The formula is ``tradecore.dayloss``, which the backtest uses too (TD-71).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
@@ -28,6 +31,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from riskengine.equity import utc
+from tradecore.dayloss import daily_loss, midnight
 
 __all__ = [
     "DAILY_LOSS_LIMIT",
@@ -45,16 +49,11 @@ __all__ = [
 ]
 
 # The approved platform maximum (A5); tested equal to tradecore.config.APPROVED_CEILINGS. An
-# account may later set a stricter value, never a looser one (ADR-012).
+# account may set a stricter value, never a looser one (ADR-012, TD-67).
 DAILY_LOSS_LIMIT: Final = Decimal("0.02")
 # Provisional (owner's acceptance criterion: "5 minutes, at most").
 START_OF_DAY_TOLERANCE: Final = timedelta(minutes=5)
 PauseReason = Literal["daily_loss_limit", "equity_unknown"]
-
-
-def midnight(day: date) -> datetime:
-    """00:00:00 UTC of ``day`` (A44)."""
-    return datetime.combine(day, time(0, 0), tzinfo=UTC)
 
 
 def lateness(taken_at: datetime) -> timedelta:
@@ -87,6 +86,7 @@ class Pause:
     start_equity: Decimal | None
     equity: Decimal | None
     loss: Decimal | None
+    limit: Decimal  # the one that was in force
 
 
 @dataclass(frozen=True)
@@ -96,13 +96,6 @@ class Daily:
     day: date
     start: StartOfDay | None  # None: no start-of-day snapshot yet
     paused: bool  # a pause recorded for this day
-
-
-def daily_loss(start_equity: Decimal, equity: Decimal) -> Decimal:
-    """The fraction of the start-of-day equity lost since; negative after a gain."""
-    if start_equity <= 0:
-        raise ValueError("the start-of-day equity must be positive")
-    return (start_equity - equity) / start_equity
 
 
 async def _account(conn: AsyncConnection, account_id: UUID) -> None:
@@ -138,7 +131,7 @@ async def read_daily(conn: AsyncConnection, account_id: UUID, now: datetime) -> 
 
 
 async def pause(conn: AsyncConnection, account_id: UUID, wanted: Pause) -> str:
-    """Record ``wanted`` (``paused`` or ``already_paused``), with the approved limit."""
+    """Record ``wanted`` (``paused`` or ``already_paused``), with the limit that was in force."""
     await _account(conn, account_id)
     result = await conn.execute(
         text("SELECT daily_loss_pause_set(:a, :d, :r, :s, :e, :l, :f)"),
@@ -149,7 +142,7 @@ async def pause(conn: AsyncConnection, account_id: UUID, wanted: Pause) -> str:
             "s": wanted.start_equity,
             "e": wanted.equity,
             "l": wanted.loss,
-            "f": DAILY_LOSS_LIMIT,
+            "f": wanted.limit,
         },
     )
     return str(result.scalar_one())

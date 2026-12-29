@@ -28,7 +28,9 @@ Source: Binance's public monthly archives, October 2021 to November 2026, each f
 | 1h | 45,287 | 1 (24 March 2023, 13:00) | database |
 | 1m | 2,717,200 | 80, in one gap (24 March 2023, 12:40 to 13:59) | checked files outside the repository, **not in the database yet** |
 
-No calibration, smoke test, backtest or walk-forward was run. They wait for #451 and a finished 24-hour recording.
+The missing hour of 24 March 2023 has its own ticket, #463.
+
+No calibration, smoke test, backtest or walk-forward was run. At the time they waited for #451 and a finished 24-hour recording.
 
 **The period in the plan starts too late (from reading the code, not from a run).** `backtest.run` and `backtest.walkforward_run` load nothing before `--from`, and the trend strategy gives no signal in its first 400 candles. With `--from 2022-01-01` on 4h candles, no trade is possible before about 8 March 2022. `--from 2021-10-25` puts the 400 candles before 1 January 2022, and the G1 check accepts an earlier start.
 
@@ -44,7 +46,7 @@ No calibration, smoke test, backtest or walk-forward was run. They wait for #451
 - Effect seen: the candle service was unhealthy after its start. It needed 75 minutes for its first pass over all series (18:28 to 19:43), and the check of ETH/USDT 5m ended 18 minutes after the line before it in the log. Later all 24 series were current.
 - From the code, the check runs again after every restart and once a day after 00:00 UTC.
 - The 1m history was therefore kept out of the database during the 24-hour test: five times as many candles for each pair.
-- No code was changed. It needs a ticket and a fix with a test on a long history.
+- No code was changed here. The ticket is #464; its fix is on `main` since 29 December, after these runs.
 
 ## 4. The login limit for each visitor (#127): the rule holds, not with two browsers
 
@@ -57,7 +59,7 @@ The dashboard listens on this computer only, so two browsers on it count as one 
 | Laptop straight after that | 429 |
 | Second address, 20 more requests with a different forged `X-Forwarded-For` each, after 3 plain ones | 17 answered, then 429: a forged address gives no new allowance |
 
-OWNER DECISION REQUIRED: does this count in place of the two browsers?
+The owner decided on 29 December 2026: the test with two addresses counts in place of the two browsers. #127 is closed.
 
 ## 5. The practice test on Windows (#335)
 
@@ -76,7 +78,7 @@ So on Windows the refusals passed, 15 of 20 recovery cases passed, and the whole
 What was behind it:
 
 1. **The laptop was too slow while it also ran the long tests.** VERIFIED: one step of the bot's start took 24 s and 10 s, against 3.4 s when the normal stack started. In the second run the bot needed 44 s from its first line to its worker. The laptop has 2 cores and 8 GB of memory; about 0.45 GB was free and the disk was fully busy. INFERRED: this is why the bot and the database missed their 90 seconds.
-2. **After the database came back, one pair stayed refused (#335, #327).** VERIFIED: the price feed worked again within 11 s of its last error, but every request for the entry was refused with `exposure_cap_pair` until the test gave up. No entry had been placed. The risk service had answered two requests in more than 1 s, and the bot treats an answer after 1 s as a refusal. An approved entry counts as exposure for 15 minutes. INFERRED, because the log no longer holds that approval: one approval came too late for the bot, and its reservation blocked the pair. This is the safe direction, never too much exposure, but a slow moment can stop a pair for up to 15 minutes. It needs a ticket.
+2. **After the database came back, one pair stayed refused (#335, #327).** VERIFIED: the price feed worked again within 11 s of its last error, but every request for the entry was refused with `exposure_cap_pair` until the test gave up. No entry had been placed. The risk service had answered two requests in more than 1 s, and the bot treats an answer after 1 s as a refusal. An approved entry counts as exposure for 15 minutes. INFERRED, because the log no longer holds that approval: one approval came too late for the bot, and its reservation blocked the pair. This is the safe direction, never too much exposure, but a slow moment can stop a pair for up to 15 minutes. The ticket is #462.
 
 To repeat it fairly: when the long runs are over, with the normal stack stopped.
 

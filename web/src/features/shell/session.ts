@@ -27,6 +27,12 @@ function isAccountList(value: unknown): value is CurrentSession["accounts"] {
   );
 }
 
+/** TD-70: when the authenticator was replaced, during the first sign-in after it; else null. */
+function changed(data: CurrentSession): string | null {
+  const at = data.authenticator_changed_at;
+  return data.authenticator_change_is_new === true && typeof at === "string" ? at : null;
+}
+
 export function viewForSession(result: ApiResult<CurrentSession>): SessionOutcome {
   if (!result.ok) {
     return result.status === 401 ? { kind: "signin" } : { kind: "unavailable" };
@@ -46,6 +52,7 @@ export function viewForSession(result: ApiResult<CurrentSession>): SessionOutcom
     // Only an account the caller is listed in can be shown as active.
     activeAccountId: active !== null && accounts.some((a) => a.account_id === active) ? active : null,
     adminView: result.data.admin_view_available === true,
+    authenticatorChanged: changed(result.data),
     switchError: null,
   };
 }

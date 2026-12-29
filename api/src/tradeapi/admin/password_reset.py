@@ -69,6 +69,12 @@ RESET_REFUSED: Final = ApiError(
 OWNER_RESET: Final = ApiError(
     HTTPStatus.CONFLICT, "cannot_reset_owner", "A platform owner's password is not reset here"
 )
+# TD-70: otherwise two links in the same hands would replace a whole login within a day.
+TOO_SOON: Final = ApiError(
+    HTTPStatus.CONFLICT,
+    "other_link_just_used",
+    "This user used the other kind of link in the last 24 hours",
+)
 USER_NOT_ACTIVE: Final = ApiError(
     HTTPStatus.CONFLICT, "user_not_active", "The user is disabled or erased"
 )
@@ -135,6 +141,8 @@ async def create_reset_link(user_id: UUID, body: StepUpBody, request: Request) -
         raise NOT_FOUND
     if result == "platform_owner":
         raise OWNER_RESET
+    if result == "too_soon":
+        raise TOO_SOON
     if expires_at is None:
         raise USER_NOT_ACTIVE
     out = ResetLinkOut(

@@ -23,14 +23,18 @@ export type Action =
   | "platform.user.disable"
   | "platform.user.enable"
   | "platform.user.password_reset"
+  | "platform.user.totp_reset"
   | "user.erase"
+  | "account.viewer.grant"
+  | "account.viewer.revoke"
   | "account.exchange_key.put"
   | "account.exchange_key.delete"
   | "strategy_config.approve"
   | "strategy_config.withdraw"
   | "halt.stop.account"
   | "halt.stop.platform"
-  | "halt.clear";
+  | "halt.clear"
+  | "risk.limits.change";
 export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" }> = {
   "webauthn.register": { title: "Add a security key", scope: "user" },
   "webauthn.revoke": { title: "Revoke a security key", scope: "user" },
@@ -39,7 +43,10 @@ export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" 
   "platform.user.disable": { title: "Disable a user", scope: "user" },
   "platform.user.enable": { title: "Enable a user", scope: "user" },
   "platform.user.password_reset": { title: "Make a password-reset link", scope: "user" },
+  "platform.user.totp_reset": { title: "Make a new-authenticator link", scope: "user" },
   "user.erase": { title: "Erase a user's personal data", scope: "user" },
+  "account.viewer.grant": { title: "Give read-only access", scope: "account" },
+  "account.viewer.revoke": { title: "End read-only access", scope: "account" },
   "account.exchange_key.put": { title: "Save a testnet exchange key", scope: "account" },
   "account.exchange_key.delete": { title: "Delete the exchange key and stop the account", scope: "account" },
   "strategy_config.approve": { title: "Approve a strategy configuration", scope: "account" },
@@ -47,6 +54,7 @@ export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" 
   "halt.stop.account": { title: "Stop this account", scope: "account" },
   "halt.stop.platform": { title: "Stop every account", scope: "user" },
   "halt.clear": { title: "Clear a halt", scope: "user" },
+  "risk.limits.change": { title: "Change this account's risk limits", scope: "account" },
 };
 
 export interface StepUpRequest {
@@ -54,6 +62,8 @@ export interface StepUpRequest {
   payload: Payload;
   /** The payload in words: every value that is bound, in full. */
   summary: { name: string; value: string }[];
+  /** What the person must know before they confirm; shown above the phrase and the key. */
+  warnings?: string[];
 }
 
 /** For an action the API binds to the person: their own keys, or what the summary names. */

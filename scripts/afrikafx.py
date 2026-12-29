@@ -116,8 +116,10 @@ OUTAGE_SECONDS: Final = 600
 RECOVERY_SECONDS: Final = 300
 # How many series were complete, or recorded, in the last five minutes.
 MARKET_DATA_SQL: Final = (
-    "SELECT count(*) FROM market_data_status WHERE exchange = 'binance'"
-    " AND last_success_at > clock_timestamp() - interval '5 minutes'"
+    "SELECT concat((SELECT count(*) FROM market_data_status WHERE exchange = 'binance'"
+    " AND last_success_at > clock_timestamp() - interval '5 minutes'), ':',"
+    " (SELECT ceil(extract(epoch FROM quiet_until - clock_timestamp()) / 60)"
+    " FROM market_rounds WHERE quiet_until > clock_timestamp()))"
 )
 
 OWNER_ACCOUNT_SQL: Final = (
@@ -143,6 +145,7 @@ ALERTS: Final = {
     "stop_missing": "an open position has no protective stop. See: logs freqtrade",
     "halted": "the system halted trading. Look at the dashboard",
     "prices_stale": "prices could not be read for two minutes. See: logs practicefeed",
+    "exchange_rules_changed": "Binance changed the order rules of a pair. See the dashboard",
     "backup_failed": "the last backup failed or is late. Run: backup",
     "disk_low": "Docker's disk is almost full. In Docker Desktop, remove unused images",
     "memory_low": "Docker's memory is almost full. Close other programs",
@@ -691,7 +694,11 @@ def market_data_line(states: Mapping[str, str], rows: Sequence[str]) -> Line:
     for service in MARKET_DATA:
         if states.get(service, "stopped") == "stopped":
             return Line(name, False, f"{service} is not running. Run market-data again", False)
-    current = int(rows[0]) if len(rows) == 1 and rows[0].isdigit() else 0
+    count, _, minutes = (rows[0] if len(rows) == 1 else "").partition(":")
+    if minutes:
+        detail = f"Binance asked for silence. Nothing is asked for about {minutes} more minutes"
+        return Line(name, False, detail + "; do not restart", False)
+    current = int(count) if count.isdigit() else 0
     if current < MARKET_SERIES:
         detail = (
             f"{current} of {MARKET_SERIES} series are current. Just started, or see: logs candles,"

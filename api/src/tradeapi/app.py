@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tradeapi import __version__
 from tradeapi.account.routes import router as account_router
+from tradeapi.admin.authenticator_reset import router as authenticator_reset_router
 from tradeapi.admin.erase import admin_router
 from tradeapi.admin.password_reset import router as password_reset_router
 from tradeapi.admin.routes import accounts_router, invite_router, platform_router
@@ -36,6 +37,7 @@ from tradeapi.environment import log_environment
 from tradeapi.environment import router as environment_router
 from tradeapi.errors import RequestContextMiddleware, install_error_handlers
 from tradeapi.gate.routes import router as gate_router
+from tradeapi.halt.routes import read_router as halt_read_router
 from tradeapi.halt.routes import router as halt_router
 from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
@@ -48,9 +50,11 @@ from tradeapi.orders.signals import router as signals_router
 from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
 from tradeapi.risk_read.capital import router as capital_read_router
+from tradeapi.risk_read.limits import router as risk_limits_router
 from tradeapi.risk_read.routes import router as risk_read_router
 from tradeapi.settings import Settings, load_settings
 from tradeapi.strategies.routes import router as strategies_router
+from tradeapi.system.market_data import router as market_data_router
 from tradeapi.system.routes import router as system_router
 
 log = get_logger("tradeapi.app")
@@ -195,6 +199,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.state.settings = settings
     app.include_router(market_router)
     app.include_router(account_router)
+    app.include_router(market_data_router)  # TD-66: is the stored market data current
     app.include_router(system_router)  # S2-17: component health and the bot's state, read only
     app.include_router(environment_router)  # S2-16 Part A: which environment this is, verified
     app.include_router(webauthn_router)
@@ -202,11 +207,13 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(invite_router)  # S2-13a: invitations and user administration
     app.include_router(platform_router)
     app.include_router(password_reset_router)  # TD-54: a one-time link for a forgotten password
+    app.include_router(authenticator_reset_router)  # TD-70: and one for a lost authenticator
     app.include_router(accounts_router)
     app.include_router(admin_router)  # TD-07: erasure
     app.include_router(keys_router)  # S2-14a: testnet exchange keys
     app.include_router(strategies_router)  # S3-09a: owner-approved strategy configurations
     app.include_router(halt_router)  # S4-07a: emergency stop and clear
+    app.include_router(halt_read_router)  # TD-64: every halt, for the platform owner
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
@@ -214,6 +221,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(alerts_router)  # S6-16: what is wrong, until the owner has seen it
     app.include_router(capital_read_router)  # S4-13 Part C: the account's capital and its ledger
     app.include_router(risk_read_router)  # S4-17: limits, use of each limit, positions, stops
+    app.include_router(risk_limits_router)  # TD-67: the account's own, stricter limits
     app.include_router(signals_router)  # S4-26: the bot's entry signals and their outcomes
     app.include_router(activity_router)  # S2-21: the audit log, read only
     app.include_router(gate_router)  # S4-06 Part A: why the bot is not trading, read only

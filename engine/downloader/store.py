@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Final
 
 import psycopg
 
 from engine.downloader.binance_vision import Candle
 
-__all__ = ["TIMEFRAMES", "Gap", "find_gaps", "insert_candles"]
+__all__ = ["GAPS_SQL", "TIMEFRAMES", "Gap", "find_gaps", "insert_candles"]
 
 TIMEFRAMES: dict[str, timedelta] = {
     "1m": timedelta(minutes=1),
@@ -73,6 +74,27 @@ def insert_candles(
     return inserted
 
 
+# Reads the stored candles of one series once and compares neighbours (TD-74). A join with a list of
+# every expected candle could look each one up in every chunk of the table: many minutes on years of
+# history. The candles just before and just after the checked time are taken as stored, so that a
+# gap at either edge, or no candle at all, needs no case of its own.
+GAPS_SQL: Final = """
+    WITH present AS (
+        SELECT open_time AS t FROM candles
+        WHERE exchange = %(exchange)s AND symbol = %(pair)s AND timeframe = %(tf)s
+          AND open_time >= %(start)s::timestamptz AND open_time < %(end)s::timestamptz
+          AND open_time = date_bin(%(step)s, open_time, %(start)s::timestamptz)
+        UNION ALL SELECT %(start)s::timestamptz - %(step)s
+        UNION ALL SELECT %(end)s::timestamptz
+    ), neighbours AS (
+        SELECT t, lead(t) OVER (ORDER BY t) AS following FROM present
+    )
+    SELECT t + %(step)s, following - %(step)s,
+           (extract(epoch FROM following - t) / extract(epoch FROM %(step)s))::bigint - 1
+    FROM neighbours WHERE following - t > %(step)s ORDER BY t
+"""
+
+
 def find_gaps(  # noqa: PLR0913, PLR0917 - each argument identifies the series being checked
     conn: psycopg.Connection[tuple[object, ...]],
     exchange: str,
@@ -81,32 +103,21 @@ def find_gaps(  # noqa: PLR0913, PLR0917 - each argument identifies the series b
     start: datetime,
     end: datetime,
 ) -> list[Gap]:
-    """Missing candles in [start, end), grouped into contiguous ranges."""
+    """Missing candles in [start, end), grouped into contiguous ranges. Candles are expected every
+    timeframe from ``start``; a stored row at any other time counts for nothing."""
     step = TIMEFRAMES[timeframe]
-    sql = """
-        WITH expected AS (
-            SELECT generate_series(%(start)s::timestamptz, %(end)s::timestamptz - %(step)s,
-                                   %(step)s) AS t
-        ), missing AS (
-            SELECT e.t FROM expected e
-            LEFT JOIN candles c
-              ON c.exchange = %(exchange)s AND c.symbol = %(pair)s
-             AND c.timeframe = %(tf)s AND c.open_time = e.t
-            WHERE c.open_time IS NULL
-        ), grouped AS (
-            SELECT t, t - (row_number() OVER (ORDER BY t)) * %(step)s AS grp FROM missing
-        )
-        SELECT min(t), max(t), count(*) FROM grouped GROUP BY grp ORDER BY 1
-    """
+    count = (end - start) // step
+    if count <= 0:
+        return []
     params = {
         "start": start,
-        "end": end,
+        "end": start + count * step,  # a last piece shorter than the timeframe expects no candle
         "step": step,
         "exchange": exchange,
         "pair": pair,
         "tf": timeframe,
     }
     with conn.cursor() as cur:
-        cur.execute(sql, params)
+        cur.execute(GAPS_SQL, params)
         rows = cur.fetchall()
     return [Gap(start=r[0], end=r[1], missing=r[2]) for r in rows]  # type: ignore[arg-type]

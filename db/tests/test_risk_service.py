@@ -96,6 +96,10 @@ def test_exact_table_grants(conn: Connection) -> None:
         # and by the candle service.
         ("market_books", "SELECT"),
         ("candles", "SELECT"),
+        # 0044 (TD-69): the exchange's own order rules, to compare with ours; written by the feed.
+        ("market_rules", "SELECT"),
+        # 0045 (TD-67): the account's own limits; written only through account_risk_limits_*.
+        ("account_risk_limits", "SELECT"),
     }
     columns = {
         column

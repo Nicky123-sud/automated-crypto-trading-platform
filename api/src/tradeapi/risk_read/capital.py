@@ -157,7 +157,7 @@ async def capital(account_id: UUID, request: Request) -> JSONResponse:
     account_id = session_account(request, account_id)
     try:
         async with account_tx(auth_service(request).engine, authz_of(request)) as conn:
-            state = await read_state(conn, account_id)
+            state = await read_state(conn, account_id, request.app.state.settings)
     except (DBAPIError, OSError):
         raise UNAVAILABLE from None
     out = CapitalStateOut(

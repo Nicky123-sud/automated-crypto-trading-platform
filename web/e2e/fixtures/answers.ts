@@ -10,8 +10,10 @@ import type {
   Bot,
   Candles,
   CurrentSession,
+  EveryHalt,
   FillPage,
   Halt,
+  MarketData,
   Metrics,
   NotTrading,
   OrderPage,
@@ -20,7 +22,7 @@ import type {
   SystemHealth,
 } from "../../src/api/client";
 import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
-import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey } from "../../src/api/security";
+import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
 export type FixtureState = (typeof STATES)[number];
@@ -38,6 +40,8 @@ const session = (view: View): CurrentSession => ({
   accounts: [{ account_id: ACCOUNT_ID, display_name: "Example account", role: "account_owner" }],
   active_account_id: ACCOUNT_ID,
   admin_view_available: view === "admin",
+  authenticator_changed_at: null,
+  authenticator_change_is_new: false,
   as_of: T,
   expires_at: "2026-01-15T18:00:00.000Z",
 });
@@ -48,6 +52,27 @@ function halt(state: FixtureState): Halt {
     state === "halted" ? { ...clear, halted: true, level: "L2", reason: "daily loss limit reached", set_at: T } : clear;
   return { account, platform: clear, as_of: T };
 }
+
+/** Made-up accounts of other people: only the platform owner's admin view may read these. */
+const everyHalt = (state: FixtureState): EveryHalt => {
+  const row = (scope: "platform" | "account", id: string | null, name: string | null, reason: string | null) => ({
+    scope,
+    account_id: id,
+    account_name: name,
+    halted: reason !== null,
+    level: reason === null ? null : "L2",
+    reason,
+    set_at: reason === null ? null : T,
+  });
+  return {
+    as_of: T,
+    halts: [
+      row("platform", null, null, state === "halted" ? "Emergency stop from the dashboard" : null),
+      row("account", ACCOUNT_ID, "Example account", null),
+      row("account", "e1000000-0000-4000-8000-000000000001", "Second example", "daily loss limit reached"),
+    ],
+  };
+};
 
 const prices = (state: FixtureState): Prices => ({
   as_of: T,
@@ -137,6 +162,55 @@ const health: SystemHealth = {
   ],
 };
 
+const PAIRS = ["BTC/USDT", "ETH/USDT", "BNB/USDT"] as const;
+
+const viewers: Viewers = {
+  account_id: ACCOUNT_ID,
+  entries: [
+    { id: "00000000-0000-4000-8000-0000000000c1", email: "accountant@example.invalid", recorded: true, granted_at: T },
+    { id: "00000000-0000-4000-8000-0000000000c2", email: null, recorded: true, granted_at: T },
+    { id: "00000000-0000-4000-8000-0000000000c3", email: null, recorded: false, granted_at: T },
+  ],
+};
+
+/** The candle service runs with one late series and one with a gap; the recorder is off. */
+const marketData: MarketData = {
+  checked_at: T,
+  late_after_seconds: 300,
+  services: [
+    {
+      name: "candles",
+      running: true,
+      series: PAIRS.flatMap((symbol) =>
+        (["1m", "5m", "15m", "1h", "4h", "1d"] as const).map((series) => {
+          const late = symbol === "BNB/USDT" && series === "1m";
+          const gap = symbol === "ETH/USDT" && series === "1m";
+          return {
+            symbol,
+            series,
+            state: late ? ("late" as const) : ("current" as const),
+            last_complete_at: late ? "2026-01-15T11:40:03Z" : T,
+            gaps: gap ? { count: 1, missing: 12, first: "2026-01-14T09:00:00Z", last: "2026-01-14T09:11:00Z" } : null,
+          };
+        }),
+      ),
+    },
+    {
+      name: "recorder",
+      running: false,
+      series: PAIRS.flatMap((symbol) =>
+        (["book", "trades"] as const).map((series) => ({
+          symbol,
+          series,
+          state: "not_running" as const,
+          last_complete_at: null,
+          gaps: null,
+        })),
+      ),
+    },
+  ],
+};
+
 const orders: OrderPage = {
   as_of: T,
   next_cursor: "next",
@@ -213,6 +287,7 @@ const risk = (state: FixtureState): RiskAnswer => {
       max_drawdown: limit("0.10"),
       pair_exposure: limit("0.30"),
       total_exposure: limit("0.60"),
+      waiting: null,
     },
     equity: { ...known, value: "1000.00", taken_at: T },
     daily_loss: {
@@ -227,7 +302,7 @@ const risk = (state: FixtureState): RiskAnswer => {
       pause_reason: paused ? "daily_loss_limit" : null,
       paused_at: paused ? T : null,
     },
-    capital: { ...known, starting: "1000.00", floor: "900.00", floor_updated_at: T, above_floor: "100.00" },
+    capital: { ...known, starting: "1000.00", floor: "900.00", floor_updated_at: T, above_floor: "100.00", drawdown_fraction: "0.000000" },
     exposure: {
       ...known,
       total: "100.00",
@@ -357,11 +432,13 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
   }
   const answers: Record<string, object> = {
     "/halt": halt(state),
+    "/halt/all": everyHalt(state),
     "/prices": prices(state),
     "/portfolio": portfolio,
     "/metrics": metrics,
     "/bot": bot(state),
     "/system/health": health,
+    "/system/market-data": marketData,
     "/environment": { mode: "paper", verified: true, exchange: null, checked_at: T, reasons: [] },
     [`/accounts/${ACCOUNT_ID}/orders`]: orders,
     [`/accounts/${ACCOUNT_ID}/fills`]: fills,
@@ -371,6 +448,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     "/strategies": strategies,
     [`/accounts/${ACCOUNT_ID}/signals`]: signals,
     [`/accounts/${ACCOUNT_ID}/exchange-key`]: exchangeKey,
+    [`/accounts/${ACCOUNT_ID}/viewers`]: viewers,
     "/platform/users": users,
     [`/accounts/${ACCOUNT_ID}/activity`]: activity,
     [`/accounts/${ACCOUNT_ID}/risk`]: risk(state),

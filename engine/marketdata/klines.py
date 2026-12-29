@@ -35,7 +35,7 @@ PAGE: Final = 1000  # the most candles one request returns
 TIMEOUT_SECONDS: Final = 15
 MAX_ANSWER_BYTES: Final = 1 << 20  # 1,000 candles are about 180 KB
 MIN_WAIT_SECONDS: Final = 60
-MAX_WAIT_SECONDS: Final = 3600
+MAX_WAIT_SECONDS: Final = 3 * 86_400  # the longest ban Binance documents
 EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 
 Get = Callable[[str], bytes]

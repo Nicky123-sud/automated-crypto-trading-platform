@@ -51,6 +51,18 @@ EVENTS: Final[dict[str, Event]] = {
     "risk.daily_loss.cleared": Event(
         "risk", "info", "The daily pause ended with the trading day", ("trading_day",)
     ),
+    "risk.limits.changed": Event(
+        "risk",
+        "warning",
+        "The account's own risk limits were changed",
+        ("version", "risk_per_trade", "daily_loss_limit", "max_drawdown", "effective_at"),
+    ),
+    "risk.limits.cancelled": Event(
+        "risk", "info", "A waiting change of the risk limits was cancelled", ("version",)
+    ),
+    "account.risk_limits.refused": Event(
+        "risk", "warning", "A change of the account's risk limits was refused", ("reason",)
+    ),
     "alert.acknowledge": Event("risk", "info", "An alert was marked as seen", ("kind",)),
     "account.exchange_key.stored": Event(
         "security", "warning", "An exchange key was stored", ("result",)
@@ -118,6 +130,15 @@ EVENTS: Final[dict[str, Event]] = {
         "security", "critical", "A password was replaced with a one-time link"
     ),
     "auth.password.reset_refused": Event("security", "warning", "A password reset was refused"),
+    "auth.authenticator.reset": Event(
+        "security", "critical", "An authenticator was replaced with a one-time link"
+    ),
+    "auth.authenticator.reset_started": Event(
+        "security", "warning", "A new authenticator was shown to a user with a one-time link"
+    ),
+    "auth.authenticator.reset_refused": Event(
+        "security", "warning", "Replacing an authenticator was refused"
+    ),
     "auth.bootstrap": Event("security", "critical", "The platform owner's sign-in was set up"),
     "auth.webauthn.registered": Event("security", "warning", "A security key was registered"),
     "auth.webauthn.registration_failed": Event(
@@ -139,6 +160,9 @@ EVENTS: Final[dict[str, Event]] = {
     "admin.user.enabled": Event("access", "warning", "A user was enabled", ("result",)),
     "admin.user.password_reset_link": Event(
         "access", "critical", "A one-time password link was made for a user"
+    ),
+    "admin.user.authenticator_reset_link": Event(
+        "access", "critical", "A one-time link for a lost authenticator was made for a user"
     ),
     "admin.user.erased": Event(
         "access", "critical", "A user's personal data was erased", ("result",)
