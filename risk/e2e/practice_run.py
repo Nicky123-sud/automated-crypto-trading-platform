@@ -32,7 +32,7 @@ import os
 import secrets
 import shutil
 import sqlite3
-import subprocess
+import subprocess  # fixed arguments, no shell  # nosec B404
 import sys
 import tempfile
 import threading
@@ -501,7 +501,7 @@ class Run:
 
     def spawn(self, name: str, *command_line: str, **env: str) -> None:
         log = (self.work / f"{name}.log").open("ab")
-        self.children[name] = subprocess.Popen(  # noqa: S603 - fixed arguments
+        self.children[name] = subprocess.Popen(  # noqa: S603 - fixed arguments # nosec B603
             [sys.executable, "-m", *command_line],
             cwd=ROOT,
             env={**os.environ, "DATABASE_URL": self.risk_url, **env},
@@ -1082,7 +1082,7 @@ def ask(action: str, name: str, env: dict[str, str] | None = None, check: bool =
 
 
 def docker(*args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
-    done = subprocess.run(  # noqa: S603 - fixed arguments; the key only in the environment
+    done = subprocess.run(  # noqa: S603 - fixed arguments; the key only in the environment # nosec B603
         [shutil.which("docker") or "docker", *args],
         env={**os.environ, **(env or {})},
         capture_output=True,
