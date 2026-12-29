@@ -51,6 +51,7 @@ __all__ = [
     "TotpRow",
     "UserRow",
     "act_as",
+    "authenticator_change",
     "change_password",
     "claim_totp_step",
     "create_session",
@@ -469,6 +470,31 @@ async def totp_secret(conn: AsyncConnection, user_id: UUID) -> TotpRow | None:
         return None
     ciphertext, nonce, key_version, last_used_step = row
     return TotpRow(Sealed(bytes(ciphertext), bytes(nonce), int(key_version)), last_used_step)
+
+
+async def authenticator_change(
+    conn: AsyncConnection, user_id: UUID, signed_in_at: datetime
+) -> tuple[datetime | None, bool]:
+    """TD-70: when the user's authenticator was last replaced with a one-time link, and whether
+    the sign-in that began at ``signed_in_at`` is the first one since. ``find_session`` came first.
+    """
+    changed: datetime | None = (
+        await conn.execute(
+            text("SELECT replaced_at FROM totp_secrets WHERE user_id = :u"), {"u": user_id}
+        )
+    ).scalar_one_or_none()
+    if changed is None or signed_in_at < changed:
+        return changed, False
+    earlier: bool = (
+        await conn.execute(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE user_id = :u"
+                " AND role_context = ANY(:c) AND created_at >= :changed AND created_at < :mine)"
+            ),
+            {"u": user_id, "c": list(SIGNED_IN), "changed": changed, "mine": signed_in_at},
+        )
+    ).scalar_one()
+    return changed, not earlier
 
 
 async def claim_totp_step(conn: AsyncConnection, user_id: UUID, step: int) -> bool:

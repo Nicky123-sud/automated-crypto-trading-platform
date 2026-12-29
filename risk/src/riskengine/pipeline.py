@@ -64,6 +64,7 @@ from riskengine.halt import Halt
 from riskengine.limits import CEILINGS, Values
 from riskengine.reconciliation import Reconciliation
 from riskengine.reconciliation import refusal as reconciliation_refusal
+from tradecore.dayloss import limit_reached
 from tradecore.environment import Environment
 
 __all__ = [
@@ -161,7 +162,7 @@ def _daily_check(daily: Daily | None, capital: Capital | None, limit: Decimal) -
         unknown = Pause(daily.day, "equity_unknown", start.equity, None, None, limit)
         return Decision("refuse", (DAILY_LOSS_LIMIT_HIT,), pause=unknown)
     loss = daily_loss(start.equity, equity)
-    if loss >= limit:
+    if limit_reached(loss, limit):
         hit = Pause(daily.day, "daily_loss_limit", start.equity, equity, loss, limit)
         details = {"daily_loss": str(loss), "limit": str(limit)}
         return Decision("refuse", (DAILY_LOSS_LIMIT_HIT,), details=details, pause=hit)

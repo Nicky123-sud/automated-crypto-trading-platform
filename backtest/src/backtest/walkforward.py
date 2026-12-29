@@ -49,7 +49,7 @@ from decimal import Decimal
 from itertools import pairwise
 from typing import Any, Final, Protocol
 
-from backtest import dsr, montecarlo
+from backtest import daily_pause, dsr, montecarlo
 from backtest.costs import CostModel, NoCost
 from backtest.fills import Candle, simulate
 from backtest.intents import Intent
@@ -81,7 +81,8 @@ __all__ = [
 ]
 
 # v2: slippage on 1-minute volume and ATR (TD-46). v3: the exposure cap per pair (S3-16).
-REPORT_VERSION: Final = "s3-05/v3"
+# v4: the daily pause (TD-71).
+REPORT_VERSION: Final = "s3-05/v4"
 MIN_WINDOWS: Final = 5  # ticket decision 2, G2
 MAX_TUNED_PARAMETERS: Final = 3  # ticket decision 1
 COST_LEVELS: Final = (1, 2)
@@ -225,6 +226,7 @@ class Level:
     metrics: Mapping[str, Any]
     returns: tuple[Decimal, ...]  # per-period equity returns
     pnls: tuple[Decimal, ...]  # closed trades' net PnL, in order
+    paused: int  # entries the daily pause refused (TD-71)
 
 
 @dataclass(frozen=True)
@@ -320,6 +322,7 @@ def _account(  # noqa: PLR0913, PLR0917 - the intents, the data, the period and 
         entry_window=setup.entry_window,
         minutes=setup.minutes,
     )
+    fills = daily_pause.apply(intents, fills, history, setup.start_balance, setup.timeframe)
     return account(fills, _slice(candles, start, end), setup.start_balance)
 
 
@@ -401,6 +404,7 @@ def _window(
             ),
             returns=_returns(acc.equity),
             pnls=tuple(t.net_pnl for t in acc.trades),
+            paused=acc.counts.get(daily_pause.PAUSED, 0),
         )
     lookahead = _looks_ahead(
         source, candles, chosen, window.oos_start, window.oos_end, setup, intents
@@ -528,7 +532,11 @@ def report(result: WalkForward, verdict: Mapping[str, Any]) -> dict[str, Any]:
                 "lookahead": r.lookahead,
                 "orders_not_charged": r.lost,
                 "costs": {
-                    f"x{m}": {"change": _text(lv.change), "metrics": dict(lv.metrics)}
+                    f"x{m}": {
+                        "change": _text(lv.change),
+                        "entries_paused": lv.paused,
+                        "metrics": dict(lv.metrics),
+                    }
                     for m, lv in r.levels.items()
                 },
             }

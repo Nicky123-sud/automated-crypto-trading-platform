@@ -20,6 +20,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Final
 
 from backtest.costs import CostBreakdown, CostModel, FillContext, NoCost
@@ -42,6 +43,7 @@ __all__ = [
     "build",
     "buy_and_hold",
     "canonical",
+    "exchange_rules",
     "hold_cash",
     "inputs_hash",
     "metrics_of",
@@ -52,16 +54,19 @@ __all__ = [
 ]
 
 # v2: slippage on 1-minute volume and ATR (TD-46). v3: the exposure cap per pair, refused entries
-# by reason and the rules that are not simulated (S3-16).
-REPORT_VERSION: Final = "s3-04/v3"
+# by reason and the rules that are not simulated (S3-16). v4: the daily pause (TD-71), counted as
+# ``daily_pause`` among the fills of each cost level.
+REPORT_VERSION: Final = "s3-04/v4"
 BALANCE_LABEL: Final = "simulated (dry-run); not a real balance"
 MIN_TRADES_FOR_VERDICT: Final = 30
 # Rules of the platform that no backtest applies. Each can only stop entries, but a stopped entry
 # can make room for a later one, so practice may trade differently and not only less.
 NOT_SIMULATED: Final = (
-    "the daily pause after a 2% loss",
+    "a trade that a refused entry would have left room for",
+    "the daily loss inside a candle: it is measured at the open, when an entry is asked for",
     "the halt at the 10% drawdown floor",
     "the permission gate",
+    "the order rules of past days: those of one snapshot are used for the whole period",
 )
 ZERO: Final = Decimal(0)
 YEAR: Final = timedelta(days=365)
@@ -405,6 +410,18 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
     }
 
 
+def exchange_rules(markets: Path, rules: Mapping[str, SymbolRules]) -> dict[str, Any]:
+    """Which snapshot of the exchange's order rules a run used, and each pair's price step."""
+    ticks = {pair: _text(rules[pair].tick_size) for pair in sorted(rules)}
+    return {"snapshot": markets.name, "price_step": ticks}
+
+
+def exchange_rules_text(report: Mapping[str, Any]) -> str:
+    used = report["exchange_rules"]
+    steps = ", ".join(f"{pair} {step}" for pair, step in used["price_step"].items())
+    return f"- Order rules: `{used['snapshot']}`; price step {steps}"
+
+
 # Reproducibility ---------------------------------------------------------------------------------
 
 
@@ -485,6 +502,8 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f"- Not simulated, so practice may trade differently: {'; '.join(report['not_simulated'])}",
         f"- Verdict: **{report['verdict']}** ({report['verdict_basis']})",
     ]
+    if "exchange_rules" in report:  # the runner adds it
+        lines.append(exchange_rules_text(report))
     if "g1" in report:  # S3-11 Part A: the runner adds the G1 verdict and its reasons
         lines.append(f"- G1 verdict: **{report['g1']['verdict']}**")
         lines += [f"  - {reason}" for reason in report["g1"]["reasons"]]

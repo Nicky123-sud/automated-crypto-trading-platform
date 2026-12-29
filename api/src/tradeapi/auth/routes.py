@@ -223,6 +223,10 @@ class CurrentSessionOut(BaseModel):
     # TD-41: whether the caller may open the admin view, so that nobody else is offered it. The
     # answer decides nothing: POST /context checks the role again, with a fresh code.
     admin_view_available: bool
+    # TD-70: when the authenticator was last replaced with a one-time link (null: never), and
+    # whether this is the first sign-in since, so that the person is told.
+    authenticator_changed_at: datetime | None
+    authenticator_change_is_new: bool
     expires_at: datetime
     as_of: datetime
 
@@ -755,6 +759,7 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
         async with service.engine.begin() as conn:
             _, session, user = await _signed_in(conn, service, request)
             members = await store.memberships(conn, user.id, service.secrets.pii_kek_bytes)
+            changed_at, is_new = await store.authenticator_change(conn, user.id, session.created_at)
             now = await store.db_now(conn)
     except (SQLAlchemyError, OSError) as exc:  # fail closed, never the last known accounts
         log.warning("session_read_unavailable", error_type=type(exc).__name__)
@@ -770,6 +775,8 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
             for m in members
         ],
         admin_view_available=user.platform_role in ADMIN_ROLES,
+        authenticator_changed_at=changed_at,
+        authenticator_change_is_new=is_new,
         expires_at=session.expires_at,
         as_of=now,
     )

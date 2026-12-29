@@ -47,7 +47,7 @@
 
 **The runner (S3-04).** One command, `python -m backtest.run`, does a full backtest:
 - It reads gapless candles from the local `candles` table; any gap refuses the run.
-- It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from.
+- It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from. The default is the newest snapshot (28 Dec 2026); the report names the file and each pair's price step. One snapshot is used for the whole period: on 28 Dec 2026 BNB/USDT's step was 0.1 and no longer 0.01, so runs over older months round BNB prices more coarsely than the exchange did then, which weighs more where BNB was cheap. The snapshot of 9 Dec 2026 stays for older reports (`--markets`).
 - It re-fills every intent with the pessimistic rules at 1× and 2× costs. `NoCost` is refused.
 - It computes the full metric set at each cost level, with both baselines and splits by pair and by regime label.
 - It writes the JSON and Markdown report to the research store, and the JSON gets a `research_runs` row.
@@ -56,6 +56,8 @@
 The inputs hash covers the candles, the strategy source, the config, the cost files, the market snapshot, the period and the code commit. The same inputs give the same hash and a byte-identical report. The runner's verdict is taken at 2× costs and is not a gate assessment.
 
 Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_db.py` (catalog, CI database). The run against the pinned image is local evidence for each PR.
+
+**The daily pause (TD-71).** `backtest.daily_pause` refuses entries for the rest of the UTC day after a 2% loss, in the runner and in the walk-forward. The rule is `tradecore.dayloss`, which the risk service uses too. `backtest/tests/test_daily_pause.py` gives the same made-up accounts to `riskengine.pipeline` and expects the same answer: at, under and over 2%, across midnight, and for 150 generated accounts.
 
 **Walk-forward and G2 (S3-05).** `backtest.walkforward.run` evaluates a strategy, seen as an intent source, over at least 5 rolling windows. In each window it tries every variant of a grid of at most 3 tuned parameters in sample. It picks the variant with the highest in-sample equity change at 1× costs, then tests that variant on the next period at 1× and 2× costs through the same realism layer. The standard library and `Decimal` only, with no NumPy or pandas (owner, 10 Dec 2026).
 - **No leakage.** In-sample and out-of-sample periods never overlap. A source is handed only its period's candles, plus a warm-up before it, and never a candle at or after the period's end. An intent at or after the end is refused.

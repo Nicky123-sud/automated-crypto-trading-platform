@@ -33,11 +33,12 @@ GRANTED = (
     " bytea, integer, bytea, bytea)",
     "platform_set_user_disabled(uuid, uuid, boolean)",
     "platform_set_account_status(uuid, uuid, text)",
-    "account_set_viewer(uuid, uuid, text, boolean)",
     "platform_users(uuid)",
     "record_admin_event(uuid, uuid, text, jsonb)",
 )
-FUNCTIONS = (*GRANTED, "app_require_platform_owner(uuid)")
+# TD-68 (0043): called by account_viewer_grant only, so no access is given without a record of it.
+SET_VIEWER = "account_set_viewer(uuid, uuid, text, boolean)"
+FUNCTIONS = (*GRANTED, SET_VIEWER, "app_require_platform_owner(uuid)")
 
 
 def hexhash() -> str:
@@ -515,8 +516,20 @@ def test_platform_users_lists_status_only_for_the_owner(conn: Connection, world:
 # Viewers (cross-account) -------------------------------------------------------------------------
 
 
+def as_function_owner(conn: Connection, user_id: str, account_id: str) -> None:
+    """As ``account_viewer_grant`` calls it (0043): the caller's settings, the owner's role."""
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.user_id", user_id)
+    set_local(conn, "app.account_id", account_id)
+
+
+def test_the_api_cannot_give_access_without_a_record_of_it(conn: Connection) -> None:
+    allowed = one(conn, "SELECT has_function_privilege('api_app', :s, 'EXECUTE')", s=SET_VIEWER)
+    assert allowed == (False,)
+
+
 def test_the_account_owner_grants_and_revokes_a_viewer(conn: Connection, world: World) -> None:
-    act_as(conn, "api_app", world.alice, world.account_a)
+    as_function_owner(conn, world.alice, world.account_a)
     sql = "SELECT result, viewer_id FROM account_set_viewer(:u, :a, :e, :g)"
     params = {"u": world.alice, "a": world.account_a, "e": world.bob_email_hash}
     assert one(conn, sql, **params, g=True) == ("ok", uuid.UUID(world.bob))
@@ -534,12 +547,12 @@ def test_the_account_owner_grants_and_revokes_a_viewer(conn: Connection, world: 
 def test_a_viewer_cannot_be_granted_on_another_account(conn: Connection, world: World) -> None:
     sql = "SELECT * FROM account_set_viewer(:u, :a, :e, true)"
     # Session account A, asking for account B: refused before anything is read.
-    act_as(conn, "api_app", world.alice, world.account_a)
+    as_function_owner(conn, world.alice, world.account_a)
     with pytest.raises(DBAPIError) as refused, conn.begin_nested():
         conn.execute(text(sql), {"u": world.alice, "a": world.account_b, "e": world.bob_email_hash})
     assert sqlstate(refused.value) == INSUFFICIENT_PRIVILEGE
     # Session account B, where alice has no membership: refused too.
-    act_as(conn, "api_app", world.alice, world.account_b)
+    as_function_owner(conn, world.alice, world.account_b)
     with pytest.raises(DBAPIError) as refused, conn.begin_nested():
         conn.execute(text(sql), {"u": world.alice, "a": world.account_b, "e": world.bob_email_hash})
     assert sqlstate(refused.value) == INSUFFICIENT_PRIVILEGE
@@ -549,7 +562,7 @@ def test_a_viewer_cannot_be_granted_on_another_account(conn: Connection, world: 
 def test_some_viewer_grants_are_refused(conn: Connection, world: World, case: str) -> None:
     # ("account_owner" cannot be reached: an account has one owner, who is the actor.)
     emails = {"self": world.alice_email_hash, "not_found": "f" * 64}
-    act_as(conn, "api_app", world.alice, world.account_a)
+    as_function_owner(conn, world.alice, world.account_a)
     result = one(
         conn,
         "SELECT result FROM account_set_viewer(:u, :a, :e, true)",

@@ -165,11 +165,12 @@ def test_one_command_produces_the_full_report(files: dict[str, Path]) -> None:
             "trade_count",
         }
         assert data["by_pair"] and data["by_regime"]
-        assert data["fills_by_status"] == {"filled": 4}
+        # The first two trades lose over 2% of the day's 1,000; the third is asked for that day.
+        assert data["fills_by_status"] == {"daily_pause": 1, "filled": 3}
     x1, x2 = (Decimal(report["costs"][lv]["metrics"]["total_fees"]) for lv in ("x1", "x2"))
     assert x2 == 2 * x1  # the doubled-cost level doubles every component
     assert report["start_balance"]["label"].startswith("simulated")
-    assert report["verdict"] == "inconclusive"  # 4 trades: below the 30-trade minimum
+    assert report["verdict"] == "inconclusive"  # 3 trades: below the 30-trade minimum
     assert row.strategy == "signal_with_stop" and row.run_kind == "backtest"
     assert row.inputs_hash == report["inputs_hash"] and commit == "c" * 40
     assert all(isinstance(v, str) for v in (row.metrics or {}).values())
@@ -192,7 +193,8 @@ def test_the_report_counts_refused_entries_and_names_what_is_not_simulated(
     assert report["entries_refused"] == {"exposure_cap_pair": 3}
     assert b"exposure_cap_pair 3" in report_md
     assert report["not_simulated"] == list(rpt.NOT_SIMULATED)
-    assert b"the daily pause after a 2% loss" in report_md
+    assert b"the halt at the 10% drawdown floor" in report_md
+    assert b"daily pause after a 2% loss" not in report_md  # it is simulated since TD-71
     assert "exposure_cap_pair" not in s.out.getvalue()  # type: ignore[attr-defined]
 
 
@@ -447,6 +449,7 @@ def test_rules_come_from_the_committed_snapshot() -> None:
     assert rules["BTC/USDT"].step_size == Decimal("0.00001")
     assert rules["ETH/USDT"].step_size == Decimal("0.0001")
     assert rules["BNB/USDT"].min_qty == Decimal("0.001")
+    assert rules["BNB/USDT"].tick_size == Decimal("0.1")  # 0.01 until December 2026
     assert all(r.min_notional == Decimal(5) for r in rules.values())
 
 
@@ -593,6 +596,9 @@ def test_the_one_minute_candles_are_part_of_the_inputs_hash(files: dict[str, Pat
         assert run.main(argv(files), ENV, s) == 0
         ((report_json, report_md, row, _commit),) = recorded.calls
         assert json.loads(report_json)["missing_minutes"] == {"BTC/USDT": 7}
+        used = json.loads(report_json)["exchange_rules"]
+        assert used == {"snapshot": MARKETS.name, "price_step": {"BTC/USDT": "0.01"}}
+        assert f"- Order rules: `{MARKETS.name}`; price step BTC/USDT 0.01\n".encode() in report_md
         assert b"1m candles missing (a fill there is no_data): {'BTC/USDT': 7}" in report_md
         hashes.append(row.inputs_hash)
     assert hashes[0] == hashes[1] != hashes[2]

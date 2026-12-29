@@ -268,7 +268,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Viewer List */
+        get: operations["viewer_list_api_v1_accounts__account_id__viewers_get"];
         put?: never;
         /** Viewers */
         post: operations["viewers_api_v1_accounts__account_id__viewers_post"];
@@ -323,6 +324,40 @@ export interface paths {
         put?: never;
         /** Account */
         post: operations["account_api_v1_auth_account_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/authenticator-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_v1_auth_authenticator_reset_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/authenticator-reset/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_auth_authenticator_reset_start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -741,6 +776,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/halt/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Halt */
+        get: operations["every_halt_api_v1_halt_all_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt/clear": {
         parameters: {
             query?: never;
@@ -945,6 +997,23 @@ export interface paths {
         patch: operations["user_status_api_v1_platform_users__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/platform/users/{user_id}/authenticator-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Authenticator Link */
+        post: operations["create_authenticator_link_api_v1_platform_users__user_id__authenticator_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/users/{user_id}/password-reset": {
         parameters: {
             query?: never;
@@ -1056,6 +1125,23 @@ export interface paths {
         };
         /** System Health */
         get: operations["system_health_api_v1_system_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/market-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Market Data */
+        get: operations["market_data_api_v1_system_market_data_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1377,6 +1463,78 @@ export interface components {
             sha256: components["schemas"]["LabelledText"];
             size_bytes: components["schemas"]["LabelledInt"];
         };
+        /** AuthenticatorChangedOut */
+        AuthenticatorChangedOut: {
+            /**
+             * Next
+             * @constant
+             */
+            next: "login";
+            /**
+             * Status
+             * @constant
+             */
+            status: "changed";
+        };
+        /** AuthenticatorConfirmIn */
+        AuthenticatorConfirmIn: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /** AuthenticatorLinkOut */
+        AuthenticatorLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Reset Path */
+            reset_path: string;
+            /** Token */
+            token: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** AuthenticatorStartIn */
+        AuthenticatorStartIn: {
+            /** Credential */
+            credential?: {
+                [key: string]: unknown;
+            } | null;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * AuthenticatorStartOut
+         * @description ``key``: confirm ``options`` with the security key and ask again. ``code``: the new
+         *     secret, shown once, to be confirmed with a code from it.
+         */
+        AuthenticatorStartOut: {
+            /**
+             * Next
+             * @enum {string}
+             */
+            next: "key" | "code";
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            /** Totp Uri */
+            totp_uri?: string | null;
+        };
         /** Balance */
         Balance: {
             /** Asset */
@@ -1630,6 +1788,10 @@ export interface components {
              * Format: date-time
              */
             as_of: string;
+            /** Authenticator Change Is New */
+            authenticator_change_is_new: boolean;
+            /** Authenticator Changed At */
+            authenticator_changed_at: string | null;
             /**
              * Context
              * @enum {string}
@@ -1731,6 +1893,16 @@ export interface components {
              */
             status: "erased" | "already_erased";
         };
+        /** EveryHaltOut */
+        EveryHaltOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Halts */
+            halts: components["schemas"]["HaltEntryOut"][];
+        };
         /** ExposureOut */
         ExposureOut: {
             /** Equity Fraction */
@@ -1807,6 +1979,23 @@ export interface components {
              */
             status: "known" | "unknown";
         };
+        /** GapsOut */
+        GapsOut: {
+            /** Count */
+            count: number;
+            /**
+             * First
+             * Format: date-time
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date-time
+             */
+            last: string;
+            /** Missing */
+            missing: number;
+        };
         /** GateReasons */
         GateReasons: {
             /**
@@ -1825,6 +2014,26 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HaltEntryOut */
+        HaltEntryOut: {
+            /** Account Id */
+            account_id: string | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Halted */
+            halted: boolean | null;
+            /** Level */
+            level: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "platform";
+            /** Set At */
+            set_at: string | null;
         };
         /** HaltOut */
         HaltOut: {
@@ -2078,6 +2287,30 @@ export interface components {
              * @constant
              */
             status: "logged_out";
+        };
+        /** MarketDataOut */
+        MarketDataOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Late After Seconds */
+            late_after_seconds: number;
+            /** Services */
+            services: components["schemas"]["MarketServiceOut"][];
+        };
+        /** MarketServiceOut */
+        MarketServiceOut: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "candles" | "recorder";
+            /** Running */
+            running: boolean;
+            /** Series */
+            series: components["schemas"]["SeriesOut"][];
         };
         /** MetricsOut */
         MetricsOut: {
@@ -2680,6 +2913,24 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SeriesOut */
+        SeriesOut: {
+            gaps: components["schemas"]["GapsOut"] | null;
+            /** Last Complete At */
+            last_complete_at: string | null;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "1m" | "5m" | "15m" | "1h" | "4h" | "1d" | "book" | "trades";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "late" | "not_running" | "never";
+            /** Symbol */
+            symbol: string;
+        };
         /** SessionEndedOut */
         SessionEndedOut: {
             /**
@@ -2934,6 +3185,23 @@ export interface components {
              */
             status: "pass" | "fail" | "inconclusive" | "not_evaluated";
         };
+        /** ViewerEntryOut */
+        ViewerEntryOut: {
+            /** Email */
+            email: string | null;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Recorded */
+            recorded: boolean;
+        };
         /**
          * ViewerOut
          * @description The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the
@@ -2955,6 +3223,16 @@ export interface components {
              * @constant
              */
             status: "request_recorded";
+        };
+        /** ViewersOut */
+        ViewersOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Entries */
+            entries: components["schemas"]["ViewerEntryOut"][];
         };
         /** WaitingOut */
         WaitingOut: {
@@ -3603,6 +3881,37 @@ export interface operations {
             };
         };
     };
+    viewer_list_api_v1_accounts__account_id__viewers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     viewers_api_v1_accounts__account_id__viewers_post: {
         parameters: {
             query?: never;
@@ -3728,6 +4037,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_auth_authenticator_reset_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorChangedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_auth_authenticator_reset_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorStartOut"];
                 };
             };
             /** @description Validation Error */
@@ -4395,6 +4770,26 @@ export interface operations {
             };
         };
     };
+    every_halt_api_v1_halt_all_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EveryHaltOut"];
+                };
+            };
+        };
+    };
     clear_api_v1_halt_clear_post: {
         parameters: {
             query?: never;
@@ -4756,6 +5151,41 @@ export interface operations {
             };
         };
     };
+    create_authenticator_link_api_v1_platform_users__user_id__authenticator_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorLinkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_reset_link_api_v1_platform_users__user_id__password_reset_post: {
         parameters: {
             query?: never;
@@ -4927,6 +5357,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemHealthOut"];
+                };
+            };
+        };
+    };
+    market_data_api_v1_system_market_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketDataOut"];
                 };
             };
         };
