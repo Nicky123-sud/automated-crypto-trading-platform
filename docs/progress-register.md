@@ -71,6 +71,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 Tickets for the admin side and the official website (#490 to #494) (Claude Web, cloud session)
+- **Objective:** the owner asked on 29 Dec 2026 for a complete admin side and an official website; find what is missing and file it.
+- **Implementation completed:** five specifications and issues: S2-24 #490 (accounts page), S2-25 #491 (open invitations), S2-26 #492 (admin home page), S2-27 #493 (website, built locally), S6-17 #494 (website online, BLOCKED). Rows in BACKLOG and the issue index. No code.
+- **Findings (VERIFIED at `0d24a6b`):** the API can switch an account off, but no page does and no route lists the accounts; an open invitation can be neither listed nor withdrawn; the admin view has no home page of its own. No website ticket existed.
+- **Tests executed:** governance check, 0 problems. Every issue title compared with the existing ones first: no duplicate.
+- **Security findings:** none new.
+- **Known limitations:** `gh issue create` needs GraphQL, which this cloud session does not offer, so the issues were created with the REST API, using the same titles, labels and milestones as the publishing script's dry run.
+- **Outstanding dependencies:** the name and logo are not cleared for public use (BRAND_GUIDELINES section 5), so the website may be built but not published.
+- **Next recommended task:** S2-24, once marked READY and after the approved merges.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
 - **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.
 - **Implementation completed:** migration 0051 with `g2_records`, `config_g2_records`, the role `verdict_app` and the functions that write them; the command `python -m backtest.g2_record`; the login `verdict_login`.
