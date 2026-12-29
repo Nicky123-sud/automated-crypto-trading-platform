@@ -41,6 +41,7 @@ FIELDS = {
     "admin_view_available",
     "authenticator_changed_at",  # TD-70
     "authenticator_change_is_new",
+    "password_leaked",
     "expires_at",
     "as_of",
 }

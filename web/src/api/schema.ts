@@ -447,7 +447,7 @@ export interface paths {
          *
          *     It needs the current password and a fresh authenticator code, under the same throttle as a
          *     sign-in. Every other session and remembered device of the user ends; this browser gets a new
-         *     session with what is left of its 12 hours.
+         *     session with what is left of its 12 hours. A leaked new password is refused last (A82).
          */
         post: operations["change_password_api_v1_auth_password_post"];
         delete?: never;
@@ -1802,6 +1802,8 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /** Password Leaked */
+            password_leaked: boolean;
         };
         /** DailyLossOut */
         DailyLossOut: {

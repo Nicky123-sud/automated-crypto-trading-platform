@@ -54,6 +54,8 @@ from tradeapi.auth.crypto import (
     open_totp_secret,
 )
 from tradeapi.auth.csrf import CSRF_COOKIE, csrf_ok
+from tradeapi.auth.leaked import LeakedPasswords
+from tradeapi.auth.leaked import load as load_leaked
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, Passwords
 from tradeapi.auth.ratelimit import RateLimiter
 from tradeapi.auth.totp import matching_step
@@ -79,6 +81,8 @@ class AuthService:
     redis: Redis
     secrets: AuthSecrets
     passwords: Passwords = field(default_factory=Passwords)
+    # TD-31 Part B: read once, at start-up; the API does not start without it.
+    leaked: LeakedPasswords = field(default_factory=load_leaked)
     clock: Callable[[], float] = time.time
     # TD-03: proxies whose X-Forwarded-For is believed (settings TRUSTED_PROXIES; empty: none).
     trusted_proxies: tuple[Network, ...] = ()
@@ -136,6 +140,13 @@ PASSWORD_REFUSED = ApiError(
 )
 PASSWORD_UNCHANGED = ApiError(
     HTTPStatus.UNPROCESSABLE_ENTITY, "password_unchanged", "Choose a different new password"
+)
+# A82: only once everything else in the request was right. Its transaction is rolled back, so the
+# link, the invitation and the code stay good for another password.
+PASSWORD_LEAKED = ApiError(
+    HTTPStatus.UNPROCESSABLE_ENTITY,
+    "password_leaked",
+    "This password is on a public list of leaked passwords. Choose another one",
 )
 RATE_LIMITED = ApiError(HTTPStatus.TOO_MANY_REQUESTS, "rate_limited", "Too many requests")
 CSRF_FAILED = ApiError(HTTPStatus.FORBIDDEN, "csrf_failed", "CSRF token missing or invalid")
@@ -227,6 +238,8 @@ class CurrentSessionOut(BaseModel):
     # whether this is the first sign-in since, so that the person is told.
     authenticator_changed_at: datetime | None
     authenticator_change_is_new: bool
+    # A82: the password of this sign-in is on the public leak list, so the person should change it.
+    password_leaked: bool
     expires_at: datetime
     as_of: datetime
 
@@ -443,6 +456,17 @@ async def _totp_failed(
     await audit.record(conn, "auth.totp.failure", user.id, stage=stage)
 
 
+async def audit_leaked(service: AuthService, user_id: UUID | None, stage: str, by: str) -> None:
+    """A82: one row that a new password was refused, at most once per person or address (``by``)
+    and 15 minutes. In its own transaction: the refused request's was rolled back whole."""
+    event: Final = "auth.password.leaked_refused"
+    suppressed = await audit_cap.admit(service.redis, event, stage, by)
+    if suppressed is not None:
+        async with service.engine.begin() as conn:
+            extra = {"suppressed": suppressed} if suppressed else {}
+            await audit.record(conn, event, user_id, stage=stage, **extra)
+
+
 def _agent(request: Request) -> str:
     return agent_class(request.headers.get("user-agent"))
 
@@ -507,7 +531,9 @@ async def login(body: LoginIn, request: Request, service: Service) -> JSONRespon
         else:
             now = await store.db_now(conn)
             expires = now + store.PENDING_LIFETIME
-            token = await store.create_session(conn, user.id, "pending_totp", expires)
+            # A82: nobody is refused here; the session says it, once the code was right too.
+            leaked = store.Details(password_leaked=body.password in service.leaked)
+            token = await store.create_session(conn, user.id, "pending_totp", expires, leaked)
             await audit.record(conn, "auth.login.password_ok", user.id)
     if token is None:
         raise INVALID_CREDENTIALS
@@ -568,7 +594,11 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
                 now = await store.db_now(conn)
                 expires = now + service.limits.absolute
                 token = await store.create_session(
-                    conn, user.id, "viewer", expires, store.Details(active, _agent(request))
+                    conn,
+                    user.id,
+                    "viewer",
+                    expires,
+                    store.Details(active, _agent(request), password_leaked=pending.password_leaked),
                 )
                 if client.device_h is None:  # a full login: this browser becomes a known device
                     device_token = await devices.issue(
@@ -613,7 +643,9 @@ async def account(body: AccountIn, request: Request, service: Service) -> JSONRe
             user.id,
             session.role_context,
             session.expires_at,
-            store.Details(body.account_id, _agent(request), session.created_at),
+            store.Details(
+                body.account_id, _agent(request), session.created_at, session.password_leaked
+            ),
         )
         now = await store.db_now(conn)
         await audit.record(conn, "auth.account.switch", user.id, account_id=str(body.account_id))
@@ -658,7 +690,12 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
                     user.id,
                     body.context,
                     expires,
-                    store.Details(session.active_account_id, _agent(request), session.created_at),
+                    store.Details(
+                        session.active_account_id,
+                        _agent(request),
+                        session.created_at,
+                        session.password_leaked,
+                    ),
                 )
                 await audit.record(
                     conn,
@@ -687,7 +724,7 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
 
     It needs the current password and a fresh authenticator code, under the same throttle as a
     sign-in. Every other session and remembered device of the user ends; this browser gets a new
-    session with what is left of its 12 hours.
+    session with what is left of its 12 hours. A leaked new password is refused last (A82).
     """
     if body.new_password == body.current_password:
         raise PASSWORD_UNCHANGED
@@ -704,6 +741,7 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
     verified = await asyncio.to_thread(service.passwords.verify, stored, body.current_password)
     new_hash = await asyncio.to_thread(service.passwords.hash, body.new_password)
 
+    ended, leaked = None, False
     async with service.engine.begin() as conn:
         old_token, session, user = await _signed_in(conn, service, request)
         if not await store.lock_user(conn, user.id):
@@ -715,7 +753,9 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
         if stored is None or not verified:
             await record_attempt(conn, client, success=False)
             await audit.record(conn, "auth.password.change_failed", user.id, stage=stage)
-            ended = None
+        elif body.new_password in service.leaked:
+            leaked = True
+            await conn.rollback()  # as if it had not been asked: the code stays good
         else:
             await _replace_session(conn, old_token)
             ended = await store.change_password(conn, user.id, stored, new_hash)
@@ -734,6 +774,9 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
                 conn, service.secrets.auth_hmac_key_bytes, user.id, now
             )
             await audit.record(conn, "auth.password.changed", user.id, sessions_ended=ended)
+    if leaked:
+        await audit_leaked(service, user.id, "change", str(user.id))
+        raise PASSWORD_LEAKED
     if ended is None:
         raise PASSWORD_REFUSED
 
@@ -777,6 +820,7 @@ async def current_session(request: Request, service: Service) -> JSONResponse:
         admin_view_available=user.platform_role in ADMIN_ROLES,
         authenticator_changed_at=changed_at,
         authenticator_change_is_new=is_new,
+        password_leaked=session.password_leaked,
         expires_at=session.expires_at,
         as_of=now,
     )

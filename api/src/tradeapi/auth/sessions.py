@@ -124,16 +124,19 @@ class SessionRow:
     role_context: Context
     created_at: datetime
     expires_at: datetime
+    password_leaked: bool
 
 
 @dataclass(frozen=True)
 class Details:
     """The rest of a new session. ``signed_in_at`` carries the start of the session it replaces
-    (changing the account or the view is not a new sign-in); None: it starts now."""
+    (changing the account or the view is not a new sign-in); None: it starts now.
+    ``password_leaked`` (A82): the password of this sign-in is on the public leak list."""
 
     active_account_id: UUID | None = None
     agent: str | None = None
     signed_in_at: datetime | None = None
+    password_leaked: bool = False
 
 
 @dataclass(frozen=True)
@@ -289,8 +292,8 @@ async def create_session(
     await conn.execute(
         text(
             "INSERT INTO sessions (id_hash, user_id, active_account_id, role_context, expires_at,"
-            " created_at, agent)"
-            " VALUES (:h, :u, :a, :c, :x, coalesce(CAST(:s AS timestamptz), now()), :g)"
+            " created_at, agent, password_leaked)"
+            " VALUES (:h, :u, :a, :c, :x, coalesce(CAST(:s AS timestamptz), now()), :g, :l)"
         ),
         {
             "h": token_hash(token),
@@ -300,6 +303,7 @@ async def create_session(
             "x": expires_at,
             "s": details.signed_in_at,
             "g": details.agent,
+            "l": details.password_leaked,
         },
     )
     return token
@@ -317,7 +321,8 @@ async def find_session(
     await _set(conn, "app.session_hash", token_hash(token))
     result = await conn.execute(
         text(
-            "SELECT user_id, active_account_id, role_context, created_at, expires_at"
+            "SELECT user_id, active_account_id, role_context, created_at, expires_at,"
+            " password_leaked"
             " FROM sessions WHERE id_hash = :h AND revoked_at IS NULL AND expires_at > now()"
             " AND last_seen_at > now() - :idle AND role_context = ANY(:c)"
         ),
@@ -326,9 +331,8 @@ async def find_session(
     row = result.one_or_none()
     if row is None:
         return None
-    user_id, account_id, context, created_at, expires_at = row
-    await _set(conn, "app.user_id", str(user_id))
-    return SessionRow(user_id, account_id, context, created_at, expires_at)
+    await _set(conn, "app.user_id", str(row.user_id))
+    return SessionRow(*row)
 
 
 async def touch_session(conn: AsyncConnection, token: str) -> None:

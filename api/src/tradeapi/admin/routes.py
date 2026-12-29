@@ -49,7 +49,16 @@ from tradeapi.auth import audit, audit_cap, pii
 from tradeapi.auth.crypto import invitation_token_hash, normalise_email, seal_totp_secret
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from tradeapi.auth.ratelimit import RateLimiter
-from tradeapi.auth.routes import CSRF, NO_STORE, UNAVAILABLE, Service, auth_service, rate_limit
+from tradeapi.auth.routes import (
+    CSRF,
+    NO_STORE,
+    PASSWORD_LEAKED,
+    UNAVAILABLE,
+    Service,
+    audit_leaked,
+    auth_service,
+    rate_limit,
+)
 from tradeapi.auth.totp import new_secret, provisioning_uri
 from tradeapi.db import account_tx, platform_tx
 from tradeapi.errors import ApiError
@@ -251,7 +260,10 @@ async def accept_invitation(body: AcceptIn, request: Request, service: Service) 
             ),
         )
         invitation = str(outcome.invitation_id) if outcome.invitation_id else None
-        if outcome.result != "ok" or outcome.user_id is None or outcome.account_id is None:
+        leaked = outcome.result == "ok" and body.password in service.leaked
+        if leaked:
+            await conn.rollback()  # as if it had not been asked: the invitation stays open
+        elif outcome.result != "ok" or outcome.user_id is None or outcome.account_id is None:
             # TD-12: at most one refusal row per client address per 15 minutes; the next row
             # carries how many were suppressed. One scope for every reason, so whether a row is
             # written never depends on the reason (A50: refusals stay indistinguishable).
@@ -275,6 +287,9 @@ async def accept_invitation(body: AcceptIn, request: Request, service: Service) 
                 invitation=invitation,
                 account=str(outcome.account_id),
             )
+    if leaked:  # nobody has this login yet, so the row names no user
+        await audit_leaked(service, None, "invitation", service.ip_hash(request))
+        raise PASSWORD_LEAKED
     if outcome.result != "ok" or outcome.user_id is None or outcome.account_id is None:
         raise INVALID_INVITATION
     out = AcceptedOut(

@@ -87,6 +87,17 @@ def test_bad_passwords_are_refused_and_never_printed(
         assert reply not in captured.out + captured.err
 
 
+def test_a_leaked_password_is_refused_and_never_printed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A82: also for the platform owner, whose password is set with this command."""
+    known = "Qwerty" * 2
+    assert run(GOOD_ENV, answers(known, known)) == EXIT_BAD_INPUT
+    captured = capsys.readouterr()
+    assert "public list of leaked passwords" in captured.err
+    assert known not in captured.out + captured.err
+
+
 def test_an_unreachable_database_is_reported_without_the_url(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

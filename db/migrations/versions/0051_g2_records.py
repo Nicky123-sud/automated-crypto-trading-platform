@@ -18,7 +18,7 @@ Decided by the owner on 29 Dec 2026: a walk-forward stands for the parameters of
 (A83, question 4 of ADR-019), and a pair passes only with the whole run (A84).
 
 Revision ID: 0051
-Revises: 0050
+Revises: 0048
 Create Date: 2026-12-29
 """
 
@@ -27,7 +27,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0051"
-down_revision = "0050"
+down_revision = "0048"
 branch_labels = None
 depends_on = None
 
