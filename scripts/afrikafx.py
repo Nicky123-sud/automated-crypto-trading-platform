@@ -917,9 +917,10 @@ def owner(stack: Stack, email: str | None, reset: bool) -> int:
         say("Lost the password or the authenticator? Run:  .\\afrikafx.cmd owner --reset")
         return 0
     say("You will type a password of at least 12 characters, twice. Nothing appears as you type.")
-    say("Then a line starting with otpauth:// is shown once. In your authenticator app choose")
-    say("'Enter a setup key' and type the letters between 'secret=' and the next '&'.")
-    say("Do not send that line to anyone, and do not take a screenshot of it.")
+    say("Then a key is shown once. In your authenticator app choose 'Enter a setup key' and")
+    say("'Time based', give it any name, and type the key. Then type the code the app shows.")
+    say("Nothing is changed before that code is right.")
+    say("Do not send the key to anyone, and do not take a screenshot of it.")
     say()
     address = email or input("Your email address: ").strip()
     command = [sys.executable, "-m", "tradeapi.bootstrap_owner", "--email", address]
@@ -929,6 +930,10 @@ def owner(stack: Stack, email: str | None, reset: bool) -> int:
     )
     if done.returncode != 0:
         return 1
+    if exists:  # the account is the same: nothing needs to restart
+        say()
+        say(f"Done. Sign in at {DASHBOARD}")
+        return 0
     # The dashboard shows the practice bot's balance for the owner's account: bind it now.
     bound = stack.compose(
         "up", "-d", "--no-build", "--no-deps", "--wait", "api", env=stack.compose_env()

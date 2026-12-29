@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -72,6 +73,10 @@ def no_owner(services: Services) -> None:
 Bootstrap = Callable[..., tuple[int, str, str]]
 
 
+def right_code(secret: str) -> list[str]:
+    return [code_at(secret, int(time.time()) // INTERVAL)]
+
+
 @pytest.fixture
 def bootstrap(
     services: Services, hmac_key: str, capsys: pytest.CaptureFixture[str]
@@ -84,16 +89,29 @@ def bootstrap(
         "PII_KEK": PII_KEK,  # TD-07
     }
 
-    def run(email: str, password: str, *extra: str) -> tuple[int, str, str]:
+    def run(
+        email: str, password: str, *extra: str, codes: Callable[[str], list[str]] = right_code
+    ) -> tuple[int, str, str]:
+        """``codes`` makes what the person types from the secret that was shown."""
         replies = iter([password, password])
+        shown: list[str] = []
+        typed: list[str] = []
+
+        def ask(_prompt: str) -> str:
+            if not shown:
+                shown.append(capsys.readouterr().out)
+                typed.extend(codes(secret_from(shown[0])))
+            return typed.pop(0)
+
         code = main(
             ["--email", email, "--migrations-dir", str(MIGRATIONS), *extra],
             env=env,
             prompt=lambda _p: next(replies),
             passwords=FAST,
+            ask=ask,
         )
         captured = capsys.readouterr()
-        return code, captured.out, captured.err
+        return code, "".join(shown) + captured.out, captured.err
 
     yield run
 
@@ -107,7 +125,8 @@ def sign_in(auth: AuthClient, email: str, password: str, secret: str) -> int:
     login = auth.post("/login", {"email": email, "password": password})
     if login.status_code != 200:
         return login.status_code
-    auth.clock.now += INTERVAL
+    # Later than every sign-in before, and than the code that the bootstrap used up (real time).
+    auth.clock.now = max(auth.clock.now, time.time()) + 2 * INTERVAL
     code = code_at(secret, int(auth.clock()) // INTERVAL)
     return auth.post("/totp", {"code": code}).status_code
 
@@ -261,3 +280,101 @@ def test_reset_recovers_a_locked_out_owner(
     auth.clock.now += INTERVAL
     assert sign_in(auth, email, new_password, new_secret) == 200
     assert audit_actions(services, user_id).count("auth.bootstrap") == 2
+
+
+def stored(services: Services, hmac_key: str, email: str) -> list[tuple[object, ...]]:
+    """What a reset would change."""
+    return owner_rows(
+        services,
+        "SELECT u.password_hash, t.ciphertext, t.last_used_step,"
+        " (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL)"
+        " FROM users u JOIN totp_secrets t ON t.user_id = u.id WHERE u.email_hash = :h",
+        h=email_hash(hmac_key.encode(), email),
+    )
+
+
+@pytest.mark.usefixtures("no_owner")
+def test_without_a_right_code_nothing_changes(
+    bootstrap: Bootstrap, make_auth: AuthFactory, services: Services, hmac_key: str
+) -> None:
+    """TD-79: the app holds another key, or none: found out now, and the old login still works."""
+    email = f"owner-{secrets.token_hex(4)}@example.invalid"
+    password = secrets.token_urlsafe(16)
+
+    def wrong(secret: str) -> list[str]:
+        now = int(time.time()) // INTERVAL
+        good = {code_at(secret, now + i) for i in range(-3, 5)}
+        guess = next(f"{i:06d}" for i in range(20) if f"{i:06d}" not in good)
+        return [guess, "", "12345", code_at(secret, now - 20), "é٣٣٣٣٣"]
+
+    code, out, err = bootstrap(email, password, codes=wrong)
+    assert code == EXIT_BAD_INPUT and "nothing was changed" in err
+    assert out.count("That code is not right. The backend's time is") == 5
+    assert stored(services, hmac_key, email) == []
+
+    code, out, _ = bootstrap(email, password)
+    assert code == 0
+    secret = secret_from(out)
+    auth = make_auth(hmac_key=hmac_key)
+    assert sign_in(auth, email, password, secret) == 200
+    before = stored(services, hmac_key, email)
+    code, _, err = bootstrap(email, secrets.token_urlsafe(16), "--reset", codes=wrong)
+    assert code == EXIT_BAD_INPUT and "nothing was changed" in err
+    assert stored(services, hmac_key, email) == before
+    assert before[0][3] == 1
+    assert sign_in(auth, email, password, secret) == 200
+
+
+@pytest.mark.usefixtures("no_owner")
+def test_a_second_try_may_be_right_and_its_code_is_used_up(
+    bootstrap: Bootstrap, services: Services, hmac_key: str
+) -> None:
+    email = f"owner-{secrets.token_hex(4)}@example.invalid"
+    first = int(time.time()) // INTERVAL
+
+    def codes(secret: str) -> list[str]:
+        (good,) = right_code(secret)
+        return ["", f" {good[:3]} {good[3:]} "]  # as apps show it
+
+    assert bootstrap(email, secrets.token_urlsafe(16), codes=codes)[0] == 0
+    step = stored(services, hmac_key, email)[0][2]
+    assert isinstance(step, int) and first <= step <= int(time.time()) // INTERVAL
+
+
+@pytest.mark.usefixtures("no_owner")
+def test_a_closed_window_changes_nothing(
+    bootstrap: Bootstrap, services: Services, hmac_key: str
+) -> None:
+    def closed(_secret: str) -> list[str]:
+        raise EOFError
+
+    email = f"owner-{secrets.token_hex(4)}@example.invalid"
+    code, _, err = bootstrap(email, secrets.token_urlsafe(16), codes=closed)
+    assert code == EXIT_BAD_INPUT and "nothing was changed" in err
+    assert stored(services, hmac_key, email) == []
+
+
+@pytest.mark.usefixtures("no_owner")
+def test_a_wrong_clock_is_named(bootstrap: Bootstrap, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The computer is ten minutes ahead of the backend, and so is the app beside it."""
+    real = time.time
+    monkeypatch.setattr("tradeapi.bootstrap_owner.time.time", lambda: real() + 600)
+    code, out, _ = bootstrap(
+        f"owner-{secrets.token_hex(4)}@example.invalid",
+        secrets.token_urlsafe(16),
+        codes=lambda secret: [code_at(secret, int(real() + 600) // INTERVAL)] * 5,
+    )
+    assert code == EXIT_BAD_INPUT
+    assert "the two must be the same" in out
+
+
+@pytest.mark.usefixtures("no_owner")
+def test_every_refusal_comes_before_a_key_is_shown(
+    bootstrap: Bootstrap, services: Services
+) -> None:
+    password = secrets.token_urlsafe(16)
+    _, taken, _ = bootstrap(seed_user(services).email, password)
+    _, unknown, _ = bootstrap("nobody@example.invalid", password, "--reset")
+    assert bootstrap(f"owner-{secrets.token_hex(4)}@example.invalid", password)[0] == 0
+    _, second, _ = bootstrap("second@example.invalid", password)
+    assert (taken, unknown, second) == ("", "", "")
