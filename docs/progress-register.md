@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S3-03 (#49), #424: the slippage calibration compares each trade with the right order book (Claude Code, cloud session)
+- **Objective:** the slippage of the judged runs of #424 comes from the last order book at or before each recorded trade.
+- **Implementation completed:** `backtest.calibrate` read the stored books without an order and took the last one read, which could be any earlier book. It now reads them in time order and finds the book by binary search. Trades are read as a stream, not all at once.
+- **Technical decisions:** the fit, the medians, the minimum of 1,000 trades and the file format are unchanged. A calibration file made before this change must be made again.
+- **Files changed:** `backtest/src/backtest/calibrate.py`, `backtest/tests/test_calibrate_db.py` (new).
+- **Tests executed (VERIFIED, cloud session):** on PostgreSQL with made-up books: stored in order, newest first and mixed give the same result; two of these three fail on the old code. A trade at the exact time of a book uses that book; a trade before the first book is left out. All 623 backtest tests, ruff, mypy, the no-float check and Bandit pass.
+- **Security findings:** none. Public market data; no dependency, migration or limit changed. `engine/strategy` is untouched, so the hash of the tested code stays the same.
+- **Known limitations:** the time and memory on a real week of recorded data are NOT VERIFIED here.
+- **Outstanding dependencies:** none. Critical (a financial calculation): the independent review passed, and the owner approved the merge on 29 Dec 2026, 15:21 UTC, once every check is green. No calibration is made before it is on `main`.
+- **Next recommended task:** the calibration on the owner's computer.
+
 ## 2026-12-29 TD-31 Part B (#254): leaked passwords are refused (Claude Code, cloud session)
 - **Objective:** nobody can choose a password that is on a public list of leaked ones, and a person who already uses one is told (A82).
 - **Implementation completed:** a list of 46,296 entries as 8-byte hashes, inside the API; the check at the password change, the reset link, the invitation and the owner's command; migration 0048 (`sessions.password_leaked`); a notice on every page until the password is changed; the script that builds the list from its pinned source.
