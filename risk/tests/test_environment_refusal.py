@@ -15,6 +15,7 @@ from riskengine import environment, pipeline
 from riskengine import reconciliation as gate
 from riskengine.contracts import ApprovalRequest
 from riskengine.halt import Halt
+from riskengine.limits import CEILINGS
 from riskengine.pipeline import Decision
 from test_pre_trade import NOT_HALTED, RECONCILED, body, capital, good_day, ready
 
@@ -33,7 +34,7 @@ REFUSED = (
 
 def decide(found: Environment, halt: Halt | None = NOT_HALTED, **changes: Any) -> Decision:
     request = ApprovalRequest.model_validate(body())
-    states: dict[str, Any] = {"reconciliation": RECONCILED} | changes
+    states: dict[str, Any] = {"reconciliation": RECONCILED, "limits": CEILINGS} | changes
     return pipeline.decide_safely(
         request, halt, good_day(), capital(), ready(), environment=found, **states
     )
@@ -62,7 +63,9 @@ def test_the_halt_is_reported_first_and_the_environment_before_the_rest() -> Non
 def test_the_environment_argument_is_required() -> None:
     request = ApprovalRequest.model_validate(body())
     with pytest.raises(TypeError):
-        pipeline.decide_safely(request, NOT_HALTED, None, None, reconciliation=None)  # type: ignore[call-arg]
+        pipeline.decide_safely(  # type: ignore[call-arg]
+            request, NOT_HALTED, None, None, reconciliation=None, limits=CEILINGS
+        )
 
 
 def test_the_classification_of_actions() -> None:

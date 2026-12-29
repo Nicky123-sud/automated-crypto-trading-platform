@@ -49,6 +49,11 @@ export function StepUpView({ request, phase, error, onSubmit, onRetry, onCancel 
           </div>
         ))}
       </dl>
+      {request.warnings?.map((warning) => (
+        <p key={warning} role="note" className={styles.warning}>
+          <strong>Warning:</strong> {warning}
+        </p>
+      ))}
       {phase.kind === "preparing" ? <p className="muted">Asking for a confirmation…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {prepared ? (
