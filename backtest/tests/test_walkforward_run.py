@@ -228,8 +228,8 @@ def test_standard_output_is_the_redacted_summary_only(files: dict[str, Path]) ->
     for value in chosen:
         assert f"every={value}" not in out
     assert "1000" not in out
-    pairs = ",".join(f"{p}:{f['verdict']['verdict']}" for p, f in report["by_pair"].items())
-    assert f" pairs=[{pairs}] " in out
+    (seen,) = [found["verdict"] for found in report["by_pair"].values()]
+    assert f" pairs=[BTC/USDT own={seen['own_verdict']} with_whole_run=" in out
     trades = [t for w in report["windows"] for t in w["costs"]["x1"]["trades"]]
     assert trades and not any(t["net_pnl"] in out or t["before_costs"] in out for t in trades)
 

@@ -504,12 +504,13 @@ def test_each_pair_is_seen_alone_and_together_they_are_the_whole() -> None:
             assert parts[0].change + parts[1].change == seen.levels[m].change
             assert sorted(parts[0].pnls + parts[1].pnls) == sorted(seen.levels[m].pnls)
             assert {t.pair for t in parts[0].trades} == {PAIR}
+            assert parts[0].still_open + parts[1].still_open == seen.levels[m].still_open
         assert seen.params == up.windows[i].params == down.windows[i].params
     found = verdict.g2_by_pair(whole, verdict.g2(whole))
     assert found[OTHER]["criteria"]["x1"]["profitable_windows"] is False
     assert found[PAIR]["criteria"]["x1"]["profitable_windows"] is True
     built = walkforward.report(whole, verdict.g2(whole), found)
-    assert built["by_pair"][OTHER]["verdict"]["verdict"] == "fail"
+    assert built["by_pair"][OTHER]["verdict"]["own_verdict"] == "fail"
     assert built["by_pair"][PAIR]["changes"]["x1"] == [
         format(w.levels[1].change, "f") for w in up.windows
     ]
@@ -520,6 +521,22 @@ def test_with_one_pair_the_pair_is_the_whole_run() -> None:
     alone = whole.by_pair[PAIR]
     assert alone.combined == whole.combined and alone.trial_sharpes == whole.trial_sharpes
     assert [replace(w, by_pair={}) for w in whole.windows] == list(alone.windows)
+
+
+def test_a_trade_still_open_at_the_end_is_counted_and_not_in_the_average() -> None:
+    def to_the_end(
+        candles: Mapping[str, Sequence[Candle]], params: Params, start: datetime, end: datetime
+    ) -> list[Intent]:
+        inside = [c for c in candles[PAIR] if c.open_time >= start]
+        # The exit on the last candle would fill on the next one, which the period does not have.
+        return [intent(0, inside[0], inside[3]), intent(1, inside[5], inside[-1])]
+
+    whole = walkforward.run(to_the_end, Grid.of({"x": [1]}), RISING, PERIODS, setup())
+    built = walkforward.report(whole, verdict.g2(whole))
+    for window in built["windows"]:
+        assert window["costs"]["x1"]["open_at_end"] == 1
+        assert len(window["costs"]["x1"]["trades"]) == 1
+    assert built["edge_before_costs"]["trades"] == len(PERIODS)
 
 
 def test_the_edge_is_the_plain_average_before_every_cost() -> None:

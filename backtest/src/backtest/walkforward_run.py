@@ -17,7 +17,7 @@ code commit. Every window and variant is one Freqtrade backtest in the pinned im
 
 The grid is the search space, not a result; the chosen values per window are results and go to
 the private store only, like every trade. Standard output carries **only** a redacted summary: the
-strategy, the verdict and its reasons (criteria and window counts), each pair's verdict, the inputs
+strategy, the verdict and its reasons (criteria and window counts), each pair's verdicts, the inputs
 hash and the report address. The report also names what was tested (``tested``): the candle size,
 the pairs, the code commit and one hash over all the code that decides the trades (ADR-019).
 
@@ -54,6 +54,7 @@ from backtest.freqtrade_job import (
 from backtest.freqtrade_source import FreqtradeSource
 from backtest.halts import closed_times, passed_over, passed_over_text
 from backtest.intents import IntentFormatError
+from backtest.pairs import printed
 from backtest.store import StoreError
 from backtest.store.catalog import Run
 from tradecore.money import MoneyError
@@ -130,11 +131,12 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         *([passed_over_text(report)] if "passed_over" in report else []),
         "",
         *(f"- {reason}" for reason in report["verdict"]["reasons"]),
+        *rpt.pairs_table({pair: seen["verdict"] for pair, seen in report["by_pair"].items()}),
         "",
-        "| Pair | Verdict | Trades | Average before costs |",
-        "|---|---|---|---|",
+        "| Pair | Trades | Average before costs |",
+        "|---|---|---|",
         *(
-            f"| {pair} | {seen['verdict']['verdict']} | {seen['edge_before_costs']['trades']}"
+            f"| {pair} | {seen['edge_before_costs']['trades']}"
             f" | {seen['edge_before_costs']['average']} |"
             for pair, seen in report["by_pair"].items()
         ),
@@ -156,8 +158,7 @@ def _redacted(decision: Mapping[str, Any], by_pair: Mapping[str, Mapping[str, An
     """What may be printed: verdicts, criteria and window counts."""
     whole = wf.summary(decision)
     reasons = "; ".join(whole["reasons"]) or "none"
-    pairs = ",".join(f"{pair}:{found['verdict']}" for pair, found in by_pair.items())
-    return f"verdict={whole['verdict']} reasons=[{reasons}] pairs=[{pairs}]"
+    return f"verdict={whole['verdict']} reasons=[{reasons}] {printed(by_pair)}"
 
 
 def main(

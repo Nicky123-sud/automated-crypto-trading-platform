@@ -245,6 +245,7 @@ class Level:
     pnls: tuple[Decimal, ...]  # closed trades' net PnL, in order
     paused: int  # entries the daily pause refused (TD-71)
     trades: tuple[TestedTrade, ...] = ()
+    still_open: int = 0  # at the end of the period: marked in ``change``, not among the trades
 
 
 @dataclass(frozen=True)
@@ -433,6 +434,7 @@ def _level(acc: Account, window: Window, setup: Setup, multiplier: int) -> Level
             )
             for pair, t in zip(acc.pairs, acc.trades, strict=True)
         ),
+        still_open=acc.counts.get("open_at_end", 0),
     )
 
 
@@ -648,6 +650,7 @@ def report(
                     f"x{m}": {
                         "change": _text(lv.change),
                         "entries_paused": lv.paused,
+                        "open_at_end": lv.still_open,
                         "metrics": dict(lv.metrics),
                         "trades": [
                             {

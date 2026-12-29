@@ -18,8 +18,8 @@ winner was chosen, fails it too, with the count (TD-46).
 
 **Per pair (ADR-013).** An allowed pair is not a validated one: each pair needs its own pass.
 :func:`g2_by_pair` applies the same criteria, unchanged, to the trades of one pair in the same run,
-and a pair passes only if the whole run passes too: its trades were taken beside the others', with
-settings chosen on all of them. A pair without a trade fails.
+and ``backtest.pairs`` puts that verdict beside the one of the whole run. A pair without a trade
+fails.
 
 ``pass`` needs every criterion at both levels; anything else is ``fail`` with the reasons. A fail
 is a valid result (ticket decision 5). The reasons name criteria and window counts only, never a
@@ -33,6 +33,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any, Final
 
+from backtest import pairs
 from backtest.walkforward import COST_LEVELS, MIN_WINDOWS, WalkForward
 
 __all__ = ["CRITERIA", "MAX_DRAWDOWN", "g2", "g2_by_pair"]
@@ -117,11 +118,6 @@ def g2(result: WalkForward) -> dict[str, Any]:
     }
 
 
-def g2_by_pair(result: WalkForward, whole: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    """The verdict of each pair in the run whose own verdict is ``whole``."""
-    found = {pair: g2(seen) for pair, seen in result.by_pair.items()}
-    if whole["verdict"] != "pass":
-        for verdict in found.values():
-            verdict["verdict"] = "fail"
-            verdict["reasons"] = ["the whole run did not pass", *verdict["reasons"]]
-    return found
+def g2_by_pair(result: WalkForward, whole: Mapping[str, Any]) -> dict[str, Any]:
+    """The verdicts of each pair (``backtest.pairs``) in the run whose own verdict is ``whole``."""
+    return pairs.beside({pair: g2(seen) for pair, seen in result.by_pair.items()}, whole)
