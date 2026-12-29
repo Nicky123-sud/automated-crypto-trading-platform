@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 Tickets TD-75 and TD-76 from the owner's laptop runs (Claude Web, cloud session)
+- **Objective:** two findings of PR #459 become tickets the owner can decide on.
+- **Implementation completed:** documents only: the ticket files and two rows in the backlog. Both are SPEC.
+- **Technical decisions:** none taken. TD-75 asks how an approval that the bot will not use stops counting as exposure. TD-76 asks whether the 1h runs may pass over the one hour that Binance never traded.
+- **Files changed:** `docs/roadmap/issues/phase-04/TD-75-unused-approval.md`, `docs/roadmap/issues/phase-03/TD-76-hour-binance-never-traded.md`, `docs/roadmap/BACKLOG.md`.
+- **Tests executed (VERIFIED, cloud session):** the bot's client, the risk service and a real database with the first answer held back for 1.3 s: refused for the bot, recorded as approved, the pair blocked after 14 minutes and free after 16. Binance's public host has no 1h candle for 24 March 2023, 13:00 UTC. The governance check passes.
+- **Security findings:** none.
+- **Known limitations:** no code changed, so both findings stand.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED on both tickets.
+- **Next recommended task:** the merges the owner approved on 28 Dec 2026.
+
 ## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
 - **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
 - **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, was specified in PR #442 and is now #454.

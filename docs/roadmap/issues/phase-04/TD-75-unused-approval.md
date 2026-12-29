@@ -5,7 +5,7 @@
 | ID | TD-75 |
 | Phase | 4: Risk and execution |
 | State | **SPEC**, written 29 Dec 2026 from a finding of the owner's laptop runs (PR #459). Not READY: the owner chooses first |
-| GitHub | not filed yet |
+| GitHub | #462 (filed 29 Dec 2026) |
 | Labels | `priority:medium`, `type:bug`, `area:risk`, `area:trading` |
 | Depends on | ADR-017, S4-09 (#67), S4-21 (#322) |
 | Requirements | ADR-017, NFR-05, NFR-06 |

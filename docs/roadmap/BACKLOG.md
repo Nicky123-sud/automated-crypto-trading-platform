@@ -170,6 +170,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-65](issues/phase-03/TD-65-candle-service-pause.md) ⚠ #445 | The candle service stops asking while Binance wants silence. **SPEC** (filed 28 Dec 2026) | medium | S4-28 step 2 (#426), S3-15 (#324) | NFR-05 |
 | [TD-71](issues/phase-03/TD-71-daily-pause-in-backtest.md) ⚠ #451 | The backtest stops for the day after a 2% loss, like the risk engine. **READY** (filed 28 Dec 2026) | high | S3-16 (#424) | NEW-2, FR-16, FR-22, A5 |
 | [TD-46](issues/phase-03/TD-46-slippage-candle-size.md) ⚠ #353 | Charge the same slippage whatever the candle size. **DONE** (PR #357, `43f5213`) | high | S3-14 (#323) for the 15m and 4h candles | Owner directive, 24 Dec 2026 (realistic fees and slippage); G1, #64 |
+| [TD-76](issues/phase-03/TD-76-hour-binance-never-traded.md) ⚠ #463 | Runs on 1h candles pass over the one hour of 24 March 2023 that Binance never traded. **SPEC** (filed 29 Dec 2026): the owner chooses the way first | high | S3-04 (#50) | FR-16, FR-17 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
 
@@ -228,6 +229,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-67](issues/phase-04/TD-67-stricter-limits-per-account.md) ⚠ #447 | An account can choose stricter risk limits than the platform. **SPEC** (filed 28 Dec 2026) | high | S4-03 to S4-05 (DONE), S4-17 (#297) | ADR-012, FR-21, FR-22, FR-23, A27 |
 | [TD-69](issues/phase-04/TD-69-exchange-rules-current.md) ⚠ #449 | Notice when Binance changes the order rules of a pair. **READY** (filed 28 Dec 2026) | medium | S4-28 step 2 (#426) | FR-19, NEW-6 |
 | [TD-72](issues/phase-04/TD-72-freqtrade-next-release.md) ⚠ #452 | Move to the next Freqtrade release and look at the 13 accepted findings again. **SPEC** (filed 28 Dec 2026) | medium | TD-53 (#378, DONE) | NFR-03, P3 |
+| [TD-75](issues/phase-04/TD-75-unused-approval.md) ⚠ #462 | An approval the bot never used stops blocking its pair for 15 minutes. **SPEC** (filed 29 Dec 2026): the owner chooses the way first | medium | ADR-017 | NFR-05, NFR-06 |
 
 ### Phase 5: Machine learning (conditional)
 

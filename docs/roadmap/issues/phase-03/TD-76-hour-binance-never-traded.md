@@ -5,7 +5,7 @@
 | ID | TD-76 |
 | Phase | 3: Trading research and backtesting |
 | State | **SPEC**, written 29 Dec 2026 from a finding of the owner's laptop runs (PR #459). Not READY: the owner chooses first |
-| GitHub | not filed yet |
+| GitHub | #463 (filed 29 Dec 2026) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
 | Depends on | S3-04 (#50), S3-05 (#51), S3-14 (#323) |
 | Requirements | ADR-005, FR-16, FR-17 |
