@@ -176,7 +176,9 @@ def test_one_command_produces_the_full_report(files: dict[str, Path]) -> None:
     assert all(isinstance(v, str) for v in (row.metrics or {}).values())
     assert b"# Backtest: SignalWithStop" in report_md
     summary = s.out.getvalue()  # type: ignore[attr-defined]
-    assert summary.startswith("strategy=SignalWithStop verdict=inconclusive g1=fail inputs_hash=")
+    assert summary.startswith(
+        "strategy=SignalWithStop verdict=inconclusive g1=fail pairs=[BTC/USDT own=fail "
+    )
     assert "net_pnl" not in summary and "1000" not in summary  # no metrics, no balance
 
 
@@ -331,6 +333,24 @@ def test_two_pairs_split_by_pair(files: dict[str, Path]) -> None:
     assert run.main(argv(files, pairs="BTC/USDT,ETH/USDT"), ENV, s) == 0
     report = json.loads(recorded.calls[0][0])
     assert set(report["costs"]["x1"]["by_pair"]) == {"BTC/USDT", "ETH/USDT"}
+    # Every metric per pair (ADR-013): the parts add up to the whole, at both cost levels.
+    for level in report["costs"].values():
+        parts = level["metrics_by_pair"]
+        assert set(parts) == {"BTC/USDT", "ETH/USDT"}
+        for name in ("net_pnl", "trade_count", "total_fees"):
+            whole = Decimal(str(level["metrics"][name]))
+            added = sum(Decimal(str(p["metrics"][name])) for p in parts.values())
+            assert abs(added - whole) < Decimal("1e-20")  # the last digit of 28 is rounded
+        for pair, seen in parts.items():
+            assert seen["metrics"]["net_pnl"] == level["by_pair"][pair]["net_pnl"]
+    found = report["g1_by_pair"]
+    assert {v["own_verdict"] for v in found.values()} == {"fail"}
+    assert "trade_count" in found["ETH/USDT"]["failed"]
+    out = s.out.getvalue()  # type: ignore[attr-defined]
+    assert " pairs=[BTC/USDT own=fail with_whole=fail failed=data_coverage," in out
+    numbers = {str(v) for p in parts.values() for v in p["metrics"].values() if "." in str(v)}
+    assert numbers and not any(n in out for n in numbers)  # no metric value is printed (A32)
+    assert "| ETH/USDT | fail | fail |" in recorded.calls[0][1].decode()
 
 
 def test_the_catalog_name_of_a_strategy_class() -> None:

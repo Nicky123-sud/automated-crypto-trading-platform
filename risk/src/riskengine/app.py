@@ -36,6 +36,10 @@
   same rules and answers. It may have come and gone between two lists.
 - ``POST /v1/practice/signals`` (S4-26): one entry signal of the bot and what became of it, with the
   same rules and answers, except that it never halts. It decides nothing.
+- ``POST /v1/practice/unused-approvals`` (TD-75): the bot will not use the answer to one approval
+  request, seen or not. That request is then never approved, and an approval already recorded no
+  longer counts as exposure. 409 ``in_use`` if an order or a fill names it. It never halts and can
+  only free room that nothing can fill.
 
 S4-09 F1: every answer of every endpoint, refusals and errors included, carries
 ``X-Risk-Response-Signature`` (:func:`riskengine.auth.response_signature`, current key, bound to
@@ -99,7 +103,16 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, configuration, exchange_rules, market, monitor, notify, practice
+from riskengine import (
+    auth,
+    configuration,
+    exchange_rules,
+    losses,
+    market,
+    monitor,
+    notify,
+    practice,
+)
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -112,6 +125,7 @@ from riskengine.contracts import (
     PracticeOrders,
     PracticeReport,
     PracticeSignal,
+    PracticeUnusedApproval,
     canonical_uuid,
     unique_keys,
 )
@@ -396,6 +410,13 @@ def _practice_routes(app: FastAPI, keys: _Keys, engine: AsyncEngine | None) -> N
         )
         return _signed(answer, request, key)
 
+    @app.post("/v1/practice/unused-approvals")
+    async def practice_unused_approvals(request: Request) -> JSONResponse:
+        answer = await _practice_report(
+            request, state, keys, engine, PracticeUnusedApproval, practice.record_unused
+        )
+        return _signed(answer, request, key)
+
     @app.post("/v1/practice/signals")
     async def practice_signals(request: Request) -> JSONResponse:
         answer = await _practice_report(
@@ -480,6 +501,7 @@ class _Inputs:
             pre = configuration.applied(pre, request, approved)
             if marks is not None and capital is not None:
                 named = configuration.named(request, approved)
+                pre = await losses.measured(conn, pre, request.account_id, named)
                 size = None if named is None else named.candle_size
                 pre = await market.measured(
                     conn,

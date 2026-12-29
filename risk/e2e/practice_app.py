@@ -7,18 +7,23 @@ anything but a database on this machine. The stop bounds are synthetic, not a pr
 
 ``PRACTICE_BREAK`` names one safety check to switch off (:data:`BREAKS`), so that
 ``practice_refusals`` can show that its run fails without that check.
+
+``PRACTICE_LATE`` names a file: while it exists, the next approval is recorded at once but answered
+after the bot has stopped waiting, and the file is removed (TD-75).
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Final
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from riskengine import app, auth, pipeline, practice, store
 from riskengine.app import create_app
 from riskengine.checks import PreTrade, StopBounds, steps
@@ -85,6 +90,7 @@ def _switch_off(name: str) -> None:
 # Synthetic values for the checks the running feed must satisfy (S4-28); no proposal.
 _MARKET_GATE: Final = {
     "approved": True,
+    "strategy_pause": {"max_loss_fraction_of_allocation": "0.5", "max_consecutive_losses": "9"},
     "volatility": {"atr_pct_min": "0", "atr_pct_max": "1"},
     "liquidity": {
         "spread_max_fraction": "0.001",
@@ -103,7 +109,23 @@ def create_with_gate() -> FastAPI:
 def create() -> FastAPI:
     if broken := os.environ.get("PRACTICE_BREAK"):
         _switch_off(broken)
-    return _service(adjust=_open_gate, watch=True)
+    service = _service(adjust=_open_gate, watch=True)
+    if late := os.environ.get("PRACTICE_LATE"):
+        _answer_late_once(service, Path(late))
+    return service
+
+
+def _answer_late_once(service: FastAPI, planted: Path) -> None:
+    @service.middleware("http")
+    async def late(request: Request, forward: Callable[[Request], Awaitable[Any]]) -> Response:
+        answer: Response = await forward(request)
+        if request.url.path != "/v1/approvals" or not planted.exists():
+            return answer
+        body = b"".join([part async for part in answer.body_iterator])  # type: ignore[attr-defined]
+        if b'"decision":"approve"' in body:
+            planted.unlink()
+            await asyncio.sleep(2)  # the bot waits one second
+        return Response(body, answer.status_code, dict(answer.headers))
 
 
 def _service(**choices: Any) -> FastAPI:

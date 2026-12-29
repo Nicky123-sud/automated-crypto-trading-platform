@@ -16,8 +16,10 @@ code commit. Every window and variant is one Freqtrade backtest in the pinned im
 (``backtest.freqtrade_source``); the realism layer re-fills each at 1x and 2x costs.
 
 The grid is the search space, not a result; the chosen values per window are results and go to
-the private store only. Standard output carries **only** a redacted summary: the strategy, the
-verdict and its reasons (criteria and window counts), the inputs hash and the report address.
+the private store only, like every trade. Standard output carries **only** a redacted summary: the
+strategy, the verdict and its reasons (criteria and window counts), each pair's verdicts, the inputs
+hash and the report address. The report also names what was tested (``tested``): the candle size,
+the pairs, the code commit and one hash over all the code that decides the trades (ADR-019).
 
 Exit codes: 0 done (a ``fail`` verdict is a result, not an error); 2 refused (bad arguments, a
 gap, a missing cost model); 3 Freqtrade failed or a source broke the period rule; 4 the store or
@@ -42,12 +44,21 @@ from backtest import run as runner
 from backtest import verdict as g2
 from backtest import walkforward as wf
 from backtest.candles import TIMEFRAMES, GapError, check_period
-from backtest.freqtrade_job import MARKETS, FreqtradeError, rules_from_snapshot
+from backtest.freqtrade_job import (
+    MARKETS,
+    REPO_ROOT,
+    FreqtradeError,
+    pinned_image,
+    rules_from_snapshot,
+)
 from backtest.freqtrade_source import FreqtradeSource
+from backtest.halts import closed_times, passed_over, passed_over_text
 from backtest.intents import IntentFormatError
+from backtest.pairs import printed
 from backtest.store import StoreError
 from backtest.store.catalog import Run
 from tradecore.money import MoneyError
+from tradecore.strategycode import strategy_code_hash
 
 __all__ = ["main", "parse_grid"]
 
@@ -55,6 +66,11 @@ REFUSED, FREQTRADE_FAILED, STORE_FAILED = (
     runner.REFUSED,
     runner.FREQTRADE_FAILED,
     runner.STORE_FAILED,
+)
+# What decides a strategy's trades beside its own file (ADR-019, "Which code was tested").
+CODE_FOLDERS: Final = (
+    REPO_ROOT / "engine" / "strategy",
+    REPO_ROOT / "libs" / "tradecore" / "src" / "tradecore",
 )
 DEFAULT_WARMUP_CANDLES: Final = 400  # TrendEmaRsi.startup_candle_count
 
@@ -112,8 +128,18 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f" {report['start_balance']['label']}",
         f"- Variants tried: {report['trials']}",
         *([rpt.exchange_rules_text(report)] if "exchange_rules" in report else []),
+        *([passed_over_text(report)] if "passed_over" in report else []),
         "",
         *(f"- {reason}" for reason in report["verdict"]["reasons"]),
+        *rpt.pairs_table({pair: seen["verdict"] for pair, seen in report["by_pair"].items()}),
+        "",
+        "| Pair | Trades | Average before costs |",
+        "|---|---|---|",
+        *(
+            f"| {pair} | {seen['edge_before_costs']['trades']}"
+            f" | {seen['edge_before_costs']['average']} |"
+            for pair, seen in report["by_pair"].items()
+        ),
         "",
         "| Window | Out of sample | Parameters | Change x1 | Change x2 | Look-ahead |",
         "|---|---|---|---|---|---|",
@@ -126,6 +152,13 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         )
     lines.append("")
     return "\n".join(lines)
+
+
+def _redacted(decision: Mapping[str, Any], by_pair: Mapping[str, Mapping[str, Any]]) -> str:
+    """What may be printed: verdicts, criteria and window counts."""
+    whole = wf.summary(decision)
+    reasons = "; ".join(whole["reasons"]) or "none"
+    return f"verdict={whole['verdict']} reasons=[{reasons}] {printed(by_pair)}"
 
 
 def main(
@@ -155,6 +188,7 @@ def main(
             oos_len=timedelta(days=args.out_of_sample_days),
         )
         commit = runner._code_commit(env)
+        code_sha256 = strategy_code_hash(args.strategy_file, CODE_FOLDERS, pinned_image())
         candles = (seams.load or runner._load_from_database(env))(
             sorted(args.pairs), args.timeframe, args.start, args.end
         )
@@ -171,6 +205,7 @@ def main(
             warmup=warmup,
             seed=args.seed,
             entry_window=args.entry_window,
+            closed=closed_times(sorted(args.pairs), args.timeframe, args.start, args.end),
         )
         store = seams.store(env)
         minutes = runner.minutes_for(seams, env, candles, args.timeframe, args.start, args.end)
@@ -206,7 +241,8 @@ def main(
         minutes.close()
 
     decision = g2.g2(result)
-    built = wf.report(result, decision)
+    by_pair = g2.g2_by_pair(result, decision)
+    built = wf.report(result, decision, by_pair)
     config = {
         "grid": built["grid"],
         "windows": [[w["in_sample"], w["out_of_sample"]] for w in built["windows"]],
@@ -239,6 +275,14 @@ def main(
         "missing_minutes": dict(minutes.missing),
         "exchange_rules": rpt.exchange_rules(args.markets, rules),
         "not_simulated": list(rpt.NOT_SIMULATED),
+        "tested": {
+            "strategy": name,
+            "timeframe": args.timeframe,
+            "pairs": sorted(args.pairs),
+            "code_sha256": code_sha256,
+            "code_commit": commit,
+        },
+        "passed_over": passed_over(sorted(args.pairs), args.timeframe, args.start, args.end),
     }
     catalog_row = Run(
         strategy=name,
@@ -257,10 +301,8 @@ def main(
     except Exception as exc:
         err.write(f"FAILED: the report was not recorded: {type(exc).__name__}: {exc}\n")
         return STORE_FAILED
-    redacted = wf.summary(decision)
-    reasons = "; ".join(redacted["reasons"]) or "none"
     seams.out.write(
-        f"strategy={args.strategy} verdict={redacted['verdict']} reasons=[{reasons}]"
+        f"strategy={args.strategy} {_redacted(decision, by_pair)}"
         f" inputs_hash={hashed} report={report_sha} run={run_id}\n"
     )
     return 0

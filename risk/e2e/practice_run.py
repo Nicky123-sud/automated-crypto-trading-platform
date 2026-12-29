@@ -528,6 +528,7 @@ class Run:
             TRADEPLAT_PRACTICE_FILTERS=str(ROOT / "config" / "practice_filters.toml"),
             TRADING_MODE="paper",
             TRADEPLAT_ENGINE_CONFIG=str(self.engine_config()),
+            PRACTICE_LATE=str(self.work / "answer-late"),
         )
 
     def engine_config(self, **changes: object) -> Path:
@@ -682,10 +683,12 @@ class Run:
         market.signals = {"BTCUSDT", "ETHUSDT"}
         ready = "SELECT 1 FROM equity_snapshots WHERE account_id = :a AND kind = 'periodic'"
         self.wait("the feed records equity", lambda: len(self.rows(ready)) > 1)
+        (self.work / "answer-late").touch()  # TD-75: the bot's first approval reaches it too late
         self.starts_with_the_approval()
         self.wait("the bot places two approved entries", lambda: self.bot_orders() == 2, 90)
         placed = {("BTC/USDT", "buy", "submitted"), ("ETH/USDT", "buy", "submitted")}
         self.wait("both are on record as open orders", lambda: set(self.orders()) == placed, 30)
+        self.late_answer()
         self.look("waiting")
         for symbol in ("BTCUSDT", "ETHUSDT"):  # they rest at the bid; one tick down fills them
             market.prices[symbol] -= D("0.01")
@@ -746,10 +749,13 @@ class Run:
         def market_words() -> list[str]:
             return [reason for reason in reasons() if reason.split("_")[0] in words]
 
-        self.wait(
-            "the unstubbed gate answers", lambda: "strategy_pause_not_configured" in reasons(), 30
-        )
+        self.wait("the unstubbed gate answers", lambda: "regime_not_configured" in reasons(), 30)
         found = reasons()
+        self.check(
+            "the strategy's losses since its approval satisfy it, from the running books",
+            not any("strategy_pause" in reason for reason in found),
+            ",".join(found),
+        )
         self.check(
             "the feed's order book, data age and exchange status satisfy the unstubbed gate",
             not market_words() and "volatility_input_unavailable" in found,
@@ -972,6 +978,18 @@ class Run:
         # ETH signals an exit beside its entry since its sale: never asked for, in any candle.
         never = ("not_asked", {"exit_signal"}, None)
         self.check("and some were never asked for", never in seen, seen)
+
+    def late_answer(self) -> None:
+        """TD-75: the approval that came too late was given back, and its pair entered all the
+        same: without the report the pair is refused for fifteen minutes."""
+        self.check("one approval was answered too late", not (self.work / "answer-late").exists())
+        found = self.rows(
+            "SELECT late.symbol, count(o.order_ref) FROM practice_unused_approvals u"
+            " JOIN risk_approvals late ON late.id = u.approval_id AND late.decision = 'approve'"
+            " LEFT JOIN practice_orders o ON o.account_id = u.account_id AND o.side = 'buy'"
+            " AND o.symbol = late.symbol WHERE u.account_id = :a GROUP BY late.symbol"
+        )
+        self.check("the bot gave it back and entered that pair", [n for _, n in found] == [1])
 
     def halted_entry(self) -> None:
         """A halt while the third entry waits: the bot cancels it, and asks again once cleared."""

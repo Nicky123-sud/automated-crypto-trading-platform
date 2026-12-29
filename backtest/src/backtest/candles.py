@@ -2,7 +2,9 @@
 
 Candles come from the local ``candles`` table (the S1-08 downloader; public data). Every price is
 read as ``NUMERIC`` into ``Decimal`` (NEW-6). A period with any missing candle is refused with the
-list of gaps: nothing is interpolated (S3-04 decision 4). Times are UTC-aware; a naive bound is
+list of gaps: nothing is interpolated (S3-04 decision 4). The only gap that is passed over is one
+that equals a named entry of ``backtest.halts`` exactly: candles the exchange itself does not have
+(TD-76). Times are UTC-aware; a naive bound is
 refused (A44).
 """
 
@@ -14,6 +16,7 @@ from datetime import datetime, timedelta
 from typing import Any, Final
 
 from backtest.fills import Candle
+from backtest.halts import NEVER_TRADED
 
 __all__ = [
     "PAIRS",
@@ -23,6 +26,7 @@ __all__ = [
     "check_period",
     "gaps",
     "load_candles",
+    "unexplained",
 ]
 
 PAIRS: Final = ("BTC/USDT", "ETH/USDT", "BNB/USDT")  # A30, ADR-013
@@ -99,6 +103,13 @@ def gaps(
     return found
 
 
+def unexplained(found: Sequence[Gap], timeframe: str) -> list[Gap]:
+    """``found`` without the gaps that equal an entry of ``NEVER_TRADED``: same pair, same candle
+    size, same first and same last candle."""
+    named = {(e.pair, e.first, e.last) for e in NEVER_TRADED if e.timeframe == timeframe}
+    return [g for g in found if (g.pair, g.start, g.end) not in named]
+
+
 _SELECT: Final = (
     "SELECT open_time, open, high, low, close, volume FROM candles"
     " WHERE exchange = %(exchange)s AND symbol = %(pair)s AND timeframe = %(tf)s"
@@ -109,7 +120,8 @@ _SELECT: Final = (
 def load_candles(
     conn: Any, pairs: Sequence[str], timeframe: str, start: datetime, end: datetime
 ) -> dict[str, list[Candle]]:
-    """The period's candles per pair (a psycopg connection); raises :class:`GapError` on a gap."""
+    """The period's candles per pair (a psycopg connection); raises :class:`GapError` on a gap
+    that is not named in ``backtest.halts``."""
     check_period(pairs, timeframe, start, end)
     series: dict[str, list[Candle]] = {}
     with conn.cursor() as cur:
@@ -122,7 +134,7 @@ def load_candles(
                 Candle(open_time=r[0], open=r[1], high=r[2], low=r[3], close=r[4], volume=r[5])
                 for r in cur.fetchall()
             ]
-    found = gaps(series, timeframe, start, end)
+    found = unexplained(gaps(series, timeframe, start, end), timeframe)
     if found:
         raise GapError(found)
     return series
