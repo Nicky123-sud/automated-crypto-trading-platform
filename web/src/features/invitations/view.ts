@@ -1,7 +1,7 @@
 /** Invitations and users (S2-13b): what the screens show, from the API's answers only. */
 
 import type { ApiFailure, ApiResult, CurrentSession } from "@/api/client";
-import type { Erased, Invitation, PlatformUser, ResetLink } from "@/api/security";
+import type { Erased, Invitation, OpenInvitation, PlatformUser, ResetLink, WithdrawnInvitation } from "@/api/security";
 import { when } from "@/features/security-keys/keys";
 import type { StepUpRequest } from "@/features/security-keys/stepup";
 import { LEAKED } from "@/features/settings/password";
@@ -58,6 +58,61 @@ export function usersView(result: ApiResult<PlatformUser[]>): UsersView {
     return { kind: result.status === 403 ? "not_owner" : "unavailable" };
   }
   return Array.isArray(result.data) ? { kind: "ready", rows: result.data.map(row) } : { kind: "unavailable" };
+}
+
+// Open invitations (S2-25) -----------------------------------------------------------------------
+
+export interface InvitationRow {
+  id: string;
+  /** The account's name with the start of the id: two invitations may name the same account. */
+  label: string;
+  made: string;
+  expires: string;
+}
+/** Null: they could not be read. Never an empty list instead. */
+export type InvitationsView = InvitationRow[] | null;
+
+export function invitationsView(result: ApiResult<OpenInvitation[]>): InvitationsView {
+  if (!result.ok || !Array.isArray(result.data)) return null;
+  return result.data.map((open) => ({
+    id: open.id,
+    label: `${open.account_name ?? "Name not available"} (${open.id.slice(0, 8)})`,
+    made: when(open.created_at),
+    expires: when(open.expires_at),
+  }));
+}
+
+export function withdrawRequest(row: InvitationRow): StepUpRequest {
+  return {
+    action: "platform.invitation.withdraw",
+    payload: { invitation_id: row.id },
+    summary: [
+      { name: "Invitation for the account", value: row.label },
+      { name: "Made", value: row.made },
+      { name: "What happens", value: "Its link stops working at once. This cannot be undone, but you can invite the person again." },
+    ],
+  };
+}
+
+export function withdrawnText(row: InvitationRow, answer: WithdrawnInvitation | null): { notice?: string; error?: string } {
+  if (answer?.invitation_id !== row.id) {
+    return { error: "NOT CONFIRMED. The answer was about something else. Check the list of open invitations." };
+  }
+  return {
+    notice:
+      answer.result === "withdrawn"
+        ? `The invitation for ${row.label} is withdrawn. Its link no longer works.`
+        : `The invitation for ${row.label} could not be used any more already.`,
+  };
+}
+
+/** Refusals of a withdrawal that close the dialog. */
+export function withdrawRefusal(failure: ApiFailure): string | null {
+  if (failure.code === "invitation_used") {
+    return "This invitation was already used, so it cannot be withdrawn. If that person should not be here, disable them in the list of users.";
+  }
+  if (failure.code === "not_found") return "This invitation no longer exists. The list was read again.";
+  return null;
 }
 
 // What each action binds, in words ----------------------------------------------------------------

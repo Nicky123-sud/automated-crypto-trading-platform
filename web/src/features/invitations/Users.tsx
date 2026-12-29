@@ -4,7 +4,7 @@ import { Button } from "@/components/Button";
 import { DataTable } from "@/components/DataTable";
 import styles from "@/features/security-keys/security.module.css";
 
-import type { OneTimeLink, UserRow, UsersView } from "./view";
+import type { InvitationRow, InvitationsView, OneTimeLink, UserRow, UsersView } from "./view";
 
 /** The users page, presentational only: every value comes from the API's answer. No balances. */
 
@@ -70,6 +70,39 @@ export function PrivateLink({ link, onDone }: { link: OneTimeLink; onDone?: () =
         <p>Works until {link.expires}.</p>
         <Button onClick={onDone}>I have copied it</Button>
       </div>
+    </section>
+  );
+}
+
+export function InvitationList({ rows, onWithdraw }: { rows: InvitationsView; onWithdraw?: (row: InvitationRow) => void }) {
+  return (
+    <section className="panel" aria-label="Open invitations">
+      <h2>Open invitations</h2>
+      <p>Not used yet. The invited email address is not stored, so it cannot be shown here.</p>
+      {rows === null ? (
+        <p role="alert">The open invitations could not be read. There may be some.</p>
+      ) : (
+        <DataTable
+          caption="Open invitations"
+          hideCaption
+          rowKey={(row) => row.id}
+          state={rows.length ? { kind: "ready", data: rows } : { kind: "empty", message: "No open invitations." }}
+          columns={[
+            { key: "name", header: "Account", cell: (row) => row.label },
+            { key: "expires", header: "Works until", cell: (row) => row.expires },
+            { key: "made", header: "Made", cell: (row) => row.made, secondary: true },
+            {
+              key: "withdraw",
+              header: "Withdraw",
+              cell: (row) => (
+                <Button aria-label={`Withdraw the invitation for ${row.label}`} onClick={() => onWithdraw?.(row)}>
+                  Withdraw
+                </Button>
+              ),
+            },
+          ]}
+        />
+      )}
     </section>
   );
 }

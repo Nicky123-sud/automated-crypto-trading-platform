@@ -35,7 +35,10 @@ GRANTED = (
     "platform_set_account_status(uuid, uuid, text)",
     "platform_users(uuid)",
     "record_admin_event(uuid, uuid, text, jsonb)",
+    "platform_invitations(uuid)",  # S2-25
+    "platform_withdraw_invitation(uuid, uuid)",
 )
+NEWER = GRANTED[-2:]  # these name pg_temp last, so that a temporary object can never come first
 # TD-68 (0043): called by account_viewer_grant only, so no access is given without a record of it.
 SET_VIEWER = "account_set_viewer(uuid, uuid, text, boolean)"
 FUNCTIONS = (*GRANTED, SET_VIEWER, "app_require_platform_owner(uuid)")
@@ -180,7 +183,8 @@ def test_functions_are_security_definer_with_a_fixed_search_path(
         s=signature,
     )
     assert definer is True
-    assert config == ["search_path=pg_catalog, public"]
+    path = "pg_catalog, public" + (", pg_temp" if signature in NEWER else "")
+    assert config == [f"search_path={path}"]
 
 
 @pytest.mark.parametrize("signature", GRANTED)
@@ -372,6 +376,137 @@ def test_two_concurrent_acceptances_of_one_token_give_exactly_one_user() -> None
         assert sum(1 for c in created if c is not None) == 1
     finally:
         _cleanup_race(token_hash, owner)
+        engine.dispose()
+
+
+# Open invitations and withdrawal (S2-25) ----------------------------------------------------------
+
+WITHDRAW = "SELECT platform_withdraw_invitation(:o, :i)"
+
+
+def withdraw(conn: Connection, owner: str, invitation: str) -> object:
+    act_as(conn, "api_app", owner)
+    result = one(conn, WITHDRAW, o=owner, i=invitation)[0]
+    conn.execute(text("RESET ROLE"))
+    return result
+
+
+def open_invitations(conn: Connection, owner: str) -> set[str]:
+    act_as(conn, "api_app", owner)
+    rows = conn.execute(text("SELECT id FROM platform_invitations(:o)"), {"o": owner})
+    found = {str(row[0]) for row in rows}
+    conn.execute(text("RESET ROLE"))
+    return found
+
+
+def test_a_withdrawn_invitation_is_unknown_and_keeps_nothing(
+    conn: Connection, world: World
+) -> None:
+    email_hash, token_hash = hexhash(), hexhash()
+    invitation = invite(conn, world, email_hash, token_hash)
+    assert invitation in open_invitations(conn, world.owner)
+    assert withdraw(conn, world.owner, invitation) == "ok"
+    assert invitation not in open_invitations(conn, world.owner)
+    assert accept(conn, token_hash, email_hash) == ("unknown", None, None)
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.scope", "platform")
+    row = one(
+        conn,
+        "SELECT withdrawn_at IS NOT NULL, account_display_name, email_hash, token_hash = :t"
+        " FROM invitations WHERE id = :i",
+        t=token_hash,
+        i=invitation,
+    )
+    assert row == (True, None, None, False)
+    assert withdraw(conn, world.owner, invitation) == "unchanged"
+
+
+def test_a_used_an_expired_and_an_unknown_invitation_are_not_withdrawn(
+    conn: Connection, world: World
+) -> None:
+    email_hash, token_hash = hexhash(), hexhash()
+    used = invite(conn, world, email_hash, token_hash)
+    assert accept(conn, token_hash, email_hash)[0] == "ok"
+    assert withdraw(conn, world.owner, used) == "used"
+    expired = invite(conn, world, hexhash(), hexhash())
+    set_local(conn, "app.scope", "platform")
+    conn.execute(
+        text("UPDATE invitations SET expires_at = now() WHERE id = :i"),
+        {"i": expired},
+    )
+    assert withdraw(conn, world.owner, expired) == "unchanged"
+    assert withdraw(conn, world.owner, str(uuid.uuid4())) == "not_found"
+    assert not {used, expired} & open_invitations(conn, world.owner)
+
+
+def test_only_the_platform_owner_lists_or_withdraws(conn: Connection, world: World) -> None:
+    invitation = invite(conn, world, hexhash(), hexhash())
+    # Each as themself, and Alice also naming the owner.
+    for session, actor in (
+        (world.admin, world.admin),
+        (world.alice, world.alice),
+        (world.alice, world.owner),
+    ):
+        for statement in ("SELECT * FROM platform_invitations(:o)", WITHDRAW):
+            act_as(conn, "api_app", session)
+            with pytest.raises(DBAPIError) as refused, conn.begin_nested():
+                conn.execute(text(statement), {"o": actor, "i": invitation})
+            assert sqlstate(refused.value) == INSUFFICIENT_PRIVILEGE
+    assert invitation in open_invitations(conn, world.owner)
+
+
+@pytest.mark.parametrize("winner", ["withdrawal", "acceptance"])
+def test_a_withdrawal_and_an_acceptance_at_once_have_one_winner(winner: str) -> None:
+    """Committed on two connections: the second waits for the first's row lock, then sees it."""
+    assert URL is not None
+    engine = create_engine(URL)
+    email_hash, token_hash = hexhash(), hexhash()
+    with engine.begin() as setup:
+        owner, _ = add_user(setup, "owner")
+        set_local(setup, "app.user_id", owner)
+        row = one(
+            setup,
+            "SELECT invitation_id FROM platform_create_invitation(:o, :e, :t, 'Race')",
+            o=owner,
+            e=email_hash,
+            t=token_hash,
+        )
+        invitation = str(row[0])
+    results: dict[str, object] = {}
+
+    def run(which: str, conn: Connection) -> None:
+        if which == "withdrawal":
+            results[which] = withdraw(conn, owner, invitation)
+        else:
+            results[which] = accept(conn, token_hash, email_hash)[0]
+
+    loser = "acceptance" if winner == "withdrawal" else "withdrawal"
+    try:
+        with engine.connect() as first, engine.connect() as second:
+            tx1 = first.begin()
+            tx2 = second.begin()
+            second.execute(text("SELECT now()"))  # the loser's transaction is not the later one
+            run(winner, first)
+            thread = threading.Thread(target=run, args=(loser, second))
+            thread.start()
+            thread.join(timeout=1)
+            assert thread.is_alive(), "the second should wait for the first's lock"
+            tx1.commit()
+            thread.join(timeout=10)
+            assert not thread.is_alive()
+            tx2.commit()
+        expected = {"withdrawal": "ok", "acceptance": "unknown"}
+        if winner == "acceptance":
+            expected = {"withdrawal": "used", "acceptance": "ok"}
+        assert results == expected
+    finally:
+        if winner == "acceptance":
+            _cleanup_race(token_hash, owner)
+        else:
+            with engine.begin() as c:
+                set_local(c, "app.scope", "platform")
+                c.execute(text("DELETE FROM invitations WHERE id = :i"), {"i": invitation})
+                c.execute(text("DELETE FROM users WHERE id = :o"), {"o": owner})
         engine.dispose()
 
 

@@ -6,13 +6,14 @@ import type { ApiFailure, CurrentSession } from "@/api/client";
 import { createSecurityClient, type Invitation, type PlatformUser } from "@/api/security";
 
 import { type AcceptStep, AcceptView } from "./Accept";
-import { InviteForm, PrivateLink, UserList } from "./Users";
+import { InvitationList, InviteForm, PrivateLink, UserList } from "./Users";
 import {
   acceptMessage,
   actionRefusal,
   erasedText,
   eraseRequest,
   gate,
+  invitationsView,
   inviteRequest,
   oneTimeLink,
   authenticatorLink,
@@ -25,6 +26,9 @@ import {
   type UserRow,
   type UsersView,
   usersView,
+  withdrawnText,
+  withdrawRefusal,
+  withdrawRequest,
 } from "./view";
 
 const TOKEN = "t".repeat(43);
@@ -231,5 +235,42 @@ describe("accepting an invitation", () => {
     expect(acceptMessage(failure(0, "unavailable"))).toContain("No clear answer");
     expect(acceptMessage(failure(422, "password_leaked"))).toContain("public list of leaked passwords");
     expect(acceptMessage(failure(429, "rate_limited"))).toContain("Wait a minute");
+  });
+});
+
+describe("open invitations (S2-25)", () => {
+  const ID = "f1111111-2222-3333-4444-555555555555";
+  const open = { id: ID, account_name: "Third", created_at: "2026-12-25T10:05:00Z", expires_at: "2026-12-28T10:05:00Z" };
+  const rows = invitationsView({ ok: true, data: [open] });
+  const row = rows?.[0];
+  if (!row) throw new Error("no row");
+
+  it("lists each with its end time and one button, and says that the address is not stored", () => {
+    const html = renderToStaticMarkup(<InvitationList rows={rows} />);
+    expect(html).toContain("28 Dec 2026");
+    expect(html).toContain('aria-label="Withdraw the invitation for Third (f1111111)"');
+    expect(html).toContain("address is not stored");
+  });
+
+  it("never shows a failed read as an empty list", () => {
+    expect(invitationsView(failure(503))).toBeNull();
+    const failed = text(<InvitationList rows={null} />);
+    expect(failed).toContain("could not be read");
+    expect(failed).not.toContain("No open invitations.");
+    expect(text(<InvitationList rows={[]} />)).toContain("No open invitations.");
+  });
+
+  it("binds the invitation, and claims only what the answer says about it", () => {
+    expect(withdrawRequest(row)).toMatchObject({ action: "platform.invitation.withdraw", payload: { invitation_id: ID } });
+    expect(withdrawnText(row, { invitation_id: ID, result: "withdrawn" }).notice).toContain("no longer works");
+    expect(withdrawnText(row, { invitation_id: ID, result: "unchanged" }).notice).toContain("already");
+    for (const wrong of [null, { invitation_id: "other", result: "withdrawn" as const }]) {
+      expect(withdrawnText(row, wrong).error).toContain("NOT CONFIRMED");
+    }
+  });
+
+  it("explains a used invitation, and leaves a failed confirmation to the dialog", () => {
+    expect(withdrawRefusal(failure(409, "invitation_used"))).toContain("already used");
+    expect(withdrawRefusal(failure(403, "step_up_failed"))).toBeNull();
   });
 });

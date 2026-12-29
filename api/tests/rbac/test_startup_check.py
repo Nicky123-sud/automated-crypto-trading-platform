@@ -45,6 +45,8 @@ EXPECTED_ROUTES = {
     "POST /api/v1/auth/authenticator-reset/confirm": Declaration.PUBLIC,
     "GET /api/v1/platform/users": Declaration.PLATFORM_OWNER,
     "PATCH /api/v1/platform/users/{user_id}": Declaration.PLATFORM_OWNER,
+    "GET /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,  # S2-25
+    "POST /api/v1/platform/invitations/{invitation_id}/withdraw": Declaration.PLATFORM_OWNER,
     "GET /api/v1/platform/accounts": Declaration.PLATFORM_OWNER,  # S2-24
     "PATCH /api/v1/platform/accounts/{account_id}": Declaration.PLATFORM_OWNER,
     "POST /api/v1/accounts/{account_id}/viewers": Declaration.ACCOUNT_OWNER,

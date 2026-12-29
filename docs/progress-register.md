@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S2-25 (#491): the platform owner sees the open invitations and withdraws one (Claude Code, cloud session)
+- **Objective:** an invitation sent to the wrong person can be taken back.
+- **Implementation completed:** migration 0053 (`invitations.withdrawn_at`, `platform_invitations`, `platform_withdraw_invitation`); `GET /api/v1/platform/invitations`; `POST .../{id}/withdraw` with the new step-up action `platform.invitation.withdraw`; the list **Open invitations** on the Users page.
+- **Technical decisions:** a withdrawal replaces the stored hash of the token by a random value. So `accept_invitation` stays as it is and answers "unknown", also when it was already waiting for the row. Marking the row alone would have left a gap between two clocks. The hash of the address is cleared too, because nothing needs it any more.
+- **Files changed:** `db/migrations/versions/0053_open_invitations.py`, `api/src/tradeapi/admin/`, the step-up list, the audit catalogue, `web/src/features/invitations/`, tests, RUNBOOK, SECURITY_CONTROLS, THREAT_MODEL (B-35), SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Tests executed:** see the pull request.
+- **Security findings:** none open.
+- **Known limitations:** the list cannot show whom an invitation is for: the address is not stored, by design.
+- **Outstanding dependencies:** S2-24 (stacked on it); independent review and the owner's merge word (critical: sign-in, a migration with grants).
+- **Next recommended task:** S2-26 (#492).
+
 ## 2026-12-29 S2-24 (#490): a page with every trading account, and switching one off or on (Claude Code, cloud session)
 - **Objective:** the platform owner sees every account in one list and can switch one off or on in the browser.
 - **Implementation completed:** migration 0052 (`platform_accounts`, read only); `GET /api/v1/platform/accounts`; the page **Accounts** in the admin menu with **Switch off** and **Switch on**, each with the existing security-key step-up.

@@ -12,7 +12,7 @@ const [userA] = seededUsers();
 const owner = platformOwner();
 
 test("an invited person joins; the owner disables and then erases them", async ({ page, browser }) => {
-  test.setTimeout(240_000); // four authenticator codes, each usable once
+  test.setTimeout(300_000); // four authenticator codes, each usable once
   const email = `invited-${randomBytes(6).toString("hex")}@example.invalid`;
   const password = randomBytes(12).toString("hex");
   const accountName = "E2E Ledger Papa";
@@ -76,6 +76,33 @@ test("an invited person joins; the owner disables and then erases them", async (
   await authRoom(again, 2);
   await again.goto(url);
   await again.getByLabel("The email that was invited").fill(email);
+  await again.getByLabel(/^New password/).fill(password);
+  await again.getByLabel("The same password again").fill(password);
+  await again.getByRole("button", { name: "Create my login" }).click();
+  await expect(again.getByText("This invitation cannot be used.")).toBeVisible();
+
+  // S2-25: an invitation sent by mistake is withdrawn; its link is refused with the same words.
+  const mistaken = `mistaken-${randomBytes(6).toString("hex")}@example.invalid`;
+  const wrongName = `E2E Mistake ${randomBytes(3).toString("hex")}`;
+  await authRoom(page, 8);
+  await page.getByLabel("Their email").fill(mistaken);
+  await page.getByLabel("Name of their account").fill(wrongName);
+  await page.getByRole("button", { name: "Create the link" }).click();
+  await confirm(page, "platform.invite", "INVITE");
+  const deadUrl = await page.getByLabel("Invitation link").inputValue();
+  await page.getByRole("button", { name: "I have copied it" }).click();
+  const invitations = page.getByRole("table", { name: "Open invitations" });
+  await expect(invitations).toContainText(wrongName);
+  await expect(invitations).not.toContainText(accountName); // used, so not open
+  await authRoom(page, 6);
+  await page.getByRole("button", { name: new RegExp(`^Withdraw the invitation for ${wrongName}`) }).click();
+  await confirm(page, "platform.invitation.withdraw", "WITHDRAW INVITATION");
+  await expect(page.getByText(/is withdrawn\. Its link no longer works\.$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(wrongName) })).toHaveCount(0);
+  await authRoom(again, 2);
+  await again.goto("about:blank");
+  await again.goto(deadUrl);
+  await again.getByLabel("The email that was invited").fill(mistaken);
   await again.getByLabel(/^New password/).fill(password);
   await again.getByLabel("The same password again").fill(password);
   await again.getByRole("button", { name: "Create my login" }).click();

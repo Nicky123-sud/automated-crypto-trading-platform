@@ -11,6 +11,10 @@ Under ``/api/v1``, with the per-client rate limit and, on every write, the CSRF 
   400 and is audited with its reason.
 - ``POST platform/invitations`` (``platform_owner``, step-up ``platform.invite``): email and the new
   account's display name; answers the token once (256-bit, stored only as its HMAC, 72 hours).
+- ``GET platform/invitations`` (``platform_owner``; S2-25): the open ones, never a token, a link or
+  an address (only a keyed hash of the address is stored).
+- ``POST platform/invitations/{invitation_id}/withdraw`` (``platform_owner``, step-up
+  ``platform.invitation.withdraw``): its link is then refused like an unknown one.
 - ``GET platform/users`` (``platform_owner``): status only, no balances.
 - ``PATCH platform/users/{user_id}`` (``platform_owner``, step-up ``platform.user.disable`` or
   ``.enable``): disabling revokes every session of that user in the same transaction.
@@ -91,6 +95,9 @@ VIEWER_RATE_LIMITED: Final = ApiError(
     "Too many requests",
     headers={"Retry-After": "3600"},
 )
+INVITATION_USED: Final = ApiError(
+    HTTPStatus.CONFLICT, "invitation_used", "This invitation was already used"
+)
 CANNOT_CHANGE_SELF: Final = ApiError(
     HTTPStatus.CONFLICT, "cannot_change_self", "You cannot change your own access here"
 )
@@ -139,6 +146,22 @@ class InvitationOut(BaseModel):
     token: str
     accept_path: str
     expires_at: datetime
+
+
+class OpenInvitationOut(BaseModel):
+    id: UUID
+    account_name: str | None
+    created_at: datetime
+    expires_at: datetime
+
+
+class WithdrawPayload(_Body):
+    invitation_id: UUID
+
+
+class WithdrawnInvitationOut(BaseModel):
+    invitation_id: UUID
+    result: Literal["withdrawn", "unchanged"]  # unchanged: it could not be used any more
 
 
 class UserOut(BaseModel):
@@ -359,6 +382,58 @@ async def invite(body: StepUpBody, request: Request) -> JSONResponse:
     return JSONResponse(
         out.model_dump(mode="json"), status_code=HTTPStatus.CREATED, headers=NO_STORE
     )
+
+
+@platform_router.get(
+    "/invitations",
+    response_model=list[OpenInvitationOut],
+    dependencies=[requires(Declaration.PLATFORM_OWNER)],
+)
+async def open_invitations(request: Request) -> JSONResponse:
+    authz = authz_of(request)
+    async with platform_tx(auth_service(request).engine, authz) as conn:
+        rows = await store.list_invitations(conn, user_of(authz))
+    out = [
+        OpenInvitationOut(
+            id=r.id, account_name=r.account_name, created_at=r.created_at, expires_at=r.expires_at
+        ).model_dump(mode="json")
+        for r in rows
+    ]
+    return JSONResponse(out, headers=NO_STORE)
+
+
+@platform_router.post(
+    "/invitations/{invitation_id}/withdraw",
+    response_model=WithdrawnInvitationOut,
+    dependencies=PLATFORM_OWNER_WRITE,
+)
+async def withdraw_invitation(
+    invitation_id: UUID, body: StepUpBody, request: Request
+) -> JSONResponse:
+    if payload_of(WithdrawPayload, body.payload).invitation_id != invitation_id:
+        raise INVALID_PAYLOAD  # the step-up is bound to the payload, which must name this one
+    await verify_step_up(request, "platform.invitation.withdraw", body.payload, body.step_up)
+    authz = authz_of(request)
+    actor = user_of(authz)
+    async with platform_tx(auth_service(request).engine, authz) as conn:
+        result = await store.withdraw_invitation(conn, actor, invitation_id)
+        if result != "not_found":
+            await store.record_admin(
+                conn,
+                "admin.invitation.withdrawn",
+                actor,
+                None,
+                invitation=str(invitation_id),
+                result=result,
+            )
+    if result == "used":
+        raise INVITATION_USED
+    if result not in {"ok", "unchanged"}:
+        raise NOT_FOUND
+    out = WithdrawnInvitationOut(
+        invitation_id=invitation_id, result="withdrawn" if result == "ok" else "unchanged"
+    )
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
 @platform_router.get(

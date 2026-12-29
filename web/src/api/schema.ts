@@ -970,10 +970,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Open Invitations */
+        get: operations["open_invitations_api_v1_platform_invitations_get"];
         put?: never;
         /** Invite */
         post: operations["invite_api_v1_platform_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/invitations/{invitation_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Withdraw Invitation */
+        post: operations["withdraw_invitation_api_v1_platform_invitations__invitation_id__withdraw_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2390,6 +2408,26 @@ export interface components {
             /** Items */
             items: components["schemas"]["GateReasons"][];
         };
+        /** OpenInvitationOut */
+        OpenInvitationOut: {
+            /** Account Name */
+            account_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** OrderOut */
         OrderOut: {
             /**
@@ -3305,6 +3343,19 @@ export interface components {
              * Format: date-time
              */
             set_at: string;
+        };
+        /** WithdrawnInvitationOut */
+        WithdrawnInvitationOut: {
+            /**
+             * Invitation Id
+             * Format: uuid
+             */
+            invitation_id: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "withdrawn" | "unchanged";
         };
         /** WithdrawnOut */
         WithdrawnOut: {
@@ -5131,6 +5182,26 @@ export interface operations {
             };
         };
     };
+    open_invitations_api_v1_platform_invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenInvitationOut"][];
+                };
+            };
+        };
+    };
     invite_api_v1_platform_invitations_post: {
         parameters: {
             query?: never;
@@ -5151,6 +5222,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_invitation_api_v1_platform_invitations__invitation_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawnInvitationOut"];
                 };
             };
             /** @description Validation Error */

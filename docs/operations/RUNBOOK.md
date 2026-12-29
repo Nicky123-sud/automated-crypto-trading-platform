@@ -185,6 +185,8 @@ Through the API, as the platform owner in the admin context (`POST /api/v1/auth/
 | Task | Call | Step-up action and phrase |
 |---|---|---|
 | Invite | `POST /api/v1/platform/invitations` `{"payload": {"email", "account_display_name"}, "step_up": ...}` | `platform.invite`, `INVITE` |
+| List open invitations | `GET /api/v1/platform/invitations` | none |
+| Withdraw an invitation | `POST /api/v1/platform/invitations/{id}/withdraw` `{"payload": {"invitation_id"}}` | `platform.invitation.withdraw`, `WITHDRAW INVITATION` |
 | List users (status only) | `GET /api/v1/platform/users` | none |
 | Disable or enable a user | `PATCH /api/v1/platform/users/{id}` `{"payload": {"user_id", "disabled"}}` | `platform.user.disable` / `.enable`, `DISABLE USER` / `ENABLE USER` |
 | Password-reset link | `POST /api/v1/platform/users/{id}/password-reset` `{"payload": {"user_id"}}` | `platform.user.password_reset`, `RESET PASSWORD` |
@@ -192,7 +194,7 @@ Through the API, as the platform owner in the admin context (`POST /api/v1/auth/
 | List accounts (no amounts) | `GET /api/v1/platform/accounts`; page **Accounts** in the admin view | none |
 | Disable or enable an account (page **Accounts**: **Switch off**, **Switch on**) | `PATCH /api/v1/platform/accounts/{id}` `{"payload": {"account_id", "status"}}` | `platform.account.disable` / `.enable`, `DISABLE ACCOUNT` / `ENABLE ACCOUNT` |
 
-- The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, invite again; the old link stays usable until it expires (no revoke call yet).
+- The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, withdraw it at once on **Users and invitations** (**Open invitations**, **Withdraw**, phrase `WITHDRAW INVITATION`) and invite again. The old link then stops working. If the list no longer shows it, it was used: disable that user.
 - The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
 - Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
 - **What switching an account off does to open positions:** nothing is sold. New entries are refused, and an unfilled entry order is cancelled at the bot's next check. A running bot keeps its positions and stops and can still sell by its strategy. A bot that starts again while the account is off gets no approved configuration, so only the stops still sell. The monitor sends no alert about the account. If you want the positions closed, see to that first.

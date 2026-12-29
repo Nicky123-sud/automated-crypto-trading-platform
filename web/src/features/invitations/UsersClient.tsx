@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { type ApiFailure, type ApiResult, createClient } from "@/api/client";
-import { createSecurityClient, type Erased, type Invitation, type ResetLink, type StepUpProof } from "@/api/security";
+import { createSecurityClient, type Erased, type Invitation, type ResetLink, type StepUpProof, type WithdrawnInvitation } from "@/api/security";
 import type { StepUpRequest } from "@/features/security-keys/stepup";
 import { StepUpDialog } from "@/features/security-keys/StepUpDialog";
 
-import { InviteForm, PrivateLink, UserList } from "./Users";
+import { InvitationList, InviteForm, PrivateLink, UserList } from "./Users";
 import {
   actionRefusal,
   authenticatorLink,
@@ -17,6 +17,9 @@ import {
   erasedText,
   eraseRequest,
   gate,
+  type InvitationRow,
+  type InvitationsView,
+  invitationsView,
   inviteRequest,
   type OneTimeLink,
   oneTimeLink,
@@ -26,6 +29,9 @@ import {
   type UserRow,
   type UsersView,
   usersView,
+  withdrawnText,
+  withdrawRefusal,
+  withdrawRequest,
 } from "./view";
 
 interface Confirming {
@@ -40,25 +46,34 @@ export function UsersClient() {
   const client = useMemo(() => createClient(), []);
   const security = useMemo(() => createSecurityClient(), []);
   const [view, setView] = useState<UsersView>({ kind: "checking" });
+  const [invitations, setInvitations] = useState<InvitationsView | undefined>(undefined);
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [link, setLink] = useState<OneTimeLink | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = useCallback(
-    async () => gate(await client.session()) ?? usersView(await security.users()),
-    [client, security],
-  );
+  /** The two lists are read together, and one that fails does not hide the other. */
+  const load = useCallback(async () => {
+    const closed = gate(await client.session());
+    if (closed) return { users: closed, invitations: undefined };
+    const [users, open] = await Promise.all([security.users(), security.invitations()]);
+    return { users: usersView(users), invitations: invitationsView(open) };
+  }, [client, security]);
+
+  const show = useCallback((next: Awaited<ReturnType<typeof load>>) => {
+    setView(next.users);
+    setInvitations(next.invitations);
+  }, []);
 
   useEffect(() => {
     let live = true;
     void load().then((next) => {
-      if (live) setView(next);
+      if (live) show(next);
     });
     return () => {
       live = false;
     };
-  }, [load]);
+  }, [load, show]);
 
   useEffect(() => {
     if (view.kind === "signin") router.replace("/login");
@@ -75,7 +90,7 @@ export function UsersClient() {
     setConfirming(null);
     setNotice(outcome.notice ?? null);
     setError(outcome.error ?? null);
-    void load().then(setView);
+    void load().then(show);
   }
 
   function invite(event: FormEvent<HTMLFormElement>) {
@@ -145,8 +160,23 @@ export function UsersClient() {
     });
   }
 
+  function withdraw(row: InvitationRow) {
+    const request = withdrawRequest(row);
+    let answer: WithdrawnInvitation | null = null;
+    open({
+      request,
+      perform: async (proof) => {
+        const result = await security.withdrawInvitation(row.id, request.payload, proof);
+        if (result.ok) answer = result.data;
+        return result;
+      },
+      done: () => close(withdrawnText(row, answer)),
+    });
+  }
+
   function refused(failure: ApiFailure): boolean {
-    const text = actionRefusal(failure);
+    const withdrawing = confirming?.request.action === "platform.invitation.withdraw";
+    const text = (withdrawing ? withdrawRefusal : actionRefusal)(failure);
     if (text === null) return false;
     close({ error: text });
     return true;
@@ -161,6 +191,7 @@ export function UsersClient() {
       ) : view.kind === "ready" ? (
         <InviteForm error={error} onInvite={invite} />
       ) : null}
+      {view.kind === "ready" && invitations !== undefined ? <InvitationList rows={invitations} onWithdraw={withdraw} /> : null}
       {view.kind === "ready" ? (
         <p>
           Each change needs your security key. You can add one on the <Link href="/security-keys">Security keys</Link> page.

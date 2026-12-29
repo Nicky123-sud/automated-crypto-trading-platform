@@ -159,6 +159,9 @@ EVENTS: Final[dict[str, Event]] = {
     "auth.invitation.accepted": Event("access", "info", "An invitation was accepted"),
     "auth.invitation.refused": Event("access", "warning", "An invitation was refused"),
     "admin.invitation.created": Event("access", "warning", "An invitation was created", ("role",)),
+    "admin.invitation.withdrawn": Event(
+        "access", "warning", "An invitation was withdrawn", ("result",)
+    ),
     "admin.user.disabled": Event("access", "critical", "A user was disabled", ("result",)),
     "admin.user.enabled": Event("access", "warning", "A user was enabled", ("result",)),
     "admin.user.password_reset_link": Event(

@@ -19,6 +19,9 @@ export type PlatformUser = Schemas["UserOut"];
 export type Invitation = Schemas["InvitationOut"];
 export type PlatformAccount = Schemas["PlatformAccountOut"];
 export type AccountStatus = Schemas["AccountStatusOut"];
+// S2-25: the open invitations; the answer never holds a token or an address.
+export type OpenInvitation = Schemas["OpenInvitationOut"];
+export type WithdrawnInvitation = Schemas["WithdrawnInvitationOut"];
 export type UserStatus = Schemas["UserStatusOut"];
 export type ResetLink = Schemas["ResetLinkOut"];
 export type Erased = Schemas["ErasedOut"];
@@ -152,6 +155,14 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
     users: () => call<PlatformUser[]>(fetcher, "/api/v1/platform/users", { method: "GET" }),
     invite: (payload: Payload, proof: StepUpProof) =>
       send<Invitation>("POST", "/api/v1/platform/invitations", { payload, step_up: proof }),
+    invitations: () => call<OpenInvitation[]>(fetcher, "/api/v1/platform/invitations", { method: "GET" }),
+    withdrawInvitation: (invitationId: string, payload: Payload, proof: StepUpProof) =>
+      send<WithdrawnInvitation>(
+        "POST",
+        "/api/v1/platform/invitations/{invitation_id}/withdraw",
+        { payload, step_up: proof },
+        { invitation_id: invitationId },
+      ),
     setUserStatus: (userId: string, payload: Payload, proof: StepUpProof) =>
       send<UserStatus>("PATCH", "/api/v1/platform/users/{user_id}", { payload, step_up: proof }, { user_id: userId }),
     /** S2-24: every trading account, without any amount. */

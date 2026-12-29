@@ -20,6 +20,7 @@ export type Action =
   | "webauthn.revoke"
   | "capital.starting.set"
   | "platform.invite"
+  | "platform.invitation.withdraw"
   | "platform.user.disable"
   | "platform.user.enable"
   | "platform.user.password_reset"
@@ -42,6 +43,7 @@ export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" 
   "webauthn.revoke": { title: "Revoke a security key", scope: "user" },
   "capital.starting.set": { title: "Set the starting balance", scope: "user" },
   "platform.invite": { title: "Invite a person", scope: "user" },
+  "platform.invitation.withdraw": { title: "Withdraw an invitation", scope: "user" },
   "platform.user.disable": { title: "Disable a user", scope: "user" },
   "platform.user.enable": { title: "Enable a user", scope: "user" },
   "platform.account.disable": { title: "Switch an account off", scope: "user" },

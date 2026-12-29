@@ -3128,6 +3128,44 @@
         "title": "NotTradingOut",
         "type": "object"
       },
+      "OpenInvitationOut": {
+        "properties": {
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account_name",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "OpenInvitationOut",
+        "type": "object"
+      },
       "OrderOut": {
         "properties": {
           "created_at": {
@@ -5473,6 +5511,29 @@
           "effective_at"
         ],
         "title": "WaitingOut",
+        "type": "object"
+      },
+      "WithdrawnInvitationOut": {
+        "properties": {
+          "invitation_id": {
+            "format": "uuid",
+            "title": "Invitation Id",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "withdrawn",
+              "unchanged"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invitation_id",
+          "result"
+        ],
+        "title": "WithdrawnInvitationOut",
         "type": "object"
       },
       "WithdrawnOut": {
@@ -8323,6 +8384,29 @@
       }
     },
     "/api/v1/platform/invitations": {
+      "get": {
+        "operationId": "open_invitations_api_v1_platform_invitations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpenInvitationOut"
+                  },
+                  "title": "Response Open Invitations Api V1 Platform Invitations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Open Invitations",
+        "tags": [
+          "platform"
+        ]
+      },
       "post": {
         "operationId": "invite_api_v1_platform_invitations_post",
         "requestBody": {
@@ -8358,6 +8442,59 @@
           }
         },
         "summary": "Invite",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/invitations/{invitation_id}/withdraw": {
+      "post": {
+        "operationId": "withdraw_invitation_api_v1_platform_invitations__invitation_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WithdrawnInvitationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Invitation",
         "tags": [
           "platform"
         ]

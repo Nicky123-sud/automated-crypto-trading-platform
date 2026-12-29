@@ -76,6 +76,8 @@ ACTIONS: Final[dict[str, ActionSpec]] = {
     "webauthn.revoke": ActionSpec("REVOKE KEY", "user"),
     # S2-13a, decision 4: the platform owner (admin context, no account) ...
     "platform.invite": ActionSpec("INVITE", "user"),
+    # S2-25: an open invitation is taken back (bound to its id)
+    "platform.invitation.withdraw": ActionSpec("WITHDRAW INVITATION", "user"),
     "platform.user.disable": ActionSpec("DISABLE USER", "user"),
     "platform.user.enable": ActionSpec("ENABLE USER", "user"),
     # TD-54: a one-time link for a forgotten password (bound to the user id)

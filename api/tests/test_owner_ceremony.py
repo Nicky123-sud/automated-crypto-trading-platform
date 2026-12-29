@@ -168,6 +168,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "webauthn.revoke",
         # S2-13a, decision 4
         "platform.invite",
+        "platform.invitation.withdraw",  # S2-25
         "platform.user.disable",
         "platform.user.enable",
         "platform.user.password_reset",  # TD-54

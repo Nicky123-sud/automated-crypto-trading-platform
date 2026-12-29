@@ -35,6 +35,7 @@ __all__ = [
     "Erasure",
     "Invitation",
     "NewUser",
+    "OpenInvitation",
     "UserListRow",
     "ViewerRow",
     "accept_invitation",
@@ -46,18 +47,21 @@ __all__ = [
     "grant_viewer",
     "invitation_account_name",
     "list_accounts",
+    "list_invitations",
     "list_users",
     "list_viewers",
     "purge_invitation_names",
     "record_admin",
     "set_account_status",
     "set_user_disabled",
+    "withdraw_invitation",
 ]
 
 log = get_logger("tradeapi.admin")
 
 AdminAction = Literal[
     "admin.invitation.created",
+    "admin.invitation.withdrawn",  # S2-25: details carry the invitation id and the result
     "admin.user.disabled",
     "admin.user.enabled",
     "admin.user.password_reset_link",  # TD-54: details carry the user id and expiry only
@@ -89,6 +93,16 @@ Detail = str | int | bool | None
 @dataclass(frozen=True)
 class Invitation:
     id: UUID
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class OpenInvitation:
+    """Not used, withdrawn or run out. The invited address is not stored, only a keyed hash."""
+
+    id: UUID
+    account_name: str | None
+    created_at: datetime
     expires_at: datetime
 
 
@@ -166,6 +180,22 @@ async def create_invitation(
         )
     ).one()
     return Invitation(row[0], row[1])
+
+
+async def list_invitations(conn: AsyncConnection, actor: UUID) -> list[OpenInvitation]:
+    result = await conn.execute(
+        text("SELECT id, account_name, created_at, expires_at FROM platform_invitations(:a)"),
+        {"a": actor},
+    )
+    return [OpenInvitation(*row) for row in result]
+
+
+async def withdraw_invitation(conn: AsyncConnection, actor: UUID, invitation: UUID) -> str:
+    """ok | unchanged (withdrawn before, or run out) | used | not_found."""
+    result = await conn.execute(
+        text("SELECT platform_withdraw_invitation(:a, :i)"), {"a": actor, "i": invitation}
+    )
+    return str(result.scalar_one())
 
 
 async def invitation_account_name(conn: AsyncConnection, token_hash: str) -> str | None:
