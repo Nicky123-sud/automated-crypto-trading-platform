@@ -21,6 +21,8 @@ COPY api api
 # Workspace members since S3-02 and S4-02: `uv sync --locked` needs every member to verify the lock
 # file. Without them this image does not build (found by the first full local start, #321).
 COPY backtest backtest
+# Research only (S5-02): its definition is in the lock file, its code is in no image.
+COPY ml/pyproject.toml ml/pyproject.toml
 COPY risk risk
 RUN uv sync --locked --no-dev --no-install-project
 

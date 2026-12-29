@@ -111,6 +111,7 @@ def to_markdown(report: Mapping[str, Any]) -> str:
         f"- Starting balance: {report['start_balance']['value']} USDT,"
         f" {report['start_balance']['label']}",
         f"- Variants tried: {report['trials']}",
+        *([rpt.exchange_rules_text(report)] if "exchange_rules" in report else []),
         "",
         *(f"- {reason}" for reason in report["verdict"]["reasons"]),
         "",
@@ -234,8 +235,11 @@ def main(
         minutes=minutes.digests,
     )
     built["inputs_hash"] = hashed
-    built["missing_minutes"] = dict(minutes.missing)
-    built["not_simulated"] = list(rpt.NOT_SIMULATED)
+    built |= {
+        "missing_minutes": dict(minutes.missing),
+        "exchange_rules": rpt.exchange_rules(args.markets, rules),
+        "not_simulated": list(rpt.NOT_SIMULATED),
+    }
     catalog_row = Run(
         strategy=name,
         run_kind="walk_forward",

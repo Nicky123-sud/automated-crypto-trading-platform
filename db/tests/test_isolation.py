@@ -159,6 +159,11 @@ PER_ACCOUNT = {
         "INSERT INTO alerts (account_id, kind, severity) VALUES (:a, 'halted', 'warning')",
         "kind = kind",
     ),
+    # TD-68 (0043): who the account owner gave access to (functions write it in use).
+    "viewer_access": (
+        "INSERT INTO viewer_access (account_id, email_hash) VALUES (:a, 'probe')",
+        "email_hash = email_hash",
+    ),
     "account_memberships": (
         "INSERT INTO account_memberships (account_id, user_id, role) VALUES (:a, :u, 'viewer')",
         "role = role",

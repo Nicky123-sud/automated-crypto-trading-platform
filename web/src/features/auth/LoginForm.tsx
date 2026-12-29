@@ -87,6 +87,7 @@ export function LoginForm() {
             required
           />
           <button type="submit" disabled={busy}>Sign in</button>
+          <p className="muted">Lost your authenticator? Ask the person who invited you.</p>
         </form>
       )}
       {error ? <p role="alert">{error}</p> : null}

@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/api/client";
 
 import { done, mistake, refusal } from "./password";
-import { PasswordForm, SettingsLinks } from "./Settings";
+import { AuthenticatorLine, PasswordForm, SettingsLinks } from "./Settings";
 
 /** The signed-in person's own settings. Passwords are read from the form once and never kept. */
 export function SettingsClient() {
@@ -15,6 +15,17 @@ export function SettingsClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [changedAt, setChangedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void client.session().then((result) => {
+      if (live && result.ok) setChangedAt(result.data.authenticator_changed_at ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [client]);
 
   async function change(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,6 +54,7 @@ export function SettingsClient() {
     <div className="page">
       <h1>Settings</h1>
       <PasswordForm busy={busy} error={error} notice={notice} onSubmit={(event) => void change(event)} />
+      <AuthenticatorLine changedAt={changedAt} />
       <SettingsLinks />
     </div>
   );

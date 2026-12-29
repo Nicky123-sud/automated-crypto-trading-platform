@@ -10,7 +10,17 @@ import psycopg
 
 from engine.downloader.store import TIMEFRAMES, Gap
 
-__all__ = ["GAP_SQL", "STATUS_SQL", "bounds", "record_gaps", "record_success"]
+__all__ = [
+    "GAP_SQL",
+    "SILENCE_LEFT_SQL",
+    "SILENCE_SQL",
+    "STATUS_SQL",
+    "bounds",
+    "record_gaps",
+    "record_success",
+    "seconds_of_silence",
+    "silence",
+]
 
 STATUS_SQL: Final = (
     "INSERT INTO market_data_status (exchange, symbol, series, newest_at)"
@@ -44,6 +54,27 @@ def bounds(
         (exchange, pair, timeframe),
     ).fetchone()
     return None if row is None or row[0] is None else (row[0], row[1])
+
+
+# How long the exchange may not be asked, 0 if it may (TD-65). The recorder uses both as well.
+SILENCE_LEFT_SQL: Final = (
+    "SELECT ceil(extract(epoch FROM least(clock_timestamp() + interval '3 days',"
+    " greatest(clock_timestamp(), quiet_until)) - clock_timestamp()))::int FROM market_rounds"
+)
+SILENCE_SQL: Final = "SELECT market_silence(%s::integer)"
+
+
+def seconds_of_silence(conn: Connection) -> int | None:
+    """How long the exchange may not be asked, 0 if it may. ``None``: the row is not there, so
+    nobody can say."""
+    row = conn.execute(SILENCE_LEFT_SQL).fetchone()
+    return None if row is None else int(row[0])
+
+
+def silence(conn: Connection, seconds: int) -> None:
+    """Nobody on this computer asks the exchange for ``seconds``: the practice feed neither."""
+    conn.execute(SILENCE_SQL, (seconds,))
+    conn.commit()
 
 
 def record_success(

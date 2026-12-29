@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 
 import { PasswordField } from "@/components/PasswordField";
+import { when } from "@/features/security-keys/keys";
 import styles from "@/features/security-keys/security.module.css";
 
 /** The Settings page (S2-23), presentational only. */
@@ -42,11 +43,19 @@ export function PasswordForm({ busy, error, notice, onSubmit }: FormProps) {
   );
 }
 
+/** TD-70. Nothing is said when it was never replaced, or when the session could not be read. */
+export function AuthenticatorLine({ changedAt }: { changedAt: string | null }) {
+  return changedAt ? (
+    <p className="muted">Your authenticator app was last replaced with a one-time link on {when(changedAt)}.</p>
+  ) : null;
+}
+
 /** Only pages that exist. A later ticket adds its page here. */
 export const SETTINGS_PAGES = [
   { href: "/security-keys", label: "Security keys", about: "Add, name and revoke the keys that confirm important actions." },
   { href: "/sessions", label: "Your sessions", about: "See where you are signed in, and end a session." },
   { href: "/exchange-key", label: "Exchange key", about: "Save, check or delete the testnet key of your account." },
+  { href: "/read-only-access", label: "Read-only access", about: "Let somebody look at your account, and end that again." },
 ] as const;
 
 export function SettingsLinks() {

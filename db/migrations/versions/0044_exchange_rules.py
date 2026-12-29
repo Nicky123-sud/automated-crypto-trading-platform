@@ -10,7 +10,7 @@ only reads it. Nothing here changes the rules the platform uses.
 ``alerts``: one new kind, ``exchange_rules_changed``. The downgrade removes the alerts of that kind.
 
 Revision ID: 0044
-Revises: 0039
+Revises: 0043
 Create Date: 2026-12-28
 """
 
@@ -19,7 +19,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0044"
-down_revision = "0039"
+down_revision = "0043"
 branch_labels = None
 depends_on = None
 
