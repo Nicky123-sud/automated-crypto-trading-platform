@@ -4,7 +4,7 @@
  * What each alert means and what to do is docs/operations/MONITORING_AND_ALERTING.md, in short.
  */
 import type { ApiResult } from "@/api/client";
-import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer } from "@/api/reads";
+import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, SignInNotices } from "@/api/reads";
 import { type Gate, gate, label, type Label, type ListView, text } from "@/features/orders/view";
 import { utcSecond } from "@/lib/time";
 
@@ -117,20 +117,32 @@ export interface BellView {
   name: string;
 }
 
-/** The bell never looks calm when the count is unknown or nobody is watching. */
-export function bellView(result: ApiResult<AlertCount> | null): BellView {
-  if (result === null) return { mark: null, critical: false, name: "Notifications: checking" };
-  if (!result.ok) {
-    return { mark: "?", critical: false, name: "Notifications: count unavailable" };
-  }
-  const { unseen, critical, watching } = result.data;
-  const watched = watching === "running";
+/**
+ * The bell never looks calm when a count is unknown or nobody is watching. `alerts` is "none" where
+ * no account's alerts are shown: in the admin view, and for a person without an account.
+ */
+export function bellView(
+  alerts: ApiResult<AlertCount> | null | "none",
+  signIn: ApiResult<SignInNotices> | null,
+): BellView {
+  if (alerts === null || signIn === null) return { mark: null, critical: false, name: "Notifications: checking" };
+  const count = alerts !== "none" && alerts.ok ? alerts.data : null;
+  const unseen = count?.unseen ?? 0;
+  const critical = count?.critical ?? 0;
+  const own = signIn.ok ? signIn.data.unseen : 0;
+  const noCount = alerts !== "none" && !alerts.ok;
+  const unwatched = count !== null && count.watching !== "running";
+  const total = unseen + own;
   const parts = [
-    unseen === 0 ? "none to see" : `${unseen} not seen${critical > 0 ? `, ${critical} critical` : ""}`,
-    ...(watched ? [] : ["nobody is watching the bot"]),
+    ...(unseen > 0 ? [`${unseen} not seen${critical > 0 ? `, ${critical} critical` : ""}`] : []),
+    ...(own > 0 ? [`${own} about your sign-in`] : []),
+    ...(total === 0 && signIn.ok && !noCount ? ["none to see"] : []),
+    ...(noCount ? ["count unavailable"] : signIn.ok ? [] : ["sign-in notices unavailable"]),
+    ...(unwatched ? ["nobody is watching the bot"] : []),
   ];
+  const calm = signIn.ok && !noCount;
   return {
-    mark: unseen > 0 ? (unseen > 99 ? "99+" : String(unseen)) : watched ? null : "!",
+    mark: total > 0 ? (total > 99 ? "99+" : String(total)) : calm ? (unwatched ? "!" : null) : "?",
     critical: critical > 0,
     name: `Notifications: ${parts.join("; ")}`,
   };

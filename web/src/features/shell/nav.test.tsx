@@ -49,6 +49,10 @@ describe("sidebar", () => {
     expect(entriesFor(NAV, "admin").find((e) => e.label === "Orders")?.otherView).toBe("Account view");
   });
 
+  it("links Notifications in both views: a person's own sign-in notices belong to no account", () => {
+    for (const context of ["viewer", "admin"] as const) expect(sidebar(context)).toContain('href="/notifications"');
+  });
+
   it("lists Users in the admin view only", () => {
     expect(sidebar("admin")).toContain('href="/users"');
     expect(sidebar("viewer")).not.toContain("Users and invitations");

@@ -27,6 +27,8 @@ from tradeapi.admin.store import purge_invitation_names
 from tradeapi.alerts.routes import count_router as alert_count_router
 from tradeapi.alerts.routes import router as alerts_router
 from tradeapi.audit.activity import router as activity_router
+from tradeapi.auth.notices import read_router as notices_read_router
+from tradeapi.auth.notices import router as notices_router
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
@@ -188,6 +190,8 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(auth_session_router)
+    app.include_router(notices_read_router)
+    app.include_router(notices_router)
     # S2-05: hardware keys and step-up. The ping endpoint exists only outside production.
     app.state.webauthn = settings.webauthn
     # S2-07: live prices. The clock is the TOTP clock (frozen in tests); origins gate WebSockets.

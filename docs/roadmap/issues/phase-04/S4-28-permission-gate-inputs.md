@@ -30,6 +30,7 @@ VERIFIED at `2af61a9`: only `config_effective` is set, in `riskengine/configurat
 ## Progress
 - **Step 1:** ADR-019 names one source and one age limit for each input.
 - **Step 2:** volatility, spread, depth, data age and exchange health are measured for practice accounts (instruction 4; `depth_band_fraction` is used, not dropped).
+- **Step 3 (branch):** the record of a passed strategy test, its approval by the owner, and the risk service that checks it and the running code at every request (instruction 3).
 - **Open, each waiting for the owner (the eight questions of ADR-019, #223):** instructions 2, 3, 5 and 6, and every input of a testnet account.
 
 ## Implementation scope

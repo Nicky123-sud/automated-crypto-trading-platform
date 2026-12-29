@@ -4,7 +4,7 @@ import { Icon } from "@/components/Icon";
 
 import type { BellView } from "./view";
 
-/** Sent by the page after a mark, so that the bell counts again at once. */
+/** Sent by the page after either kind of mark, so that the bell counts again at once. */
 export const ALERTS_CHANGED = "alerts-changed";
 
 /** The number is read with its meaning; the mark alone is only for the eye. */

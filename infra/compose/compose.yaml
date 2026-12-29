@@ -83,6 +83,8 @@ services:
       # or empty means every entry is refused (RefuseAllRiskClient), never an unchecked entry.
       RISK_SERVICE_KEY: ${RISK_SERVICE_KEY:-}
       TRADEPLAT_RISK_URL: http://risk:8100
+      # S4-28: the image above, for the hash of the code this bot runs (a test keeps them equal).
+      TRADEPLAT_BOT_IMAGE: freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837
       TRADEPLAT_ACCOUNT_ID: ${TRADEPLAT_ACCOUNT_ID:-}
     volumes:
       - ../../engine/config:/freqtrade/config:ro
@@ -218,6 +220,10 @@ services:
       TRADEPLAT_RISK_CONFIG: /opt/config/risk.toml
       # ADR-017: the exchange filters practice orders must meet.
       TRADEPLAT_PRACTICE_FILTERS: /opt/config/practice_filters.toml
+      # S4-28 (ADR-019): the strategy code the bot runs, hashed here, not asked of the bot. A strategy
+      # test counts only for exactly this code and the bot's pinned image (a test keeps them equal).
+      TRADEPLAT_STRATEGY_CODE: /opt/strategy-code
+      TRADEPLAT_BOT_IMAGE: freqtradeorg/freqtrade:2026.11@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837
       # S2-16: the same declaration and bot configuration the API checks. Unless they verify, every
       # entry is refused (environment_unverified); exits are never affected.
       API_ENV: ${API_ENV:-production}
@@ -230,6 +236,9 @@ services:
       - ../../engine/config:/opt/engine-config:ro
       - ../../config/risk.toml:/opt/config/risk.toml:ro
       - ../../config/practice_filters.toml:/opt/config/practice_filters.toml:ro
+      - ../../engine/user_data/strategies:/opt/strategy-code/strategies:ro
+      - ../../engine/strategy:/opt/strategy-code/strategy:ro
+      - ../../libs/tradecore/src/tradecore:/opt/strategy-code/tradecore:ro
     read_only: true
     tmpfs:
       - /tmp
