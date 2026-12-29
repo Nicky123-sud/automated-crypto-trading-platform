@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-76 |
 | Phase | 3: Trading research and backtesting |
-| State | **SPEC**, written 29 Dec 2026 from a finding of the owner's laptop runs (PR #459). Not READY: the owner chooses first |
+| State | **READY** (marked by Claude Web on 29 Dec 2026). Written that day from a finding of the owner's laptop runs (PR #459). Built and reviewed; it waits for the owner's "merge N" |
 | GitHub | #463 (filed 29 Dec 2026) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
 | Depends on | S3-04 (#50), S3-05 (#51), S3-14 (#323) |
@@ -29,6 +29,8 @@ Every missing candle refuses a run (S3-04, decision 4). On 24 March 2023 Binance
 No choice of dates avoids it: G1 needs all of 2022 and at least three years.
 
 ## Choices for the owner
+**Answered:** choice 1 (owner, 29 Dec 2026, 06:27:38 UTC, on a decision card: "4h first, up to today; 1h later"; A80).
+
 1. **Judge the two 4h runs now, and allow this one named hour for the 1h runs later (recommended).** A short list in the repository names the exact candles that Binance itself does not have. A run passes over those and refuses any other gap, as today. The four declarations stay as they are.
 2. **Drop the two 1h runs.** The declaration is then changed before any run, with the reason.
 3. **Wait with all four until the 1h question is solved.**

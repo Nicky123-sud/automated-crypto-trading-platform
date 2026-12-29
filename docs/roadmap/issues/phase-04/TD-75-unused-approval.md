@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-75 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, written 29 Dec 2026 from a finding of the owner's laptop runs (PR #459). Not READY: the owner chooses first |
+| State | **READY** (marked by Claude Web on 29 Dec 2026). Written that day from a finding of the owner's laptop runs (PR #459). Built and reviewed; it waits for the owner's "merge N" |
 | GitHub | #462 (filed 29 Dec 2026) |
 | Labels | `priority:medium`, `type:bug`, `area:risk`, `area:trading` |
 | Depends on | ADR-017, S4-09 (#67), S4-21 (#322) |
@@ -35,6 +35,8 @@ VERIFIED in the code: the same happens when Freqtrade drops an entry after the a
 Also VERIFIED: the same request sent again gets its **first** answer, even if the account has been halted since. The bot's own halt check just before the order is what stops that entry, so it must stay the last step.
 
 ## Choices for the owner
+**Answered:** choice 1 (owner, 29 Dec 2026, 06:27:49 UTC, on a decision card: "Yes, the bot reports it"; A79).
+
 1. **The bot reports an approval it will not use (recommended).** It first forgets the approval, then sends a signed report that names the request. From then on the service refuses that request for ever and no longer counts it. This covers all four causes. Cost: a new report and a migration.
 2. **The bot asks once more with the same request.** Within 10 seconds of its first try it sends the identical request and takes the recorded answer. The reservation keeps its meaning and no migration is needed. It covers a late answer only, and the bot looks again after about 5 seconds, so on a slow computer the 10 seconds may already be over.
 3. **Leave it.** A slow moment stops one pair for up to 15 minutes.

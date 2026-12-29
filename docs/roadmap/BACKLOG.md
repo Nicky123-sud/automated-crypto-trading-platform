@@ -79,12 +79,12 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S2-06](issues/phase-02/S2-06-audit-hash-chain.md) ⚠ #40 | Hash-chained audit log and verifier (migration 0005 planned). **DONE** (PR #138, `813c498`, 7 Dec 2026) | critical | S2-02, S2-03 | FR-31 (Provisional: grants plus hash-chaining) |
 | [S2-07](issues/phase-02/S2-07-live-price-relay.md) #41 | Public live-price relay through Redis. **DONE** (PR #153, `5bc5396`; issue open for the owner's 24-hour run) | high | S2-01; S1-09 recorder patterns | FR-05 (live prices by WebSocket) |
 | [S2-08](issues/phase-02/S2-08-read-endpoints.md) #42 | Read-only market, portfolio and halt endpoints. **DONE** (PR #158, `b985d60`) | high | S2-04, S2-07 | FR-07, FR-08 (data), FR-09 (read only) |
-| [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation. **DONE** (PR #160, `4a7773c`; issue open for the owner's local login check) | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
+| [S2-09](issues/phase-02/S2-09-web-foundation.md) #43 | Next.js dashboard foundation. **DONE** (PR #160, `4a7773c`; #43 closed on the tests in CI, A81) | high | S2-08; Next.js, React, TypeScript, ESLint, Vitest and openapi-typescript approved in the tooling inventory | FR-07, NFR-08 |
 | [S2-10](issues/phase-02/S2-10-overview-screens.md) #44 | Overview screens, phone-first. **DONE** (PR #170, `6a69693`; chart: Lightweight Charts 5.3.0, approved by the owner 8 Dec); follow-ups TD-23 to TD-26 | high | S2-09, TD-10 | FR-07, FR-08 (view, partial), NFR-08 |
 | [S2-11](issues/phase-02/S2-11-ci-web-e2e-dast.md) #45 | CI: web checks, Playwright, Trivy, ZAP. **DONE** (PR #181, `e07614d`) | critical | S2-09, S2-10; Trivy and OWASP ZAP pinned in the tooling inventory | NEW-5, NFR-10 |
 | [S2-13](issues/phase-02/S2-13-invitations-user-admin.md) ⚠ #110 | Invitations and user administration (multi-user). Split: **S2-13a DONE** (PR #171, `b9026cb`); **S2-13b** (screens) **DONE** (PR #406, `42c2cfc`) | critical | S2-04, S2-05 | NEW-8, FR-01, FR-02 |
 | [TD-02](issues/phase-02/TD-02-free-text-log-redaction.md) #113 | Log redaction: name=value secrets in free text, and `signature`. **DONE** (PR #157, `8852eaf`) | high | S2-01 | NFR-03 |
-| [TD-03](issues/phase-02/TD-03-trusted-proxy-client-ip.md) ⚠ #127 | Trusted-proxy client IP and per-email rate limit for `/api/v1/auth`. **DONE** (PR #169, `226ad02`; the issue waits for the owner's check) | medium | S2-03 (DONE); before S6-02 or any deployment behind a proxy | FR-01, NFR-03 |
+| [TD-03](issues/phase-02/TD-03-trusted-proxy-client-ip.md) ⚠ #127 | Trusted-proxy client IP and per-email rate limit for `/api/v1/auth`. **DONE** (PR #169, `226ad02`; #127 closed on the test with two addresses, A81) | medium | S2-03 (DONE); before S6-02 or any deployment behind a proxy | FR-01, NFR-03 |
 | [TD-07](issues/phase-02/TD-07-crypto-shredding-erasure.md) ⚠ #140 | Personal-data erasure by crypto-shredding (A48, nine owner conditions). **DONE** (PR #173, `41c510d`) | critical | S2-06 (DONE), S2-13a; A48 | FR-01, FR-31, NEW-8, NFR-03 |
 | [TD-06](issues/phase-02/TD-06-audit-lock-timeout.md) ⚠ #139 | Audit chain lock contention: audit rows last, `lock_timeout`. **DONE** (PR #155, `7226796`) | high | S2-06 (DONE); before engine code writes audit rows | FR-31, NFR-01 |
 | [TD-08](issues/phase-02/TD-08-rbac-ledger-probes.md) #141 | RBAC probes for the capital ledger; later per-account tables join the probes. **DONE** (PR #148, `e67fe48`) | medium | S2-04 (DONE) | FR-02, NEW-8 |
@@ -172,7 +172,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-71](issues/phase-03/TD-71-daily-pause-in-backtest.md) ⚠ #451 | The backtest stops for the day after a 2% loss, like the risk engine. **READY** (filed 28 Dec 2026) | high | S3-16 (#424) | NEW-2, FR-16, FR-22, A5 |
 | [TD-74](issues/phase-03/TD-74-slow-gap-check.md) ⚠ #464 | The check for missing candles takes minutes on a long history. **IN REVIEW** (filed 29 Dec 2026) | high | S3-15 (#324) | FR-05, NFR-05 |
 | [TD-46](issues/phase-03/TD-46-slippage-candle-size.md) ⚠ #353 | Charge the same slippage whatever the candle size. **DONE** (PR #357, `43f5213`) | high | S3-14 (#323) for the 15m and 4h candles | Owner directive, 24 Dec 2026 (realistic fees and slippage); G1, #64 |
-| [TD-76](issues/phase-03/TD-76-hour-binance-never-traded.md) ⚠ #463 | Runs on 1h candles pass over the one hour of 24 March 2023 that Binance never traded. **SPEC** (filed 29 Dec 2026): the owner chooses the way first | high | S3-04 (#50) | FR-16, FR-17 |
+| [TD-76](issues/phase-03/TD-76-hour-binance-never-traded.md) ⚠ #463 | Runs on 1h candles pass over the one hour of 24 March 2023 that Binance never traded. **READY** (owner's choice of 29 Dec 2026, A80), built and reviewed: PASS; waits for the owner's "merge N" | high | S3-04 (#50) | FR-16, FR-17 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
 
@@ -231,7 +231,8 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-67](issues/phase-04/TD-67-stricter-limits-per-account.md) ⚠ #447 | An account can choose stricter risk limits than the platform. **SPEC** (filed 28 Dec 2026) | high | S4-03 to S4-05 (DONE), S4-17 (#297) | ADR-012, FR-21, FR-22, FR-23, A27 |
 | [TD-69](issues/phase-04/TD-69-exchange-rules-current.md) ⚠ #449 | Notice when Binance changes the order rules of a pair. **READY** (filed 28 Dec 2026) | medium | S4-28 step 2 (#426) | FR-19, NEW-6 |
 | [TD-72](issues/phase-04/TD-72-freqtrade-next-release.md) ⚠ #452 | Move to the next Freqtrade release and look at the 13 accepted findings again. **SPEC** (filed 28 Dec 2026) | medium | TD-53 (#378, DONE) | NFR-03, P3 |
-| [TD-75](issues/phase-04/TD-75-unused-approval.md) ⚠ #462 | An approval the bot never used stops blocking its pair for 15 minutes. **SPEC** (filed 29 Dec 2026): the owner chooses the way first | medium | ADR-017 | NFR-05, NFR-06 |
+| [TD-75](issues/phase-04/TD-75-unused-approval.md) ⚠ #462 | An approval the bot never used stops blocking its pair for 15 minutes. **READY** (owner's choice of 29 Dec 2026, A79), built and reviewed: PASS; waits for the owner's "merge N" | medium | ADR-017 | NFR-05, NFR-06 |
+| [TD-78](issues/phase-04/TD-78-losses-per-strategy.md) ⚠ #480 | Two strategies on one account each count their own losses. **SPEC** (29 Dec 2026); needed only before two strategies are approved for one account | medium | S4-28 (#426), S3-16 (#424) | ADR-008, ADR-018 |
 
 ### Phase 5: Machine learning (conditional)
 

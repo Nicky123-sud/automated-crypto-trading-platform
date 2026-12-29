@@ -71,16 +71,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
-## 2026-12-29 Tickets TD-75 and TD-76 from the owner's laptop runs (Claude Web, cloud session)
-- **Objective:** two findings of PR #459 become tickets the owner can decide on.
-- **Implementation completed:** documents only: the ticket files and two rows in the backlog. Both are SPEC.
-- **Technical decisions:** none taken. TD-75 asks how an approval that the bot will not use stops counting as exposure. TD-76 asks whether the 1h runs may pass over the one hour that Binance never traded.
-- **Files changed:** `docs/roadmap/issues/phase-04/TD-75-unused-approval.md`, `docs/roadmap/issues/phase-03/TD-76-hour-binance-never-traded.md`, `docs/roadmap/BACKLOG.md`.
-- **Tests executed (VERIFIED, cloud session):** the bot's client, the risk service and a real database with the first answer held back for 1.3 s: refused for the bot, recorded as approved, the pair blocked after 14 minutes and free after 16. Binance's public host has no 1h candle for 24 March 2023, 13:00 UTC. The governance check passes.
+## 2026-12-29 The owner's answers of 29 December, three tickets and the Phase 4 report draft (Claude Web, cloud session)
+- **Objective:** the owner's decisions of 29 Dec 2026 stand in the register, and the documents say what is decided, built and open.
+- **Implementation completed:** documents only. Decisions A78 to A81; ADR-019 with four of its eight questions answered; the tickets TD-75 (#462), TD-76 (#463) and TD-78 (#480); the choices of #426 as they were put to the owner; a draft of the Phase 4 completion report (#299) with the verdict **awaiting**.
+- **Technical decisions:** none beyond the owner's. In THREAT_MODEL two rows were called B-32; the one of TD-70 is now B-34.
+- **Files changed:** `docs/decision-register.md`, ADR-019, THREAT_MODEL, BACKLOG, the ticket files, `docs/reports/PHASE_4_COMPLETION_REPORT.md`, this file.
+- **Tests executed (VERIFIED, cloud session):** for TD-75, the bot's client, the risk service and a real database with the first answer held back for 1.3 s: refused for the bot, recorded as approved, the pair blocked after 14 minutes and free after 16. For TD-76, Binance's public host has no 1h candle for 24 March 2023, 13:00 UTC. The governance check passes.
 - **Security findings:** none.
-- **Known limitations:** no code changed, so both findings stand.
-- **Outstanding dependencies:** OWNER DECISION REQUIRED on both tickets.
-- **Next recommended task:** the merges the owner approved on 28 Dec 2026.
+- **Known limitations:** no code changes here. The report is not signed, and Phase 4 is not complete.
+- **Outstanding dependencies:** governance documents, so the owner's "merge N". OWNER DECISION REQUIRED: questions 1, 2, 4 and 8 of ADR-019, the thresholds (#64), the stop limits (#425) and the sideways rule (#223).
+- **Next recommended task:** the record that makes a passed strategy test count (#426).
 
 ## 2026-12-28 TD-67 Part A (#447): an account's own stricter risk limits, database and risk service (Claude Web, cloud session)
 - **Objective:** an account's owner can lower their own risk per trade, daily loss and drawdown. 0.5%, 2% and 10% stay the most that is ever allowed.
@@ -122,7 +122,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Technical decisions:** A77 holds the owner's two answers. The ticket says two routes; there are three, because showing the secret and confirming it are separate calls. The challenge for the person's key is kept in the link's row, not in `webauthn_challenges`, so it cannot be used anywhere else. The key rule is also enforced by the database, when the secret is prepared, read and put in place, so a key registered in between is needed too. The ticket says the last used time step is cleared; it is set to the step of the code that confirmed the new app, so that code is not good a second time. The link opens `/reset`, told apart by the name of its token, so the sign-in gate is unchanged. Wrong passwords, keys, codes and emails all count towards the five tries.
 - **Files changed:** `db/migrations/versions/0046_lost_authenticator.py`, `api/src/tradeapi/admin/authenticator_reset.py`, `api/src/tradeapi/auth/authenticator_links.py`, `api/src/tradeapi/owner/stepup.py` (the key check is shared; its rules are unchanged), `password_reset.py`, the session answer, `web/src/features/lost-authenticator/`, Users, sign-in, shell and Settings, tests, SECURITY_CONTROLS, THREAT_MODEL, RUNBOOK, RUN_IN_BROWSER, DATABASE_ARCHITECTURE, the decision register.
 - **Tests executed (VERIFIED, cloud session):** API suite 2141 passed, database suite 1057, risk suite 1010, web suite 1082; lint, types, build and governance check clean. Among them, with a software key that signs for real: foreign, revoked, tampered, replayed, expired and other-site answers, and a step-up challenge used here; nine refusals, each byte for byte the same after one password check; the fifth wrong try; the old app after the change; the confirming code twice; two uses at once and a password link made at the same moment; 24 hours less and plus one second; the down migration. The new pages pass the accessibility checks (both themes, keyboard, 320 to 1440 px).
-- **Security findings:** none open. A login **without** a security key is given to whoever has both the link and the password; only the platform owner's check of the person stands in between (THREAT_MODEL B-32, RUNBOOK 8.2).
+- **Security findings:** none open. A login **without** a security key is given to whoever has both the link and the password; only the platform owner's check of the person stands in between (THREAT_MODEL B-34, RUNBOOK 8.2).
 - **Known limitations:** the browser test with a real sign-in (`lost-authenticator.keys.spec.ts`) runs only in CI and has NOT run yet. A person who lost the security key as well needs the command on the owner's computer first. Someone who still has the old app cannot change to a new phone by themselves (not in this ticket).
 - **Outstanding dependencies:** none on `main`; 0046 follows 0044, and 0045 (#447) will follow 0046. The independent review passed; critical (sign-in, a migration), and the owner approved the merge on 28 Dec 2026 (19:38 UTC, on a decision card), once the browser test is green.
 - **Next recommended task:** a small ticket for changing the authenticator while the old one still works.
