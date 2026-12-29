@@ -56,8 +56,9 @@ __all__ = [
 
 # v2: slippage on 1-minute volume and ATR (TD-46). v3: the exposure cap per pair, refused entries
 # by reason and the rules that are not simulated (S3-16). v4: the daily pause (TD-71), counted as
-# ``daily_pause`` among the fills of each cost level.
-REPORT_VERSION: Final = "s3-04/v4"
+# ``daily_pause`` among the fills of each cost level. v5: every metric per pair (ADR-013), for the
+# G1 verdict of each pair.
+REPORT_VERSION: Final = "s3-04/v5"
 BALANCE_LABEL: Final = "simulated (dry-run); not a real balance"
 MIN_TRADES_FOR_VERDICT: Final = 30
 # Rules of the platform that no backtest applies. Each can only stop entries, but a stopped entry
@@ -344,6 +345,27 @@ def _split(trades: Sequence[Trade], keys: Sequence[str]) -> dict[str, dict[str, 
     return out
 
 
+def _metrics_by_pair(  # noqa: PLR0913, PLR0917 - the level's fills, the data and the period
+    fills: Sequence[Fill],
+    candles: Mapping[str, Sequence[Candle]],
+    start_balance: Decimal,
+    step: timedelta,
+    start: datetime,
+    end: datetime,
+    closed_at: Closed,
+) -> dict[str, dict[str, Any]]:
+    """The same run seen through each pair: its trades alone, on the whole starting balance."""
+    out: dict[str, dict[str, Any]] = {}
+    for pair, series in sorted(candles.items()):
+        own = [f for f in fills if f.pair == pair]
+        acc = account(own, {pair: series}, start_balance, closed_at=closed_at, step=step)
+        out[pair] = {
+            "fills_by_status": dict(acc.counts),
+            "metrics": metrics_of(acc.equity, acc.trades, step, start, end),
+        }
+    return out
+
+
 def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
     *,
     strategy: str,
@@ -396,6 +418,9 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
             "metrics": strategy_metrics,
             "baselines": baselines,
             "by_pair": _split(acc.trades, acc.pairs),
+            "metrics_by_pair": _metrics_by_pair(
+                level.fills, candles, start_balance, step, start, end, closed_at
+            ),
             "by_regime": _split(
                 acc.trades,
                 [
@@ -498,6 +523,20 @@ def to_json(report: Mapping[str, Any]) -> bytes:
     return canonical(report)
 
 
+def pairs_table(by_pair: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The two verdicts of each pair (``backtest.pairs``) as Markdown lines."""
+    return [
+        "",
+        "| Pair | Own trades | With the whole run (counts, A84) | Criteria not met |",
+        "|---|---|---|---|",
+        *(
+            f"| {pair} | {v['own_verdict']} | {v['with_whole_run']}"
+            f" | {', '.join(v['failed']) or 'none'} |"
+            for pair, v in by_pair.items()
+        ),
+    ]
+
+
 def _refused_text(report: Mapping[str, Any]) -> str:
     refused = report["entries_refused"]
     if refused is None:
@@ -527,6 +566,7 @@ def to_markdown(report: Mapping[str, Any]) -> str:
     if "g1" in report:  # S3-11 Part A: the runner adds the G1 verdict and its reasons
         lines.append(f"- G1 verdict: **{report['g1']['verdict']}**")
         lines += [f"  - {reason}" for reason in report["g1"]["reasons"]]
+        lines += pairs_table(report["g1_by_pair"])
     lines.append("")
     names = list(report["costs"]["x1"]["metrics"])
     for level, data in report["costs"].items():

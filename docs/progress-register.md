@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0046 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0047 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -71,6 +71,28 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 TD-75 (#462): the bot gives back an approval it will not use (Claude Code, cloud session)
+- **Objective:** a pair is free at the bot's next try when its approval arrived too late or was dropped, and exposure never counts less than what the bot can still buy.
+- **Implementation completed:** the bot's client forgets such an approval and reports its request at the start of the next loop, before the next entry is asked for. New route `POST /v1/practice/unused-approvals`, migration 0047 (`practice_unused_approvals`, one function, one trigger on two tables, and `practice_exposure` replaced). The service's books and the dashboard's exposure use the same condition.
+- **Technical decisions:** the owner chose this on 29 Dec 2026, 06:27 UTC, on a decision card ("Yes, the bot reports it"). A report that arrives before its request leaves a refusal in its place, so the request can never be approved afterwards. An approval with an order or a fill is not given back. An order or a fill that arrives after all is booked, counted and halts the account at L2: refusing it would hide coins the bot holds. The halt check stays the last step before an order, and nothing is sent in the middle of an entry.
+- **Files changed:** `engine/strategy/risk_http.py`, `base.py`, `guards.py`, `risk/src/riskengine/` (`practice.py`, `store.py`, `app.py`, `contracts.py`), migration 0047, `risk/e2e/` (one late answer planted), tests, ADR-017, RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Tests executed (VERIFIED, cloud session):** on PostgreSQL with the bot's own client: a late answer, a dropped entry, a refusal by the last check, a report before its request, a lost and a repeated report, an order, a part fill and a fill before and after the report, two race tests, another account's request, a testnet account. The practice run passes with a late answer planted in it (78 checks): the pair was entered at the next try, not after 15 minutes. Database, risk, engine and API suites pass; the down migration gives the earlier shape back.
+- **Security findings:** none. The new function works for the session's own practice account only, and a testnet account is refused.
+- **Known limitations:** nothing is given back after a restart of the bot, or when Freqtrade fails to place an order that the bot had confirmed; the approval then counts for its 15 minutes, as before. Seventeen container tests need the exchange's public market list and did not run here; CI runs them.
+- **Outstanding dependencies:** none. Critical (risk engine, order path, a migration): the independent review passed, and the owner approved the merge on 29 Dec 2026, 11:52 UTC, once every check is green.
+- **Next recommended task:** #426, the four inputs the owner approved.
+
+## 2026-12-29 S4-28 (#426), ADR-013: a strategy test records what the permission gate will need (Claude Code, cloud session)
+- **Objective:** the judged walk-forward runs of #424 give a verdict per pair, the expected profit before costs and the exact code tested, so that no run has to be made a second time.
+- **Implementation completed:** the backtest report (`s3-04/v5`) and the walk-forward report (`s3-05/v5`) hold a G1 and a G2 verdict per pair, with each criterion a pair did not meet. The walk-forward report also holds every out-of-sample trade with its result before costs, the plain average for the run and for each pair, and what was tested. `tradecore.strategycode` makes the hash; the risk service will use the same function later.
+- **Technical decisions:** the owner chose the plain average on 29 Dec 2026, 06:27 UTC, on a decision card ("Use all four"). ADR-013 already asks for a verdict per pair; until now the runner gave one verdict for all pairs together. The criteria of G1 and G2 did not change; each pair needs its own 100 trades for G1. The reports show a pair's verdict on its own trades and one that also needs the whole run to pass. The second one counts: the owner chose it on 29 Dec 2026, 11:53 UTC, before any judged result (A84).
+- **Files changed:** `backtest/src/backtest/pairs.py` (new), `walkforward.py`, `verdict.py`, `walkforward_run.py`, `g1.py`, `report.py`, `run.py`, `libs/tradecore/src/tradecore/strategycode.py`, tests, TESTING_STRATEGY, S3-16.
+- **Tests executed (VERIFIED, cloud session):** backtest and tradecore suites pass. On the same made-up run, every number that the report held before is unchanged. Two pairs seen alone add up to the whole; with one pair, the pair is the whole run; higher costs leave the edge as it is.
+- **Security findings:** none. Trades and averages go to the private research store only; the printed line names verdicts, criteria and window counts.
+- **Known limitations:** nothing reads these values yet: the record that ties a result to an approved configuration comes next. Trades still open at the end of a window are not in the average; the report counts them per window. Which market types a result supports waits for the sideways rule (#223); the trades hold their times, so that can be worked out without a new run.
+- **Outstanding dependencies:** critical (it feeds G2): the independent review passed, and the owner approved the merge on 29 Dec 2026, 11:52 UTC, once every check is green. It goes after #463.
+- **Next recommended task:** the G2 record of #426.
+
 ## 2026-12-29 TD-76 (#463): a backtest passes over the one hour Binance never traded (Claude Web, cloud session)
 - **Objective:** the 1h runs of #424 can cover the years G1 asks for, without a guessed price.
 - **Implementation completed:** `backtest.halts` names the candles Binance does not have on 24 March 2023: one of 1 hour and 80 of 1 minute, for each of the three pairs, with the source. The loader passes over a gap only if it equals an entry exactly. The re-fill, the equity, the daily pause, the baseline and the walk-forward treat the hour as time without a trade, and both reports name it.
@@ -112,7 +134,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Results:** #323 criterion 1 is shown. #335 stays open. The 24-hour (#324, #41) and 72-hour (#332) runs are under way and prove nothing yet.
 - **Security findings:** none.
 - **Known limitations:** the laptop ran the long tests at the same time, with about 0.45 GB of memory free. The chart (#323 criterion 2) needs the owner's sign-in.
-- **Outstanding dependencies:** the findings have tickets: the slow check for missing candles (#464, fixed), a late approval that keeps a pair refused for up to 15 minutes (#462, open) and the hour of 24 March 2023 that Binance never traded (#463). The declared backtests start earlier, so that the warm-up candles come first. The owner decided on 29 Dec 2026 that the two-address test counts for #127, which is closed.
+- **Outstanding dependencies:** the findings have tickets: the slow check for missing candles (#464, fixed), a late approval that keeps a pair refused for up to 15 minutes (#462, fixed after these runs) and the hour of 24 March 2023 that Binance never traded (#463). The declared backtests start earlier, so that the warm-up candles come first. The owner decided on 29 Dec 2026 that the two-address test counts for #127, which is closed.
 - **Next recommended task:** repeat `practice-test --all` when the long runs are over and the normal stack is stopped.
 
 ## 2026-12-28 TD-67 Part A (#447): an account's own stricter risk limits, database and risk service (Claude Web, cloud session)
