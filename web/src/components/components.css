@@ -76,6 +76,13 @@
   font-weight: 600;
 }
 
+/* A form's submit button is primary by default; a destructive one keeps its own look. */
+button.btn-destructive[type="submit"] {
+  border-color: var(--negative-text);
+  background: var(--surface);
+  color: var(--negative-text);
+}
+
 .btn-destructive:hover:enabled {
   background: var(--danger-tint);
 }

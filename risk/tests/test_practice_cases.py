@@ -74,7 +74,9 @@ def test_nothing_in_use_can_load_the_test_strategy_or_the_open_gate() -> None:
         for word in words
         if word in path.read_text(encoding="utf-8", errors="ignore")
     ]
-    assert named == []
+    # `afrikafx practice-test` alone starts these programs (S7-09 Part C): in containers of its own,
+    # without a network, which engine/tests/test_practice_tool.py proves.
+    assert named == [("scripts/afrikafx_practice.py", "risk/e2e")]
     # The images' last stage takes the installed packages, never the folder with these files.
     for dockerfile in (ROOT / "risk" / "Dockerfile", ROOT / "engine/practicefeed/Dockerfile"):
         runtime = dockerfile.read_text(encoding="utf-8").split(" AS runtime")[1]

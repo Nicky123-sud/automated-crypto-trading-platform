@@ -20,7 +20,7 @@ export const NAV: readonly Page[] = [
   { label: "Positions", icon: "positions", href: "/positions", only: "viewer" },
   { label: "Performance", icon: "performance", href: "/performance", only: "viewer" },
   { label: "Risk Management", icon: "risk", href: "/risk", only: "viewer" },
-  { label: "Capital Management", icon: "capital", href: null },
+  { label: "Capital Management", icon: "capital", href: "/capital", only: "viewer" },
   { label: "Activity Logs", icon: "activity", href: "/activity" },
   { label: "Notifications", icon: "notifications", href: "/notifications", only: "viewer" },
   { label: "System Health", icon: "health", href: "/system-health" },
@@ -42,6 +42,9 @@ export const ADMIN_NAV: readonly Page[] = [
   { label: "Practice balance", icon: "capital", href: "/practice-balance", only: "admin" },
 ];
 
+/** Reached from the top bar of every page, never from the menu (S6-05). */
+export const STOP_PAGE = { label: "Emergency stop", href: "/emergency-stop" } as const;
+
 const VIEW_NAMES: Record<Context, string> = { viewer: "Account view", admin: "Admin view" };
 
 /** Marks a page that belongs to the other view, so it is shown but is not a link. */
@@ -57,6 +60,7 @@ export function isActive(href: string | null, path: string): boolean {
 }
 
 export function pageTitle(path: string): string {
+  if (isActive(STOP_PAGE.href, path)) return STOP_PAGE.label;
   const page = [...NAV, ...HELP_NAV, ...ADMIN_NAV].find((entry) => isActive(entry.href, path));
   return page?.label ?? "Page not found";
 }

@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-65 |
 | Phase | 3: Trading research and backtesting |
-| State | **READY** (28 Dec 2026, Claude Web); built on the branch of #426, its pull request opens later. Filed 28 Dec 2026 after the owner asked what is still missing |
+| State | **IN REVIEW** (28 Dec 2026). Filed 28 Dec 2026 after the owner asked what is still missing |
 | GitHub | #445 |
 | Labels | `priority:medium`, `type:feature`, `area:trading` |
 | Depends on | S4-28 step 2 (#426), S3-15 (#324) |
