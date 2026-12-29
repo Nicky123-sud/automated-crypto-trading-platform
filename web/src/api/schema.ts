@@ -708,6 +708,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/halt/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every Halt */
+        get: operations["every_halt_api_v1_halt_all_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/halt/clear": {
         parameters: {
             query?: never;
@@ -1713,6 +1730,16 @@ export interface components {
              */
             status: "erased" | "already_erased";
         };
+        /** EveryHaltOut */
+        EveryHaltOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Halts */
+            halts: components["schemas"]["HaltEntryOut"][];
+        };
         /** ExposureOut */
         ExposureOut: {
             /** Equity Fraction */
@@ -1824,6 +1851,26 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HaltEntryOut */
+        HaltEntryOut: {
+            /** Account Id */
+            account_id: string | null;
+            /** Account Name */
+            account_name: string | null;
+            /** Halted */
+            halted: boolean | null;
+            /** Level */
+            level: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "account" | "platform";
+            /** Set At */
+            set_at: string | null;
         };
         /** HaltOut */
         HaltOut: {
@@ -4377,6 +4424,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HaltOut"];
+                };
+            };
+        };
+    };
+    every_halt_api_v1_halt_all_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EveryHaltOut"];
                 };
             };
         };

@@ -172,6 +172,12 @@ GATE_MARKET_INPUTS_SHA256 = "0ae39929e325bf9aa9ed7b2fc7afb03a970fb94e72cd2bd67bb
 # TD-65: 0040 (S4-13 Part C) is frozen too now that 0041 builds on it.
 CAPITAL_READS = BASELINE.with_name("0040_capital_reads.py")
 CAPITAL_READS_SHA256 = "03ee29a0feaa781cd42cc2cc0b68cffad1a95f2d5a7a7257d80e714389750aa9"
+# TD-64: 0041 (TD-65) is frozen too now that 0042 builds on it.
+CANDLE_SILENCE = BASELINE.with_name("0041_candle_silence.py")
+CANDLE_SILENCE_SHA256 = "6fd86949e82d12bee2370a176f8ee61745856d6c5c5af9ee37944fc831af7874"
+# TD-68: 0042 (TD-64) is frozen too now that 0043 builds on it.
+PLATFORM_HALTS = BASELINE.with_name("0042_platform_halts.py")
+PLATFORM_HALTS_SHA256 = "d13e090eeb43e74847512c50ec1eb2852fdf6c83398935e680680de1aac8a773"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -802,6 +808,64 @@ def test_capital_reads_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == CAPITAL_READS_SHA256
 
 
+def test_candle_silence_migration_is_unchanged() -> None:
+    content = CANDLE_SILENCE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CANDLE_SILENCE_SHA256
+
+
+def test_platform_halts_migration_is_unchanged() -> None:
+    content = PLATFORM_HALTS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == PLATFORM_HALTS_SHA256
+
+
+def test_downgrade_of_the_viewer_access_restores_the_previous_shape_exactly() -> None:
+    """TD-68: 0043's downgrade drops its table, its trigger and its functions, and gives
+    ``account_set_viewer`` back to the API."""
+    allowed = (
+        "SELECT has_function_privilege('api_app',"
+        " 'account_set_viewer(uuid, uuid, text, boolean)', 'EXECUTE')"
+    )
+    assert owner_execute(allowed) == [(False,)]
+    command.downgrade(alembic_config(), "0042")
+    try:
+        before = schema_shape()
+        assert owner_execute(allowed) == [(True,)]
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0042")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_access_from_before_the_list_gets_a_line_without_an_address() -> None:
+    """TD-68: a membership that is older than 0043 can be seen and ended, but its address cannot
+    be sealed by a migration."""
+    command.downgrade(alembic_config(), "0042")
+    try:
+        [(viewer,)] = owner_execute(
+            "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash) VALUES"
+            " (repeat('7e', 32), decode('00', 'hex'), decode(repeat('00', 12), 'hex'), 'h')"
+            " RETURNING id"
+        )
+        [(account,)] = owner_execute(
+            "INSERT INTO accounts (display_name) VALUES ('earlier') RETURNING id"
+        )
+        owner_execute(
+            "INSERT INTO account_memberships (account_id, user_id, role, created_at)"  # noqa: S608
+            f" VALUES ('{account}', '{viewer}', 'viewer', '2026-12-20T00:00:00Z')"
+        )
+        command.upgrade(alembic_config(), "head")
+        assert owner_execute(
+            "SELECT viewer_id, email_hash, email_ct, earlier, granted_at::date::text"  # noqa: S608
+            f" FROM viewer_access WHERE account_id = '{account}'"
+        ) == [(viewer, "7e" * 32, None, True, "2026-12-20")]
+        owner_execute(f"DELETE FROM viewer_access WHERE account_id = '{account}'")  # noqa: S608
+        owner_execute(f"DELETE FROM account_memberships WHERE user_id = '{viewer}'")  # noqa: S608
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
 def test_downgrade_of_the_candle_silence_restores_the_previous_shape_exactly() -> None:
     """TD-65: 0041's downgrade drops its function and the services' read of one column."""
     command.downgrade(alembic_config(), "0040")
@@ -1130,6 +1194,20 @@ def test_downgrade_of_orders_and_fills_restores_the_previous_shape_exactly() -> 
         before = schema_shape()
         command.upgrade(alembic_config(), "head")
         assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_read_of_every_halt_restores_the_previous_shape_exactly() -> None:
+    """TD-64: 0042's downgrade drops its one function."""
+    previous = "0041"
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
         command.downgrade(alembic_config(), previous)
         assert schema_shape() == before
     finally:
