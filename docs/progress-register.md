@@ -71,6 +71,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
+- **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
+- **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, was specified in PR #442 and is now #454.
+- **Files changed:** nine ticket files, the state of TD-64, BACKLOG and this entry.
+- **Tests executed and results:** `test_publish_issues.py` and the governance check pass (VERIFIED). Each gap was checked in the code at `9323824`.
+- **Security findings:** none new.
+- **Known limitations:** `publish_issues.py --apply` calls `gh issue create`, which a cloud session refuses, so the issues were created with the REST call. New candidate strategies are not filed: they are needed only if the four declared runs of #424 all fail.
+- **Outstanding dependencies:** Claude Web marked TD-64, TD-69, TD-71 and TD-73 READY; the others are SPEC. TD-67 and TD-70 need the owner's word first.
+- **Next recommended task:** TD-71, before the declared runs of #424 are judged.
+
 ## 2026-12-28 S5-03 (#76): labels that follow the backtest's own fills and costs (Claude Web, cloud session)
 - **Objective:** say for each past signal whether its target, its stop or the time limit came first, after costs, and keep training data apart from test data.
 - **Implementation completed:** `ml/src/ml/labels.py`: `triple_barrier` and `divide` (purge and embargo). Research only, as S5-02 (A75).
