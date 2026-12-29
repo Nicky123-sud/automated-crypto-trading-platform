@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S4-10 (#68): a testnet case that forces a partial fill, written and not run (Claude Code, cloud session)
+- **Objective:** the exit criterion of Phase 4 names a partial fill on the testnet, and no case forced one.
+- **Implementation completed:** one more case in `engine/tests/test_testnet_orders.py`. It buys all that the best ask offers plus one smallest order, checks the partial fill and its trades, cancels the rest and checks that the filled part stays.
+- **Technical decisions:** the whole order is worth at most three times `NOTIONAL` (36 USDT of testnet money), the largest order the file already had. When no partial fill happens the case skips with the reason; it never passes and never tries again. The logic stands apart from the network, so CI tests it.
+- **Files changed:** `engine/tests/testnet_partial_fill.py`, `engine/tests/test_testnet_partial_fill.py`, `engine/tests/test_testnet_orders.py`, the S4-10 ticket, BACKLOG, this file. No code of the platform changed.
+- **Tests executed (VERIFIED, cloud session):** the new file has 19 tests, all passed; `engine/tests` 1,701 passed and 5 skipped (the five cases that place testnet orders); lint, types, no-float and governance checks clean. Six planted faults (a full or missing fill accepted, a higher ceiling, three checks removed) each made a test fail.
+- **Security findings:** none. The host allowlist, the key check and both environment guards are unchanged.
+- **Known limitations:** **NOT RUN on the testnet.** The offer at the best ask may often be too large for the ceiling, and then the case skips.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: it places testnet orders when the owner runs it). A run needs the owner's testnet key and written word. #68 stays open.
+- **Next recommended task:** the documents PR for #299, #426, #425, #462 and #463.
+
 ## 2026-12-28 TD-70 (#450): a way back in after losing the authenticator app (Claude Code, cloud session)
 - **Objective:** a person without their authenticator app gets a new one, and keeps their account, after the platform owner has checked who they are.
 - **Implementation completed:** the platform owner makes a one-time link with their security key; the person gives their password, confirms with their own security key if they have one, and types a code from the new app. Migration 0046 (`authenticator_resets`, `login_link_uses`, `totp_secrets.replaced_at`, eight functions for `api_app`), three routes, the page, a button on Users and invitations, a line at the sign-in code step, and a notice at the first sign-in afterwards and on Settings.
