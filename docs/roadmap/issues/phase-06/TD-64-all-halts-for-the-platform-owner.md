@@ -1,12 +1,12 @@
-# [TD-64] the platform owner can see every halt in the admin view
+# [TD-64] The platform owner can see every halt in the admin view
 
 | Field | Value |
 |---|---|
 | ID | TD-64 |
 | Phase | 6: Monitoring and reliability |
-| State | SPEC (27 Dec 2026): written on Claude Web's request in the review of #87 Part A. Claude Web marks it READY |
-| GitHub | Not published |
-| Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend`, `area:security` |
+| State | **READY** (marked by Claude Web on 28 Dec 2026, after S6-05 Part A was merged) |
+| GitHub | #454 |
+| Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S6-05 Part A (#87), S4-07a (#65) |
 | Requirements | FR-29, NEW-7, A27 (accounts kept apart) |
 

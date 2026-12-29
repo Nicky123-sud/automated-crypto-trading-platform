@@ -23,7 +23,7 @@ memberships would say exactly that, so the list is kept apart from them:
 ``api_app`` loses ``account_set_viewer``: access could otherwise be given without a row.
 
 Revision ID: 0043
-Revises: 0040
+Revises: 0042
 Create Date: 2026-12-28
 """
 
@@ -32,7 +32,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0043"
-down_revision = "0040"
+down_revision = "0042"
 branch_labels = None
 depends_on = None
 

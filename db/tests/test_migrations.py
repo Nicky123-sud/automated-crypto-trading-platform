@@ -169,12 +169,18 @@ MARKET_DATA_STATUS_SHA256 = "f3f11b917a25599e7c90bf7b6cb45e2e34f846000f1292abb81
 # S4-13 Part C: 0039 (S4-28) is frozen too now that 0040 builds on it.
 GATE_MARKET_INPUTS = BASELINE.with_name("0039_gate_market_inputs.py")
 GATE_MARKET_INPUTS_SHA256 = "0ae39929e325bf9aa9ed7b2fc7afb03a970fb94e72cd2bd67bbaa3771c75c5d4"
-# TD-68: 0040 (S4-13 Part C) is frozen too now that 0043 builds on it.
+# TD-65: 0040 (S4-13 Part C) is frozen too now that 0041 builds on it.
 CAPITAL_READS = BASELINE.with_name("0040_capital_reads.py")
 CAPITAL_READS_SHA256 = "03ee29a0feaa781cd42cc2cc0b68cffad1a95f2d5a7a7257d80e714389750aa9"
+# TD-64: 0041 (TD-65) is frozen too now that 0042 builds on it.
+CANDLE_SILENCE = BASELINE.with_name("0041_candle_silence.py")
+CANDLE_SILENCE_SHA256 = "6fd86949e82d12bee2370a176f8ee61745856d6c5c5af9ee37944fc831af7874"
+# TD-68: 0042 (TD-64) is frozen too now that 0043 builds on it.
+PLATFORM_HALTS = BASELINE.with_name("0042_platform_halts.py")
+PLATFORM_HALTS_SHA256 = "d13e090eeb43e74847512c50ec1eb2852fdf6c83398935e680680de1aac8a773"
 # TD-70: 0043 (TD-68) is frozen too now that 0046 builds on it.
 VIEWER_ACCESS = BASELINE.with_name("0043_viewer_access.py")
-VIEWER_ACCESS_SHA256 = "af9ade14439ea6f4edfd31731bd8583f610e6843fa39de6d0a6e693215fc5476"
+VIEWER_ACCESS_SHA256 = "291dfcf6788966ca861c07cc7479c137ee28bd9fcbf6f564a00dd30226460465"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -805,6 +811,16 @@ def test_capital_reads_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == CAPITAL_READS_SHA256
 
 
+def test_candle_silence_migration_is_unchanged() -> None:
+    content = CANDLE_SILENCE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CANDLE_SILENCE_SHA256
+
+
+def test_platform_halts_migration_is_unchanged() -> None:
+    content = PLATFORM_HALTS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == PLATFORM_HALTS_SHA256
+
+
 def test_viewer_access_migration_is_unchanged() -> None:
     content = VIEWER_ACCESS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == VIEWER_ACCESS_SHA256
@@ -832,13 +848,13 @@ def test_downgrade_of_the_viewer_access_restores_the_previous_shape_exactly() ->
         " 'account_set_viewer(uuid, uuid, text, boolean)', 'EXECUTE')"
     )
     assert owner_execute(allowed) == [(False,)]
-    command.downgrade(alembic_config(), "0040")
+    command.downgrade(alembic_config(), "0042")
     try:
         before = schema_shape()
         assert owner_execute(allowed) == [(True,)]
         command.upgrade(alembic_config(), "head")
         assert schema_shape() != before  # the comparison below is not vacuous
-        command.downgrade(alembic_config(), "0040")
+        command.downgrade(alembic_config(), "0042")
         assert schema_shape() == before
     finally:
         command.upgrade(alembic_config(), "head")
@@ -847,7 +863,7 @@ def test_downgrade_of_the_viewer_access_restores_the_previous_shape_exactly() ->
 def test_access_from_before_the_list_gets_a_line_without_an_address() -> None:
     """TD-68: a membership that is older than 0043 can be seen and ended, but its address cannot
     be sealed by a migration."""
-    command.downgrade(alembic_config(), "0040")
+    command.downgrade(alembic_config(), "0042")
     try:
         [(viewer,)] = owner_execute(
             "INSERT INTO users (email_hash, email_ct, email_nonce, password_hash) VALUES"
@@ -868,6 +884,19 @@ def test_access_from_before_the_list_gets_a_line_without_an_address() -> None:
         ) == [(viewer, "7e" * 32, None, True, "2026-12-20")]
         owner_execute(f"DELETE FROM viewer_access WHERE account_id = '{account}'")  # noqa: S608
         owner_execute(f"DELETE FROM account_memberships WHERE user_id = '{viewer}'")  # noqa: S608
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_candle_silence_restores_the_previous_shape_exactly() -> None:
+    """TD-65: 0041's downgrade drops its function and the services' read of one column."""
+    command.downgrade(alembic_config(), "0040")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0040")
+        assert schema_shape() == before
     finally:
         command.upgrade(alembic_config(), "head")
 
@@ -1187,6 +1216,20 @@ def test_downgrade_of_orders_and_fills_restores_the_previous_shape_exactly() -> 
         before = schema_shape()
         command.upgrade(alembic_config(), "head")
         assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_read_of_every_halt_restores_the_previous_shape_exactly() -> None:
+    """TD-64: 0042's downgrade drops its one function."""
+    previous = "0041"
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
         command.downgrade(alembic_config(), previous)
         assert schema_shape() == before
     finally:

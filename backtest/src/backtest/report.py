@@ -52,14 +52,16 @@ __all__ = [
 ]
 
 # v2: slippage on 1-minute volume and ATR (TD-46). v3: the exposure cap per pair, refused entries
-# by reason and the rules that are not simulated (S3-16).
-REPORT_VERSION: Final = "s3-04/v3"
+# by reason and the rules that are not simulated (S3-16). v4: the daily pause (TD-71), counted as
+# ``daily_pause`` among the fills of each cost level.
+REPORT_VERSION: Final = "s3-04/v4"
 BALANCE_LABEL: Final = "simulated (dry-run); not a real balance"
 MIN_TRADES_FOR_VERDICT: Final = 30
 # Rules of the platform that no backtest applies. Each can only stop entries, but a stopped entry
 # can make room for a later one, so practice may trade differently and not only less.
 NOT_SIMULATED: Final = (
-    "the daily pause after a 2% loss",
+    "a trade that a refused entry would have left room for",
+    "the daily loss inside a candle: it is measured at the open, when an entry is asked for",
     "the halt at the 10% drawdown floor",
     "the permission gate",
 )

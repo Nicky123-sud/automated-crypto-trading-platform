@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0040; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0042; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -90,8 +90,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, cloud session):** database suite 1020 passed, API suite 2058 passed, risk suite 1010 passed, web suite 1069 passed. Among them: given, twice, ended by line and by address, unknown address, own address, disabled login, erased person, a login made later, access from before the migration, another account for reading, giving and ending, a viewer refused, direct table access, the down migration, 0040 frozen, and every route called as a viewer (RBAC matrix). A viewer whose access ended is refused on the next request. The page and Settings pass the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean.
 - **Security findings:** one fixed. Ending access by address did nothing while the login was disabled, so the access came back when the login was enabled again; it now ends in that case too. The independent review found a race between giving and ending the same line; both now take one lock per account, tested with two connections.
 - **Known limitations:** the account owner can still learn that somebody had a login if a line loses its address after an erasure. Ending a line also removes an older line without an address when both are the same person, so the account owner can learn that the two belong together: ending must really end. An address without a login stays on the list until the account owner ends it. The browser test with a real key runs only in CI.
-- **Outstanding dependencies:** #446 first (this branch stands on it); independent review; critical (access rights, a migration with row-level security): the owner's "merge N".
+- **Outstanding dependencies:** none on `main`. The independent review passed; critical (access rights, a migration with row-level security), and the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card).
 - **Next recommended task:** none in this lane without a new READY ticket.
+
+## 2026-12-28 TD-64 (#454): the platform owner sees and clears every halt (Claude Code, cloud session)
+- **Objective:** the only person who can clear a halt sees what is halted, for the platform and every account, on the page where they clear it.
+- **Implementation completed:** migration 0042 (`platform_halts`, read only); `GET /api/v1/halt/all`, for the platform owner in the admin view; the admin view of `/emergency-stop` lists every halt, the halted ones first, with a Clear button for each. After a stop or a clear the list is read again and compared, and after an account is cleared the page says whether the platform is still halted.
+- **Technical decisions:** account names are stored encrypted, so the function returns them as stored and the API opens them; a name that does not open is left out and logged, because it must not hide a halt. A missing halt row reads as unknown. The read has no request limit of its own, so that it never uses up the requests a stop needs. The stop comes first on the page. The choice to clear lists only what is halted or unknown.
+- **Files changed:** `db/migrations/versions/0042_platform_halts.py`, `api/src/tradeapi/halt/`, `api/openapi.json`, `web/src/features/emergency-stop/`, `web/src/api/`, tests, documents. The stop and clear endpoints are unchanged.
+- **Tests executed (VERIFIED, local):** database suite 966 passed; API suite 1,990 passed; web 1,038 passed, lint, types and build. New: the function is refused to a platform admin, to an account owner, to someone who names the owner, and to every other database role; the scope is restored and the policies on `halt_state` are unchanged; a failing read is an error; a missing row is unknown. In Chromium, with real sign-in and signatures, the owner saw and cleared the halt of another person, and the page said that the platform was still halted. Accessibility checks of both views passed (axe in both themes, keyboard, no sideways scrolling at 320 px). The independent review found that the clear form stayed on the page when nothing was halted; a new browser test failed on that and passes with the fix. This page has no stored pictures.
+- **Security findings:** none.
+- **Known limitations:** the page cannot stop another person's account (out of scope). NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card) once every check is green.
+- **Next recommended task:** TD-67 (#447), once the owner has chosen.
 
 ## 2026-12-28 TD-66 (#446): the System Health page says whether market data is current (Claude Code, cloud session)
 - **Objective:** the owner sees for each pair and candle size when it was last complete, and what was missed.
@@ -100,9 +111,53 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** `api/src/tradeapi/system/market_data.py`, `web/src/features/system/`, the client, made-up answers, tests, SYSTEM_ARCHITECTURE, THREAT_MODEL, RUNBOOK, RUN_IN_BROWSER, DESIGN_SYSTEM.
 - **Tests executed (VERIFIED, cloud session):** API suite 2034 passed; current, late, never filled, off, stopped, a time in the future, open and filled gaps, database down (503) and no session (401) against a real database; web suite 1057 passed; the page in the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean. The browser test against the seeded backend runs only in CI.
 - **Security findings:** none. Public market data; no host, address or account in the answer.
-- **Known limitations:** not yet seen with the two services running for a day; that needs the owner's computer (#324). A series that stops while its service goes on is shown as late after 5 minutes, not at once.
-- **Outstanding dependencies:** #71 Part C first (this branch stands on it); independent review; the owner's "merge N".
+- **Known limitations:** not yet seen with the two services running for a day; that needs the owner's computer (#324). A series that stops while its service goes on is shown as late after 5 minutes, not at once. When Binance asks for silence (#445), the page shows the service as not running, perhaps cut off from the exchange; `afrikafx status` names the silence and how long it lasts.
+- **Outstanding dependencies:** none on `main`. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card).
 - **Next recommended task:** TD-68 (#448), the read-only access screen.
+
+## 2026-12-28 TD-65 (#445): the market-data services keep the silence Binance asks for (Claude Web, cloud session)
+- **Objective:** when Binance answers "too many requests", the candle service, the recorder and the practice feed are all silent for the time it names.
+- **Implementation completed:** the candle service reads `market_rounds.quiet_until` before every request and asks for nothing until then; on its own 429 or 418 it stores the end there. The recorder does the same before each order book request: the trades go on, and the books start again afterwards with the hole recorded as a gap. Migration 0041; a line in `status`; the operations and database documents.
+- **Technical decisions:** the service gets no right to change the table. The function `market_silence` moves the end later, never earlier, by three days at most (the longest ban Binance documents). It waits in steps of one hour at most and then reads the end again. If the end cannot be read, nothing is asked. If it cannot be stored, this service still waits.
+- **Tests executed:** see the pull request for the counts. New, on a real database: a stored silence across restarts, one that begins in the middle of a round and the repair afterwards without a missing candle, 429 on the time and on the candles, a shorter, negative, empty and huge wait, an end that is unreadable or not there, and the exact rights. The recorder: no order book request during a silence over two connections and two processes, its own 429 stored for the others, also when the connection ends meanwhile, and the trades complete throughout.
+- **Security findings:** none. No key, no new dependency, no new host.
+- **Known limitations:** the bot asks through Freqtrade and does not read the silence (outside this ticket). A real 429 from Binance was not provoked: NOT VERIFIED.
+- **Outstanding dependencies:** none; the owner approved the merge on 28 Dec 2026 (18:59 UTC) once every check is green.
+- **Next recommended task:** the 24-hour market data run on the owner's computer (#324).
+
+## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
+- **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
+- **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, was specified in PR #442 and is now #454.
+- **Files changed:** nine ticket files, the state of TD-64, BACKLOG and this entry.
+- **Tests executed and results:** `test_publish_issues.py` and the governance check pass (VERIFIED). Each gap was checked in the code at `9323824`.
+- **Security findings:** none new.
+- **Known limitations:** `publish_issues.py --apply` calls `gh issue create`, which a cloud session refuses, so the issues were created with the REST call. New candidate strategies are not filed: they are needed only if the four declared runs of #424 all fail.
+- **Outstanding dependencies:** Claude Web marked TD-64, TD-69, TD-71 and TD-73 READY; the others are SPEC. TD-67 and TD-70 need the owner's word first.
+- **Next recommended task:** TD-71, before the declared runs of #424 are judged.
+
+## 2026-12-28 S5-03 (#76): labels that follow the backtest's own fills and costs (Claude Web, cloud session)
+- **Objective:** say for each past signal whether its target, its stop or the time limit came first, after costs, and keep training data apart from test data.
+- **Implementation completed:** `ml/src/ml/labels.py`: `triple_barrier` and `divide` (purge and embargo). Research only, as S5-02 (A75).
+- **Technical decisions:** the trade is filled by `backtest.fills.simulate`, not by a copy of its rules. A target that does not pay its costs is 0, not +1. A window that is not complete gives no label even when a barrier was already touched. The embargo counts from the moment the last test label is known.
+- **Files changed:** `ml/src/ml/labels.py`, `ml/tests/test_labels.py` and the documents.
+- **Tests executed and results:** 259 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). 400 made-up markets agree with the rules written a second time.
+- **Security findings:** none. No third-party package, no key, no network.
+- **Known limitations:** made-up prices only. The trend strategy has no fixed target (S3-16), so the target to train it with is open for S5-04.
+- **Outstanding dependencies:** #74 for every later step.
+- **Next recommended task:** none in Phase 5 before a strategy passes G2.
+
+## 2026-12-28 S5-02 (#75): features that know nothing from after their moment (Claude Web, cloud session)
+- **Objective:** the features a later signal filter may use, computed only from data available at the decision, and proof of it.
+- **Implementation completed:** the package `ml/` with 17 features from closed candles and order books, a hash of exactly what was computed, and a scaler that learns from the training window only. Research only: no model, no service imports it, no image holds it (A75).
+- **Technical decisions:** a feature receives a view of its moment and never the history, so looking ahead is not possible by accident. All windows have a fixed length, so a value does not depend on how much history was handed in. The average true range is the gate's own code.
+- **Files changed:** `ml/`, `pyproject.toml`, `uv.lock` (our own package only), `ci.yml`, `.pre-commit-config.yaml`, one line in five Dockerfiles, the two tickets and the documents they name.
+- **Tests executed and results:** 228 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). The lookahead check also catches two features that peek on purpose.
+- **Security findings:** none. No third-party package, no key, no network.
+- **Known limitations:** tested on made-up prices only (A75). There is no recorded order book from before the recorder ran, so the two book features are unavailable for older history. Whether any feature is useful is NOT VERIFIED and not claimed. Labels are S5-03.
+- **Outstanding dependencies:** S5-01 (#74) still needs a strategy with a G2 pass; training and any use in trading stay closed.
+- **Next recommended task:** S5-03 (#76), the labels.
+
+
 
 ## 2026-12-27 S4-13 Part C (#71): the Capital page, read only (Claude Code, cloud session)
 - **Objective:** the owner sees what the account started with, what is free and what is tied up, and its ledger, without a figure that nobody recorded.
@@ -115,17 +170,18 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review. The owner approved the merge on 28 Dec 2026 (17:49 UTC, on a decision card), if the review finds no blocker and every check is green.
 - **Next recommended task:** postings for practice trades (#327), which would fill this ledger.
 
-## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
-- **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
-- **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
-- **Technical decisions:** the CI seed stores one run, because pages with made-up answers are already covered by the `matrix` pictures. Every value in it is made up and its name is `sample_not_a_result` (A32). The seed still refuses to run outside GitHub Actions. The page has no "sample" label of its own: the name says it, beside the SIMULATED label.
-- **Files changed:** `.github/scripts/e2e_seed.py`, `web/e2e/backtests.spec.ts`, `engine/tests/test_e2e_seed_ci_only.py`, BROWSER_TESTS, the S3-11 ticket (B1 and C2 were merged but still shown as READY), BACKLOG, this file.
-- **Tests executed (VERIFIED, cloud session):** the sample run was stored in a throwaway database with every migration, and read with the API's own query and answer. The page checks of both new tests passed in Chromium on that answer. The seed's 34 tests, Ruff, mypy, types and ESLint passed. The sign-in steps, the API's refusal and Firefox: CI only.
-- **Security findings:** none. No product code changed.
-- **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
-- **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
-- **Next recommended task:** #432, the recovery and refusal tests.
-
+## 2026-12-27 S7-09 Part C (#335): the practice trade test on the owner's Windows computer, with one command (Claude Code, cloud session)
+- **Objective:** the owner starts the whole practice run on Windows with one command and gets a plain result to hand back.
+- **Implementation completed:** `.\afrikafx.cmd practice-test` (`--all`, `--only`, `--clean`). The programs need Linux, so they run in a container of their own, beside a throwaway database and the pinned bot. The three share one inner network and nothing else. The command refuses when Docker is off, less than 10 GB is free, or another run exists; waits when a part would cross 00:00 UTC; writes a result file with pass or fail and the time per part; and removes everything, also after a failure or Ctrl+C. CI job `practice-failures` now uses the same command, and also runs the normal part.
+- **Files changed:** `scripts/{afrikafx,afrikafx_practice}.py`, `risk/e2e/` (four programs, a new Dockerfile), `engine/tests/test_practice_tool.py`, `risk/tests/test_practice_cases.py`, `.github/workflows/ci.yml`, `pyproject.toml` (type check list), `.gitignore`, five documents. No product code.
+- **Technical decisions:** no Docker socket in the container. A program asks the tool in fixed words (create, start, stop, restart, kill, logs, remove; bot or database), and the tool finds the container by the id Docker gave it. The bot's `docker run` is written once (`practice_bot.py`) and used by both ways to start it. The new Dockerfile is built and scanned by the `images` job like the others.
+- **Tests executed (VERIFIED, cloud session):** the command itself, on Linux. Normal part: 65 checks, all passed (7 min 56 s). Refusals: all 23 cases (5 min 59 s). Recovery: the first run failed 1 of 20 cases and stopped there (16 passed, 3 not run), the fixed one passed 20 of 20. The failure was the test's, not the bot's: with the database gone the bot cancelled its waiting entry, as it must when it cannot read the halt (S4-22), a moment before the test moved the price. Both now happen between two rounds of the bot. A failure, one and two Ctrl+C, and a killed command followed by `--clean` left no container, volume or image. `engine/tests/test_practice_tool.py`: all passed. Ruff, mypy, governance clean.
+- **Security checks:** before each part no interface but the inner one may be up, no route may leave it, and an outside connection must fail; otherwise nothing runs, and the result file names what was found. Placeholder tunnels that are down, which Docker Desktop's kernel is said to add, do not count (INFERRED; tested with made-up lists). The same check fails on a computer with a network (tested). Keys are throwaway and never on a command line, in the output or in the result file. Bandit clean.
+- **For the reviewer:** the test that nothing in use names the practice programs now expects one exact exception, the new `scripts/afrikafx_practice.py`.
+- **Security findings:** none in the product. The first version compared the text of Docker commands, and its own tests got past it with `--privileged` and a second `--network`. It was replaced by the fixed words before the pull request.
+- **Known limitations:** seen on Windows: NOT VERIFIED until the owner has run it; Windows CI tests the tool without containers. Closing the window instead of Ctrl+C leaves containers behind, which `--clean` removes. The comparison with the dashboard's screens stays in CI only (`practice-e2e`).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow); the owner's run on Windows. #335 stays open for that and the testnet cases.
+- **Next recommended task:** the owner runs `.\afrikafx.cmd practice-test --all` and hands back the result file.
 ## 2026-12-27 S4-28 step 2 (#426): the permission gate measures the market (Claude Web, cloud session)
 - **Objective:** real values for every gate input whose source ADR-019 settles without an open question: volatility, spread, depth, data age and exchange health.
 - **Implementation completed:** `riskengine/market.py` measures them for practice accounts at the decision; the practice feed asks for order books and the pairs' status once for all accounts (`engine/practicefeed/market.py`); migration 0039; the research's average true range moved to `tradecore.volatility`, so both use the same code. `create_app` takes the gate's thresholds; the production service passes none, so **every entry is still refused**.
@@ -137,6 +193,21 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no candles are stored in the end-to-end run, so volatility is shown by database tests only. The peak request use of a full day (ADR-019) is recorded but NOT VERIFIED until a day has run on the owner's computer. The bot and the candle service do not read the silence Binance asked for, so they still ask during it; a small ticket for the candle service would close half of that.
 - **Outstanding dependencies:** the owner's "merge N"; the owner's answers in ADR-019; #64; #223.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
+
+
+
+
+## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
+- **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
+- **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
+- **Technical decisions:** the CI seed stores one run, because pages with made-up answers are already covered by the `matrix` pictures. Every value in it is made up and its name is `sample_not_a_result` (A32). The seed still refuses to run outside GitHub Actions. The page has no "sample" label of its own: the name says it, beside the SIMULATED label.
+- **Files changed:** `.github/scripts/e2e_seed.py`, `web/e2e/backtests.spec.ts`, `engine/tests/test_e2e_seed_ci_only.py`, BROWSER_TESTS, the S3-11 ticket (B1 and C2 were merged but still shown as READY), BACKLOG, this file.
+- **Tests executed (VERIFIED, cloud session):** the sample run was stored in a throwaway database with every migration, and read with the API's own query and answer. The page checks of both new tests passed in Chromium on that answer. The seed's 34 tests, Ruff, mypy, types and ESLint passed. The sign-in steps, the API's refusal and Firefox: CI only.
+- **Security findings:** none. No product code changed.
+- **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
+- **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
+- **Next recommended task:** #432, the recovery and refusal tests.
+
 
 ## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
 - **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
@@ -157,6 +228,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the page does not say who marked an alert: the API's database role may not read that column, and only the account's owner can mark. Practice accounts only.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
+
+## 2026-12-28 TD-71 (#451): the backtest stops for the day after a 2% loss (Claude Web, cloud session)
+- **Objective:** a judged run counts only the trades the risk engine would have allowed after a losing day.
+- **Implementation completed:** the UTC day, the loss and the limit moved into `tradecore.dayloss`; the risk service and the new `backtest.daily_pause` both call it. The runner and the walk-forward refuse entries until 00:00 UTC once 2% of the day's opening equity is lost, open positions included, and count them (`s3-04/v4`, `s3-05/v4`).
+- **Technical decisions:** open positions count at the lower of the previous close and the open; one that closes in the same candle still counts as open; a missing price pauses, as unknown equity does in the risk service. The fall later in a candle is not used, because that would refuse losing entries with knowledge of the future.
+- **Files changed:** `libs/tradecore/src/tradecore/dayloss.py`, `backtest/src/backtest/{daily_pause,fills,report,run,walkforward,paper_compare}.py`, `risk/src/riskengine/{daily_loss,pipeline,snapshots}.py`, tests, ADR-005, TESTING_STRATEGY, the tickets TD-71 and S3-16.
+- **Tests executed (VERIFIED, cloud session):** risk, backtest and library suites with a real database: 2,834 passed. Both rules agree at 1.999%, exactly 2%, just over, across midnight, and for 150 made-up accounts judged by `riskengine.pipeline`. Ruff, mypy, the no-float check and Bandit pass.
+- **Security findings:** none. No dependency, migration, workflow or limit changed; the risk service decides as before.
+- **Known limitations:** Freqtrade chose its entries without the pause, so a trade that a refused entry would have made room for is missing. The permission gate and the halt at the 10% floor are still not simulated. No judged run was made and no verdict exists.
+- **Outstanding dependencies:** independent review and the owner's "merge N"; then the four declared runs of #424.
+- **Next recommended task:** TD-69 (#449), the exchange's order rules kept current.
 
 ## 2026-12-27 S3-16 Part B, the code (#424): no fixed target, and a report that counts refused entries (Claude Web, cloud session)
 - **Objective:** the strategies can be judged on 1h and 4h candles, and the report says what the limits refused and what it does not simulate.
@@ -314,7 +396,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, local):** web 1,032 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. The accessibility checks of S2-15f passed (67), with both views of this page added to their list: axe in both themes, the keyboard alone, and no sideways scrolling at 320 px. The 128 pictures with a top bar were retaken and looked at: only the top bar changed, and what is below it moved down where the bar needs another line.
 - **Security findings:** none.
 - **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
-- **Outstanding dependencies:** none for Part A. The independent review passed. The owner chose "Merge 442" on 28 Dec 2026, with stopping and clearing behind the security key, as the merged API requires.
+- **Outstanding dependencies:** none for Part A. The independent review passed. Merged as `80eb80b` on 28 Dec 2026 after the owner chose "Merge 442", with stopping and clearing behind the security key, as the merged API requires.
 - **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
 
 ## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)

@@ -10,6 +10,7 @@ import type {
   Bot,
   Candles,
   CurrentSession,
+  EveryHalt,
   FillPage,
   Halt,
   MarketData,
@@ -51,6 +52,27 @@ function halt(state: FixtureState): Halt {
     state === "halted" ? { ...clear, halted: true, level: "L2", reason: "daily loss limit reached", set_at: T } : clear;
   return { account, platform: clear, as_of: T };
 }
+
+/** Made-up accounts of other people: only the platform owner's admin view may read these. */
+const everyHalt = (state: FixtureState): EveryHalt => {
+  const row = (scope: "platform" | "account", id: string | null, name: string | null, reason: string | null) => ({
+    scope,
+    account_id: id,
+    account_name: name,
+    halted: reason !== null,
+    level: reason === null ? null : "L2",
+    reason,
+    set_at: reason === null ? null : T,
+  });
+  return {
+    as_of: T,
+    halts: [
+      row("platform", null, null, state === "halted" ? "Emergency stop from the dashboard" : null),
+      row("account", ACCOUNT_ID, "Example account", null),
+      row("account", "e1000000-0000-4000-8000-000000000001", "Second example", "daily loss limit reached"),
+    ],
+  };
+};
 
 const prices = (state: FixtureState): Prices => ({
   as_of: T,
@@ -409,6 +431,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
   }
   const answers: Record<string, object> = {
     "/halt": halt(state),
+    "/halt/all": everyHalt(state),
     "/prices": prices(state),
     "/portfolio": portfolio,
     "/metrics": metrics,
