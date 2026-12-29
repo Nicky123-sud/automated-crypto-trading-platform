@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0042; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0044; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -79,8 +79,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, cloud session):** API suite 2141 passed, database suite 1057, risk suite 1010, web suite 1082; lint, types, build and governance check clean. Among them, with a software key that signs for real: foreign, revoked, tampered, replayed, expired and other-site answers, and a step-up challenge used here; nine refusals, each byte for byte the same after one password check; the fifth wrong try; the old app after the change; the confirming code twice; two uses at once and a password link made at the same moment; 24 hours less and plus one second; the down migration. The new pages pass the accessibility checks (both themes, keyboard, 320 to 1440 px).
 - **Security findings:** none open. A login **without** a security key is given to whoever has both the link and the password; only the platform owner's check of the person stands in between (THREAT_MODEL B-32, RUNBOOK 8.2).
 - **Known limitations:** the browser test with a real sign-in (`lost-authenticator.keys.spec.ts`) runs only in CI and has NOT run yet. A person who lost the security key as well needs the command on the owner's computer first. Someone who still has the old app cannot change to a new phone by themselves (not in this ticket).
-- **Outstanding dependencies:** 0046 must follow the last migration on `main`. The independent review passed; critical (sign-in, a migration), and the owner approved the merge on 28 Dec 2026 (19:38 UTC, on a decision card), once the browser test is green.
+- **Outstanding dependencies:** none on `main`; 0046 follows 0044, and 0045 (#447) will follow 0046. The independent review passed; critical (sign-in, a migration), and the owner approved the merge on 28 Dec 2026 (19:38 UTC, on a decision card), once the browser test is green.
 - **Next recommended task:** a small ticket for changing the authenticator while the old one still works.
+
+## 2026-12-28 TD-73 Part B (#453): the security scan reads every folder of ours (Claude Code, cloud session)
+- **Objective:** Bandit in CI reads all our Python code outside the tests, and also `tests/chaos`, whose programs start and stop containers.
+- **Implementation completed:** `tests/chaos`, `risk/e2e`, `db`, `.github/zap` and `spikes` are added to the Bandit step. The 11 points it reported there are judged: ten in `risk/e2e` are marked in the code with their rule and reason, and one is in a baseline file.
+- **Technical decisions:** no rule is skipped and no level is lowered. The point in migration 0009 (an `assert` that only a downgrade reaches) cannot carry a mark, because a test keeps every merged migration unchanged. The baseline names that one rule in that one file; any other rule there, and the same rule elsewhere, still fails the step.
+- **Files changed:** `.github/workflows/ci.yml`, `.github/bandit-baseline.json`, `risk/e2e/` (comments, and two lines split), CI_CD_STRATEGY, this file.
+- **Tests executed (VERIFIED, local):** the exact CI command passes. On a copy, an `assert` added to migration 0010 and an unsafe call added to 0009 each made it fail. Lint, format and types pass.
+- **Security findings:** none of the 11 points is a weakness: fixed commands without a shell, a fixed address on the same machine, and a folder inside a container.
+- **Known limitations:** the practice programs were not run again for the two split lines; CI runs them.
+- **Outstanding dependencies:** none on `main`. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card) once every check is green. Part A (documents) is separate.
+- **Next recommended task:** Part A of TD-73.
 
 ## 2026-12-28 TD-68 (#448): a screen to give and take back read-only access (Claude Code, cloud session)
 - **Objective:** an account owner can let another person look at their account, see who may, and end it, without calling the API by hand.
@@ -228,6 +239,41 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the page does not say who marked an alert: the API's database role may not read that column, and only the account's owner can mark. Practice accounts only.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
+
+## 2026-12-28 S3-16 (#424): the exchange's order rules of 28 December for the judged runs (Claude Web, cloud session)
+- **Objective:** the judged runs use the order rules a strategy would trade with now.
+- **Implementation completed:** a new snapshot of Binance's public `exchangeInfo` for the three pairs, now the default of both runners. Both reports name the snapshot and each pair's price step, and list the rules of past days as not simulated.
+- **Technical decisions:** Binance changed BNB/USDT's price step from 0.01 to 0.1 since 9 Dec 2026; the only other difference is the largest market order, which changes daily and is not read. One snapshot covers the whole period. The older file stays for older reports. No declaration of #424 names a file, so none had to change.
+- **Files changed:** `backtest/markets/`, `backtest/src/backtest/{freqtrade_job,report,run,walkforward_run}.py`, two tests, TESTING_STRATEGY, the ticket S3-16.
+- **Tests executed (VERIFIED, cloud session):** backtest suite 558 passed (2 database modules run in CI). Ruff, mypy, no-float and governance clean.
+- **Security findings:** none. The file holds public market data; no dependency, limit or workflow changed.
+- **Known limitations:** past BNB prices are rounded more coarsely than the exchange did then, which weighs more where BNB was cheap. No judged run was made.
+- **Outstanding dependencies:** independent review and the owner's "merge N"; #451 first.
+- **Next recommended task:** the four declared runs on the owner's laptop.
+
+## 2026-12-28 TD-73 Part A (#453): the status documents say what the code does (Claude Web, cloud session)
+- **Objective:** a reviewer or a new session no longer reads "not built" for a control that works.
+- **Implementation completed:** every status in FINANCIAL_SAFETY_SPEC, SYSTEM_ARCHITECTURE and the traceability matrix was compared with the code, and each built one now names its test. What is built but was never run against an exchange says so. Documents only.
+- **Technical decisions:** no value changed. Three rows showed owner decisions as open that are approved: O12 (A44), O10 (A45) and O4 (A53). "Built" is never written for a gate: the evidence still owed is named.
+- **Files changed:** the three documents and this entry.
+- **Tests executed (VERIFIED):** the governance check; every file named in a changed line exists in the repository (checked by a script).
+- **Security findings:** none.
+- **Known limitations:** Part B (Bandit on `tests/chaos`) is a CI change and stays open. DATABASE_ARCHITECTURE and the register's status table were not checked again.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (financial safety document).
+- **Next recommended task:** TD-73 Part B, when it is marked READY.
+
+## 2026-12-28 TD-69 (#449): notice when Binance changes the order rules of a pair (Claude Web, cloud session)
+- **Objective:** practice trading uses the exchange's order rules as they are today, or stops.
+- **Implementation completed:** the practice feed stores the price step, quantity step and minimums from the `exchangeInfo` answer it already gets (migration 0044, `market_rules`). The risk service compares them with `config/practice_filters.toml` at each decision and refuses entries for a pair that differs (`exchange_rules_changed`) or was not read in the last 30 seconds (`exchange_rules_unknown`). One alert names the pair and the rule, on the dashboard, in `status` and in the log. The steps to accept a new rule are in MONITORING_AND_ALERTING.
+- **Finding (VERIFIED, 28 Dec 2026):** the price step of BNB/USDT at Binance is 0.1. Our file, copied on 9 Dec, said 0.01. The file is corrected here.
+- **Technical decisions:** a looser rule stops entries too, because nobody decided to use it. The exchange's value never replaces ours. No extra request is made.
+- **Files changed:** `risk/src/riskengine/{exchange_rules,app,market,monitor,notify,pipeline}.py`, `engine/practicefeed/market.py`, migration 0044, `config/practice_filters.toml`, the alert's words in `api/`, `web/` and `scripts/`, `risk/e2e/practice_run.py`, tests, four documents and the ticket.
+- **Tests executed (VERIFIED, cloud session):** risk and feed suites 1,097 passed, database suite 962 passed, API alerts 12 passed, dashboard words 38 passed. The practice run with the real bot passes all 76 checks: a rule changed while the account held ETH, its entries stopped, the alert appeared, and the resting stop still closed the position. `risk/e2e/practice_refusals.py`: all 11 cases refuse as they should and all 12 switched-off checks are noticed. Its first run failed: without a feed the order rules are too old before the price is, so that case no longer tested the old price; it now tests both. After #445, #446, #454 and #448 came in (29 Dec): database suite 1,044, risk and engine suites 2,720 passed; one engine test read the list of alert kinds from an older migration and now reads it from 0044. The practice run's first run failed at a later step, because one of its new checks was itself an approved request; that check was removed, a database test covers it.
+- **Security findings:** none. Public data; the service may only read the new table, and the feed may not delete from it.
+- **Known limitations:** only the four rules the platform applies are compared. The backtest still uses the snapshot of 9 Dec, so BNB/USDT is tested with the smaller price step. Practice accounts only.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the owner decides whether a new exchange snapshot is taken before the declared runs of #424.
+
 
 ## 2026-12-28 TD-71 (#451): the backtest stops for the day after a 2% loss (Claude Web, cloud session)
 - **Objective:** a judged run counts only the trades the risk engine would have allowed after a losing day.

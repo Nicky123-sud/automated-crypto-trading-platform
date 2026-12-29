@@ -11,6 +11,8 @@ Every :data:`ROUND_SECONDS` the risk service looks at each account whose bot it 
 - ``stop_missing``: a coin is held without a protective stop for :data:`SILENT_AFTER`.
 - ``halted``: something other than a person halted the account or the platform.
 - ``prices_stale``: the practice feed could not read a price for :data:`SILENT_AFTER`.
+- ``exchange_rules_changed``: Binance publishes another price step, quantity step or minimum for a
+  pair than ``config/practice_filters.toml`` holds. Entries for that pair are refused (TD-69).
 - ``backup_failed``: the last backup failed, or the last good one is older than
   :data:`BACKUP_LATE`. Nothing is said before the first backup.
 - ``disk_low`` and ``memory_low``: the machine that runs the containers is nearly full.
@@ -45,7 +47,7 @@ import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from riskengine import configuration, notify, practice
+from riskengine import configuration, exchange_rules, notify, practice
 from riskengine.contracts import PracticeHeartbeat
 from riskengine.halt import set_halt
 from riskengine.snapshots import latest_equity
@@ -148,6 +150,7 @@ class Monitor:
     started: datetime | None = field(default=None, init=False)
     last_round: datetime | None = field(default=None, init=False)
     awake_since: datetime | None = field(default=None, init=False)  # when the last gap ended
+    rules_differ: str | None = field(default=None, init=False)
     without_stop: dict[tuple[UUID, str], datetime] = field(default_factory=dict, init=False)
 
     async def run(self) -> None:
@@ -234,12 +237,14 @@ class Monitor:
         return complete
 
     async def _shared(self, now: datetime) -> list[Found]:
-        """What is wrong for every account alike: the prices, the backups, the machine."""
+        """What is wrong for every account alike: the prices, the order rules, the backups, the
+        machine."""
         ready = now > self._ready()
         async with self.engine.begin() as conn:
             marked = (
                 await conn.execute(text("SELECT max(marked_at) FROM practice_marks"))
             ).scalar_one()
+            published = await exchange_rules.read_rules(conn)
             backup = (await conn.execute(text("SELECT * FROM monitor_backup()"))).first()
         stale = marked is not None and now - marked > SILENT_AFTER
         late = backup is not None and (
@@ -255,6 +260,7 @@ class Monitor:
         low = self.memory_low_since is not None and now - self.memory_low_since > SILENT_AFTER
         return [
             Found("prices_stale", _unless(stale, ready)),
+            self._rules(published),
             Found("backup_failed", late),
             Found(
                 "disk_low",
@@ -263,6 +269,21 @@ class Monitor:
             ),
             Found("memory_low", low),
         ]
+
+    def _rules(self, published: Mapping[str, exchange_rules.Published]) -> Found:
+        """The first difference names the alert; the log names them all, once."""
+        known = [pair for pair in sorted(self.filters) if pair in published]
+        found = [
+            f"{pair.replace('/', '_').lower()}_{name}"
+            for pair in known
+            for name in exchange_rules.differences(self.filters[pair], published[pair])
+        ]
+        words = ",".join(found) or None
+        if words != self.rules_differ:
+            log.warning("exchange_rules", differ=words)
+            self.rules_differ = words
+        kind = "exchange_rules_changed"
+        return Found(kind, bool(found) if known else None, found[0] if found else None)
 
     def deadline(self, heard: datetime, after: timedelta = SILENT_AFTER) -> datetime:
         """When a bot last heard at ``heard`` has been silent for ``after``."""

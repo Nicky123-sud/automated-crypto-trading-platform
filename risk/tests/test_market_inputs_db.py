@@ -23,6 +23,7 @@ from riskengine.app import create_app
 from riskengine.checks import ExposureCaps, PreTrade
 from riskengine.contracts import PAIRS
 from riskengine.equity import Mark
+from riskengine.exchange_rules import Published, differences, read_rules, write_rules
 from riskengine.gate import GateConfig, GateInputs, parse
 from riskengine.market import Book, Round
 from sqlalchemy import Engine, text
@@ -58,6 +59,7 @@ def desk(owner: Engine, risk_url: str) -> Iterator[Practice]:  # noqa: F811
     with owner.begin() as conn:
         conn.execute(text("DELETE FROM candles"))
         conn.execute(text("DELETE FROM market_books"))
+        conn.execute(text("DELETE FROM market_rules"))
         conn.execute(
             text(
                 "UPDATE market_rounds SET claimed_at = '-infinity', quiet_until = '-infinity',"
@@ -352,6 +354,15 @@ def test_a_testnet_account_has_no_market_inputs(owner: Engine, risk_url: str) ->
 # The feed ----------------------------------------------------------------------------------------
 
 
+def published_filters(name: str) -> list[dict[str, str]]:
+    ours = next(one for pair, one in FILTERS.items() if pair.replace("/", "") == name)
+    return [
+        {"filterType": "PRICE_FILTER", "tickSize": str(ours.tick_size)},
+        {"filterType": "LOT_SIZE", "stepSize": str(ours.step_size), "minQty": str(ours.min_qty)},
+        {"filterType": "NOTIONAL", "minNotional": str(ours.min_notional)},
+    ]
+
+
 class Exchange:
     """What the market-data host answers; ``wrong`` maps a request to another answer."""
 
@@ -367,7 +378,10 @@ class Exchange:
         self.asked.append(what)
         if what == "exchangeInfo":
             names = json.loads(query["symbols"][0])
-            body: dict[str, Any] = {"symbols": [{"symbol": n, "status": "TRADING"} for n in names]}
+            rows = [
+                {"symbol": n, "status": "TRADING", "filters": published_filters(n)} for n in names
+            ]
+            body: dict[str, Any] = {"symbols": rows}
         else:
             assert query["limit"] == ["1000"]
             body = {"lastUpdateId": 1, "bids": [["99", "5"]], "asks": [["100", "5"]]}
@@ -412,6 +426,67 @@ def test_a_round_stores_every_pair(desk: Practice, exchange: Exchange) -> None:
     found: Round = desk.run(lambda conn: market.read_round(conn, PAIR))
     assert before <= found.asked_at <= datetime.now(UTC)
     assert found.book == Book.parse([["99", "5"]], [["100", "5"]])
+
+
+def rules(desk: Practice) -> dict[str, tuple[str, ...]]:
+    """Per pair, which of the exchange's stored rules differ from ours."""
+    found: dict[str, Published] = desk.run(read_rules)
+    return {pair: differences(FILTERS[pair], one) for pair, one in found.items()}
+
+
+def test_a_round_stores_the_order_rules_too(desk: Practice, exchange: Exchange) -> None:
+    before = datetime.now(UTC)
+    assert rounds(desk, exchange) == [True]
+    assert rules(desk) == dict.fromkeys(PAIRS, ())
+    found: dict[str, Published] = desk.run(read_rules)
+    assert all(before <= one.seen_at <= datetime.now(UTC) for one in found.values())
+
+
+def test_a_changed_and_a_missing_rule_are_stored_as_they_are(
+    desk: Practice, exchange: Exchange
+) -> None:
+    rounds(desk, exchange)
+    filters = {name: published_filters(name) for name in ("BTCUSDT", "ETHUSDT", "BNBUSDT")}
+    filters["BTCUSDT"][0]["tickSize"] = "0.05"
+    del filters["ETHUSDT"][2]
+    rows = [{"symbol": n, "status": "TRADING", "filters": found} for n, found in filters.items()]
+    exchange.wrong["exchangeInfo"] = json.dumps({"symbols": rows}).encode()
+    rounds(desk, exchange)
+    assert rules(desk) == {
+        "BTC/USDT": ("tick_size",),
+        "ETH/USDT": ("min_notional",),
+        "BNB/USDT": (),
+    }
+
+
+@pytest.mark.parametrize("answer", [OSError("no answer"), b"<html>", b'{"symbols": []}'])
+def test_no_usable_answer_leaves_the_rules_and_they_grow_old(
+    desk: Practice, exchange: Exchange, answer: bytes | Exception
+) -> None:
+    rounds(desk, exchange)
+    before = desk.run(read_rules)
+    exchange.wrong["exchangeInfo"] = answer
+    assert rounds(desk, exchange) == [True]
+    assert desk.run(read_rules) == before
+
+
+def test_an_older_answer_never_replaces_a_newer_one(desk: Practice) -> None:
+    now = datetime.now(UTC)
+
+    def store(at: datetime, tick: str) -> None:
+        one = Published(at, D(tick), D(1), D(1), D(1))
+        desk.run(lambda conn: write_rules(conn, {PAIR: one}), desk.feed_url)
+
+    def tick_size() -> Decimal | None:
+        found: dict[str, Published] = desk.run(read_rules)
+        return found[PAIR].tick_size
+
+    store(now, "1")
+    store(now - SECOND, "2")
+    assert tick_size() == 1
+    store(now + timedelta(hours=1), "3")  # a clock that was wrong
+    store(datetime.now(UTC), "4")
+    assert tick_size() == 4
 
 
 @pytest.mark.parametrize("answer", [OSError("no answer"), TimeoutError(), b"<html>", b"{}"])
@@ -530,6 +605,9 @@ def test_the_service_can_only_read_and_the_feed_cannot_delete(desk: Practice) ->
         ("", "UPDATE market_books SET trading = TRUE"),
         ("", "DELETE FROM market_books"),
         ("", "SELECT * FROM market_rounds"),
+        ("", "UPDATE market_rules SET tick_size = 1"),
+        ("", "DELETE FROM market_rules"),
+        (desk.feed_url, "DELETE FROM market_rules"),
         ("", "DELETE FROM candles"),
         (desk.feed_url, "DELETE FROM market_books"),
         (desk.feed_url, "DELETE FROM market_rounds"),

@@ -31,6 +31,7 @@ WORDS: Final[Mapping[str, str]] = {
     "stop_missing": "an open position has no protective stop",
     "halted": "the system halted trading",
     "prices_stale": "prices could not be read for two minutes",
+    "exchange_rules_changed": "Binance changed the order rules of a pair",
     "backup_failed": "the last backup failed or is late",
     "disk_low": "the disk is almost full",
     "memory_low": "the memory is almost full",

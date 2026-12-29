@@ -188,6 +188,8 @@ def _pre_trade(request: ApprovalRequest, equity: Decimal, pre: PreTrade) -> Deci
     refused = steps.stop(entry, stop_price, pre.stop_bounds)
     if refused is not None:
         return Decision("refuse", (refused,))
+    if pre.rules_refusal is not None:
+        return Decision("refuse", (pre.rules_refusal,))
     sized = steps.size(pre, equity, entry, stop_price, rules)
     if isinstance(sized, str):
         return Decision("refuse", (sized,))

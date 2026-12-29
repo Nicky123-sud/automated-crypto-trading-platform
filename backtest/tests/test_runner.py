@@ -449,6 +449,7 @@ def test_rules_come_from_the_committed_snapshot() -> None:
     assert rules["BTC/USDT"].step_size == Decimal("0.00001")
     assert rules["ETH/USDT"].step_size == Decimal("0.0001")
     assert rules["BNB/USDT"].min_qty == Decimal("0.001")
+    assert rules["BNB/USDT"].tick_size == Decimal("0.1")  # 0.01 until December 2026
     assert all(r.min_notional == Decimal(5) for r in rules.values())
 
 
@@ -595,6 +596,9 @@ def test_the_one_minute_candles_are_part_of_the_inputs_hash(files: dict[str, Pat
         assert run.main(argv(files), ENV, s) == 0
         ((report_json, report_md, row, _commit),) = recorded.calls
         assert json.loads(report_json)["missing_minutes"] == {"BTC/USDT": 7}
+        used = json.loads(report_json)["exchange_rules"]
+        assert used == {"snapshot": MARKETS.name, "price_step": {"BTC/USDT": "0.01"}}
+        assert f"- Order rules: `{MARKETS.name}`; price step BTC/USDT 0.01\n".encode() in report_md
         assert b"1m candles missing (a fill there is no_data): {'BTC/USDT': 7}" in report_md
         hashes.append(row.inputs_hash)
     assert hashes[0] == hashes[1] != hashes[2]

@@ -7,15 +7,17 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 from urllib.error import HTTPError
 
 import pytest
+from riskengine.exchange_rules import Published
 
 from engine.practicefeed import market
-from engine.practicefeed.market import RateLimitedError, book_from, fetch, trading_from
+from engine.practicefeed.market import RateLimitedError, book_from, fetch, rules_from, trading_from
 
 ALL = [{"symbol": s, "status": "TRADING"} for s in ("BTCUSDT", "ETHUSDT", "BNBUSDT")]
 
@@ -54,6 +56,53 @@ def test_only_the_word_trading_is_trading() -> None:
 def test_an_answer_that_does_not_name_every_pair_once_raises(answer: Any) -> None:
     with pytest.raises(ValueError):
         trading_from(json.dumps(answer).encode())
+
+
+AT = datetime(2026, 12, 28, tzinfo=UTC)
+FILTERS: list[Any] = [
+    {"filterType": "PRICE_FILTER", "minPrice": "0.10000000", "tickSize": "0.10000000"},
+    {"filterType": "LOT_SIZE", "minQty": "0.00200000", "stepSize": "0.00100000"},
+    {"filterType": "MARKET_LOT_SIZE", "minQty": "0.00000000", "stepSize": "0.00000000"},
+    {"filterType": "NOTIONAL", "minNotional": "5.00000000", "maxNotional": "9000000.00000000"},
+]
+
+
+def rules(filters: object) -> list[Decimal | None]:
+    """The four rules of BTC/USDT when its filters are ``filters``."""
+    rows = [{**ALL[0], "filters": filters}, *ALL[1:]]
+    found = rules_from(json.dumps({"symbols": rows}).encode(), AT)
+    assert set(found) == {"BTC/USDT", "ETH/USDT", "BNB/USDT"}
+    assert found["ETH/USDT"] == Published(AT, None, None, None, None)  # it names no filter
+    one = found["BTC/USDT"]
+    assert one.seen_at == AT
+    return [one.tick_size, one.step_size, one.min_qty, one.min_notional]
+
+
+def test_the_order_rules_are_read_from_their_own_filters() -> None:
+    assert rules(FILTERS) == [Decimal("0.1"), Decimal("0.001"), Decimal("0.002"), Decimal(5)]
+
+
+@pytest.mark.parametrize(
+    "value", [None, 0.1, 1, "", "0", "0.00000000", "-0.1", "NaN", "Infinity", "much", ["0.1"]]
+)
+def test_a_rule_that_is_not_a_positive_number_as_text_is_missing(value: object) -> None:
+    changed = [{**FILTERS[0], "tickSize": value}, *FILTERS[1:]]
+    assert rules(changed) == [None, Decimal("0.001"), Decimal("0.002"), Decimal(5)]
+
+
+@pytest.mark.parametrize(
+    ("filters", "known"),
+    [
+        (None, 0),
+        ({}, 0),
+        ([], 0),
+        (["PRICE_FILTER"], 0),
+        (FILTERS[1:], 3),
+        ([*FILTERS, FILTERS[1]], 2),  # two answers for one rule are no answer
+    ],
+)
+def test_a_filter_that_is_absent_or_there_twice_is_missing(filters: object, known: int) -> None:
+    assert sum(value is not None for value in rules(filters)) == known
 
 
 @pytest.fixture

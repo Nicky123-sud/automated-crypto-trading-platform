@@ -36,7 +36,7 @@ Rollback: the downgrade drops the tables (open links stop working), the function
 and restores the two functions of 0032.
 
 Revision ID: 0046
-Revises: 0043 (TD-68); to be moved behind the last migration on main before it is merged
+Revises: 0044 (TD-69)
 Create Date: 2026-12-28
 """
 
@@ -45,7 +45,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0046"
-down_revision = "0043"
+down_revision = "0044"
 branch_labels = None
 depends_on = None
 
