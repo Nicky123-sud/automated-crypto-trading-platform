@@ -166,8 +166,14 @@ def _price(value: Decimal, rounding: str) -> str | None:
     return text if quantized > 0 and _DECIMAL.fullmatch(text) else None
 
 
-def approval_body(
-    request: EntryRequest, *, account_id: str, strategy: str, config_version: str, request_id: str
+def approval_body(  # noqa: PLR0913 - each argument is one field of the contract
+    request: EntryRequest,
+    *,
+    account_id: str,
+    strategy: str,
+    config_version: str,
+    request_id: str,
+    code_sha256: str | None = None,
 ) -> bytes | None:
     """The exact ``POST /v1/approvals`` body, or None if a value has no valid notation."""
     entry = _price(request.entry_price, ROUND_CEILING)
@@ -188,6 +194,8 @@ def approval_body(
         "stop_price": stop,
         "signal_ts": signal_ts.astimezone(UTC).isoformat(),
     }
+    if code_sha256 is not None:
+        body["code_sha256"] = code_sha256
     return json.dumps(body, separators=(",", ":")).encode()
 
 
@@ -345,6 +353,7 @@ class HttpRiskClient:
         wall_seconds: Callable[[], int] = lambda: int(time.time()),
         new_request_id: Callable[[], str] = lambda: str(uuid.uuid4()),
         key_id: str | None = None,
+        code_sha256: str | None = None,
     ) -> None:
         if urlsplit(base_url).scheme not in ("http", "https"):
             raise ValueError("the risk service URL must be http or https")
@@ -360,6 +369,7 @@ class HttpRiskClient:
         self._account_id = account_id
         self._strategy = strategy
         self._config_version = config_version
+        self._code_sha256 = code_sha256  # S4-28: what the launcher started; None is refused there
         self._timeout = timeout
         self._ttl = ttl
         self._transport = transport
@@ -400,6 +410,7 @@ class HttpRiskClient:
                 strategy=self._strategy,
                 config_version=self._config_version,
                 request_id=request_id,
+                code_sha256=self._code_sha256,
             )
             if body is None:
                 return refusal(NO_SIGNAL_TIME if request.signal_ts is None else INVALID_PRICE)
