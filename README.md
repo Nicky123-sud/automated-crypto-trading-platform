@@ -23,6 +23,7 @@ Approved risk limits: **0.5%** risk per trade, **10%** maximum drawdown (floor =
 | `engine/` | Freqtrade wrapper: pre-start guard (dry-run only), candle downloader, key-check CLI |
 | `db/` | Alembic migrations (TimescaleDB), append-only ledger and audit, persistent halt |
 | `infra/` | Local Docker Compose stack; Terraform skeleton (validated, never applied) |
+| `site/` | The public website: static pages, built and shown on your own computer only (not published) |
 | `spikes/` | Evidence spikes M18 and M19 (ADR-009, ADR-010) |
 | `docs/` | Specification, roadmap, ADRs, architecture, security, development, operations |
 

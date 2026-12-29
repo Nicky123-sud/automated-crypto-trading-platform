@@ -1,0 +1,19 @@
+<!-- title: How it works | description: The path of one trade in AfrikaFX, from market data to the record, and what stops it on the way. -->
+<section class="band intro">
+<h1>The path of one trade</h1>
+<p>Six steps. Each one can stop the trade, and none of them can be skipped. Today all of it runs with simulated money.</p>
+</section>
+<section class="band">
+<ol class="path">
+<li><h2>Market data</h2><p>Prices and completed candles for BTC/USDT, ETH/USDT and BNB/USDT come from Binance's public data service. When the data is too old, new trades are refused.</p></li>
+<li><h2>Strategy</h2><p>A strategy with fixed, written rules looks at the candles and says "enter" or "exit". That is all it can do: it cannot send an order. It runs only with settings that the account's owner approved with a security key.</p></li>
+<li class="key"><h2>Risk check</h2><p>A separate service looks at each entry on its own: is anything halted, is the strategy approved, is the stop below the entry, how much would be lost there, how much is already invested. It works out the largest amount itself. One "no", or one answer it cannot get, means no trade.</p></li>
+<li><h2>Order</h2><p>An approved entry becomes an order with a name of its own, so that a repeated message does not become a second order. The approval is for that one order.</p></li>
+<li><h2>Stop</h2><p>Every position needs a stop: a price at which it is sold. The page of open positions says whether each stop is confirmed, and an alert is raised when one is missing. Selling is never blocked by a halt.</p></li>
+<li><h2>Record</h2><p>Every decision, order and fill is written down with its reason. Entries in the record are linked, so a later change to one of them can be found.</p></li>
+</ol>
+</section>
+<section class="band two">
+<div><h2>When it does nothing</h2><p>Doing nothing is the normal state. The dashboard has a page that says, for each strategy and pair, why the bot is not trading right now.</p></div>
+<div><h2>What it does not do</h2><p>It does not borrow, trade futures or sell what the account does not own. It trades three pairs on the spot market and no others.</p></div>
+</section>

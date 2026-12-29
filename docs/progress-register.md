@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S2-27 (#493): the AfrikaFX website, built and shown on your own computer (Claude Code, cloud session)
+- **Objective:** a small public website that says honestly what the platform is, ready to be put online under S6-17.
+- **Implementation completed:** `site/`: nine pages (Home, How it works, Safety, How strategies are tested, Access, Questions, Contact, Risk notice, Privacy), a build without any package, a local preview, and a CI job `site` that builds and checks it. Nothing publishes it.
+- **Technical decisions:** plain files and no script, so the policy allows only the site's own styles, fonts and pictures. The list of forbidden claims is read from BRAND_GUIDELINES. Every claim has a source in `site/CLAIMS.md`. The page says that at 90% of the starting capital new trades are refused, not that the account is halted, because the halt at the floor (S4-08) is not built. No pictures of the dashboard: the register of allowed files does not cover them.
+- **Files changed:** `site/`, `.github/workflows/ci.yml`, `pnpm-workspace.yaml`, `pnpm-lock.yaml` (two packages the dashboard already has, same versions), BRAND_GUIDELINES, ASSET_REGISTER, README, RUN_IN_BROWSER.
+- **Tests executed:** see the pull request.
+- **Security findings:** none open.
+- **Known limitations:** no contact address yet (the owner gives it for S6-17). Risk notice and Privacy are drafts until the lawyer has read them.
+- **Outstanding dependencies:** the owner reads the text; independent review and the owner's merge word (critical: the CI workflow).
+- **Next recommended task:** S2-28 (#500), the decision record only.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 2: the owner approves the test with the settings (Claude Code, cloud session)
 
 - **Objective:** a passed strategy test counts only when the account's owner names it in an approval signed with the security key.

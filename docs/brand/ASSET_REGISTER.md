@@ -57,3 +57,4 @@ Because the repository is public, anyone can copy these files. Publishing them h
 - **Reserved Font Name:** neither licence file declares one (checked 25 Dec 2026). The files are not subset or changed in any way.
 - **Tabular figures:** both files contain the `tnum` feature.
 - Fonts are served by the application itself; no font is loaded from another host. `web/src/fonts.test.ts` checks the hashes above, the licences and the security policy.
+- The website (S2-27) uses four of the logo files, both fonts and their licence files. `site/build.mjs` copies them into `site/dist/`, which is never committed, so no second copy is kept here.

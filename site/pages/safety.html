@@ -1,0 +1,28 @@
+<!-- title: Safety | description: The limits AfrikaFX puts on every account, what they cannot do, how trading is stopped and how accounts are kept apart. -->
+<section class="band intro">
+<h1>What limits a loss, and what cannot</h1>
+<p>The limits are the same for every account. An account's owner can make them stricter, never looser.</p>
+</section>
+<section class="band">
+<table class="stack">
+<caption>The limits</caption>
+<thead><tr><th scope="col">Limit</th><th scope="col">What happens</th><th scope="col">What it cannot do</th></tr></thead>
+<tbody>
+<tr><th scope="row"><b>0.5%</b> per trade</th><td>The amount is chosen so that a sale at the stop price would lose at most 0.5% of the account, fees included.</td><td>Make sure the sale happens at the stop price.</td></tr>
+<tr><th scope="row"><b>2%</b> per day</th><td>After a loss of 2% since midnight UTC, no new trades until the next midnight UTC.</td><td>Stop open positions from losing more that day.</td></tr>
+<tr><th scope="row"><b>10%</b> in total</th><td>When the account falls to 90% of its starting capital, every new trade is refused.</td><td>Hold the account at 90% when prices fall quickly.</td></tr>
+<tr><th scope="row"><b>30%</b> in one pair, <b>60%</b> in all</th><td>No more than this share of the account is invested.</td><td>Keep the invested part from falling in price.</td></tr>
+</tbody>
+</table>
+<p class="note"><strong>A limit is not a promise.</strong> A price can jump past a stop, an exchange can be out of reach, and an order can be filled late. The loss can then be larger than the limit.</p>
+</section>
+<section class="band two">
+<div><h2>Stopping everything</h2><p>The dashboard has an emergency stop on every page. It halts the account at once. A halt survives a restart, and only a person with the right security key can clear it. The system also halts an account by itself when its bot goes silent while it may hold positions.</p></div>
+<div><h2>Your money stays with you</h2><p>AfrikaFX never holds, collects or moves anybody's money. It is built so that each person keeps their money in their own exchange account. A key that is allowed to withdraw, transfer or borrow is refused. Today only keys for the exchange's test network are accepted. <span class="planned">Real accounts: planned</span></p></div>
+<div><h2>Accounts are kept apart</h2><p>Each account has its own limits, orders, record and halt. The separation is enforced in the database itself, not only in the pages. No order of one person uses the key or the balance of another.</p></div>
+<div><h2>Signing in</h2><p>A password and a code from an authenticator app, every time. Anything that matters, such as approving a strategy or clearing a halt, also needs a security key and a phrase you type.</p></div>
+</section>
+<section class="band">
+<h2>What is still missing before real money</h2>
+<p>An outside security review, a legal opinion and at least four weeks of practice trading without unhandled errors. None of these is finished, so nothing trades real money.</p>
+</section>

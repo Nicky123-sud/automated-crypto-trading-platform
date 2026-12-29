@@ -1,4 +1,5 @@
-# The dashboard (web/) is added in Sprint 2. This workspace exists so the lock file
+# The dashboard (web/) and the public website (site/, S2-27). This workspace exists so the lock file
 # and pinned package manager are in place from Sprint 1 (S1-02).
 packages:
+  - "site"
   - "web"

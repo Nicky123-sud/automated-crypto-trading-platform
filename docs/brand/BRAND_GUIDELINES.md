@@ -43,7 +43,7 @@ Status: approved direction (owner, 15 Dec 2026: D1 logo Concept 2, D2 palette, D
 
 Version 1.0, approved by the owner on 25 Dec 2026 (S2-15a, #281); hashes in [ASSET_REGISTER.md](ASSET_REGISTER.md).
 
-**Where the logo appears:** login and sign-out (stacked), sidebar (symbol 28 px beside the name as text; collapsed sidebar: symbol alone), browser tab (favicon), documentation (primary). Nowhere else.
+**Where the logo appears:** login and sign-out (stacked), sidebar (symbol 28 px beside the name as text; collapsed sidebar: symbol alone), browser tab (favicon), documentation (primary), the website's top bar (section 7). Nowhere else.
 
 ## 4. Clear space, minimum size, misuse
 - **Clear space:** the width of the gold divider gap (the space between symbol and wordmark, about 15% of the symbol height) on all sides.
@@ -65,3 +65,10 @@ Until then: no ™ or ® sign, no claim that the name is registered, cleared or 
 - State a value's source and time, or say UNAVAILABLE. Never a sample or placeholder number.
 - A limit is a limit, not a promise: "the bot stops opening trades after a 2% daily loss", never "your loss cannot exceed 2%".
 - Status words come only from the list in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), section 7.
+
+## 7. The website (S2-27)
+- The website is `site/`, apart from the dashboard. It is built and shown on one computer; putting it online is S6-17 (#494) and needs the owner's own approval.
+- Colours, fonts and logo files are the dashboard's (`site/build.mjs` copies them). The logo stands in the top bar with its tagline, 240 px wide, and in the browser tab.
+- Every sentence about the product has its source in `site/CLAIMS.md`. What is planned is marked "Planned". No results, prices, user counts or testimonials.
+- `site/site.test.mjs` reads "Claims never used" in section 1 and fails when one of them appears on a page. So no page uses those words at all, not even to deny them.
+- How a person gets in is one sentence, `ACCESS` in `site/build.mjs`. It changes only when public applications (S2-28, #500) are switched on.

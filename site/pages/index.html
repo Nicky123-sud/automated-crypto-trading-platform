@@ -1,0 +1,42 @@
+<!-- title: AfrikaFX: a trading bot that has to ask first | description: AfrikaFX is an automated spot trading bot for Bitcoin, Ether and BNB. A separate risk check must approve every trade. It is in testing with simulated money. -->
+<section class="band hero">
+<div class="lead">
+<h1>A trading bot that has to ask first</h1>
+<p>AfrikaFX trades Bitcoin, Ether and BNB against USDT, automatically. A strategy may only propose a trade. A separate risk check decides, and when anything is unclear the answer is no.</p>
+<p>It is for people who want rules that are followed every time, and a record of every decision.</p>
+<p class="actions"><a class="button" href="how-it-works.html">Follow one trade</a> <a href="safety.html">What limits a loss</a></p>
+</div>
+<figure class="slip">
+<figcaption>Example of a request, with made-up answers</figcaption>
+<h2>Buy BTC/USDT</h2>
+<dl>
+<div><dt>Is the account free of a halt?</dt><dd class="yes">Yes</dd></div>
+<div><dt>Is the stop below the entry?</dt><dd class="yes">Yes</dd></div>
+<div><dt>At most 0.5% of the account at risk?</dt><dd class="yes">Yes</dd></div>
+<div><dt>Inside the limits for the pair and the total?</dt><dd class="yes">Yes</dd></div>
+<div><dt>Is the strategy approved and tested?</dt><dd class="no">No</dd></div>
+</dl>
+<p class="verdict"><strong>Refused.</strong> The money stays where it is, and the reason is recorded.</p>
+</figure>
+</section>
+<section class="band limits">
+<h2>Three limits you can tighten, never loosen</h2>
+<dl>
+<div><dt>0.5%</dt><dd>of the account may be at risk in one trade</dd></div>
+<div><dt>2%</dt><dd>loss in one day stops new trades until midnight UTC</dd></div>
+<div><dt>10%</dt><dd>loss from the starting capital stops new trades altogether</dd></div>
+</dl>
+<p>These are limits, not promises. Prices can jump past a stop, and a loss can be larger than the limit. <a href="safety.html">How each limit works</a></p>
+</section>
+<section class="band two">
+<div>
+<h2>Where it stands</h2>
+<p>The platform runs with simulated money and real market prices. No strategy has been approved for real money, and connecting a real exchange account is not possible yet.</p>
+<p><a href="testing.html">What a strategy must pass first</a></p>
+</div>
+<div>
+<h2>Getting in</h2>
+<p>{{ACCESS}}</p>
+<p><a href="access.html">What happens after an invitation</a></p>
+</div>
+</section>

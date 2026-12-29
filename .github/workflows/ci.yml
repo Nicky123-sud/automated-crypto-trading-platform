@@ -699,6 +699,29 @@ jobs:
         # fails unless the preload replaces a forged X-Forwarded-For with the real peer.
         run: node web/scripts/check-forwarded-headers.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # S2-27 (#493): the public website, built and checked only. Nothing here publishes it (S6-17, #494).
+  site:
+    name: website (claims, links, accessibility)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.24.0"
+      - name: Install (frozen lock file)
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Claims, links, no request to elsewhere
+        run: pnpm --filter site test
+      - name: Every page in a browser, phone and desktop, dark and light
+        run: |
+          pnpm --filter site exec playwright install --with-deps chromium
+          pnpm --filter site check
+
   # TD-40 (#321): the owner's one-command start and stop, on a clean machine, exactly as documented in
   # docs/operations/RUN_IN_BROWSER.md. The tool generates its own throwaway .env; nothing is stored.
   local-start:
@@ -980,7 +1003,7 @@ jobs:
   governance-checks:
     name: governance-checks
     if: always()
-    needs: [quality, quality-services, quality-api, security, database, practice-e2e, practice-failures, stack, terraform, web, local-start, windows-tool, e2e, images, dast]
+    needs: [quality, quality-services, quality-api, security, database, practice-e2e, practice-failures, stack, terraform, web, site, local-start, windows-tool, e2e, images, dast]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:  # read only; the A73 step below reads the live pull request

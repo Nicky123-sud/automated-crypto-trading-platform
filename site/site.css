@@ -1,0 +1,382 @@
+/* The website's look (S2-27). Colours, type sizes and spacing are the dashboard's own tokens
+   (tokens.css, copied by build.mjs). Only the opening band and the slip are the same in both themes. */
+@font-face {
+  font-family: "Inter";
+  src: url("inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("space-grotesk.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+:root {
+  --font-inter: "Inter";
+  --font-space-grotesk: "Space Grotesk";
+  --gutter: max(5vw, 1rem, calc((100vw - 72rem) / 2));
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 1.0625rem/1.6 var(--font-body);
+  overflow-wrap: break-word;
+}
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.125rem, 1.5rem + 2.6vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+p {
+  max-width: 40rem;
+  margin: 0.75rem 0 0;
+}
+a {
+  color: var(--info-text);
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.band {
+  padding: clamp(2.25rem, 5vw, 4.5rem) var(--gutter);
+}
+.band + .band:not(.hero, .limits) {
+  padding-top: 0;
+}
+.skip {
+  position: absolute;
+  left: -100vw;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+}
+
+/* Frame */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding-block: 1rem;
+}
+.logo img {
+  display: block;
+}
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+nav a {
+  display: inline-block;
+  padding: 0.625rem 0;
+  color: var(--text);
+  text-decoration: none;
+}
+nav a:hover,
+nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-color: var(--brand-gold);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.45em;
+}
+.band.today {
+  max-width: none;
+  margin: 0;
+  padding-block: 0.625rem !important;
+  background: var(--warning-tint);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.foot {
+  padding-top: 2rem !important;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+}
+.intro p {
+  font-size: 1.1875rem;
+}
+.intro.band {
+  padding-top: clamp(2.25rem, 5vw, 4.5rem) !important;
+}
+
+/* The opening: what it is, and one request being judged */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem 4rem;
+  align-items: center;
+  background: var(--brand-deep-navy);
+  color: var(--soft-white);
+}
+.lead p {
+  font-size: 1.1875rem;
+}
+.hero a:not(.button) {
+  color: var(--soft-white);
+}
+.hero :focus-visible {
+  outline-color: var(--brand-gold);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 1.75rem;
+}
+.button {
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-md);
+  background: var(--brand-gold);
+  color: var(--brand-dark-navy);
+  font-weight: 700;
+  text-decoration: none;
+}
+.slip {
+  justify-self: center;
+  width: 100%;
+  max-width: 28rem;
+  margin: 0;
+  padding: 1.5rem 1.5rem 2.25rem;
+  background: var(--soft-white);
+  color: var(--brand-dark-navy);
+  /* A torn-off lower edge. */
+  --tooth: 0.75rem;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2) no-repeat;
+}
+.slip figcaption {
+  font-size: 0.875rem;
+}
+.slip h2 {
+  margin-top: 0.25rem;
+  font-size: 1.75rem;
+}
+.slip dl {
+  margin: 1rem 0 0;
+}
+.slip dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid rgb(11 27 48 / 20%);
+}
+.slip dd {
+  flex: none;
+  margin: 0;
+  font-weight: 700;
+}
+.slip .yes {
+  color: #0b7566;
+}
+.slip .no,
+.slip .verdict strong {
+  color: #b3373c;
+}
+.verdict {
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--brand-dark-navy);
+}
+.verdict strong {
+  display: block;
+  font: 700 1.75rem/1.2 var(--font-heading);
+}
+
+/* The three limits */
+.limits {
+  background: var(--brand-gold);
+  color: var(--brand-dark-navy);
+}
+.limits a {
+  color: inherit;
+}
+.limits :focus-visible {
+  outline-color: var(--brand-dark-navy);
+}
+.limits dl {
+  display: grid;
+  gap: 1.5rem 3rem;
+  margin: 1.5rem 0;
+}
+.limits dt {
+  font: 700 clamp(3rem, 2.25rem + 3vw, 4.75rem) / 1 var(--font-heading);
+  letter-spacing: -0.03em;
+}
+.limits dd {
+  max-width: 18rem;
+  margin: 0.5rem 0 0;
+}
+.limits + .two.band {
+  padding-top: clamp(2.25rem, 5vw, 4.5rem) !important;
+}
+
+/* Text sections */
+.two,
+.qa {
+  display: grid;
+  gap: 2.25rem 4rem;
+}
+.path {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.path li {
+  position: relative;
+  padding: 0 0 2rem 3.75rem;
+  counter-increment: step;
+}
+.path li:last-child {
+  padding-bottom: 0;
+}
+.path li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -0.25rem;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: 600 1.0625rem/1 var(--font-heading);
+}
+.path li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(1.125rem - 1px);
+  top: 2rem;
+  bottom: 0.25rem;
+  width: 2px;
+  background: var(--border-strong);
+}
+.path .key::before {
+  background: var(--brand-gold);
+  color: var(--brand-dark-navy);
+}
+.planned {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.draft {
+  max-width: none;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--warning-text);
+  border-radius: var(--radius-md);
+}
+.note {
+  margin-top: 1.75rem;
+  font-size: 1.1875rem;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+caption {
+  padding-bottom: 0.5rem;
+  font: 600 1.375rem/1.2 var(--font-heading);
+  text-align: left;
+}
+th,
+td {
+  padding: 1rem 1.5rem 1rem 0;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+thead th {
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+}
+tbody th {
+  font-weight: 400;
+}
+tbody b {
+  font: 700 1.375rem/1.2 var(--font-heading);
+}
+
+@media (max-width: 43rem) {
+  .stack thead {
+    position: absolute;
+    left: -100vw;
+  }
+  .stack :is(tr, th, td, tbody) {
+    display: block;
+  }
+  .stack tbody tr {
+    padding: 1rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .stack tbody :is(th, td) {
+    padding: 0.25rem 0;
+    border: 0;
+  }
+  .stack td:last-child::before {
+    content: "It cannot: ";
+    font-weight: 600;
+  }
+}
+@media (min-width: 44rem) {
+  .two,
+  .qa {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .limits dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 56rem) {
+  .path li {
+    display: grid;
+    grid-template-columns: 18rem minmax(0, 1fr);
+    gap: 0 2rem;
+  }
+  .path p {
+    max-width: 46rem;
+    margin-top: 0;
+  }
+  .hero {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}

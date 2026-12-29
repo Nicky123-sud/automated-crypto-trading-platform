@@ -62,6 +62,16 @@ Somebody you invited who lost their password or authenticator needs a link from 
 
 Use `localhost`, not `127.0.0.1`, for the dashboard: security keys are tied to that name. These pages can be opened only from this computer.
 
+## Look at the website
+
+The public website (`site/`) is not online. To read it on this computer, run this in the project folder. It needs only Docker, not the running platform:
+
+```powershell
+docker run --rm -p 127.0.0.1:3100:3100 -e HOST=0.0.0.0 -v "${PWD}:/app" -w /app node:22.24.0-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 node site/serve.mjs
+```
+
+Open <http://localhost:3100>. Stop it with Ctrl+C. The **Risk notice** and **Privacy** pages are drafts until the lawyer has read them.
+
 ## What you should see
 
 - **HALTED** in red is the correct starting state: every new entry is refused until you clear the halt.

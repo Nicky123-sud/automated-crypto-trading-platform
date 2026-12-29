@@ -1,0 +1,19 @@
+<!-- title: How strategies are tested | description: The tests a trading strategy must pass in AfrikaFX before anybody may approve it, and why this site shows no results. -->
+<section class="band intro">
+<h1>What a strategy must pass</h1>
+<p>Most ideas that look good on old prices fail later. The tests are made to find that out before money is involved.</p>
+</section>
+<section class="band">
+<ol class="path">
+<li><h2>Real costs, then doubled</h2><p>Each test charges fees and assumes worse prices than the chart shows. The strategy must still earn something when those costs are doubled.</p></li>
+<li><h2>Long enough, often enough</h2><p>At least three years of prices and at least 100 trades, with a largest fall below 10%.</p></li>
+<li><h2>Prices it has never seen</h2><p>The settings are chosen on one period and judged on the next, at least five times in a row. The strategy must do well in most of those periods, with settings that hardly change.</p></li>
+<li><h2>Luck, taken into account</h2><p>The more variants are tried, the more likely one looks good by chance. The number of tries is recorded and counts against the result. The order of the trades is also shuffled many times to see how bad it could have been.</p></li>
+<li><h2>Practice with simulated money</h2><p>At least four weeks on live prices, compared with what the test had expected.</p></li>
+<li class="key"><h2>A person decides</h2><p>Passing opens the door to a decision and nothing more. No test result switches on real money by itself.</p></li>
+</ol>
+</section>
+<section class="band two">
+<div><h2>Where this stands</h2><p>The tools for these tests are built. The steps with simulated money and the decision about real money are still ahead. <span class="planned">Planned</span></p></div>
+<div><h2>Why there are no results here</h2><p>Test results are not a forecast, and a good-looking chart is the easiest thing to misunderstand. This site shows the method and no figures.</p></div>
+</section>

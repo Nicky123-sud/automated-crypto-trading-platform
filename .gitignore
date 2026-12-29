@@ -41,3 +41,8 @@ web/test-results/
 reports/market-data/
 # S7-09: results of .\afrikafx.cmd practice-test
 reports/practice-test/
+
+# S2-27: the built website and the output of its browser check
+site/dist/
+site/test-results/
+site/playwright-report/
