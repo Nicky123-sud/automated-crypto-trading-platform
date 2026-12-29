@@ -2,6 +2,9 @@
 
 import type { ApiFailure } from "@/api/client";
 
+/** A82: the API says this only when everything else was right, so nothing else needs checking. */
+export const LEAKED = "This password is on a public list of leaked passwords. Choose another one.";
+
 /** Mistakes the page can see before anything is sent; null when there is none. */
 export function mistake(current: string, next: string, repeat: string): string | null {
   if (next !== repeat) return "The two new passwords are not the same.";
@@ -14,6 +17,7 @@ export function refusal(failure: ApiFailure): string {
     password_change_refused:
       "The current password or the code is not right. Nothing was changed. Wait for a new code and try again.",
     password_unchanged: "Choose a new password that is different from the current one.",
+    password_leaked: LEAKED,
     validation_error: "The new password needs at least 12 characters, and the code has 6 numbers.",
     csrf_failed: "Security check failed. Reload the page and try again.",
   };

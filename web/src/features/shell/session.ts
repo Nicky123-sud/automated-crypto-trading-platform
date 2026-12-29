@@ -53,6 +53,7 @@ export function viewForSession(result: ApiResult<CurrentSession>): SessionOutcom
     activeAccountId: active !== null && accounts.some((a) => a.account_id === active) ? active : null,
     adminView: result.data.admin_view_available === true,
     authenticatorChanged: changed(result.data),
+    passwordLeaked: result.data.password_leaked === true,
     switchError: null,
   };
 }
