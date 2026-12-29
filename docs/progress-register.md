@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S8-08 step 1 (#428), S8-03 (#103): the design for a live start, ADR-020 (Claude Web, cloud session)
+- **Objective:** write down how a live start could become possible, and which two independent barriers stop it otherwise. The owner asked on 29 Dec 2026 to work on what blocks live trading.
+- **Implementation completed:** ADR-020, documents only. Barrier 1 is an approval the owner signs with a hardware key; barrier 2 is a network list the owner opens by hand. After an approval ends, no new trade but exits still work. It also lists every part that names a venue or an account label (S8-08 step 2).
+- **Technical decisions:** a signing credential of its own, never used for a login; the public keys, the signed approval and the revocations are files on the live machine, not only database rows. Register P19, Provisional.
+- **Files changed:** `docs/adr/ADR-020-live-start-and-venue.md`, `docs/adr/README.md`, `docs/decision-register.md`, this file.
+- **Tests executed:** the governance check, 0 problems. No code changed. A second Claude session reviewed the design at `c454802` (changes needed) and `6d12a60` (PASS).
+- **Security findings:** containers can reach any address today (`infra/compose/compose.yaml` has one ordinary network), so every present barrier against the live exchange is in our own code. Dry-run is forced twice, and no exchange key is configured.
+- **Known limitations:** nothing is built. #428 stays BLOCKED. Two points are INFERRED or NOT VERIFIED and named in the record.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: the design, then later O2, O3, #427. S4-24 (#329) and S4-15 (#73) on the testnet, and G3 (#100), come before any live code. Approving the design is not permission to trade live.
+- **Next recommended task:** the judged strategy runs (#424) on the owner's computer.
+
 ## 2026-12-29 Tickets for the admin side and the official website (#490 to #494, #499, #500) (Claude Web, cloud session)
 - **Objective:** the owner asked on 29 Dec 2026 for a complete admin side and an official website; find what is missing and file it.
 - **Implementation completed:** specifications and issues: S2-24 #490 (accounts page), S2-25 #491 (open invitations), S2-26 #492 (admin home page), S2-27 #493 (website, built locally), S6-17 #494 (website online, BLOCKED). Rows in BACKLOG and the issue index. No code.
