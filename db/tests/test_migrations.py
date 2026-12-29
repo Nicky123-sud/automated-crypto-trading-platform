@@ -172,6 +172,9 @@ GATE_MARKET_INPUTS_SHA256 = "0ae39929e325bf9aa9ed7b2fc7afb03a970fb94e72cd2bd67bb
 # TD-65: 0040 (S4-13 Part C) is frozen too now that 0041 builds on it.
 CAPITAL_READS = BASELINE.with_name("0040_capital_reads.py")
 CAPITAL_READS_SHA256 = "03ee29a0feaa781cd42cc2cc0b68cffad1a95f2d5a7a7257d80e714389750aa9"
+# TD-64: 0041 (TD-65) is frozen too now that 0042 builds on it.
+CANDLE_SILENCE = BASELINE.with_name("0041_candle_silence.py")
+CANDLE_SILENCE_SHA256 = "6fd86949e82d12bee2370a176f8ee61745856d6c5c5af9ee37944fc831af7874"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -802,6 +805,11 @@ def test_capital_reads_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == CAPITAL_READS_SHA256
 
 
+def test_candle_silence_migration_is_unchanged() -> None:
+    content = CANDLE_SILENCE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CANDLE_SILENCE_SHA256
+
+
 def test_downgrade_of_the_candle_silence_restores_the_previous_shape_exactly() -> None:
     """TD-65: 0041's downgrade drops its function and the services' read of one column."""
     command.downgrade(alembic_config(), "0040")
@@ -1130,6 +1138,20 @@ def test_downgrade_of_orders_and_fills_restores_the_previous_shape_exactly() -> 
         before = schema_shape()
         command.upgrade(alembic_config(), "head")
         assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), previous)
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_read_of_every_halt_restores_the_previous_shape_exactly() -> None:
+    """TD-64: 0042's downgrade drops its one function."""
+    previous = "0041"
+    command.downgrade(alembic_config(), previous)
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
         command.downgrade(alembic_config(), previous)
         assert schema_shape() == before
     finally:

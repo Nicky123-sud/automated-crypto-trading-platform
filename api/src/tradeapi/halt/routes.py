@@ -1,4 +1,5 @@
-"""Emergency stop and clear of the persistent halt, API only (S4-07a, #65; ADR-007 L2).
+"""Emergency stop and clear of the persistent halt (S4-07a, #65; ADR-007 L2), and the platform
+owner's read of every halt (TD-64).
 
 Under ``/api/v1/halt``, each with the per-client rate limit, the CSRF check and a hardware-key
 step-up bound to the payload (S2-05):
@@ -15,6 +16,10 @@ step-up bound to the payload (S2-05):
   answered as "not available". Clearing never starts trading by itself: it only lifts the
   refusal; every entry still needs a risk approval.
 
+``GET all`` (``platform_owner``, admin view) only reads: the platform's halt and every account's. It
+has no per-client limit, so that reading never uses up the requests a stop needs. A failed read is
+an error, never a shorter or an empty list.
+
 A stop is idempotent and never lowers a halt. Nothing here places, changes or cancels an order
 (cancelling open entry orders is S4-07b). The reason and the report are free text from the owner:
 they are stored in ``audit_log`` and never logged.
@@ -22,6 +27,7 @@ they are stored in ``audit_log`` and never logged.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -42,11 +48,12 @@ from tradeapi.owner.stepup import (
 )
 from tradeapi.rbac import Declaration, requires
 
-__all__ = ["RECONCILIATION_NOT_AVAILABLE", "router"]
+__all__ = ["RECONCILIATION_NOT_AVAILABLE", "read_router", "router"]
 
 RECONCILIATION_NOT_AVAILABLE: Final = "not available"  # until S4-12 (the reconciler) exists
 
 router = APIRouter(prefix="/api/v1/halt", tags=["halt"], dependencies=[Depends(rate_limit)])
+read_router = APIRouter(prefix="/api/v1/halt", tags=["halt"])
 
 
 def _not_blank(minimum: int) -> AfterValidator:
@@ -101,6 +108,21 @@ class ClearOut(BaseModel):
     account_id: UUID | None
     result: Literal["cleared", "not_halted"]
     reconciliation_run: str = RECONCILIATION_NOT_AVAILABLE
+
+
+class HaltEntryOut(BaseModel):
+    scope: Literal["account", "platform"]
+    account_id: UUID | None
+    account_name: str | None  # None: the platform, or a name that could not be opened
+    halted: bool | None  # None: the halt row is missing, so the state is unknown
+    level: str | None
+    reason: str | None
+    set_at: datetime | None
+
+
+class EveryHaltOut(BaseModel):
+    as_of: datetime
+    halts: list[HaltEntryOut]
 
 
 def _payload[T: BaseModel](model: type[T], payload: dict[str, object]) -> T:
@@ -168,6 +190,30 @@ async def clear(body: StepUpBody, request: Request) -> JSONResponse:
         account_id=payload.account_id,
         result="cleared" if result == "cleared" else "not_halted",
     )
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+@read_router.get(
+    "/all", response_model=EveryHaltOut, dependencies=[requires(Declaration.PLATFORM_OWNER)]
+)
+async def every_halt(request: Request) -> JSONResponse:
+    service = auth_service(request)
+    authz = authz_of(request)
+    async with platform_tx(service.engine, authz) as conn:
+        rows = await store.every_halt(conn, user_of(authz), service.secrets.pii_kek_bytes)
+    halts = [
+        HaltEntryOut(
+            scope="platform" if row.account_id is None else "account",
+            account_id=row.account_id,
+            account_name=row.name,
+            halted=row.halted,
+            level=row.level if row.halted else None,
+            reason=row.reason if row.halted else None,
+            set_at=row.set_at if row.halted else None,
+        )
+        for row in rows
+    ]
+    out = EveryHaltOut(as_of=datetime.now(tz=UTC), halts=halts)
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 

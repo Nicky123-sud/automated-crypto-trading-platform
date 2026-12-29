@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0041; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0042; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -70,6 +70,17 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-28 TD-64 (#454): the platform owner sees and clears every halt (Claude Code, cloud session)
+- **Objective:** the only person who can clear a halt sees what is halted, for the platform and every account, on the page where they clear it.
+- **Implementation completed:** migration 0042 (`platform_halts`, read only); `GET /api/v1/halt/all`, for the platform owner in the admin view; the admin view of `/emergency-stop` lists every halt, the halted ones first, with a Clear button for each. After a stop or a clear the list is read again and compared, and after an account is cleared the page says whether the platform is still halted.
+- **Technical decisions:** account names are stored encrypted, so the function returns them as stored and the API opens them; a name that does not open is left out and logged, because it must not hide a halt. A missing halt row reads as unknown. The read has no request limit of its own, so that it never uses up the requests a stop needs. The stop comes first on the page. The choice to clear lists only what is halted or unknown.
+- **Files changed:** `db/migrations/versions/0042_platform_halts.py`, `api/src/tradeapi/halt/`, `api/openapi.json`, `web/src/features/emergency-stop/`, `web/src/api/`, tests, documents. The stop and clear endpoints are unchanged.
+- **Tests executed (VERIFIED, local):** database suite 966 passed; API suite 1,990 passed; web 1,038 passed, lint, types and build. New: the function is refused to a platform admin, to an account owner, to someone who names the owner, and to every other database role; the scope is restored and the policies on `halt_state` are unchanged; a failing read is an error; a missing row is unknown. In Chromium, with real sign-in and signatures, the owner saw and cleared the halt of another person, and the page said that the platform was still halted. Accessibility checks of both views passed (axe in both themes, keyboard, no sideways scrolling at 320 px). The independent review found that the clear form stayed on the page when nothing was halted; a new browser test failed on that and passes with the fix. This page has no stored pictures.
+- **Security findings:** none.
+- **Known limitations:** the page cannot stop another person's account (out of scope). NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card) once every check is green.
+- **Next recommended task:** TD-67 (#447), once the owner has chosen.
 
 ## 2026-12-28 TD-66 (#446): the System Health page says whether market data is current (Claude Code, cloud session)
 - **Objective:** the owner sees for each pair and candle size when it was last complete, and what was missed.
@@ -363,7 +374,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, local):** web 1,032 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. The accessibility checks of S2-15f passed (67), with both views of this page added to their list: axe in both themes, the keyboard alone, and no sideways scrolling at 320 px. The 128 pictures with a top bar were retaken and looked at: only the top bar changed, and what is below it moved down where the bar needs another line.
 - **Security findings:** none.
 - **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
-- **Outstanding dependencies:** none for Part A. The independent review passed. The owner chose "Merge 442" on 28 Dec 2026, with stopping and clearing behind the security key, as the merged API requires.
+- **Outstanding dependencies:** none for Part A. The independent review passed. Merged as `80eb80b` on 28 Dec 2026 after the owner chose "Merge 442", with stopping and clearing behind the security key, as the merged API requires.
 - **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
 
 ## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)

@@ -25,6 +25,7 @@ export type Candle = Schemas["CandleOut"];
 export type Portfolio = Schemas["PortfolioOut"];
 export type Halt = Schemas["HaltOut"];
 export type HaltRow = Schemas["HaltRow"];
+export type EveryHalt = Schemas["EveryHaltOut"];
 export type Metrics = Schemas["MetricsOut"];
 // S3-11 Part B: research-run metadata (S3-11 Part A); every value is simulated or unavailable.
 export type BacktestPage = Schemas["RunPage"];
@@ -189,6 +190,8 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     marketData: () => call<MarketData>(fetcher, "/api/v1/system/market-data", { method: "GET" }),
     bot: () => call<Bot>(fetcher, "/api/v1/bot", { method: "GET" }),
     halt: () => call<Halt>(fetcher, "/api/v1/halt", { method: "GET" }),
+    /** TD-64: the platform's halt and every account's, for the platform owner in the admin view. */
+    everyHalt: () => call<EveryHalt>(fetcher, "/api/v1/halt/all", { method: "GET" }),
     metrics: () =>
       call<Metrics>(fetcher, "/api/v1/metrics", { method: "GET" }, { scope: "simulated" }),
     /** S3-11: research runs, platform admin and owner only (admin context). */
