@@ -48,7 +48,7 @@ __all__ = [
     "to_json",
 ]
 
-Status = Literal["filled", "not_filled", "no_data", "rejected", "open_at_end"]
+Status = Literal["filled", "not_filled", "no_data", "rejected", "open_at_end", "daily_pause"]
 ZERO: Final = Decimal(0)
 ATR_PERIOD: Final = 14
 

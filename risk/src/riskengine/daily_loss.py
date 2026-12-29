@@ -14,12 +14,14 @@ day's. The lateness is stored with the snapshot.
 
 The pause is not the persistent halt (``halt_state`` is never touched) and only entries ask for an
 approval (contract v1), so it never blocks an exit.
+
+The formula is ``tradecore.dayloss``, which the backtest uses too (TD-71).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Final, Literal
 from uuid import UUID
@@ -28,6 +30,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from riskengine.equity import utc
+from tradecore.dayloss import daily_loss, midnight
 
 __all__ = [
     "DAILY_LOSS_LIMIT",
@@ -50,11 +53,6 @@ DAILY_LOSS_LIMIT: Final = Decimal("0.02")
 # Provisional (owner's acceptance criterion: "5 minutes, at most").
 START_OF_DAY_TOLERANCE: Final = timedelta(minutes=5)
 PauseReason = Literal["daily_loss_limit", "equity_unknown"]
-
-
-def midnight(day: date) -> datetime:
-    """00:00:00 UTC of ``day`` (A44)."""
-    return datetime.combine(day, time(0, 0), tzinfo=UTC)
 
 
 def lateness(taken_at: datetime) -> timedelta:
@@ -96,13 +94,6 @@ class Daily:
     day: date
     start: StartOfDay | None  # None: no start-of-day snapshot yet
     paused: bool  # a pause recorded for this day
-
-
-def daily_loss(start_equity: Decimal, equity: Decimal) -> Decimal:
-    """The fraction of the start-of-day equity lost since; negative after a gain."""
-    if start_equity <= 0:
-        raise ValueError("the start-of-day equity must be positive")
-    return (start_equity - equity) / start_equity
 
 
 async def _account(conn: AsyncConnection, account_id: UUID) -> None:

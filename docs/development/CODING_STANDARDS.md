@@ -11,7 +11,7 @@ These are enforced by tooling where possible. Configuration lives in `pyproject.
 
 ## 2. Money and quantities (NEW-6)
 - `Decimal` only. Build values with `tradecore.money.to_decimal`, which refuses floats, bools, NaN and infinity.
-- No `float()` in financial code. The `tradecore.nofloat` check runs in pre-commit and CI; new financial packages (`risk/`, `backtest/`) are added to it.
+- No `float()` in financial code. The `tradecore.nofloat` check runs in pre-commit and CI; new financial packages (`risk/`, `backtest/`, `ml/`) are added to it.
 - Quantities round **down** to the exchange step; prices round to tick; minimum notional is checked before an order exists.
 - Configuration money values are quoted strings (`"0.005"`), never TOML floats.
 - The only float boundary is Freqtrade's API. It is isolated in one documented function per call site (S4-09).

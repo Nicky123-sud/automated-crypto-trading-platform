@@ -64,6 +64,8 @@ const RISK: Record<string, string> = {
   stop_too_close: "The stop was too close to the entry price",
   stop_too_far: "The stop was too far from the entry price",
   risk_config_unknown: "The risk limits could not be read",
+  exchange_rules_changed: "Binance changed the order rules of this pair",
+  exchange_rules_unknown: "The exchange's current order rules could not be read",
   exchange_filters_unknown: "The exchange's order rules are not known",
   size_zero_after_rounding: "The size rounded down to zero",
   below_exchange_minimum: "The size was below the exchange's minimum",

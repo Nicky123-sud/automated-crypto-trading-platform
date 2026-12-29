@@ -37,7 +37,7 @@ Both candidates are written for 5m candles, so on 5m the bot would refuse nearly
 4. **Part B.** Review the trend strategy's fixed 4% target: on 4h candles it is about the size of the stop. Propose a target that scales with the stop, or none.
 5. **Part B.** Record in the report how many entries each limit refused, and state that the 2% daily pause is not simulated, or simulate it.
 
-**Part B, what was built.** The target is gone: a trend strategy earns from its few long moves, and a target that scales with the stop would be a fourth value to choose. The report of every backtest now counts refused entries by reason (`entries_refused`) and lists what is not simulated (`not_simulated`): the daily pause, the halt at the drawdown floor and the permission gate. Each of those can only stop entries, but a stopped entry can make room for a later one, so practice may trade differently and not only less. The count is of tries: a signal that lasts is tried again on every candle.
+**Part B, what was built.** The target is gone: a trend strategy earns from its few long moves, and a target that scales with the stop would be a fourth value to choose. The report of every backtest now counts refused entries by reason (`entries_refused`) and lists what is not simulated (`not_simulated`): the daily pause, the halt at the drawdown floor and the permission gate. Each of those can only stop entries, but a stopped entry can make room for a later one, so practice may trade differently and not only less. Since TD-71 (#451) the daily pause is simulated. The count is of tries: a signal that lasts is tried again on every candle.
 
 ## Implementation scope
 **In:** the steps above, their tests and documentation.

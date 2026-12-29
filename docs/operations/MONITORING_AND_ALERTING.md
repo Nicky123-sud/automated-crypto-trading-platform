@@ -18,6 +18,7 @@ Messages to your phone are off until you switch them on (below). Until then an a
 | `stop_missing`, critical | An open position has had no protective stop order for two minutes | Nothing: exits stay possible | `.\afrikafx.cmd logs freqtrade`. If it does not come back, halt the account |
 | `halted` | The system halted the account or the platform. Your own halt raises no alert | It stays halted | Read the reason on the dashboard before you clear it |
 | `prices_stale` | The practice feed could not read a price for two minutes: Binance does not answer, or the feed stopped | New entries are refused once the balance is too old | `.\afrikafx.cmd logs practicefeed`, and check the internet connection |
+| `exchange_rules_changed` | Binance publishes another price step, quantity step or minimum for a pair than we use | Every new entry for that pair is refused. Other pairs and all exits go on | [Accept the new rule](#when-binance-changes-an-order-rule) |
 | `backup_failed` | The last backup failed, or the last good one is older than 36 hours. Never before your first backup | Nothing | `.\afrikafx.cmd backup` |
 | `disk_low`, critical below 1 GB | Less than 5 GB is free on Docker's disk | Nothing | Remove unused images in Docker Desktop |
 | `memory_low` | Less than 5% of Docker's memory has been free for two minutes | Nothing | Close other programs, or give Docker Desktop more memory |
@@ -29,8 +30,30 @@ sees Docker's own disk and memory only; `status` also shows the free space of th
 The practice feed then asks for nothing until the time Binance names, at least one minute, also after a restart. Its log says
 `market_round_rate_limited` or `practice_prices_rate_limited` with the seconds, then `practice_prices_waiting`. New entries are
 refused meanwhile. Do not restart it to speed this up: it would keep waiting, and asking anyway leads to a longer ban that
-also reaches the bot's exits. `peak_weight` in the table `market_rounds` is the most units used in one minute today; Binance
+also reaches the bot's exits.
+
+The candle service and the recorder (`market-data`) keep the same silence, and each service tells the others: the end is stored once, in
+`market_rounds.quiet_until`, and is only ever moved later. Its log says `quiet wait_seconds=...`, `status` says
+`Binance asked for silence` with the minutes left, and Docker shows `candles` as unhealthy until it is over. The candles
+missed are read afterwards by themselves. If that time cannot be read, they ask for nothing. The recorder goes on with the
+trades and with every order book it already has. A book it has to start again waits until the silence is over; the hole is
+then in `market_data_gaps`, and `recorder` is unhealthy meanwhile. The bot asks through Freqtrade and does not read it.
+
+`peak_weight` in the table `market_rounds` is the most units used in one minute today; Binance
 allows 6,000.
+
+## When Binance changes an order rule
+The alert names the pair and the first rule that differs; the risk service's log line `exchange_rules` names all of them.
+Nothing takes the new value over by itself. To accept it, ask Claude Code for a small pull request, or do it yourself:
+
+1. Open `https://data-api.binance.vision/api/v3/exchangeInfo?symbol=BNBUSDT` in a browser (use the alert's pair). Under
+   `filters`, `PRICE_FILTER` holds `tickSize`, `LOT_SIZE` holds `stepSize` and `minQty`, and `NOTIONAL` holds `minNotional`.
+2. Change that value, and the date in the comment, in `config/practice_filters.toml`.
+3. Add the same value to `CHANGED_SINCE` in `risk/tests/test_practice.py`. The test guards against a typing mistake.
+4. After the merge run `.\afrikafx.cmd start`. The alert ends within half a minute, and entries for the pair are possible again.
+
+If the alert's rule is missing in Binance's answer, do not change the file. Binance changed the shape of its answer, and the
+program has to follow.
 
 ## Telling you again
 Each alert is told once: one line in the risk service's log, and a message if that is switched on. A **critical** alert is told

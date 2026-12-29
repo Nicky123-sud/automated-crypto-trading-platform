@@ -56,7 +56,7 @@ The boundary tests are required: 1.99%, 2.00% and 2.01% daily loss; E just above
 ## 4. Order path and fail-closed rules
 1. A strategy only emits a signal with a stop. It never calls the exchange (structural test, S3-01).
 2. ML can only veto, before the request. It never authorises or sizes (S5-07, not built).
-3. The risk service runs halt → gate → stop check → sizing → caps → filters → client order ID, and records an approval or refusal with reasons.
+3. The risk service runs halt → gate → stop check → the exchange's order rules are still ours (TD-69) → sizing → caps → filters → client order ID, and records an approval or refusal with reasons.
 4. Freqtrade's `confirm_trade_entry` returns True only on an explicit approval. Any exception, timeout or malformed reply returns False (built, S4-09). This answers ADR-009's finding that Freqtrade fails open by default.
 5. The three ADR-009 bypass paths stay closed:
    - `position_adjustment_enable` is false (guard, built);

@@ -1,5 +1,5 @@
 /** S2-15j (#283): one shell with the owner's 13 items, and a top bar that never guesses. */
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,16 +22,16 @@ function sidebar(context: "viewer" | "admin", path = "/"): string {
 }
 
 describe("sidebar", () => {
-  it("has the owner's 13 items in order, 1 of them planned", () => {
+  it("has the owner's 13 items in order, none of them planned", () => {
     expect(NAV.map((e) => e.label)).toEqual([
       "Overview", "Markets", "Strategies", "Research & backtests", "Orders", "Positions", "Performance",
       "Risk Management", "Capital Management", "Activity Logs", "Notifications", "System Health", "Settings",
     ]);
-    expect(NAV.filter((e) => e.href === null)).toHaveLength(1);
+    expect(NAV.filter((e) => e.href === null)).toHaveLength(0);
     for (const context of ["viewer", "admin"] as const) {
       const html = sidebar(context);
       expect(html.match(/<li>/g)).toHaveLength(NAV.length + HELP_NAV.length + (context === "admin" ? ADMIN_NAV.length : 0));
-      expect(html.match(/, planned, unavailable/g)).toHaveLength(1);
+      expect(html).not.toContain(", planned, unavailable");
     }
   });
 
@@ -64,6 +64,10 @@ describe("sidebar", () => {
     expect(isActive("/", "/orders")).toBe(false);
     expect(isActive("/orders", "/orders-old")).toBe(false);
     expect(pageTitle("/backtests/run-1")).toBe("Research & backtests");
+    expect(pageTitle("/no-such-page")).toBe("Page not found");
+    for (const { name } of readdirSync(PAGES, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      expect(pageTitle(`/${name}`), name).not.toBe("Page not found");
+    }
   });
 });
 

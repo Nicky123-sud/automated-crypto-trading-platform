@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ApiFailure, ApiResult, CurrentSession, Fetcher, Halt } from "@/api/client";
+import type { ApiFailure, ApiResult, CurrentSession, EveryHalt, Fetcher, Halt } from "@/api/client";
 import { type Cleared, createSecurityClient, type SecurityKey, type Stopped } from "@/api/security";
 import { Shell, type ShellView } from "@/features/shell/Shell";
 import { pageTitle } from "@/features/shell/nav";
@@ -52,7 +52,25 @@ const words = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " 
 const page = (view: StopView) => renderToStaticMarkup(<EmergencyStop view={view} />);
 const running = stopView(session(), halt(false), KEYS);
 const halted = stopView(session(), halt(true), KEYS);
-const admin = stopView(session({ context: "admin", active_account_id: null }), null, KEYS);
+const inAdmin = (every: ApiResult<EveryHalt> | null) =>
+  stopView(session({ context: "admin", active_account_id: null }), null, KEYS, every);
+const OTHER = "0a1b2c3d-0000-4000-8000-000000000000";
+/** The platform and another person's account; null: the row is missing. */
+function every(platform: boolean | null, other: boolean | null, reason = "test"): ApiResult<EveryHalt> {
+  const row = (halted: boolean | null) => ({ halted, level: halted ? "L2" : null, reason: halted ? reason : null, set_at: halted ? "2026-12-28T10:05:00+00:00" : null });
+  return {
+    ok: true,
+    data: {
+      as_of: "x",
+      halts: [
+        { scope: "platform", account_id: null, account_name: null, ...row(platform) },
+        { scope: "account", account_id: OTHER, account_name: "Theirs", ...row(other) },
+      ],
+    },
+  };
+}
+const unread = inAdmin(DOWN);
+const THEIRS: Scope = { kind: "account", account: { id: OTHER, name: "Theirs" } };
 
 describe("the page", () => {
   it("offers the owner a stop with a reason already written, and shows the halt state", () => {
@@ -73,13 +91,46 @@ describe("the page", () => {
     expect(words(html)).toContain("Only the owner of Second can stop it.");
     expect(html).not.toContain("<button");
   });
-  it("offers the platform stop and the clear in the admin view, and says the state is not shown there", () => {
-    const html = page(admin);
+  it("shows every halt in the admin view, the halted ones first, and offers Clear for each", () => {
+    const html = page(inAdmin(every(false, true)));
+    const text = words(html);
+    expect(text).toContain("Theirs (0a1b2c3d)");
+    expect(text).toContain("HALTED level L2");
+    expect(text).toContain("2026-12-28 10:05");
+    expect(text.indexOf("Theirs (0a1b2c3d)")).toBeLessThan(text.indexOf("The platform"));
+    expect(html).toContain('aria-label="Clear the halt of Theirs (0a1b2c3d)"');
+    expect(html).not.toContain('aria-label="Clear the halt of The platform"'); // it is not halted
+    expect(html).toContain(`<option value="${OTHER}">`);
+    expect(html).not.toContain('<option value="platform">');
     expect(html).toContain("Stop every account</button>");
-    expect(html).toContain("Clear this halt</button>");
-    expect(words(html)).toContain("does not show whether anything is halted");
     expect(html).toContain('minLength="20"');
     expect(html).toContain('maxLength="4000"');
+  });
+  it("says so when nothing is halted, and never for a halt that is not known", () => {
+    expect(words(page(inAdmin(every(false, false))))).toContain("Nothing is halted, so there is nothing to clear.");
+    for (const view of [inAdmin(every(false, null)), inAdmin(every(null, false)), unread]) {
+      expect(words(page(view))).not.toContain("Nothing is halted");
+    }
+    const html = page(inAdmin(every(false, null)));
+    expect(words(html)).toContain("UNVERIFIED");
+    expect(html).toContain('aria-label="Clear the halt of Theirs (0a1b2c3d)"');
+  });
+  it.each<[string, ApiResult<EveryHalt> | null]>([
+    ["a failed read", DOWN],
+    ["an empty list", { ok: true, data: { as_of: "x", halts: [] } }],
+    ["an answer without a list", { ok: true, data: {} as EveryHalt }],
+  ])("keeps the stop, and the clear of what it knows, when the halts are not known: %s", (_name, answer) => {
+    const html = page(inAdmin(answer));
+    expect(words(html)).toContain("The halt state could not be read");
+    expect(words(html)).not.toContain("Not halted");
+    expect(html).toContain("Stop every account</button>");
+    expect(html).toContain('<option value="platform">');
+    expect(html).toContain('<option value="a-1">');
+  });
+  it("shows a reason as text only", () => {
+    const html = page(inAdmin(every(false, true, "<img src=x onerror=alert(1)>")));
+    expect(html).toContain("&lt;img src=x");
+    expect(html).not.toContain("<img");
   });
   it("warns before the emergency when there is no active key, and not when that is unknown", () => {
     const revoked = { ...KEY, revoked_at: "2026-12-25T10:05:00+00:00" } as SecurityKey;
@@ -130,7 +181,7 @@ describe("after a stop", () => {
   it("says stopped only from the API's answer", () => {
     expect(stopOutcome(ACCOUNT, answer, halted)).toMatchObject({ tone: "done", text: expect.stringContaining("Main is stopped.") });
     expect(stopOutcome(ACCOUNT, { ...answer, result: "unchanged" }, halted).text).toContain("was already stopped");
-    expect(stopOutcome(PLATFORM, platform, admin)).toMatchObject({ tone: "done", text: expect.stringContaining("The platform is stopped.") });
+    expect(stopOutcome(PLATFORM, platform, unread)).toMatchObject({ tone: "done", text: expect.stringContaining("The platform is stopped.") });
   });
   it("does not say stopped when the state read afterwards disagrees, or the answer is for something else", () => {
     for (const [scope, got, after] of [
@@ -138,7 +189,8 @@ describe("after a stop", () => {
       [ACCOUNT, null, halted],
       [ACCOUNT, platform, halted],
       [ACCOUNT, { ...answer, account_id: "a-2" }, halted],
-      [PLATFORM, answer, admin],
+      [PLATFORM, answer, unread],
+      [PLATFORM, platform, inAdmin(every(false, true))],
     ] as const) {
       expect(stopOutcome(scope, got, after)).toMatchObject({ tone: "failed", text: expect.stringContaining("NOT CONFIRMED") });
     }
@@ -174,11 +226,20 @@ describe("after a clear", () => {
   const answer: Cleared = { scope: "account", account_id: "a-1", result: "cleared", reconciliation_run: "not available" };
 
   it("says what was cleared, and that no trade starts", () => {
-    expect(clearOutcome(ACCOUNT, answer)).toMatchObject({ tone: "done", text: expect.stringContaining("The halt of Main is cleared. This starts no trade") });
-    expect(clearOutcome(ACCOUNT, answer).text).toContain("A halt of the whole platform, if there is one, still blocks every entry.");
-    expect(clearOutcome(ACCOUNT, { ...answer, result: "not_halted" }).text).toContain("Nothing was changed.");
-    expect(clearOutcome(PLATFORM, answer)).toMatchObject({ tone: "failed", text: expect.stringContaining("NOT CONFIRMED.") });
-    expect(clearOutcome(ACCOUNT, null).tone).toBe("failed");
+    expect(clearOutcome(ACCOUNT, answer, unread)).toMatchObject({ tone: "done", text: expect.stringContaining("The halt of Main is cleared. This starts no trade") });
+    expect(clearOutcome(ACCOUNT, answer, unread).text).toContain("A halt of the whole platform, if there is one, still blocks every entry.");
+    expect(clearOutcome(ACCOUNT, { ...answer, result: "not_halted" }, unread).text).toContain("Nothing was changed.");
+    expect(clearOutcome(PLATFORM, answer, unread)).toMatchObject({ tone: "failed", text: expect.stringContaining("NOT CONFIRMED.") });
+    expect(clearOutcome(ACCOUNT, null, unread).tone).toBe("failed");
+  });
+  it("compares with the halts read after it, and says whether the platform is still halted", () => {
+    const theirs: Cleared = { ...answer, account_id: OTHER };
+    const say = (after: StopView) => clearOutcome(THEIRS, theirs, after);
+    expect(say(inAdmin(every(true, false)))).toMatchObject({ tone: "done", text: expect.stringContaining("The whole platform is still halted") });
+    expect(say(inAdmin(every(false, false))).text).toContain("The platform itself is not halted.");
+    expect(say(inAdmin(every(null, false))).text).toContain("if there is one");
+    expect(say(inAdmin(every(false, true)))).toMatchObject({ tone: "failed", text: expect.stringContaining("Theirs is halted now") });
+    expect(clearRequest(THEIRS, REPORT).payload).toEqual({ account_id: OTHER, incident_report: REPORT });
   });
   it.each<[ApiFailure, string]>([
     [DOWN, "NOT CONFIRMED."],

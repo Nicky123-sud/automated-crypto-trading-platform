@@ -54,7 +54,7 @@ jobs:
       - name: Mypy strict
         run: uv run --locked mypy
       - name: No floats in financial code (NEW-6)
-        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src risk/src engine/practicefeed engine/marketdata
+        run: uv run --locked python -m tradecore.nofloat libs/tradecore/src engine/strategy/risk_client.py engine/strategy/guards.py engine/marketfeed api/src/tradeapi/market api/src/tradeapi/account api/src/tradeapi/freqtrade_client.py api/src/tradeapi/capital api/src/tradeapi/strategies api/src/tradeapi/orders engine/execution engine/ledger backtest/src ml/src risk/src engine/practicefeed engine/marketdata
       - name: Tests with coverage gates
         run: uv run --locked pytest --cov --cov-report=term-missing
       - name: Capital ledger tests with coverage gate (S4-13, engine/ledger >= 95%)
@@ -113,6 +113,10 @@ jobs:
         run: >-
           uv run --locked pytest risk/tests --cov=risk/src --cov-branch
           --cov-fail-under=80 --cov-report=term-missing
+      - name: Feature tests with coverage gate (S5-02, ml >= 90%)
+        run: >-
+          uv run --locked pytest ml/tests --cov=ml/src --cov-branch
+          --cov-fail-under=90 --cov-report=term-missing
 
   quality-api:
     name: quality-api (API tests, coverage)
@@ -176,7 +180,7 @@ jobs:
         run: uv run --locked pre-commit run gitleaks --all-files --show-diff-on-failure
       - name: Bandit
         # TD-27: every Python package, engine, risk and backtest included; tests excluded.
-        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src -x '*/tests/*,*/container_tests/*'
+        run: uv run --locked bandit -r libs api .github/scripts scripts engine risk/src backtest/src ml/src -x '*/tests/*,*/container_tests/*'
       - name: pip-audit (locked dependencies)
         run: |
           uv export --locked --no-emit-workspace --no-hashes --format requirements-txt > "$RUNNER_TEMP/req.txt"
@@ -286,28 +290,15 @@ jobs:
 
   practice-failures:
     # S7-09 (#335): each service killed at each step of a trade; part-filled orders and refusals,
-    # each check also switched off once. A local fake market, no exchange, no key, no secret.
-    name: practice ${{ matrix.part }} (real services, throwaway database)
+    # each check also switched off once. Started by the owner's own command (Part C), which brings
+    # its own throwaway database and gives the programs no network. No key, no secret.
+    name: practice ${{ matrix.part }} (the owner's command, real services)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40  # a part that would run across 00:00 UTC waits up to 12 minutes
     strategy:
       fail-fast: false
       matrix:
-        part: [recovery, refusals]
-    services:
-      db:
-        image: timescale/timescaledb:2.32.2-pg16@sha256:6f3411aa5a369291e3962b5cfc0d17eafb2da95d4f14ee15bdea09c570845f58
-        env:
-          POSTGRES_DB: ci
-          POSTGRES_USER: ci_owner
-          POSTGRES_PASSWORD: ci-throwaway
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U ci_owner -d ci"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-    env:
-      DATABASE_URL: postgresql+psycopg://ci_owner:ci-throwaway@127.0.0.1:5432/ci
+        part: [recovery, run refusals]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -317,15 +308,19 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/uv"
           "$RUNNER_TEMP/uv/bin/pip" install --quiet "uv==${UV_VERSION}"
           echo "$RUNNER_TEMP/uv/bin" >> "$GITHUB_PATH"
-      - name: Sync locked environment
-        run: uv sync --locked --python 3.12
       - name: Every planned case runs, with its result on record
+        run: uv run --locked --python 3.12 python scripts/afrikafx.py practice-test --only ${{ matrix.part }}
+      - name: The result file
+        if: always()
+        run: cat reports/practice-test/*.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Nothing is left behind
+        if: always()
         run: |
-          set -o pipefail
-          uv run --locked python risk/e2e/practice_${{ matrix.part }}.py | tee -a "$GITHUB_STEP_SUMMARY"
+          left=$(docker ps --all --format '{{.Names}}'; docker volume ls --format '{{.Name}}'; docker images --format '{{.Repository}}')
+          if grep practice <<< "$left"; then exit 1; fi
       - name: Logs of a failed run
         if: failure()
-        run: tail -n 80 /tmp/practice-e2e-*/*.log
+        run: tail -n 200 reports/practice-test/*.log
 
   stack:
     name: stack (compose health, dry-run guard)
@@ -751,7 +746,7 @@ jobs:
           exit 0
       - name: The tool's tests on Windows
         shell: pwsh
-        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py engine/tests/test_backup_tool.py -q --no-cov
+        run: uv run --locked --python 3.12 pytest engine/tests/test_local_stack_tool.py engine/tests/test_backup_tool.py engine/tests/test_practice_tool.py -q --no-cov
 
   # S2-11 (A43): end-to-end tests, image scanning and DAST. Every job: contents: read (workflow
   # default), actions pinned by SHA, scanners pinned by image digest, no secrets (every value is
@@ -849,6 +844,7 @@ jobs:
           docker build -f engine/marketfeed/Dockerfile -t tradeplat-marketfeed:ci .
           docker build -f engine/practicefeed/Dockerfile -t tradeplat-practicefeed:ci .
           docker build -f engine/marketdata/Dockerfile -t tradeplat-marketdata:ci .
+          docker build -f risk/e2e/Dockerfile -t afrikafx-practice-test:ci .
       - name: Trivy (fails on CRITICAL or HIGH with a fix available)
         shell: bash
         run: |
@@ -857,7 +853,7 @@ jobs:
           ignore=()
           [ -f .trivyignore ] && ignore=(--ignorefile /src/.trivyignore)
           status=0
-          for image in tradeplat-api:ci tradeplat-web:ci tradeplat-risk:ci tradeplat-marketfeed:ci tradeplat-practicefeed:ci tradeplat-marketdata:ci; do
+          for image in tradeplat-api:ci tradeplat-web:ci tradeplat-risk:ci tradeplat-marketfeed:ci tradeplat-practicefeed:ci tradeplat-marketdata:ci afrikafx-practice-test:ci; do
             name=${image%%:*}
             # TD-15 item 3: the scanner reads a saved copy. It gets no Docker socket, which would
             # let it control the runner's Docker (":ro" does not limit the API behind the socket).
