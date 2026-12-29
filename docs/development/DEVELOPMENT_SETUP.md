@@ -77,7 +77,7 @@ export DATABASE_URL=postgresql+psycopg://trading_owner:${POSTGRES_PASSWORD}@127.
 uv run python -m tradeapi.bootstrap_owner --email you@example.com   # asks for the password twice
 ```
 
-It prints an `otpauth://` URI once: add it to an authenticator app. Then log in with `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login` and `POST /api/v1/auth/totp`. Every POST needs the `X-CSRF-Token` header equal to the `__Host-csrf` cookie.
+It prints an `otpauth://` URI once: add it to an authenticator app and type the code it shows; nothing is stored before that code is right. Then log in, with the next code, with `GET /api/v1/auth/csrf`, `POST /api/v1/auth/login` and `POST /api/v1/auth/totp`. Every POST needs the `X-CSRF-Token` header equal to the `__Host-csrf` cookie.
 
 ### 3.3 API tests
 
