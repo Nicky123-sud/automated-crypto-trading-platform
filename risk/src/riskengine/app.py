@@ -125,7 +125,15 @@ from riskengine.environment import UNSET, environment_from_env
 from riskengine.equity import utc
 from riskengine.gate import GateConfig
 from riskengine.halt import Halt, account_active, read_halt
-from riskengine.limits import Limits, limits_from_env, pre_trade
+from riskengine.limits import (
+    CEILINGS,
+    Limits,
+    Values,
+    limits_from_env,
+    pre_trade,
+    read_account_values,
+    strictest,
+)
 from riskengine.pipeline import GATE_STAGE, HALT_UNKNOWN, Capital, Decision, decide_safely
 from riskengine.reconciliation import Reconciliation, read_reconciliation
 from riskengine.snapshots import newest_equity, older_than_fill
@@ -442,12 +450,21 @@ class _Inputs:
     since: datetime | None = None
     gate: GateConfig | None = field(default_factory=GateConfig)
 
+    def values(self, own: Values | None) -> Values | None:
+        """TD-67: the stricter of the platform's limits and the account's own; ``None``: the
+        account's are unreadable. Without a readable ``risk.toml`` the approved ceilings bound the
+        day and the floor, and sizing refuses every entry (``risk_config_unknown``)."""
+        if own is None:
+            return None
+        return strictest(CEILINGS if self.limits is None else self.limits.values, own)
+
     async def pre_trade(
         self,
         conn: AsyncConnection | None,
         request: ApprovalRequest,
         capital: Capital | None,
         now: datetime,
+        own: Values | None,
     ) -> PreTrade:
         """ADR-017: a practice account's exposure and filters come from its own books. Any other
         account has no exposure source yet, so its entries are refused (``exposure_unknown``).
@@ -455,12 +472,16 @@ class _Inputs:
         market looks like now, for the permission gate; for a practice account only."""
         state = None if capital is None else capital.state
         marks = None
-        pre = pre_trade(self.limits, state)
+        values = self.values(own)
+        limits = (
+            None if self.limits is None or values is None else replace(self.limits, values=values)
+        )
+        pre = pre_trade(limits, state)
         if conn is not None and state is not None and state.label == practice.LABEL:
             books = await practice.read_books(conn, request.account_id)
             marks = await practice.read_marks(conn)
             found = practice.exposure(books, marks, now)
-            pre = pre_trade(self.limits, state, exposure=found, rules=self.practice_filters)
+            pre = pre_trade(limits, state, exposure=found, rules=self.practice_filters)
             ours = self.practice_filters.get(request.symbol)
             if ours is not None:
                 theirs = (await exchange_rules.read_rules(conn)).get(request.symbol)
@@ -484,23 +505,24 @@ class _Inputs:
         return pre if self.adjust is None else self.adjust(pre)
 
 
-async def _inputs_of(
+async def _inputs_of(  # noqa: PLR0913, PLR0917 - what one decision is made from
     engine: AsyncEngine | None,
     inputs: _Inputs,
     request: ApprovalRequest,
     capital: Capital | None,
     now: datetime,
+    own: Values | None,
 ) -> PreTrade:
     """The pre-trade inputs; if the books or the approved configuration cannot be read, both stay
     unknown (refuse)."""
     if engine is None or capital is None:
-        return await inputs.pre_trade(None, request, capital, now)
+        return await inputs.pre_trade(None, request, capital, now, own)
     try:
         async with engine.begin() as conn:
-            return await inputs.pre_trade(conn, request, capital, now)
+            return await inputs.pre_trade(conn, request, capital, now, own)
     except Exception as exc:
         log.error("pre_trade_inputs_unreadable", error_type=type(exc).__name__)
-        return await inputs.pre_trade(None, request, capital, now)
+        return await inputs.pre_trade(None, request, capital, now, own)
 
 
 def _authenticate(
@@ -814,6 +836,21 @@ async def _record_gate_refusal(
         log.error("gate_refusal_unrecorded", error_type=type(exc).__name__)
 
 
+async def _own_values_of(engine: AsyncEngine | None, account_id: UUID) -> Values | None:
+    """The account's own limits (TD-67); ``None`` (refuse) if they cannot be read."""
+    if engine is None:
+        return None
+    try:
+        async with engine.begin() as conn:
+            own = await read_account_values(conn, account_id)
+    except Exception as exc:
+        log.error("account_limits_unreadable", error_type=type(exc).__name__)
+        return None
+    if own is None:
+        log.error("account_limits_missing", account_id=str(account_id))
+    return own
+
+
 async def _capital_of(
     engine: AsyncEngine | None, account_id: UUID, now: datetime
 ) -> Capital | None:
@@ -844,6 +881,22 @@ async def _lock_and_recheck(
         return capital
     older = await older_than_fill(conn, account_id, capital.taken_at)
     return replace(capital, older_than_fill=older)
+
+
+async def _decide_again(  # noqa: PLR0913, PLR0917 - what one decision is made from
+    conn: AsyncConnection,
+    inputs: _Inputs,
+    request: ApprovalRequest,
+    capital: Capital | None,
+    decide: Callable[[PreTrade, Capital | None, Values | None], Decision],
+    clock: Callable[[], datetime],
+) -> Decision:
+    """The decision under the account's lock, at the time after the wait for it: what took effect
+    since the first one counts (S4-23), the account's own limits included (TD-67)."""
+    capital = await _lock_and_recheck(conn, request.account_id, capital)
+    own = await read_account_values(conn, request.account_id)
+    pre = await inputs.pre_trade(conn, request, capital, clock(), own)
+    return decide(pre, capital, own)
 
 
 async def _account_refusal(
@@ -885,7 +938,7 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
         return _refusal([INVALID_REQUEST, "malformed_body"])
 
     account_id, request_id = _uuid(raw.get("account_id")), _uuid(raw.get("request_id"))
-    again: Callable[[PreTrade, Capital | None], Decision] | None = None
+    again: Callable[[PreTrade, Capital | None, Values | None], Decision] | None = None
     asked: ApprovalRequest | None = None
     capital: Capital | None = None
     refused = await _account_refusal(engine, caller, account_id)
@@ -905,9 +958,10 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
         reconciled = await _reconciliation_of(engine, valid.account_id, inputs.since)
         daily = await _daily_of(engine, valid.account_id, now)
         capital = await _capital_of(engine, valid.account_id, now)
-        pre = await _inputs_of(engine, inputs, valid, capital, now)
+        own = await _own_values_of(engine, valid.account_id)
+        pre = await _inputs_of(engine, inputs, valid, capital, now, own)
 
-        def decide(pre: PreTrade, capital: Capital | None) -> Decision:
+        def decide(pre: PreTrade, capital: Capital | None, own: Values | None) -> Decision:
             return decide_safely(
                 valid,
                 halt,
@@ -916,9 +970,10 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
                 pre,
                 environment=environment,
                 reconciliation=reconciled,
+                limits=inputs.values(own),
             )
 
-        decision = decide(pre, capital)
+        decision = decide(pre, capital, own)
         if decision.decision == "approve":
             # Decided again under the account's lock, below: two entries at once never both fit
             # in the same free exposure.
@@ -935,9 +990,7 @@ async def _approve(  # noqa: PLR0913 - one refusal per kind; body, database, tim
     try:
         async with engine.begin() as conn:
             if again is not None and asked is not None:
-                capital = await _lock_and_recheck(conn, account_id, capital)
-                # The time after the wait for the lock: what took effect since then counts (S4-23).
-                decision = again(await inputs.pre_trade(conn, asked, capital, clock()), capital)
+                decision = await _decide_again(conn, inputs, asked, capital, again, clock)
             recorded = await record(conn, account_id, request_id, fields, decision)
     except Exception as exc:
         log.error("approval_unrecorded", reason="database", error_type=type(exc).__name__)

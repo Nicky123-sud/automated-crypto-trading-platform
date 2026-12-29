@@ -25,6 +25,7 @@ from typing import Any, Final
 
 from backtest.costs import CostBreakdown, CostModel, FillContext, NoCost
 from backtest.fills import Candle, Fill
+from backtest.halts import NOTHING, Closed, closes, passed_over_text
 from backtest.minutes import MINUTE, Minutes
 from backtest.regime import label_at
 from tradecore.metrics import Metrics, Trade, compute_metrics
@@ -55,8 +56,9 @@ __all__ = [
 
 # v2: slippage on 1-minute volume and ATR (TD-46). v3: the exposure cap per pair, refused entries
 # by reason and the rules that are not simulated (S3-16). v4: the daily pause (TD-71), counted as
-# ``daily_pause`` among the fills of each cost level.
-REPORT_VERSION: Final = "s3-04/v4"
+# ``daily_pause`` among the fills of each cost level. v5: every metric per pair (ADR-013), for the
+# G1 verdict of each pair.
+REPORT_VERSION: Final = "s3-04/v5"
 BALANCE_LABEL: Final = "simulated (dry-run); not a real balance"
 MIN_TRADES_FOR_VERDICT: Final = 30
 # Rules of the platform that no backtest applies. Each can only stop entries, but a stopped entry
@@ -144,16 +146,29 @@ def _trade(fill: Fill) -> Trade:
 
 
 def account(
-    fills: Sequence[Fill], candles: Mapping[str, Sequence[Candle]], start_balance: Decimal
+    fills: Sequence[Fill],
+    candles: Mapping[str, Sequence[Candle]],
+    start_balance: Decimal,
+    *,
+    closed_at: Closed = NOTHING,
+    step: timedelta | None = None,
 ) -> Account:
-    """Closed trades, and equity marked at every candle close (open positions at the close)."""
+    """Closed trades, and equity marked at every candle close (open positions at the close).
+
+    In a candle the exchange never had (``closed_at``, which needs the candles' ``step``) the
+    equity stands still: time that passed without a trade."""
+    if closed_at and step is None:
+        raise ValueError("the candle size is needed to pass over a candle")
     counts: dict[str, int] = {}
     for fill in fills:
         counts[fill.status] = counts.get(fill.status, 0) + 1
     closed = [f for f in fills if f.status == "filled"]
     still_open = [f for f in fills if f.status == "open_at_end"]
-    timeline = sorted({c.open_time for series in candles.values() for c in series})
-    closes = {pair: {c.open_time: c.close for c in series} for pair, series in candles.items()}
+    marks = {
+        pair: closes(series, closed_at.get(pair, frozenset()), step or timedelta(0))
+        for pair, series in candles.items()
+    }
+    timeline = sorted({at for known in marks.values() for at in known})
     equity: list[Decimal] = []
     for at in timeline:
         value = start_balance
@@ -163,10 +178,10 @@ def account(
             if fill.exit_time <= at:
                 value += _trade(fill).net_pnl
             elif fill.entry_time <= at:
-                value += _mark(fill, closes[fill.pair].get(at))
+                value += _mark(fill, marks[fill.pair].get(at))
         for fill in still_open:
             if fill.entry_time is not None and fill.entry_time <= at:
-                value += _mark(fill, closes[fill.pair].get(at))
+                value += _mark(fill, marks[fill.pair].get(at))
         equity.append(value)
     return Account(
         trades=tuple(_trade(f) for f in closed),
@@ -225,6 +240,7 @@ def buy_and_hold(  # noqa: PLR0913 - the series, its rules, the model and the pe
     *,
     entry_index: int,
     minutes: Minutes,
+    closed_at: Closed = NOTHING,
 ) -> tuple[tuple[Decimal, ...], tuple[Trade, ...]]:
     """Buy BTC with the balance at ``candles[entry_index]``'s open, sell at the last close.
 
@@ -268,9 +284,10 @@ def buy_and_hold(  # noqa: PLR0913 - the series, its rules, the model and the pe
     if buy is None or sell is None:
         raise CostInputsError("buy-and-hold costs are not available (volume or ATR missing)")
     cash = start_balance - price * quantity - buy.total
+    known = closes(candles, closed_at.get(BASELINE_SYMBOL, frozenset()), timeframe)
     equity = [
-        start_balance if i < entry_index else cash + c.close * quantity
-        for i, c in enumerate(candles)
+        start_balance if at < entry.open_time else cash + close * quantity
+        for at, close in sorted(known.items())
     ]
     equity[-1] = cash + exit_price * quantity - sell.total
     trade = Trade(
@@ -328,6 +345,27 @@ def _split(trades: Sequence[Trade], keys: Sequence[str]) -> dict[str, dict[str, 
     return out
 
 
+def _metrics_by_pair(  # noqa: PLR0913, PLR0917 - the level's fills, the data and the period
+    fills: Sequence[Fill],
+    candles: Mapping[str, Sequence[Candle]],
+    start_balance: Decimal,
+    step: timedelta,
+    start: datetime,
+    end: datetime,
+    closed_at: Closed,
+) -> dict[str, dict[str, Any]]:
+    """The same run seen through each pair: its trades alone, on the whole starting balance."""
+    out: dict[str, dict[str, Any]] = {}
+    for pair, series in sorted(candles.items()):
+        own = [f for f in fills if f.pair == pair]
+        acc = account(own, {pair: series}, start_balance, closed_at=closed_at, step=step)
+        out[pair] = {
+            "fills_by_status": dict(acc.counts),
+            "metrics": metrics_of(acc.equity, acc.trades, step, start, end),
+        }
+    return out
+
+
 def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
     *,
     strategy: str,
@@ -346,6 +384,7 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
     entry_index: int,
     minutes: Minutes,
     refused: Mapping[str, int] | None = None,
+    closed_at: Closed = NOTHING,
 ) -> dict[str, Any]:
     """The full report as plain data (Decimal strings), ready for :func:`to_json`. ``refused``:
     the entries refused by reason (``freqtrade_job.refused_entries``), ``None`` if not counted."""
@@ -356,7 +395,7 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
             raise NoCostError("NoCost is refused in a report (S3-04)")
     costs: dict[str, Any] = {}
     for level in sorted(levels, key=lambda lv: lv.multiplier):
-        acc = account(level.fills, candles, start_balance)
+        acc = account(level.fills, candles, start_balance, closed_at=closed_at, step=step)
         bh_equity, bh_trades = buy_and_hold(
             baseline_candles,
             rules[BASELINE_SYMBOL],
@@ -365,6 +404,7 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
             step,
             entry_index=entry_index,
             minutes=minutes,
+            closed_at=closed_at,
         )
         cash = hold_cash(len(acc.equity), start_balance)
         strategy_metrics = metrics_of(acc.equity, acc.trades, step, start, end)
@@ -378,6 +418,9 @@ def build(  # noqa: PLR0913 - the run's identity, its data and both cost levels
             "metrics": strategy_metrics,
             "baselines": baselines,
             "by_pair": _split(acc.trades, acc.pairs),
+            "metrics_by_pair": _metrics_by_pair(
+                level.fills, candles, start_balance, step, start, end, closed_at
+            ),
             "by_regime": _split(
                 acc.trades,
                 [
@@ -480,6 +523,20 @@ def to_json(report: Mapping[str, Any]) -> bytes:
     return canonical(report)
 
 
+def pairs_table(by_pair: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    """The two verdicts of each pair (``backtest.pairs``) as Markdown lines."""
+    return [
+        "",
+        "| Pair | Own trades | With the whole run (counts, A84) | Criteria not met |",
+        "|---|---|---|---|",
+        *(
+            f"| {pair} | {v['own_verdict']} | {v['with_whole_run']}"
+            f" | {', '.join(v['failed']) or 'none'} |"
+            for pair, v in by_pair.items()
+        ),
+    ]
+
+
 def _refused_text(report: Mapping[str, Any]) -> str:
     refused = report["entries_refused"]
     if refused is None:
@@ -504,9 +561,12 @@ def to_markdown(report: Mapping[str, Any]) -> str:
     ]
     if "exchange_rules" in report:  # the runner adds it
         lines.append(exchange_rules_text(report))
+    if "passed_over" in report:  # and this (TD-76)
+        lines.append(passed_over_text(report))
     if "g1" in report:  # S3-11 Part A: the runner adds the G1 verdict and its reasons
         lines.append(f"- G1 verdict: **{report['g1']['verdict']}**")
         lines += [f"  - {reason}" for reason in report["g1"]["reasons"]]
+        lines += pairs_table(report["g1_by_pair"])
     lines.append("")
     names = list(report["costs"]["x1"]["metrics"])
     for level, data in report["costs"].items():

@@ -41,6 +41,10 @@ Both candidates are written for 5m candles, so on 5m the bot would refuse nearly
 
 **The exchange's order rules (28 Dec 2026).** Binance changed BNB/USDT's price step from 0.01 to 0.1 after the snapshot of 9 Dec 2026. The judged runs use the snapshot of 28 Dec (`backtest/markets/`), taken before any of them, because they should answer whether a strategy works under the rules it would trade with now. The whole period uses it, so past BNB prices are rounded more coarsely than they were; the difference weighs more where BNB was cheap. Every report names its snapshot and each pair's price step.
 
+**The hour Binance never traded (29 Dec 2026, #463).** Both 1h runs cross 24 March 2023, when Binance halted trading and has no 1h candle for 13:00 UTC. By the owner's choice of 29 Dec the 4h runs go first, and the runner now passes over exactly that hour, named in `backtest.halts`. The declared periods, grids and strategies did not change. Known limit, on 1h and 4h: a market order due at 12:00 UTC that day meets a minute without volume and is `no_data`. Rule, set before any result: such a run has no verdict, the cause is fixed, and the same run is made again.
+
+**What the report holds for the permission gate (29 Dec 2026, #426).** Added before any judged run, so that none has to be made again: a verdict per pair (ADR-013 asks for one, the runner gave only the verdict of all pairs together), every out-of-sample trade with its result before costs, and one hash of the code that was tested. No criterion, grid, period or strategy changed, and the verdict of the whole run is computed as before. **The owner's rule (A84, 29 Dec 2026, chosen before any judged result):** a pair passes only if its own trades meet every criterion and the whole run passes. The G1 and G2 reports show a pair's own verdict beside that one, and name each criterion it did not meet.
+
 ## Implementation scope
 **In:** the steps above, their tests and documentation.
 **Out:** Tuning a strategy until it passes; any change to a limit or to a gate's criteria. Any live mode, production credential or host, real money, risk-limit change or cloud spend.

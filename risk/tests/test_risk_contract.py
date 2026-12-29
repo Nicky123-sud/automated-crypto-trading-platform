@@ -21,6 +21,7 @@ from riskengine.daily_loss import Daily, StartOfDay
 from riskengine.gate import GateConfig, GateInputs
 from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
+from riskengine.limits import CEILINGS
 from riskengine.pipeline import Capital
 from riskengine.reconciliation import Reconciliation
 
@@ -110,6 +111,7 @@ def decide(halt: Halt | None, **overrides: Any) -> pipeline.Decision:
         capital,
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
 
 

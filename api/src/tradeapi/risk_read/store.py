@@ -30,11 +30,14 @@ __all__ = [
     "START_OF_DAY_TOLERANCE",
     "Capital",
     "Event",
+    "LimitValues",
+    "OwnLimits",
     "Pause",
     "Posting",
     "Snapshot",
     "Stop",
     "Valued",
+    "Waiting",
     "Watch",
     "capital",
     "equity",
@@ -42,6 +45,7 @@ __all__ = [
     "exposure",
     "exposure_and_cash",
     "open_fills",
+    "own_limits",
     "pause",
     "postings",
     "start_of_day",
@@ -63,8 +67,40 @@ ORDERS_MAX_AGE: Final = timedelta(minutes=2)  # the bot lists its open orders ev
 class Capital:
     label: str
     starting: Decimal
-    floor: Decimal
+    floor: Decimal  # stored; never decreases
     updated_at: datetime
+    ratchet_floor: Decimal | None = None  # A45, while it is switched on
+
+    def floor_in_use(self, max_drawdown: Decimal) -> Decimal:
+        """``riskengine.capital.effective_floor`` (a test compares them): the highest of the
+        drawdown's floor, the stored one and the ratchet's."""
+        floors = [self.floor, self.starting * (1 - max_drawdown)]
+        if self.ratchet_floor is not None:
+            floors.append(self.ratchet_floor)
+        return max(floors)
+
+
+@dataclass(frozen=True)
+class LimitValues:
+    risk_per_trade: Decimal
+    daily_loss_limit: Decimal
+    max_drawdown: Decimal
+
+
+@dataclass(frozen=True)
+class Waiting:
+    """A change of the account's limits that has not taken effect."""
+
+    id: UUID
+    values: LimitValues
+    set_at: datetime
+    effective_at: datetime
+
+
+@dataclass(frozen=True)
+class OwnLimits:
+    in_force: LimitValues
+    waiting: Waiting | None
 
 
 @dataclass(frozen=True)
@@ -141,13 +177,39 @@ async def capital(conn: AsyncConnection, account: UUID) -> Capital | None:
     row = (
         await conn.execute(
             text(
-                "SELECT label, starting_capital, floor, updated_at FROM capital_floor_state"
-                " WHERE account_id = :a"
+                "SELECT label, starting_capital, floor, updated_at, CASE WHEN ratchet_enabled"
+                " THEN high_water_equity * (1 - ratchet_fraction) END"
+                " FROM capital_floor_state WHERE account_id = :a"
             ),
             {"a": account},
         )
     ).first()
-    return None if row is None else Capital(row[0], row[1], row[2], row[3])
+    return None if row is None else Capital(row[0], row[1], row[2], row[3], row[4])
+
+
+_OWN_LIMITS: Final = text(
+    "WITH clock AS MATERIALIZED (SELECT clock_timestamp() AS at)"
+    " SELECT f.risk_per_trade, f.daily_loss_limit, f.max_drawdown, w.id, w.risk_per_trade AS risk,"
+    " w.daily_loss_limit AS daily, w.max_drawdown AS drawdown, w.set_at, w.effective_at"
+    " FROM clock CROSS JOIN LATERAL account_risk_limits_in_force(:a, clock.at) f"
+    " LEFT JOIN account_risk_limits w ON w.account_id = :a AND w.effective_at > clock.at"
+    " AND w.cancelled_at IS NULL AND w.replaced_at IS NULL"
+)
+
+
+async def own_limits(conn: AsyncConnection, account: UUID) -> OwnLimits | None:
+    """The account's own limits (TD-67) from the function the risk service asks, and the change
+    that waits. ``None``: unreadable, and the service then refuses every entry."""
+    row = (await conn.execute(_OWN_LIMITS, {"a": account})).first()
+    if row is None:
+        return None
+    waiting = None
+    if row.id is not None:
+        values = LimitValues(row.risk, row.daily, row.drawdown)
+        waiting = Waiting(row.id, values, row.set_at, row.effective_at)
+    return OwnLimits(
+        LimitValues(row.risk_per_trade, row.daily_loss_limit, row.max_drawdown), waiting
+    )
 
 
 async def equity(conn: AsyncConnection, account: UUID, label: str) -> Snapshot | None:

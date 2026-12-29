@@ -29,6 +29,10 @@ every verdict is still recorded, but marked **provisional**: :data:`SIDEWAYS_RUL
 ``"proposed"``, the runner writes it to the run's metrics as ``g1rule_sideways``, and the read API
 shows the verdict as provisional with the reason. The owner's decision sets it to ``"approved"``.
 
+**Per pair (ADR-013).** :func:`g1_by_pair` applies the same criteria, unchanged, the 100 trades
+included, to each pair's own trades of the run on the whole starting balance. The data criterion
+is the run's: the same period, the same reference pair, and a gap in any pair refuses the run.
+
 A verdict is the developer's recorded assessment. It is never a gate pass by itself, and never
 permission to trade. Decimal only (NEW-6).
 """
@@ -42,6 +46,7 @@ from decimal import Decimal, InvalidOperation
 from itertools import pairwise
 from typing import Any, Final
 
+from backtest import pairs
 from tradecore.metrics import Metrics
 
 __all__ = [
@@ -59,6 +64,7 @@ __all__ = [
     "daily_closes",
     "data_coverage",
     "g1",
+    "g1_by_pair",
     "sideways_runs",
     "summary",
     "uncharged",
@@ -293,6 +299,32 @@ def g1(
         "basis": "G1, docs/project/ACCEPTANCE_CRITERIA.md section 3"
         " (x1 = ADR-005 costs, x2 = doubled)",
     }
+
+
+def g1_by_pair(
+    report: Mapping[str, Any],
+    daily_closes: Sequence[tuple[date, Decimal]],
+    whole: Mapping[str, Any],
+) -> dict[str, Any]:
+    """The verdicts of each pair (``backtest.pairs``) in the run whose own verdict is ``whole``.
+    A pair whose numbers are missing from the report fails; it is never left out."""
+    costs = report["costs"]
+    return pairs.beside(
+        {
+            pair: g1(
+                {
+                    "period": report["period"],
+                    "costs": {
+                        level: data.get("metrics_by_pair", {}).get(pair, {})
+                        for level, data in costs.items()
+                    },
+                },
+                daily_closes,
+            )
+            for pair in report["pairs"]
+        },
+        whole,
+    )
 
 
 def summary(verdict: Mapping[str, Any]) -> dict[str, Any]:

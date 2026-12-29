@@ -22,7 +22,7 @@ as exposure again and halts the account at L2: the caps were decided without it.
 ``risk_app`` reads the table and calls the function. The table is append-only.
 
 Revision ID: 0047
-Revises: 0046
+Revises: 0045
 Create Date: 2026-12-29
 """
 
@@ -34,7 +34,7 @@ from pathlib import Path
 from alembic import op
 
 revision = "0047"
-down_revision = "0046"
+down_revision = "0045"
 branch_labels = None
 depends_on = None
 
