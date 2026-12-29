@@ -34,10 +34,11 @@ VERIFIED at `2af61a9`: only `config_effective` is set, in `riskengine/configurat
 - **Losses (question 5):** built and reviewed, for one strategy per account until TD-78.
 - **Expected profit and what was tested (question 6):** both strategy tests record them, with a verdict for each pair, before any judged run. Built and reviewed.
 - **Not built yet:** the record that makes a passed test count (question 3), the list of market types (question 7), and the cost of a round trip.
-- **Open, waiting for the owner:** questions 1, 2, 4 and 8, the thresholds (#64), the sideways rule (#223), and every input of a testnet account.
+- **Settings (question 4, A83, 29 Dec 2026):** a passed test stands for the settings of its newest window.
+- **Open, waiting for the owner:** questions 1, 2 and 8, the thresholds (#64), the sideways rule (#223), and every input of a testnet account.
 
 ## The owner's choices, as questions (29 Dec 2026)
-**Answered on 29 Dec 2026 (A78): option A for numbers 1 to 4. Number 5 is open.** They are questions 3, 5, 6, 7 and 4 of [ADR-019](../../../adr/ADR-019-permission-gate-inputs.md), as they were put to the owner. An answer allows building that input. It approves no threshold and no strategy, and it opens no trade by itself: the thresholds (#64), the stop-distance limits (#425) and the sideways rule (#223) still refuse every entry.
+**Answered on 29 Dec 2026 (A78): option A for numbers 1 to 4, and for number 5 the same day (A83).** They are questions 3, 5, 6, 7 and 4 of [ADR-019](../../../adr/ADR-019-permission-gate-inputs.md), as they were put to the owner. An answer allows building that input. It approves no threshold and no strategy, and it opens no trade by itself: the thresholds (#64), the stop-distance limits (#425) and the sideways rule (#223) still refuse every entry.
 
 ### 1. Who makes a passed strategy test count for trading? (question 3, ask first)
 **Refused until answered:** every entry. No test result can count, however good it is.

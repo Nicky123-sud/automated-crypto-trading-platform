@@ -84,14 +84,14 @@ A person who holds the research logins could still make up a run and its record.
 - *Match the research run by strategy name.* A pass of old parameters would open the gate for new ones. Rejected.
 - *Leave G2 to a person's judgement at approval.* Then the gate cannot refuse when the strategy or its code changes later. Rejected as the only control.
 
-**The owner's answers.** Merging this record approved the sources and rules above. The owner answered questions 3, 5, 6 and 7 on 29 Dec 2026 (A78), each as recommended. Questions 1, 2, 4 and 8 are open. Until one is answered, its input stays unavailable and entries stay refused.
+**The owner's answers.** Merging this record approved the sources and rules above. The owner answered questions 3, 5, 6 and 7 (A78) and question 4 (A83) on 29 Dec 2026, each as recommended. Questions 1, 2 and 8 are open. Until one is answered, its input stays unavailable and entries stay refused.
 
 | # | Question | Recommendation, or the decision |
 |---|---|---|
 | 1 | How long does a G2 pass stay valid? | A fixed period, chosen with the first real results. No number is proposed |
 | 2 | How old may the slippage calibration be? | The same: decide with the first real calibration |
 | 3 | Who makes a pass count? | **Decided (A78).** You do, in the step you already take: approving a configuration with the security key shows its G2 record, and the approval is bound to that record. No second key press |
-| 4 | Which parameters does a walk-forward verdict stand for? | The set chosen in the newest window. "Stable parameters" already means neighbouring windows agree |
+| 4 | Which parameters does a walk-forward verdict stand for? | **Decided (A83).** The set chosen in the newest window. "Stable parameters" already means neighbouring windows agree. Any other set needs a new test |
 | 5 | From when does the pause count losses, and what ends it? | **Decided (A78).** From the moment the configuration version took effect, with the open loss at the current bid included, measured against the approved share of the equity at that moment. Only a new approval ends it, never time alone |
 | 6 | Is the average the right "expected edge"? | **Decided (A78).** Yes, it is what the 1.5 in P11 was meant for. A more cautious figure can replace it later |
 | 7 | One list of allowed regimes, or one per strategy? | **Decided (A78).** Both: a strategy may trade only in the regimes of its own G2 record, and only if the approved list (#64) allows them |
