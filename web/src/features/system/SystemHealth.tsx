@@ -2,6 +2,8 @@ import { type Column, DataTable } from "@/components/DataTable";
 import type { DataState } from "@/components/state";
 import { StatusBadge } from "@/components/StatusBadge";
 
+import type { MarketDataView } from "./marketData";
+import { MarketDataPanel } from "./MarketDataPanel";
 import type { BotDetails, ServiceView } from "./view";
 
 export interface ServiceRow extends ServiceView {
@@ -26,8 +28,14 @@ const COLUMNS: readonly Column<ServiceRow>[] = [
   { key: "time", header: "Checked", numeric: true, secondary: true, cell: (r) => r.checkedAt ?? "unknown" },
 ];
 
-/** The System Health page (S2-17): each service and the bot, only as the backend reported them. */
-export function SystemHealth({ services, bot }: { services: DataState<readonly ServiceRow[]>; bot: BotDetails }) {
+interface Props {
+  services: DataState<readonly ServiceRow[]>;
+  bot: BotDetails;
+  marketData: MarketDataView;
+}
+
+/** The System Health page (S2-17): each service, the bot and the stored market data, only as reported. */
+export function SystemHealth({ services, bot, marketData }: Props) {
   return (
     <div className="page stack">
       <h1>System Health</h1>
@@ -52,6 +60,7 @@ export function SystemHealth({ services, bot }: { services: DataState<readonly S
           </div>
         </dl>
       </section>
+      <MarketDataPanel view={marketData} />
     </div>
   );
 }

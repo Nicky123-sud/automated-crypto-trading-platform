@@ -110,9 +110,9 @@ A restart never clears a halt. Nobody can trade while a part is missing: with no
 
 What a laptop cannot give: while it sleeps, has no power or has no internet, the bot does not run and **does not watch its open practice positions**. In Windows, set **Settings > System > Power** to never sleep when plugged in.
 
-## Record market data (optional)
+## Record market data
 
-This keeps Binance's public candles current, and records order books and trades for later research. It uses no exchange key and trades nothing. Order books and trades fill the disk slowly, so look at the `Disk` line of `status` now and then.
+This keeps Binance's public candles current, and records order books and trades for later research. It is off until you turn it on. Practice entries need the candles: without them the check before an entry cannot measure volatility and refuses it. It uses no exchange key and trades nothing. Order books and trades fill the disk slowly, so look at the `Disk` line of `status` now and then.
 
 ```powershell
 .\afrikafx.cmd market-data
@@ -168,6 +168,7 @@ Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last mess
 | Portfolio says `bot unreachable`, `Trading bot` is a problem | Freqtrade | Check the internet connection, start again; then `.\afrikafx.cmd logs freqtrade` |
 | `Practice account` has a note | Practice service | The note says what is missing; then `.\afrikafx.cmd logs practicefeed` |
 | `Market data` has a note | Candle service or recorder | Wait a few minutes after a start; then `.\afrikafx.cmd logs candles` and `.\afrikafx.cmd logs recorder` |
+| `Market data` says `Binance asked for silence` | Nobody: Binance limits requests | Wait. It goes on by itself; a restart does not help |
 | Prices say `UNAVAILABLE`, `Live prices` has a note | Price service | Binance may be blocked on this network. The rest works without it |
 
 ## What this does not do yet

@@ -1557,6 +1557,28 @@
         "title": "ErasedOut",
         "type": "object"
       },
+      "EveryHaltOut": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "halts": {
+            "items": {
+              "$ref": "#/components/schemas/HaltEntryOut"
+            },
+            "title": "Halts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "halts"
+        ],
+        "title": "EveryHaltOut",
+        "type": "object"
+      },
       "ExposureOut": {
         "properties": {
           "equity_fraction": {
@@ -1803,6 +1825,36 @@
         "title": "FundsOut",
         "type": "object"
       },
+      "GapsOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date-time",
+            "title": "Last",
+            "type": "string"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "missing",
+          "first",
+          "last"
+        ],
+        "title": "GapsOut",
+        "type": "object"
+      },
       "GateReasons": {
         "properties": {
           "as_of": {
@@ -1846,6 +1898,97 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HaltEntryOut": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "account_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Name"
+          },
+          "halted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Halted"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scope": {
+            "enum": [
+              "account",
+              "platform"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "set_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set At"
+          }
+        },
+        "required": [
+          "scope",
+          "account_id",
+          "account_name",
+          "halted",
+          "level",
+          "reason",
+          "set_at"
+        ],
+        "title": "HaltEntryOut",
         "type": "object"
       },
       "HaltOut": {
@@ -2490,6 +2633,63 @@
           "status"
         ],
         "title": "LogoutOut",
+        "type": "object"
+      },
+      "MarketDataOut": {
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "late_after_seconds": {
+            "title": "Late After Seconds",
+            "type": "integer"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/MarketServiceOut"
+            },
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked_at",
+          "late_after_seconds",
+          "services"
+        ],
+        "title": "MarketDataOut",
+        "type": "object"
+      },
+      "MarketServiceOut": {
+        "properties": {
+          "name": {
+            "enum": [
+              "candles",
+              "recorder"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesOut"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "running",
+          "series"
+        ],
+        "title": "MarketServiceOut",
         "type": "object"
       },
       "MetricsOut": {
@@ -4126,6 +4326,69 @@
         "title": "RunPage",
         "type": "object"
       },
+      "SeriesOut": {
+        "properties": {
+          "gaps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GapsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_complete_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Complete At"
+          },
+          "series": {
+            "enum": [
+              "1m",
+              "5m",
+              "15m",
+              "1h",
+              "4h",
+              "1d",
+              "book",
+              "trades"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "current",
+              "late",
+              "not_running",
+              "never"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "series",
+          "state",
+          "last_complete_at",
+          "gaps"
+        ],
+        "title": "SeriesOut",
+        "type": "object"
+      },
       "SessionEndedOut": {
         "properties": {
           "status": {
@@ -4750,6 +5013,43 @@
         "title": "VerdictOut",
         "type": "object"
       },
+      "ViewerEntryOut": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "granted_at": {
+            "format": "date-time",
+            "title": "Granted At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "recorded",
+          "granted_at"
+        ],
+        "title": "ViewerEntryOut",
+        "type": "object"
+      },
       "ViewerOut": {
         "description": "The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the\nemail belongs to a registered user. The audit row keeps the true outcome.",
         "properties": {
@@ -4778,6 +5078,28 @@
           "access"
         ],
         "title": "ViewerOut",
+        "type": "object"
+      },
+      "ViewersOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ViewerEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id",
+          "entries"
+        ],
+        "title": "ViewersOut",
         "type": "object"
       },
       "WithdrawnOut": {
@@ -5834,6 +6156,47 @@
       }
     },
     "/api/v1/accounts/{account_id}/viewers": {
+      "get": {
+        "operationId": "viewer_list_api_v1_accounts__account_id__viewers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Viewer List",
+        "tags": [
+          "accounts"
+        ]
+      },
       "post": {
         "operationId": "viewers_api_v1_accounts__account_id__viewers_post",
         "parameters": [
@@ -6930,6 +7293,27 @@
         ]
       }
     },
+    "/api/v1/halt/all": {
+      "get": {
+        "operationId": "every_halt_api_v1_halt_all_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EveryHaltOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Every Halt",
+        "tags": [
+          "halt"
+        ]
+      }
+    },
     "/api/v1/halt/clear": {
       "post": {
         "operationId": "clear_api_v1_halt_clear_post",
@@ -7676,6 +8060,27 @@
           }
         },
         "summary": "System Health",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/system/market-data": {
+      "get": {
+        "operationId": "market_data_api_v1_system_market_data_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketDataOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Market Data",
         "tags": [
           "system"
         ]

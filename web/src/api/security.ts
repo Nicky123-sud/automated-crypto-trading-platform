@@ -25,6 +25,8 @@ export type StepUpProof = Schemas["StepUpIn"];
 export type ExchangeKeyStatus = Schemas["KeyStatusOut"];
 export type ExchangeKeyStored = Schemas["KeyStoredOut"];
 export type ExchangeKeyDeleted = Schemas["KeyDeletedOut"];
+// TD-68: who the account owner gave read-only access to.
+export type Viewers = Schemas["ViewersOut"];
 // S3-09b: strategy configurations; every amount is a Decimal string.
 export type StrategyConfig = Schemas["ConfigOut"];
 /** Written here because the API reads this body itself (`ProposeIn`), so the schema has no type. */
@@ -74,6 +76,7 @@ export type CreationOptionsJson = Omit<
   excludeCredentials?: DescriptorJson[];
 };
 
+const VIEWERS = "/api/v1/accounts/{account_id}/viewers";
 const EXCHANGE_KEY = "/api/v1/accounts/{account_id}/exchange-key";
 
 export function createSecurityClient(fetcher: Fetcher = browserFetch) {
@@ -171,6 +174,11 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
       send<Stopped>("POST", "/api/v1/halt/platform/stop", { payload, step_up: proof }),
     clearHalt: (payload: Payload, proof: StepUpProof) =>
       send<Cleared>("POST", "/api/v1/halt/clear", { payload, step_up: proof }),
+    viewers: (accountId: string) =>
+      call<Viewers>(fetcher, VIEWERS, { method: "GET" }, undefined, { account_id: accountId }),
+    /** Give or end access. The answer is the same whether or not the address has a login. */
+    changeViewer: (accountId: string, payload: Payload, proof: StepUpProof) =>
+      send<Schemas["ViewerOut"]>("POST", VIEWERS, { payload, step_up: proof }, { account_id: accountId }),
     exchangeKey: (accountId: string) =>
       call<ExchangeKeyStatus>(fetcher, EXCHANGE_KEY, { method: "GET" }, undefined, {
         account_id: accountId,

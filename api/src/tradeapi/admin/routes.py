@@ -21,6 +21,9 @@ Under ``/api/v1``, with the per-client rate limit and, on every write, the CSRF 
   ``.revoke``): the account is the session's active account; the path must name it. Always 202
   ``request_recorded``, whether or not the email is a registered user's (owner decision, 8 Dec
   2026: no account-existence disclosure); at most 10 attempts per account owner per hour.
+- ``GET accounts/{account_id}/viewers`` (``account_owner``; TD-68): the account owner's own list of
+  the addresses they gave access to. An address without a login is listed like any other, and the
+  page says so, so the list does not say who has a login either.
 
 Tokens, emails and passwords are never logged or audited; audit rows carry ids and reasons only.
 O22 (decision 6): nothing here enables live trading; a new account starts halted.
@@ -33,12 +36,12 @@ import secrets
 import uuid
 from datetime import datetime
 from http import HTTPStatus
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from redis.exceptions import RedisError
 
 from tradeapi.admin import store
@@ -161,9 +164,20 @@ class AccountStatusOut(BaseModel):
 
 
 class ViewerPayload(_Body):
+    """``grant`` names an address. ``revoke`` names one line of the list, or an address."""
+
     account_id: UUID
-    email: Email
     access: Literal["grant", "revoke"]
+    email: Email | None = None
+    entry_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _names_one(self) -> Self:
+        if (self.email is None) == (self.entry_id is None):
+            raise ValueError("name an address or a line of the list")
+        if self.access == "grant" and self.email is None:
+            raise ValueError("a grant names an address")
+        return self
 
 
 class ViewerOut(BaseModel):
@@ -173,6 +187,20 @@ class ViewerOut(BaseModel):
     status: Literal["request_recorded"]
     account_id: UUID
     access: Literal["grant", "revoke"]
+
+
+class ViewerEntryOut(BaseModel):
+    id: UUID
+    email: str | None
+    """None when the address was removed (the person was erased) or never recorded."""
+    recorded: bool
+    """False: access from before this list was kept, so its address is not known here."""
+    granted_at: datetime
+
+
+class ViewersOut(BaseModel):
+    account_id: UUID
+    entries: list[ViewerEntryOut]
 
 
 def payload_of[T: BaseModel](model: type[T], payload: dict[str, Any]) -> T:
@@ -442,10 +470,19 @@ async def viewers(account_id: UUID, body: StepUpBody, request: Request) -> JSONR
     grant = payload.access == "grant"
     action = "account.viewer.grant" if grant else "account.viewer.revoke"
     await verify_step_up(request, action, body.payload, body.step_up)
-    async with account_tx(auth_service(request).engine, authz) as conn:
-        service = auth_service(request)
-        email_hash = service.email_hash(normalise_email(payload.email))  # the blind index (TD-07)
-        result, viewer = await store.set_viewer(conn, actor, account_id, email_hash, grant=grant)
+    service = auth_service(request)
+    email = None if payload.email is None else normalise_email(payload.email)
+    email_hash = None if email is None else service.email_hash(email)  # the blind index (TD-07)
+    async with account_tx(service.engine, authz) as conn:
+        if grant and email is not None and email_hash is not None:
+            kek = service.secrets.pii_kek_bytes
+            result, viewer = await store.grant_viewer(
+                conn, actor, account_id, email=email, email_hash=email_hash, kek=kek
+            )
+        else:
+            result, viewer = await store.end_viewer(
+                conn, actor, account_id, payload.entry_id, email_hash
+            )
         await store.record_admin(  # the true outcome, never shown to the caller
             conn,
             "account.viewer.granted" if grant else "account.viewer.revoked",
@@ -458,3 +495,27 @@ async def viewers(account_id: UUID, body: StepUpBody, request: Request) -> JSONR
     return JSONResponse(
         out.model_dump(mode="json"), status_code=HTTPStatus.ACCEPTED, headers=NO_STORE
     )
+
+
+@accounts_router.get(
+    "/{account_id}/viewers",
+    response_model=ViewersOut,
+    dependencies=[requires(Declaration.ACCOUNT_OWNER)],
+)
+async def viewer_list(account_id: UUID, request: Request) -> JSONResponse:
+    authz = authz_of(request)
+    if account_id != authz.active_account_id:
+        raise FORBIDDEN
+    service = auth_service(request)
+    async with account_tx(service.engine, authz) as conn:
+        rows = await store.list_viewers(
+            conn, user_of(authz), account_id, service.secrets.pii_kek_bytes
+        )
+    out = ViewersOut(
+        account_id=account_id,
+        entries=[
+            ViewerEntryOut(id=r.id, email=r.email, recorded=not r.earlier, granted_at=r.granted_at)
+            for r in rows
+        ],
+    )
+    return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
