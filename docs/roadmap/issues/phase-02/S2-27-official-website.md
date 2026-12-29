@@ -17,7 +17,7 @@ A small public website in the AfrikaFX brand that says honestly what the platfor
 The owner asked for an official website. Nobody outside the platform can read today what it is, how it protects an account and how a person gets in.
 
 ## Background
-VERIFIED at `0d24a6b`: no website or ticket for one exists. The dashboard (`web/`) sends every visitor without a session to the sign-in page. Building the site is allowed; **publishing it under the name AfrikaFX is not yet**, because the name and logo have not been checked for trademark conflicts (BRAND_GUIDELINES section 5).
+VERIFIED at `0d24a6b`: no website or ticket for one exists. The dashboard (`web/`) sends every visitor without a session to the sign-in page. Building the site is allowed; publishing it is not yet: hosting, cost and the publication itself wait for the owner (S6-17, #494). On 29 Dec 2026 (16:54 UTC) the owner reported that their lawyer said the AfrikaFX name and logo may be used in public. This records the owner's statement; Claude has not seen the advice.
 
 ## Detailed instructions
 1. Build it as its own static site in `site/`, separate from the dashboard, so that the public site and the sign-in never share an address, a cookie or a security policy. Reuse the logo files, fonts and colour tokens, and only packages the repository already has.

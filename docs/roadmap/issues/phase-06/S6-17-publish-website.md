@@ -7,7 +7,7 @@
 | State | **BLOCKED**, filed 29 Dec 2026. Waits for the owner's items below |
 | GitHub | #494 |
 | Labels | `priority:medium`, `type:feature`, `area:infrastructure`, `needs:owner-decision`, `status:blocked` |
-| Depends on | S2-27 (website built); the brand checks C1 in BRAND_GUIDELINES section 5; the owner's approval of the domain and hosting cost; the lawyer's reading of the Risk notice and Privacy pages |
+| Depends on | S2-27 (website built); the owner's approval of the domain and hosting cost; the lawyer's reading of the Risk notice and Privacy pages |
 | Requirements | Owner's request of 29 Dec 2026; C1; A37 (no spend without approval) |
 
 ## Objective
@@ -17,11 +17,11 @@ The finished website is reachable at the owner's own domain.
 A website nobody can reach has no use. It can go online before, and apart from, the trading platform.
 
 ## Background
-S6-01 (#83) and S6-02 (#84) cover the trading platform on AWS. The website is static and needs neither. A74 allows the logo in the repository; it does not allow public marketing use before the checks of BRAND_GUIDELINES section 5.
+S6-01 (#83) and S6-02 (#84) cover the trading platform on AWS. The website is static and needs neither. A74 allows the logo in the repository; public marketing use was held back until the checks of BRAND_GUIDELINES section 5. On 29 Dec 2026 (16:54 UTC) the owner reported that their lawyer said the AfrikaFX name and logo may be used in public. This records the owner's statement; Claude has not seen the advice.
 
 ## Detailed instructions
 1. Claude prepares one page for the owner: two or three hosting options for a static site and the domain, with that day's prices and sources, and one recommendation.
-2. The owner has the name checked (KIPI, WIPO, company name, whether "FX" suggests a licensed service), and records the result.
+2. Name: answered by the owner (see Background). Bring BRAND_GUIDELINES section 5 and the decision register into line with it. Still no ™ or ®, and no claim that the name is registered or licensed.
 3. The owner buys the domain in their own name and opens the hosting account. Claude never holds that password.
 4. The owner supplies the public contact address.
 5. Publish with a workflow the owner starts by hand; no key is stored in GitHub.
@@ -35,7 +35,7 @@ S6-01 (#83) and S6-02 (#84) cover the trading platform on AWS. The website is st
 `.github/workflows/` (new, manual start), `docs/operations/WEBSITE.md` (new)
 
 ## Dependencies
-S2-27 (website built); the brand checks C1 in BRAND_GUIDELINES section 5; the owner's approval of the domain and hosting cost; the lawyer's reading of the Risk notice and Privacy pages.
+S2-27 (website built); the owner's approval of the domain and hosting cost; the lawyer's reading of the Risk notice and Privacy pages.
 
 ## Security considerations
 No long-lived hosting key in GitHub. The website shares nothing with the platform's account or address. The domain account has two-step sign-in.
@@ -45,7 +45,7 @@ No long-lived hosting key in GitHub. The website shares nothing with the platfor
 - A trial of taking the site offline and back.
 
 ## Acceptance criteria
-- [ ] The owner recorded that the name may be used in public.
+- [x] The owner recorded that the name may be used in public (29 Dec 2026).
 - [ ] The site opens at the owner's domain over HTTPS.
 - [ ] The lawyer has read the Risk notice and the Privacy page.
 
@@ -65,4 +65,4 @@ Its own small draft PR from the template, every section filled.
 Medium: publishing is public and may be copied. Take the site offline from the hosting account.
 
 ## Owner approvals
-The owner's written approval of the name, the cost and the publication, and the "merge N". Filing this issue authorises nothing (A25).
+The owner's written approval of the cost and the publication, and the "merge N". Filing this issue authorises nothing (A25).
