@@ -41,13 +41,19 @@ The first start takes several minutes, because it downloads and builds the progr
 .\afrikafx.cmd owner
 ```
 
-It asks for your email and a password of at least 12 characters (nothing appears while you type). It then shows a line starting with `otpauth://` once. In your authenticator app choose **Enter a setup key** and type the letters between `secret=` and the next `&`. Never send or screenshot that line.
+It asks for your email and a password of at least 12 characters (nothing appears while you type). It then shows a key once. In your authenticator app choose **Enter a setup key** and **Time based**, give it any name, and type the key. Never send or screenshot it.
+
+Then it asks for the 6-digit code the app shows. Your login is saved only when that code is right, so a mistyped key or a wrong clock is found now and not at your next sign-in. After five wrong codes nothing is saved: delete the new entry in the app and run the command again.
+
+That code is used up: wait for the next one (at most 30 seconds) before you sign in.
 
 If you already have a login, it says so and changes nothing. If you lost the password or the authenticator entry:
 
 ```powershell
 .\afrikafx.cmd owner --reset
 ```
+
+Your old password and authenticator entry keep working until the new code is right. Then delete the old entry, which is called **Trading platform** if you did not choose another name: two entries look alike, and only the new one works. A reset restarts nothing.
 
 Somebody you invited who lost their password or authenticator needs a link from you: **Users and invitations** in the admin view. Read [RUNBOOK 8.2](RUNBOOK.md) first; it says what to check.
 

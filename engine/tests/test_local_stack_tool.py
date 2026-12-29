@@ -565,3 +565,38 @@ def test_the_long_run_breaks_the_services_off_once_and_writes_a_report(
     assert ("**PASSED**" in text) == (code == 0)
     assert "log: 2" in text and "update: 1" in text
     assert MARKER not in text
+
+
+# The owner's login --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("exists", "reset", "code", "restarts"),
+    [("0", False, 0, True), ("1", True, 0, False), ("1", True, 2, False), ("0", False, 2, False)],
+)
+def test_a_reset_restarts_nothing(  # noqa: PLR0913, PLR0917
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    exists: str,
+    reset: bool,
+    code: int,
+    restarts: bool,
+) -> None:
+    """TD-79: the account stays the same, so a long test run is not disturbed by a new login."""
+    fake = FakeRun(psql=(0, f"{exists}\n"))
+    stack = tool.Stack(fake, {})
+    monkeypatch.setattr(stack, "load", lambda: setattr(stack, "values", full_env()))
+    asked: list[Sequence[str]] = []
+
+    def run(command: Sequence[str], **_: object) -> object:
+        asked.append(command)
+        return tool.subprocess.CompletedProcess(command, code)
+
+    monkeypatch.setattr(tool.subprocess, "run", run)
+    assert tool.owner(stack, "o@example.invalid", reset) == (1 if code else 0)
+    ((*_, last),) = asked
+    assert (last == "--reset") is reset
+    assert any(" up " in line for line in fake.commands()) is restarts
+    out = capsys.readouterr().out
+    assert ("Done. Sign in" in out) is (code == 0)
+    assert MARKER not in out

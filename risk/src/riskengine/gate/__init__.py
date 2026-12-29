@@ -103,6 +103,7 @@ class GateInputs:
     allocation_loss_fraction: Decimal | None = None
     consecutive_losses: int | None = None
     regime: str | None = None
+    tested_regimes: frozenset[str] | None = None  # those the strategy's own passed test supports
     atr_pct: Decimal | None = None
     spread_fraction: Decimal | None = None
     depth_multiple: Decimal | None = None  # book depth within the band / order size
@@ -199,16 +200,19 @@ def _strategy_pause(t: Mapping[str, object], i: GateInputs) -> tuple[str, ...]:
 
 
 def _regime(t: Mapping[str, object], i: GateInputs) -> tuple[str, ...]:
-    if i.regime is None:
+    """ADR-019 question 7: the approved list and the strategy's own test must both allow it."""
+    if i.regime is None or i.tested_regimes is None:
         return ("regime_input_unavailable",)
     validated = t["validated_regimes"]
     if not isinstance(validated, frozenset):
         raise ConfigError("validated_regimes: not a parsed set")
-    if i.regime in validated:
-        return ()
-    if REGIME_RULE_STATUS == "proposed":
-        return ("regime_not_validated_rule_proposed",)
-    return ("regime_not_validated",)  # pragma: no cover - once the owner decides the rule
+    out = []
+    if i.regime not in validated:
+        proposed = REGIME_RULE_STATUS == "proposed"
+        out.append("regime_not_validated_rule_proposed" if proposed else "regime_not_validated")
+    if i.regime not in i.tested_regimes:
+        out.append("regime_not_tested")
+    return tuple(out)
 
 
 def _volatility(t: Mapping[str, object], i: GateInputs) -> tuple[str, ...]:

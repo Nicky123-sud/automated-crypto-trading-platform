@@ -19,7 +19,7 @@
 - Not in v1. Not chosen.
 
 **Consequences.**
-- Every Phase 3 backtest and gate (G1, G2) is run and reported per pair. A pair that fails its gate is not traded, even though it is allowed: an allowed pair is not a validated pair.
+- Every Phase 3 backtest and gate (G1, G2) is run and reported per pair. A pair that fails its gate is not traded, even though it is allowed: an allowed pair is not a validated pair. A pair passes only if its own trades meet every criterion and the whole run passes too (the owner's choice, A84).
 - BNB is Binance's own exchange token; its price is exposed to exchange-specific events. Exposure caps (S4-04) must count it as a separate asset, and the correlation of the three pairs must be considered when several positions are open together.
 - Holding BNB on Binance can be used to pay fees at a discount. The platform must not enable "pay fees with BNB" implicitly: fee assumptions in the cost model (S3-03) stay in the quote asset unless the owner decides otherwise.
 - The recorder now subscribes to three symbols, so storage per day grows by about half.

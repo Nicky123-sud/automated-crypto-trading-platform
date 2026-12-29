@@ -16,6 +16,10 @@ The password is read with ``getpass`` (never from an argument or environment var
 at least 12 characters. The TOTP provisioning URI is printed to this terminal once and is never
 logged or stored in plain text.
 
+Nothing is stored before the person has typed a code from their app that the backend would accept
+(TD-79): a mistyped key, or a clock that is wrong, is found here and not at the next sign-in. After
+:data:`CODE_TRIES` wrong codes the earlier login stays as it was.
+
 ``--reset`` replaces the owner's password and TOTP secret, revokes every session of theirs and
 clears their failed-login history (the lockout recovery path, docs/operations/RUNBOOK.md).
 
@@ -28,7 +32,8 @@ with a fresh TOTP code::
     DATABASE_URL=... uv run python -m tradeapi.bootstrap_owner webauthn-reset \\
         --email you@example.com
 
-Exit codes: 0 done; 2 bad settings or input; 3 database not migrated; 4 an owner already exists.
+Exit codes: 0 done; 2 bad settings or input, or no right code; 3 database not migrated; 4 an owner
+already exists.
 """
 
 from __future__ import annotations
@@ -39,8 +44,10 @@ import json
 import os
 import re
 import sys
+import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import UUID
 
@@ -52,7 +59,7 @@ from tradeapi.auth import pii
 from tradeapi.auth.crypto import email_hash, normalise_email, seal_totp_secret
 from tradeapi.auth.leaked import load as load_leaked
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, Passwords
-from tradeapi.auth.totp import new_secret, provisioning_uri
+from tradeapi.auth.totp import INTERVAL, ISSUER, matching_step, new_secret, provisioning_uri
 from tradeapi.health import migration_heads
 from tradeapi.settings import DATABASE_SCHEMES, AuthSecrets
 
@@ -66,8 +73,18 @@ OWNER_ACCOUNT = "owner"  # created by migration 0002
 VALID_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 MAX_EMAIL_LENGTH = 320
 CONNECT_TIMEOUT_SECONDS = 10
+CODE_TRIES = 5
 
 Prompt = Callable[[str], str]
+
+
+@dataclass(frozen=True)
+class NewTotp:
+    """A new secret, and the time step of the code that proved it is in the app: that code is used
+    up, as at a sign-in."""
+
+    secret: str = field(repr=False)
+    step: int
 
 
 class BootstrapSettings(AuthSecrets):
@@ -177,28 +194,38 @@ def _set(conn: Connection, name: str, value: str) -> None:
     conn.execute(text("SELECT set_config(:k, :v, true)"), {"k": name, "v": value})
 
 
-def _store_totp(conn: Connection, kek: bytes, user_id: UUID, secret: str) -> None:
-    sealed = seal_totp_secret(kek, user_id, secret)
+def _store_totp(conn: Connection, kek: bytes, user_id: UUID, new: NewTotp) -> None:
+    sealed = seal_totp_secret(kek, user_id, new.secret)
     conn.execute(
         text(
-            "INSERT INTO totp_secrets (user_id, ciphertext, nonce, key_version)"
-            " VALUES (:u, :c, :n, :v)"
+            "INSERT INTO totp_secrets (user_id, ciphertext, nonce, key_version, last_used_step)"
+            " VALUES (:u, :c, :n, :v, :s)"
             " ON CONFLICT (user_id) DO UPDATE SET ciphertext = EXCLUDED.ciphertext,"
             " nonce = EXCLUDED.nonce, key_version = EXCLUDED.key_version,"
-            " last_used_step = NULL, created_at = now()"
+            " last_used_step = EXCLUDED.last_used_step, created_at = now()"
         ),
-        {"u": user_id, "c": sealed.ciphertext, "n": sealed.nonce, "v": sealed.key_version},
+        {
+            "u": user_id,
+            "c": sealed.ciphertext,
+            "n": sealed.nonce,
+            "v": sealed.key_version,
+            "s": new.step,
+        },
     )
 
 
-def create_owner(
-    conn: Connection, settings: BootstrapSettings, email: str, password_hash: str, secret: str
-) -> UUID:
+def _may_create(conn: Connection, hashed_email: str) -> None:
     if conn.execute(text("SELECT 1 FROM users WHERE platform_role = 'owner'")).first():
         raise OwnerExistsError
-    hashed = email_hash(settings.auth_hmac_key_bytes, email)
-    if conn.execute(text("SELECT 1 FROM users WHERE email_hash = :h"), {"h": hashed}).first():
+    if conn.execute(text("SELECT 1 FROM users WHERE email_hash = :h"), {"h": hashed_email}).first():
         raise InputError("that email is already registered")
+
+
+def create_owner(
+    conn: Connection, settings: BootstrapSettings, email: str, password_hash: str, totp: NewTotp
+) -> UUID:
+    hashed = email_hash(settings.auth_hmac_key_bytes, email)
+    _may_create(conn, hashed)
     # The system-created account (0002) still has its plain name and no owner.
     account_id = conn.execute(
         text("SELECT id FROM accounts WHERE display_name = :n ORDER BY created_at LIMIT 1"),
@@ -247,26 +274,31 @@ def create_owner(
         ),
         {"a": account_id, "u": user_id},
     )
-    _store_totp(conn, settings.totp_kek_bytes, user_id, secret)
+    _store_totp(conn, settings.totp_kek_bytes, user_id, totp)
     _audit(conn, user_id, mode="create")
     return user_id
 
 
-def reset_owner(
-    conn: Connection, settings: BootstrapSettings, email: str, password_hash: str, secret: str
-) -> UUID:
-    hashed = email_hash(settings.auth_hmac_key_bytes, email)
+def _owner_id(conn: Connection, hashed_email: str) -> UUID:
     user_id: UUID | None = conn.execute(
         text("SELECT id FROM users WHERE email_hash = :h AND platform_role = 'owner'"),
-        {"h": hashed},
+        {"h": hashed_email},
     ).scalar_one_or_none()
     if user_id is None:
         raise InputError("no platform owner has that email")
+    return user_id
+
+
+def reset_owner(
+    conn: Connection, settings: BootstrapSettings, email: str, password_hash: str, totp: NewTotp
+) -> UUID:
+    hashed = email_hash(settings.auth_hmac_key_bytes, email)
+    user_id = _owner_id(conn, hashed)
     conn.execute(
         text("UPDATE users SET password_hash = :h WHERE id = :u"),
         {"h": password_hash, "u": user_id},
     )
-    _store_totp(conn, settings.totp_kek_bytes, user_id, secret)
+    _store_totp(conn, settings.totp_kek_bytes, user_id, totp)
     _set(conn, "app.user_id", str(user_id))
     revoked = conn.execute(
         text("UPDATE sessions SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL"),
@@ -287,24 +319,62 @@ def reset_owner(
     return user_id
 
 
-def _apply(
+def _confirm(conn: Connection, secret: str, ask: Prompt) -> NewTotp:
+    """Ask for codes until one is right. The database's clock decides, not this program's: in the
+    local stack it is the backend's clock too, and Docker's can differ from the computer's."""
+    for left in reversed(range(CODE_TRIES)):
+        try:
+            code = "".join(ask("The 6-digit code your app shows now: ").split())
+        except EOFError:
+            raise InputError("no code can be typed here, so nothing was changed") from None
+        now = float(conn.execute(text("SELECT extract(epoch FROM clock_timestamp())")).scalar_one())
+        step = matching_step(secret, code, now, None)
+        if step is not None:
+            return NewTotp(secret, step)
+        _out(f"That code is not right. The backend's time is {_clock(now)} UTC.")
+        if abs(now - time.time()) > INTERVAL:
+            _out(f"This computer's time is {_clock(time.time())} UTC: the two must be the same.")
+        if left:
+            _out(
+                "Check that the new entry holds exactly this key, that it is time based and"
+                " that your phone sets its time by itself. Then type the next code."
+            )
+    raise InputError("no right code was typed, so nothing was changed; delete the new entry")
+
+
+def _clock(at: float) -> str:
+    return time.strftime("%H:%M:%S", time.gmtime(at))
+
+
+def _apply(  # noqa: PLR0913, PLR0917 - one run's settings, answers and new secret
     settings: BootstrapSettings,
     args: argparse.Namespace,
     email: str,
     password_hash: str,
     secret: str,
+    ask: Prompt,
 ) -> None:
     engine = create_engine(
         settings.database_url.get_secret_value(),
         connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
     )
     try:
-        with engine.connect() as probe:
+        # Every refusal comes before the person sets up their app. No transaction waits for them.
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as probe:
             if not _migrated(probe, args.migrations_dir):
                 raise NotMigratedError
+            hashed = email_hash(settings.auth_hmac_key_bytes, email)
+            if args.reset:
+                _owner_id(probe, hashed)
+            else:
+                _may_create(probe, hashed)
+            _out("Add this to your authenticator app now. It is shown once and never logged:")
+            _out(provisioning_uri(secret, email))
+            _out("If you type it in: " + " ".join(secret[i : i + 4] for i in range(0, 32, 4)))
+            totp = _confirm(probe, secret, ask)
         with engine.begin() as conn:
             action = reset_owner if args.reset else create_owner
-            action(conn, settings, email, password_hash, secret)
+            action(conn, settings, email, password_hash, totp)
     except OperationalError:
         raise InputError("cannot connect to the database (check DATABASE_URL)") from None
     finally:
@@ -389,6 +459,7 @@ def main(
     env: Mapping[str, str] | None = None,
     prompt: Prompt = getpass.getpass,
     passwords: Passwords | None = None,
+    ask: Prompt = input,
 ) -> int:
     raw = list(sys.argv[1:] if argv is None else argv)
     if raw[:1] == ["webauthn-reset"]:
@@ -403,15 +474,16 @@ def main(
         settings = _settings(os.environ if env is None else env)
         email = _email(args.email)
         password_hash = (passwords or Passwords()).hash(_password(prompt))
-        _apply(settings, args, email, password_hash, secret)
+        _apply(settings, args, email, password_hash, secret, ask)
     except BootstrapError as error:
         _err(error.message)
         return error.exit_code
 
     done = "reset; earlier sessions revoked, failed logins cleared" if args.reset else "created"
     _out(f"{PROG}: owner {done}")
-    _out("Add this to your authenticator app now. It is shown once and never logged:")
-    _out(provisioning_uri(secret, email))
+    _out("Delete any older entry for this login in your app, and keep the new one.")
+    _out(f"Entries made from the otpauth line are called {ISSUER}.")
+    _out("The code you just typed is used up: sign in with the next one.")
     return 0
 
 

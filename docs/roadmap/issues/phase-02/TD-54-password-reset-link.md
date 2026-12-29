@@ -21,6 +21,8 @@ VERIFIED on 25 Dec 2026: `bootstrap_owner --reset` works for the platform owner 
 
 The owner chose this over a link by email (it needs an email service, S6-04) and over no reset page.
 
+**Changed on 29 Dec 2026:** the owner wants the link sent by email before the platform goes online. That is S6-18 (#499); the link described here stays as the second way.
+
 ## Detailed instructions
 1. `POST /api/v1/platform/users/{id}/password-reset`: platform owner, admin view, step-up `platform.user.password_reset` (phrase RESET PASSWORD) bound to the user id. It answers the link once. A new link replaces the user's earlier one. Refused for a platform owner (they use the command), a disabled user and an erased user.
 2. The link works once and for **24 hours** (a proposal: shorter than an invitation's 72 hours, because the login already exists; the owner accepts it by merging).

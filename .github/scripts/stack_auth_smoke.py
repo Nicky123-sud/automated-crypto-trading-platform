@@ -21,6 +21,7 @@ import json
 import os
 import secrets
 import sys
+import time
 from http.cookies import SimpleCookie
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -69,12 +70,26 @@ class Client:
 def bootstrap(password: str) -> str:
     """Create the owner and return the TOTP secret (from the URI, kept in memory)."""
     out = io.StringIO()
+
+    def secret() -> str:
+        (uri,) = [line for line in out.getvalue().splitlines() if line.startswith("otpauth://")]
+        return parse_qs(urlparse(uri).query)["secret"][0]
+
     with contextlib.redirect_stdout(out):
-        code = bootstrap_main(["--email", EMAIL], prompt=lambda _prompt: password)
+        code = bootstrap_main(
+            ["--email", EMAIL],
+            prompt=lambda _prompt: password,
+            ask=lambda _prompt: pyotp.TOTP(secret()).now(),  # TD-79: proves the app holds the key
+        )
     if code != 0:
         raise SystemExit(f"bootstrap_owner exited {code}")
-    (uri,) = [line for line in out.getvalue().splitlines() if line.startswith("otpauth://")]
-    return parse_qs(urlparse(uri).query)["secret"][0]
+    return secret()
+
+
+def next_code(secret: str) -> str:
+    """The code after the current one: the backend accepts it early, and the bootstrap has used up
+    the current one."""
+    return pyotp.TOTP(secret).at(int(time.time()), counter_offset=1)
 
 
 def main() -> int:
@@ -90,7 +105,7 @@ def main() -> int:
     results.append(("csrf", status, 200))
     status, _ = client.request("POST", f"{AUTH}/login", {"email": EMAIL, "password": password})
     results.append(("login", status, 200))
-    status, body = client.request("POST", f"{AUTH}/totp", {"code": pyotp.TOTP(secret).now()})
+    status, body = client.request("POST", f"{AUTH}/totp", {"code": next_code(secret)})
     results.append(("totp", status, 200))
     account = body.get("active_account_id")
     status, _ = client.request("POST", f"{AUTH}/account", {"account_id": account})
