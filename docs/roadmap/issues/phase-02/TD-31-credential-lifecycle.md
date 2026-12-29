@@ -33,7 +33,7 @@ Each part has its own PR and needs its own "merge N".
 2. `check_totp` says when a code was right but already used. The five places write that into the audit row they already write. The answer to the caller stays the same as for a wrong code (A50).
 3. Kinds: password changed, password replaced with a link, security key added, key removed, all keys reset, a key may have been copied, a used code was presented again.
 4. The bell adds the person's unseen notices to its number, in the admin view as well. The Notifications page gets a part "Your sign-in" above the account's alerts, with the words "If this was not you, end your other sessions, change your password and tell the person who invited you".
-5. "Mark as seen" stores one time for each person. The notices stay in the list, so somebody who has taken over the login cannot make them disappear.
+5. "Mark as seen" stores one time for each person. The notices stay in the list; nothing is deleted. Two limits: somebody who has taken over the login can mark them as seen, so the number on the bell goes, and 50 newer notices push an older one off the list. The audit log keeps every event.
 
 **Left out:** what #450 already shows; email, Telegram and push; failed sign-ins; a sign-in from a new device.
 
