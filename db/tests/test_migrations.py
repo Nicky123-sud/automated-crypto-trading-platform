@@ -193,6 +193,9 @@ ACCOUNT_LIMITS_SHA256 = "f87179cdb05fc326af9cda63f676d454f1ef85697e50140e3bbc04c
 # S4-28: 0047 (TD-75) is frozen too now that 0050 builds on it.
 UNUSED_APPROVALS = BASELINE.with_name("0047_unused_approvals.py")
 UNUSED_APPROVALS_SHA256 = "b056a98284d50176f268dafc95541f40c046ea4f8c6a9ed18d9385a7720ab816"
+# TD-31 Part B: 0050 (S4-28) is frozen too now that 0048 builds on it.
+EQUITY_DAY_LOWS = BASELINE.with_name("0050_equity_day_lows.py")
+EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545b10b56ddd3"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -846,6 +849,24 @@ def test_exchange_rules_migration_is_unchanged() -> None:
 def test_lost_authenticator_migration_is_unchanged() -> None:
     content = LOST_AUTHENTICATOR.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
+
+
+def test_equity_day_lows_migration_is_frozen_by_hash() -> None:
+    content = EQUITY_DAY_LOWS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == EQUITY_DAY_LOWS_SHA256
+
+
+def test_downgrade_of_the_leaked_password_notice_restores_the_previous_shape_exactly() -> None:
+    """TD-31 Part B: 0048's downgrade drops its one column."""
+    command.downgrade(alembic_config(), "0050")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0050")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_unused_approvals_migration_is_frozen_by_hash() -> None:

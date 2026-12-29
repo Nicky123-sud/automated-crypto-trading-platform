@@ -35,7 +35,7 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 2.1.4 | Any printable Unicode allowed | pass | No character-class restriction in the acceptance model |
 | 2.1.5 | Users can change their password | **fail** | No password-change route; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_the_new_password_works_and_the_old_one_does_not` |
 | 2.1.6 | Change needs the current password | **fail** | Follows 2.1.5; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_a_wrong_password_and_a_wrong_code_get_one_answer_and_change_nothing` |
-| 2.1.7 | Checked against breached passwords | **fail** | Not screened; #254 |
+| 2.1.7 | Checked against breached passwords | **fail** | Not screened; #254. **Update, 29 Dec 2026 (TD-31 Part B, A82): pass with a condition.** Refused when set, `api/tests/admin/test_leaked_passwords.py::test_a_change_to_a_leaked_password_changes_nothing_and_the_code_stays_good`; one already in use is reported to the person after sign-in, not replaced by force as 4.0.3 asks (the owner's choice; the reviewer decides) |
 | 2.1.8 | Strength meter | N/A | No password form in Part A (screens are Part B). **Part B: fail**: no meter; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/src/lib/passwordAdvice.test.ts`, `web/e2e/password-fields.spec.ts` |
 | 2.1.9 | No composition rules | pass | Length only |
 | 2.1.10 | No periodic rotation or history requirement | pass | None |

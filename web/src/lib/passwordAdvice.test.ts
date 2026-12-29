@@ -49,7 +49,7 @@ describe("advice on a new password (TD-55)", () => {
       expect(text).not.toMatch(/\b(safe|secure|strong|unbreakable)\b/i);
       expect(text).not.toContain(password);
     }
-    expect(passwordAdvice("lantern-gravel-tuba-mist")?.text).toContain("leaked passwords are not checked");
+    expect(passwordAdvice("lantern-gravel-tuba-mist")?.text).toContain("any password can leak");
   });
 
   it("stays quick at the longest password", () => {

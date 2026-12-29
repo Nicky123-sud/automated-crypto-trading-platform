@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0047 and 0050 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0048 and 0050 (0045 follows 0046, 0048 follows 0050); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -79,8 +79,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, cloud session):** on PostgreSQL with made-up books: stored in order, newest first and mixed give the same result; two of these three fail on the old code. A trade at the exact time of a book uses that book; a trade before the first book is left out. All 623 backtest tests, ruff, mypy, the no-float check and Bandit pass.
 - **Security findings:** none. Public market data; no dependency, migration or limit changed. `engine/strategy` is untouched, so the hash of the tested code stays the same.
 - **Known limitations:** the time and memory on a real week of recorded data are NOT VERIFIED here.
-- **Outstanding dependencies:** critical (a financial calculation): an independent review and the owner's "merge N". No calibration is made before it is on `main`.
+- **Outstanding dependencies:** none. Critical (a financial calculation): the independent review passed, and the owner approved the merge on 29 Dec 2026, 15:21 UTC, once every check is green. No calibration is made before it is on `main`.
 - **Next recommended task:** the calibration on the owner's computer.
+
+## 2026-12-29 TD-31 Part B (#254): leaked passwords are refused (Claude Code, cloud session)
+- **Objective:** nobody can choose a password that is on a public list of leaked ones, and a person who already uses one is told (A82).
+- **Implementation completed:** a list of 46,296 entries as 8-byte hashes, inside the API; the check at the password change, the reset link, the invitation and the owner's command; migration 0048 (`sessions.password_leaked`); a notice on every page until the password is changed; the script that builds the list from its pinned source.
+- **Technical decisions:** the list is asked last, after the password, the code, the link or the invitation was right, so its answer tells an outsider nothing. The refused request is rolled back whole, so the same link, invitation and code work with another password. Whether the password is on the list is kept with the session, not with the user, because the password is only known while somebody signs in. The API does not start with a missing or changed list.
+- **Files changed:** `api/src/tradeapi/auth/leaked.py`, `leaked_passwords.bin` and its licence, `auth/routes.py`, `auth/sessions.py`, `admin/routes.py`, `admin/password_reset.py`, `bootstrap_owner.py`, `api/scripts/build_leaked_passwords.py`, `db/migrations/versions/0048_leaked_password_notice.py`, the shell, Settings and the two link pages, tests, the ticket, SECURITY_CONTROLS, THREAT_MODEL, DATABASE_ARCHITECTURE, the ASVS review, the tooling inventory, the decision register.
+- **Tests executed (VERIFIED, cloud session, on the tree of PR #484):** database suite 1151 passed; API suite 2228 passed; web suite 1133 passed; the new browser test passed; lint, types and governance check clean.
+- **Security findings:** none open. The database now says for each session whether its password is on the list; whoever can read the password hashes could find that out anyway.
+- **Known limitations:** a list of this size cannot know every leaked password. A leaked password in use is not replaced by force, which ASVS 4.0.3 (2.1.7) asks for and 5.0 does not; the owner chose this.
+- **Outstanding dependencies:** the independent review passed at `e9fe3e2`; the owner approved the merge on 29 Dec 2026 (11:52 UTC, on a decision card), once every check is green (critical: sign-in, a migration). 0048 follows the newest migration on `main`.
+- **Next recommended task:** TD-31 Part C.
 
 ## 2026-12-29 S4-28 (#426), ADR-019 question 5: a strategy's losses since the owner's approval (Claude Code, cloud session)
 - **Objective:** the permission gate's pause check gets its two inputs for a practice account.

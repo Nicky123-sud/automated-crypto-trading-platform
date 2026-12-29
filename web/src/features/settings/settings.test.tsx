@@ -24,6 +24,12 @@ describe("changing the password", () => {
     expect(refusal(failure(403, "password_change_refused"))).toContain("password or the code");
   });
 
+  it("says that a leaked password was refused, not that the password or the code was wrong", () => {
+    const text = refusal(failure(422, "password_leaked"));
+    expect(text).toContain("public list of leaked passwords");
+    expect(text).not.toContain("code");
+  });
+
   it("does not call a lost answer unchanged", () => {
     for (const lost of [failure(0, "unavailable"), failure(503), failure(200, "invalid_response")]) {
       expect(refusal(lost)).toContain("No clear answer");
