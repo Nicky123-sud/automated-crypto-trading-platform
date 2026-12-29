@@ -44,8 +44,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-import pyotp
-from stack_auth_smoke import AUTH, EMAIL, Client, bootstrap
+from stack_auth_smoke import AUTH, EMAIL, Client, bootstrap, next_code
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -94,7 +93,7 @@ def sign_in(password: str, secret: str) -> Client:
     client.csrf = str(body.get("csrf", ""))
     status, _ = client.request("POST", f"{AUTH}/login", {"email": EMAIL, "password": password})
     check("login", status, 200)
-    status, _ = client.request("POST", f"{AUTH}/totp", {"code": pyotp.TOTP(secret).now()})
+    status, _ = client.request("POST", f"{AUTH}/totp", {"code": next_code(secret)})
     check("authenticator code", status, 200)
     return client
 

@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 TD-79 (#496): the login setup checks one authenticator code first (Claude Code, cloud session)
+- **Objective:** a login whose authenticator entry does not match is found at setup, not at the next sign-in. The owner could not sign in on 29 Dec 2026: every code was refused.
+- **Implementation completed:** `bootstrap_owner` shows the key, asks for a code (five tries) and only then writes. The database's clock decides, and a difference with the computer's clock is named. The accepted code is used up. Every other refusal now comes before a key is shown. `afrikafx.py owner --reset` no longer touches a service.
+- **Technical decisions:** the entry keeps the name "Trading platform": the owner moved the AfrikaFX name in authenticator apps to Phase 8 (A70, S2-15g). No transaction is open while the person types.
+- **Files changed:** `api/src/tradeapi/bootstrap_owner.py`, `scripts/afrikafx.py`, `.github/scripts/stack_auth_smoke.py`, `.github/scripts/local_start_check.py`, their tests, `RUN_IN_BROWSER.md`, `RUNBOOK.md`, `DEVELOPMENT_SETUP.md`, the ticket and the backlog.
+- **Tests executed (VERIFIED, cloud session):** all authentication tests and the start tool's tests on PostgreSQL and Redis passed (336, then the setup's own tests again after the last edit). The real command was run in a terminal: a new login, and a reset with one wrong code first. Without a right code nothing is created; on a reset the old password, key and session still work. ruff and mypy pass.
+- **Security findings:** none. No dependency, migration or limit changed; the key is still never logged.
+- **Known limitations:** why the owner's own codes were refused is INFERRED (an old or mistyped entry); the clock of their computer is NOT VERIFIED.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N" after the independent review (critical, auth).
+- **Next recommended task:** the review of this change.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 7: the gate asks both lists of market types (Claude Code, cloud session)
 
 - **Objective:** a strategy may trade only in the market types of its own passed test, and only if the approved list allows them too (the owner's choice of 29 December, A78).
