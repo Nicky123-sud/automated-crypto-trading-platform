@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
+- **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.
+- **Implementation completed:** migration 0051 with `g2_records`, `config_g2_records`, the role `verdict_app` and the functions that write them; the command `python -m backtest.g2_record`; the login `verdict_login`.
+- **Technical decisions:** the database function gets the stored report, checks its hash against the run and reads everything from it, so a verdict, an edge or a code hash cannot be typed. A later `fail` of the same strategy, candle size, pair and code ends a pass. The approval and its records are written in one transaction with one security-key assertion. The record holds a hash of the parameters, never a value.
+- **Files changed:** `db/migrations/versions/0051_g2_records.py`, `db/roles.py`, `backtest/src/backtest/g2_record.py`, tests, ADR-019, DATABASE_ARCHITECTURE, RUNBOOK.
+- **Tests executed (VERIFIED, cloud session):** the report of the real runner (only Freqtrade is a stand-in) becomes one record per pair. Refused: a changed report, another kind of run, a report that does not match its run or lacks something, every other role, a change of a record, an approval of other settings, another candle size, another pair, a failed or ended record, a wrong hash, another transaction, another account.
+- **Security findings:** none.
+- **Known limitations:** nothing calls the binding yet (part 2, the API and the page), and the risk service does not read the records yet (part 3), so the gate still refuses. A test that failed and was never recorded cannot end a pass. **Proposed, not decided:** the settings of the newest window stand for the test (question 4), and a pair needs the whole run to pass too.
+- **Outstanding dependencies:** critical (a migration, a new role, it feeds the gate): an independent review and the owner's "merge N". After the loss count (migration 0050).
+- **Next recommended task:** part 2.
+
 ## 2026-12-29 S4-28 (#426), ADR-013: a strategy test records what the permission gate will need (Claude Code, cloud session)
 - **Objective:** the judged walk-forward runs of #424 give a verdict per pair, the expected profit before costs and the exact code tested, so that no run has to be made a second time.
 - **Implementation completed:** the backtest report (`s3-04/v5`) and the walk-forward report (`s3-05/v5`) hold a G1 and a G2 verdict per pair, with each criterion a pair did not meet. The walk-forward report also holds every out-of-sample trade with its result before costs, the plain average for the run and for each pair, and what was tested. `tradecore.strategycode` makes the hash; the risk service will use the same function later.

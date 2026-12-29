@@ -190,6 +190,9 @@ LOST_AUTHENTICATOR_SHA256 = "1198b171c654b557c93bbd76bd052f5574ad723a63515dfeb71
 # S4-28: 0045 (TD-67) is frozen too now that 0050 builds on it.
 ACCOUNT_LIMITS = BASELINE.with_name("0045_account_risk_limits.py")
 ACCOUNT_LIMITS_SHA256 = "f87179cdb05fc326af9cda63f676d454f1ef85697e50140e3bbc04c3649627dc"
+# S4-28: 0050 is frozen too now that 0051 builds on it.
+EQUITY_DAY_LOWS = BASELINE.with_name("0050_equity_day_lows.py")
+EQUITY_DAY_LOWS_SHA256 = "0da1cb3623de04d4b4f78fadbe131ecf862f9c506bbb37bd451f82ffa94f9a8c"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -213,7 +216,8 @@ UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
        rolbypassrls, rolcanlogin) FROM pg_roles
-  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app')
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app',
+                    'verdict_app')
 ORDER BY 1, 2
 """
 
@@ -848,6 +852,25 @@ def test_lost_authenticator_migration_is_unchanged() -> None:
 def test_account_limits_migration_is_unchanged() -> None:
     content = ACCOUNT_LIMITS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == ACCOUNT_LIMITS_SHA256
+
+
+def test_equity_day_lows_migration_is_unchanged() -> None:
+    content = EQUITY_DAY_LOWS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == EQUITY_DAY_LOWS_SHA256
+
+
+def test_downgrade_of_the_g2_records_restores_the_previous_shape_exactly() -> None:
+    """S4-28: 0051's downgrade drops its two tables, its functions and the role."""
+    command.downgrade(alembic_config(), "0050")
+    try:
+        before = schema_shape()
+        assert owner_execute("SELECT 1 FROM pg_roles WHERE rolname = 'verdict_app'") == []
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0050")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_account_limits_restores_the_previous_shape_exactly() -> None:

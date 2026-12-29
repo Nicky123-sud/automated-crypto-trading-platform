@@ -35,6 +35,7 @@ def migrated() -> Iterator[None]:
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM webauthn_challenges"))
         conn.execute(text("DELETE FROM webauthn_credentials"))
+        conn.execute(text("DELETE FROM config_g2_records"))
         conn.execute(text("DELETE FROM config_approvals"))
         conn.execute(text("DELETE FROM strategy_configs"))
     engine.dispose()

@@ -125,6 +125,19 @@ It replaces the password and the TOTP secret, revokes every session and device c
 - The production key ceremony (S8-02), for an owner-only key: create the new key, run the key checker, store it in Secrets Manager, revoke the old key.
 - The watchdog read-only key (S6-06).
 
+### 6.2a Recording the verdict of a strategy test (S4-28)
+The strategy test itself writes a private report and a row in `research_runs`. For the permission gate its verdict has to be recorded, once per run, a `fail` as well as a `pass`:
+
+```sh
+# once, with the owner database connection and VERDICT_DB_PASSWORD set
+uv run python -m db.roles provision-verdict-login
+# after each walk-forward, with the run id it printed
+DATABASE_URL=<research connection> VERDICT_DATABASE_URL=<verdict_login connection> \
+    RESEARCH_STORE=file:///<private store> uv run python -m backtest.g2_record --run <run id>
+```
+
+It prints each pair with `pass` or `fail` and the record's id and hash. A record permits nothing: a pass counts only once the owner approves a configuration that names it. No service holds the verdict password; keep it out of `infra/compose/.env`.
+
 ### 6.3 Hardware keys: loss and recovery (Current, S2-05)
 One key lost: sign in, revoke it with the other key (`POST /api/v1/webauthn/credentials/{id}/revoke` with a step-up), then register a replacement (fresh TOTP code plus a step-up with the remaining key).
 
