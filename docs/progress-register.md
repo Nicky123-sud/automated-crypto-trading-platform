@@ -57,7 +57,7 @@
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
 | CodeQL | Passing on every PR. No open alert; both #29 alerts fixed on 3 Dec 2026 (VERIFIED, 27 Dec 2026) |
-| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image: 13 judged, accepted by the owner until its next release); TD-55 #382 item 4 |
+| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C (built, in review); TD-53 #378 (Freqtrade image: 13 judged, accepted by the owner until its next release); TD-55 #382 item 4 |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
@@ -70,6 +70,17 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-29 TD-31 Part C (#254): a person is told when their sign-in details change (Claude Code, cloud session)
+- **Objective:** each person sees in the dashboard when their own password or security keys changed, or when a used authenticator code was presented (A82).
+- **Implementation completed:** migration 0049 (two functions for the signed-in person's own notices, and how far they have seen them); `GET /api/v1/auth/notices` and `POST /api/v1/auth/notices/seen`; a used code is now told apart from a wrong one in the audit row, never in the answer; the bell counts the notices in both views; the part "Your sign-in" on the Notifications page, which the admin view can now open.
+- **Technical decisions:** the notices are read from the audit log, so nothing is stored twice and none can be deleted. "Seen" is a place in the audit chain and not a time, so a notice written while the person looked at the list stays unseen. At most 10 notices are about used codes, so many of those cannot push a password change out of the list. The read is outside the login limit because the bell asks every minute.
+- **Files changed:** `db/migrations/versions/0049_sign_in_notices.py`, `api/src/tradeapi/auth/notices.py`, `auth/routes.py`, `owner/routes.py`, `admin/password_reset.py`, `audit/catalogue.py`, `web/src/features/notifications/`, the shell, 64 reference pictures of the two backtest screens (the bell is new in the admin view), tests, the ticket, SECURITY_CONTROLS, THREAT_MODEL, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, MONITORING_AND_ALERTING, the ASVS review, the review package.
+- **Tests executed (VERIFIED, cloud session):** database suite 1101 passed; API suite 2218 passed; web suite 1119 passed; the new browser tests passed in both views; accessibility suite 116 passed; lint, types and governance check clean. NOT RUN here: the browser tests with the seeded backend, which run in GitHub only.
+- **Security findings:** none open.
+- **Known limitations:** in the app only, so a person learns it at their next visit; ASVS 2.2.3, 2.5.5 and 2.8.5 are therefore "pass with a condition" for the reviewer. A used code can be the person's own (a form sent twice); the page says so. The owner's `bootstrap_owner --reset` creates no notice.
+- **Outstanding dependencies:** Part B first (0049 follows 0048); independent review and the owner's "merge N" (critical: sign-in, a migration).
+- **Next recommended task:** the Phase 2 report (#295).
 
 ## 2026-12-29 TD-31 Part B (#254): leaked passwords are refused (Claude Code, cloud session)
 - **Objective:** nobody can choose a password that is on a public list of leaked ones, and a person who already uses one is told (A82).

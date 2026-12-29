@@ -187,6 +187,8 @@ EXCHANGE_RULES_SHA256 = "bb66142f9de2a0b4f40f44ead5bad1da61237684be83c008d139d10
 # TD-31 Part B: 0046 (TD-70) is frozen too now that 0048 builds on it.
 LOST_AUTHENTICATOR = BASELINE.with_name("0046_lost_authenticator.py")
 LOST_AUTHENTICATOR_SHA256 = "1198b171c654b557c93bbd76bd052f5574ad723a63515dfeb7105edc0fd4123f"
+LEAKED_PASSWORDS = BASELINE.with_name("0048_leaked_password_notice.py")
+LEAKED_PASSWORDS_SHA256 = "31bd02b4816cdf0982248cae7776f08cd0981454b560622b84e94d8154951174"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -840,6 +842,24 @@ def test_exchange_rules_migration_is_unchanged() -> None:
 def test_lost_authenticator_migration_is_unchanged() -> None:
     content = LOST_AUTHENTICATOR.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
+
+
+def test_leaked_password_migration_is_unchanged() -> None:
+    content = LEAKED_PASSWORDS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LEAKED_PASSWORDS_SHA256
+
+
+def test_downgrade_of_the_sign_in_notices_restores_the_previous_shape_exactly() -> None:
+    """TD-31 Part C: 0049's downgrade drops its table, its index and its three functions."""
+    command.downgrade(alembic_config(), "0048")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0048")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_leaked_password_notice_restores_the_previous_shape_exactly() -> None:

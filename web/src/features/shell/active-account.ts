@@ -8,3 +8,6 @@ import type { AccountSummary } from "@/api/client";
 export const ActiveAccountContext = createContext<AccountSummary | null>(null);
 
 export const useActiveAccount = () => useContext(ActiveAccountContext);
+
+/** Which view the session is in, for a page that both views may open but that differs between them. */
+export const ViewContext = createContext<"viewer" | "admin">("viewer");

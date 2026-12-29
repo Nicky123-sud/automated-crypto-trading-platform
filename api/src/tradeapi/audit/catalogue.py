@@ -103,7 +103,7 @@ EVENTS: Final[dict[str, Event]] = {
     ),
     "auth.login.password_ok": Event("security", "info", "A password was accepted"),
     "auth.totp.failure": Event(
-        "security", "warning", "An authenticator code was refused", ("stage",)
+        "security", "warning", "An authenticator code was refused", ("stage", "code_reused")
     ),
     "auth.login.success": Event("security", "info", "A user signed in"),
     "auth.account.switch": Event("access", "info", "A user switched account"),
@@ -113,14 +113,18 @@ EVENTS: Final[dict[str, Event]] = {
     "auth.logout": Event("security", "info", "A user signed out"),
     "auth.session.ended": Event("security", "info", "A user ended one of their sessions"),
     "auth.password.changed": Event("security", "warning", "A user changed their password"),
-    "auth.password.change_failed": Event("security", "warning", "A password change was refused"),
+    "auth.password.change_failed": Event(
+        "security", "warning", "A password change was refused", ("code_reused",)
+    ),
     "auth.password.leaked_refused": Event(
         "security", "info", "A new password was refused because it is on a public leak list"
     ),
     "auth.password.reset": Event(
         "security", "critical", "A password was replaced with a one-time link"
     ),
-    "auth.password.reset_refused": Event("security", "warning", "A password reset was refused"),
+    "auth.password.reset_refused": Event(
+        "security", "warning", "A password reset was refused", ("code_reused",)
+    ),
     "auth.authenticator.reset": Event(
         "security", "critical", "An authenticator was replaced with a one-time link"
     ),

@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-31 |
 | Phase | 2: Backend and owner dashboard (security follow-up) |
-| State | **Part A DONE** (PR #403, `5c57fbb`; A66). Parts B and C: **READY** (marked by Claude Web on 29 Dec 2026, after the owner's "Build both", A82). Part B is built and waits for review and the owner's "merge N"; Part C follows |
+| State | **Part A DONE** (PR #403, `5c57fbb`; A66). Parts B and C: **READY** (marked by Claude Web on 29 Dec 2026, after the owner's "Build both", A82). Both are built, each in its own change, and each waits for review and the owner's "merge N" |
 | GitHub | #254 |
 | Labels | `type:security`, `priority:medium`, `area:backend` |
 | Depends on | S2-03, S2-12 Part A |
@@ -128,6 +128,20 @@ Each part's ASVS items pass in a re-run of the phase-02 review checklist, with t
 | The list is asked last, so a wrong password, code, link or invitation gets the answer it always got | `::test_the_list_is_not_asked_before_the_password_and_the_code_are_right`, `::test_a_bad_reset_link_never_answers_about_the_list` |
 | Never logged which password | the first test above |
 | A person who uses one signs in, is told on every page, and is not told after the change | `::test_a_person_who_uses_one_signs_in_and_is_told_until_it_is_changed`, `web/e2e/matrix/leaked-password.spec.ts` |
+
+### Evidence, Part C (29 Dec 2026)
+| Item | Evidence |
+|---|---|
+| Only one's own: not to a viewer of the same account, the platform owner, another person or a request without a user | `db/tests/test_sign_in_notices.py::test_nobody_sees_the_notices_of_another_person`, `api/tests/admin/test_sign_in_notices.py::test_the_persons_own_changes_are_told_and_nobody_elses` |
+| The API can use the two functions only, never the table or the inner function | `db/tests/test_sign_in_notices.py::test_the_api_reaches_neither_the_table_nor_the_inner_function` |
+| Password changed, password link, key added and key removed appear after the real action | `api/tests/admin/test_sign_in_notices.py::test_the_persons_own_changes_are_told_and_nobody_elses`, `::test_a_password_link_is_told_at_the_next_sign_in`, `::test_a_removed_key_is_told` |
+| All keys reset, and a key that may have been copied | From the audit row only: `db/tests/test_sign_in_notices.py::test_every_kind_is_named_and_everything_else_left_out` |
+| A wrong code gives no notice; a used one does, in all five places, with the same status, body and headers (apart from the request id) | `api/tests/admin/test_sign_in_notices.py::test_a_used_code_is_told_and_answered_like_a_wrong_one`, `::test_a_used_code_with_a_password_link_is_told_too` |
+| "Seen" empties the number and never the list, moves forward only, and what came later stays unseen | `db/tests/test_sign_in_notices.py::test_seen_moves_forward_only_and_removes_nothing`, `api/tests/admin/test_sign_in_notices.py::test_seen_empties_the_number_and_never_the_list` |
+| 90 days, 50 notices, at most 10 of used codes; none for an erased or disabled person | `db/tests/test_sign_in_notices.py::test_the_list_ends_after_ninety_days_and_fifty_notices`, `::test_many_used_codes_do_not_push_the_others_out`, `::test_an_erased_or_disabled_person_has_none` |
+| The bell and the page, in both views | `web/e2e/matrix/sign-in-notices.spec.ts`, `web/src/features/notifications/Notifications.test.tsx` |
+
+Not covered: `bootstrap_owner --reset` (the owner's own command on the server) replaces the password and the authenticator without a notice. The person who runs it is the person it would tell.
 
 ## Rollback
 Revert each part's PR.
