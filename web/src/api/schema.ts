@@ -1713,6 +1713,8 @@ export interface components {
             superseded_at: string | null;
             /** Superseded By */
             superseded_by: string | null;
+            /** Tests */
+            tests: components["schemas"]["TestOut"][];
             /** Timeframe */
             timeframe: string;
             /** Version */
@@ -3048,6 +3050,39 @@ export interface components {
             checked_at: string;
             /** Components */
             components: components["schemas"]["Component"][];
+        };
+        /**
+         * TestOut
+         * @description The newest strategy test of these settings for one pair, or the one the approval names.
+         */
+        TestOut: {
+            /** Approved */
+            approved: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expected Edge */
+            expected_edge: string | null;
+            /** Pair */
+            pair: string;
+            /** Record Hash */
+            record_hash: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Stands */
+            stands: boolean;
+            /** Trades */
+            trades: number;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "pass" | "fail";
         };
         /** UserOut */
         UserOut: {

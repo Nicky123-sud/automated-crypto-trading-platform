@@ -5,6 +5,9 @@ here starts trading: the loader (engine) runs only configurations in force."""
 
 from __future__ import annotations
 
+import hashlib
+import json
+import secrets
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any
@@ -428,3 +431,117 @@ def test_another_candle_size_waits_24_hours(make_keys: Any, services: Services) 
     assert changed["risk_increasing"] is True  # although the allocation is smaller
     assert _delay(approve(alice, changed)) == timedelta(hours=24)
     assert alice.get("/strategies").json()["in_force"]["ema_rsi_trend"] == first["config_id"]
+
+
+# Strategy tests that the approval makes count (S4-28, ADR-019) ------------------------------------
+
+SETTINGS = {"stop_distance": "0.02"}
+
+
+def strategy_test(
+    services: Services, verdict: str = "pass", *, strategy: str, pair: str = "BTC/USDT", **row: Any
+) -> dict[str, Any]:
+    """One record, as ``g2_record_add`` leaves it (its own tests are in ``db/tests``)."""
+    report = hashlib.sha256(secrets.token_bytes(8)).hexdigest()
+    values = {"timeframe": "1h", "params": json.dumps(SETTINGS), "edge": "0.0125"} | row
+    owner_execute(
+        services,
+        "WITH stored AS (INSERT INTO research_artifacts (sha256, kind, size_bytes, backend,"
+        " object_key) VALUES (:r, 'report', 1, 'file', :r) RETURNING sha256), ran AS"
+        " (INSERT INTO research_runs (strategy, run_kind, period_start, period_end, pairs,"
+        " config_hash, inputs_hash, artifact_sha256, verdict) SELECT :s, 'walk_forward',"
+        " now() - interval '1 day', now(), ARRAY[:p], :r, :r, sha256, :v FROM stored RETURNING id)"
+        " INSERT INTO g2_records (run_id, report_sha256, strategy, timeframe, params_hash,"
+        " code_sha256, pair, verdict, trades, expected_edge, record_hash, created_at)"
+        " SELECT id, :r, :s, :tf, g2_params_hash(CAST(:params AS jsonb)), repeat('c', 64), :p, :v,"
+        " 48, CAST(:edge AS numeric), :r, clock_timestamp() FROM ran",
+        r=report,
+        s=strategy,
+        p=pair,
+        v=verdict,
+        tf=values["timeframe"],
+        params=values["params"],
+        edge=values["edge"],
+    )
+    ((record,),) = owner_rows(
+        services, "SELECT id FROM g2_records WHERE report_sha256 = :r", r=report
+    )
+    return {"record_id": str(record), "record_hash": report}
+
+
+def named() -> str:
+    """A strategy of its own: records belong to no account, so every test sees them all."""
+    return f"probe_{secrets.token_hex(6)}"
+
+
+def test_one_key_press_approves_the_settings_and_their_test(
+    make_keys: Any, services: Services
+) -> None:
+    alice = owner_client(make_keys, services)
+    strategy = named()
+    test = strategy_test(services, strategy=strategy)
+    strategy_test(services, strategy=strategy, params='{"stop_distance": "0.03"}')
+    strategy_test(services, strategy=strategy, pair="ETH/USDT")
+    proposed = propose(alice, CONFIG, strategy).json()
+
+    def shown() -> Any:
+        return alice.get("/strategies").json()["configs"][0]["tests"]
+
+    (seen,) = shown()  # not the test of other settings, nor of a pair it does not name
+    created = seen.pop("created_at")
+    assert created and seen == {
+        **test,
+        "pair": "BTC/USDT",
+        "verdict": "pass",
+        "trades": 48,
+        "expected_edge": "0.0125",
+        "stands": True,
+        "approved": False,
+    }
+    assert approve(alice, proposed, tests=[test]).status_code == 200
+    assert [(t["approved"], t["stands"]) for t in shown()] == [(True, True)]
+    # A newer pass does not take the approved one's place; a later fail ends it, and shows so.
+    strategy_test(services, strategy=strategy)
+    assert shown()[0]["record_id"] == test["record_id"]
+    strategy_test(services, "fail", strategy=strategy)
+    assert [(t["approved"], t["stands"]) for t in shown()] == [(True, False)]
+
+
+@pytest.mark.parametrize("wrong", ["hash", "settings", "fail", "unknown"])
+def test_a_test_that_does_not_count_approves_nothing(
+    make_keys: Any, services: Services, wrong: str
+) -> None:
+    alice = owner_client(make_keys, services)
+    strategy = named()
+    proposed = propose(alice, CONFIG, strategy).json()
+    test = strategy_test(
+        services,
+        "fail" if wrong == "fail" else "pass",
+        strategy=strategy,
+        params='{"stop_distance": "0.05"}' if wrong == "settings" else json.dumps(SETTINGS),
+    )
+    if wrong == "hash":
+        test["record_hash"] = "0" * 64
+    if wrong == "unknown":
+        test["record_id"] = proposed["config_id"]
+    refused = approve(alice, proposed, tests=[test])
+    assert refused.status_code == 409 and refused.json()["code"] == "test_does_not_count"
+    (listed,) = alice.get("/strategies").json()["configs"]
+    assert listed["state"] == "proposed" and listed["approved_at"] is None
+    assert audit(services, alice.user.accounts[0]) == [
+        "account.strategy_config.proposed",
+        "account.strategy_config.refused",
+    ]
+    assert approve(alice, proposed).status_code == 200  # still possible, without a test
+
+
+def test_the_key_press_covers_the_tests_it_names(make_keys: Any, services: Services) -> None:
+    alice = owner_client(make_keys, services)
+    strategy = named()
+    test = strategy_test(services, strategy=strategy)
+    proposed = propose(alice, CONFIG, strategy).json()
+    signed = {"config_id": proposed["config_id"], "config_hash": proposed["config_hash"]}
+    proof = alice.proof("k1", APPROVE, signed)
+    path = f"/configs/{proposed['config_id']}/approve"
+    sent = {"payload": {**signed, "tests": [test]}, "step_up": proof}
+    assert alice.post(path, sent).status_code == 403

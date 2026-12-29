@@ -13,6 +13,7 @@ import {
   PAIRS,
   paramsText,
   stateText,
+  testsOf,
   type StrategiesView,
   TIMEFRAMES,
   timingText,
@@ -27,6 +28,9 @@ interface Actions {
   onCopy?: (config: StrategyConfig) => void;
 }
 
+/** A configuration that ended needs no word on its tests. */
+const ENDED: StrategyConfig["state"][] = ["superseded", "cancelled", "withdrawn", "inactive"];
+
 function Config({ config, owner, onApprove, onCancel, onWithdraw, onCopy }: { config: StrategyConfig; owner: boolean } & Actions) {
   const name = nameOf(config);
   const live = config.state === "effective" || config.state === "invalid";
@@ -35,7 +39,7 @@ function Config({ config, owner, onApprove, onCancel, onWithdraw, onCopy }: { co
       <h3>{name}</h3>
       <p>{stateText(config)}</p>
       <dl className={styles.facts}>
-        {contentOf(config).map((item) => (
+        {[...contentOf(config), ...(ENDED.includes(config.state) ? [] : testsOf(config))].map((item) => (
           <div key={item.name}>
             <dt>{item.name}</dt>
             <dd>{item.value}</dd>
