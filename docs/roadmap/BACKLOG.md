@@ -170,6 +170,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S3-16](issues/phase-03/S3-16-backtest-matches-live-limits.md) ⚠ #424 | The backtest refuses what the risk engine refuses, and the candidates run on 1h and 4h candles. Part A **DONE** (PR #429, `68ff08a`); Part B **DONE in code** (PR #440); the judged runs are open | critical | S3-04 (#50), S4-04 Part B (#62), S3-06 (#52), S3-08 (#54), S3-14 (#323) | ADR-005, ADR-016, A72, FR-16, FR-17 |
 | [TD-65](issues/phase-03/TD-65-candle-service-pause.md) ⚠ #445 | The candle service and the recorder stop asking while Binance wants silence. **IN REVIEW** (critical: migration 0041) | medium | S4-28 step 2 (#426), S3-15 (#324) | NFR-05 |
 | [TD-71](issues/phase-03/TD-71-daily-pause-in-backtest.md) ⚠ #451 | The backtest stops for the day after a 2% loss, like the risk engine. **READY** (filed 28 Dec 2026) | high | S3-16 (#424) | NEW-2, FR-16, FR-22, A5 |
+| [TD-74](issues/phase-03/TD-74-slow-gap-check.md) ⚠ #464 | The check for missing candles takes minutes on a long history. **IN REVIEW** (filed 29 Dec 2026) | high | S3-15 (#324) | FR-05, NFR-05 |
 | [TD-46](issues/phase-03/TD-46-slippage-candle-size.md) ⚠ #353 | Charge the same slippage whatever the candle size. **DONE** (PR #357, `43f5213`) | high | S3-14 (#323) for the 15m and 4h candles | Owner directive, 24 Dec 2026 (realistic fees and slippage); G1, #64 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
