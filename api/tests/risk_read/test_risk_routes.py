@@ -189,6 +189,7 @@ def test_the_risk_state_has_every_limit_and_its_use(desk: Any, services: Service
                 ("total_exposure", "0.60", "0.60"),
             )
         },
+        "waiting": None,
     }
     assert (body["equity"]["status"], body["equity"]["value"]) == ("known", "9900")
     daily = body["daily_loss"]
@@ -202,6 +203,7 @@ def test_the_risk_state_has_every_limit_and_its_use(desk: Any, services: Service
         "floor": "9000",
         "floor_updated_at": None,
         "above_floor": "900.00000000",
+        "drawdown_fraction": "0.010000",
     }
     exposure = body["exposure"]
     assert (exposure["total"], exposure["equity_fraction"]) == ("2500.00000000", "0.252526")

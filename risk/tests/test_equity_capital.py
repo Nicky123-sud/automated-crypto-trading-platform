@@ -18,6 +18,7 @@ from riskengine.equity import MARK_MAX_AGE, Balance, EquityError, Mark, compute_
 from riskengine.gate import GateConfig, GateInputs
 from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
+from riskengine.limits import CEILINGS
 from riskengine.pipeline import Capital
 from riskengine.reconciliation import Reconciliation
 from riskengine.snapshots import trading_day
@@ -325,6 +326,7 @@ def decide(capital_view: Capital | None, halt: Halt | None = NOT_HALTED) -> tupl
         capital_view,
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
     assert decision.decision == "refuse" and decision.quantity is None
     return decision.reasons

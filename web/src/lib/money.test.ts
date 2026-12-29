@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDecimal, formatExact, formatPercentExact } from "./money";
+import { compareDecimals, formatDecimal, formatExact, formatPercentExact } from "./money";
 
 describe("formatDecimal", () => {
   it.each([
@@ -82,5 +82,26 @@ describe("figures next to a limit keep every digit served", () => {
     ["x", null],
   ])("%s -> %s", (fraction, shown) => {
     expect(formatPercentExact(fraction)).toBe(shown);
+  });
+});
+
+describe("compareDecimals", () => {
+  it.each([
+    ["0.01", "0.010000", 0],
+    ["0.009999", "0.01", -1],
+    ["0.020000", "0.01", 1],
+    ["10", "9.99", 1],
+    ["-0.03", "0.01", -1],
+    ["-0.03", "-0.01", -1],
+    ["-0.01", "-0.03", 1],
+    ["-0.00", "0", 0],
+    ["1E-2", "0.01", 0],
+    ["1234.5", "999", 1],
+  ])("%s against %s is %i", (a, b, expected) => {
+    expect(compareDecimals(a, b)).toBe(expected);
+  });
+
+  it.each([[null, "1"], ["1", undefined], ["x", "1"]])("%s against %s is not known", (a, b) => {
+    expect(compareDecimals(a, b)).toBeNull();
   });
 });
