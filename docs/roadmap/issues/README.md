@@ -53,6 +53,11 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S2-20](phase-02/S2-20-strategies-page.md) | Strategies page: configuration versions and state (read-only) | medium |
 | [S2-21](phase-02/S2-21-activity-log-read.md) | Activity log: audit read API and Activity Logs page | high |
 | [S2-22](phase-02/S2-22-phase-2-completion-report.md) | Phase 2 completion report | high |
+| [S2-24](phase-02/S2-24-admin-accounts-page.md) | Admin view: a page with every trading account, and switching one off or on | high |
+| [S2-25](phase-02/S2-25-admin-open-invitations.md) | Admin view: see open invitations and withdraw one | medium |
+| [S2-26](phase-02/S2-26-admin-home-page.md) | Admin view: a home page that shows the state of the whole platform | high |
+| [S2-27](phase-02/S2-27-official-website.md) | AfrikaFX official website: pages and content, built and shown locally | medium |
+| [S2-28](phase-02/S2-28-public-applications.md) | Anyone may apply for an account; nobody gets in before the platform owner approves | high |
 | [TD-40](phase-02/TD-40-local-stack-settings.md) | Local stack passes the security-key, bot-connection and origin settings to the API | high |
 | [TD-41](phase-02/TD-41-dashboard-admin-view.md) | Switch to the platform admin view in the dashboard | medium |
 
@@ -148,6 +153,8 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S6-14](phase-06/S6-14-local-unattended-operation.md) | Local stack runs unattended: restart rules, resource limits and safe start order | high |
 | [S6-15](phase-06/S6-15-local-backup-restore.md) | Local encrypted database backup and a restore drill | high |
 | [S6-16](phase-06/S6-16-local-heartbeats-alerts.md) | Local heartbeats, alerts and searchable logs without cloud services | high |
+| [S6-17](phase-06/S6-17-publish-website.md) | Put the AfrikaFX website online: name check, domain, hosting | medium |
+| [S6-18](phase-06/S6-18-password-reset-email.md) | Forgotten password: the person asks for a reset link and gets it by email | high |
 
 ## Phase 7: System validation (8)
 | ID | Title | Priority |

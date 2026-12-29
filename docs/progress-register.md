@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0051 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048, 0049 follows 0051); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0052 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048, 0049 follows 0051, 0052 follows 0049); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -75,12 +75,55 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Objective:** the platform owner sees every account in one list and can switch one off or on in the browser.
 - **Implementation completed:** migration 0052 (`platform_accounts`, read only); `GET /api/v1/platform/accounts`; the page **Accounts** in the admin menu with **Switch off** and **Switch on**, each with the existing security-key step-up.
 - **Technical decisions:** the dialog's text comes from the code: nothing is sold; a running bot keeps its positions, stops and exits; a bot that starts again while the account is off gets no approved configuration, so only the stops still sell; the monitor watches active accounts only. The owner is warned before switching off their own account. The answer has no halt reason; that is on the Emergency stop page.
-- **Files changed:** `db/migrations/versions/0052_platform_accounts.py`, `api/src/tradeapi/admin/`, `web/src/features/accounts/`, menu, step-up list, tests, RUNBOOK, RUN_IN_BROWSER, SECURITY_CONTROLS, THREAT_MODEL (B-34), SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Files changed:** `db/migrations/versions/0052_platform_accounts.py`, `api/src/tradeapi/admin/`, `web/src/features/accounts/`, menu, step-up list, tests, RUNBOOK, RUN_IN_BROWSER, SECURITY_CONTROLS, THREAT_MODEL (B-40), SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE.
 - **Tests executed:** see the pull request.
 - **Security findings:** none open. `api_app` gets one new function; no policy or table grant changes.
 - **Known limitations:** no alert is sent about an account that is switched off, although its bot may still hold positions.
 - **Outstanding dependencies:** independent review and the owner's merge word (critical: access rights, a migration with a grant).
 - **Next recommended task:** S2-25 (#491).
+
+## 2026-12-29 Tickets for the admin side and the official website (#490 to #494, #499, #500) (Claude Web, cloud session)
+- **Objective:** the owner asked on 29 Dec 2026 for a complete admin side and an official website; find what is missing and file it.
+- **Implementation completed:** specifications and issues: S2-24 #490 (accounts page), S2-25 #491 (open invitations), S2-26 #492 (admin home page), S2-27 #493 (website, built locally), S6-17 #494 (website online, BLOCKED). Rows in BACKLOG and the issue index. No code.
+- **Findings (VERIFIED at `0d24a6b`):** the API can switch an account off, but no page does and no route lists the accounts; an open invitation can be neither listed nor withdrawn; the admin view has no home page of its own. No website ticket existed. Added the same day: S6-18 #499 (password-reset link by email), after the owner said yes to it at 16:59 UTC; it changes the choice of 25 Dec 2026 in TD-54. No email service is opened or paid for. Also S2-28 #500 (public applications): On 29 Dec 2026 (17:06 UTC) the owner chose "Anyone applies, you approve" on a decision card asking "Who should be able to create an account?" It amends ADR-012 point 7 through its own ADR, which comes first; until that is merged, ADR-012 stands.
+- **Tests executed:** governance check, 0 problems. Every issue title compared with the existing ones first: no duplicate.
+- **Security findings:** none new.
+- **Known limitations:** `gh issue create` needs GraphQL, which this cloud session does not offer, so the issues were created with the REST API, using the same titles, labels and milestones as the publishing script's dry run.
+- **Outstanding dependencies:** On 29 Dec 2026 (16:54 UTC) the owner reported that their lawyer said the AfrikaFX name and logo may be used in public. This records the owner's statement; Claude has not seen the advice. The website may be built; publishing it still waits for the owner's approval of the cost and of the publication (#494). BRAND_GUIDELINES section 5 and the decision register still show the check as open; they are governance or brand documents and change with S6-17.
+- **Next recommended task:** S2-24, S2-25 and S2-27 (READY from 29 Dec 2026), then S2-26, after the approved merges.
+
+## 2026-12-29 The owner's answers of 29 December, three tickets and the Phase 4 report draft (Claude Web, cloud session)
+- **Objective:** the owner's decisions of 29 Dec 2026 stand in the register, and the documents say what is decided, built and open.
+- **Implementation completed:** documents only. Decisions A78 to A81, A83 and A84 (A82 belongs to #254); ADR-019 with five of its eight questions answered; the tickets TD-75 (#462), TD-76 (#463) and TD-78 (#480); the choices of #426 as they were put to the owner; a draft of the Phase 4 completion report (#299) with the verdict **awaiting**.
+- **Technical decisions:** none beyond the owner's. In THREAT_MODEL two rows were called B-32; the one of TD-70 is now B-34.
+- **Files changed:** `docs/decision-register.md`, ADR-019, THREAT_MODEL, BACKLOG, the ticket files, `docs/reports/PHASE_4_COMPLETION_REPORT.md`, this file.
+- **Tests executed (VERIFIED, cloud session):** for TD-75, the bot's client, the risk service and a real database with the first answer held back for 1.3 s: refused for the bot, recorded as approved, the pair blocked after 14 minutes and free after 16. For TD-76, Binance's public host has no 1h candle for 24 March 2023, 13:00 UTC. The governance check passes.
+- **Security findings:** none.
+- **Known limitations:** no code changes here. The report is not signed, and Phase 4 is not complete.
+- **Outstanding dependencies:** governance documents, so the owner's "merge N". OWNER DECISION REQUIRED: questions 1, 2 and 8 of ADR-019, the thresholds (#64), the stop limits (#425) and the sideways rule (#223).
+- **Next recommended task:** the record that makes a passed strategy test count (#426).
+
+## 2026-12-29 TD-79 (#496): the login setup checks one authenticator code first (Claude Code, cloud session)
+- **Objective:** a login whose authenticator entry does not match is found at setup, not at the next sign-in. The owner could not sign in on 29 Dec 2026: every code was refused.
+- **Implementation completed:** `bootstrap_owner` shows the key, asks for a code (five tries) and only then writes. The database's clock decides, and a difference with the computer's clock is named. The accepted code is used up. Every other refusal now comes before a key is shown. `afrikafx.py owner --reset` no longer touches a service.
+- **Technical decisions:** the entry keeps the name "Trading platform": the owner moved the AfrikaFX name in authenticator apps to Phase 8 (A70, S2-15g). No transaction is open while the person types.
+- **Files changed:** `api/src/tradeapi/bootstrap_owner.py`, `scripts/afrikafx.py`, `.github/scripts/stack_auth_smoke.py`, `.github/scripts/local_start_check.py`, their tests, `RUN_IN_BROWSER.md`, `RUNBOOK.md`, `DEVELOPMENT_SETUP.md`, the ticket and the backlog.
+- **Tests executed (VERIFIED, cloud session):** all authentication tests and the start tool's tests on PostgreSQL and Redis passed (336, then the setup's own tests again after the last edit). The real command was run in a terminal: a new login, and a reset with one wrong code first. Without a right code nothing is created; on a reset the old password, key and session still work. ruff and mypy pass.
+- **Security findings:** none. No dependency, migration or limit changed; the key is still never logged.
+- **Known limitations:** why the owner's own codes were refused is INFERRED (an old or mistyped entry); the clock of their computer is NOT VERIFIED.
+- **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N" after the independent review (critical, auth).
+- **Next recommended task:** the review of this change.
+
+## 2026-12-29 S4-28 (#426), ADR-019 question 7: the gate asks both lists of market types (Claude Code, cloud session)
+
+- **Objective:** a strategy may trade only in the market types of its own passed test, and only if the approved list allows them too (the owner's choice of 29 December, A78).
+- **Implementation completed:** the gate's regime check needs the present regime, the approved list and the tested list. Each list refuses with its own reason; a missing input refuses as unavailable. The dashboard has words for the new reason `regime_not_tested`.
+- **Files changed:** `risk/src/riskengine/gate/__init__.py`, `web/src/features/gate/view.ts`, tests, ADR-019.
+- **Tests executed and results (VERIFIED, local):** permission gate and pre-trade tests 106 passed; web gate tests 6 passed.
+- **Security findings:** none; the change can only refuse more.
+- **Known limitations:** nothing fills the present regime or the tested list. Both need the rule of #223, which the owner has not decided. Until then every entry is refused here.
+- **Outstanding dependencies:** #223; part 3 of question 3.
+- **Next recommended task:** the round-trip cost, once the owner answers question 2.
 
 ## 2026-12-29 TD-31 Part C (#254): a person is told when their sign-in details change (Claude Code, cloud session)
 - **Objective:** each person sees in the dashboard when their own password or security keys changed, or when a used authenticator code was presented (A82).
