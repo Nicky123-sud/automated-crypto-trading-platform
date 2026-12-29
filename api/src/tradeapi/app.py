@@ -48,9 +48,11 @@ from tradeapi.orders.routes import router as orders_router
 from tradeapi.orders.signals import router as signals_router
 from tradeapi.owner.routes import owner_router, ping_router, webauthn_router
 from tradeapi.rbac import check_declarations
+from tradeapi.risk_read.capital import router as capital_read_router
 from tradeapi.risk_read.routes import router as risk_read_router
 from tradeapi.settings import Settings, load_settings
 from tradeapi.strategies.routes import router as strategies_router
+from tradeapi.system.market_data import router as market_data_router
 from tradeapi.system.routes import router as system_router
 
 log = get_logger("tradeapi.app")
@@ -195,6 +197,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.state.settings = settings
     app.include_router(market_router)
     app.include_router(account_router)
+    app.include_router(market_data_router)  # TD-66: is the stored market data current
     app.include_router(system_router)  # S2-17: component health and the bot's state, read only
     app.include_router(environment_router)  # S2-16 Part A: which environment this is, verified
     app.include_router(webauthn_router)
@@ -213,6 +216,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
     app.include_router(alert_count_router)
     app.include_router(alerts_router)  # S6-16: what is wrong, until the owner has seen it
+    app.include_router(capital_read_router)  # S4-13 Part C: the account's capital and its ledger
     app.include_router(risk_read_router)  # S4-17: limits, use of each limit, positions, stops
     app.include_router(signals_router)  # S4-26: the bot's entry signals and their outcomes
     app.include_router(activity_router)  # S2-21: the audit log, read only

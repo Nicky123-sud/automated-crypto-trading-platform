@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/capital": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capital */
+        get: operations["capital_api_v1_accounts__account_id__capital_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/capital/postings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Postings */
+        get: operations["postings_api_v1_accounts__account_id__capital_postings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/exchange-key": {
         parameters: {
             query?: never;
@@ -1013,6 +1047,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/market-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Market Data */
+        get: operations["market_data_api_v1_system_market_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/webauthn/credentials": {
         parameters: {
             query?: never;
@@ -1430,6 +1481,24 @@ export interface components {
              */
             status: "known" | "unknown";
         };
+        /** CapitalStateOut */
+        CapitalStateOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            capital: components["schemas"]["CapitalOut"];
+            equity: components["schemas"]["EquityOut"];
+            funds: components["schemas"]["FundsOut"];
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
+        };
         /** ChallengeIn */
         ChallengeIn: {
             /** Action */
@@ -1724,6 +1793,45 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** FundsOut */
+        FundsOut: {
+            /** Cash */
+            cash: string | null;
+            /** Free */
+            free: string | null;
+            /** Free Reason */
+            free_reason: string | null;
+            /** In Positions */
+            in_positions: string | null;
+            /** In Positions Reason */
+            in_positions_reason: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reserved */
+            reserved: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
+        };
+        /** GapsOut */
+        GapsOut: {
+            /** Count */
+            count: number;
+            /**
+             * First
+             * Format: date-time
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date-time
+             */
+            last: string;
+            /** Missing */
+            missing: number;
+        };
         /** GateReasons */
         GateReasons: {
             /**
@@ -1993,6 +2101,30 @@ export interface components {
              * @constant
              */
             status: "logged_out";
+        };
+        /** MarketDataOut */
+        MarketDataOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Late After Seconds */
+            late_after_seconds: number;
+            /** Services */
+            services: components["schemas"]["MarketServiceOut"][];
+        };
+        /** MarketServiceOut */
+        MarketServiceOut: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "candles" | "recorder";
+            /** Running */
+            running: boolean;
+            /** Series */
+            series: components["schemas"]["SeriesOut"][];
         };
         /** MetricsOut */
         MetricsOut: {
@@ -2314,6 +2446,55 @@ export interface components {
              */
             source: "testnet" | "simulated" | "unavailable";
         };
+        /** PostingOut */
+        PostingOut: {
+            /** Amount */
+            amount: string;
+            /** Currency */
+            currency: string;
+            /** Id */
+            id: number;
+            /** In Result */
+            in_result: boolean;
+            /** Pair */
+            pair: string | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Reverses */
+            reverses: ("realised_pnl" | "fee" | "reconciliation_adjustment") | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "deposit" | "withdrawal" | "realised_pnl" | "fee" | "sweep_confirmed" | "reconciliation_adjustment" | "reversal";
+        };
+        /** PostingPage */
+        PostingPage: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["PostingOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "testnet" | "simulated" | "unavailable";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "known" | "unknown";
+        };
         /** PriceOut */
         PriceOut: {
             /** Ask */
@@ -2545,6 +2726,24 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+        };
+        /** SeriesOut */
+        SeriesOut: {
+            gaps: components["schemas"]["GapsOut"] | null;
+            /** Last Complete At */
+            last_complete_at: string | null;
+            /**
+             * Series
+             * @enum {string}
+             */
+            series: "1m" | "5m" | "15m" | "1h" | "4h" | "1d" | "book" | "trades";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "current" | "late" | "not_running" | "never";
+            /** Symbol */
+            symbol: string;
         };
         /** SessionEndedOut */
         SessionEndedOut: {
@@ -3035,6 +3234,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AcknowledgeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capital_api_v1_accounts__account_id__capital_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapitalStateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    postings_api_v1_accounts__account_id__capital_postings_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostingPage"];
                 };
             };
             /** @description Validation Error */
@@ -4657,6 +4921,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemHealthOut"];
+                };
+            };
+        };
+    };
+    market_data_api_v1_system_market_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketDataOut"];
                 };
             };
         };

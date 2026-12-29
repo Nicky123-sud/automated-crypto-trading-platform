@@ -196,11 +196,12 @@ Erasure is irreversible. It disables the user, ends their sessions, deletes thei
 Before `alembic upgrade head` reaches 0009 on a database with users: add `PII_KEK` to `infra/compose/.env` (generation command in `.env.example`), back it up offline, and run the migration with `PII_KEK` and `AUTH_HMAC_KEY` exported (`set -a; . infra/compose/.env; set +a`). The migration encrypts every existing email and owned account name in place and aborts, changing nothing, if a key is missing. Then restart the API (it refuses to start without `PII_KEK`).
 
 ### 8.5 Stored market data: start, stop and gap repair (Current, S3-15)
-Two opt-in services keep public market data: `candles` (closed candles of all six timeframes, every minute) and `recorder` (order books every 5 seconds, all trades). They use no exchange key, and nothing that trades reads what they store.
+Two opt-in services keep public market data: `candles` (closed candles of all six timeframes, every minute) and `recorder` (order books every 5 seconds, all trades). They use no exchange key, and neither can trade. **Practice entries need `candles`:** the permission gate measures volatility from them (S4-28) and refuses the entry when they are not current. Nothing that trades reads what `recorder` stores.
 
 - **On:** `.\afrikafx.cmd market-data`. It is remembered: `start` brings them back. **Off:** `.\afrikafx.cmd market-data --off`. What is recorded stays.
 - **State:** `.\afrikafx.cmd status` has a `Market data` line; then `logs candles` and `logs recorder`.
 - **Gap repair is automatic.** On start and once a day the whole stored history is checked. Missing candles are read again from Binance. An empty database gets the last 30 days; load older history with `python -m engine.downloader`, and the service checks that too.
+- **Is it current?** The System Health page says so for each pair and series, at the latest 5 minutes after a service stopped, together with what is still missing (TD-66).
 - **What stays missing** is in `market_data_gaps` with an empty `closed_at`: a candle the exchange never had (looked for again every day), and order books or trades from a time when the recorder was away. Those cannot be read again. The trades missing are counted exactly, by their numbers.
 - **Is everything there since a given time?** `uv run python -m engine.marketdata.check --since 2026-12-27T12:00:00+00:00` with `DATABASE_URL` set as in 6.1. Exit code 0 means yes.
 - **The proof run:** `.\afrikafx.cmd market-data --test-hours 24` breaks both services off for ten minutes half way, and writes a report into `reports/market-data/`.

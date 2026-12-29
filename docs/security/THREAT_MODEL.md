@@ -178,7 +178,7 @@ A-23 (one declaration per route, the permission matrix over all of them) and A-1
 | `not-trading-because` | B-19 |
 | `portfolio`, `metrics` | A-28 |
 | `prices`, `candles`, the price WebSocket | A-25 to A-27 |
-| `bot`, `system/health` | B-25 |
+| `bot`, `system/health`, `system/market-data` | B-25 |
 | `environment` | B-30 |
 | `accounts/{id}/activity`, `platform/activity` | B-26 |
 | `health`, `ready` | Public by design: a status word per dependency, no address or version (`api/tests/test_api_health.py`) |

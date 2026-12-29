@@ -11,7 +11,7 @@ it. An account's name comes back as it is stored (sealed, with its owner's wrapp
 API opens it. An account without a halt row comes back with ``halted`` NULL, never left out.
 
 Revision ID: 0042
-Revises: 0038
+Revises: 0041
 Create Date: 2026-12-28
 """
 
@@ -20,7 +20,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0042"
-down_revision = "0038"
+down_revision = "0041"
 branch_labels = None
 depends_on = None
 

@@ -25,7 +25,7 @@ const bot = (over: Partial<Bot> = {}): ApiResult<Bot> => ({
 });
 const failed = (status: number) => ({ ok: false as const, status, code: "x" });
 const page = (h: ApiResult<Health> | null, p: ApiResult<Prices> | null, b: ApiResult<Bot> | null) =>
-  renderToStaticMarkup(<SystemHealth services={serviceState(h, p)} bot={botDetails(b)} />)
+  renderToStaticMarkup(<SystemHealth services={serviceState(h, p)} bot={botDetails(b)} marketData={{ kind: "loading" }} />)
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ");
 
