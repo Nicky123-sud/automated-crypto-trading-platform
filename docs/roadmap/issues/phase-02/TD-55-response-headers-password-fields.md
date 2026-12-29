@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-55 |
 | Phase | 2: Backend and owner dashboard |
-| State | Items 1 to 3 **DONE** (PR #399, `f2fdc38`); item 4 (password fields) **IN REVIEW** (PR #422) |
+| State | **DONE** (items 1 to 3 PR #399, `f2fdc38`; item 4 PR #422, `a177f1a`) |
 | GitHub | #382 |
 | Labels | `priority:medium`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-12 Part B (#46) |

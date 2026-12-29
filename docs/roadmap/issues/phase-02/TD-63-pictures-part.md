@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-63 |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN REVIEW** (asked for by Claude Web on 27 Dec 2026; built, waits for the owner's "merge N") |
+| State | **DONE** (PR #439, `951ea50`) |
 | GitHub | #437 |
 | Labels | `priority:medium`, `type:feature`, `area:infra` |
 | Depends on | TD-59 (#396), done |

@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-61 |
 | Phase | 2: Backend and owner dashboard |
-| State | **IN REVIEW** (26 Dec 2026). **READY** (Claude Web, 26 Dec 2026), security lane, own PR. The ID keeps all its random bits; no run of digits in it can be 12 or longer (the shortest card number the scan knows). The scan rule and the gate stay as they are. Owner's "merge N" |
+| State | **DONE** (PR #418, `d1bf979`). The ID keeps all its random bits; no run of digits in it can be 12 or longer (the shortest card number the scan knows). The scan rule and the gate stay as they are. |
 | GitHub | #417 |
 | Labels | `priority:medium`, `type:bug`, `area:backend` |
 | Depends on | None |

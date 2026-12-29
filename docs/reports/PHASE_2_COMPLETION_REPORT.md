@@ -94,7 +94,7 @@ Accepted remaining risk, new in this phase: a login **without** a security key c
 
 - No open defect with the label critical is known in the milestone.
 - The cause of one odd test failure in December (#232) was never found. The issue is closed and is to be opened again if it returns.
-- The BACKLOG still says IN REVIEW or READY for work that is merged: TD-55, TD-61, TD-63 and TD-70. The register entry of TD-70 still says that its browser test has not run; it passed in the run of section 3.
+- Found while writing this report, and corrected with it: the BACKLOG called TD-55, TD-61, TD-63 and TD-70 unfinished although they were merged.
 - Not every ticket was compared again with every one of its criteria for this report. Section 7 shows where each one's evidence is. The closing reviews were made ticket by ticket at the time.
 
 ## 7. Every ticket
