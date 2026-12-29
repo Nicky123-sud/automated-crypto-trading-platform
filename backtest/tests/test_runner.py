@@ -347,7 +347,7 @@ def test_two_pairs_split_by_pair(files: dict[str, Path]) -> None:
     assert {v["own_verdict"] for v in found.values()} == {"fail"}
     assert "trade_count" in found["ETH/USDT"]["failed"]
     out = s.out.getvalue()  # type: ignore[attr-defined]
-    assert " pairs=[BTC/USDT own=fail with_whole_run=fail failed=data_coverage," in out
+    assert " pairs=[BTC/USDT own=fail with_whole=fail failed=data_coverage," in out
     numbers = {str(v) for p in parts.values() for v in p["metrics"].values() if "." in str(v)}
     assert numbers and not any(n in out for n in numbers)  # no metric value is printed (A32)
     assert "| ETH/USDT | fail | fail |" in recorded.calls[0][1].decode()

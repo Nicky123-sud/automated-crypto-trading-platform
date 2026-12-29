@@ -44,10 +44,12 @@ def beside(own: Mapping[str, Mapping[str, Any]], whole: Mapping[str, Any]) -> di
 
 
 def printed(by_pair: Mapping[str, Mapping[str, Any]]) -> str:
-    """The redacted form for standard output: verdicts and names of criteria, never a value."""
+    """The redacted form for standard output: verdicts and names of criteria, never a value.
+
+    ``with_whole`` is short on purpose: a reader looks for ``run=`` at the end of the line."""
     return "pairs=[{}]".format(
         "; ".join(
-            f"{pair} own={v['own_verdict']} with_whole_run={v['with_whole_run']}"
+            f"{pair} own={v['own_verdict']} with_whole={v['with_whole_run']}"
             f" failed={','.join(v['failed']) or 'none'}"
             for pair, v in by_pair.items()
         )
