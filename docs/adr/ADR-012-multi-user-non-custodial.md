@@ -35,6 +35,7 @@
    - Each account has its own risk engine evaluation, equity, capital floor, daily loss counter, persistent halt and kill switch.
    - The approved limits (0.5% per trade, 10% maximum drawdown, 2% daily loss) are platform **maximums**. A user may set stricter values, never looser ones.
    - Changing a platform maximum still needs the owner's written approval.
+   - Implementation note (TD-67, A76, 28 Dec 2026): a stricter value counts at once. Going back to a looser one, never above the maximum, needs the account owner's security key and takes effect after 24 hours.
    - A halt on one account never affects another. The platform-wide halt stops every account.
 6. **Exchange keys per user.**
    - Stored encrypted with envelope encryption: a per-account data key, wrapped by a key-encryption key from the environment now and from AWS KMS later.

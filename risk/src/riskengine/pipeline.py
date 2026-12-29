@@ -19,9 +19,14 @@ seconds, and a latest run that is not unexplained (ADR-011 R4, R5c). Unreadable 
 S4-05: then the day (right after the halt). A pause already recorded for the UTC day refuses
 with ``daily_loss_limit``; a start-of-day snapshot that is missing, later than its tolerance or
 not positive refuses with ``start_of_day_unknown`` (never a loss from an unreliable start); a
-state that could not be read refuses with ``daily_loss_unknown``. Unknown equity, or a loss of 2%
-or more since the start of the day, refuses with ``daily_loss_limit`` and asks the service to
+state that could not be read refuses with ``daily_loss_unknown``. Unknown equity, or a loss at
+or above the limit in force (2%, or the account's own stricter one) since the start of the day,
+refuses with ``daily_loss_limit`` and asks the service to
 record the pause (``Decision.pause``), which then holds until the next 00:00 UTC.
+
+TD-67: then, if the account's own limits could not be read, ``account_limits_unknown``. The day
+comes first, at the platform's limit, so that a loss that counts for everyone still records its
+pause.
 
 S4-03: then the capital state. Capital that could not be read refuses with ``capital_unknown``; no
 starting capital (C0) with ``no_starting_capital``; unknown equity (no fresh snapshot, a stale mark)
@@ -33,10 +38,11 @@ TD-62: then an equity value from before the account's last fill refuses with
 a breach that is already visible is named first.
 
 S4-04 Part A (#62): then, in this order, the permission gate (S4-06; its stub passes only behind a
-test flag production cannot set), stop validation, sizing at 0.5% of equity with fees, the
-exposure caps, the exchange filters and the deterministic client order id (``riskengine.checks``).
-The gate runs after the S4-05 and S4-03 checks so their refusals stay visible; since every step
-can only refuse, the order decides which reason is reported, never whether a request passes.
+test flag production cannot set), stop validation, sizing at the risk per trade in force (at most
+0.5% of equity) with fees, the exposure caps, the exchange filters and the
+deterministic client order id (``riskengine.checks``). The gate runs after the S4-05 and S4-03
+checks so their refusals stay visible; since every step can only refuse, the order decides which
+reason is reported, never whether a request passes.
 S4-04 Part B (A72): the service builds ``PreTrade`` from ``config/risk.toml`` with caps for
 simulated and testnet accounts only (``riskengine.limits``). The gate (S4-06 Part A: every
 threshold unset, each check's reason) still refuses every entry.
@@ -52,15 +58,17 @@ from typing import Final, Literal
 from riskengine.capital import CapitalState, effective_floor
 from riskengine.checks import PreTrade, steps
 from riskengine.contracts import ApprovalRequest
-from riskengine.daily_loss import DAILY_LOSS_LIMIT, Daily, Pause, daily_loss
+from riskengine.daily_loss import Daily, Pause, daily_loss
 from riskengine.environment import refusal as environment_refusal
 from riskengine.halt import Halt
+from riskengine.limits import CEILINGS, Values
 from riskengine.reconciliation import Reconciliation
 from riskengine.reconciliation import refusal as reconciliation_refusal
 from tradecore.dayloss import limit_reached
 from tradecore.environment import Environment
 
 __all__ = [
+    "ACCOUNT_LIMITS_UNKNOWN",
     "CAPITAL_UNKNOWN",
     "DAILY_LOSS_LIMIT_HIT",
     "DAILY_LOSS_UNKNOWN",
@@ -82,6 +90,7 @@ __all__ = [
 PIPELINE_ERROR: Final = "pipeline_error"
 GATE_STAGE: Final = "permission_gate"  # S4-06: a refusal by the gate is recorded in risk_events
 HALT_UNKNOWN: Final = "halt_unknown"
+ACCOUNT_LIMITS_UNKNOWN: Final = "account_limits_unknown"
 CAPITAL_UNKNOWN: Final = "capital_unknown"
 NO_STARTING_CAPITAL: Final = "no_starting_capital"
 EQUITY_UNKNOWN: Final = "equity_unknown"
@@ -139,7 +148,7 @@ def _day_check(daily: Daily | None) -> Decision | None:
     return None
 
 
-def _daily_check(daily: Daily | None, capital: Capital | None) -> Decision | None:
+def _daily_check(daily: Daily | None, capital: Capital | None, limit: Decimal) -> Decision | None:
     """S4-05, right after the halt: the pause, a reliable start of day, then the loss."""
     found = _day_check(daily)
     if found is not None or daily is None or daily.start is None:
@@ -150,17 +159,17 @@ def _daily_check(daily: Daily | None, capital: Capital | None) -> Decision | Non
     equity = capital.equity
     if equity is None:
         # Unknown equity counts as breached (ticket decision 2): pause for the day.
-        unknown = Pause(daily.day, "equity_unknown", start.equity, None, None)
+        unknown = Pause(daily.day, "equity_unknown", start.equity, None, None, limit)
         return Decision("refuse", (DAILY_LOSS_LIMIT_HIT,), pause=unknown)
     loss = daily_loss(start.equity, equity)
-    if limit_reached(loss, DAILY_LOSS_LIMIT):
-        hit = Pause(daily.day, "daily_loss_limit", start.equity, equity, loss)
-        details = {"daily_loss": str(loss), "limit": str(DAILY_LOSS_LIMIT)}
+    if limit_reached(loss, limit):
+        hit = Pause(daily.day, "daily_loss_limit", start.equity, equity, loss, limit)
+        details = {"daily_loss": str(loss), "limit": str(limit)}
         return Decision("refuse", (DAILY_LOSS_LIMIT_HIT,), details=details, pause=hit)
     return None
 
 
-def _capital_check(capital: Capital | None) -> Decision | Decimal:
+def _capital_check(capital: Capital | None, max_drawdown: Decimal) -> Decision | Decimal:
     """S4-03: C0, equity and the floor must all be known, and equity above the floor. Returns the
     refusal, or the known equity the pre-trade checks size from."""
     if capital is None:
@@ -169,9 +178,10 @@ def _capital_check(capital: Capital | None) -> Decision | Decimal:
         return Decision("refuse", (NO_STARTING_CAPITAL,))
     if capital.equity is None:
         return Decision("refuse", (EQUITY_UNKNOWN,))
-    floor = effective_floor(capital.state)
+    floor = effective_floor(capital.state, max_drawdown)
     if capital.equity <= floor:
         details = {"equity": str(capital.equity), "floor": str(floor)}
+        details["max_drawdown"] = str(max_drawdown)
         return Decision("refuse", (FLOOR_BREACHED,), details=details)
     if capital.older_than_fill:
         return Decision("refuse", (EQUITY_OLDER_THAN_FILL,))
@@ -207,22 +217,27 @@ def _pre_trade(request: ApprovalRequest, equity: Decimal, pre: PreTrade) -> Deci
     )
 
 
-def decide(
+def decide(  # noqa: PLR0913 - the request, its five states and the test inputs
     request: ApprovalRequest,
     halt: Halt | None,
     daily: Daily | None,
     capital: Capital | None,
     pre: PreTrade | None = None,
+    *,
+    limits: Values | None,
 ) -> Decision:
     """Halt first (S4-07a), then the day (S4-05), then capital (S4-03), then the pre-trade checks
     (S4-04 Part A); each check runs only if every earlier one passed. ``pre`` defaults to the
-    empty inputs, ``PreTrade()``: no caps, no gate, so every entry is refused."""
+    empty inputs, ``PreTrade()``: no caps, no gate, so every entry is refused. ``limits`` are the
+    ones in force for this account (TD-67); ``None`` means unreadable (refuse)."""
     found = _halt_check(halt)
     if found is None:
-        found = _daily_check(daily, capital)
+        found = _daily_check(daily, capital, (limits or CEILINGS).daily_loss_limit)
     if found is not None:
         return found
-    equity = _capital_check(capital)
+    if limits is None:
+        return Decision("refuse", (ACCOUNT_LIMITS_UNKNOWN,))
+    equity = _capital_check(capital, limits.max_drawdown)
     if isinstance(equity, Decision):
         return equity
     return _pre_trade(request, equity, PreTrade() if pre is None else pre)
@@ -237,10 +252,11 @@ def decide_safely(  # noqa: PLR0913 - the request, its five states and the test 
     *,
     environment: Environment,
     reconciliation: Reconciliation | None,
+    limits: Values | None,
 ) -> Decision:
     """The halt, then the environment (S2-16), then the reconciliation (S4-12), then :func:`decide`;
-    any exception is a refusal (fail closed). ``environment`` and ``reconciliation`` are required:
-    a ``None`` reconciliation means unreadable (refuse)."""
+    any exception is a refusal (fail closed). ``environment``, ``reconciliation`` and ``limits``
+    are required: a ``None`` reconciliation or ``None`` limits mean unreadable (refuse)."""
     try:
         halted = _halt_check(halt)
         if halted is not None:
@@ -251,6 +267,6 @@ def decide_safely(  # noqa: PLR0913 - the request, its five states and the test 
         unreconciled = reconciliation_refusal(reconciliation)
         if unreconciled is not None:
             return Decision("refuse", (unreconciled,))
-        return decide(request, halt, daily, capital, pre)
+        return decide(request, halt, daily, capital, pre, limits=limits)
     except Exception:
         return Decision("refuse", (PIPELINE_ERROR,))
