@@ -53,7 +53,11 @@ The newest record for exactly that combination decides, so a later `fail` ends a
 
 A change to any of these files ends the pass, even a small one, and the walk-forward has to run again. A bot container that lies about its own hash is not detected here; it still gets only what the risk service approves.
 
-**Who writes the G2 record.** A new database role for this alone, `verdict_app`. It may add a record through one function and change or delete nothing. The function takes a run's id, and copies the verdict and the report's hash from `research_runs`, so the caller cannot type "pass" next to a failed run. The API, the bot, the feed and `research_app` cannot write the record; `risk_app` may only read it.
+**As built (migration 0051).** The record names the strategy, the candle size, a hash of the parameters, the code and one pair. The approval ties it to one configuration, so pairs and allocation are bound there: a configuration of another version, or with another allocation, needs its own approval. A later `fail` of the same strategy, candle size, pair and code ends a pass whichever parameters it chose, because the test judges the way they are chosen. "Later" compares when the two runs were stored, never when their records were added, so recording an old pass after a newer fail does not bring it back; with equal times the fail counts.
+
+**Not in the record yet: the market types** (question 7). No approved rule names them until #223 is decided. A later migration then adds an empty column for them. Records written before stay as they are, because nobody may change one; an empty value means "not known", which refuses. A strategy tested before that needs a new run.
+
+**Who writes the G2 record.** A new database role for this alone, `verdict_app`. It may add a record through one function and change or delete nothing. The function takes a run's id and its stored report, whose SHA-256 must be the one in `research_runs`, and reads every value from that report. So the caller cannot type "pass" next to a failed run, nor an edge or a code hash. The API, the bot, the feed and `research_app` cannot write the record; `risk_app` may only read it.
 
 A person who holds the research logins could still make up a run and its record. So a record on its own never counts: it needs the owner's approval with the security key, which names the record's id and hash (question 3). A `fail` needs no approval to count. The database owner can go round every table's rules, as everywhere in this system; the audit chain is what shows that.
 

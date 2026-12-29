@@ -196,6 +196,9 @@ UNUSED_APPROVALS_SHA256 = "b056a98284d50176f268dafc95541f40c046ea4f8c6a9ed18d938
 # TD-31 Part B: 0050 (S4-28) is frozen too now that 0048 builds on it.
 EQUITY_DAY_LOWS = BASELINE.with_name("0050_equity_day_lows.py")
 EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545b10b56ddd3"
+# S4-28: 0048 (TD-31 Part B) is frozen too now that 0051 builds on it.
+LEAK_NOTICE = BASELINE.with_name("0048_leaked_password_notice.py")
+LEAK_NOTICE_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -219,7 +222,8 @@ UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
        rolbypassrls, rolcanlogin) FROM pg_roles
-  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app')
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app',
+                    'verdict_app')
 ORDER BY 1, 2
 """
 
@@ -854,6 +858,25 @@ def test_lost_authenticator_migration_is_unchanged() -> None:
 def test_equity_day_lows_migration_is_frozen_by_hash() -> None:
     content = EQUITY_DAY_LOWS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == EQUITY_DAY_LOWS_SHA256
+
+
+def test_leaked_password_notice_migration_is_frozen_by_hash() -> None:
+    content = LEAK_NOTICE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LEAK_NOTICE_SHA256
+
+
+def test_downgrade_of_the_g2_records_restores_the_previous_shape_exactly() -> None:
+    """S4-28: 0051's downgrade drops its two tables, its functions and the role."""
+    command.downgrade(alembic_config(), "0048")
+    try:
+        before = schema_shape()
+        assert owner_execute("SELECT 1 FROM pg_roles WHERE rolname = 'verdict_app'") == []
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0048")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_leaked_password_notice_restores_the_previous_shape_exactly() -> None:

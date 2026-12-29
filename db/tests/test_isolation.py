@@ -197,6 +197,25 @@ PER_ACCOUNT = {
         " VALUES (:a, (now() AT TIME ZONE 'UTC')::date, 1) ON CONFLICT DO NOTHING",
         "lowest = lowest",
     ),
+    # S4-28 (0051): the G2 records an approval names. The record itself belongs to no account.
+    "config_g2_records": (
+        "WITH stored AS (INSERT INTO research_artifacts (sha256, kind, size_bytes, backend,"
+        " object_key) VALUES (encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'report', 1,"
+        " 'file', repeat('k', 64)) RETURNING sha256), ran AS (INSERT INTO research_runs (strategy,"
+        " run_kind, period_start, period_end, pairs, config_hash, inputs_hash, artifact_sha256,"
+        " verdict) SELECT 'probe', 'walk_forward', now() - interval '1 day', now(),"
+        " ARRAY['BTC/USDT'], repeat('0', 64), repeat('0', 64), sha256, 'pass' FROM stored"
+        " RETURNING id, artifact_sha256), record AS (INSERT INTO g2_records (run_id,"
+        " report_sha256, strategy, timeframe, params_hash, code_sha256, pair, verdict, trades,"
+        " expected_edge, record_hash, ran_at, created_at) SELECT id, artifact_sha256, 'probe',"
+        " '4h', repeat('0', 64), repeat('0', 64), 'BTC/USDT', 'pass', 1, 0.01, repeat('0', 64),"
+        " now(), now()"
+        " FROM ran RETURNING id)"
+        " INSERT INTO config_g2_records (account_id, config_id, pair, record_id, assertion_hash,"
+        " bound_at) SELECT :a, coalesce((SELECT id FROM strategy_configs WHERE account_id = :a"
+        " LIMIT 1), gen_random_uuid()), 'BTC/USDT', id, repeat('0', 64), now() FROM record",
+        "assertion_hash = assertion_hash",
+    ),
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
 # app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.

@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0048 and 0050 (0045 follows 0046, 0048 follows 0050); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0048, 0050 and 0051 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -70,6 +70,17 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
+- **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.
+- **Implementation completed:** migration 0051 with `g2_records`, `config_g2_records`, the role `verdict_app` and the functions that write them; the command `python -m backtest.g2_record`; the login `verdict_login`.
+- **Technical decisions:** the database function gets the stored report, checks its hash against the run and reads everything from it, so a verdict, an edge or a code hash cannot be typed. A later `fail` of the same strategy, candle size, pair and code ends a pass. The approval and its records are written in one transaction with one security-key assertion. The record holds a hash of the parameters, never a value.
+- **Files changed:** `db/migrations/versions/0051_g2_records.py`, `db/roles.py`, `backtest/src/backtest/g2_record.py`, tests, ADR-019, DATABASE_ARCHITECTURE, RUNBOOK.
+- **Tests executed (VERIFIED, cloud session):** the report of the real runner (only Freqtrade is a stand-in) becomes one record per pair. Refused: a changed report, another kind of run, a report that does not match its run or lacks something, every other role, a change of a record, an approval of other settings, another candle size, another pair, a failed or ended record, a wrong hash, another transaction, another account.
+- **Security findings:** none.
+- **Known limitations:** nothing calls the binding yet (part 2, the API and the page), and the risk service does not read the records yet (part 3), so the gate still refuses. A test that failed and was never recorded cannot end a pass. The settings of the newest window stand for the test (A83), and a pair needs the whole run to pass too (A84): the owner's choices of 29 Dec 2026.
+- **Outstanding dependencies:** none. Critical (a migration, a new role, it feeds the gate): the independent review passed, and the owner approved the merge on 29 Dec 2026, 11:53 UTC, once every check is green.
+- **Next recommended task:** part 2.
 
 ## 2026-12-29 S3-03 (#49), #424: the slippage calibration compares each trade with the right order book (Claude Code, cloud session)
 - **Objective:** the slippage of the judged runs of #424 comes from the last order book at or before each recorded trade.
