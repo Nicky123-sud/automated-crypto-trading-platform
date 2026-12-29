@@ -184,9 +184,15 @@ VIEWER_ACCESS_SHA256 = "291dfcf6788966ca861c07cc7479c137ee28bd9fcbf6f564a00dd302
 # TD-70: 0044 (TD-69) is frozen too now that 0046 builds on it.
 EXCHANGE_RULES = BASELINE.with_name("0044_exchange_rules.py")
 EXCHANGE_RULES_SHA256 = "bb66142f9de2a0b4f40f44ead5bad1da61237684be83c008d139d1058ac2485e"
-# S4-28: 0046 (TD-70) is frozen too now that 0050 builds on it.
+# TD-67: 0046 (TD-70) is frozen too now that 0045 builds on it.
 LOST_AUTHENTICATOR = BASELINE.with_name("0046_lost_authenticator.py")
 LOST_AUTHENTICATOR_SHA256 = "1198b171c654b557c93bbd76bd052f5574ad723a63515dfeb7105edc0fd4123f"
+# TD-75: 0045 (TD-67) is frozen too now that 0047 builds on it.
+ACCOUNT_LIMITS = BASELINE.with_name("0045_account_risk_limits.py")
+ACCOUNT_LIMITS_SHA256 = "f87179cdb05fc326af9cda63f676d454f1ef85697e50140e3bbc04c3649627dc"
+# S4-28: 0047 (TD-75) is frozen too now that 0050 builds on it.
+UNUSED_APPROVALS = BASELINE.with_name("0047_unused_approvals.py")
+UNUSED_APPROVALS_SHA256 = "b056a98284d50176f268dafc95541f40c046ea4f8c6a9ed18d9385a7720ab816"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -842,9 +848,14 @@ def test_lost_authenticator_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
 
 
+def test_unused_approvals_migration_is_frozen_by_hash() -> None:
+    content = UNUSED_APPROVALS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == UNUSED_APPROVALS_SHA256
+
+
 def test_the_equity_day_lows_are_filled_and_the_downgrade_restores_the_previous_shape() -> None:
     """S4-28: 0050 fills in the days from before; its downgrade drops the table and the trigger."""
-    command.downgrade(alembic_config(), "0046")
+    command.downgrade(alembic_config(), "0047")
     try:
         before = schema_shape()
         [(account,)] = owner_execute(
@@ -867,9 +878,41 @@ def test_the_equity_day_lows_are_filled_and_the_downgrade_restores_the_previous_
             f" WHERE account_id = '{account}' ORDER BY 1"
         ) == [("2026-12-01", 980), ("2026-12-02", 995)]
         assert schema_shape() != before  # the comparison below is not vacuous
-        command.downgrade(alembic_config(), "0046")
+        command.downgrade(alembic_config(), "0047")
         assert schema_shape() == before
         owner_execute(f"DELETE FROM equity_snapshots WHERE account_id = '{account}'")  # noqa: S608
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_account_limits_migration_is_frozen_by_hash() -> None:
+    content = ACCOUNT_LIMITS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ACCOUNT_LIMITS_SHA256
+
+
+def test_downgrade_of_the_unused_approvals_restores_the_previous_shape_exactly() -> None:
+    """TD-75: 0047's downgrade drops its table, its triggers and functions, and gives
+    ``practice_exposure`` back word for word."""
+    command.downgrade(alembic_config(), "0045")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0045")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_account_limits_restores_the_previous_shape_exactly() -> None:
+    """TD-67: 0045's downgrade drops its table, its trigger and its functions."""
+    command.downgrade(alembic_config(), "0046")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0046")
+        assert schema_shape() == before
     finally:
         command.upgrade(alembic_config(), "head")
 

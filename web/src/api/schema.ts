@@ -210,6 +210,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/{account_id}/risk-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change */
+        post: operations["change_api_v1_accounts__account_id__risk_limits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounts/{account_id}/risk-limits/{change_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_accounts__account_id__risk_limits__change_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/{account_id}/signals": {
         parameters: {
             query?: never;
@@ -1591,6 +1625,8 @@ export interface components {
         CapitalOut: {
             /** Above Floor */
             above_floor: string | null;
+            /** Drawdown Fraction */
+            drawdown_fraction: string | null;
             /** Floor */
             floor: string | null;
             /** Floor Updated At */
@@ -2191,6 +2227,27 @@ export interface components {
             /** Platform Maximum */
             platform_maximum: string;
         };
+        /** LimitsCancelledOut */
+        LimitsCancelledOut: {
+            /**
+             * Result
+             * @constant
+             */
+            result: "cancelled";
+        };
+        /** LimitsChangedOut */
+        LimitsChangedOut: {
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "set" | "waiting";
+        };
         /** LimitsOut */
         LimitsOut: {
             daily_loss: components["schemas"]["Limit"];
@@ -2205,6 +2262,7 @@ export interface components {
              */
             status: "known" | "unknown";
             total_exposure: components["schemas"]["Limit"];
+            waiting: components["schemas"]["WaitingOut"] | null;
         };
         /** ListOut */
         ListOut: {
@@ -3176,6 +3234,30 @@ export interface components {
             /** Entries */
             entries: components["schemas"]["ViewerEntryOut"][];
         };
+        /** WaitingOut */
+        WaitingOut: {
+            /** Daily Loss */
+            daily_loss: string;
+            /**
+             * Effective At
+             * Format: date-time
+             */
+            effective_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Max Drawdown */
+            max_drawdown: string;
+            /** Risk Per Trade */
+            risk_per_trade: string;
+            /**
+             * Set At
+             * Format: date-time
+             */
+            set_at: string;
+        };
         /** WithdrawnOut */
         WithdrawnOut: {
             /** Cancelled */
@@ -3685,6 +3767,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RiskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_accounts__account_id__risk_limits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitsChangedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_accounts__account_id__risk_limits__change_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                change_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitsCancelledOut"];
                 };
             };
             /** @description Validation Error */

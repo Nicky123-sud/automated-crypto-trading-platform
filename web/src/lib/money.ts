@@ -74,6 +74,26 @@ function group(integer: string): string {
   return out;
 }
 
+/** Which of two decimal strings is larger: -1, 0 or 1, on the digits. Unreadable input -> null. */
+export function compareDecimals(a: string | null | undefined, b: string | null | undefined): -1 | 0 | 1 | null {
+  const [left, right] = [a, b].map((value) => {
+    const plain = formatDecimal(value)?.replace(/,/g, "");
+    if (plain === undefined) return null;
+    const negative = plain.startsWith("-");
+    const [integer = "", fraction = ""] = plain.replace("-", "").split(".");
+    return { negative: negative && /[1-9]/.test(plain), integer, fraction };
+  });
+  if (!left || !right) return null;
+  if (left.negative !== right.negative) return left.negative ? -1 : 1;
+  const [x, y] = [left, right].map(
+    ({ integer, fraction }) =>
+      integer.padStart(Math.max(left.integer.length, right.integer.length), "0") +
+      fraction.padEnd(Math.max(left.fraction.length, right.fraction.length), "0"),
+  ) as [string, string];
+  if (x === y) return 0;
+  return x < y === left.negative ? 1 : -1;
+}
+
 export interface FormatOptions {
   /** Exact number of decimals (rounded half away from zero); default keeps every digit given. */
   places?: number;

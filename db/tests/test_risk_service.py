@@ -90,6 +90,8 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("practice_fills", "SELECT"),
         # 0026 (S4-22): orders are written only through practice_order_record and _close.
         ("practice_orders", "SELECT"),
+        # 0047 (TD-75): given back only through practice_unused_approval.
+        ("practice_unused_approvals", "SELECT"),
         # 0027 (S4-23): the approved configuration is read, to judge entries and to hand to the bot.
         ("config_approvals", "SELECT"),
         ("strategy_configs", "SELECT"),
@@ -99,6 +101,8 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("candles", "SELECT"),
         # 0044 (TD-69): the exchange's own order rules, to compare with ours; written by the feed.
         ("market_rules", "SELECT"),
+        # 0045 (TD-67): the account's own limits; written only through account_risk_limits_*.
+        ("account_risk_limits", "SELECT"),
     }
     columns = {
         column

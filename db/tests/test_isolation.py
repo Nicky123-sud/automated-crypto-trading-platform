@@ -92,6 +92,13 @@ PER_ACCOUNT = {
         " VALUES (:a, (now() AT TIME ZONE 'UTC')::date, 'equity_unknown', 0.02)",
         "reason = reason",
     ),
+    # TD-67 (0045): the account's own risk limits. The trigger wrote the first row.
+    "account_risk_limits": (
+        "INSERT INTO account_risk_limits (account_id, version, risk_per_trade, daily_loss_limit,"
+        " max_drawdown, set_by, set_at, effective_at, assertion_hash)"
+        " VALUES (:a, 2, 0.001, 0.01, 0.05, :u, now(), now(), repeat('0', 64))",
+        "version = version",
+    ),
     # S4-10 (0017): orders, their transitions and fills (functions write them in use). A
     # transition or fill refers to its account's order; for another account the lookup sees
     # nothing (RLS), so a random id is used and the policy refuses before the foreign key.
@@ -175,6 +182,13 @@ PER_ACCOUNT = {
         " effective_at, assertion_hash) VALUES (:a, coalesce((SELECT id FROM strategy_configs"
         " WHERE account_id = :a LIMIT 1), gen_random_uuid()), :u, now(), now(), repeat('0', 64))",
         "assertion_hash = assertion_hash",
+    ),
+    # TD-75 (0047): approvals the practice bot gave back (one function writes them in use).
+    "practice_unused_approvals": (
+        "INSERT INTO practice_unused_approvals (account_id, approval_id) VALUES (:a,"
+        " coalesce((SELECT id FROM risk_approvals WHERE account_id = :a LIMIT 1),"
+        " gen_random_uuid()))",
+        "given_back_at = given_back_at",
     ),
     # S4-28 (0050): the lowest equity of each day. The trigger has written today's row already when
     # the snapshot above was added.
@@ -272,8 +286,8 @@ def world(conn: Connection) -> World:
     a, b = account(conn, "probe-a"), account(conn, "probe-b")
     user_a, user_b = user(conn), user(conn)
     for table, (insert, _) in PER_ACCOUNT.items():
-        if table == "halt_state":
-            continue  # the accounts trigger already created one halted row each
+        if table in {"halt_state", "account_risk_limits"}:
+            continue  # the accounts' triggers already created one row each
         conn.execute(text(insert), {"a": a, "u": user_a})
         conn.execute(text(insert), {"a": b, "u": user_b})
     probe = f"rls_probe_{uuid.uuid4().hex[:12]}"

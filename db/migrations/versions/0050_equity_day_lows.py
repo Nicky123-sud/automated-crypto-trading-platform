@@ -11,7 +11,7 @@ A trigger on ``equity_snapshots`` keeps it, for ``periodic`` values. No service 
 downgrade drops it: everything in it can be computed again.
 
 Revision ID: 0050
-Revises: 0046 (0045 and 0047 to 0049 belong to open changes)
+Revises: 0047 (0048 and 0049 belong to open changes)
 Create Date: 2026-12-29
 """
 
@@ -20,7 +20,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0050"
-down_revision = "0046"
+down_revision = "0047"
 branch_labels = None
 depends_on = None
 

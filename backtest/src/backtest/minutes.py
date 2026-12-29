@@ -10,6 +10,8 @@ order would be charged a different amount. So a backtest on any timeframe takes 
 
 A missing minute, too little history for the ATR, or no minute that reaches the price gives
 ``None``, and the cost model then refuses the fill (``no_data``): never a zero, never a guess.
+Minutes the exchange itself never had (``backtest.halts``, TD-76) are passed over: no fill can have
+been in them, and the ATR after them is measured on the minutes since then.
 No minute after the fill's own is read. As in the calibration, the fill's own minute counts whole.
 """
 
@@ -24,6 +26,7 @@ from typing import Any, Final
 
 from backtest.candles import EXCHANGE
 from backtest.fills import ATR_PERIOD, Candle, atr_at
+from backtest.halts import NOTHING, Closed
 
 __all__ = ["MINUTE", "TIMEFRAME", "Liquidity", "Minutes", "MinutesUnreadableError", "from_database"]
 
@@ -55,6 +58,7 @@ class Minutes:
     digests: Mapping[str, str] = field(default_factory=dict)  # per pair, for the inputs hash
     missing: Mapping[str, int] = field(default_factory=dict)  # per pair, minutes not in the data
     close: Callable[[], None] = lambda: None
+    closed: Closed = field(default_factory=lambda: NOTHING)  # minutes the exchange never had
     _known: dict[tuple[object, ...], Liquidity | None] = field(default_factory=dict, repr=False)
 
     @classmethod
@@ -109,14 +113,21 @@ class Minutes:
         low: Decimal | None,
         high: Decimal | None,
     ) -> Liquidity | None:
-        by_time = {c.open_time: c for c in self.load(pair, start - HISTORY, end)}
+        closed = self.closed.get(pair, frozenset())
+        since = start - HISTORY
+        while since in closed:  # the last close before the halt is part of the ATR
+            since -= MINUTE
+        by_time = {c.open_time: c for c in self.load(pair, since, end)}
         at = start
         while at < end:
             candle = by_time.get(at)
+            if candle is None and at in closed:
+                at += MINUTE
+                continue
             if candle is None:
                 return None  # the fill could have been in the missing minute
             if (low is None or candle.low <= low) and (high is None or candle.high >= high):
-                return Liquidity(at, candle.volume, atr_at(by_time, candle, MINUTE))
+                return Liquidity(at, candle.volume, atr_at(by_time, candle, MINUTE, closed))
             at += MINUTE
         return None
 

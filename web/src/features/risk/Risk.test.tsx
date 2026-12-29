@@ -19,7 +19,7 @@ const RISK: RiskAnswer = {
   limits: {
     status: "known", reason: null,
     risk_per_trade: limit("0.005"), daily_loss: limit("0.02"), max_drawdown: limit("0.10"),
-    pair_exposure: limit("0.30"), total_exposure: limit("0.60"),
+    pair_exposure: limit("0.30"), total_exposure: limit("0.60"), waiting: null,
   },
   equity: { status: "known", reason: null, value: "987.65432100", taken_at: "2026-12-20T11:59:30+00:00" },
   daily_loss: {
@@ -29,7 +29,7 @@ const RISK: RiskAnswer = {
   },
   capital: {
     status: "known", reason: null, starting: "1000.00", floor: "900.00", floor_updated_at: "2026-12-01T00:00:00+00:00",
-    above_floor: "87.65432100",
+    above_floor: "87.65432100", drawdown_fraction: "0.012346",
   },
   exposure: {
     status: "known", reason: null, total: "150.00000000", equity_fraction: "0.151876",
@@ -77,7 +77,8 @@ describe("known figures", () => {
     ]) {
       expect(shown).toContain(row);
     }
-    expect(shown.match(/No stricter value is set/g)?.length).toBeGreaterThanOrEqual(5);
+    expect(shown.match(/No stricter value is set/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(shown).toContain("The same for every account");
     expect(shown).toContain("It is not a guarantee");
   });
 
@@ -112,7 +113,7 @@ describe("unknown parts have a reason and no number", () => {
       limits: {
         status: "unknown", reason: "limits_unreadable",
         risk_per_trade: unread("0.005"), daily_loss: unread("0.02"), max_drawdown: unread("0.10"),
-        pair_exposure: unread("0.30"), total_exposure: unread("0.60"),
+        pair_exposure: unread("0.30"), total_exposure: unread("0.60"), waiting: null,
       },
     });
     expect(shown).toContain("Risk per trade of equity UNAVAILABLE 0.5%");
