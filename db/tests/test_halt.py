@@ -32,6 +32,7 @@ SIGNATURES = {
         "platform_emergency_stop(uuid, text)",
         "platform_clear_halt(uuid, uuid, text, text)",
         "platform_halts(uuid)",  # TD-64, read only
+        "platform_accounts(uuid)",  # S2-24, read only
     ),
 }
 INTERNAL = "halt_apply(uuid, text, text, text, uuid)"
@@ -181,7 +182,8 @@ def test_functions_are_security_definer_with_a_fixed_search_path(
     )
     assert definer is True
     # Newer functions name pg_temp last, so that a temporary object can never come first.
-    path = "pg_catalog, public" + (", pg_temp" if signature == "platform_halts(uuid)" else "")
+    newer = signature in {"platform_halts(uuid)", "platform_accounts(uuid)"}
+    path = "pg_catalog, public" + (", pg_temp" if newer else "")
     assert config == [f"search_path={path}"]
 
 
@@ -524,3 +526,53 @@ def test_the_read_leaves_the_session_and_the_policies_as_they_were(
         conn,
         "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'halt_state'",
     ) == (True, True)
+
+
+# The platform owner's read of every account (S2-24) -----------------------------------------------
+
+EVERY_ACCOUNT = "SELECT account_id, status, owner_id, halted, level FROM platform_accounts(:a)"
+
+
+def every_account(conn: Connection, actor: str) -> dict[str, tuple[object, ...]]:
+    rows = conn.execute(text(EVERY_ACCOUNT), {"a": actor})
+    return {str(row[0]): (row[1], str(row[2]), row[3], row[4]) for row in rows}
+
+
+def test_the_platform_owner_reads_every_account(conn: Connection, world: World) -> None:
+    unhalt(conn, world.account_a)
+    assert risk_set(conn, world.account_a, "L1") == "set"
+    act_as(conn, "api_app", world.owner, scope="platform")
+    off = one(
+        conn,
+        "SELECT platform_set_account_status(:o, :a, 'disabled')",
+        o=world.owner,
+        a=world.account_b,
+    )
+    assert off == ("ok",)
+    accounts = every_account(conn, world.owner)
+    assert accounts[world.account_a] == ("active", world.alice, True, "L1")
+    assert accounts[world.account_b] == ("disabled", world.carol, True, "L2")
+    (total,) = one(conn, "SELECT count(*) FROM accounts")
+    assert len(accounts) == int(str(total))
+    # The read leaves the scope as it was: no account's rows are open afterwards.
+    assert one(conn, "SELECT current_setting('app.account_id', true)") == ("",)
+
+
+def test_an_account_without_a_halt_row_is_listed_as_unknown(conn: Connection, world: World) -> None:
+    conn.execute(text("RESET ROLE"))
+    set_local(conn, "app.account_id", world.account_a)
+    conn.execute(text("DELETE FROM halt_state WHERE account_id = :a"), {"a": world.account_a})
+    act_as(conn, "api_app", world.owner)
+    assert every_account(conn, world.owner)[world.account_a][2:] == (None, None)
+
+
+def test_nobody_else_reads_every_account(conn: Connection, world: World) -> None:
+    for actor in (world.admin, world.alice):
+        act_as(conn, "api_app", actor)
+        with pytest.raises(DBAPIError) as refused, conn.begin_nested():
+            every_account(conn, actor)
+        assert sqlstate(refused.value) == "42501"
+    act_as(conn, "api_app", world.alice)  # naming the owner does not help
+    with pytest.raises(DBAPIError) as other, conn.begin_nested():
+        every_account(conn, world.owner)
+    assert sqlstate(other.value) == "42501"

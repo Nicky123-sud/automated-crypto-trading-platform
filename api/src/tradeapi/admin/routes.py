@@ -14,6 +14,8 @@ Under ``/api/v1``, with the per-client rate limit and, on every write, the CSRF 
 - ``GET platform/users`` (``platform_owner``): status only, no balances.
 - ``PATCH platform/users/{user_id}`` (``platform_owner``, step-up ``platform.user.disable`` or
   ``.enable``): disabling revokes every session of that user in the same transaction.
+- ``GET platform/accounts`` (``platform_owner``; S2-24): every account's name, owner's email,
+  status and halt; no balance, order, position or key.
 - ``PATCH platform/accounts/{account_id}`` (``platform_owner``, step-up
   ``platform.account.disable`` or ``.enable``): disabling also sets the account's halt; enabling
   never clears it.
@@ -158,6 +160,18 @@ class UserStatusOut(BaseModel):
     disabled: bool
     result: Literal["ok", "unchanged"]
     sessions_revoked: int
+
+
+class PlatformAccountOut(BaseModel):
+    """What the platform owner sees of an account: never money, orders, positions or keys."""
+
+    id: UUID
+    name: str | None  # None: it could not be opened
+    owner_email: str | None  # None once the owner is erased, or when it could not be opened
+    status: Literal["active", "disabled"]
+    halted: bool | None  # None: the halt row is missing, so the state is unknown
+    halt_level: str | None
+    created_at: datetime
 
 
 class AccountStatusPayload(_Body):
@@ -408,6 +422,31 @@ async def user_status(user_id: UUID, body: StepUpBody, request: Request) -> JSON
         sessions_revoked=revoked,
     )
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
+
+
+@platform_router.get(
+    "/accounts",
+    response_model=list[PlatformAccountOut],
+    dependencies=[requires(Declaration.PLATFORM_OWNER)],
+)
+async def accounts(request: Request) -> JSONResponse:
+    service = auth_service(request)
+    authz = authz_of(request)
+    async with platform_tx(service.engine, authz) as conn:
+        rows = await store.list_accounts(conn, user_of(authz), service.secrets.pii_kek_bytes)
+    out = [
+        PlatformAccountOut(
+            id=r.id,
+            name=r.name,
+            owner_email=r.owner_email,
+            status="active" if r.status == "active" else "disabled",
+            halted=r.halted,
+            halt_level=r.level if r.halted else None,
+            created_at=r.created_at,
+        ).model_dump(mode="json")
+        for r in rows
+    ]
+    return JSONResponse(out, headers=NO_STORE)
 
 
 @platform_router.patch(

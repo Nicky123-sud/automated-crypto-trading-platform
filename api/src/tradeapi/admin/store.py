@@ -30,6 +30,7 @@ from tradeapi.logging import get_logger
 
 __all__ = [
     "AcceptResult",
+    "AccountListRow",
     "AdminAction",
     "Erasure",
     "Invitation",
@@ -44,6 +45,7 @@ __all__ = [
     "erase_user",
     "grant_viewer",
     "invitation_account_name",
+    "list_accounts",
     "list_users",
     "list_viewers",
     "purge_invitation_names",
@@ -106,6 +108,19 @@ class UserListRow:
     platform_role: str
     disabled: bool
     erased: bool
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class AccountListRow:
+    """One account for the platform owner (S2-24): no balance, order, position or key."""
+
+    id: UUID
+    name: str | None  # None: it does not open
+    owner_email: str | None  # None: the owner was erased, or it does not open
+    status: str
+    halted: bool | None  # None: the halt row is missing, so the state is unknown
+    level: str | None
     created_at: datetime
 
 
@@ -340,6 +355,53 @@ async def list_users(conn: AsyncConnection, actor: UUID, kek: bytes) -> list[Use
             dek = pii.unwrap(kek, user_id, key)
             email = pii.open_email(dek, user_id, pii.Sealed(bytes(ct), bytes(nonce)))
         rows.append(UserListRow(user_id, email, str(role), bool(disabled), bool(erased), created))
+    return rows
+
+
+async def list_accounts(conn: AsyncConnection, actor: UUID, kek: bytes) -> list[AccountListRow]:
+    """Every account, oldest first; the database checks the caller again.
+
+    A name or an email that does not open is left out and logged: it must not hide the accounts.
+    """
+    result = await conn.execute(
+        text(
+            "SELECT account_id, status, created_at, display_name, name_ct, name_nonce,"
+            " name_key_user, owner_id, email_ct, email_nonce, wrapped_dek, dek_nonce, kek_version,"
+            " halted, level FROM platform_accounts(:a)"
+        ),
+        {"a": actor},
+    )
+    rows = []
+    for r in result:
+        key = (
+            None
+            if r.wrapped_dek is None
+            else pii.WrappedKey(bytes(r.wrapped_dek), bytes(r.dek_nonce), r.kek_version)
+        )
+        name = email = None
+        try:
+            name = pii.account_name(
+                kek,
+                r.account_id,
+                plain=r.display_name,
+                sealed=None
+                if r.name_ct is None
+                else pii.Sealed(bytes(r.name_ct), bytes(r.name_nonce)),
+                owner_id=r.name_key_user,
+                owner_key=key,
+            )
+        except pii.PiiError:
+            log.error("account_name_unreadable", account_id=str(r.account_id))
+        if r.email_ct is not None and key is not None:
+            try:
+                dek = pii.unwrap(kek, r.owner_id, key)
+                sealed = pii.Sealed(bytes(r.email_ct), bytes(r.email_nonce))
+                email = pii.open_email(dek, r.owner_id, sealed)
+            except pii.PiiError:
+                log.error("account_owner_email_unreadable", account_id=str(r.account_id))
+        rows.append(
+            AccountListRow(r.account_id, name, email, r.status, r.halted, r.level, r.created_at)
+        )
     return rows
 
 

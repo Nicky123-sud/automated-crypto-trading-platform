@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0051 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048, 0049 follows 0051); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0052 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048, 0049 follows 0051, 0052 follows 0049); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -70,6 +70,17 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-29 S2-24 (#490): a page with every trading account, and switching one off or on (Claude Code, cloud session)
+- **Objective:** the platform owner sees every account in one list and can switch one off or on in the browser.
+- **Implementation completed:** migration 0052 (`platform_accounts`, read only); `GET /api/v1/platform/accounts`; the page **Accounts** in the admin menu with **Switch off** and **Switch on**, each with the existing security-key step-up.
+- **Technical decisions:** the dialog's text comes from the code: nothing is sold; a running bot keeps its positions, stops and exits; a bot that starts again while the account is off gets no approved configuration, so only the stops still sell; the monitor watches active accounts only. The owner is warned before switching off their own account. The answer has no halt reason; that is on the Emergency stop page.
+- **Files changed:** `db/migrations/versions/0052_platform_accounts.py`, `api/src/tradeapi/admin/`, `web/src/features/accounts/`, menu, step-up list, tests, RUNBOOK, RUN_IN_BROWSER, SECURITY_CONTROLS, THREAT_MODEL (B-40), SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Tests executed:** see the pull request.
+- **Security findings:** none open. `api_app` gets one new function; no policy or table grant changes.
+- **Known limitations:** no alert is sent about an account that is switched off, although its bot may still hold positions.
+- **Outstanding dependencies:** independent review and the owner's merge word (critical: access rights, a migration with a grant).
+- **Next recommended task:** S2-25 (#491).
 
 ## 2026-12-29 Tickets for the admin side and the official website (#490 to #494, #499, #500) (Claude Web, cloud session)
 - **Objective:** the owner asked on 29 Dec 2026 for a complete admin side and an official website; find what is missing and file it.
