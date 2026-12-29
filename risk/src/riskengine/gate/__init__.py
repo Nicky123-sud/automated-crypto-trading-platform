@@ -11,8 +11,8 @@ only the first. A check that raises refuses with ``<check>_error``.
 (``permission_gate_config_unreadable``). An input the service does not have yet refuses with
 ``<check>_input_unavailable``: nothing is assumed. No threshold is approved yet, so
 every entry is refused here, with every reason. ``riskengine.market`` measures the inputs of checks
-4, 5 and 6 for a practice account (ADR-019); the others still have no source, except
-``config_effective``.
+4, 5 and 6 for a practice account (ADR-019), and ``riskengine.losses`` those of check 2; the others
+still have no source, except ``config_effective``.
 
 The checks (ADR-008):
 

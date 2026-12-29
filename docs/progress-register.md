@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0047 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0047 and 0050 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -82,6 +82,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** critical (a financial calculation): an independent review and the owner's "merge N". No calibration is made before it is on `main`.
 - **Next recommended task:** the calibration on the owner's computer.
 
+## 2026-12-29 S4-28 (#426), ADR-019 question 5: a strategy's losses since the owner's approval (Claude Code, cloud session)
+- **Objective:** the permission gate's pause check gets its two inputs for a practice account.
+- **Implementation completed:** `riskengine.losses` measures the loss as a share of the allocation and the losses in a row, both from the moment the approved version took effect. Migration 0050 keeps the lowest equity of each day.
+- **Technical decisions:** the owner chose on 29 Dec 2026, 06:27 UTC, on a decision card ("Use all four"): losses count from the approval, and only a new approval ends a pause. So both values are the worst since the start and need no stored "paused" mark that could be cleared. The loss comes from the recorded equity, which holds open positions at the bid and all fees. A position of another strategy held since the start makes both unknown.
+- **Files changed:** `risk/src/riskengine/losses.py`, `app.py`, the gate's docstring, migration 0050, `risk/e2e/`, tests, RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Tests executed (VERIFIED, cloud session):** risk suite and database suite pass, with the service's own routes on PostgreSQL: an open loss, a price that comes back, a win after two losses, a new approval, the feed off at the start, another strategy, another account, a testnet account, each day since the start. Reading 180 days of equity value by value took 0.22 s; with the daily rows the read takes about 2 ms. The practice run passes with thresholds set for this check in the service that is not stubbed.
+- **Security findings:** none. No service may write the new table.
+- **Known limitations:** no threshold is approved (#64), so the check still refuses every entry. Two strategies approved for one account would block each other: as soon as one buys, the other's losses are unknown (TD-78, to settle before two are approved; a bot runs one today, ADR-018). A trade counts as finished only when nothing of the coin is held. Testnet accounts have no source yet (S4-24).
+- **Outstanding dependencies:** none. Critical (risk engine, a migration): the independent review passed, and the owner approved the merge on 29 Dec 2026, 11:52 UTC, once every check is green.
+- **Next recommended task:** the G2 record (ADR-019 questions 3 and 4) of #426.
+
 ## 2026-12-29 TD-75 (#462): the bot gives back an approval it will not use (Claude Code, cloud session)
 - **Objective:** a pair is free at the bot's next try when its approval arrived too late or was dropped, and exposure never counts less than what the bot can still buy.
 - **Implementation completed:** the bot's client forgets such an approval and reports its request at the start of the next loop, before the next entry is asked for. New route `POST /v1/practice/unused-approvals`, migration 0047 (`practice_unused_approvals`, one function, one trigger on two tables, and `practice_exposure` replaced). The service's books and the dashboard's exposure use the same condition.
@@ -136,6 +147,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** limits per account do not apply in backtests. No password-only way: without a security key the limits cannot be changed.
 - **Outstanding dependencies:** none; Part A is on `main` (PR #477). The independent review passed; critical (risk limits, a route with the security key), and the owner approved the merge on 28 Dec 2026 (23:52 UTC, on a decision card), once every check is green, `risk-limits.keys.spec.ts` among them.
 - **Next recommended task:** #450 and the exchange snapshot of #424 keep their place in the merge order.
+
+## 2026-12-28 Runs on the owner's laptop: candles, login limit, practice test on Windows (#323, #324, #127, #335, #332, #41) (Claude Code, laptop session)
+- **Objective:** the evidence that only the owner's computer can give, while the owner is away.
+- **Implementation completed:** no code. Everything is in [2026-12-28-laptop-runs.md](evidence/laptop/2026-12-28-laptop-runs.md).
+- **Files changed:** that file and this entry.
+- **Tests executed (VERIFIED, laptop):** 15m and 4h downloaded for the three pairs; the second run inserted 0 rows in all six series. The login limit counts two addresses apart and ignores forged ones. Practice test on Windows: **NOT PASSED**, twice; in the second run 15 of 20 recovery cases passed. The refusals part then passed on its own, 23 of 23.
+- **Results:** #323 criterion 1 is shown. #335 stays open. The 24-hour (#324, #41) and 72-hour (#332) runs are under way and prove nothing yet.
+- **Security findings:** none.
+- **Known limitations:** the laptop ran the long tests at the same time, with about 0.45 GB of memory free. The chart (#323 criterion 2) needs the owner's sign-in.
+- **Outstanding dependencies:** the findings have tickets: the slow check for missing candles (#464, fixed), a late approval that keeps a pair refused for up to 15 minutes (#462, fixed after these runs) and the hour of 24 March 2023 that Binance never traded (#463). The declared backtests start earlier, so that the warm-up candles come first. The owner decided on 29 Dec 2026 that the two-address test counts for #127, which is closed.
+- **Next recommended task:** repeat `practice-test --all` when the long runs are over and the normal stack is stopped.
 
 ## 2026-12-28 TD-67 Part A (#447): an account's own stricter risk limits, database and risk service (Claude Web, cloud session)
 - **Objective:** an account's owner can lower their own risk per trade, daily loss and drawdown. 0.5%, 2% and 10% stay the most that is ever allowed.
