@@ -169,6 +169,28 @@ def test_the_bots_word_never_makes_a_test_count(desk: Desk) -> None:
     assert said(desk.ask(version, code_sha256=tested)) == NO_PASS
 
 
+def test_the_code_is_read_once_for_each_request(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The decision under the account's lock uses the same reading; the next request a new one."""
+    reads: list[str] = []
+    real = Deployed.code_hash
+
+    def counted(self: Deployed, strategy: str) -> str | None:
+        reads.append(strategy)
+        return real(self, strategy)
+
+    monkeypatch.setattr(Deployed, "code_hash", counted)
+    one = desk.deployed.for_one_request()
+    assert one.code_hash(STRATEGY) == one.code_hash(STRATEGY)
+    assert reads == [STRATEGY]
+    version, named = desk.approve(desk.record(code=desk.code)), desk.code
+    reads.clear()
+    for _ in range(2):
+        assert said(desk.ask(version, code_sha256=named)) == PASSED
+    assert reads == [STRATEGY] * 2
+
+
 def test_code_the_service_cannot_read_is_unknown(desk: Desk, tmp_path: Path) -> None:
     version = desk.approve(desk.record())
     named = desk.code

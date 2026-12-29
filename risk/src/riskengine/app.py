@@ -347,6 +347,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                     failures=dict(app.state.auth_failures),
                 )
                 return _refusal([UNAUTHENTICATED], status=401)
+            code = None if deployed is None else deployed.for_one_request()  # read once
             return await _approve(
                 body,
                 engine,
@@ -354,7 +355,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 started,
                 lambda: utc(now()),
                 caller=_caller(request),
-                inputs=_Inputs(limits, practice_filters or {}, adjust, since, gate, deployed),
+                inputs=_Inputs(limits, practice_filters or {}, adjust, since, gate, code),
                 environment=environment(),
                 failures=app.state.auth_failures,
             )

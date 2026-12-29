@@ -199,10 +199,13 @@ class Launcher:
         """S4-28: the hash of the very files the bot is about to load. The risk service compares it
         with its own; a missing or different one only ever refuses entries."""
         folders = [Path(package.__path__[0]) for package in (engine.strategy, tradecore)]
+        started = time.monotonic()
         try:
-            return strategy_code_hash(
+            found = strategy_code_hash(
                 work / "strategies" / f"{plan.strategy}.py", folders, self.settings.image
             )
+            say(f"hashed the strategy code in {(time.monotonic() - started) * 1000:.0f} ms")
+            return found
         except (StrategyCodeError, OSError) as error:
             say(f"the code cannot be hashed ({error}); the risk service refuses every entry")
             return None

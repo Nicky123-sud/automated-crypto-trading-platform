@@ -30,6 +30,7 @@ import copy
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import sqlite3
@@ -233,6 +234,7 @@ class Run:
         self.bot_db = self.work / "user_data" / "tradesv3.dryrun.sqlite"
         self.asked: set[Decimal] = set()  # the stops of this script's own direct requests
         self.tested: dict[str, Any] | None = None  # the stored strategy test
+        self.code = DEPLOYED.code_hash(STRATEGY)  # what the bot runs, and what was "tested"
         self.version = 0  # of the approved configuration the direct requests name
         self.risk_since = datetime.now(UTC)  # the risk service's last start
         self.longest = 0.0  # seconds between two of the bot's reports, as the database saw them
@@ -505,7 +507,7 @@ class Run:
                 "tested": {
                     "strategy": STRATEGY,
                     "timeframe": CANDLES,
-                    "code_sha256": DEPLOYED.code_hash(STRATEGY),
+                    "code_sha256": self.code,
                 },
                 "windows": [{"params": {"signal_volume": SIGNAL_VOLUME}}],
                 "by_pair": dict.fromkeys(PAIRS, passed),
@@ -713,7 +715,7 @@ class Run:
             account_id=str(self.account),
             strategy=STRATEGY,
             config_version=str(self.version),
-            code_sha256=code or DEPLOYED.code_hash(STRATEGY),
+            code_sha256=code or self.code,
         )
 
     def direct(
@@ -1090,6 +1092,9 @@ class Run:
         self.check("the running bot was never called silent", self.rows(silences)[0][0] == 0)
         self.check("and its launcher never ended it as silent", not self.said("; ending it"))
         pause = f"{self.longest:.0f} s"
+        hashed = re.findall(r"hashed the strategy code in \d+ ms", control("logs", BOT))
+        # On Windows the bot's container reads these files from the computer's own disk.
+        say(f"NOTE  the bot's launcher {', '.join(hashed) or 'did not hash the strategy code'}")
         say(f"NOTE  its longest pause between two reports, its restarts included  [{pause}]")
         halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
         control("kill", BOT)
