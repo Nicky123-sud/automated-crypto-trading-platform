@@ -114,6 +114,7 @@ INSTANCE_STATE = (
     "_signals_failed",
     "_signals_late",
     "_signals_at_exit",
+    "_unused_waiting",
 )
 
 

@@ -113,6 +113,7 @@ class RiskServiceTests(unittest.TestCase):
             "/v1/approvals": APPROVE,
             "/v1/halt-check": CLEAR,
             "/v1/practice/heartbeat": heard,
+            "/v1/practice/unused-approvals": heard,
         }
         Service.seen = []
         Service.sign_answers = True
@@ -202,6 +203,56 @@ class RiskServiceTests(unittest.TestCase):
         self.assertEqual(self.stake(instance), 0.0)
         self.assertIs(self.confirm(instance, 0.001), False)
         self.assertEqual([p for p, _, _ in Service.seen], ["/v1/approvals"])
+
+    # TD-75: an approval the bot will not use ----------------------------------------------
+
+    def given_back(self) -> list[str]:
+        path = "/v1/practice/unused-approvals"
+        return [sent["request_id"] for p, _, sent in Service.seen if p == path]
+
+    def test_an_entry_freqtrade_dropped_is_given_back_in_the_next_loop(self) -> None:
+        instance = self.strategy()
+        stake = self.stake(instance)  # and Freqtrade never asks to confirm it
+        asked = Service.seen[0][2]["request_id"]
+        instance.bot_loop_start(START)
+        instance.bot_loop_start(START)
+        self.assertEqual(self.given_back(), [asked])
+        self.assertIs(self.confirm(instance, stake / 100.0), False)
+
+    def test_a_confirmed_entry_is_not_given_back(self) -> None:
+        instance = self.strategy()
+        self.assertIs(self.confirm(instance, self.stake(instance) / 100.0), True)
+        instance.bot_loop_start(START)
+        self.assertEqual(self.given_back(), [])
+
+    def test_an_entry_whose_approval_cannot_be_kept_is_given_back(self) -> None:
+        instance = self.strategy()
+        amount = self.stake(instance) / 100.0
+        asked = Service.seen[0][2]["request_id"]
+        with mock.patch.object(type(instance), "_save_entry", side_effect=OSError("disk")):
+            self.assertIs(self.confirm(instance, amount), False)
+        self.assertEqual(instance._pending_approvals(), {})
+        instance.bot_loop_start(START)
+        self.assertEqual(self.given_back(), [asked])
+
+    def test_an_undelivered_give_back_is_said_once_and_never_reaches_freqtrade(self) -> None:
+        instance = self.strategy()
+        self.stake(instance)
+        Service.answers["/v1/practice/unused-approvals"] = (503, {"recorded": False})
+        with self.assertLogs(base_module.log, "WARNING") as logs:
+            instance.bot_loop_start(START)
+            instance.bot_loop_start(START)
+            with mock.patch.object(HttpRiskClient, "return_unused", side_effect=ValueError("x")):
+                instance.bot_loop_start(START)
+        said = [line for line in logs.output if "unused_approvals_unreported" in line]
+        self.assertEqual([line.split()[-1] for line in said], ["count=1", "error=ValueError"])
+        self.assertEqual(len(self.given_back()), 2)  # sent every loop, said once
+
+    def test_a_backtest_gives_nothing_back(self) -> None:
+        instance = self.strategy(RunMode.BACKTEST)
+        self.stake(instance)
+        instance.bot_loop_start(START)
+        self.assertEqual(Service.seen, [])
 
     def test_f1_an_unsigned_answer_gives_no_stake_and_no_confirmation(self) -> None:
         Service.sign_answers = False
