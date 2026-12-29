@@ -99,7 +99,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, configuration, market, monitor, notify, practice
+from riskengine import auth, configuration, exchange_rules, market, monitor, notify, practice
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -449,6 +449,10 @@ class _Inputs:
             marks = await practice.read_marks(conn)
             found = practice.exposure(books, marks, now)
             pre = pre_trade(self.limits, state, exposure=found, rules=self.practice_filters)
+            ours = self.practice_filters.get(request.symbol)
+            if ours is not None:
+                theirs = (await exchange_rules.read_rules(conn)).get(request.symbol)
+                pre = replace(pre, rules_refusal=exchange_rules.refusal(ours, theirs, now))
         pre = replace(pre, gate=self.gate)
         if conn is not None:
             approved = await configuration.in_force(conn, request.account_id, now)

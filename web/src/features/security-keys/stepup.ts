@@ -24,6 +24,8 @@ export type Action =
   | "platform.user.enable"
   | "platform.user.password_reset"
   | "user.erase"
+  | "account.viewer.grant"
+  | "account.viewer.revoke"
   | "account.exchange_key.put"
   | "account.exchange_key.delete"
   | "strategy_config.approve"
@@ -40,6 +42,8 @@ export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" 
   "platform.user.enable": { title: "Enable a user", scope: "user" },
   "platform.user.password_reset": { title: "Make a password-reset link", scope: "user" },
   "user.erase": { title: "Erase a user's personal data", scope: "user" },
+  "account.viewer.grant": { title: "Give read-only access", scope: "account" },
+  "account.viewer.revoke": { title: "End read-only access", scope: "account" },
   "account.exchange_key.put": { title: "Save a testnet exchange key", scope: "account" },
   "account.exchange_key.delete": { title: "Delete the exchange key and stop the account", scope: "account" },
   "strategy_config.approve": { title: "Approve a strategy configuration", scope: "account" },

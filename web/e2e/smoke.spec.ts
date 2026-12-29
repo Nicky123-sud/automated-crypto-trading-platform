@@ -32,7 +32,7 @@ for (const path of ["/orders", "/not-trading", "/backtests"]) {
 }
 
 test("account data is refused without a session", async ({ page }) => {
-  for (const path of ["portfolio", "metrics", "halt", "bot", "system/health", "prices"]) {
+  for (const path of ["portfolio", "metrics", "halt", "bot", "system/health", "system/market-data", "prices"]) {
     expect((await page.request.get(`/api/v1/${path}`)).status(), path).toBe(401);
   }
 });

@@ -35,9 +35,19 @@ const KINDS: Record<string, readonly [what: string, advice: string]> = {
   stop_missing: ["An open position has no protective stop", "If the stop does not come back, halt the account. Exits stay possible."],
   halted: ["The system halted trading", "Read the reason in the halt banner before you clear the halt."],
   prices_stale: ["Prices could not be read", "Check the internet connection. New entries stop once the balance is too old."],
+  exchange_rules_changed: [
+    "Binance changed the order rules of a pair",
+    "No new entry is made for that pair until config/practice_filters.toml is updated. Exits go on.",
+  ],
   backup_failed: ["The last backup failed or is late", "Make a backup now."],
   disk_low: ["The disk is almost full", "Remove unused images in Docker Desktop."],
   memory_low: ["The memory is almost full", "Close other programs, or give Docker Desktop more memory."],
+};
+const RULES: Record<string, string> = {
+  tick_size: "the price step",
+  step_size: "the quantity step",
+  min_qty: "the smallest quantity",
+  min_notional: "the smallest order value",
 };
 const SEVERITIES: Record<string, string> = { warning: "Warning", critical: "Critical" };
 
@@ -52,6 +62,8 @@ function about(kind: string, detail: string | null): string | null {
   }
   if (kind === "bot_silent" && detail === "halted") return "The system halted the account because of it";
   if (kind === "stop_missing" && /^[a-z0-9]+_usdt$/.test(detail)) return detail.toUpperCase().replace("_", "/");
+  const rule = /^([a-z0-9]+)_usdt_(tick_size|step_size|min_qty|min_notional)$/.exec(detail);
+  if (kind === "exchange_rules_changed" && rule) return `${rule[1]?.toUpperCase()}/USDT, ${RULES[rule[2] ?? ""]}`;
   return plain(detail);
 }
 

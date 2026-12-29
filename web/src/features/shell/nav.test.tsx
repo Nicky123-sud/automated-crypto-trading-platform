@@ -1,5 +1,5 @@
 /** S2-15j (#283): one shell with the owner's 13 items, and a top bar that never guesses. */
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -64,6 +64,10 @@ describe("sidebar", () => {
     expect(isActive("/", "/orders")).toBe(false);
     expect(isActive("/orders", "/orders-old")).toBe(false);
     expect(pageTitle("/backtests/run-1")).toBe("Research & backtests");
+    expect(pageTitle("/no-such-page")).toBe("Page not found");
+    for (const { name } of readdirSync(PAGES, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      expect(pageTitle(`/${name}`), name).not.toBe("Page not found");
+    }
   });
 });
 
