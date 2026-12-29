@@ -4,7 +4,7 @@
 
 | Item | Value |
 |---|---|
-| State read | GitHub and `main` at `2650344b`, 29 Dec 2026, about 05:50 UTC |
+| State read | GitHub and `main` at `5122226b`, 29 Dec 2026, about 08:50 UTC |
 | Written by | Claude Code (cloud session). It is not an independent review |
 | Basis | [PHASE_04_RISK_EXECUTION.md](../roadmap/phases/PHASE_04_RISK_EXECUTION.md), [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md) sections 2 and 4, and the GitHub milestone |
 | Replaces | Nothing. [phase-04-status.md](phase-04-status.md) stays as the status of 24 Dec 2026 |
@@ -13,7 +13,7 @@ Labels: **VERIFIED** means looked up for this report in the code, in a CI log or
 
 ## 1. Verdict and reasons
 
-Of 57 issues in the milestone, 36 are closed and 21 are open. One of the 21 is this report. In **practice mode**, with simulated money, the risk checks work end to end with the real bot. The verdict is **awaiting**, because the exit criteria are about the exchange testnet, and nothing has run there:
+Of 58 issues in the milestone, 37 are closed and 21 are open. One of the 21 is this report. In **practice mode**, with simulated money, the risk checks work end to end with the real bot. The verdict is **awaiting**, because the exit criteria are about the exchange testnet, and nothing has run there:
 
 1. the kill-switch drill (#73) has not been run, and the ladder it tests (#66) is not built;
 2. no record shows an order placed on the testnet: every such run needs the owner's testnet key and their word for that run;
@@ -26,12 +26,12 @@ It is not a fail: no exit criterion was tested and missed.
 
 | Criterion | State | Evidence, or what is missing |
 |---|---|---|
-| Risk tests pass with coverage met (risk 80%, financial 95%) | **Met (VERIFIED)** | Section 3: risk 98.83%, `tradecore` 99.41%, ledger 98.54% |
+| Risk tests pass with coverage met (risk 80%, financial 95%) | **Met (VERIFIED)** | Section 3: risk 98.86%, `tradecore` 99.41%, ledger 98.54% |
 | Boundary tests at 1.99 / 2.00 / 2.01% daily loss | **Met (VERIFIED)** | `risk/tests/test_daily_loss.py` |
 | Boundary tests at the floor | **Met (VERIFIED)** | `risk/tests/test_adversarial_db.py::test_the_floor_holds_at_full_precision`: at 9,000 and just below it, for a start of 10,000 |
 | Testnet: duplicate request gives one order | **Not run** | The test exists (`engine/tests/test_testnet_orders.py`) and is skipped without the owner's key. With a simulated exchange it passes |
 | Testnet: restart in the middle of an order | **Not run** | As above |
-| Testnet: partial fill | **Not run, and no testnet test forces one** | That file covers a duplicate, a restart, an amendment and a fill, which the testnet may or may not split. Partial fills are tested with a simulated exchange, and in practice mode |
+| Testnet: partial fill | **Not run** | The test exists since #474: it buys a little more than the best offer. It is skipped without the owner's key, and when that offer is too large for its limit of 36 USDT of testnet money. Partial fills are tested with a simulated exchange, and in practice mode |
 | Every entry has a resting stop on the exchange | **Not met** | #69 waits for the owner's M19 probe (#12). In practice mode the bot's simulated stops are checked and a missing one raises an alert |
 | Risk service down: entries refused, exits still possible | **Met in practice mode (VERIFIED)** | `practice recovery` job: the risk service is killed at 5 steps of a trade |
 | Signal to order under 2 seconds (NFR-02) | **NOT VERIFIED** | No measurement was found. S4-09's entry in the progress register says the same |
@@ -46,24 +46,24 @@ It is not a fail: no exit criterion was tested and missed.
 | Criterion (ACCEPTANCE_CRITERIA section 4, A53) | On the testnet | What CI shows today, with a simulated exchange or practice mode |
 |---|---|---|
 | Halt written within 5 s | Not run | Halts are written and persist; the time is not measured |
-| Every open entry cancelled and its end verified within 10 s | Not run | A halt cancels a waiting practice entry (2 s in this run) |
+| Every open entry cancelled and its end verified within 10 s | Not run | A halt cancels a waiting practice entry (1 s in this run) |
 | Confirmed stops stay in place; no automatic sale | Not run | Cancel on halt touches buy orders only (`db/tests/test_halt_cancel.py`). The rest is #66, not built |
-| First alert within 60 s | Not run | A killed bot raised its first alert after 53 s in this run, in the platform's own list. Telegram stays off until the owner configures it |
+| First alert within 60 s | Not run | A killed bot raised its first alert after 47 s in this run, in the platform's own list. Telegram stays off until the owner configures it |
 | Crash feed, frozen exchange, partial fills | Not run | Killed services and partial fills run in practice mode; a frozen exchange does not |
 | The halt survives a restart; only the owner clears it, with their key | Not run | `db/tests/test_halt.py`, `api/tests/halt/test_halt_routes.py` |
 
 ## 3. Results from one complete CI run
 
-[Run 52453692755](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/52453692755) of PR #473, 29 Dec 2026. The files of its head (`64cf505b`) and of `main` at `2650344b` are identical (`git diff` is empty). Every job succeeded. The numbers below are copied from its logs.
+[Run 52479688226](https://github.com/Nicky123-sud/automated-crypto-trading-platform/actions/runs/52479688226) of PR #474, 29 Dec 2026. The files of its head (`bf5a6606`) and of `main` at `5122226b` are identical (`git diff` is empty). Every job succeeded. The numbers below are copied from its logs.
 
 | Check | Result |
 |---|---|
-| Risk service tests | 1,041 passed; coverage 98.83% (gate 80%) |
-| Shared, engine and governance tests | 5,071 passed, 76 skipped; `tradecore` coverage 99.41% (gate 95%). Four of the skipped tests place testnet orders and run only on the owner's machine |
+| Risk service tests | 1,097 passed; coverage 98.86% (gate 80%) |
+| Shared, engine and governance tests | 5,120 passed, 79 skipped; `tradecore` coverage 99.41% (gate 95%). Five of the skipped tests place testnet orders and run only on the owner's machine |
 | Ledger tests | 63 passed; coverage 98.54% (gate 95%) |
-| Database tests | 1,081 passed |
+| Database tests | 1,134 passed |
 | Practice end to end | 81 checks passed: real dry-run bot, risk service, price feed and dashboard. Among them the 2% daily loss, the 60% cap, cancel on halt, and a killed bot |
-| Practice refusals | 23 of 23 cases passed. 11 check a limit or a rule; 12 switch one control off and prove that the test then fails |
+| Practice refusals | 29 of 29 cases passed. 14 check a limit or a rule; 15 switch one control off and prove that the test then fails |
 | Practice recovery | 20 of 20 cases passed: risk service, price feed, bot and database, each killed at 5 steps of a trade |
 | Container health and dry-run guard | Passed |
 | Trivy | 0 fixable critical or high findings in each of our 7 images; 13 in the third-party Freqtrade image |
@@ -81,7 +81,7 @@ All of this is simulated money. The prices in these runs are made up, so they sh
 | #73 kill-switch drill | #66 and #69 first, then the drill and its written result | The owner runs it and records it | Not without changing the exit criterion |
 | #69 stop on the exchange | The M19 probe (#12) with a testnet key, then the code | The owner starts the probe; then Claude builds | Not without changing the exit criterion |
 | #66 L3 ladder | The code. It needs #69's result. Today equity at the floor refuses entries; it does not raise L3, and the owner's button raises L2 | Claude, after #69 | No: the drill tests it |
-| #68 order lifecycle | The four testnet tests that exist, and one that forces a partial fill | Claude writes the missing one; the owner runs them | Not without changing the exit criterion |
+| #68 order lifecycle | The run of the five testnet tests, one of which forces a partial fill | The owner runs them | Not without changing the exit criterion |
 | #67 and #217 risk client and halt check | An entry refused while halted, on the testnet. The testnet path of the bot (#329) does not exist yet | Claude builds #329 after its ADR is approved; the owner runs it | Yes. Practice mode covers the same code |
 | #235 cancel on halt | A testnet test (not written) and its run. In practice mode the cancel is wired and tested | Claude writes it; the owner runs it | Yes, into the drill #73 |
 | #70 reconciler | Part B: is a stop there for each position, the schedule for testnet accounts, and a run with a planted difference | Claude after #69; the owner runs it | No: the drill reconciles |
@@ -94,16 +94,16 @@ All of this is simulated money. The prices in these runs are made up, so they sh
 | Issue | What exactly is missing | Who | Can the owner defer it? |
 |---|---|---|---|
 | #64 permission gate, Part B | The threshold values. The owner wants the calibration and the backtests first (A70) | The laptop's runs, then the owner | Yes, but until then every real entry is refused |
-| #426 inputs of the gate | Answers to questions 3, 5, 6 and 7 of [ADR-019](../adr/ADR-019-permission-gate-inputs.md), and the sideways rule (#223). The market inputs are merged | The owner, then Claude | As #64 |
+| #426 inputs of the gate | The market inputs are merged. The owner chose the rules for the strategy test, the pause, the edge and the market types on 29 Dec 2026 (A78); their code is written, not merged. Still open: which settings a passed test stands for, whether a pair may pass alone, the trading cost ([ADR-019](../adr/ADR-019-permission-gate-inputs.md) questions 2 and 4) and the sideways rule (#223) | The owner, then Claude | As #64 |
 | #425 stop distance | A smallest and a largest value, after the strategy runs of #424 | The owner | Yes, but until then every real entry is refused |
 | #71 capital ledger, Part B | The split ratio (O1), and before it: no instruction while halted, sweeps known to the loss checks, a way to record deposits | Claude for the three rules; the owner for the ratio | Yes. A70 keeps the ratio unset, and no instruction is made meanwhile |
-| #462 unused approval | The owner's choice between the ways in the ticket. Until then a late approval blocks its pair for up to 15 minutes, which is on the safe side | The owner, then Claude | Yes |
+| #462 unused approval | The owner chose on 29 Dec 2026 that the bot reports it (A79). Built and reviewed, not merged. Until then a late approval blocks its pair for up to 15 minutes, which is on the safe side | The owner's "merge N" | Yes |
 
 ### Work without a choice
 
 | Issue | What exactly is missing | Who | Can the owner defer it? |
 |---|---|---|---|
-| #447 stricter limits for an account | Built and reviewed in two parts; the owner approved the merge on 28 Dec 2026. It goes in when its checks are green | Claude | Not needed |
+| #480 losses for each strategy | With two strategies on one account, neither one's losses can be told apart, so the gate refuses. A bot runs only one strategy today (ADR-018) | Claude, once it is needed | Yes |
 | #72 adversarial suite | Three parts are merged. Missing: tests for #66, #69 and #70 Part B once they exist, and the separate required CI job the ticket asks for (the tests run inside other required jobs). The nine goals were not compared one by one for this report: NOT VERIFIED | Claude | The part for #66 and #69 follows them |
 | #452 next Freqtrade release | A release after 2026.11. PyPI showed none on 29 Dec 2026 | Claude, when it exists | Yes. The owner accepted the 13 findings only until that release |
 
@@ -178,15 +178,16 @@ The commit is the one on `main`. The last column names the test files that chang
 | TD-62 | [#420](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/420) | An entry right after a losing sale is judged on the equity from before it | Closed 2026-12-27 | [#421](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/421) `9616d0a` | `risk/tests/test_practice_db.py`, `risk/e2e/practice_run.py`, `risk/e2e/practice_screens.py` |
 | S4-27 | [#425](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/425) | Smallest and largest allowed stop distance: approved values and where they are read | **Open** | None | None yet |
 | S4-28 | [#426](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/426) | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge | **Open** | [#438](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/438) `e53a2e1`, [#443](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/443) `b0052b8` | `risk/tests/test_market.py`, `risk/tests/test_market_inputs_db.py` |
-| TD-67 | [#447](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/447) | An account can choose stricter risk limits than the platform | **Open** | None | None yet |
+| TD-67 | [#447](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/447) | An account can choose stricter risk limits than the platform | Closed 2026-12-29 | [#477](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/477) `7767438`, [#479](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/479) `7e7955f` | `db/tests/test_account_limits.py`, `risk/tests/test_account_limits_db.py`, `risk/e2e/practice_refusals.py` |
 | TD-69 | [#449](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/449) | Notice when Binance changes the order rules of a pair | Closed 2026-12-29 | [#468](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/468) `4c1cf75` | `risk/tests/test_market_inputs_db.py`, `risk/tests/test_practice_db.py`, `risk/tests/test_exchange_rules.py` |
 | TD-72 | [#452](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/452) | Move to the next Freqtrade release and look at the 13 accepted findings again | **Open** | None | None yet |
 | TD-75 | [#462](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/462) | An approval the bot never used stops blocking its pair | **Open** | None | None yet |
+| TD-78 | [#480](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/480) | Two strategies on one account each count their own losses | **Open** | None | None yet |
 
 ## 8. What would turn this into a pass
 
 1. The owner's testnet key on their own machine, and the M19 probe (#12).
-2. #69, then #66, #70 Part B and the missing tests of #68 and #235, built and run on the testnet.
+2. #69, then #66, #70 Part B and the missing test of #235, built; then these and the five tests of #68 run on the testnet.
 3. The kill-switch drill (#73) run by the owner, with every criterion of section 2 met.
 4. The gate's thresholds (#64) approved, or deferred in writing.
 5. Every other open issue closed, or deferred by the owner in writing, each by number.
