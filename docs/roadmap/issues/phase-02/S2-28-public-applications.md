@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-28 |
 | Phase | 2: Backend and owner dashboard |
-| State | **REFINED**, filed 29 Dec 2026 on the owner's decision. READY once Claude Web marks it; the switch stays off (see "Before it goes live") |
+| State | **READY for step 1 only, the ADR** (marked by Claude Web on 29 Dec 2026). The code becomes READY once the owner has merged that ADR and #490, #491, #492 and #499 are in. The switch stays off (see "Before it goes live") |
 | GitHub | #500 |
 | Labels | `priority:high`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | S2-24 (#490), S2-25 (#491), S2-26 (#492), S6-18 (#499, the mail sender) |
@@ -22,7 +22,7 @@ The owner wants people to be able to ask for an account themselves, and to keep 
 VERIFIED at `0d24a6b`: the only way in is an invitation (`POST /api/v1/platform/invitations`, then `/invite`), which makes the login and the account when it is accepted. Nothing public takes an application.
 
 ## Detailed instructions
-1. **First, an ADR** (next free number) that amends ADR-012 point 7, with a decision register row and an update of the threat model. The owner approves it by merging. No code before that.
+1. **First, an ADR** (ADR-021) that amends ADR-012 point 7, with a decision register row and an update of the threat model. The owner approves it by merging. No code before that.
 2. **Apply** (`/apply`, public): email address and the name for the account. No password, no exchange key, no identity papers, no free text. The page says that an application is not an account, that the platform never holds money, and links the risk notice and the privacy notice.
 3. **Check the email:** a one-time link through the S6-18 sender. Only a confirmed application reaches the platform owner. An unconfirmed one is deleted after 24 hours.
 4. **The same answer always** (A50): the page never tells whether an address already has a login, an application or a refusal.
