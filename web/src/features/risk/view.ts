@@ -106,7 +106,7 @@ const SEVERITIES: Record<string, string> = { info: "Information", warning: "Warn
 const named = (words: Record<string, string>, word: string): string =>
   (Object.hasOwn(words, word) ? words[word] : undefined) ?? text(word).replaceAll("_", " ");
 
-function part<T>(from: { status: string; reason: string | null }, data: T): Part<T> {
+export function part<T>(from: { status: string; reason: string | null }, data: T): Part<T> {
   return from.status === "known" ? { known: true, data } : { known: false, reason: reasonText(from.reason) };
 }
 

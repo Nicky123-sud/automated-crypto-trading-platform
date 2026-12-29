@@ -15,6 +15,10 @@ reach an exchange, and no key is used.
 It uses a throwaway database only: it creates an account and refuses a database that already has
 users. About eight minutes; exit code 0 only if every check passed.
 
+``afrikafx practice-test`` runs this in a container (S7-09 Part C, scripts/afrikafx_practice.py).
+Then ``PRACTICE_WORK`` names the folder it shares with the bot, and with ``PRACTICE_ASK`` it asks
+the tool that started it to stop or start the bot: see ``practice_bot``.
+
 With ``--screens`` (S7-09, #335) the API and the dashboard run beside it, and Playwright compares
 the screens with the books at three moments: see ``practice_screens``.
 """
@@ -34,7 +38,8 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,6 +59,14 @@ from engine.practicefeed.__main__ import Feed  # noqa: E402
 from engine.practicefeed.market import LEVELS  # noqa: E402
 from engine.strategy.risk_client import EntryRequest  # noqa: E402
 from engine.strategy.risk_http import HttpRiskClient  # noqa: E402
+from practice_bot import (  # noqa: E402
+    ACTIONS,
+    ASK,
+    BOT,
+    RISK_PORT,
+    STRATEGY,
+    bot_command,
+)
 from practice_screens import Screens  # noqa: E402
 from riskengine.configuration import Configuration, config_hash  # noqa: E402
 from riskengine.equity import Mark  # noqa: E402
@@ -61,18 +74,11 @@ from sqlalchemy import create_engine, make_url, text  # noqa: E402
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 
 D = Decimal
-IMAGE: Final = (
-    "freqtradeorg/freqtrade:2026.11"
-    "@sha256:a12ed0f7fa242f963a55bd3e55bc261f225f9cad9ee6164965ab8d45e3060837"
-)
 CAPITAL: Final = 10_000
 CAPS: Final = (D("0.30"), D("0.60"))
-RISK_PORT, MARKET_PORT, GATE_PORT = 18100, 18200, 18101
-BOT: Final = "practice-e2e-bot"
+MARKET_PORT, GATE_PORT = 18200, 18101
+ASKED: Final = os.environ.get("PRACTICE_ASK") == "1"  # S7-09 Part C: no Docker of its own
 PAIRS: Final = ("BNB/USDT", "BTC/USDT", "ETH/USDT")
-STRATEGY: Final = "practice_loop"
-TRADED: Final = ROOT / "risk" / "e2e" / "strategies" / f"{STRATEGY}.py"
-CASH: Final = ROOT / "engine" / "user_data" / "strategies" / "no_signal_strategy.py"
 CANDLES: Final = "5m"  # the approved size; the strategy's code says 1d, the settings 1m
 SIGNAL_VOLUME: Final = "137.2468"  # the approved parameter: private, so it may be in no log
 
@@ -88,6 +94,9 @@ class Market:
         self.halted: set[str] = set()  # pairs the exchange says are not trading, to the feed only
         self.candle_size = ""  # of the last candles asked for
         self.falls: dict[str, D] = {}  # the price just after the next order book of a pair
+        self.open = threading.Event()  # not set: every question waits for its answer
+        self.open.set()
+        self.asked = 0.0  # when the last question came
         # The price of a pair from the moment the bot next looks at its resting stop. Freqtrade asks
         # for 20 levels only there; if the price fell between that look and the bot's own price
         # check, the bot would rightly sell at market, and the stop would not be what is tested.
@@ -97,6 +106,19 @@ class Market:
         self.info = json.loads(info.read_text("utf-8"))
         self.rule("BNBUSDT", "PRICE_FILTER", tickSize="0.10000000", minPrice="0.10000000")
         self.steps: dict[str, str] = {}  # a quantity step the exchange changed, to the feed only
+
+    @contextmanager
+    def still(self) -> Iterator[None]:
+        """What happens meanwhile, happens between two rounds of the bot. A round is a burst of
+        questions once a second, so a short silence is its end; the next one waits for its answer.
+        """
+        while time.monotonic() - self.asked < 0.3:
+            time.sleep(0.02)
+        self.open.clear()
+        try:
+            yield
+        finally:
+            self.open.set()
 
     def answer(self, path: str, query: dict[str, list[str]]) -> Any:
         name = path.rsplit("/", 1)[-1]
@@ -172,6 +194,8 @@ class Market:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
+                market.asked = time.monotonic()
+                market.open.wait(20)
                 parts = urlsplit(self.path)
                 try:
                     found = market.answer(parts.path, parse_qs(parts.query))
@@ -182,8 +206,9 @@ class Market:
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+                with suppress(ConnectionError):  # a killed bot does not wait for its answer
+                    self.end_headers()
+                    self.wfile.write(body)
 
             def log_message(self, *_: object) -> None:
                 return None
@@ -201,7 +226,8 @@ class Run:
         self.market = Market()
         self.key = secrets.token_urlsafe(32)
         self.account = uuid.uuid4()
-        self.work = Path(tempfile.mkdtemp(prefix="practice-e2e-"))
+        shared = os.environ.get("PRACTICE_WORK")
+        self.work = Path(shared or tempfile.mkdtemp(prefix="practice-e2e-"))
         self.bot_db = self.work / "user_data" / "tradesv3.dryrun.sqlite"
         self.asked: set[Decimal] = set()  # the stops of this script's own direct requests
         self.version = 0  # of the approved configuration the direct requests name
@@ -555,41 +581,25 @@ class Run:
         api = f"http://127.0.0.1:{MARKET_PORT}/api/v3"
         config["exchange"]["ccxt_config"]["urls"]["api"]["public"] = api
         config["exchange"]["enable_ws"] = False
-        (self.work / "config.json").write_text(json.dumps(config))
-        self.bot_db.parent.mkdir()
+        settings = self.work / "bot_config"
+        settings.mkdir(exist_ok=True)
+        (settings / "config.json").write_text(json.dumps(config))
+        self.bot_db.parent.mkdir(exist_ok=True)
         self.bot_db.parent.chmod(0o777)  # the container's user writes its own database here
         # This script reads that database under another user. SQLite gives its two shared files the
         # database's own mode, so whichever user creates them, the bot can always write.
         self.bot_db.touch()
         self.bot_db.chmod(0o666)
         self.work.chmod(0o755)
-        mounts = {
-            self.work / "config.json": "/config.json:ro",
-            self.bot_db.parent: "/freqtrade/user_data",
-            ROOT / "engine" / "launcher": "/opt/engine/launcher:ro",
-            ROOT / "engine" / "guard": "/guard:ro",
-            ROOT / "engine" / "strategy": "/opt/engine/strategy:ro",
-            ROOT / "libs" / "tradecore" / "src" / "tradecore": "/opt/tradecore/tradecore:ro",
-            TRADED: f"/strategies/{TRADED.name}:ro",
-            CASH: f"/strategies/{CASH.name}:ro",
-        }
-        env = {
-            "PYTHONPATH": "/opt:/opt/tradecore",
-            "TRADEPLAT_RISK_URL": f"http://127.0.0.1:{RISK_PORT}",
+        hidden = {
+            "RISK_SERVICE_KEY": self.key,
             "TRADEPLAT_ACCOUNT_ID": str(self.account),
-            "FT_CONFIG": "/config.json",
-            "TRADEPLAT_STRATEGIES": "/strategies",
+            **login,
         }
-        hidden = {"RISK_SERVICE_KEY": self.key, **login}  # by name only on the command line
-        docker(
-            *("run", "-d", "--name", BOT, "--network", "host", "--tmpfs", "/tmp"),  # noqa: S108
-            *("--cap-drop", "ALL", "--security-opt", "no-new-privileges:true"),  # as in compose
-            *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
-            *[part for k, v in env.items() for part in ("-e", f"{k}={v}")],
-            *[part for name in hidden for part in ("-e", name)],
-            *("--entrypoint", "python", IMAGE, "-m", "engine.launcher"),
-            env=hidden,
-        )
+        if ASKED:
+            ask("create", BOT, hidden)
+        else:
+            docker(*bot_command(ROOT, settings, self.bot_db.parent, "host"), env=hidden)
 
     def bot_money(self) -> tuple[Decimal, dict[str, Decimal]]:
         """What the bot believes it holds, from its own orders. Compared as evidence only: no
@@ -712,7 +722,7 @@ class Run:
 
         # The bot restarts while it holds two positions; the books and the bot must still agree.
         starts = self.said("launcher: starting the bot")
-        docker("restart", "-t", "20", BOT)
+        control("restart", BOT)
         self.wait(
             "the bot restarts with two open positions",
             lambda: self.said("launcher: starting the bot") > starts and self.reports(self.version),
@@ -756,7 +766,7 @@ class Run:
         self.stop("gate")
 
     def said(self, words: str) -> int:
-        return docker("logs", BOT).count(words)
+        return control("logs", BOT).count(words)
 
     def reports(self, version: int) -> bool:
         """The running bot's own latest heartbeat names this approved version."""
@@ -849,7 +859,7 @@ class Run:
         )
 
     def beats(self) -> list[str]:
-        return [line for line in docker("logs", BOT).splitlines() if "Bot heartbeat" in line]
+        return [line for line in control("logs", BOT).splitlines() if "Bot heartbeat" in line]
 
     def changed_configuration(self) -> None:
         """S4-23: a lower allocation is in force at once; the bot changes to it by itself."""
@@ -870,10 +880,10 @@ class Run:
         # The bot restarts, so it places a new stop. The price falls the moment after, and in the
         # same loop the bot replaces that stop by a market exit (TD-51).
         self.stop("risk")
-        docker("stop", "-t", "20", BOT)
+        control("stop", BOT)
         market.falls["BTCUSDT"] = D("48620")
-        docker("start", BOT)
-        up = lambda: docker("logs", BOT).count("Changing state to: RUNNING") > 2  # noqa: E731
+        control("start", BOT)
+        up = lambda: control("logs", BOT).count("Changing state to: RUNNING") > 2  # noqa: E731
         self.wait("the bot starts again while the risk service is down", up)
         sold = lambda: self.bot_money()[1]["BTC"] == 0  # noqa: E731
         self.wait("the bot closes BTC while the risk service is down", sold)
@@ -1009,7 +1019,7 @@ class Run:
         pause = f"{self.longest:.0f} s"
         say(f"NOTE  its longest pause between two reports, its restarts included  [{pause}]")
         halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
-        docker("kill", BOT)
+        control("kill", BOT)
         self.clear_halt()
         warned = lambda: ("bot_silent", "warning") in self.alerts()  # noqa: E731
         self.wait("a killed bot raises its first alert within 60 seconds", warned, 60)
@@ -1035,8 +1045,8 @@ class Run:
             self.scenario()
         finally:
             if self.has_bot:
-                (self.work / "bot.log").write_text(docker("logs", BOT, check=False))
-                docker("rm", "-f", BOT, check=False)
+                (self.work / "bot.log").write_text(control("logs", BOT, check=False))
+                control("remove", BOT, check=False)
             for name in list(self.children):
                 self.stop(name)
             if self.failed:
@@ -1053,6 +1063,22 @@ class Run:
         if not self.failed:
             shutil.rmtree(self.work, ignore_errors=True)
         return 1 if self.failed else 0
+
+
+def control(action: str, name: str, check: bool = True) -> str:
+    """One of ``ACTIONS`` on the bot or the database."""
+    if ASKED:
+        return ask(action, name, check=check)
+    return docker(*ACTIONS[action], name, check=check)
+
+
+def ask(action: str, name: str, env: dict[str, str] | None = None, check: bool = True) -> str:
+    who = "bot" if name == BOT else "database"
+    say(ASK + json.dumps({"do": action, "to": who, "env": env or {}}))
+    answer = json.loads(sys.stdin.readline())
+    if check and answer["code"]:
+        raise SystemExit(f"{action} {who} failed: {answer['out'][-500:]}")
+    return str(answer["out"])
 
 
 def docker(*args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
