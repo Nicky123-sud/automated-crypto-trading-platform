@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0040; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0044; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -81,6 +81,60 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no code changed, so both findings stand.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED on both tickets.
 - **Next recommended task:** the merges the owner approved on 28 Dec 2026.
+
+## 2026-12-28 TD-73 Part B (#453): the security scan reads every folder of ours (Claude Code, cloud session)
+- **Objective:** Bandit in CI reads all our Python code outside the tests, and also `tests/chaos`, whose programs start and stop containers.
+- **Implementation completed:** `tests/chaos`, `risk/e2e`, `db`, `.github/zap` and `spikes` are added to the Bandit step. The 11 points it reported there are judged: ten in `risk/e2e` are marked in the code with their rule and reason, and one is in a baseline file.
+- **Technical decisions:** no rule is skipped and no level is lowered. The point in migration 0009 (an `assert` that only a downgrade reaches) cannot carry a mark, because a test keeps every merged migration unchanged. The baseline names that one rule in that one file; any other rule there, and the same rule elsewhere, still fails the step.
+- **Files changed:** `.github/workflows/ci.yml`, `.github/bandit-baseline.json`, `risk/e2e/` (comments, and two lines split), CI_CD_STRATEGY, this file.
+- **Tests executed (VERIFIED, local):** the exact CI command passes. On a copy, an `assert` added to migration 0010 and an unsafe call added to 0009 each made it fail. Lint, format and types pass.
+- **Security findings:** none of the 11 points is a weakness: fixed commands without a shell, a fixed address on the same machine, and a folder inside a container.
+- **Known limitations:** the practice programs were not run again for the two split lines; CI runs them.
+- **Outstanding dependencies:** none on `main`. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card) once every check is green. Part A (documents) is separate.
+- **Next recommended task:** Part A of TD-73.
+
+## 2026-12-28 TD-68 (#448): a screen to give and take back read-only access (Claude Code, cloud session)
+- **Objective:** an account owner can let another person look at their account, see who may, and end it, without calling the API by hand.
+- **Implementation completed:** the page **Settings > Read-only access**; `GET /api/v1/accounts/{id}/viewers`; ending access by the line's id; migration 0043 (`viewer_access`, three functions, a trigger).
+- **Technical decisions:** the ticket asks for "who has access now". The owner decided on 8 Dec 2026 that a grant never tells whether an address has a login, and a list of memberships would tell exactly that. **The 8 Dec decision wins:** the list is the account owner's own record of the addresses they gave access to, the same with and without a login, and the page says so. An erased person's line stays, without the address: a line that vanished would also tell. Memberships from before get a line without an address, which a new grant never changes. `api_app` can no longer give access without a line. Giving and ending wait for each other, one account at a time, so no access is left without a line.
+- **Files changed:** `db/migrations/versions/0043_viewer_access.py`, `api/src/tradeapi/admin/`, `api/src/tradeapi/auth/pii.py`, `web/src/features/settings/`, the page `/read-only-access`, the step-up list, tests, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, SECURITY_CONTROLS, THREAT_MODEL, RUNBOOK, DESIGN_SYSTEM.
+- **Tests executed (VERIFIED, cloud session):** database suite 1020 passed, API suite 2058 passed, risk suite 1010 passed, web suite 1069 passed. Among them: given, twice, ended by line and by address, unknown address, own address, disabled login, erased person, a login made later, access from before the migration, another account for reading, giving and ending, a viewer refused, direct table access, the down migration, 0040 frozen, and every route called as a viewer (RBAC matrix). A viewer whose access ended is refused on the next request. The page and Settings pass the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean.
+- **Security findings:** one fixed. Ending access by address did nothing while the login was disabled, so the access came back when the login was enabled again; it now ends in that case too. The independent review found a race between giving and ending the same line; both now take one lock per account, tested with two connections.
+- **Known limitations:** the account owner can still learn that somebody had a login if a line loses its address after an erasure. Ending a line also removes an older line without an address when both are the same person, so the account owner can learn that the two belong together: ending must really end. An address without a login stays on the list until the account owner ends it. The browser test with a real key runs only in CI.
+- **Outstanding dependencies:** none on `main`. The independent review passed; critical (access rights, a migration with row-level security), and the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card).
+- **Next recommended task:** none in this lane without a new READY ticket.
+
+## 2026-12-28 TD-64 (#454): the platform owner sees and clears every halt (Claude Code, cloud session)
+- **Objective:** the only person who can clear a halt sees what is halted, for the platform and every account, on the page where they clear it.
+- **Implementation completed:** migration 0042 (`platform_halts`, read only); `GET /api/v1/halt/all`, for the platform owner in the admin view; the admin view of `/emergency-stop` lists every halt, the halted ones first, with a Clear button for each. After a stop or a clear the list is read again and compared, and after an account is cleared the page says whether the platform is still halted.
+- **Technical decisions:** account names are stored encrypted, so the function returns them as stored and the API opens them; a name that does not open is left out and logged, because it must not hide a halt. A missing halt row reads as unknown. The read has no request limit of its own, so that it never uses up the requests a stop needs. The stop comes first on the page. The choice to clear lists only what is halted or unknown.
+- **Files changed:** `db/migrations/versions/0042_platform_halts.py`, `api/src/tradeapi/halt/`, `api/openapi.json`, `web/src/features/emergency-stop/`, `web/src/api/`, tests, documents. The stop and clear endpoints are unchanged.
+- **Tests executed (VERIFIED, local):** database suite 966 passed; API suite 1,990 passed; web 1,038 passed, lint, types and build. New: the function is refused to a platform admin, to an account owner, to someone who names the owner, and to every other database role; the scope is restored and the policies on `halt_state` are unchanged; a failing read is an error; a missing row is unknown. In Chromium, with real sign-in and signatures, the owner saw and cleared the halt of another person, and the page said that the platform was still halted. Accessibility checks of both views passed (axe in both themes, keyboard, no sideways scrolling at 320 px). The independent review found that the clear form stayed on the page when nothing was halted; a new browser test failed on that and passes with the fix. This page has no stored pictures.
+- **Security findings:** none.
+- **Known limitations:** the page cannot stop another person's account (out of scope). NOT VERIFIED with a physical key.
+- **Outstanding dependencies:** none. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card) once every check is green.
+- **Next recommended task:** TD-67 (#447), once the owner has chosen.
+
+## 2026-12-28 TD-66 (#446): the System Health page says whether market data is current (Claude Code, cloud session)
+- **Objective:** the owner sees for each pair and candle size when it was last complete, and what was missed.
+- **Implementation completed:** `GET /api/v1/system/market-data` (signed in) and a "Market data" part on the System Health page: 18 candle series and 6 order book and trade series, each with a state, the last complete time and the gaps still open.
+- **Technical decisions:** late means 5 minutes, as in `afrikafx status`; both services write at least once a minute. A service that completed nothing in that time is "not running", with a sentence that it may be off, stopped or cut off from the exchange, because the database cannot tell these apart. A series that never had a row is "never complete". The page says what each service is for: practice entries need the candles, because the permission gate measures volatility from them (#426); the recorder is for research only. Only the database's clock is used, and a time in the future is not current. A gap that was filled is not counted. No migration and no new database right: 0038 already lets the API read both tables.
+- **Files changed:** `api/src/tradeapi/system/market_data.py`, `web/src/features/system/`, the client, made-up answers, tests, SYSTEM_ARCHITECTURE, THREAT_MODEL, RUNBOOK, RUN_IN_BROWSER, DESIGN_SYSTEM.
+- **Tests executed (VERIFIED, cloud session):** API suite 2034 passed; current, late, never filled, off, stopped, a time in the future, open and filled gaps, database down (503) and no session (401) against a real database; web suite 1057 passed; the page in the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean. The browser test against the seeded backend runs only in CI.
+- **Security findings:** none. Public market data; no host, address or account in the answer.
+- **Known limitations:** not yet seen with the two services running for a day; that needs the owner's computer (#324). A series that stops while its service goes on is shown as late after 5 minutes, not at once. When Binance asks for silence (#445), the page shows the service as not running, perhaps cut off from the exchange; `afrikafx status` names the silence and how long it lasts.
+- **Outstanding dependencies:** none on `main`. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card).
+- **Next recommended task:** TD-68 (#448), the read-only access screen.
+
+## 2026-12-28 TD-65 (#445): the market-data services keep the silence Binance asks for (Claude Web, cloud session)
+- **Objective:** when Binance answers "too many requests", the candle service, the recorder and the practice feed are all silent for the time it names.
+- **Implementation completed:** the candle service reads `market_rounds.quiet_until` before every request and asks for nothing until then; on its own 429 or 418 it stores the end there. The recorder does the same before each order book request: the trades go on, and the books start again afterwards with the hole recorded as a gap. Migration 0041; a line in `status`; the operations and database documents.
+- **Technical decisions:** the service gets no right to change the table. The function `market_silence` moves the end later, never earlier, by three days at most (the longest ban Binance documents). It waits in steps of one hour at most and then reads the end again. If the end cannot be read, nothing is asked. If it cannot be stored, this service still waits.
+- **Tests executed:** see the pull request for the counts. New, on a real database: a stored silence across restarts, one that begins in the middle of a round and the repair afterwards without a missing candle, 429 on the time and on the candles, a shorter, negative, empty and huge wait, an end that is unreadable or not there, and the exact rights. The recorder: no order book request during a silence over two connections and two processes, its own 429 stored for the others, also when the connection ends meanwhile, and the trades complete throughout.
+- **Security findings:** none. No key, no new dependency, no new host.
+- **Known limitations:** the bot asks through Freqtrade and does not read the silence (outside this ticket). A real 429 from Binance was not provoked: NOT VERIFIED.
+- **Outstanding dependencies:** none; the owner approved the merge on 28 Dec 2026 (18:59 UTC) once every check is green.
+- **Next recommended task:** the 24-hour market data run on the owner's computer (#324).
 
 ## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
 - **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
@@ -185,6 +239,41 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the page does not say who marked an alert: the API's database role may not read that column, and only the account's owner can mark. Practice accounts only.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
+
+## 2026-12-28 S3-16 (#424): the exchange's order rules of 28 December for the judged runs (Claude Web, cloud session)
+- **Objective:** the judged runs use the order rules a strategy would trade with now.
+- **Implementation completed:** a new snapshot of Binance's public `exchangeInfo` for the three pairs, now the default of both runners. Both reports name the snapshot and each pair's price step, and list the rules of past days as not simulated.
+- **Technical decisions:** Binance changed BNB/USDT's price step from 0.01 to 0.1 since 9 Dec 2026; the only other difference is the largest market order, which changes daily and is not read. One snapshot covers the whole period. The older file stays for older reports. No declaration of #424 names a file, so none had to change.
+- **Files changed:** `backtest/markets/`, `backtest/src/backtest/{freqtrade_job,report,run,walkforward_run}.py`, two tests, TESTING_STRATEGY, the ticket S3-16.
+- **Tests executed (VERIFIED, cloud session):** backtest suite 558 passed (2 database modules run in CI). Ruff, mypy, no-float and governance clean.
+- **Security findings:** none. The file holds public market data; no dependency, limit or workflow changed.
+- **Known limitations:** past BNB prices are rounded more coarsely than the exchange did then, which weighs more where BNB was cheap. No judged run was made.
+- **Outstanding dependencies:** independent review and the owner's "merge N"; #451 first.
+- **Next recommended task:** the four declared runs on the owner's laptop.
+
+## 2026-12-28 TD-73 Part A (#453): the status documents say what the code does (Claude Web, cloud session)
+- **Objective:** a reviewer or a new session no longer reads "not built" for a control that works.
+- **Implementation completed:** every status in FINANCIAL_SAFETY_SPEC, SYSTEM_ARCHITECTURE and the traceability matrix was compared with the code, and each built one now names its test. What is built but was never run against an exchange says so. Documents only.
+- **Technical decisions:** no value changed. Three rows showed owner decisions as open that are approved: O12 (A44), O10 (A45) and O4 (A53). "Built" is never written for a gate: the evidence still owed is named.
+- **Files changed:** the three documents and this entry.
+- **Tests executed (VERIFIED):** the governance check; every file named in a changed line exists in the repository (checked by a script).
+- **Security findings:** none.
+- **Known limitations:** Part B (Bandit on `tests/chaos`) is a CI change and stays open. DATABASE_ARCHITECTURE and the register's status table were not checked again.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (financial safety document).
+- **Next recommended task:** TD-73 Part B, when it is marked READY.
+
+## 2026-12-28 TD-69 (#449): notice when Binance changes the order rules of a pair (Claude Web, cloud session)
+- **Objective:** practice trading uses the exchange's order rules as they are today, or stops.
+- **Implementation completed:** the practice feed stores the price step, quantity step and minimums from the `exchangeInfo` answer it already gets (migration 0044, `market_rules`). The risk service compares them with `config/practice_filters.toml` at each decision and refuses entries for a pair that differs (`exchange_rules_changed`) or was not read in the last 30 seconds (`exchange_rules_unknown`). One alert names the pair and the rule, on the dashboard, in `status` and in the log. The steps to accept a new rule are in MONITORING_AND_ALERTING.
+- **Finding (VERIFIED, 28 Dec 2026):** the price step of BNB/USDT at Binance is 0.1. Our file, copied on 9 Dec, said 0.01. The file is corrected here.
+- **Technical decisions:** a looser rule stops entries too, because nobody decided to use it. The exchange's value never replaces ours. No extra request is made.
+- **Files changed:** `risk/src/riskengine/{exchange_rules,app,market,monitor,notify,pipeline}.py`, `engine/practicefeed/market.py`, migration 0044, `config/practice_filters.toml`, the alert's words in `api/`, `web/` and `scripts/`, `risk/e2e/practice_run.py`, tests, four documents and the ticket.
+- **Tests executed (VERIFIED, cloud session):** risk and feed suites 1,097 passed, database suite 962 passed, API alerts 12 passed, dashboard words 38 passed. The practice run with the real bot passes all 76 checks: a rule changed while the account held ETH, its entries stopped, the alert appeared, and the resting stop still closed the position. `risk/e2e/practice_refusals.py`: all 11 cases refuse as they should and all 12 switched-off checks are noticed. Its first run failed: without a feed the order rules are too old before the price is, so that case no longer tested the old price; it now tests both. After #445, #446, #454 and #448 came in (29 Dec): database suite 1,044, risk and engine suites 2,720 passed; one engine test read the list of alert kinds from an older migration and now reads it from 0044. The practice run's first run failed at a later step, because one of its new checks was itself an approved request; that check was removed, a database test covers it.
+- **Security findings:** none. Public data; the service may only read the new table, and the feed may not delete from it.
+- **Known limitations:** only the four rules the platform applies are compared. The backtest still uses the snapshot of 9 Dec, so BNB/USDT is tested with the smaller price step. Practice accounts only.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the owner decides whether a new exchange snapshot is taken before the declared runs of #424.
+
 
 ## 2026-12-28 TD-71 (#451): the backtest stops for the day after a 2% loss (Claude Web, cloud session)
 - **Objective:** a judged run counts only the trades the risk engine would have allowed after a losing day.
@@ -353,7 +442,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, local):** web 1,032 passed, lint, types and build; `api/tests/halt` 14 passed, two of them new (a stop is still there in a second app, as after a restart); the browser test passed in Chromium with a real sign-in and real signatures, the banner within 5 seconds of the confirmation. The halt was also still set after PostgreSQL and Redis were restarted. The accessibility checks of S2-15f passed (67), with both views of this page added to their list: axe in both themes, the keyboard alone, and no sideways scrolling at 320 px. The 128 pictures with a top bar were retaken and looked at: only the top bar changed, and what is below it moved down where the bar needs another line.
 - **Security findings:** none.
 - **Known limitations:** the admin view cannot show the halt state and lists only the platform and the owner's own accounts, because no merged read serves more. Another person's account is cleared through the API. Part B (Telegram) waits. NOT VERIFIED with a physical key.
-- **Outstanding dependencies:** none for Part A. The independent review passed. The owner chose "Merge 442" on 28 Dec 2026, with stopping and clearing behind the security key, as the merged API requires.
+- **Outstanding dependencies:** none for Part A. The independent review passed. Merged as `80eb80b` on 28 Dec 2026 after the owner chose "Merge 442", with stopping and clearing behind the security key, as the merged API requires.
 - **Next recommended task:** TD-64 (specification in this PR): a read of all halts for the platform owner, so that the admin view can show and clear them.
 
 ## 2026-12-27 TD-53 (#378): the Freqtrade image's known findings judged, and the same hardening as our other services (Claude Web, cloud session)

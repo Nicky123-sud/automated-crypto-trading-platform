@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-66 |
 | Phase | 2: Backend and owner dashboard |
-| State | **SPEC**, filed 28 Dec 2026 after the owner asked what is still missing. Not READY: Claude Web refines it against the code and marks it READY |
+| State | **DONE** (PR #465, `a1eafaf`) |
 | GitHub | #446 |
 | Labels | `priority:medium`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S3-15 (#324) |

@@ -398,6 +398,7 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
         minutes=minutes,
         refused=refused,
     )
+    built["exchange_rules"] = rpt.exchange_rules(args.markets, rules)
     built, run = _evaluated(
         args, built, loaded, (ready.name, hashlib.sha256(rpt.canonical(config)).hexdigest(), hashed)
     )

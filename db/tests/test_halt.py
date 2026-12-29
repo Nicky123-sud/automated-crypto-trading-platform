@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError
 
-from .test_invitations import add_account, add_user
+from .test_invitations import INSUFFICIENT_PRIVILEGE, add_account, add_user
 
 URL = os.environ.get("DATABASE_URL")
 if not URL:
@@ -31,6 +31,7 @@ SIGNATURES = {
         "account_emergency_stop(uuid, uuid, text)",
         "platform_emergency_stop(uuid, text)",
         "platform_clear_halt(uuid, uuid, text, text)",
+        "platform_halts(uuid)",  # TD-64, read only
     ),
 }
 INTERNAL = "halt_apply(uuid, text, text, text, uuid)"
@@ -179,7 +180,9 @@ def test_functions_are_security_definer_with_a_fixed_search_path(
         s=signature,
     )
     assert definer is True
-    assert config == ["search_path=pg_catalog, public"]
+    # Newer functions name pg_temp last, so that a temporary object can never come first.
+    path = "pg_catalog, public" + (", pg_temp" if signature == "platform_halts(uuid)" else "")
+    assert config == [f"search_path={path}"]
 
 
 # The risk service -------------------------------------------------------------------------------
@@ -450,3 +453,74 @@ def test_the_functions_do_not_leak_session_settings(conn: Connection, world: Wor
         "",
         "platform",
     )
+
+
+# The platform owner's read of every halt (TD-64) --------------------------------------------------
+
+
+def every_halt(conn: Connection, actor: str) -> dict[str | None, tuple[object, ...]]:
+    rows = conn.execute(
+        text("SELECT account_id, scope, halted, level, reason FROM platform_halts(:a)"),
+        {"a": actor},
+    )
+    return {None if row[0] is None else str(row[0]): tuple(row[1:]) for row in rows}
+
+
+def test_the_platform_owner_reads_every_halt(conn: Connection, world: World) -> None:
+    for scope in (None, world.account_a, world.account_b):
+        unhalt(conn, scope)
+    assert risk_set(conn, world.account_b, "L1") == "set"
+    act_as(conn, "api_app", world.owner)
+    halts = every_halt(conn, world.owner)
+    assert halts[None] == ("platform", False, None, None)
+    assert halts[world.account_a] == ("account", False, None, None)
+    assert halts[world.account_b] == ("account", True, "L1", "daily loss limit")
+    (accounts,) = one(conn, "SELECT count(*) FROM accounts")
+    assert len(halts) == int(str(accounts)) + 1  # no account is left out
+
+
+def test_a_missing_halt_row_reads_as_unknown_and_is_never_left_out(
+    conn: Connection, world: World
+) -> None:
+    for scope in (None, world.account_a):
+        conn.execute(text("RESET ROLE"))
+        set_local(conn, "app.account_id", scope or "")
+        set_local(conn, "app.scope", "" if scope else "platform")
+        conn.execute(
+            text("DELETE FROM halt_state WHERE account_id IS NOT DISTINCT FROM :a"), {"a": scope}
+        )
+    act_as(conn, "api_app", world.owner)
+    halts = every_halt(conn, world.owner)
+    assert halts[None][1] is None
+    assert halts[world.account_a][1] is None
+
+
+def test_nobody_else_reads_every_halt(conn: Connection, world: World) -> None:
+    for session, actor in (
+        (world.admin, world.admin),
+        (world.alice, world.alice),
+        (world.alice, world.owner),  # naming the owner does not help
+        ("", world.owner),
+    ):
+        act_as(conn, "api_app", session, world.account_a, "platform")
+        with pytest.raises(DBAPIError) as refused, conn.begin_nested():
+            every_halt(conn, actor)
+        assert sqlstate(refused.value) == INSUFFICIENT_PRIVILEGE
+
+
+def test_the_read_leaves_the_session_and_the_policies_as_they_were(
+    conn: Connection, world: World
+) -> None:
+    act_as(conn, "api_app", world.owner, world.account_a, "platform")
+    every_halt(conn, world.owner)
+    assert one(conn, "SELECT current_setting('app.account_id'), current_setting('app.scope')") == (
+        world.account_a,
+        "platform",
+    )
+    act_as(conn, "api_app", world.owner)
+    every_halt(conn, world.owner)
+    assert one(conn, "SELECT count(*) FROM halt_state") == (0,)  # RLS still hides every row
+    assert one(
+        conn,
+        "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'halt_state'",
+    ) == (True, True)
