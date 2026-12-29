@@ -81,6 +81,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** why the owner's own codes were refused is INFERRED (an old or mistyped entry); the clock of their computer is NOT VERIFIED.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED: "merge N" after the independent review (critical, auth).
 - **Next recommended task:** the review of this change.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 2: the owner approves the test with the settings (Claude Code, cloud session)
 
 - **Objective:** a passed strategy test counts only when the account's owner names it in an approval signed with the security key.
