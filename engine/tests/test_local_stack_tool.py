@@ -379,10 +379,12 @@ def test_a_nearly_full_computer_is_a_problem() -> None:
 
 
 def test_every_alert_the_monitor_raises_has_words() -> None:
-    # 0044 (TD-69) is the newest migration that writes the list; its upgrade comes first.
-    source = (ROOT / "db/migrations/versions/0044_exchange_rules.py").read_text(encoding="utf-8")
+    # 0054 (S6-18) is the newest migration that writes the list; its upgrade comes first.
+    source = (ROOT / "db/migrations/versions/0054_forgotten_password_email.py").read_text(
+        encoding="utf-8"
+    )
     kinds = set(re.findall(r"'([a-z_]+)'", source.split("CHECK (kind IN (")[1].split("))")[0]))
-    assert len(kinds) == 9
+    assert len(kinds) == 10
     assert set(tool.ALERTS) == kinds == set(WORDS)
 
 

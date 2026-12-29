@@ -105,6 +105,7 @@ Compose passes these to the `api` service only; empty means the feature is off. 
 |---|---|---|
 | `WEB_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Every price WebSocket is refused (prices are polled) |
 | `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` | `localhost`, `http://localhost:3000` | Security-key routes answer 503 |
+| `API_MAIL_MODE`, `API_PUBLIC_ORIGIN` (S6-18) | Not set by the script; `mailbox` and `http://localhost:3000` to try it ([RUNBOOK](RUNBOOK.md) 8.2) | No email: a forgotten password needs the platform owner's link |
 | `FREQTRADE_DRYRUN_ACCOUNT_ID` | The owner's account id | Portfolio and metrics are `unavailable` for everyone |
 | `FREQTRADE_API_USERNAME`, `FREQTRADE_API_PASSWORD` | From `.env`, the bot's own values | Compose refuses to start |
 | `TRADING_MODE` | `paper` (compose's own default) | The dashboard shows an unverified environment and the risk service refuses every entry |

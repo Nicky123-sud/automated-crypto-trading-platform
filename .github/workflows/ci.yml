@@ -784,6 +784,9 @@ jobs:
           echo "WEBAUTHN_RP_ID=localhost" >> infra/compose/.env
           echo "WEBAUTHN_RP_NAME=AfrikaFX" >> infra/compose/.env
           echo "WEBAUTHN_ORIGINS=http://localhost:3000" >> infra/compose/.env
+          # S6-18: emails go to a file in the API's container; nothing is sent.
+          echo "API_MAIL_MODE=mailbox" >> infra/compose/.env
+          echo "API_PUBLIC_ORIGIN=http://localhost:3000" >> infra/compose/.env
       - name: Start db, redis and api (no exchange feed, no bot)
         run: docker compose -f infra/compose/compose.yaml up -d --wait --wait-timeout 300 db redis api
       - name: Migrate, provision api_login, seed four users (credentials stay in RUNNER_TEMP)

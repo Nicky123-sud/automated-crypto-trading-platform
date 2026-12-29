@@ -10,6 +10,7 @@
 | Watchdog read-only key | Owner, Phase 6 | Secrets Manager (watchdog account) | Watchdog role | Platform account, Git, CI |
 | Local stack credentials (database, Freqtrade API) | Generated randomly per environment | `infra/compose/.env` (gitignored; `.env.example` has placeholders only) | Local stack | Git |
 | Telegram bot token, SES | Owner, Phase 6 | Secrets Manager | Notifier role | Git, logs |
+| Email (S6-18) | None exists: the only sender is a local file. A deployment sends through a role that may only send, from one address, so no sending key is ever made | Nowhere | Nobody | Git, GitHub Actions |
 | TOTP seeds | Bootstrap CLI, Phase 2 | Database, encrypted with an environment-held key | API | Logs |
 | `PII_KEK` (TD-07) | Owner (base64 of 32 random bytes) | `infra/compose/.env` (gitignored); Secrets Manager or a KMS later (S6, separately approved); an offline backup kept by the owner like `TOTP_KEK` | API and the owner CLI (`bootstrap_owner`), and migration 0009 when it runs | Git, GitHub Actions secrets (CI generates a throwaway key per run), logs, audit rows |
 | Per-user data keys (DEKs, TD-07) | API or bootstrap, one per user | Database (`user_data_keys`), only wrapped by `PII_KEK` | Nothing reads them directly; `SECURITY DEFINER` functions return the wrapped form to the API | Logs, exports |

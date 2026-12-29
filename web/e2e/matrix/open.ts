@@ -40,6 +40,7 @@ export const OTHER_SCREENS: readonly Screen[] = [
   { name: "practice-balance", path: "/practice-balance", view: "admin", heading: /^Practice balance/ },
   { name: "emergency-stop", path: "/emergency-stop", view: "viewer", heading: /^Emergency stop/ },
   { name: "emergency-stop-admin", path: "/emergency-stop", view: "admin", heading: /^Emergency stop/ },
+  { name: "forgot", path: "/forgot", view: "viewer", heading: /^Forgot your password/ },
   // Made-up tokens: these three pages ask the API nothing before the form is sent.
   { name: "invite", path: `/invite#token=${"x".repeat(43)}`, view: "viewer", heading: /^Join the platform/ },
   { name: "reset", path: `/reset#token=${"x".repeat(43)}`, view: "viewer", heading: /^Choose a new password/ },

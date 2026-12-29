@@ -35,7 +35,7 @@ test("the platform owner opens the admin view and Backtests, and returns", async
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1, name: "The platform" })).toBeVisible();
   await expect(main.getByRole("heading", { level: 1, name: /^Overview/ })).toHaveCount(0);
-  for (const title of ["Halts", "Services", "Backups, disk and memory", "Accounts"]) {
+  for (const title of ["Halts", "Services", "Backups, computer and email", "Accounts"]) {
     await expect(main.getByRole("region", { name: title, exact: true })).toBeVisible();
   }
   await expect(main.getByText(/^Checking/)).toHaveCount(0);

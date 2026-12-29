@@ -1,12 +1,13 @@
 """The platform owner reads the alerts about the machine in the admin view (S2-26, #492).
 
-The monitor raises an alert about the machine (``backup_failed``, ``disk_low``, ``memory_low``) once
-for **every** account it watches, because an alert belongs to an account (0034, 0035). Three
+The monitor raises an alert about the machine (``backup_failed``, ``disk_low``, ``memory_low``,
+``email_failed``) once for **every** account it watches, because an alert belongs to an account
+(0034, 0035). Three
 functions for ``api_app``, all for the platform owner of the session only
 (``app_require_platform_owner``):
 
 - ``platform_machine_alerts``: the live ones (still true, or not seen yet) of the watched accounts.
-  Only these three kinds, and never whose row it is: an account's own alerts stay with it (ADR-012).
+  Only these four kinds, and never whose row it is: an account's own alerts stay with it (ADR-012).
 - ``platform_watched_accounts``: how many accounts the monitor watches. With none, nobody looks at
   the machine either, so an empty list would not mean that all is well.
 - ``platform_acknowledge_machine_alert``: every row of one kind is marked as seen, so that no copy
@@ -15,10 +16,8 @@ functions for ``api_app``, all for the platform owner of the session only
 A row of an account that was switched off is not listed: nobody watches it, so it would stay
 "still true" for ever.
 
-0054 is kept for the mail sender (S6-18, #499), which is built beside this one.
-
 Revision ID: 0055
-Revises: 0053
+Revises: 0054
 Create Date: 2026-12-29
 """
 
@@ -27,7 +26,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0055"
-down_revision = "0053"
+down_revision = "0054"
 branch_labels = None
 depends_on = None
 
@@ -51,7 +50,7 @@ BEGIN
           FROM public.alerts l
           JOIN public.bot_heartbeats b ON b.account_id = l.account_id
          WHERE l.account_id = target
-           AND l.kind IN ('backup_failed', 'disk_low', 'memory_low')
+           AND l.kind IN ('backup_failed', 'disk_low', 'memory_low', 'email_failed')
            AND (l.resolved_at IS NULL OR l.acknowledged_at IS NULL);
     END LOOP;
     PERFORM set_config('app.account_id', coalesce(previous_account, ''), true);
@@ -80,7 +79,7 @@ BEGIN
     PERFORM public.app_require_platform_owner(platform_acknowledge_machine_alert.actor);
     IF platform_acknowledge_machine_alert.alert_kind IS NULL
        OR platform_acknowledge_machine_alert.alert_kind
-          NOT IN ('backup_failed', 'disk_low', 'memory_low')
+          NOT IN ('backup_failed', 'disk_low', 'memory_low', 'email_failed')
     THEN
         RETURN 'not_found';
     END IF;

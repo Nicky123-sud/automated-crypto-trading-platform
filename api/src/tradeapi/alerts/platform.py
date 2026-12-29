@@ -1,8 +1,8 @@
 """The alerts about the machine, for the platform owner in the admin view (S2-26, #492).
 
 - ``GET /api/v1/platform/machine-alerts`` (``platform_owner``): what is wrong with the backups, the
-  disk or the memory, or was and has not been seen yet; one row for each kind. The monitor writes
-  such an alert once for every account it watches (migration 0055 merges nothing and names nobody),
+  disk, the memory or the email, or was and has not been seen yet; one row for each kind. The
+  monitor writes such an alert once for every account it watches (0055 names nobody),
   so the copies are put together here: still true if one is, seen only if all are. The home page
   reads it every minute, so like the bell's count it does not use up the sign-in limit.
 - ``POST /api/v1/platform/machine-alerts/{kind}/acknowledge`` (``platform_owner``, CSRF): seen, for
@@ -34,7 +34,7 @@ __all__ = ["router"]
 
 router = APIRouter(prefix="/api/v1/platform/machine-alerts", tags=["alerts"])
 
-Kind = Literal["backup_failed", "disk_low", "memory_low"]
+Kind = Literal["backup_failed", "disk_low", "memory_low", "email_failed"]
 
 _LIVE: Final = text(
     "SELECT kind, CASE WHEN bool_or(severity = 'critical') THEN 'critical' ELSE 'warning' END"

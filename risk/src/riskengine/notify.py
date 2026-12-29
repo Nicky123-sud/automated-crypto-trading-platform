@@ -35,6 +35,7 @@ WORDS: Final[Mapping[str, str]] = {
     "backup_failed": "the last backup failed or is late",
     "disk_low": "the disk is almost full",
     "memory_low": "the memory is almost full",
+    "email_failed": "an email could not be sent",
 }
 
 log = structlog.get_logger("riskengine.notify")

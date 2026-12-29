@@ -35,8 +35,12 @@ Action = Literal[
     "auth.password.change_failed",
     # A82: a new password was refused as leaked (stage only). Never which password.
     "auth.password.leaked_refused",
-    "auth.password.reset",  # TD-54: with a link from the platform owner; every session ended
+    "auth.password.reset",  # TD-54, S6-18: with a one-time link; every session ended
     "auth.password.reset_refused",  # reason only; no user unless the link and email were right
+    # S6-18: a link asked for by email (result only), and every email (kind only, no address)
+    "auth.password.reset_requested",
+    "auth.email.sent",
+    "auth.email.failed",
     # TD-70: a one-time link for a lost authenticator
     "auth.authenticator.reset",
     "auth.authenticator.reset_started",

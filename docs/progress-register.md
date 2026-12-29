@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0048, 0050 and 0051 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0048, 0050, 0051 and 0054 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048, 0054 follows 0051); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -75,11 +75,11 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Objective:** opening the admin view answers "is anything wrong, and where do I act?".
 - **Implementation completed:** `/` in the admin view is the page **The platform**: cards for halts, services, machine alerts, accounts, users and open invitations, and the last ten platform events. Migration 0055 and `GET /api/v1/platform/machine-alerts` with `POST .../{kind}/acknowledge` for the platform owner. The account's Overview is unchanged.
 - **Technical decisions:** the monitor stores a machine alert once for each watched account, so the copies are shown as one row and marked together. While no practice bot was ever heard nobody checks the machine, and the card says so. The platform owner's reads of users, accounts, invitations and activity no longer count towards the 20 sign-in requests per minute (as `GET /auth/session`, TD-10): going back to the home page four times in a minute would otherwise have locked the owner out of signing in.
-- **Files changed:** `db/migrations/versions/0055_machine_alerts.py`, `api/src/tradeapi/alerts/`, `api/src/tradeapi/admin/routes.py`, `api/src/tradeapi/audit/`, `web/src/features/admin-home/`, shell, tests, SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE, SECURITY_CONTROLS, THREAT_MODEL (B-37), DESIGN_SYSTEM, RUN_IN_BROWSER, MONITORING_AND_ALERTING.
+- **Files changed:** `db/migrations/versions/0055_machine_alerts.py`, `api/src/tradeapi/alerts/`, `api/src/tradeapi/admin/routes.py`, `api/src/tradeapi/audit/`, `web/src/features/admin-home/`, shell, tests, SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE, SECURITY_CONTROLS, THREAT_MODEL (B-39), DESIGN_SYSTEM, RUN_IN_BROWSER, MONITORING_AND_ALERTING.
 - **Tests executed:** see the pull request.
 - **Security findings:** none open.
 - **Known limitations:** only the platform owner has machine alerts and most cards; the "platform administrator" role sees the services card only, and nobody can be given that role today.
-- **Outstanding dependencies:** S2-24 and S2-25 (stacked on them); independent review and the owner's merge word (critical: access rights, a migration with grants, a rate-limit change).
+- **Outstanding dependencies:** S2-24, S2-25 and S6-18 (stacked on them; the card also shows its alert `email_failed`); independent review and the owner's merge word (critical: access rights, a migration with grants, a rate-limit change).
 - **Next recommended task:** S2-27 (#493).
 
 ## 2026-12-29 S2-25 (#491): the platform owner sees the open invitations and withdraws one (Claude Code, cloud session)
@@ -103,6 +103,27 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no alert is sent about an account that is switched off, although its bot may still hold positions.
 - **Outstanding dependencies:** independent review and the owner's merge word (critical: access rights, a migration with a grant).
 - **Next recommended task:** S2-25 (#491).
+## 2026-12-29 S6-18 (#499): a forgotten password by email, switched off (Claude Code, cloud session)
+- **Objective:** a person who forgot their password asks for a reset link on the sign-in page and gets it by email, without the platform owner (A85).
+- **Implementation completed:** `POST /auth/forgot-password` and `GET /auth/options`; one worker that makes the link, sends the email and audits it after the answer; the page `/forgot`; an email after every password change; the alert `email_failed`; migration 0054; a local mailbox file as the only sender. Everything is off unless `API_MAIL_MODE` is set.
+- **Technical decisions:** the request puts an HMAC of the address in a queue in memory and looks nothing up, so its answer and time cannot depend on the address, and no job with a token is ever stored. A restart loses waiting requests. The limits are counted in the database under a lock. The email goes to the stored address. The mailbox file is refused in production, because it holds working links.
+- **Files changed:** `api/src/tradeapi/{auth,mail,admin,alerts,audit}/`, `risk/src/riskengine/{monitor,notify}.py`, `web/src/features/{auth,forgot-password}/`, `db/migrations/versions/0054_forgotten_password_email.py`, `infra/compose/`, the e2e job's settings in `ci.yml`, tests and documents.
+- **Tests executed and results (VERIFIED, cloud session, PostgreSQL 16 and Redis):** database suite 1,213 passed; risk 1,154 passed; engine 1,734 passed, 5 skipped (testnet orders, never run here); API 2,281 passed and 1 failed in the full run (the list of settings, then updated; that file passes); web 1,142 passed. In a browser (Chromium) on a local API with the mailbox file: the whole way from **Forgot password?** to signing in, the platform owner's link, the sign-in tests, and the accessibility checks of `/forgot` in both colour schemes. ruff, mypy, eslint, tsc, Bandit and the governance check are clean. NOT VERIFIED here: the same browser test on the compose stack in CI, where the mailbox is read out of the API's container, and Firefox.
+- **Security findings:** none new.
+- **Known limitations:** no real email can be sent. The Amazon SES sender is not built: it needs `boto3` in the API image, which a test forbids today and only the owner can approve, together with the account and its cost. The acceptance criterion "one real email arrives from the owner's domain" is therefore open and #499 stays open. The alert appears for accounts whose practice bot has reported, like every other alert.
+- **Outstanding dependencies:** the owner's "merge N"; to send: S6-01 (#83), S6-17 (#494) and the owner's approval of the service.
+- **Next recommended task:** none in this track until the owner approves the email service.
+
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 2: the owner approves the test with the settings (Claude Code, cloud session)
+
+- **Objective:** a passed strategy test counts only when the account's owner names it in an approval signed with the security key.
+- **Implementation completed:** `POST /configs/{id}/approve` takes `tests` (at most three, id and hash); the database binds them in the same transaction. `GET /strategies` lists the tests of each configuration's settings. The Strategies page says for each pair what its test means and puts the passed ones in the confirmation.
+- **Files changed:** `api/src/tradeapi/strategies/`, `web/src/features/strategy-approval/`, the API contract and types, tests, ADR-019, THREAT_MODEL (B-36).
+- **Tests executed and results (VERIFIED, local):** API strategy and contract tests 23 passed on PostgreSQL 16; web suite passed; ruff, mypy, eslint, no-float clean. The browser suite is NOT VERIFIED here, it runs in CI.
+- **Security findings:** none new. A test that does not count approves nothing and leaves an audit row.
+- **Known limitations:** nothing reads the bound test yet, so no entry becomes possible (part 3: risk service). A passed test stands for the settings of its newest window (A83), and a pair passes only with the whole run (A84).
+- **Outstanding dependencies:** part 1 (migration 0051).
+- **Next recommended task:** part 3.
 
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
 - **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.

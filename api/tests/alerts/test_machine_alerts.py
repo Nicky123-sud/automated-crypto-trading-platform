@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy.exc import DBAPIError, OperationalError
 
 from tradeapi.alerts import platform
+from tradeapi.alerts.routes import MACHINE
 
 from ..admin.conftest import admin_context
 from ..auth.conftest import (
@@ -114,7 +115,18 @@ def test_seen_marks_every_copy_and_nothing_else(make_keys: Any, services: Servic
     assert account is None
 
 
-def test_only_the_three_kinds_can_be_marked(make_keys: Any, services: Services) -> None:
+@pytest.mark.parametrize("kind", MACHINE)
+def test_every_kind_about_the_machine_is_listed_and_can_be_marked(
+    make_keys: Any, services: Services, kind: str
+) -> None:
+    first, _ = two_accounts(make_keys, services)
+    raised(services, first, kind)
+    owner = platform_owner(make_keys)
+    assert [i["kind"] for i in owner.get(PATH).json()["items"]] == [kind]
+    assert owner.post(f"{PATH}/{kind}/acknowledge").json() == {"result": "acknowledged"}
+
+
+def test_only_these_kinds_can_be_marked(make_keys: Any, services: Services) -> None:
     first, _ = two_accounts(make_keys, services)
     raised(services, first, "halted")
     owner = platform_owner(make_keys)

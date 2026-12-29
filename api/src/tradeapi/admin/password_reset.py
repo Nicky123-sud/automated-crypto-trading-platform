@@ -1,4 +1,5 @@
-"""A forgotten password: a one-time link from the platform owner (TD-54, #381).
+"""A forgotten password: a one-time link from the platform owner (TD-54, #381), and the route that
+uses it. A link the person asked for by email (S6-18, ``tradeapi.auth.forgot``) is used here too.
 
 Owner decision, 25 Dec 2026:
 
@@ -208,8 +209,9 @@ async def reset_password(body: ResetIn, request: Request, service: Service) -> J
     if leaked:
         await audit_leaked(service, link.user_id, "reset", str(link.user_id))
         raise PASSWORD_LEAKED
-    if reason != "ok":
+    if reason != "ok" or link.user_id is None:
         raise RESET_REFUSED
+    service.password_changed(link.user_id)
     out = ResetOut(status="changed", next="login")
     return JSONResponse(out.model_dump(), headers=NO_STORE)
 

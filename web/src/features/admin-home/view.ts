@@ -46,7 +46,7 @@ export interface Reads {
 const TITLES: Record<HomeCard["id"], string> = {
   halts: "Halts",
   services: "Services",
-  machine: "Backups, disk and memory",
+  machine: "Backups, computer and email",
   accounts: "Accounts",
   users: "Users",
   invitations: "Open invitations",

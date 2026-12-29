@@ -149,6 +149,7 @@ ALERTS: Final = {
     "backup_failed": "the last backup failed or is late. Run: backup",
     "disk_low": "Docker's disk is almost full. In Docker Desktop, remove unused images",
     "memory_low": "Docker's memory is almost full. Close other programs",
+    "email_failed": "an email could not be sent. See: logs api",
 }
 OWNER_EXISTS_SQL: Final = "SELECT count(*) FROM users WHERE platform_role = 'owner'"
 

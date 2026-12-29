@@ -141,6 +141,9 @@ def test_model_fields_cover_documented_variables() -> None:
         "trading_mode",  # S2-16
         "engine_config",
         "risk_config",  # S4-17
+        "public_origin",  # S6-18
+        "mail_mailbox",
+        "mail_mode",
     }
 
 
@@ -152,6 +155,9 @@ OPTIONAL_LOCAL = (
     "WEBAUTHN_ORIGINS",
     "FREQTRADE_DRYRUN_ACCOUNT_ID",
     "FREQTRADE_API_URL",
+    "API_MAIL_MODE",
+    "API_MAIL_MAILBOX",
+    "API_PUBLIC_ORIGIN",
 )
 
 

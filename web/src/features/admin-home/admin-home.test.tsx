@@ -88,7 +88,7 @@ describe("the platform's home page", () => {
       ["machine", "problem"],
     ]);
     const html = markup(reads);
-    expect(html).toContain("Needs your attention: halts, services, backups, disk and memory.");
+    expect(html).toContain("Needs your attention: halts, services, backups, computer and email.");
     expect(html).toContain("The whole platform is halted: no account makes new trades.");
     expect(html).toContain("1 account is halted.");
     expect(html).toContain("Trading bot: unavailable");
@@ -123,6 +123,11 @@ describe("the platform's home page", () => {
     expect(state).toBe("problem");
     expect(lines).toEqual(["Whether the platform is halted is not known.", "Whether 1 account is halted is not known."]);
     expect(by(homeCards({ ...FINE, halts: ok({ as_of: T, halts: [] }) }), "halts").state).toBe("unavailable");
+  });
+
+  it("tells the owner that an email could not be sent", () => {
+    const html = markup({ ...FINE, machine: machine("running", alert({ kind: "email_failed", severity: "warning" })) });
+    expect(html).toContain("An email could not be sent. Still true, not seen yet.");
   });
 
   it("says when nobody watches the machine", () => {

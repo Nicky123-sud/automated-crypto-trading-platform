@@ -199,6 +199,12 @@ Through the API, as the platform owner in the admin context (`POST /api/v1/auth/
 - Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
 - **What switching an account off does to open positions:** nothing is sold. New entries are refused, and an unfilled entry order is cancelled at the bot's next check. A running bot keeps its positions and stops and can still sell by its strategy. A bot that starts again while the account is off gets no approved configuration, so only the stops still sell. The monitor sends no alert about the account. If you want the positions closed, see to that first.
 - **Forgotten password:** first make sure the request is really from that person (call them). Then **Users and invitations**, **Reset password** beside the user. Copy the link and send it privately. It works once, for 24 hours, and only with their email and their own authenticator code. A person who also lost their authenticator cannot use it: see the next point. Your own password is reset with `bootstrap_owner --reset` instead.
+- **Forgotten password by email (S6-18).** Off. To try it on your own computer, add these two lines to `infra/compose/.env` and start the platform again (it needs `API_ENV=local`):
+  ```
+  API_MAIL_MODE=mailbox
+  API_PUBLIC_ORIGIN=http://localhost:3000
+  ```
+  The sign-in page then shows **Forgot password?**. No email leaves the computer: each one is a line in a file inside the API's container, which `docker compose -f infra/compose/compose.yaml exec api cat /tmp/mailbox.jsonl` prints. The file holds working links and is gone when the container is made anew. Remove the two lines to switch it off. Requests that wait when the API stops are lost; the person asks again. The alert `email_failed` means that the last email could not be sent: make the link yourself, as above. It ends with the next email that gets through. Sending real email needs your approval of the service, its cost and the package it needs, and a sender for it, which is not built.
 - **Lost authenticator (TD-70).** A new authenticator is the most powerful thing you can hand out, above all for a login without a security key. Before you make the link:
   1. Speak to the person, by phone or face to face, on a number or in a way you **already** had. Never use a number or address given in the request, and never act on an email or a message alone.
   2. Ask why, and whether their phone was stolen. If it was, disable the user first; enable them again when you have spoken to them.

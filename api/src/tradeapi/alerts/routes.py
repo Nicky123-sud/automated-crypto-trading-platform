@@ -57,7 +57,7 @@ UNAVAILABLE: Final = ApiError(
 )
 NOT_FOUND: Final = ApiError(HTTPStatus.NOT_FOUND, "not_found", "Not found")
 
-MACHINE: Final = ("backup_failed", "disk_low", "memory_low")
+MACHINE: Final = ("backup_failed", "disk_low", "memory_low", "email_failed")
 
 # Whole statements, without any put-together text: nothing but the bound values ever varies.
 _LIVE: Final = text(
@@ -96,6 +96,7 @@ class AlertOut(BaseModel):
         "disk_low",
         "memory_low",
         "exchange_rules_changed",
+        "email_failed",
     ]
     severity: Literal["warning", "critical"]
     detail: str | None

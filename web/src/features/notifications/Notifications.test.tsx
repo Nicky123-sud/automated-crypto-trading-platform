@@ -61,6 +61,7 @@ describe("notifications", () => {
     ["backup_failed", null, "The last backup failed or is late"],
     ["disk_low", null, "The disk is almost full"],
     ["memory_low", null, "The memory is almost full"],
+    ["email_failed", null, "An email could not be sent"],
     ["a_new_kind" as AlertItem["kind"], null, "a new kind"],
   ])("%s with %s reads: %s", (kind, detail, words) => {
     expect(page(list([{ ...ALERT, kind, detail }])).text).toContain(words);

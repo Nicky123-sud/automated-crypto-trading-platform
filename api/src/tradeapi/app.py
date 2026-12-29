@@ -34,7 +34,9 @@ from tradeapi.alerts.routes import count_router as alert_count_router
 from tradeapi.alerts.routes import router as alerts_router
 from tradeapi.audit.activity import platform_read_router as platform_activity_router
 from tradeapi.audit.activity import router as activity_router
+from tradeapi.auth.forgot import router as forgot_router
 from tradeapi.auth.passwords import Passwords
+from tradeapi.auth.reset_mail import Outbox
 from tradeapi.auth.routes import AuthService
 from tradeapi.auth.routes import router as auth_router
 from tradeapi.auth.routes import session_router as auth_session_router
@@ -50,6 +52,7 @@ from tradeapi.health import Check, database_check, migrations_check, redis_check
 from tradeapi.health import router as health_router
 from tradeapi.keys.routes import router as keys_router
 from tradeapi.logging import configure_logging, get_logger
+from tradeapi.mail.sender import Sender, build_sender
 from tradeapi.market.routes import router as market_router
 from tradeapi.market.ws import router as market_ws_router
 from tradeapi.orders.routes import router as orders_router
@@ -132,6 +135,12 @@ def _lifespan(
                 "redis": redis_check(shared.redis),
                 "migrations": migrations_check(shared.engine, settings.migrations_dir),
             }
+        post: Sender | None = app.state.mail_sender
+        outbox = (
+            Outbox(shared.engine, shared.redis, settings.auth_secrets, post, settings.public_origin)
+            if shared is not None and post is not None and settings.public_origin is not None
+            else None
+        )
         app.state.auth = (
             AuthService(
                 engine=shared.engine,
@@ -141,22 +150,23 @@ def _lifespan(
                 clock=clock,
                 trusted_proxies=settings.trusted_proxies,
                 limits=settings.session_limits,
+                outbox=outbox,
             )
             if shared is not None
             else None
         )
         log.info("api_started", env=settings.env)
         log_environment(settings)
-        purger = (
-            asyncio.create_task(_purge_invitation_names(shared.engine))
-            if shared is not None
-            else None
-        )
+        tasks: list[asyncio.Task[None]] = []
+        if shared is not None:
+            tasks.append(asyncio.create_task(_purge_invitation_names(shared.engine)))
+        if outbox is not None:
+            tasks.append(asyncio.create_task(outbox.run()))
         try:
             yield
         finally:
-            if purger is not None:
-                purger.cancel()
+            for task in tasks:
+                task.cancel()
             if owned is not None:
                 await owned.redis.aclose()
                 await owned.engine.dispose()
@@ -171,12 +181,14 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     resources: Resources | None = None,
     passwords: Passwords | None = None,
     clock: Callable[[], float] = time.time,
+    sender: Sender | None = None,
     routers: Sequence[APIRouter] = (),
 ) -> FastAPI:
     """Build the API.
 
     ``checks`` replaces the real readiness checks, ``resources`` the database and Redis
-    connections, ``passwords`` the Argon2 hasher and ``clock`` the TOTP clock (all for tests).
+    connections, ``passwords`` the Argon2 hasher, ``clock`` the TOTP clock and ``sender`` where
+    emails go (all for tests).
     ``routers`` adds routers (tests only: the RBAC probe routes). Every route must carry exactly
     one RBAC declaration, or this raises ``DeclarationError`` (S2-04, deny by default).
     """
@@ -195,6 +207,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(auth_session_router)
+    app.state.mail_sender = sender or build_sender(settings)  # S6-18; None: email is off
     # S2-05: hardware keys and step-up. The ping endpoint exists only outside production.
     app.state.webauthn = settings.webauthn
     # S2-07: live prices. The clock is the TOTP clock (frozen in tests); origins gate WebSockets.
@@ -213,7 +226,15 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(owner_router)
     app.include_router(invite_router)  # S2-13a: invitations and user administration
     app.include_router(platform_router)
-    app.include_router(platform_read_router)
+    # S2-26, S6-12: reads of a signed-in person, outside the sign-in rate limit.
+    for reads in (
+        platform_read_router,
+        platform_activity_router,
+        machine_alerts_router,
+        alert_count_router,
+    ):
+        app.include_router(reads)
+    app.include_router(forgot_router)  # S6-18: the person asks for a reset link by email
     app.include_router(password_reset_router)  # TD-54: a one-time link for a forgotten password
     app.include_router(authenticator_reset_router)  # TD-70: and one for a lost authenticator
     app.include_router(accounts_router)
@@ -225,15 +246,12 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(capital_router)  # S4-03: starting capital and the floor ratchet
     app.include_router(backtests_router)  # S3-11 Part A: research-run metadata, read only
     app.include_router(orders_router)  # S4-16 Part A: the account's orders and fills, read only
-    app.include_router(alert_count_router)
-    app.include_router(machine_alerts_router)  # S2-26: about the machine, for its owner
     app.include_router(alerts_router)  # S6-16: what is wrong, until the owner has seen it
     app.include_router(capital_read_router)  # S4-13 Part C: the account's capital and its ledger
     app.include_router(risk_read_router)  # S4-17: limits, use of each limit, positions, stops
     app.include_router(risk_limits_router)  # TD-67: the account's own, stricter limits
     app.include_router(signals_router)  # S4-26: the bot's entry signals and their outcomes
     app.include_router(activity_router)  # S2-21: the audit log, read only
-    app.include_router(platform_activity_router)
     app.include_router(gate_router)  # S4-06 Part A: why the bot is not trading, read only
     if settings.env in {"local", "test"}:
         app.include_router(ping_router)
