@@ -153,6 +153,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S6-15](phase-06/S6-15-local-backup-restore.md) | Local encrypted database backup and a restore drill | high |
 | [S6-16](phase-06/S6-16-local-heartbeats-alerts.md) | Local heartbeats, alerts and searchable logs without cloud services | high |
 | [S6-17](phase-06/S6-17-publish-website.md) | Put the AfrikaFX website online: name check, domain, hosting | medium |
+| [S6-18](phase-06/S6-18-password-reset-email.md) | Forgotten password: the person asks for a reset link and gets it by email | high |
 
 ## Phase 7: System validation (8)
 | ID | Title | Priority |

@@ -272,6 +272,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S6-15](issues/phase-06/S6-15-local-backup-restore.md) ⚠ #333 | Local encrypted database backup and a restore drill. **DONE** (PR #401, `475f6d8`) | high | S6-14 (#332), TD-07 (#140, DONE) | NFR-07; owner directive, 24 Dec 2026 (sections 2I and 2J) |
 | [S6-16](issues/phase-06/S6-16-local-heartbeats-alerts.md) ⚠ #334 | Local heartbeats, alerts and searchable logs without cloud services. Parts A and B **DONE** (PRs #414 `5767d06` and #415 `ab3d166`; the phone channel stays off until the owner sets it up); the drill on the owner's computer and the alert page are open | high | S4-22 (#327), S2-17 (#290). S6-04 (#86) and S6-11 (#301) later reuse it | FR-28, ADR-007 (A53) |
 | [S6-17](issues/phase-06/S6-17-publish-website.md) #494 | Put the AfrikaFX website online: name check, domain, hosting. **BLOCKED** (filed 29 Dec 2026) | medium | S2-27 (website built); the owner's approval of the domain and hosting cost; the lawyer's reading of the Risk notice and Privacy pages | Owner's request of 29 Dec 2026; C1; A37 (no spend without approval) |
+| [S6-18](issues/phase-06/S6-18-password-reset-email.md) ⚠ #499 | Forgotten password: the person asks for a reset link and gets it by email. **REFINED** (filed 29 Dec 2026) | high | TD-54 (#381, DONE); to send real email: S6-01 (#83), S6-17 (#494) and the owner's approval of the service | FR-01, NFR-03, A50 |
 
 ### Phase 7: System validation Exit: G3 readiness report (owner signs G3).
 
