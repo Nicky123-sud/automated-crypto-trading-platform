@@ -42,6 +42,7 @@ const session = (view: View): CurrentSession => ({
   admin_view_available: view === "admin",
   authenticator_changed_at: null,
   authenticator_change_is_new: false,
+  password_leaked: false,
   as_of: T,
   expires_at: "2026-01-15T18:00:00.000Z",
 });

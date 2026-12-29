@@ -33,6 +33,8 @@ export type ShellView =
       adminView?: boolean;
       /** Set during the first sign-in after a one-time link replaced the authenticator (TD-70). */
       authenticatorChanged?: string | null;
+      /** The password of this sign-in is on the public leak list (A82). */
+      passwordLeaked?: boolean;
       switchError: string | null;
     };
 
@@ -100,6 +102,17 @@ function AuthenticatorNotice({ at }: { at: string }) {
       <p>
         <strong>Your authenticator app was replaced on {when(at)}</strong>, with a one-time link. If that was not you, tell
         the person who invited you now and <Link href="/settings">change your password</Link>.
+      </p>
+    </section>
+  );
+}
+
+function LeakedNotice() {
+  return (
+    <section className="panel" role="note" aria-label="Your password is on a public list">
+      <p>
+        <strong>Your password is on a public list of leaked passwords.</strong> Anybody can try it.{" "}
+        <Link href="/settings">Change your password</Link> now, and everywhere else you use it.
       </p>
     </section>
   );
@@ -189,6 +202,7 @@ export function Shell({ view, onSwitch, path = "/", status, bell, halt, children
           {ready ? (
             <>
               <Switcher view={ready} onSwitch={onSwitch} />
+              {ready.passwordLeaked ? <LeakedNotice /> : null}
               {ready.authenticatorChanged ? <AuthenticatorNotice at={ready.authenticatorChanged} /> : null}
               {halt}
               {children}

@@ -114,6 +114,9 @@ EVENTS: Final[dict[str, Event]] = {
     "auth.session.ended": Event("security", "info", "A user ended one of their sessions"),
     "auth.password.changed": Event("security", "warning", "A user changed their password"),
     "auth.password.change_failed": Event("security", "warning", "A password change was refused"),
+    "auth.password.leaked_refused": Event(
+        "security", "info", "A new password was refused because it is on a public leak list"
+    ),
     "auth.password.reset": Event(
         "security", "critical", "A password was replaced with a one-time link"
     ),

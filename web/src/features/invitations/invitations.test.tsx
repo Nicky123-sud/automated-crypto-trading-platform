@@ -229,6 +229,7 @@ describe("accepting an invitation", () => {
     expect(refused).toContain("cannot be used");
     expect(refused).not.toMatch(/expired|already|exists|registered/i);
     expect(acceptMessage(failure(0, "unavailable"))).toContain("No clear answer");
+    expect(acceptMessage(failure(422, "password_leaked"))).toContain("public list of leaked passwords");
     expect(acceptMessage(failure(429, "rate_limited"))).toContain("Wait a minute");
   });
 });

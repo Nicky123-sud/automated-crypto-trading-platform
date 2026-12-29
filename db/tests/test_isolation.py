@@ -752,6 +752,7 @@ def test_a_hash_revokes_only_its_own_session(
         "UPDATE sessions SET created_at = now()",
         "UPDATE sessions SET public_id = gen_random_uuid()",
         "UPDATE sessions SET agent = 'chrome windows'",
+        "UPDATE sessions SET password_leaked = false",  # 0048
     ],
 )
 def test_only_the_end_and_the_last_use_of_a_session_can_be_updated(

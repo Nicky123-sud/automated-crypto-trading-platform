@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 TD-31 Part B (#254): leaked passwords are refused (Claude Code, cloud session)
+- **Objective:** nobody can choose a password that is on a public list of leaked ones, and a person who already uses one is told (A82).
+- **Implementation completed:** a list of 46,296 entries as 8-byte hashes, inside the API; the check at the password change, the reset link, the invitation and the owner's command; migration 0048 (`sessions.password_leaked`); a notice on every page until the password is changed; the script that builds the list from its pinned source.
+- **Technical decisions:** the list is asked last, after the password, the code, the link or the invitation was right, so its answer tells an outsider nothing. The refused request is rolled back whole, so the same link, invitation and code work with another password. Whether the password is on the list is kept with the session, not with the user, because the password is only known while somebody signs in. The API does not start with a missing or changed list.
+- **Files changed:** `api/src/tradeapi/auth/leaked.py`, `leaked_passwords.bin` and its licence, `auth/routes.py`, `auth/sessions.py`, `admin/routes.py`, `admin/password_reset.py`, `bootstrap_owner.py`, `api/scripts/build_leaked_passwords.py`, `db/migrations/versions/0048_leaked_password_notice.py`, the shell, Settings and the two link pages, tests, the ticket, SECURITY_CONTROLS, THREAT_MODEL, DATABASE_ARCHITECTURE, the ASVS review, the tooling inventory, the decision register.
+- **Tests executed (VERIFIED, cloud session):** database suite 1084 passed; API suite 2184 cases: 2182 passed at first, and the 2 that list the fields of the session answer passed after they were given the new field; web suite 1096 passed; the new browser test passed; lint, types and governance check clean.
+- **Security findings:** none open. The database now says for each session whether its password is on the list; whoever can read the password hashes could find that out anyway.
+- **Known limitations:** a list of this size cannot know every leaked password. A leaked password in use is not replaced by force, which ASVS 4.0.3 (2.1.7) asks for and 5.0 does not; the owner chose this.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (critical: sign-in, a migration). 0048 follows 0046; whoever merges second of 0047 and 0048 changes `down_revision`.
+- **Next recommended task:** TD-31 Part C.
+
 ## 2026-12-28 TD-70 (#450): a way back in after losing the authenticator app (Claude Code, cloud session)
 - **Objective:** a person without their authenticator app gets a new one, and keeps their account, after the platform owner has checked who they are.
 - **Implementation completed:** the platform owner makes a one-time link with their security key; the person gives their password, confirms with their own security key if they have one, and types a code from the new app. Migration 0046 (`authenticator_resets`, `login_link_uses`, `totp_secrets.replaced_at`, eight functions for `api_app`), three routes, the page, a button on Users and invitations, a line at the sign-in code step, and a notice at the first sign-in afterwards and on Settings.
