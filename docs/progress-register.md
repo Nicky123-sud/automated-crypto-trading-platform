@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0048, 0050 and 0051 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0051 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048, 0049 follows 0051); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -57,7 +57,7 @@
 |---|---|
 | CI checks | quality, security (gitleaks, Bandit, Semgrep, pip-audit), database, stack, terraform validate and Checkov, CodeQL, governance-checks |
 | CodeQL | Passing on every PR. No open alert; both #29 alerts fixed on 3 Dec 2026 (VERIFIED, 27 Dec 2026) |
-| Open findings | TD-15 #184 item 4; TD-31 #254 Parts B and C; TD-53 #378 (Freqtrade image: 13 judged, accepted by the owner until its next release); TD-55 #382 item 4 |
+| Open findings | TD-15 #184 item 4; TD-31 #254: done, three ASVS items stay a "pass with a condition" (2.1.7, 2.2.3, 2.8.5); TD-53 #378 (Freqtrade image: 13 judged, accepted by the owner until its next release); TD-55 #382 item 4 |
 | Repository protection | Public; ruleset active, 0 bypass actors; `main` protected (A24) |
 | Infrastructure | Local compose stack only; no cloud resources. The S3-10 Terraform module is validated and never applied (A58) |
 
@@ -81,6 +81,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** nothing fills the present regime or the tested list. Both need the rule of #223, which the owner has not decided. Until then every entry is refused here.
 - **Outstanding dependencies:** #223; part 3 of question 3.
 - **Next recommended task:** the round-trip cost, once the owner answers question 2.
+
+## 2026-12-29 TD-31 Part C (#254): a person is told when their sign-in details change (Claude Code, cloud session)
+- **Objective:** each person sees in the dashboard when their own password or security keys changed, or when a used authenticator code was presented (A82).
+- **Implementation completed:** migration 0049 (two functions for the signed-in person's own notices, and how far they have seen them); `GET /api/v1/auth/notices` and `POST /api/v1/auth/notices/seen`; a used code is now told apart from a wrong one in the audit row, never in the answer; the bell counts the notices in both views; the part "Your sign-in" on the Notifications page, which the admin view can now open.
+- **Technical decisions:** the notices are read from the audit log, so nothing is stored twice and none can be deleted. "Seen" is a place in the audit chain and not a time, so a notice written while the person looked at the list stays unseen. At most 10 notices are about used codes, so many of those cannot push a password change out of the list. The read is outside the login limit because the bell asks every minute.
+- **Files changed:** `db/migrations/versions/0049_sign_in_notices.py`, `api/src/tradeapi/auth/notices.py`, `auth/routes.py`, `owner/routes.py`, `admin/password_reset.py`, `audit/catalogue.py`, `web/src/features/notifications/`, the shell, 64 reference pictures of the two backtest screens (the bell is new in the admin view), tests, the ticket, SECURITY_CONTROLS, THREAT_MODEL, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, MONITORING_AND_ALERTING, the ASVS review, the review package.
+- **Tests executed (VERIFIED, cloud session):** on the newest state of `main`: database suite 1168 passed; API suite 2262 passed; web suite 1156 passed; the new browser tests passed in both views; accessibility suite 116 passed; lint, types and governance check clean. NOT RUN here: the browser tests with the seeded backend, which run in GitHub only.
+- **Security findings:** none open.
+- **Known limitations:** in the app only, so a person learns it at their next visit; ASVS 2.2.3, 2.5.5 and 2.8.5 are therefore "pass with a condition" for the reviewer. A used code can be the person's own (a form sent twice); the page says so. The owner's `bootstrap_owner --reset` creates no notice.
+- **Outstanding dependencies:** 0049 follows 0051; the independent review passed at `0bcad79b`; the owner approved the merge on 29 Dec 2026 (11:52 UTC, on a decision card), once every check is green (critical: sign-in, a migration).
+- **Next recommended task:** the Phase 2 report (#295).
 
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 3: the risk service checks the test and the running code (Claude Code, cloud session)
 

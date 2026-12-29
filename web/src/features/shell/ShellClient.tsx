@@ -6,7 +6,7 @@ import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } f
 import { createClient } from "@/api/client";
 import { BellClient } from "@/features/notifications/BellClient";
 
-import { ActiveAccountContext } from "./active-account";
+import { ActiveAccountContext, ViewContext } from "./active-account";
 import { SessionChangedContext } from "./session-changed";
 import { STOP_PAGE } from "./nav";
 import { Shell, type ShellView } from "./Shell";
@@ -78,14 +78,17 @@ export function ShellClient({ children }: { children: ReactNode }) {
     <p className="muted">Halt state is shown in the account view.</p>
   );
   const bell =
-    view.kind === "ready" && view.context === "viewer" && active ? (
-      <BellClient key={account} accountId={account} />
+    // A person's own sign-in notices belong to no account, so the bell is there without one too.
+    view.kind === "ready" ? (
+      <BellClient key={`${view.context}-${account}`} accountId={view.context === "viewer" ? (active?.account_id ?? null) : null} />
     ) : null;
   return (
     <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient key={account} />} bell={bell} halt={halt}>
       <Fragment key={`page-${account}`}>
         <SessionChangedContext value={sessionChanged}>
-          <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
+          <ViewContext value={view.kind === "ready" ? view.context : "viewer"}>
+            <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
+          </ViewContext>
         </SessionChangedContext>
       </Fragment>
     </Shell>

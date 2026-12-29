@@ -3136,6 +3136,68 @@
         "title": "NotTradingOut",
         "type": "object"
       },
+      "NoticeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "password_changed",
+              "password_reset",
+              "key_added",
+              "key_removed",
+              "keys_reset",
+              "key_copied",
+              "code_reused"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "occurred_at",
+          "seen"
+        ],
+        "title": "NoticeOut",
+        "type": "object"
+      },
+      "NoticesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeOut"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "unseen": {
+            "title": "Unseen",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notices",
+          "unseen",
+          "as_of"
+        ],
+        "title": "NoticesOut",
+        "type": "object"
+      },
       "OrderOut": {
         "properties": {
           "created_at": {
@@ -4586,6 +4648,35 @@
           "total"
         ],
         "title": "RunPage",
+        "type": "object"
+      },
+      "SeenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "newest": {
+            "format": "date-time",
+            "title": "Newest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newest"
+        ],
+        "title": "SeenIn",
+        "type": "object"
+      },
+      "SeenOut": {
+        "properties": {
+          "status": {
+            "const": "seen",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SeenOut",
         "type": "object"
       },
       "SeriesOut": {
@@ -7077,6 +7168,68 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/notices": {
+      "get": {
+        "operationId": "own_notices_api_v1_auth_notices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Own Notices",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/notices/seen": {
+      "post": {
+        "operationId": "notices_seen_api_v1_auth_notices_seen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Notices Seen",
         "tags": [
           "auth"
         ]
