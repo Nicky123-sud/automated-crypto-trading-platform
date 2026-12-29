@@ -398,6 +398,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Forgot Password */
+        post: operations["forgot_password_api_v1_auth_forgot_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -426,6 +443,23 @@ export interface paths {
         put?: never;
         /** Logout */
         post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["options_api_v1_auth_options_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1389,7 +1423,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bot_silent" | "balance_unknown" | "stop_missing" | "halted" | "prices_stale" | "backup_failed" | "disk_low" | "memory_low" | "exchange_rules_changed";
+            kind: "bot_silent" | "balance_unknown" | "stop_missing" | "halted" | "prices_stale" | "backup_failed" | "disk_low" | "memory_low" | "exchange_rules_changed" | "email_failed";
             /** Notices */
             notices: number;
             /** Notified At */
@@ -1961,6 +1995,19 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** ForgotIn */
+        ForgotIn: {
+            /** Email */
+            email: string;
+        };
+        /** ForgotOut */
+        ForgotOut: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "accepted";
+        };
         /** FundsOut */
         FundsOut: {
             /** Cash */
@@ -2374,6 +2421,11 @@ export interface components {
         NotTradingOut: {
             /** Items */
             items: components["schemas"]["GateReasons"][];
+        };
+        /** OptionsOut */
+        OptionsOut: {
+            /** Reset By Email */
+            reset_by_email: boolean;
         };
         /** OrderOut */
         OrderOut: {
@@ -4206,6 +4258,39 @@ export interface operations {
             };
         };
     };
+    forgot_password_api_v1_auth_forgot_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_api_v1_auth_login_post: {
         parameters: {
             query?: never;
@@ -4255,6 +4340,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoutOut"];
+                };
+            };
+        };
+    };
+    options_api_v1_auth_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsOut"];
                 };
             };
         };

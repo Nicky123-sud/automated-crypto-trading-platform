@@ -48,7 +48,7 @@ test("a forgotten password: the owner's link and the person's own code set a new
   const context = await browser.newContext();
   const guest = await context.newPage();
   await guest.goto("/login");
-  await expect(guest.getByText("Ask the person who invited you for a reset link.")).toBeVisible();
+  await expect(guest.getByRole("link", { name: "Forgot password?" })).toBeVisible(); // S6-18: email is on
 
   const url = await makeLink(page);
   await useLink(guest, url, next, "000000");

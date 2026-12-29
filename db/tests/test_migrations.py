@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import uuid
 from collections.abc import Iterator
 from datetime import timedelta
 from decimal import Decimal
@@ -199,6 +200,9 @@ EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545
 # S4-28: 0048 (TD-31 Part B) is frozen too now that 0051 builds on it.
 LEAK_NOTICE = BASELINE.with_name("0048_leaked_password_notice.py")
 LEAK_NOTICE_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
+# S6-18: 0051 (S4-28) is frozen too now that 0054 builds on it.
+G2_RECORDS = BASELINE.with_name("0051_g2_records.py")
+G2_RECORDS_SHA256 = "d9532b2e77f9d9920a831834e5693fb70ca00ba743fd033f680b0439440b9ca3"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -237,11 +241,11 @@ def schema_shape() -> list[tuple[str, str]]:
     return rows
 
 
-def owner_execute(sql: str) -> list[tuple[object, ...]]:
+def owner_execute(sql: str, **params: object) -> list[tuple[object, ...]]:
     assert URL is not None
     engine = create_engine(URL)
     with engine.begin() as connection:
-        result = connection.execute(text(sql))
+        result = connection.execute(text(sql), params)
         rows = [tuple(r) for r in result] if result.returns_rows else []
     engine.dispose()
     return rows
@@ -863,6 +867,39 @@ def test_equity_day_lows_migration_is_frozen_by_hash() -> None:
 def test_leaked_password_notice_migration_is_frozen_by_hash() -> None:
     content = LEAK_NOTICE.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == LEAK_NOTICE_SHA256
+
+
+def test_g2_records_migration_is_frozen_by_hash() -> None:
+    content = G2_RECORDS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == G2_RECORDS_SHA256
+
+
+def test_downgrade_of_the_forgotten_password_email_restores_the_previous_shape_exactly() -> None:
+    """S6-18: 0054's downgrade ends the links sent by email, which 0051 could not hold."""
+    command.downgrade(alembic_config(), "0051")
+    user = str(uuid.uuid4())
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        owner_execute(
+            "INSERT INTO users (id, email_hash, email_ct, email_nonce, password_hash)"
+            " VALUES (:u, repeat('e', 64), decode('01', 'hex'), decode(repeat('00', 12), 'hex'),"
+            " 'x')",
+            u=user,
+        )
+        owner_execute(
+            "INSERT INTO password_resets (user_id, token_hash, created_by, expires_at)"
+            " VALUES (:u, repeat('e', 64), NULL, now() + interval '30 minutes')",
+            u=user,
+        )
+        command.downgrade(alembic_config(), "0051")
+        assert schema_shape() == before
+        links = "SELECT count(*) FROM password_resets WHERE user_id = :u"
+        assert owner_execute(links, u=user) == [(0,)]
+    finally:
+        command.upgrade(alembic_config(), "head")
+        owner_execute("DELETE FROM users WHERE id = :u", u=user)
 
 
 def test_downgrade_of_the_g2_records_restores_the_previous_shape_exactly() -> None:

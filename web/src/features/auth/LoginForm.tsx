@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "@/api/client";
 import { PasswordField } from "@/components/PasswordField";
 
+import { ForgotHint } from "./ForgotHint";
 import { messageFor, restartAfter, type Step } from "./messages";
 
 /** Password, then TOTP (S2-03). Nothing typed here is stored or logged by the page. */
@@ -15,6 +16,7 @@ export function LoginForm() {
   const [step, setStep] = useState<Step>("password");
   const [error, setError] = useState<string | null>(null);
   const [serviceDown, setServiceDown] = useState(false);
+  const [byEmail, setByEmail] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -22,6 +24,11 @@ export function LoginForm() {
     void client.health().then((result) => {
       if (live) {
         setServiceDown(!result.ok);
+      }
+    });
+    void client.signInOptions().then((result) => {
+      if (live) {
+        setByEmail(result.ok && result.data.reset_by_email);
       }
     });
     return () => {
@@ -72,7 +79,7 @@ export function LoginForm() {
           <input id="email" name="email" type="email" autoComplete="username" required />
           <PasswordField id="password" name="password" label="Password" kind="current" />
           <button type="submit" disabled={busy}>Continue</button>
-          <p className="muted">Forgot your password? Ask the person who invited you for a reset link.</p>
+          <ForgotHint byEmail={byEmail} />
         </form>
       ) : (
         <form onSubmit={submitCode}>

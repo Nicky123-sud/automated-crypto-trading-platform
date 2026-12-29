@@ -133,6 +133,11 @@ EVENTS: Final[dict[str, Event]] = {
         "security", "critical", "A password was replaced with a one-time link"
     ),
     "auth.password.reset_refused": Event("security", "warning", "A password reset was refused"),
+    "auth.password.reset_requested": Event(
+        "security", "warning", "A password-reset link was asked for by email", ("result",)
+    ),
+    "auth.email.sent": Event("security", "info", "An email was sent", ("kind",)),
+    "auth.email.failed": Event("security", "critical", "An email could not be sent", ("kind",)),
     "auth.authenticator.reset": Event(
         "security", "critical", "An authenticator was replaced with a one-time link"
     ),

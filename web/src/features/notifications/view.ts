@@ -42,6 +42,7 @@ const KINDS: Record<string, readonly [what: string, advice: string]> = {
   backup_failed: ["The last backup failed or is late", "Make a backup now."],
   disk_low: ["The disk is almost full", "Remove unused images in Docker Desktop."],
   memory_low: ["The memory is almost full", "Close other programs, or give Docker Desktop more memory."],
+  email_failed: ["An email could not be sent", "Until it works, make a reset link on the Users page. It works again once an email gets through."],
 };
 const RULES: Record<string, string> = {
   tick_size: "the price step",

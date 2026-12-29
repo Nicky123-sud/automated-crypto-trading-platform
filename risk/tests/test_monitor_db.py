@@ -42,6 +42,7 @@ class Watch:
         with desk.owner.begin() as conn:  # other tests' bots are not this test's business
             conn.execute(text("DELETE FROM bot_heartbeats"))
             conn.execute(text("DELETE FROM backup_runs"))
+            conn.execute(text("DELETE FROM mail_state"))
         self.machine = Machine()  # nothing low, whatever computer runs the tests
         self.monitor = Monitor(
             create_async_engine(desk.url, poolclass=NullPool), FILTERS, look=lambda: self.machine
@@ -634,6 +635,15 @@ def test_a_failed_or_late_backup_is_an_alert(
         )
     watch.round()
     assert watch.alerts() == ({"backup_failed": ("warning", None)} if wrong else {})
+
+
+def test_an_email_that_could_not_be_sent_is_an_alert_until_one_is(watch: Watch) -> None:
+    """S6-18: the platform owner hears that nobody can reset a password by email."""
+    for ok, expected in ((False, {"email_failed": ("warning", None)}), (True, {})):
+        with watch.desk.owner.begin() as conn:
+            conn.execute(text("SELECT mail_finished(:ok)"), {"ok": ok})
+        watch.round()
+        assert watch.alerts() == expected
 
 
 @pytest.mark.parametrize(

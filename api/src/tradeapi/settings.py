@@ -204,6 +204,13 @@ class Settings(BaseSettings):
     # S4-17: the limits file the risk service enforces, to show them. Unreadable: shown as unknown.
     risk_config: Path | None = Field(default=None, validation_alias="TRADEPLAT_RISK_CONFIG")
 
+    # S6-18: emails about a forgotten or changed password. Off unless switched on. "mailbox" writes
+    # them to a file, for development and tests only: it holds working links, so production refuses
+    # it. The order matters: mail_mode is checked against the two before it.
+    public_origin: str | None = None  # what the links start with; never taken from a request
+    mail_mailbox: Path | None = None
+    mail_mode: Literal["off", "mailbox"] = Field(default="off")
+
     @property
     def session_limits(self) -> SessionLimits:
         return SessionLimits(
@@ -274,6 +281,23 @@ class Settings(BaseSettings):
     def _trusted_proxies(cls, value: object) -> object:
         if isinstance(value, str):  # comma-separated in the environment
             return parse_networks(value.split(","))
+        return value
+
+    @field_validator("public_origin")
+    @classmethod
+    def _public_origin(cls, value: str | None, info: ValidationInfo) -> str | None:
+        env = str(info.data.get("env", "production"))
+        return None if value is None else _check_web_origin(value, env)
+
+    @field_validator("mail_mode")
+    @classmethod
+    def _mail_mode(cls, value: str, info: ValidationInfo) -> str:
+        if value == "off":
+            return value
+        if info.data.get("env") not in {"local", "test"}:
+            raise ValueError("the mailbox file is refused in production")
+        if info.data.get("public_origin") is None or info.data.get("mail_mailbox") is None:
+            raise ValueError("needs API_PUBLIC_ORIGIN and API_MAIL_MAILBOX")
         return value
 
     @field_validator("web_origins")

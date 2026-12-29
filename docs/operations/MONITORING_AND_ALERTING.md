@@ -22,6 +22,7 @@ Messages to your phone are off until you switch them on (below). Until then an a
 | `backup_failed` | The last backup failed, or the last good one is older than 36 hours. Never before your first backup | Nothing | `.\afrikafx.cmd backup` |
 | `disk_low`, critical below 1 GB | Less than 5 GB is free on Docker's disk | Nothing | Remove unused images in Docker Desktop |
 | `memory_low` | Less than 5% of Docker's memory has been free for two minutes | Nothing | Close other programs, or give Docker Desktop more memory |
+| `email_failed` | The last email about a password (S6-18) could not be sent after four tries. Only when email is switched on | Nothing: sign-in and trading go on | `.\afrikafx.cmd logs api`. Until it works, make reset links on the Users page. It ends with the next email that is sent |
 
 The values above are operating settings (`risk/src/riskengine/monitor.py`), not risk limits. On Windows the risk service
 sees Docker's own disk and memory only; `status` also shows the free space of the computer (`Disk`, a problem below 5 GB).
@@ -89,7 +90,7 @@ then does not mean that nothing is wrong. While the risk service is down every e
 - **Notifications** on the dashboard (S6-12, #302): what is wrong now, with the "Mark as seen" button for the account owner,
   and the earlier alerts. The bell in the top bar shows how many wait, on every page of the account view, at most a minute old.
   "!" on the bell means that nobody is watching the bot, "?" that the count could not be read.
-- `backup_failed`, `disk_low` and `memory_low` are about the computer, not an account: only the platform owner reads and
+- `backup_failed`, `disk_low`, `memory_low` and `email_failed` are about the computer, not an account: only the platform owner reads and
   counts them on the dashboard.
 
 An alert holds fixed words only: no amount, email address or account id. Nothing here can clear a halt, open a trade or close one.

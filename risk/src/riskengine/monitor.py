@@ -16,6 +16,7 @@ Every :data:`ROUND_SECONDS` the risk service looks at each account whose bot it 
 - ``backup_failed``: the last backup failed, or the last good one is older than
   :data:`BACKUP_LATE`. Nothing is said before the first backup.
 - ``disk_low`` and ``memory_low``: the machine that runs the containers is nearly full.
+- ``email_failed``: the last email (S6-18) could not be sent; over when one is sent again.
 
 After each round, what is due is **told**: written to the log and, if one is switched on, sent
 through the outside channel (:mod:`riskengine.notify`). A critical alert is told again every
@@ -246,6 +247,7 @@ class Monitor:
             ).scalar_one()
             published = await exchange_rules.read_rules(conn)
             backup = (await conn.execute(text("SELECT * FROM monitor_backup()"))).first()
+            mailed = (await conn.execute(text("SELECT monitor_mail()"))).scalar_one()
         stale = marked is not None and now - marked > SILENT_AFTER
         late = backup is not None and (
             not backup.ok or backup.last_good_at is None or now - backup.last_good_at > BACKUP_LATE
@@ -268,6 +270,7 @@ class Monitor:
                 critical=disk is not None and disk < DISK_CRITICAL,
             ),
             Found("memory_low", low),
+            Found("email_failed", mailed is False),
         ]
 
     def _rules(self, published: Mapping[str, exchange_rules.Published]) -> Found:

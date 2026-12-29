@@ -157,6 +157,11 @@ services:
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-}
       WEBAUTHN_ORIGINS: ${WEBAUTHN_ORIGINS:-}
+      # S6-18: emails about a forgotten or changed password. Empty means off. "mailbox" writes them to
+      # a file in the container, for local use only (production refuses it); see RUNBOOK.md.
+      API_MAIL_MODE: ${API_MAIL_MODE:-}
+      API_MAIL_MAILBOX: ${API_MAIL_MAILBOX:-/tmp/mailbox.jsonl}
+      API_PUBLIC_ORIGIN: ${API_PUBLIC_ORIGIN:-}
       # The one account the dry-run bot's simulated balance is shown for, and the bot's own API
       # login. Read-only use (tradeapi.freqtrade_client); no exchange key exists here.
       FREQTRADE_DRYRUN_ACCOUNT_ID: ${FREQTRADE_DRYRUN_ACCOUNT_ID:-}

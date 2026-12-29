@@ -37,6 +37,8 @@ EXPECTED_ROUTES = {
     # S2-13a: invitations and user administration
     "POST /api/v1/auth/accept-invitation": Declaration.PUBLIC,
     "POST /api/v1/platform/invitations": Declaration.PLATFORM_OWNER,
+    "GET /api/v1/auth/options": Declaration.PUBLIC,  # S6-18: is a reset by email switched on
+    "POST /api/v1/auth/forgot-password": Declaration.PUBLIC,  # S6-18: the same answer for all
     "POST /api/v1/auth/reset-password": Declaration.PUBLIC,  # TD-54: the link is checked
     "POST /api/v1/platform/users/{user_id}/password-reset": Declaration.PLATFORM_OWNER,
     "POST /api/v1/platform/users/{user_id}/authenticator-reset": Declaration.PLATFORM_OWNER,

@@ -58,6 +58,7 @@ from tradeapi.auth.leaked import LeakedPasswords
 from tradeapi.auth.leaked import load as load_leaked
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, Passwords
 from tradeapi.auth.ratelimit import RateLimiter
+from tradeapi.auth.reset_mail import Changed, Outbox
 from tradeapi.auth.totp import matching_step
 from tradeapi.client_ip import Network, bucket, client_address
 from tradeapi.errors import ApiError
@@ -88,10 +89,17 @@ class AuthService:
     trusted_proxies: tuple[Network, ...] = ()
     # TD-32 (A67): at most 12 hours, and at most 30 minutes idle.
     limits: store.SessionLimits = field(default_factory=store.SessionLimits)
+    # S6-18: the emails about a forgotten or changed password. None: email is off.
+    outbox: Outbox | None = None
     limiter: RateLimiter = field(init=False)
 
     def __post_init__(self) -> None:
         self.limiter = RateLimiter(self.redis, clock=self.clock)
+
+    def password_changed(self, user_id: UUID) -> None:
+        """S6-18: tell the person by email, once the change is committed. Never waits."""
+        if self.outbox is not None:
+            self.outbox.add(Changed(user_id))
 
     def email_hash(self, email: str) -> str:
         return email_hash(self.secrets.auth_hmac_key_bytes, email)
@@ -779,6 +787,7 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
         raise PASSWORD_LEAKED
     if ended is None:
         raise PASSWORD_REFUSED
+    service.password_changed(user.id)
 
     out = PasswordOut(status="changed", other_sessions_ended=ended)
     response = JSONResponse(out.model_dump(), headers=NO_STORE)

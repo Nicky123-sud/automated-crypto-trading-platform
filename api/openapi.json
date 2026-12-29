@@ -368,7 +368,8 @@
               "backup_failed",
               "disk_low",
               "memory_low",
-              "exchange_rules_changed"
+              "exchange_rules_changed",
+              "email_failed"
             ],
             "title": "Kind",
             "type": "string"
@@ -1938,6 +1939,36 @@
         "title": "FillPage",
         "type": "object"
       },
+      "ForgotIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ForgotIn",
+        "type": "object"
+      },
+      "ForgotOut": {
+        "properties": {
+          "status": {
+            "const": "accepted",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ForgotOut",
+        "type": "object"
+      },
       "FundsOut": {
         "properties": {
           "cash": {
@@ -3134,6 +3165,19 @@
           "items"
         ],
         "title": "NotTradingOut",
+        "type": "object"
+      },
+      "OptionsOut": {
+        "properties": {
+          "reset_by_email": {
+            "title": "Reset By Email",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reset_by_email"
+        ],
+        "title": "OptionsOut",
         "type": "object"
       },
       "OrderOut": {
@@ -7020,6 +7064,47 @@
         ]
       }
     },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "operationId": "forgot_password_api_v1_auth_forgot_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForgotOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forgot Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "operationId": "login_api_v1_auth_login_post",
@@ -7077,6 +7162,27 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/options": {
+      "get": {
+        "operationId": "options_api_v1_auth_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Options",
         "tags": [
           "auth"
         ]
