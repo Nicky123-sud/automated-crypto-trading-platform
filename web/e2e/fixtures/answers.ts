@@ -21,7 +21,7 @@ import type {
   Prices,
   SystemHealth,
 } from "../../src/api/client";
-import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
+import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, SignInNotices, StrategyConfigs } from "../../src/api/reads";
 import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
@@ -393,6 +393,15 @@ const alertHistory: AlertHistory = {
 };
 const alertCount = (state: FixtureState): AlertCount => ({ watching: alerts(state).watching, unseen: 2, critical: 1, as_of: T });
 
+const signInNotices: SignInNotices = {
+  as_of: T,
+  unseen: 0,
+  notices: [
+    { kind: "code_reused", occurred_at: "2026-01-14T09:30:00.000Z", seen: true },
+    { kind: "password_changed", occurred_at: "2026-01-12T08:00:00.000Z", seen: true },
+  ],
+};
+
 const activity: ActivityPage = {
   as_of: T,
   next_cursor: "next",
@@ -461,6 +470,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/accounts/${ACCOUNT_ID}/alerts/count`]: alertCount(state),
     "/webauthn/credentials": keys,
     "/auth/sessions": ownSessions,
+    "/auth/notices": signInNotices,
   };
   return answers[path] ?? null;
 }

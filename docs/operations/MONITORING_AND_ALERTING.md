@@ -89,6 +89,7 @@ then does not mean that nothing is wrong. While the risk service is down every e
 - **Notifications** on the dashboard (S6-12, #302): what is wrong now, with the "Mark as seen" button for the account owner,
   and the earlier alerts. The bell in the top bar shows how many wait, on every page of the account view, at most a minute old.
   "!" on the bell means that nobody is watching the bot, "?" that the count could not be read.
+  Since A82 the bell also counts the person's own sign-in notices, in the admin view too; they are above the alerts on the page.
 - `backup_failed`, `disk_low` and `memory_low` are about the computer, not an account: only the platform owner reads and
   counts them on the dashboard.
 

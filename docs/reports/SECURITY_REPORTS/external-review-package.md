@@ -28,7 +28,7 @@
 4. [Decision register](../../decision-register.md): what the owner decided and why.
 
 ## 3. What we already know is open
-- #254 Part C: a person is not told when their sign-in details change. Part B (leaked passwords are refused) was added on 29 Dec 2026; a leaked password already in use is not blocked, the person is asked to change it (A82).
+- #254: a person is told in the app when their sign-in details change (Part C, 29 Dec 2026), so at the next sign-in and not at once; nothing is sent. Leaked passwords are refused (Part B, 29 Dec 2026); a leaked password already in use is not blocked, the person is asked to change it (A82).
 - #382: headers on API answers and static files; help in password fields. Fixed by TD-55 (27 Dec 2026).
 - #378: known vulnerabilities in the Freqtrade image, to be judged one by one.
 - Physical security keys have not been tried (S6-02). Penetration test: S7-03. Audit anchors outside the database: S7-04.
