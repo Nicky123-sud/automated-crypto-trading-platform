@@ -345,6 +345,7 @@ class TradeSignalStrategy(IStrategy):
         side: str,
         **kwargs: Any,
     ) -> bool:
+        decision = None
         try:
             stop = self._pending_stops().get(pair)
             if side != "long" or stop is None:
@@ -363,6 +364,10 @@ class TradeSignalStrategy(IStrategy):
         except Exception as exc:  # fail closed: Freqtrade's wrapper would return True
             log.warning("entry_refused stage=approve error=%s", type(exc).__name__)
             self._answered(pair, REFUSED, "entry_error")
+            self._pending_approvals().pop(pair, None)
+            if decision is not None and is_approved(decision) and decision.request_id is not None:
+                # TD-75: approved, but no order will follow.
+                self._risk_client().give_back(decision.request_id)  # type: ignore[attr-defined]
         self._pending_stops().pop(pair, None)
         return False
 
@@ -392,6 +397,14 @@ class TradeSignalStrategy(IStrategy):
                 self._report_open_orders(Trades.get_open_trades())
         except Exception as exc:
             log.warning("fills_unreadable error=%s", type(exc).__name__)
+        try:
+            # TD-75: before the next entry is asked for. No order of the last loop is on its way.
+            waiting = self._risk_client().return_unused()  # type: ignore[attr-defined]
+            if waiting and not getattr(self, "_unused_waiting", 0):  # said once, sent every loop
+                log.warning("unused_approvals_unreported count=%s", waiting)
+            self._unused_waiting = waiting
+        except Exception as exc:  # the approval then counts for its 15 minutes
+            log.warning("unused_approvals_unreported error=%s", type(exc).__name__)
         self._record_signals()
 
     @final

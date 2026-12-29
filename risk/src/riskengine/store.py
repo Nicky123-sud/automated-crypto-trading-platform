@@ -7,6 +7,9 @@ The service connects as ``risk_login`` (member of ``risk_app``). Every write fir
 TD-17: a repeated ``request_id`` whose fields differ from the first request's is not answered with
 the first decision either: it is refused with ``request_id_reuse`` and nothing new is recorded, so
 a caller cannot get a different answer by reusing an id.
+
+TD-75: an approval that the practice bot gave back (``practice_unused_approvals``) is never answered
+again: the same request is refused with ``approval_given_back``.
 """
 
 from __future__ import annotations
@@ -22,9 +25,10 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from riskengine.contracts import CONTRACT_VERSION
 from riskengine.pipeline import Decision
 
-__all__ = ["REQUEST_ID_REUSE", "Recorded", "record"]
+__all__ = ["GIVEN_BACK", "REQUEST_ID_REUSE", "Recorded", "record"]
 
 REQUEST_ID_REUSE = "request_id_reuse"
+GIVEN_BACK = "approval_given_back"  # also the reason practice_unused_approval (0047) records
 
 _COLUMNS = (
     "strategy",
@@ -60,7 +64,9 @@ _INSERT = text(
 )
 _EXISTING = text(
     "SELECT id, decision, reasons, quantity, client_order_id, risk_amount,"
-    " strategy, config_version, symbol, side, entry_price, stop_price, signal_ts"  # = _COLUMNS
+    " strategy, config_version, symbol, side, entry_price, stop_price, signal_ts,"  # = _COLUMNS
+    " EXISTS (SELECT 1 FROM practice_unused_approvals u WHERE u.account_id = :account_id"
+    "  AND u.approval_id = risk_approvals.id) AS given_back"
     " FROM risk_approvals WHERE account_id = :account_id AND request_id = :request_id"
 )
 
@@ -110,11 +116,14 @@ async def record(
         row = (
             await conn.execute(_EXISTING, {"account_id": account_id, "request_id": request_id})
         ).one()
-        if not _same_request(row[6:], params):
+        refused = None if _same_request(row[6:], params) else REQUEST_ID_REUSE
+        if row.given_back or tuple(row.reasons) == (GIVEN_BACK,):
+            refused = GIVEN_BACK
+        if refused is not None:
             return Recorded(
                 approval_id=row[0],
                 decision="refuse",
-                reasons=(REQUEST_ID_REUSE,),
+                reasons=(refused,),
                 quantity=None,
                 client_order_id=None,
                 risk_amount=None,

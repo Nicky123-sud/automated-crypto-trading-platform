@@ -15,10 +15,12 @@ accepts it, by the database clock: equity 90 seconds, prices 30, the comparison 
 
 - ``source``: ``simulated`` (a practice account's own books, ADR-017), ``testnet``, or
   ``unavailable``. Never ``live``. Freqtrade's database is never read (ADR-011).
-- **Limits.** ``platform_maximum`` is what the owner approved. ``in_force`` is the value in the
-  file the risk service enforces. ``account_value`` is a stricter value of this account: no such
-  setting exists yet, so it is null. A limit is where the service refuses or halts, not a promise
-  that a loss stays below it.
+- **Limits.** ``platform_maximum`` is what the owner approved. ``account_value`` is this account's
+  own stricter value (TD-67), null if it has none. ``in_force`` is what the risk service uses: the
+  lower of that value and the one in its file. ``waiting`` is a change that has not taken effect.
+  A limit is where the service refuses or halts, not a promise that a loss stays below it.
+- **The floor** is the one in use: the highest of the stored floor, the one that the drawdown limit
+  in force gives, and the ratchet's (A45). ``floor_updated_at`` is null unless it is the stored one.
 - **A stop** is ``confirmed`` only if the bot was heard and listed its open orders, both within two
   minutes, and the listed stops cover the whole position; ``missing`` if they do not; ``unknown``
   otherwise.
@@ -101,6 +103,15 @@ class Limit(BaseModel):
     in_force: str | None
 
 
+class WaitingOut(BaseModel):
+    id: UUID
+    risk_per_trade: str
+    daily_loss: str
+    max_drawdown: str
+    set_at: datetime
+    effective_at: datetime
+
+
 class LimitsOut(BaseModel):
     status: Known
     reason: str | None
@@ -109,6 +120,7 @@ class LimitsOut(BaseModel):
     max_drawdown: Limit
     pair_exposure: Limit
     total_exposure: Limit
+    waiting: WaitingOut | None  # a change of this account's own limits (TD-67)
 
 
 class EquityOut(BaseModel):
@@ -139,6 +151,7 @@ class CapitalOut(BaseModel):
     floor: str | None
     floor_updated_at: datetime | None
     above_floor: str | None  # equity less the floor; negative below it
+    drawdown_fraction: str | None  # below the starting capital; negative above it
 
 
 class PairExposure(BaseModel):
@@ -236,21 +249,56 @@ def _config(settings: Settings) -> RiskConfig | None:
         return None
 
 
-def _limits(config: RiskConfig | None) -> LimitsOut:
-    def limit(name: str) -> Limit:
-        value = None if config is None else _plain(getattr(config, name))
+def _in_force(config: RiskConfig | None, own: store.OwnLimits | None) -> store.LimitValues | None:
+    """As ``riskengine.limits.strictest``: the lower of the file's value and the account's."""
+    if config is None or own is None:
+        return None
+    mine = own.in_force
+    return store.LimitValues(
+        min(config.risk_per_trade, mine.risk_per_trade),
+        min(config.daily_loss_limit, mine.daily_loss_limit),
+        min(config.max_drawdown, mine.max_drawdown),
+    )
+
+
+def _limits_reason(config: RiskConfig | None, own: store.OwnLimits | None) -> str | None:
+    if config is None:
+        return "limits_unreadable"
+    return "account_limits_unknown" if own is None else None
+
+
+def _limits(config: RiskConfig | None, own: store.OwnLimits | None) -> LimitsOut:
+    used = _in_force(config, own)
+
+    def limit(name: str, *, choice: bool = True) -> Limit:
+        maximum = APPROVED_CEILINGS[name]
+        mine = getattr(own.in_force, name) if choice and own is not None else maximum
+        source = used if choice else config if used is not None else None
         return Limit(
-            platform_maximum=_plain(APPROVED_CEILINGS[name]), account_value=None, in_force=value
+            platform_maximum=_plain(maximum),
+            account_value=_plain(mine) if mine < maximum else None,
+            in_force=None if source is None else _plain(getattr(source, name)),
         )
 
+    waiting = None if own is None else own.waiting
     return LimitsOut(
-        status="unknown" if config is None else "known",
-        reason="limits_unreadable" if config is None else None,
+        status="unknown" if used is None else "known",
+        reason=_limits_reason(config, own),
         risk_per_trade=limit("risk_per_trade"),
         daily_loss=limit("daily_loss_limit"),
         max_drawdown=limit("max_drawdown"),
-        pair_exposure=limit("max_pair_exposure"),
-        total_exposure=limit("max_total_exposure"),
+        pair_exposure=limit("max_pair_exposure", choice=False),
+        total_exposure=limit("max_total_exposure", choice=False),
+        waiting=None
+        if waiting is None
+        else WaitingOut(
+            id=waiting.id,
+            risk_per_trade=_plain(waiting.values.risk_per_trade),
+            daily_loss=_plain(waiting.values.daily_loss_limit),
+            max_drawdown=_plain(waiting.values.max_drawdown),
+            set_at=waiting.set_at,
+            effective_at=waiting.effective_at,
+        ),
     )
 
 
@@ -305,7 +353,14 @@ def _daily(
     )
 
 
-def _capital(found: store.Capital | None, equity: Decimal | None) -> CapitalOut:
+def _capital(
+    found: store.Capital | None,
+    equity: Decimal | None,
+    drawdown: Decimal | None,
+    unread: str | None,
+) -> CapitalOut:
+    """``drawdown``: the limit in force; ``None`` if it cannot be read, for the reason ``unread``.
+    The floor in use is then not known either, so none is shown."""
     if found is None:
         return CapitalOut(
             status="unknown",
@@ -314,14 +369,22 @@ def _capital(found: store.Capital | None, equity: Decimal | None) -> CapitalOut:
             floor=None,
             floor_updated_at=None,
             above_floor=None,
+            drawdown_fraction=None,
         )
+    floor = None if drawdown is None else found.floor_in_use(drawdown)
+    known = equity is not None and floor is not None
     return CapitalOut(
         status="known",
-        reason=None if equity is not None else "equity_unknown",
+        reason=unread if floor is None else None if known else "equity_unknown",
         starting=_plain(found.starting),
-        floor=_plain(found.floor),
-        floor_updated_at=found.updated_at,
-        above_floor=None if equity is None else _money(equity - found.floor, ROUND_FLOOR),
+        floor=None if floor is None else _plain(floor),
+        floor_updated_at=found.updated_at if floor == found.floor else None,
+        above_floor=None
+        if equity is None or floor is None
+        else _money(equity - floor, ROUND_FLOOR),
+        drawdown_fraction=None
+        if equity is None
+        else _share(found.starting - equity, found.starting),
     )
 
 
@@ -417,13 +480,18 @@ class State:
     fresh: Decimal | None  # the equity, if it is young enough to be shown
     equity: EquityOut
     part: CapitalOut
+    limits: LimitsOut
+    in_force: store.LimitValues | None
     exposure: ExposureOut
     distrust: str | None  # why the practice books are not to be shown as known
     pairs: list[store.Valued]
     cash: Decimal | None
 
 
-async def read_state(conn: AsyncConnection, account_id: UUID) -> State:
+async def read_state(conn: AsyncConnection, account_id: UUID, settings: Settings) -> State:
+    config = _config(settings)
+    own = await store.own_limits(conn, account_id)
+    used = _in_force(config, own)
     now = (await database_now(conn)).astimezone(UTC)
     capital = await store.capital(conn, account_id)
     found = None if capital is None else await store.equity(conn, account_id, capital.label)
@@ -439,7 +507,14 @@ async def read_state(conn: AsyncConnection, account_id: UUID) -> State:
         capital=capital,
         fresh=fresh,
         equity=_equity(found, now),
-        part=_capital(capital, fresh),
+        part=_capital(
+            capital,
+            fresh,
+            None if used is None else used.max_drawdown,
+            _limits_reason(config, own),
+        ),
+        limits=_limits(config, own),
+        in_force=used,
         exposure=_no_exposure(why) if why is not None else _exposure(pairs, fresh, now),
         distrust=why,
         pairs=pairs,
@@ -454,11 +529,10 @@ async def read_state(conn: AsyncConnection, account_id: UUID) -> State:
 async def risk(account_id: UUID, request: Request) -> JSONResponse:
     account_id = session_account(request, account_id)
     settings: Settings = request.app.state.settings
-    config = _config(settings)
     try:
         halts = await read_halts(request)
         async with account_tx(auth_service(request).engine, authz_of(request)) as conn:
-            state = await read_state(conn, account_id)
+            state = await read_state(conn, account_id, settings)
             now, capital = state.now, state.capital
             start = None
             if capital is not None:
@@ -471,10 +545,14 @@ async def risk(account_id: UUID, request: Request) -> JSONResponse:
         source=source_of(state.capital),
         reason=NO_CAPITAL if capital is None else None,
         as_of=now,
-        limits=_limits(config),
+        limits=state.limits,
         equity=state.equity,
         daily_loss=_daily(
-            now, start, state.fresh, pause, None if config is None else config.daily_loss_limit
+            now,
+            start,
+            state.fresh,
+            pause,
+            None if state.in_force is None else state.in_force.daily_loss_limit,
         ),
         capital=state.part,
         exposure=state.exposure,
