@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 2: the owner approves the test with the settings (Claude Code, cloud session)
+
+- **Objective:** a passed strategy test counts only when the account's owner names it in an approval signed with the security key.
+- **Implementation completed:** `POST /configs/{id}/approve` takes `tests` (at most three, id and hash); the database binds them in the same transaction. `GET /strategies` lists the tests of each configuration's settings. The Strategies page says for each pair what its test means and puts the passed ones in the confirmation.
+- **Files changed:** `api/src/tradeapi/strategies/`, `web/src/features/strategy-approval/`, the API contract and types, tests, ADR-019, THREAT_MODEL (B-36).
+- **Tests executed and results (VERIFIED, local):** API strategy and contract tests 23 passed on PostgreSQL 16; web suite passed; ruff, mypy, eslint, no-float clean. The browser suite is NOT VERIFIED here, it runs in CI.
+- **Security findings:** none new. A test that does not count approves nothing and leaves an audit row.
+- **Known limitations:** nothing reads the bound test yet, so no entry becomes possible (part 3: risk service). A passed test stands for the settings of its newest window (A83), and a pair passes only with the whole run (A84).
+- **Outstanding dependencies:** part 1 (migration 0051).
+- **Next recommended task:** part 3.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
 - **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.
 - **Implementation completed:** migration 0051 with `g2_records`, `config_g2_records`, the role `verdict_app` and the functions that write them; the command `python -m backtest.g2_record`; the login `verdict_login`.
