@@ -57,6 +57,7 @@ Specifications in [docs/sprint-1/issues/](../../sprint-1/issues/) (13-section Ph
 | [S2-25](phase-02/S2-25-admin-open-invitations.md) | Admin view: see open invitations and withdraw one | medium |
 | [S2-26](phase-02/S2-26-admin-home-page.md) | Admin view: a home page that shows the state of the whole platform | high |
 | [S2-27](phase-02/S2-27-official-website.md) | AfrikaFX official website: pages and content, built and shown locally | medium |
+| [S2-28](phase-02/S2-28-public-applications.md) | Anyone may apply for an account; nobody gets in before the platform owner approves | high |
 | [TD-40](phase-02/TD-40-local-stack-settings.md) | Local stack passes the security-key, bot-connection and origin settings to the API | high |
 | [TD-41](phase-02/TD-41-dashboard-admin-view.md) | Switch to the platform admin view in the dashboard | medium |
 
