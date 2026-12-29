@@ -33,7 +33,8 @@ export type Action =
   | "strategy_config.withdraw"
   | "halt.stop.account"
   | "halt.stop.platform"
-  | "halt.clear";
+  | "halt.clear"
+  | "risk.limits.change";
 export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" }> = {
   "webauthn.register": { title: "Add a security key", scope: "user" },
   "webauthn.revoke": { title: "Revoke a security key", scope: "user" },
@@ -53,6 +54,7 @@ export const ACTIONS: Record<Action, { title: string; scope: "account" | "user" 
   "halt.stop.account": { title: "Stop this account", scope: "account" },
   "halt.stop.platform": { title: "Stop every account", scope: "user" },
   "halt.clear": { title: "Clear a halt", scope: "user" },
+  "risk.limits.change": { title: "Change this account's risk limits", scope: "account" },
 };
 
 export interface StepUpRequest {
@@ -60,6 +62,8 @@ export interface StepUpRequest {
   payload: Payload;
   /** The payload in words: every value that is bound, in full. */
   summary: { name: string; value: string }[];
+  /** What the person must know before they confirm; shown above the phrase and the key. */
+  warnings?: string[];
 }
 
 /** For an action the API binds to the person: their own keys, or what the summary names. */
