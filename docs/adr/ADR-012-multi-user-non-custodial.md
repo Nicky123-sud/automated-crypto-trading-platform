@@ -44,6 +44,7 @@
    - Until live trading is separately approved, only testnet keys are accepted.
 7. **Onboarding is invite-only.**
    - The platform owner invites each user. There is no public sign-up in v1.
+   - Amended by [ADR-021](ADR-021-public-applications.md) (A86, 29 Dec 2026): anyone may apply and the platform owner approves each person. Off by default; until it is switched on, the line above is what happens.
    - Each user gets their own login with password, TOTP and a hardware key for account-owner actions.
    - Implementation note (S2-05, A39, 7 Dec 2026): hardware keys are per user (several, primary and backup); every account-owner or platform-owner action carries its own WebAuthn assertion bound to the user, the session, the account and the action's payload hash, plus a typed confirmation. There is no long-lived Owner session. Physical keys are verified before production deployment (S6-02).
 8. **Real money for any user other than the owner** needs all of the following, in addition to the existing gates (G3, the external security review and the pentest):

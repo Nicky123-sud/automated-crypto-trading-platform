@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S2-28 step 1 (#500): the decision record for public applications (Claude Code, cloud session)
+- **Objective:** write down how anyone may apply for an account while the platform owner decides about each person, before any code.
+- **Implementation completed:** ADR-021 (amends ADR-012 point 7), register row A86, threat row B-38. Documents only.
+- **Technical decisions:** an application is never a user; an approval sends an ordinary invitation, so logins are still made in one place; a switch in the server configuration, off by default.
+- **Files changed:** ADR-021, ADR-012, the ADR list, the decision register, THREAT_MODEL, this file.
+- **Tests executed:** governance check. No code changed.
+- **Security findings:** none.
+- **Known limitations:** the 30 days for refused applications are a proposal for the lawyer.
+- **Outstanding dependencies:** the owner's merge of this record; then #490 to #492 and #499 before the code.
+- **Next recommended task:** S2-28 step 2, once Claude Web marks it READY.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 2: the owner approves the test with the settings (Claude Code, cloud session)
 
 - **Objective:** a passed strategy test counts only when the account's owner names it in an approval signed with the security key.
