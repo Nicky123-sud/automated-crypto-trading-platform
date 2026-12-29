@@ -52,6 +52,7 @@ from typing import Any, Final, Protocol
 from backtest import daily_pause, dsr, montecarlo
 from backtest.costs import CostModel, NoCost
 from backtest.fills import Candle, simulate
+from backtest.halts import NOTHING, Closed
 from backtest.intents import Intent
 from backtest.minutes import Minutes
 from backtest.report import BALANCE_LABEL, Account, NoCostError, account, canonical, metrics_of
@@ -202,6 +203,7 @@ class Setup:
     lookahead_cuts: int = 2
     resamples: int = montecarlo.RESAMPLES
     minutes: Minutes | None = None  # for slippage; None refuses every fill that needs it
+    closed: Closed = field(default_factory=lambda: NOTHING)  # candles the exchange never had
 
     def __post_init__(self) -> None:
         if sorted(self.costs) != list(COST_LEVELS):
@@ -321,9 +323,18 @@ def _account(  # noqa: PLR0913, PLR0917 - the intents, the data, the period and 
         timeframe=setup.timeframe,
         entry_window=setup.entry_window,
         minutes=setup.minutes,
+        closed=setup.closed,
     )
-    fills = daily_pause.apply(intents, fills, history, setup.start_balance, setup.timeframe)
-    return account(fills, _slice(candles, start, end), setup.start_balance)
+    fills = daily_pause.apply(
+        intents, fills, history, setup.start_balance, setup.timeframe, closed=setup.closed
+    )
+    return account(
+        fills,
+        _slice(candles, start, end),
+        setup.start_balance,
+        closed_at=setup.closed,
+        step=setup.timeframe,
+    )
 
 
 def _returns(equity: Sequence[Decimal]) -> tuple[Decimal, ...]:
@@ -355,6 +366,8 @@ def _looks_ahead(  # noqa: PLR0913, PLR0917 - the source, its data, its paramete
     for k in range(1, setup.lookahead_cuts + 1):
         cut = start + span * k / (setup.lookahead_cuts + 1)
         compared = cut - setup.timeframe  # an entry on the last candle needs the next one to fill
+        while any(compared in times for times in setup.closed.values()):
+            compared -= setup.timeframe  # and a candle the exchange never had is not a next one
         before = sorted(_entry_key(i) for i in full if i.entry_time < compared)
         try:
             short = _intents(source, candles, params, start, cut, setup.warmup)

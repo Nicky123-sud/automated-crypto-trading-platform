@@ -60,6 +60,7 @@ from backtest.freqtrade_job import (
     rules_from_snapshot,
     run_in_docker,
 )
+from backtest.halts import Closed, closed_times, passed_over
 from backtest.intents import IntentFormatError, from_freqtrade
 from backtest.minutes import TIMEFRAME, Minutes, MinutesUnreadableError, from_database
 from backtest.regime import ATR_PERIOD, labels
@@ -200,8 +201,11 @@ def minutes_for(  # noqa: PLR0913, PLR0917 - the seam, the loaded candles and th
 ) -> Minutes:
     """The 1-minute candles slippage is charged on (TD-46): the run's own if it is a 1m run."""
     if timeframe == TIMEFRAME:
-        return Minutes.of(candles)
-    return (seams.minutes or _minutes_from_database(environ))(sorted(candles), start, end)
+        minutes = Minutes.of(candles)
+    else:
+        minutes = (seams.minutes or _minutes_from_database(environ))(sorted(candles), start, end)
+    minutes.closed = closed_times(sorted(candles), TIMEFRAME, start, end)
+    return minutes
 
 
 def _record_in_database(environ: Mapping[str, str]) -> Recorder:
@@ -341,6 +345,7 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
     if unknown:
         err.write(f"REFUSED: the export trades pairs outside the run: {unknown}\n")
         return REFUSED
+    closed: Closed = closed_times(sorted(loaded), args.timeframe, args.start, args.end)
     levels = [
         rpt.Level(
             m,
@@ -354,10 +359,12 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
                     timeframe=step,
                     entry_window=args.entry_window,
                     minutes=minutes,
+                    closed=closed,
                 ),
                 candles,
                 Decimal(args.balance),
                 step,
+                closed=closed,
             ),
             ready.costs[m],
         )
@@ -397,8 +404,10 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
         entry_index=ATR_PERIOD + 1,
         minutes=minutes,
         refused=refused,
+        closed_at=closed,
     )
     built["exchange_rules"] = rpt.exchange_rules(args.markets, rules)
+    built["passed_over"] = passed_over(sorted(loaded), args.timeframe, args.start, args.end)
     built, run = _evaluated(
         args, built, loaded, (ready.name, hashlib.sha256(rpt.canonical(config)).hexdigest(), hashed)
     )

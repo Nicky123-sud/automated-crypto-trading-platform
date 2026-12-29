@@ -46,7 +46,7 @@
 - Gates G1 and G2 in [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md).
 
 **The runner (S3-04).** One command, `python -m backtest.run`, does a full backtest:
-- It reads gapless candles from the local `candles` table; any gap refuses the run.
+- It reads gapless candles from the local `candles` table; any gap refuses the run, except one that equals an entry of `backtest.halts` exactly (TD-76).
 - It runs Freqtrade inside the pinned image with `--network none`. The dry-run guard runs first. Market metadata comes from the committed public `exchangeInfo` snapshot in `backtest/markets/`, the same one the re-fill takes its exchange rules from. The default is the newest snapshot (28 Dec 2026); the report names the file and each pair's price step. One snapshot is used for the whole period: on 28 Dec 2026 BNB/USDT's step was 0.1 and no longer 0.01, so runs over older months round BNB prices more coarsely than the exchange did then, which weighs more where BNB was cheap. The snapshot of 9 Dec 2026 stays for older reports (`--markets`).
 - It re-fills every intent with the pessimistic rules at 1× and 2× costs. `NoCost` is refused.
 - It computes the full metric set at each cost level, with both baselines and splits by pair and by regime label.
@@ -56,6 +56,8 @@
 The inputs hash covers the candles, the strategy source, the config, the cost files, the market snapshot, the period and the code commit. The same inputs give the same hash and a byte-identical report. The runner's verdict is taken at 2× costs and is not a gate assessment.
 
 Tests: `backtest/tests/test_runner.py` (synthetic, no Docker) and `test_runner_db.py` (catalog, CI database). The run against the pinned image is local evidence for each PR.
+
+**The hour Binance never traded (TD-76).** `backtest/tests/test_halts.py` proves that the named candles of 24 March 2023 pass, and that one candle more or less, another hour, another pair or another candle size refuses the run. It also checks the entries around the hour, a stop passed in it, the slippage after it, the equity, the daily pause and both reports. In the pinned Freqtrade, `engine/strategy/container_tests/test_missing_candle.py` proves that neither candidate asks for an entry on the flat candle Freqtrade adds by itself.
 
 **The daily pause (TD-71).** `backtest.daily_pause` refuses entries for the rest of the UTC day after a 2% loss, in the runner and in the walk-forward. The rule is `tradecore.dayloss`, which the risk service uses too. `backtest/tests/test_daily_pause.py` gives the same made-up accounts to `riskengine.pipeline` and expects the same answer: at, under and over 2%, across midnight, and for 150 generated accounts.
 

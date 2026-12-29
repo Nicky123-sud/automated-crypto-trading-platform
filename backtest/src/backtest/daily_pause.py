@@ -17,7 +17,8 @@ Only what was known when the entry was asked for is used:
   came first.
 - The equity at 00:00 UTC is measured the same way at that moment. The first day of a period
   starts with the starting balance.
-- A price that is missing makes the equity unknown, and unknown counts as reached.
+- A price that is missing makes the equity unknown, and unknown counts as reached. In a candle the
+  exchange never had (``backtest.halts``, TD-76) the last close before it is the price.
 
 Costs are part of the equity, so a day can be paused at doubled costs and not at normal ones.
 
@@ -36,6 +37,7 @@ from typing import Final
 
 from backtest.costs import NO_COSTS
 from backtest.fills import Candle, Fill, Status
+from backtest.halts import NOTHING, Closed, closes
 from backtest.intents import Intent
 from tradecore.config import APPROVED_CEILINGS
 from tradecore.dayloss import daily_loss, limit_reached, midnight, trading_day
@@ -51,8 +53,16 @@ class _Book:
     """The simulated account as it moves forward in time."""
 
     def __init__(
-        self, candles: Mapping[str, Sequence[Candle]], balance: Decimal, step: timedelta
+        self,
+        candles: Mapping[str, Sequence[Candle]],
+        balance: Decimal,
+        step: timedelta,
+        closed: Closed,
     ) -> None:
+        self._closes = {
+            pair: closes(found, closed.get(pair, frozenset()), step)
+            for pair, found in candles.items()
+        }
         self._candles = {pair: {c.open_time: c for c in found} for pair, found in candles.items()}
         self._step = step
         self._cash = balance  # the balance and every result that is final
@@ -87,24 +97,30 @@ class _Book:
         return self._cash + value if known else None
 
     def _price(self, pair: str, at: datetime) -> Decimal | None:
-        series = self._candles.get(pair, {})
-        before, now = series.get(at - self._step), series.get(at)
-        return None if before is None or now is None else min(before.close, now.open)
+        known = self._closes.get(pair, {})
+        before, now = known.get(at - self._step), self._candles.get(pair, {}).get(at)
+        if before is None:
+            return None
+        if now is None:
+            return known.get(at)  # the last close if the exchange never traded then
+        return min(before, now.open)
 
 
-def apply(
+def apply(  # noqa: PLR0913 - the trades, their market and the account
     intents: Sequence[Intent],
     fills: Sequence[Fill],
     candles: Mapping[str, Sequence[Candle]],
     balance: Decimal,
     step: timedelta,
+    *,
+    closed: Closed = NOTHING,
 ) -> list[Fill]:
     """``fills`` with every entry that the daily pause refuses turned into ``daily_pause``.
 
     ``fills`` are what ``simulate`` made of ``intents``, in the same order, and so is the result."""
     if [i.id for i in intents] != [f.intent_id for f in fills]:
         raise ValueError("each intent needs its own fill, in the same order")
-    book = _Book(candles, balance, step)
+    book = _Book(candles, balance, step, closed)
     out = list(fills)
     day: date | None = None
     start: Decimal | None = balance
