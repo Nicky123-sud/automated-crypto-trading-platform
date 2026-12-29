@@ -98,6 +98,7 @@ RISK_KEY_ENV: Final = "RISK_SERVICE_KEY"
 RISK_KEY_ID_ENV: Final = "RISK_SERVICE_KEY_ID"  # TD-33: set with a per-account key
 ACCOUNT_ENV: Final = "TRADEPLAT_ACCOUNT_ID"
 CONFIG_VERSION_ENV: Final = "TRADEPLAT_CONFIG_VERSION"
+CODE_ENV: Final = "TRADEPLAT_CODE_SHA256"  # S4-28: the launcher's hash of what it started
 CONFIG_STATUS_ENV: Final = "TRADEPLAT_CONFIG_STATUS"  # S4-23: what the launcher started, in words
 MIN_KEY_LENGTH: Final = 32  # as riskengine.auth
 DEFAULT_RISK_CONFIG: Final = "/opt/config/risk.toml"
@@ -214,6 +215,7 @@ class TradeSignalStrategy(IStrategy):
                 strategy=strategy_name(type(self).__name__),
                 config_version=version,
                 key_id=os.environ.get(RISK_KEY_ID_ENV) or None,
+                code_sha256=os.environ.get(CODE_ENV) or None,
             )
         except Exception as exc:  # fail closed: never shows the key
             log.warning(

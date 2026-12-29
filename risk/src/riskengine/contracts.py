@@ -132,6 +132,8 @@ class ApprovalRequest(BaseModel):
     entry_price: DecimalString
     stop_price: DecimalString
     signal_ts: IsoTimestamp  # a time zone is required
+    # S4-28: the hash of the code the bot loaded; without it no strategy test counts.
+    code_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class ApprovalResponse(BaseModel):

@@ -12,15 +12,19 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
+from backtest.freqtrade_job import pinned_image
+from backtest.walkforward_run import CODE_FOLDERS
 
 from engine.launcher import __main__ as launcher
 from engine.launcher.plan import Approved, Plan, class_name, plan_of, render
 from engine.strategy.risk_http import strategy_name
+from tradecore.strategycode import strategy_code_hash
 
 ROOT = Path(__file__).resolve().parents[2]
 STRATEGIES = ROOT / "engine" / "user_data" / "strategies"
@@ -136,7 +140,8 @@ def test_cash_runs_the_strategy_that_never_signals(tmp_path: Path) -> None:
 
 BOT = """#!{python}
 import json, os, signal, sys, time
-line = {{k: os.environ[k] for k in ("TRADEPLAT_CONFIG_VERSION", "TRADEPLAT_CONFIG_STATUS")}}
+names = ("CONFIG_VERSION", "CONFIG_STATUS", "CODE_SHA256")
+line = {{"TRADEPLAT_" + k: os.environ["TRADEPLAT_" + k] for k in names}}
 config = json.load(open(sys.argv[sys.argv.index("--config") + 1]))
 line |= {{"argv": sys.argv[1:], "strategy": config["strategy"]}}
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
@@ -162,7 +167,11 @@ class Stage:
         self.base = tmp_path / "base.json"
         self.base.write_text(BASE.read_text(encoding="utf-8"), encoding="utf-8")
         settings = launcher.Settings(
-            self.base, STRATEGIES, ROOT / "engine/guard/validate_config.py", "sqlite:///x"
+            self.base,
+            STRATEGIES,
+            ROOT / "engine/guard/validate_config.py",
+            "sqlite:///x",
+            pinned_image(),
         )
         self.launcher = launcher.Launcher(
             settings, lambda: self.now, poll=0.05, first=3.0, pause=lambda _: None
@@ -216,7 +225,18 @@ def test_the_bot_starts_with_the_approved_configuration(stage: Stage) -> None:
     assert bot["strategy"] == "TrendEmaRsi"
     assert bot["TRADEPLAT_CONFIG_VERSION"] == "3"
     assert bot["argv"][:2] == ["trade", "--dry-run"]
+    # S4-28: the same hash as the research command records for this strategy.
+    tested = strategy_code_hash(STRATEGIES / "trend_ema_rsi.py", CODE_FOLDERS, pinned_image())
+    assert bot["TRADEPLAT_CODE_SHA256"] == tested
     assert stage.code == 0
+
+
+def test_code_that_cannot_be_hashed_starts_the_bot_without_a_hash(stage: Stage) -> None:
+    """The risk service then refuses every entry; exits go on."""
+    stage.launcher.settings = replace(stage.launcher.settings, image="freqtrade:stable")
+    with stage:
+        (bot,) = stage.wait_for(1)
+    assert bot["TRADEPLAT_CODE_SHA256"] == ""
 
 
 def test_a_change_restarts_the_bot_and_an_outage_does_not(stage: Stage) -> None:
