@@ -35,6 +35,8 @@ from tradeapi.alerts.routes import router as alerts_router
 from tradeapi.audit.activity import platform_read_router as platform_activity_router
 from tradeapi.audit.activity import router as activity_router
 from tradeapi.auth.forgot import router as forgot_router
+from tradeapi.auth.notices import read_router as notices_read_router
+from tradeapi.auth.notices import router as notices_router
 from tradeapi.auth.passwords import Passwords
 from tradeapi.auth.reset_mail import Outbox
 from tradeapi.auth.routes import AuthService
@@ -208,6 +210,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(auth_router)
     app.include_router(auth_session_router)
     app.state.mail_sender = sender or build_sender(settings)  # S6-18; None: email is off
+    app.include_router(notices_router)
     # S2-05: hardware keys and step-up. The ping endpoint exists only outside production.
     app.state.webauthn = settings.webauthn
     # S2-07: live prices. The clock is the TOTP clock (frozen in tests); origins gate WebSockets.
@@ -226,12 +229,13 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(owner_router)
     app.include_router(invite_router)  # S2-13a: invitations and user administration
     app.include_router(platform_router)
-    # S2-26, S6-12: reads of a signed-in person, outside the sign-in rate limit.
+    # S2-26, S6-12, A82: reads of a signed-in person, outside the sign-in rate limit.
     for reads in (
         platform_read_router,
         platform_activity_router,
         machine_alerts_router,
         alert_count_router,
+        notices_read_router,
     ):
         app.include_router(reads)
     app.include_router(forgot_router)  # S6-18: the person asks for a reset link by email

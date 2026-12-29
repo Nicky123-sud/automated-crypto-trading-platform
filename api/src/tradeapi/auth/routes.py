@@ -340,7 +340,9 @@ def _seconds_until(expires_at: datetime, now: datetime) -> int:
     return int((expires_at - now).total_seconds())
 
 
-TotpResult = Literal["ok", "bad", "error"]
+# "used" (A82): the code is right, but it was used already or a newer one was. The caller answers it
+# exactly like "bad"; only the audit row says it, for the person's own notices.
+TotpResult = Literal["ok", "bad", "used", "error"]
 
 
 async def check_totp(
@@ -354,10 +356,16 @@ async def check_totp(
     except DecryptionError:
         log.error("totp_decryption_failed", user_id=str(user.id))
         return "error"
-    step = matching_step(secret, code, service.clock(), row.last_used_step)
-    if step is None or not await store.claim_totp_step(conn, user.id, step):
-        return "bad"
-    return "ok"
+    now = service.clock()
+    step = matching_step(secret, code, now, row.last_used_step)
+    if step is None:
+        return "bad" if matching_step(secret, code, now, None) is None else "used"
+    return "ok" if await store.claim_totp_step(conn, user.id, step) else "used"
+
+
+def reuse(result: TotpResult | None) -> dict[str, bool]:
+    """What a refused code adds to its audit row: whether it was one that had been used."""
+    return {"code_reused": True} if result == "used" else {}
 
 
 # TD-07 (A48 conditions 3 and 6): logs cannot be erased, so they never carry the email HMAC (the
@@ -457,11 +465,11 @@ async def record_attempt(conn: AsyncConnection, client: Client, *, success: bool
 
 
 async def _totp_failed(
-    conn: AsyncConnection, user: store.UserRow, client: Client, stage: str
+    conn: AsyncConnection, user: store.UserRow, client: Client, stage: str, result: TotpResult
 ) -> None:
     """Record a failed code as a pair failure; the audit row is the last statement (TD-06)."""
     await record_attempt(conn, client, success=False)
-    await audit.record(conn, "auth.totp.failure", user.id, stage=stage)
+    await audit.record(conn, "auth.totp.failure", user.id, stage=stage, **reuse(result))
 
 
 async def audit_leaked(service: AuthService, user_id: UUID | None, stage: str, by: str) -> None:
@@ -574,7 +582,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
             result = await check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
-            elif result == "bad":
+            elif result != "ok":
                 await record_attempt(conn, client, success=False)
                 # TD-12: the fifth wrong code from this pair ends the pending session; the next
                 # request sees it exactly as an expired one (401 unauthorized) and the password
@@ -592,6 +600,7 @@ async def totp(body: CodeIn, request: Request, service: Service) -> JSONResponse
                     user.id,
                     stage="totp",
                     **({"pending_revoked": True} if revoked else {}),
+                    **reuse(result),
                 )
                 failure = INVALID_CODE
             else:
@@ -684,8 +693,8 @@ async def context(body: ContextIn, request: Request, service: Service) -> JSONRe
             result = await check_totp(conn, service, user, body.code)
             if result == "error":
                 failure = INVALID_CODE
-            elif result == "bad":
-                await _totp_failed(conn, user, client, "context")
+            elif result != "ok":
+                await _totp_failed(conn, user, client, "context", result)
                 failure = INVALID_CODE
             else:
                 await record_attempt(conn, client, success=True)
@@ -754,13 +763,15 @@ async def change_password(body: PasswordIn, request: Request, service: Service) 
         old_token, session, user = await _signed_in(conn, service, request)
         if not await store.lock_user(conn, user.id):
             raise NOT_SIGNED_IN
-        stage = "password"
+        stage, code = "password", None
         if verified:
-            stage = "totp"
-            verified = await check_totp(conn, service, user, body.code) == "ok"
+            stage, code = "totp", await check_totp(conn, service, user, body.code)
+            verified = code == "ok"
         if stored is None or not verified:
             await record_attempt(conn, client, success=False)
-            await audit.record(conn, "auth.password.change_failed", user.id, stage=stage)
+            await audit.record(
+                conn, "auth.password.change_failed", user.id, stage=stage, **reuse(code)
+            )
         elif body.new_password in service.leaked:
             leaked = True
             await conn.rollback()  # as if it had not been asked: the code stays good

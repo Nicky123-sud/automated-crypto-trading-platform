@@ -59,6 +59,16 @@ A change to any of these files ends the pass, even a small one, and the walk-for
 
 **How the owner approves it (API and page).** `POST /configs/{id}/approve` may carry `tests`: the id and hash of up to three records. They are part of what the security key signs. The database binds them in the transaction of the approval; if one does not count, nothing is approved, the answer is 409 `test_does_not_count`, and the refusal is audited. The page Strategies shows for each pair what its test says, names the passed tests in the confirmation, and never offers a failed one. A test that arrives after the approval needs the settings to be proposed and approved again.
 
+**How the risk service decides (`riskengine/evidence.py`).** At every request it reads the record that the approval in force names for the pair, asks the database whether it still stands, and hashes the deployed files itself. The bot sends the hash of what its launcher started with each request.
+
+| Situation | `g2_passed` |
+|---|---|
+| No record named, a later fail, or the deployed code is not the tested code | False: `strategy_no_g2_pass` |
+| The deployed files cannot be read, or the bot names no hash or another one | Unknown: `strategy_approved_input_unavailable` |
+| Everything agrees | True, and `expected_edge` comes from the same record |
+
+So after a change to the code on disk the pass ends at the next request, and a bot that still runs the old files is refused until it is started again. Exits never depend on any of this.
+
 **Who writes the G2 record.** A new database role for this alone, `verdict_app`. It may add a record through one function and change or delete nothing. The function takes a run's id and its stored report, whose SHA-256 must be the one in `research_runs`, and reads every value from that report. So the caller cannot type "pass" next to a failed run, nor an edge or a code hash. The API, the bot, the feed and `research_app` cannot write the record; `risk_app` may only read it.
 
 A person who holds the research logins could still make up a run and its record. So a record on its own never counts: it needs the owner's approval with the security key, which names the record's id and hash (question 3). A `fail` needs no approval to count. The database owner can go round every table's rules, as everywhere in this system; the audit chain is what shows that.

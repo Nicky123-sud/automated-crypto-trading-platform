@@ -14,7 +14,7 @@ comes back with ``halted`` NULL, never left out.
 Rollback: the downgrade drops the function. No row is lost.
 
 Revision ID: 0052
-Revises: 0051
+Revises: 0049
 Create Date: 2026-12-29
 """
 
@@ -23,7 +23,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0052"
-down_revision = "0051"
+down_revision = "0049"
 branch_labels = None
 depends_on = None
 

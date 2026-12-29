@@ -131,6 +131,8 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
     machineAlerts: () => call<MachineAlerts>(fetcher, "/api/v1/platform/machine-alerts", { method: "GET" }),
     acknowledgeMachineAlert: (kind: string) =>
       send<Schemas["AcknowledgeOut"]>("POST", "/api/v1/platform/machine-alerts/{kind}/acknowledge", undefined, { kind }),
+    /** A82: the person has seen their own sign-in notices up to this time. None is removed. */
+    noticesSeen: (newest: string) => send<Schemas["SeenOut"]>("POST", "/api/v1/auth/notices/seen", { newest }),
     keys: () => call<SecurityKey[]>(fetcher, "/api/v1/webauthn/credentials", { method: "GET" }),
     /** A challenge bound by the API to this session, the action and the payload's hash. */
     challenge: (action: string, payload: Payload) =>

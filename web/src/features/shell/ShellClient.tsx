@@ -80,8 +80,9 @@ export function ShellClient({ children }: { children: ReactNode }) {
     <p className="muted">Halt state is shown in the account view.</p>
   );
   const bell =
-    view.kind === "ready" && view.context === "viewer" && active ? (
-      <BellClient key={account} accountId={account} />
+    // A person's own sign-in notices belong to no account, so the bell is there without one too.
+    view.kind === "ready" ? (
+      <BellClient key={`${view.context}-${account}`} accountId={view.context === "viewer" ? (active?.account_id ?? null) : null} />
     ) : null;
   return (
     <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient key={account} />} bell={bell} halt={halt}>

@@ -98,7 +98,7 @@ def pause(desk: Practice, version: str) -> set[str]:
         },
     ).json()
     assert answer["decision"] == "refuse"
-    assert "strategy_approved_input_unavailable" in answer["reasons"], answer  # reached the gate
+    assert "regime_not_configured" in answer["reasons"], answer  # reached the gate
     return PAUSE & set(answer["reasons"])
 
 

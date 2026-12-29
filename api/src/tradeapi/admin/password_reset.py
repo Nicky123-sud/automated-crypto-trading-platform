@@ -57,6 +57,7 @@ from tradeapi.auth.routes import (
     client_of,
     rate_limit,
     record_attempt,
+    reuse,
 )
 from tradeapi.db import platform_tx
 from tradeapi.errors import ApiError
@@ -183,12 +184,13 @@ async def reset_password(body: ResetIn, request: Request, service: Service) -> J
 
     async with service.engine.begin() as conn:
         link = await auth_store.password_reset_user(conn, token_h, email_h)
-        reason = link.result
+        reason, code = link.result, None
         if link.user_id is not None:
             await auth_store.act_as(conn, link.user_id)
             allowed = await auth_store.lock_user(conn, link.user_id)  # before any other lock
             user = await auth_store.user_by_id(conn, link.user_id) if allowed else None
-            if user is None or await check_totp(conn, service, user, body.code) != "ok":
+            code = await check_totp(conn, service, user, body.code) if user else None
+            if code != "ok":
                 reason = "code"
         leaked = reason == "ok" and body.new_password in service.leaked
         if leaked:
@@ -205,7 +207,9 @@ async def reset_password(body: ResetIn, request: Request, service: Service) -> J
             spent = link.user_id is not None and await auth_store.password_reset_failed(
                 conn, token_h
             )
-            await _audit_refusal(conn, service, client, _Refusal(link.user_id, reason, spent))
+            await _audit_refusal(
+                conn, service, client, _Refusal(link.user_id, reason, spent, reuse(code))
+            )
     if leaked:
         await audit_leaked(service, link.user_id, "reset", str(link.user_id))
         raise PASSWORD_LEAKED
@@ -221,6 +225,7 @@ class _Refusal:
     user_id: UUID | None  # only when the link and the email were right
     reason: str
     link_ended: bool
+    reuse: dict[str, bool]
 
 
 async def _audit_refusal(
@@ -242,5 +247,6 @@ async def _audit_refusal(
         refusal.user_id,
         reason=refusal.reason,
         **({"link_ended": True} if refusal.link_ended else {}),
+        **refusal.reuse,
         **({"suppressed": suppressed} if suppressed else {}),
     )

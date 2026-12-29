@@ -54,6 +54,7 @@ def bot_command(root: PurePath, config: object, data: object, network: str) -> l
         "TRADEPLAT_RISK_URL": f"http://127.0.0.1:{RISK_PORT}",
         "FT_CONFIG": "/bot_config/config.json",
         "TRADEPLAT_STRATEGIES": "/strategies",
+        "TRADEPLAT_BOT_IMAGE": IMAGE,
     }
     return [
         *("run", "-d", "--name", BOT, "--network", network, "--tmpfs", "/tmp"),  # noqa: S108 # nosec B108
