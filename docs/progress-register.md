@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0044; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0046 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -79,8 +79,64 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, cloud session):** database suite 1084 passed; API suite 2183 cases: 2181 passed at first, and the 2 that list the fields of the session answer passed after they were given the new field; web suite 1096 passed; the new browser test passed; lint, types and governance check clean.
 - **Security findings:** none open. The database now says for each session whether its password is on the list; whoever can read the password hashes could find that out anyway.
 - **Known limitations:** a list of this size cannot know every leaked password. A leaked password in use is not replaced by force, which ASVS 4.0.3 (2.1.7) asks for and 5.0 does not; the owner chose this.
-- **Outstanding dependencies:** independent review and the owner's "merge N" (critical: sign-in, a migration). 0048 follows 0046; whoever merges second of 0047 and 0048 changes `down_revision`.
+- **Outstanding dependencies:** the independent review passed at `e9fe3e2`; the owner approved the merge on 29 Dec 2026 (11:52 UTC, on a decision card), once every check is green (critical: sign-in, a migration). 0048 follows the newest migration on `main`.
 - **Next recommended task:** TD-31 Part C.
+
+## 2026-12-29 S4-10 (#68): a testnet case that forces a partial fill, written and not run (Claude Code, cloud session)
+- **Objective:** the exit criterion of Phase 4 names a partial fill on the testnet, and no case forced one.
+- **Implementation completed:** one more case in `engine/tests/test_testnet_orders.py`. It buys all that the best ask offers plus one smallest order, checks the partial fill and its trades, cancels the rest and checks that the filled part stays.
+- **Technical decisions:** the whole order is worth at most three times `NOTIONAL` (36 USDT of testnet money), the largest order the file already had. When no partial fill happens the case skips with the reason; it never passes and never tries again. The logic stands apart from the network, so CI tests it.
+- **Files changed:** `engine/tests/testnet_partial_fill.py`, `engine/tests/test_testnet_partial_fill.py`, `engine/tests/test_testnet_orders.py`, the S4-10 ticket, BACKLOG, this file. No code of the platform changed.
+- **Tests executed (VERIFIED, cloud session):** the new file has 19 tests, all passed; `engine/tests` 1,701 passed and 5 skipped (the five cases that place testnet orders); lint, types, no-float and governance checks clean. Six planted faults (a full or missing fill accepted, a higher ceiling, three checks removed) each made a test fail.
+- **Security findings:** none. The host allowlist, the key check and both environment guards are unchanged.
+- **Known limitations:** **NOT RUN on the testnet.** The offer at the best ask may often be too large for the ceiling, and then the case skips.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: it places testnet orders when the owner runs it). A run needs the owner's testnet key and written word. #68 stays open.
+- **Next recommended task:** the documents PR for #299, #426, #425, #462 and #463.
+
+## 2026-12-29 TD-67 Part B (#447): the owner changes the account's own risk limits on the Risk page (Claude Web, cloud session)
+- **Objective:** an account's owner lowers their own limits, or goes back, with their security key, and knows beforehand what it does.
+- **Implementation completed:** `POST .../risk-limits` with step-up `risk.limits.change`, and `.../risk-limits/{change}/cancel`. The Risk page shows the platform's maximum, the account's own value, the value in force and a change that waits, and has the form for the owner. A viewer reads only.
+- **Technical decisions:** the warning of A76 stands in the confirmation, above the phrase and the key. It names today's loss or the present drawdown when the chosen limit is already passed, and says so when they are not known. The figures are read again just before. The Risk page and the Capital page now show the floor in use, not only the stored one, and none if the limits cannot be read. Zeros at the end of a value mean nothing. A refusal because of a halt is audited (`account.risk_limits.refused`).
+- **Files changed:** `api/src/tradeapi/risk_read/{limits,routes,store,capital}.py`, step-up and audit lists, `web/src/features/risk/`, the confirmation dialog (a place for warnings), `web/src/lib/money.ts`, tests, four documents.
+- **Tests executed (VERIFIED, cloud session):** API suite 2,058 passed and one failed, the list of step-up actions, which now names the new one (that file and every risk, role and contract test again: 1,121 passed); database suite 1,023 passed; risk suite 1,097 passed, with the floor compared with the risk service's; web suite 1,085 passed; accessibility and widths of every page 104 passed. The new browser test, the Risk, Capital and emergency-stop browser tests passed against a local backend with made-up users. Lint, types, build and the governance check clean. CI has not run yet (NOT VERIFIED). Run again on 29 Dec with everything up to #450 in: API suite 2,202, database suite 1,125, risk suite 1,097 and web suite 1,128 passed.
+- **Security findings:** none. The route decides nothing itself: the database compares, keeps the time and writes the audit log.
+- **Known limitations:** limits per account do not apply in backtests. No password-only way: without a security key the limits cannot be changed.
+- **Outstanding dependencies:** none; Part A is on `main` (PR #477). The independent review passed; critical (risk limits, a route with the security key), and the owner approved the merge on 28 Dec 2026 (23:52 UTC, on a decision card), once every check is green, `risk-limits.keys.spec.ts` among them.
+- **Next recommended task:** #450 and the exchange snapshot of #424 keep their place in the merge order.
+
+## 2026-12-28 TD-67 Part A (#447): an account's own stricter risk limits, database and risk service (Claude Web, cloud session)
+- **Objective:** an account's owner can lower their own risk per trade, daily loss and drawdown. 0.5%, 2% and 10% stay the most that is ever allowed.
+- **Implementation completed:** migration 0045 (`account_risk_limits`, with a first row for every account, and the functions to read, choose and cancel). The risk service uses the lower of the platform's value and the account's for every decision, and reads the account's again under its lock before an approval. Limits that cannot be read refuse with `account_limits_unknown`. Daily loss and drawdown now come from `config/risk.toml` too, still refused above the approved ceilings; before, two constants with the same values were used.
+- **Decision recorded:** A76, the owner's two answers of 28 Dec 2026: going back takes the security key and 24 hours; a limit that is already passed is accepted after a clear warning.
+- **Technical decisions:** one looser value makes the whole change wait. A newer change replaces a waiting one. Times come from the database clock after the lock, so two changes at once are compared in order. A stricter drawdown is never written to the stored floor. Values have at most six decimals. Cancelling a waiting change needs no key: the values in force stay.
+- **Files changed:** migration 0045, `risk/src/riskengine/{limits,pipeline,app,daily_loss,capital}.py`, `risk/e2e/practice_{app,refusals}.py`, the audit log's words in `api/`, one reason's words in `web/`, tests, six documents.
+- **Tests executed (VERIFIED, cloud session):** risk suite 1,076 passed; API suite 1,973 passed; database suite 999 passed and one failed, the list of tables with row-level security, which now names the new table (that file again: 224 passed). In the practice run a stricter risk per trade makes the approved size smaller, and a stricter daily loss and a stricter drawdown each refuse an entry that the platform's values allow; each of the three fails when its check is switched off. The whole refusals run passes: 14 cases, and all 15 switched-off checks are noticed (7 minutes). Run again on 29 Dec with #446 to #450 in: API suite 2,158 passed; risk, backtest, engine and library suites 4,588 passed; database suite 1,123 passed and two failed, because a new test of #448 could not clean up its account while the new table still named it; its clean-up now removes that row, and the file passes. The check of the daily loss now goes through the shared rule of #451.
+- **Security findings:** none. No role writes the table; only the account's owner changes it, through one function that also writes the audit log.
+- **Known limitations:** nobody can change the limits yet: the route and the page are Part B, so until then every account keeps the platform's values. Backtests use the platform's values.
+- **Outstanding dependencies:** none. Migration 0045 keeps its file name and follows 0046, because #450 merged first. The independent review passed; critical (risk limits, a migration), and the owner approved the merge on 28 Dec 2026 (23:52 UTC, on a decision card), once every check is green.
+- **Next recommended task:** Part B, the route with the security key and the risk page.
+
+## 2026-12-29 TD-74 (#464): the check for missing candles is fast on a long history (Claude Web, cloud session)
+- **Objective:** the candle service checks years of stored candles in seconds. On the owner's laptop its first pass took 75 minutes.
+- **Implementation completed:** `find_gaps` reads the stored candles of a series once and compares neighbours, instead of joining them to a list of every expected candle.
+- **Files changed:** `engine/downloader/store.py`, its two test files, the ticket, BACKLOG and this entry.
+- **Technical decisions:** no planner setting and no index. A timeframe of one day is 24 hours whatever the session's time zone. The health check is unchanged: during a first pass the candles are not current, and the start period of ten minutes covers it.
+- **Tests executed and results (VERIFIED, cloud session):** the same gaps as the old check on 240 random series of all six timeframes, with gaps at both edges, empty series and rows off the grid. On five years over some 60 chunks the plan has no join and reads each chunk once. Five years of 5m candles: 0.3 s; the old check, forced to look candles up one by one as on the laptop, was stopped after 70 s. Five years of 1m candles: 1.3 s.
+- **Security findings:** none.
+- **Known limitations:** the time on the owner's laptop is NOT VERIFIED.
+- **Outstanding dependencies:** none. The review passed; the owner approved the merge on 29 Dec 2026 (06:27 UTC, on a decision card) once every check is green.
+- **Next recommended task:** the 1m history on the laptop after the 24-hour test (#324).
+
+## 2026-12-29 TD-77 (#475): an old halt banner no longer stays on screen (Claude Code, cloud session)
+- **Objective:** the dashboard shows one halt banner, and it always says what the backend says now.
+- **Implementation completed:** in the shell the halt banner and the page had the same React key inside `<main>`; each now has its own, still with the account in it. A person could see the banner twice, and an old "Account: HALTED" after the halt was lifted, until a reload.
+- **Technical decisions:** the failing test on PR #474 (`shell.spec.ts:32`) was right, so it is unchanged. The new test uses made-up answers, because the seeded backend's halt cannot be lifted in the middle of a test.
+- **Files changed:** `web/src/features/shell/ShellClient.tsx`, `web/e2e/matrix/halt-banner.spec.ts`, the ticket, the backlog.
+- **Tests executed (VERIFIED, cloud session, production build):** the new test failed 10 of 10 times without the change and passed 10 of 10 with it; two banners in 9 of 14 page changes before, 0 of 14 after. Web suite 1091 passed; lint, types and governance check clean.
+- **Security findings:** none. In the runs a real halt was always shown, and the backend enforces it without this banner.
+- **Known limitations:** the seeded browser tests and the page pictures run only in CI.
+- **Outstanding dependencies:** none. The independent review passed at `1904c56`; the owner's "merge N".
+- **Next recommended task:** #447 Parts A and B, then #464, once the owner has decided on them.
 
 ## 2026-12-28 TD-70 (#450): a way back in after losing the authenticator app (Claude Code, cloud session)
 - **Objective:** a person without their authenticator app gets a new one, and keeps their account, after the platform owner has checked who they are.

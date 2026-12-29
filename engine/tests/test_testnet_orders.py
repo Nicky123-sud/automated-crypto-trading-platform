@@ -8,9 +8,10 @@ constitution section 10). Every test here is marked ``testnet_orders`` and skipp
         uv run pytest -q engine/tests -m testnet_orders
 
 The key passes keycheck first (``TestnetClient.from_env``). Orders are BTC/USDT, near the exchange
-minimum, priced far below the market so they rest unfilled (except the fill case), and every
-order a test leaves open is cancelled at the end. Evidence goes in the progress register as
-outcomes and counts only: never an order id, an account identifier or a balance.
+minimum, priced far below the market so they rest unfilled (except the two fill cases), and every
+order a test leaves open is cancelled at the end. A skipped partial-fill case is no evidence.
+Evidence goes in the progress register as outcomes and counts only: never an order id, an account
+identifier or a balance.
 """
 
 from __future__ import annotations
@@ -29,6 +30,17 @@ from engine.execution.client import OrderRequest, TestnetClient
 from engine.execution.hosts import TESTNET_BASE, require_allowed
 from engine.execution.states import State
 
+from .testnet_partial_fill import (
+    NOTIONAL,
+    PAIR,
+    STEP,
+    TICK,
+    NoPartialFill,
+    cancel_open,
+    check,
+    plan,
+)
+
 pytestmark = [
     pytest.mark.testnet_orders,
     pytest.mark.skipif(
@@ -39,16 +51,16 @@ pytestmark = [
     ),
 ]
 
-PAIR = "BTC/USDT"
-STEP = Decimal("0.00001")
-TICK = Decimal("0.01")
-NOTIONAL = Decimal(12)  # a little above the testnet's minimum notional
+
+def public(path: str) -> dict[str, str]:
+    url = require_allowed(f"{TESTNET_BASE}/api/v3/{path}?symbol=BTCUSDT")
+    with urllib.request.urlopen(url, timeout=10) as answer:  # noqa: S310 - the testnet host
+        body: dict[str, str] = json.loads(answer.read())
+        return body
 
 
 def last_price() -> Decimal:
-    url = require_allowed(f"{TESTNET_BASE}/api/v3/ticker/price?symbol=BTCUSDT")
-    with urllib.request.urlopen(url, timeout=10) as answer:  # noqa: S310 - the testnet host
-        return Decimal(json.loads(answer.read())["price"])
+    return Decimal(public("ticker/price")["price"])
 
 
 def resting_buy(scope: str) -> OrderRequest:
@@ -64,15 +76,7 @@ def testnet() -> Iterator[tuple[TestnetClient, list[str]]]:
     client = TestnetClient.from_env()
     opened: list[str] = []
     yield client, opened
-    for cid in opened:  # never leave an order behind
-        found = client.lookup(PAIR, cid)
-        if found is not None and found.state not in (
-            State.FILLED,
-            State.CANCELLED,
-            State.REJECTED,
-            State.EXPIRED,
-        ):
-            client.cancel(PAIR, cid)
+    cancel_open(client, opened)
 
 
 def test_a_duplicate_request_places_exactly_one_order(
@@ -125,3 +129,18 @@ def test_a_fill_is_read_back_in_full(testnet: tuple[TestnetClient, list[str]]) -
     assert seen is not None
     trades = client.fills(PAIR, placed.exchange_order_id)
     assert sum((t.quantity for t in trades), Decimal(0)) == seen.filled
+
+
+def test_a_partial_fill_keeps_its_filled_part_when_the_rest_is_cancelled(
+    testnet: tuple[TestnetClient, list[str]],
+) -> None:
+    """A skip here means that no partial fill happened: the criterion stays "not run"."""
+    client, opened = testnet
+    cid = order_ids.client_order_id("s4-10-testnet", secrets.token_hex(8), "partial")
+    ask = public("ticker/bookTicker")
+    try:
+        order = plan(Decimal(ask["askPrice"]), Decimal(ask["askQty"]), cid)
+        opened.append(cid)
+        check(client, order)
+    except NoPartialFill as reason:
+        pytest.skip(f"no partial fill happened, not evidence: {reason}")

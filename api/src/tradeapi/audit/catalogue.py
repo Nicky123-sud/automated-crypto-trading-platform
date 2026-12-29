@@ -51,6 +51,18 @@ EVENTS: Final[dict[str, Event]] = {
     "risk.daily_loss.cleared": Event(
         "risk", "info", "The daily pause ended with the trading day", ("trading_day",)
     ),
+    "risk.limits.changed": Event(
+        "risk",
+        "warning",
+        "The account's own risk limits were changed",
+        ("version", "risk_per_trade", "daily_loss_limit", "max_drawdown", "effective_at"),
+    ),
+    "risk.limits.cancelled": Event(
+        "risk", "info", "A waiting change of the risk limits was cancelled", ("version",)
+    ),
+    "account.risk_limits.refused": Event(
+        "risk", "warning", "A change of the account's risk limits was refused", ("reason",)
+    ),
     "alert.acknowledge": Event("risk", "info", "An alert was marked as seen", ("kind",)),
     "account.exchange_key.stored": Event(
         "security", "warning", "An exchange key was stored", ("result",)

@@ -184,7 +184,10 @@ VIEWER_ACCESS_SHA256 = "291dfcf6788966ca861c07cc7479c137ee28bd9fcbf6f564a00dd302
 # TD-70: 0044 (TD-69) is frozen too now that 0046 builds on it.
 EXCHANGE_RULES = BASELINE.with_name("0044_exchange_rules.py")
 EXCHANGE_RULES_SHA256 = "bb66142f9de2a0b4f40f44ead5bad1da61237684be83c008d139d1058ac2485e"
-# TD-31 Part B: 0046 (TD-70) is frozen too now that 0048 builds on it.
+# TD-31 Part B: 0045 (TD-67) is frozen too now that 0048 builds on it.
+ACCOUNT_LIMITS = BASELINE.with_name("0045_account_risk_limits.py")
+ACCOUNT_LIMITS_SHA256 = "f87179cdb05fc326af9cda63f676d454f1ef85697e50140e3bbc04c3649627dc"
+# TD-67: 0046 (TD-70) is frozen too now that 0045 builds on it.
 LOST_AUTHENTICATOR = BASELINE.with_name("0046_lost_authenticator.py")
 LOST_AUTHENTICATOR_SHA256 = "1198b171c654b557c93bbd76bd052f5574ad723a63515dfeb7105edc0fd4123f"
 
@@ -842,8 +845,26 @@ def test_lost_authenticator_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
 
 
+def test_account_limits_migration_is_unchanged() -> None:
+    content = ACCOUNT_LIMITS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ACCOUNT_LIMITS_SHA256
+
+
 def test_downgrade_of_the_leaked_password_notice_restores_the_previous_shape_exactly() -> None:
     """TD-31 Part B: 0048's downgrade drops its one column."""
+    command.downgrade(alembic_config(), "0045")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0045")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_account_limits_restores_the_previous_shape_exactly() -> None:
+    """TD-67: 0045's downgrade drops its table, its trigger and its functions."""
     command.downgrade(alembic_config(), "0046")
     try:
         before = schema_shape()

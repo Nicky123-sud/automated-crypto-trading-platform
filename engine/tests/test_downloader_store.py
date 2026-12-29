@@ -112,7 +112,7 @@ def test_gaps_use_the_timeframes_step(timeframe: str) -> None:
     gaps = find_gaps(conn, "binance", "ETH/USDT", timeframe, T0, T0 + 10 * TIMEFRAMES[timeframe])  # type: ignore[arg-type]
     assert gaps == [Gap(T0, T0 + TIMEFRAMES[timeframe], 2)]
     sql, params = conn.executed[-1]
-    assert "generate_series" in sql
+    assert "FROM candles" in sql
     assert params["step"] == TIMEFRAMES[timeframe] and params["pair"] == "ETH/USDT"
 
 
