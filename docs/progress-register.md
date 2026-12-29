@@ -79,7 +79,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, cloud session):** API suite 2,058 passed and one failed, the list of step-up actions, which now names the new one (that file and every risk, role and contract test again: 1,121 passed); database suite 1,023 passed; risk suite 1,097 passed, with the floor compared with the risk service's; web suite 1,085 passed; accessibility and widths of every page 104 passed. The new browser test, the Risk, Capital and emergency-stop browser tests passed against a local backend with made-up users. Lint, types, build and the governance check clean. CI has not run yet (NOT VERIFIED). Run again on 29 Dec with everything up to #450 in: API suite 2,202, database suite 1,125, risk suite 1,097 and web suite 1,128 passed.
 - **Security findings:** none. The route decides nothing itself: the database compares, keeps the time and writes the audit log.
 - **Known limitations:** limits per account do not apply in backtests. No password-only way: without a security key the limits cannot be changed.
-- **Outstanding dependencies:** Part A first. The independent review passed; critical (risk limits, a route with the security key), and the owner approved the merge on 28 Dec 2026 (23:52 UTC, on a decision card), once every check is green, `risk-limits.keys.spec.ts` among them.
+- **Outstanding dependencies:** none; Part A is on `main` (PR #477). The independent review passed; critical (risk limits, a route with the security key), and the owner approved the merge on 28 Dec 2026 (23:52 UTC, on a decision card), once every check is green, `risk-limits.keys.spec.ts` among them.
 - **Next recommended task:** #450 and the exchange snapshot of #424 keep their place in the merge order.
 
 ## 2026-12-28 TD-67 Part A (#447): an account's own stricter risk limits, database and risk service (Claude Web, cloud session)
@@ -93,6 +93,28 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** nobody can change the limits yet: the route and the page are Part B, so until then every account keeps the platform's values. Backtests use the platform's values.
 - **Outstanding dependencies:** none. Migration 0045 keeps its file name and follows 0046, because #450 merged first. The independent review passed; critical (risk limits, a migration), and the owner approved the merge on 28 Dec 2026 (23:52 UTC, on a decision card), once every check is green.
 - **Next recommended task:** Part B, the route with the security key and the risk page.
+
+## 2026-12-29 TD-74 (#464): the check for missing candles is fast on a long history (Claude Web, cloud session)
+- **Objective:** the candle service checks years of stored candles in seconds. On the owner's laptop its first pass took 75 minutes.
+- **Implementation completed:** `find_gaps` reads the stored candles of a series once and compares neighbours, instead of joining them to a list of every expected candle.
+- **Files changed:** `engine/downloader/store.py`, its two test files, the ticket, BACKLOG and this entry.
+- **Technical decisions:** no planner setting and no index. A timeframe of one day is 24 hours whatever the session's time zone. The health check is unchanged: during a first pass the candles are not current, and the start period of ten minutes covers it.
+- **Tests executed and results (VERIFIED, cloud session):** the same gaps as the old check on 240 random series of all six timeframes, with gaps at both edges, empty series and rows off the grid. On five years over some 60 chunks the plan has no join and reads each chunk once. Five years of 5m candles: 0.3 s; the old check, forced to look candles up one by one as on the laptop, was stopped after 70 s. Five years of 1m candles: 1.3 s.
+- **Security findings:** none.
+- **Known limitations:** the time on the owner's laptop is NOT VERIFIED.
+- **Outstanding dependencies:** none. The review passed; the owner approved the merge on 29 Dec 2026 (06:27 UTC, on a decision card) once every check is green.
+- **Next recommended task:** the 1m history on the laptop after the 24-hour test (#324).
+
+## 2026-12-29 TD-77 (#475): an old halt banner no longer stays on screen (Claude Code, cloud session)
+- **Objective:** the dashboard shows one halt banner, and it always says what the backend says now.
+- **Implementation completed:** in the shell the halt banner and the page had the same React key inside `<main>`; each now has its own, still with the account in it. A person could see the banner twice, and an old "Account: HALTED" after the halt was lifted, until a reload.
+- **Technical decisions:** the failing test on PR #474 (`shell.spec.ts:32`) was right, so it is unchanged. The new test uses made-up answers, because the seeded backend's halt cannot be lifted in the middle of a test.
+- **Files changed:** `web/src/features/shell/ShellClient.tsx`, `web/e2e/matrix/halt-banner.spec.ts`, the ticket, the backlog.
+- **Tests executed (VERIFIED, cloud session, production build):** the new test failed 10 of 10 times without the change and passed 10 of 10 with it; two banners in 9 of 14 page changes before, 0 of 14 after. Web suite 1091 passed; lint, types and governance check clean.
+- **Security findings:** none. In the runs a real halt was always shown, and the backend enforces it without this banner.
+- **Known limitations:** the seeded browser tests and the page pictures run only in CI.
+- **Outstanding dependencies:** none. The independent review passed at `1904c56`; the owner's "merge N".
+- **Next recommended task:** #447 Parts A and B, then #464, once the owner has decided on them.
 
 ## 2026-12-28 TD-70 (#450): a way back in after losing the authenticator app (Claude Code, cloud session)
 - **Objective:** a person without their authenticator app gets a new one, and keeps their account, after the platform owner has checked who they are.
