@@ -31,6 +31,7 @@ from riskengine.contracts import (
     PracticeHeartbeat,
     PracticeOrders,
     PracticeSignal,
+    PracticeUnusedApproval,
 )
 
 from engine.strategy import risk_http
@@ -859,6 +860,150 @@ def test_a_closed_exit_order_is_reported_in_the_contracts_notation() -> None:
 def test_an_unverified_answer_is_not_delivered() -> None:
     client, _ = reporter((200, b'{"recorded": true}'), signed_by(b"x" * 40))
     assert client.report_fill(FILL) is False
+
+
+# TD-75: approvals the bot will not use ------------------------------------------------------------
+
+UNUSED = "/v1/practice/unused-approvals"
+TAKEN = (200, b'{"recorded": true, "result": "recorded"}')
+
+
+def giving_back(
+    answer: Any = TAKEN, clock: Clock | None = None, **script: Any
+) -> tuple[HttpRiskClient, Fake]:
+    fake = Fake(**script)
+    fake.answers[UNUSED] = answer
+    return client(fake, clock), fake
+
+
+def asked(fake: Fake, path: str = "/v1/approvals") -> list[str]:
+    """The request ids sent to ``path``, in order."""
+    return [json.loads(body)["request_id"] for p, body, *_ in fake.sent if p == path]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        TimeoutError("slow"),
+        (503, approve_body()),
+        (200, b"not json"),
+        (200, approve_body(quantity="0")),
+    ],
+)
+def test_a_request_without_a_usable_answer_is_given_back(answer: Any) -> None:
+    risk, fake = giving_back(approvals=answer)
+    assert not is_approved(risk.size(entry()))
+    assert risk.return_unused() == 0
+    assert asked(fake, UNUSED) == asked(fake) and len(asked(fake)) == 1
+    PracticeUnusedApproval.model_validate_json(fake.sent[-1][1])
+    assert risk.return_unused() == 0 and len(asked(fake, UNUSED)) == 1  # said once
+
+
+def test_an_unverified_approval_is_given_back() -> None:
+    risk, fake = giving_back(signer=signed_by(b"x" * 40))
+    assert not is_approved(risk.size(entry()))
+    assert risk.return_unused() == 1  # this answer is not verified either: it is sent again
+    fake.signer = signed_by(KEY)
+    assert risk.return_unused() == 0
+    assert asked(fake, UNUSED) == asked(fake) * 2
+
+
+def test_a_verified_refusal_and_an_unsent_request_give_nothing_back() -> None:
+    risk, fake = giving_back(approvals=(200, approve_body(decision="refuse")))
+    risk.size(entry())
+    risk.size(entry(signal_ts=None))
+    assert risk.return_unused() == 0 and UNUSED not in fake.paths()
+
+
+def test_a_used_approval_is_not_given_back() -> None:
+    risk, fake = giving_back()
+    risk.size(entry())
+    decision = risk.approve(entry("0.1"))
+    assert is_approved(decision) and decision.request_id == asked(fake)[0]
+    assert risk.return_unused() == 0 and UNUSED not in fake.paths()
+
+
+@pytest.mark.parametrize(
+    ("change", "halt", "late"),
+    [
+        ({"quantity": "0.6"}, CLEAR, 0.0),
+        ({"entry_price": Decimal("100.01")}, CLEAR, 0.0),
+        ({}, CLEAR, 11.0),
+        ({}, (200, b'{"halted": true, "reasons": ["account_halt:L2"]}'), 0.0),
+        ({}, TimeoutError(), 0.0),
+    ],
+)
+def test_an_approval_the_last_check_refuses_is_given_back(
+    change: dict[str, Any], halt: Any, late: float
+) -> None:
+    clock = Clock()
+    risk, fake = giving_back(clock=clock, halt=halt)
+    risk.size(entry())
+    clock.now += late
+    assert not is_approved(risk.approve(entry(**{"quantity": "0.1", **change})))
+    assert UNUSED not in fake.paths()  # nothing is sent in the middle of an entry
+    assert risk.return_unused() == 0 and asked(fake, UNUSED) == asked(fake)
+
+
+def test_an_approval_nobody_used_is_forgotten_before_it_is_given_back() -> None:
+    risk, fake = giving_back()
+    risk.size(entry())
+    first = asked(fake)[0]
+    risk.size(entry())  # replaces it
+    found: list[str] = []
+
+    def during(*args: Any) -> Any:
+        found.append(risk.approve(entry("0.1")).reason)
+        return fake(*args)
+
+    risk._transport = during
+    assert risk.return_unused() == 0
+    assert found == ["approval_missing"] * 2  # already forgotten while the report is on its way
+    assert asked(fake, UNUSED) == asked(fake) and asked(fake)[0] == first
+
+
+@pytest.mark.parametrize("status", [200, 400, 403, 409])
+def test_a_final_answer_ends_the_report(status: int) -> None:
+    risk, fake = giving_back((status, b'{"recorded": false}'))
+    risk.size(entry())
+    assert (risk.return_unused(), risk.return_unused(), len(asked(fake, UNUSED))) == (0, 0, 1)
+
+
+@pytest.mark.parametrize("answer", [OSError("down"), (401, b"{}"), (500, b""), (503, b"{}")])
+def test_the_reports_stop_at_the_first_that_does_not_arrive(answer: Any) -> None:
+    risk, fake = giving_back(answer)
+    for _ in range(3):
+        risk.size(entry())
+    assert risk.return_unused() == 3
+    assert asked(fake, UNUSED) == asked(fake)[:1]
+    fake.answers[UNUSED] = TAKEN
+    assert risk.return_unused() == 0
+    assert asked(fake, UNUSED)[1:] == asked(fake)  # oldest first
+
+
+def test_slow_reports_take_one_timeout_in_a_loop_at_most() -> None:
+    clock = Clock()
+    risk, fake = giving_back(clock=clock)
+    for _ in range(3):
+        risk.size(entry())
+
+    def slow(*args: Any) -> Any:
+        clock.now += 0.6
+        return fake(*args)
+
+    risk._transport = slow
+    assert risk.return_unused() == 1 and risk.return_unused() == 0
+
+
+def test_a_report_is_dropped_once_the_service_has_stopped_counting() -> None:
+    clock = Clock()
+    risk, fake = giving_back(OSError("down"), clock)
+    risk.size(entry())
+    assert risk.return_unused() == 1
+    clock.now += 15 * 60
+    assert risk.return_unused() == 1
+    clock.now += 0.1
+    assert risk.return_unused() == 0 and len(asked(fake, UNUSED)) == 2
 
 
 # S4-23: the approved configurations in force ------------------------------------------------------

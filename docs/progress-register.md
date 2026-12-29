@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0046 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0047 (0045 follows 0046); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -70,6 +70,17 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-29 TD-75 (#462): the bot gives back an approval it will not use (Claude Code, cloud session)
+- **Objective:** a pair is free at the bot's next try when its approval arrived too late or was dropped, and exposure never counts less than what the bot can still buy.
+- **Implementation completed:** the bot's client forgets such an approval and reports its request at the start of the next loop, before the next entry is asked for. New route `POST /v1/practice/unused-approvals`, migration 0047 (`practice_unused_approvals`, one function, one trigger on two tables, and `practice_exposure` replaced). The service's books and the dashboard's exposure use the same condition.
+- **Technical decisions:** the owner chose this on 29 Dec 2026, 06:27 UTC, on a decision card ("Yes, the bot reports it"). A report that arrives before its request leaves a refusal in its place, so the request can never be approved afterwards. An approval with an order or a fill is not given back. An order or a fill that arrives after all is booked, counted and halts the account at L2: refusing it would hide coins the bot holds. The halt check stays the last step before an order, and nothing is sent in the middle of an entry.
+- **Files changed:** `engine/strategy/risk_http.py`, `base.py`, `guards.py`, `risk/src/riskengine/` (`practice.py`, `store.py`, `app.py`, `contracts.py`), migration 0047, `risk/e2e/` (one late answer planted), tests, ADR-017, RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Tests executed (VERIFIED, cloud session):** on PostgreSQL with the bot's own client: a late answer, a dropped entry, a refusal by the last check, a report before its request, a lost and a repeated report, an order, a part fill and a fill before and after the report, two race tests, another account's request, a testnet account. The practice run passes with a late answer planted in it (78 checks): the pair was entered at the next try, not after 15 minutes. Database, risk, engine and API suites pass; the down migration gives the earlier shape back.
+- **Security findings:** none. The new function works for the session's own practice account only, and a testnet account is refused.
+- **Known limitations:** nothing is given back after a restart of the bot, or when Freqtrade fails to place an order that the bot had confirmed; the approval then counts for its 15 minutes, as before. Seventeen container tests need the exchange's public market list and did not run here; CI runs them.
+- **Outstanding dependencies:** none. Critical (risk engine, order path, a migration): the independent review passed, and the owner approved the merge on 29 Dec 2026, 11:52 UTC, once every check is green.
+- **Next recommended task:** #426, the four inputs the owner approved.
 
 ## 2026-12-29 S4-28 (#426), ADR-013: a strategy test records what the permission gate will need (Claude Code, cloud session)
 - **Objective:** the judged walk-forward runs of #424 give a verdict per pair, the expected profit before costs and the exact code tested, so that no run has to be made a second time.

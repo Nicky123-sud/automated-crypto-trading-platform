@@ -98,6 +98,7 @@ FORBIDDEN_OVERRIDES: Final = (
     "_selected_client",
     "_approved_stops",
     "_approval_ids",
+    "_unused_waiting",  # TD-75
 )
 
 # TD-04: order settings only the base may define (a subclass or mixin defining any of them
