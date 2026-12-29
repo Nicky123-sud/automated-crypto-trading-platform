@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 TD-74 (#464): the check for missing candles is fast on a long history (Claude Web, cloud session)
+- **Objective:** the candle service checks years of stored candles in seconds. On the owner's laptop its first pass took 75 minutes.
+- **Implementation completed:** `find_gaps` reads the stored candles of a series once and compares neighbours, instead of joining them to a list of every expected candle.
+- **Files changed:** `engine/downloader/store.py`, its two test files, the ticket, BACKLOG and this entry.
+- **Technical decisions:** no planner setting and no index. A timeframe of one day is 24 hours whatever the session's time zone. The health check is unchanged: during a first pass the candles are not current, and the start period of ten minutes covers it.
+- **Tests executed and results (VERIFIED, cloud session):** the same gaps as the old check on 240 random series of all six timeframes, with gaps at both edges, empty series and rows off the grid. On five years over some 60 chunks the plan has no join and reads each chunk once. Five years of 5m candles: 0.3 s; the old check, forced to look candles up one by one as on the laptop, was stopped after 70 s. Five years of 1m candles: 1.3 s.
+- **Security findings:** none.
+- **Known limitations:** the time on the owner's laptop is NOT VERIFIED.
+- **Outstanding dependencies:** review and the owner's "merge N".
+- **Next recommended task:** the 1m history on the laptop after the 24-hour test (#324).
+
 ## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
 - **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
 - **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, was specified in PR #442 and is now #454.
