@@ -188,8 +188,8 @@ async def register_options(body: RegisterOptionsIn, request: Request) -> JSONRes
         else:
             result = await check_totp(conn, service, user, body.code)
             if result != "ok":
-                if result == "bad":
-                    await _totp_failed(conn, user, client, "webauthn")
+                if result != "error":
+                    await _totp_failed(conn, user, client, "webauthn", result)
                 failure = INVALID_CODE
             else:
                 await record_attempt(conn, client, success=True)

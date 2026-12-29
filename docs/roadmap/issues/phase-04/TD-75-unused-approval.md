@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-75 |
 | Phase | 4: Risk and execution |
-| State | **READY** (marked by Claude Web on 29 Dec 2026). Written that day from a finding of the owner's laptop runs (PR #459). Built and reviewed; it waits for the owner's "merge N" |
+| State | **DONE** (29 Dec 2026, PR #483, `e613324`). Written that day from a finding of the owner's laptop runs (PR #459) |
 | GitHub | #462 (filed 29 Dec 2026) |
 | Labels | `priority:medium`, `type:bug`, `area:risk`, `area:trading` |
 | Depends on | ADR-017, S4-09 (#67), S4-21 (#322) |

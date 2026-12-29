@@ -36,6 +36,10 @@
   same rules and answers. It may have come and gone between two lists.
 - ``POST /v1/practice/signals`` (S4-26): one entry signal of the bot and what became of it, with the
   same rules and answers, except that it never halts. It decides nothing.
+- ``POST /v1/practice/unused-approvals`` (TD-75): the bot will not use the answer to one approval
+  request, seen or not. That request is then never approved, and an approval already recorded no
+  longer counts as exposure. 409 ``in_use`` if an order or a fill names it. It never halts and can
+  only free room that nothing can fill.
 
 S4-09 F1: every answer of every endpoint, refusals and errors included, carries
 ``X-Risk-Response-Signature`` (:func:`riskengine.auth.response_signature`, current key, bound to
@@ -99,7 +103,17 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, configuration, exchange_rules, market, monitor, notify, practice
+from riskengine import (
+    auth,
+    configuration,
+    evidence,
+    exchange_rules,
+    losses,
+    market,
+    monitor,
+    notify,
+    practice,
+)
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -112,6 +126,7 @@ from riskengine.contracts import (
     PracticeOrders,
     PracticeReport,
     PracticeSignal,
+    PracticeUnusedApproval,
     canonical_uuid,
     unique_keys,
 )
@@ -260,6 +275,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     since: datetime | None = None,
     watch: bool = False,
     channel: notify.Channel | None = None,
+    deployed: evidence.Deployed | None = None,
 ) -> FastAPI:
     """The service. ``key`` is the caller-authentication key (TD-17); ``limits`` are the approved
     limits (S4-04 Part B; ``None``: every entry is refused) and ``practice_filters`` the exchange
@@ -272,7 +288,8 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
     ``since`` is when this service started: only a reconciliation
     that succeeded later counts (S6-14). ``None``, for tests, counts any fresh one. ``watch`` runs
     the monitor of the practice bots (S6-16) for as long as the service runs; ``channel`` also sends
-    its alerts outside."""
+    its alerts outside. ``deployed`` is the strategy code the bot runs, as this service sees it
+    (S4-28); without it no strategy test counts."""
     if len(key) < auth.MIN_KEY_LENGTH:
         raise auth.ServiceKeyError(f"the service key must be at least {auth.MIN_KEY_LENGTH} bytes")
     if previous_key is not None and (
@@ -335,6 +352,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                     failures=dict(app.state.auth_failures),
                 )
                 return _refusal([UNAUTHENTICATED], status=401)
+            code = None if deployed is None else deployed.for_one_request()  # read once
             return await _approve(
                 body,
                 engine,
@@ -342,7 +360,7 @@ def create_app(  # noqa: PLR0913 - the database, the keys and the test clocks
                 started,
                 lambda: utc(now()),
                 caller=_caller(request),
-                inputs=_Inputs(limits, practice_filters or {}, adjust, since, gate),
+                inputs=_Inputs(limits, practice_filters or {}, adjust, since, gate, code),
                 environment=environment(),
                 failures=app.state.auth_failures,
             )
@@ -396,6 +414,13 @@ def _practice_routes(app: FastAPI, keys: _Keys, engine: AsyncEngine | None) -> N
         )
         return _signed(answer, request, key)
 
+    @app.post("/v1/practice/unused-approvals")
+    async def practice_unused_approvals(request: Request) -> JSONResponse:
+        answer = await _practice_report(
+            request, state, keys, engine, PracticeUnusedApproval, practice.record_unused
+        )
+        return _signed(answer, request, key)
+
     @app.post("/v1/practice/signals")
     async def practice_signals(request: Request) -> JSONResponse:
         answer = await _practice_report(
@@ -437,6 +462,7 @@ class _Inputs:
     adjust: Callable[[PreTrade], PreTrade] | None = None
     since: datetime | None = None
     gate: GateConfig | None = field(default_factory=GateConfig)
+    deployed: evidence.Deployed | None = None
 
     def values(self, own: Values | None) -> Values | None:
         """TD-67: the stricter of the platform's limits and the account's own; ``None``: the
@@ -457,7 +483,8 @@ class _Inputs:
         """ADR-017: a practice account's exposure and filters come from its own books. Any other
         account has no exposure source yet, so its entries are refused (``exposure_unknown``).
         S4-23: whether the request names the approved configuration in force. S4-28: what the
-        market looks like now, for the permission gate; for a practice account only."""
+        market looks like now, for the permission gate; for a practice account only. Whether the
+        strategy passed its test, for every account."""
         state = None if capital is None else capital.state
         marks = None
         values = self.values(own)
@@ -478,8 +505,10 @@ class _Inputs:
         if conn is not None:
             approved = await configuration.in_force(conn, request.account_id, now)
             pre = configuration.applied(pre, request, approved)
+            named = configuration.named(request, approved)
+            pre = await evidence.measured(conn, pre, request, named, self.deployed)
             if marks is not None and capital is not None:
-                named = configuration.named(request, approved)
+                pre = await losses.measured(conn, pre, request.account_id, named)
                 size = None if named is None else named.candle_size
                 pre = await market.measured(
                     conn,
@@ -1040,4 +1069,5 @@ def create_app_from_env() -> FastAPI:
         environment=environment_from_env,
         watch=True,
         channel=notify.channel_from_env(os.environ),
+        deployed=evidence.deployed_from_env(os.environ),
     )

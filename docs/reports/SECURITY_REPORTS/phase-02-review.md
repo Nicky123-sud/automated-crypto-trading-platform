@@ -35,7 +35,7 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 2.1.4 | Any printable Unicode allowed | pass | No character-class restriction in the acceptance model |
 | 2.1.5 | Users can change their password | **fail** | No password-change route; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_the_new_password_works_and_the_old_one_does_not` |
 | 2.1.6 | Change needs the current password | **fail** | Follows 2.1.5; #254. **Update, 25 Dec 2026 (TD-31 Part A): pass**, `api/tests/auth/test_password_change.py::test_a_wrong_password_and_a_wrong_code_get_one_answer_and_change_nothing` |
-| 2.1.7 | Checked against breached passwords | **fail** | Not screened; #254 |
+| 2.1.7 | Checked against breached passwords | **fail** | Not screened; #254. **Update, 29 Dec 2026 (TD-31 Part B, A82): pass with a condition.** Refused when set, `api/tests/admin/test_leaked_passwords.py::test_a_change_to_a_leaked_password_changes_nothing_and_the_code_stays_good`; one already in use is reported to the person after sign-in, not replaced by force as 4.0.3 asks (the owner's choice; the reviewer decides) |
 | 2.1.8 | Strength meter | N/A | No password form in Part A (screens are Part B). **Part B: fail**: no meter; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/src/lib/passwordAdvice.test.ts`, `web/e2e/password-fields.spec.ts` |
 | 2.1.9 | No composition rules | pass | Length only |
 | 2.1.10 | No periodic rotation or history requirement | pass | None |
@@ -43,16 +43,16 @@ Findings: **#254** (V2: 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5) and **#255** (V3: 3.3
 | 2.1.12 | Masked password can be shown | N/A | Screens are Part B. **Part B: fail**: no way to show the typed password; TD-55 (#382). **Update, 27 Dec 2026 (TD-55): pass**, `web/e2e/password-fields.spec.ts` |
 | 2.2.1 | Anti-automation against brute force and stuffing | pass | `api/tests/auth/test_throttle_rules.py::test_the_pair_delay_doubles_and_caps_at_one_hour`, `::test_one_address_guessing_many_emails_is_delayed`; `api/tests/auth/test_flow.py::test_rate_limit_per_ip_on_every_auth_route` |
 | 2.2.2 | Weak authenticators (SMS, email) only as secondary | pass | TOTP and WebAuthn only; no SMS or email codes |
-| 2.2.3 | Users notified after changes to authentication details | **fail** | Audited, but the holder is not notified; #254 |
+| 2.2.3 | Users notified after changes to authentication details | **fail** | Audited, but the holder is not notified; #254. **Update, 29 Dec 2026 (TD-31 Part C, A82): pass with a condition.** The person is told by the bell and on the Notifications page, `api/tests/admin/test_sign_in_notices.py`; in the app only, so at the next sign-in, and nothing is sent (the reviewer decides) |
 | 2.3.1 | Initial passwords or codes random, short-lived | pass | Invitation tokens are 256-bit, stored as hashes and valid for 72 h; the user chooses the password at acceptance (`api/tests/admin/test_invitations.py::test_an_expired_token_is_refused_and_audited`) |
 | 2.4.1 | Passwords stored with an approved one-way function | pass | Argon2id profile (`ARGON2_PROFILE`), `api/tests/auth/test_passwords.py` |
 | 2.4.2 to 2.4.5 | Salt, iterations, pepper, PBKDF2 parameters | N/A | Argon2id with its own salt and cost parameters; PBKDF2 is not used |
-| 2.5.1 to 2.5.7 | Password recovery | N/A | No self-service recovery; recovery is the owner's offline procedure (`docs/operations/RUNBOOK.md`); TD-04 and S2-05 cover the owner's own recovery. **Update, 25 Dec 2026 (TD-54, #381):** a link from the platform owner now exists. 2.5.2, 2.5.3, 2.5.4 and 2.5.6: **pass**, `api/tests/admin/test_password_reset.py`. 2.5.1: **pass with a condition**: the system sends nothing; the owner passes the link on privately, and it is useless without the authenticator code. 2.5.5 (the person is told of the change): **fail**, with 2.2.3 in #254 Part C. 2.5.7: N/A, a lost authenticator is not covered |
+| 2.5.1 to 2.5.7 | Password recovery | N/A | No self-service recovery; recovery is the owner's offline procedure (`docs/operations/RUNBOOK.md`); TD-04 and S2-05 cover the owner's own recovery. **Update, 25 Dec 2026 (TD-54, #381):** a link from the platform owner now exists. 2.5.2, 2.5.3, 2.5.4 and 2.5.6: **pass**, `api/tests/admin/test_password_reset.py`. 2.5.1: **pass with a condition**: the system sends nothing; the owner passes the link on privately, and it is useless without the authenticator code. 2.5.5 (the person is told of the change): **fail**, with 2.2.3 in #254 Part C; since 29 Dec 2026 **pass with a condition**, as 2.2.3. 2.5.7: N/A, a lost authenticator is not covered |
 | 2.7.x | Out-of-band verifiers | N/A | None used |
 | 2.8.1 | OTP has a defined lifetime | pass | 30 s step, one step either side: `api/tests/auth/test_totp.py::test_codes_within_one_step_are_accepted`, `::test_codes_outside_the_window_are_refused` |
 | 2.8.3 | Approved algorithms for OTP | pass | RFC 6238: `api/tests/auth/test_totp.py::test_rfc_6238_known_answers` |
 | 2.8.4 | An OTP is used only once | pass | `api/tests/auth/test_totp.py::test_a_used_step_or_an_earlier_one_is_refused`; `api/tests/auth/test_flow.py::test_a_replayed_code_is_refused` |
-| 2.8.5 | Reuse is logged and the holder notified | **fail** | Refused and counted as a pair failure (`api/tests/auth/test_flow.py::test_totp_failures_count_as_pair_failures`), but no notification; #254 |
+| 2.8.5 | Reuse is logged and the holder notified | **fail** | Refused and counted as a pair failure (`api/tests/auth/test_flow.py::test_totp_failures_count_as_pair_failures`), but no notification; #254. **Update, 29 Dec 2026 (TD-31 Part C, A82): pass with a condition.** A used code is written into the audit row and told to the person, with the same answer as a wrong one, `api/tests/admin/test_sign_in_notices.py::test_a_used_code_is_told_and_answered_like_a_wrong_one`; in the app only (the reviewer decides) |
 | 2.8.6 | A physical OTP generator can be revoked | N/A | Applies to physical OTP devices; TOTP apps are re-enrolled through the owner's recovery procedure |
 | 2.8.7 | Biometrics only with a physical factor | N/A | Not used |
 | 2.9.1 | Cryptographic keys protected (WebAuthn) | pass | Private keys stay in the authenticator; the server stores public keys only (`db/tests/test_webauthn.py::test_credential_constraints`). Physical keys are verified in S6-02 |
@@ -150,7 +150,7 @@ Scope: the dashboard screens and the headers of the built web server, measured o
 
 | Issue | Class | Items | State |
 |---|---|---|---|
-| #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | 2.1.5 and 2.1.6 fixed by TD-31 Part A (25 Dec 2026); the rest open (Parts B and C) |
+| #254 | Gaps in the credential lifecycle (password change, breached-password screening, notification of changes and OTP reuse) | 2.1.5, 2.1.6, 2.1.7, 2.2.3, 2.8.5 | 2.1.5 and 2.1.6 fixed by TD-31 Part A (25 Dec 2026); 2.1.7, 2.2.3 and 2.8.5 built in Parts B and C (29 Dec 2026), each a pass with a condition for the reviewer |
 | #255 | Session lifetime beyond the L2 re-authentication rule; no session listing | 3.3.2, 3.3.4 | Fixed by TD-32 (25 Dec 2026) |
 | #382 | Headers missing on API answers and static files; no strength meter or "show" on password fields (Part B) | 2.1.8, 2.1.12, 8.2.1, 14.4.4, 14.4.5, 14.5.1 | Fixed by TD-55 (27 Dec 2026) |
 

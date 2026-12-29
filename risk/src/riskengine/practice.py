@@ -10,7 +10,8 @@ has these books; the database refuses any other.
   than :data:`RESERVATION` whose quantity is not all filled yet; it counts as exposure until it
   fills, its order is known to have closed (S4-22) or the time passes. Freqtrade cancels an
   unfilled entry after 10 minutes (its default; the config guard refuses a change), so 15 minutes
-  never releases one that can still fill.
+  never releases one that can still fill. TD-75: one that the bot said it will not use counts no
+  more, unless an order or a fill names it after all.
 - :func:`exposure`: holdings at the best bid plus pending entries at their approved price, per
   pair. A held pair without a fresh mark makes exposure unknown (``None``), which refuses.
 - :func:`record_fill`: one reported fill, then a reconciliation of the books. The fee is ours (the
@@ -18,6 +19,7 @@ has these books; the database refuses any other.
 - A fill's or closed order's report also makes every order list from before it old (TD-45).
 - :func:`record_orders`: every order the bot has open now (S4-22, migration 0026). One that is no
   longer in the list has closed: filled if the books hold its whole quantity, else cancelled.
+- :func:`record_unused`: an approval the bot will not use (TD-75, migration 0047).
 - :func:`record_signal`: an entry signal and what became of it (S4-26). It decides nothing and never
   halts.
 - :func:`filters_from_env`: the exchange filters practice orders must meet, from a committed file.
@@ -46,6 +48,7 @@ from riskengine.contracts import (
     PracticeOrder,
     PracticeOrders,
     PracticeSignal,
+    PracticeUnusedApproval,
 )
 from riskengine.equity import BASES, MARK_MAX_AGE, Balance, Mark, utc
 from tradecore.money import MoneyError, SymbolRules
@@ -67,6 +70,7 @@ __all__ = [
     "record_fill",
     "record_orders",
     "record_signal",
+    "record_unused",
     "write_marks",
 ]
 
@@ -121,6 +125,11 @@ async def read_books(conn: AsyncConnection, account_id: UUID) -> Books:
             "  AND a.quantity > coalesce(f.filled, 0)"
             "  AND NOT EXISTS (SELECT 1 FROM practice_orders o WHERE o.account_id = :a"
             "   AND o.approval_id = a.id AND o.state <> 'submitted')"
+            "  AND (coalesce(f.filled, 0) > 0"
+            "   OR EXISTS (SELECT 1 FROM practice_orders o WHERE o.account_id = :a"
+            "    AND o.approval_id = a.id)"
+            "   OR NOT EXISTS (SELECT 1 FROM practice_unused_approvals u WHERE u.account_id = :a"
+            "    AND u.approval_id = a.id))"
             " GROUP BY a.symbol"
         ),
         {"a": account_id, "keep": RESERVATION},
@@ -259,6 +268,17 @@ async def record_fill(conn: AsyncConnection, fill: PracticeFill) -> str:
         if placed not in ACCEPTED:
             return placed
     return outcome
+
+
+async def record_unused(conn: AsyncConnection, report: PracticeUnusedApproval) -> str:
+    """The bot will not use the answer to this approval request (TD-75): ``recorded`` or
+    ``duplicate``, or ``in_use`` when an order or a fill names it, and then it keeps counting."""
+    await _account(conn, report.account_id)
+    result = await conn.execute(
+        text("SELECT practice_unused_approval(:a, :request)"),
+        {"a": report.account_id, "request": report.request_id},
+    )
+    return str(result.scalar_one())
 
 
 async def record_signal(conn: AsyncConnection, signal: PracticeSignal) -> str:

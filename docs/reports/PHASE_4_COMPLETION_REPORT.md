@@ -4,7 +4,7 @@
 
 | Item | Value |
 |---|---|
-| State read | GitHub and `main` at `5122226b`, 29 Dec 2026, about 08:50 UTC |
+| State read | GitHub and `main` at `2ecc9e1e`, 29 Dec 2026, about 18:20 UTC. Section 3 has the numbers of `main` at `5122226b`, that morning |
 | Written by | Claude Code (cloud session). It is not an independent review |
 | Basis | [PHASE_04_RISK_EXECUTION.md](../roadmap/phases/PHASE_04_RISK_EXECUTION.md), [ACCEPTANCE_CRITERIA.md](../project/ACCEPTANCE_CRITERIA.md) sections 2 and 4, and the GitHub milestone |
 | Replaces | Nothing. [phase-04-status.md](phase-04-status.md) stays as the status of 24 Dec 2026 |
@@ -13,12 +13,12 @@ Labels: **VERIFIED** means looked up for this report in the code, in a CI log or
 
 ## 1. Verdict and reasons
 
-Of 58 issues in the milestone, 37 are closed and 21 are open. One of the 21 is this report. In **practice mode**, with simulated money, the risk checks work end to end with the real bot. The verdict is **awaiting**, because the exit criteria are about the exchange testnet, and nothing has run there:
+Of 58 issues in the milestone, 38 are closed and 20 are open. One of the 20 is this report. In **practice mode**, with simulated money, the risk checks work end to end with the real bot. The verdict is **awaiting**, because the exit criteria are about the exchange testnet, and nothing has run there:
 
 1. the kill-switch drill (#73) has not been run, and the ladder it tests (#66) is not built;
 2. no record shows an order placed on the testnet: every such run needs the owner's testnet key and their word for that run;
 3. the permission gate has no approved thresholds (#64) and the stop distance no approved limits (#425). So the real risk service refuses every entry today, also in practice mode. The end-to-end runs use a version for tests only, which passes the gate's thresholds and carries made-up stop limits;
-4. twenty issues besides this report are open (section 4), and the owner has not formally deferred any of them past the end of this phase.
+4. nineteen issues besides this report are open (section 4), and the owner has not formally deferred any of them past the end of this phase.
 
 It is not a fail: no exit criterion was tested and missed.
 
@@ -94,10 +94,9 @@ All of this is simulated money. The prices in these runs are made up, so they sh
 | Issue | What exactly is missing | Who | Can the owner defer it? |
 |---|---|---|---|
 | #64 permission gate, Part B | The threshold values. The owner wants the calibration and the backtests first (A70) | The laptop's runs, then the owner | Yes, but until then every real entry is refused |
-| #426 inputs of the gate | The market inputs are merged. The owner chose the rules for the strategy test, the pause, the edge, the market types and the settings a passed test stands for on 29 Dec 2026 (A78, A83); their code is written, not merged. Still open: whether a pair may pass alone, the trading cost ([ADR-019](../adr/ADR-019-permission-gate-inputs.md) question 2) and the sideways rule (#223) | The owner, then Claude | As #64 |
+| #426 inputs of the gate | The market inputs are merged. The owner chose the rules for the strategy test, the pause, the edge, the market types, the settings a passed test stands for and when a pair has passed on 29 Dec 2026 (A78, A83, A84). Their code is merged (PRs #482, #484, #486, #489, #497, #501), and nothing fills the market types yet. Still open: the trading cost ([ADR-019](../adr/ADR-019-permission-gate-inputs.md) question 2) and the sideways rule (#223) | The owner, then Claude | As #64 |
 | #425 stop distance | A smallest and a largest value, after the strategy runs of #424 | The owner | Yes, but until then every real entry is refused |
 | #71 capital ledger, Part B | The split ratio (O1), and before it: no instruction while halted, sweeps known to the loss checks, a way to record deposits | Claude for the three rules; the owner for the ratio | Yes. A70 keeps the ratio unset, and no instruction is made meanwhile |
-| #462 unused approval | The owner chose on 29 Dec 2026 that the bot reports it (A79). Built and reviewed, not merged. Until then a late approval blocks its pair for up to 15 minutes, which is on the safe side | The owner's "merge N" | Yes |
 
 ### Work without a choice
 
@@ -181,7 +180,7 @@ The commit is the one on `main`. The last column names the test files that chang
 | TD-67 | [#447](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/447) | An account can choose stricter risk limits than the platform | Closed 2026-12-29 | [#477](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/477) `7767438`, [#479](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/479) `7e7955f` | `db/tests/test_account_limits.py`, `risk/tests/test_account_limits_db.py`, `risk/e2e/practice_refusals.py` |
 | TD-69 | [#449](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/449) | Notice when Binance changes the order rules of a pair | Closed 2026-12-29 | [#468](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/468) `4c1cf75` | `risk/tests/test_market_inputs_db.py`, `risk/tests/test_practice_db.py`, `risk/tests/test_exchange_rules.py` |
 | TD-72 | [#452](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/452) | Move to the next Freqtrade release and look at the 13 accepted findings again | **Open** | None | None yet |
-| TD-75 | [#462](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/462) | An approval the bot never used stops blocking its pair | **Open** | None | None yet |
+| TD-75 | [#462](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/462) | An approval the bot never used stops blocking its pair | Closed 2026-12-29 | [#483](https://github.com/Nicky123-sud/automated-crypto-trading-platform/pull/483) `e613324` | `risk/tests/test_unused_approvals_db.py`, `engine/tests/test_risk_http.py` |
 | TD-78 | [#480](https://github.com/Nicky123-sud/automated-crypto-trading-platform/issues/480) | Two strategies on one account each count their own losses | **Open** | None | None yet |
 
 ## 8. What would turn this into a pass

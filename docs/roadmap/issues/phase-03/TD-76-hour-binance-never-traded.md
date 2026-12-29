@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-76 |
 | Phase | 3: Trading research and backtesting |
-| State | **READY** (marked by Claude Web on 29 Dec 2026). Written that day from a finding of the owner's laptop runs (PR #459). Built and reviewed; it waits for the owner's "merge N" |
+| State | **IN REVIEW** (29 Dec 2026). Written that day from a finding of the owner's laptop runs (PR #459). The code is on `main` (PR #481, `1a57675`). The issue stays open until both 1h runs have started on the owner's computer |
 | GitHub | #463 (filed 29 Dec 2026) |
 | Labels | `priority:high`, `type:feature`, `area:trading` |
 | Depends on | S3-04 (#50), S3-05 (#51), S3-14 (#323) |

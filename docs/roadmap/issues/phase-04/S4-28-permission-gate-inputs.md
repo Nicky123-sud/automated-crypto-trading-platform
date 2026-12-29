@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-28 |
 | Phase | 4: Risk and execution |
-| State | Filed 27 Dec 2026. The inputs that A78 answers are **READY** (marked by Claude Web on 29 Dec 2026); the others wait for their questions |
+| State | Filed 27 Dec 2026. The inputs that A78, A83 and A84 answer are on `main`; the others wait for their questions |
 | GitHub | #426 (filed 27 Dec 2026 on the owner's instruction to prepare for live trading) |
 | Labels | `priority:critical`, `type:feature`, `area:risk`, `area:trading` |
 | Depends on | S4-06 (#64), S4-23 (#328, DONE), S3-12 (#223), S3-15 (#324), S3-03 (DONE) |
@@ -30,11 +30,14 @@ VERIFIED at `2af61a9`: only `config_effective` is set, in `riskengine/configurat
 ## Progress
 - **Step 1:** ADR-019 names one source and one age limit for each input.
 - **Step 2:** volatility, spread, depth, data age and exchange health are measured for practice accounts (instruction 4; `depth_band_fraction` is used, not dropped).
-- **The owner's answers (A78, 29 Dec 2026):** questions 3, 5, 6 and 7 of ADR-019. The four inputs below are READY (marked by Claude Web), each its own critical PR with its own "merge N".
-- **Losses (question 5):** built and reviewed, for one strategy per account until TD-78.
-- **Expected profit and what was tested (question 6):** both strategy tests record them, with a verdict for each pair, before any judged run. Built and reviewed.
-- **Not built yet:** the record that makes a passed test count (question 3), the list of market types (question 7), and the cost of a round trip.
+- **The owner's answers (A78, 29 Dec 2026):** questions 3, 5, 6 and 7 of ADR-019. Each was its own critical PR, approved by the owner.
+- **Losses (question 5):** on `main` (PR #484), for one strategy per account until TD-78.
+- **Expected profit and what was tested (question 6):** both strategy tests record them, with a verdict for each pair, before any judged run. On `main` (PR #482).
+- **A passed test that counts (question 3):** on `main`: the record (PR #486), the approval that names it (PR #489), and the risk service's own check of the record and the running code (PR #497).
+- **Market types (question 7):** the gate asks both lists (PR #501). What fills them waits for #223.
+- **Not built yet:** the cost of a round trip (question 2).
 - **Settings (question 4, A83, 29 Dec 2026):** a passed test stands for the settings of its newest window.
+- **Pairs (A84, 29 Dec 2026):** a pair passes only if its own trades and the whole run pass.
 - **Open, waiting for the owner:** questions 1, 2 and 8, the thresholds (#64), the sideways rule (#223), and every input of a testnet account.
 
 ## The owner's choices, as questions (29 Dec 2026)

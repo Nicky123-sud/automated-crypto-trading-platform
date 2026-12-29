@@ -64,6 +64,7 @@ __all__ = [
     "PracticeOrders",
     "PracticeReport",
     "PracticeSignal",
+    "PracticeUnusedApproval",
     "canonical_uuid",
     "unique_keys",
 ]
@@ -131,6 +132,8 @@ class ApprovalRequest(BaseModel):
     entry_price: DecimalString
     stop_price: DecimalString
     signal_ts: IsoTimestamp  # a time zone is required
+    # S4-28: the hash of the code the bot loaded; without it no strategy test counts.
+    code_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class ApprovalResponse(BaseModel):
@@ -175,6 +178,13 @@ class PracticeReport(BaseModel):
 
 class PracticeHeartbeat(PracticeReport):
     """``POST /v1/practice/heartbeat`` (S6-16): the bot's trading loop is running."""
+
+
+class PracticeUnusedApproval(PracticeReport):
+    """``POST /v1/practice/unused-approvals`` (TD-75): the bot will never use the answer to its
+    approval request ``request_id``, whether it saw that answer or not."""
+
+    request_id: CanonicalUUID
 
 
 class PracticeOrders(PracticeReport):

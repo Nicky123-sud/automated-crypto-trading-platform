@@ -27,8 +27,10 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import sqlite3
@@ -59,6 +61,7 @@ from engine.practicefeed.__main__ import Feed  # noqa: E402
 from engine.practicefeed.market import LEVELS  # noqa: E402
 from engine.strategy.risk_client import EntryRequest  # noqa: E402
 from engine.strategy.risk_http import HttpRiskClient  # noqa: E402
+from practice_app import DEPLOYED  # noqa: E402
 from practice_bot import (  # noqa: E402
     ACTIONS,
     ASK,
@@ -230,6 +233,8 @@ class Run:
         self.work = Path(shared or tempfile.mkdtemp(prefix="practice-e2e-"))
         self.bot_db = self.work / "user_data" / "tradesv3.dryrun.sqlite"
         self.asked: set[Decimal] = set()  # the stops of this script's own direct requests
+        self.tested: dict[str, Any] | None = None  # the stored strategy test
+        self.code = DEPLOYED.code_hash(STRATEGY)  # what the bot runs, and what was "tested"
         self.version = 0  # of the approved configuration the direct requests name
         self.risk_since = datetime.now(UTC)  # the risk service's last start
         self.longest = 0.0  # seconds between two of the bot's reports, as the database saw them
@@ -473,8 +478,61 @@ class Run:
                 text("SELECT result FROM strategy_config_approve(:u, :a, :c, :h, :x)"),
                 {"u": self.user, "a": self.account, "c": config, "h": digest, "x": "0" * 64},
             ).scalar_one()
-        if result != "approved":
-            raise SystemExit(f"the configuration was not approved: {result}")
+            records = conn.execute(text("SELECT * FROM g2_record_add(:r, :b)"), self.test()).all()
+            bound = conn.execute(
+                text("SELECT strategy_config_bind_g2(:u, :a, :c, :x, :ids, :hashes)"),
+                {
+                    "u": self.user,
+                    "a": self.account,
+                    "c": config,
+                    "x": "0" * 64,
+                    "ids": [r.record_id for r in records],
+                    "hashes": [r.record_hash for r in records],
+                },
+            ).scalar_one()
+        if result != "approved" or not bound:
+            raise SystemExit(f"the configuration was not approved: {result}, test {bound}")
+
+    def test(self) -> dict[str, Any]:
+        """S4-28: a made-up passed test of the very code the bot runs, stored once. Its numbers say
+        nothing about any strategy; the database reads it as it reads a real one."""
+        if self.tested is None:
+            passed = {
+                "verdict": {"own_verdict": "pass", "with_whole_run": "pass"},
+                "edge_before_costs": {"average": "0.01", "trades": 1},
+            }
+            report = {
+                "report_version": "s3-05/v5",
+                "verdict": {"verdict": "pass"},
+                "tested": {
+                    "strategy": STRATEGY,
+                    "timeframe": CANDLES,
+                    "code_sha256": self.code,
+                },
+                "windows": [{"params": {"signal_volume": SIGNAL_VOLUME}}],
+                "by_pair": dict.fromkeys(PAIRS, passed),
+            }
+            data = json.dumps(report).encode()
+            with self.db.begin() as conn:
+                run = conn.execute(
+                    text(
+                        "WITH stored AS (INSERT INTO research_artifacts (sha256, kind, size_bytes,"
+                        " backend, object_key) VALUES (:s, 'report', :n, 'file', :s)"
+                        " RETURNING sha256)"
+                        " INSERT INTO research_runs (strategy, run_kind, period_start, period_end,"
+                        " pairs, config_hash, inputs_hash, artifact_sha256, verdict)"
+                        " SELECT :strategy, 'walk_forward', now() - interval '1 day', now(),"
+                        " :pairs, :s, :s, sha256, 'pass' FROM stored RETURNING id"
+                    ),
+                    {
+                        "s": hashlib.sha256(data).hexdigest(),
+                        "n": len(data),
+                        "strategy": STRATEGY,
+                        "pairs": list(PAIRS),
+                    },
+                ).scalar_one()
+            self.tested = {"r": run, "b": data}
+        return self.tested
 
     def withdraw(self) -> None:
         """End the configuration in force (in use through the API with a hardware key)."""
@@ -528,6 +586,7 @@ class Run:
             TRADEPLAT_PRACTICE_FILTERS=str(ROOT / "config" / "practice_filters.toml"),
             TRADING_MODE="paper",
             TRADEPLAT_ENGINE_CONFIG=str(self.engine_config()),
+            PRACTICE_LATE=str(self.work / "answer-late"),
         )
 
     def engine_config(self, **changes: object) -> Path:
@@ -650,22 +709,25 @@ class Run:
         gap = max([abs(ours["USDT"] - cash), *(abs(ours[a] - q) for a, q in held.items())])
         self.check(f"{when}: our books equal the bot's orders", gap < D("1e-6"), f"gap {gap}")
 
-    def client(self, port: int = RISK_PORT) -> HttpRiskClient:
+    def client(self, port: int = RISK_PORT, code: str | None = None) -> HttpRiskClient:
         return HttpRiskClient(
             f"http://127.0.0.1:{port}",
             self.key.encode(),
             account_id=str(self.account),
             strategy=STRATEGY,
             config_version=str(self.version),
+            code_sha256=code or self.code,
         )
 
-    def direct(self, pair: str, entry: str, stop: str, port: int = RISK_PORT) -> str:
+    def direct(
+        self, pair: str, entry: str, stop: str, port: int = RISK_PORT, code: str | None = None
+    ) -> str:
         """One signed request of the bot's own client: the refusal reasons the service records."""
         request = EntryRequest(
             pair, D(entry), D(stop), D(0), D("0.001"), D(CAPITAL), datetime.now(UTC)
         )
         self.asked.add(D(stop))
-        if self.client(port).size(request).approved:
+        if self.client(port, code).size(request).approved:
             return "approved"
         found = self.rows(
             "SELECT reasons FROM risk_approvals WHERE account_id = :a AND stop_price = :s"
@@ -682,10 +744,12 @@ class Run:
         market.signals = {"BTCUSDT", "ETHUSDT"}
         ready = "SELECT 1 FROM equity_snapshots WHERE account_id = :a AND kind = 'periodic'"
         self.wait("the feed records equity", lambda: len(self.rows(ready)) > 1)
+        (self.work / "answer-late").touch()  # TD-75: the bot's first approval reaches it too late
         self.starts_with_the_approval()
         self.wait("the bot places two approved entries", lambda: self.bot_orders() == 2, 90)
         placed = {("BTC/USDT", "buy", "submitted"), ("ETH/USDT", "buy", "submitted")}
         self.wait("both are on record as open orders", lambda: set(self.orders()) == placed, 30)
+        self.late_answer()
         self.look("waiting")
         for symbol in ("BTCUSDT", "ETHUSDT"):  # they rest at the bid; one tick down fills them
             market.prices[symbol] -= D("0.01")
@@ -746,14 +810,28 @@ class Run:
         def market_words() -> list[str]:
             return [reason for reason in reasons() if reason.split("_")[0] in words]
 
-        self.wait(
-            "the unstubbed gate answers", lambda: "strategy_pause_not_configured" in reasons(), 30
-        )
+        self.wait("the unstubbed gate answers", lambda: "regime_not_configured" in reasons(), 30)
         found = reasons()
+        self.check(
+            "the strategy's losses since its approval satisfy it, from the running books",
+            not any("strategy_pause" in reason for reason in found),
+            ",".join(found),
+        )
         self.check(
             "the feed's order book, data age and exchange status satisfy the unstubbed gate",
             not market_words() and "volatility_input_unavailable" in found,
             ",".join(found),
+        )
+        self.check(
+            "the approved test of the code that runs satisfies it",
+            not any(reason.startswith("strategy_") for reason in found),
+            ",".join(found),
+        )
+        other = self.direct("BNB/USDT", "500", "484.01", GATE_PORT, "0" * 64)
+        self.check(
+            "a bot that runs other code than was tested is refused",
+            "strategy_approved_input_unavailable" in other.split(","),
+            other,
         )
         self.market.halted = {"BNBUSDT"}
         self.wait(
@@ -973,6 +1051,18 @@ class Run:
         never = ("not_asked", {"exit_signal"}, None)
         self.check("and some were never asked for", never in seen, seen)
 
+    def late_answer(self) -> None:
+        """TD-75: the approval that came too late was given back, and its pair entered all the
+        same: without the report the pair is refused for fifteen minutes."""
+        self.check("one approval was answered too late", not (self.work / "answer-late").exists())
+        found = self.rows(
+            "SELECT late.symbol, count(o.order_ref) FROM practice_unused_approvals u"
+            " JOIN risk_approvals late ON late.id = u.approval_id AND late.decision = 'approve'"
+            " LEFT JOIN practice_orders o ON o.account_id = u.account_id AND o.side = 'buy'"
+            " AND o.symbol = late.symbol WHERE u.account_id = :a GROUP BY late.symbol"
+        )
+        self.check("the bot gave it back and entered that pair", [n for _, n in found] == [1])
+
     def halted_entry(self) -> None:
         """A halt while the third entry waits: the bot cancels it, and asks again once cleared."""
         self.rows("SELECT halt_apply(:a, 'L2', 'end-to-end check', 'practice e2e', NULL)")
@@ -1017,6 +1107,9 @@ class Run:
         self.check("the running bot was never called silent", self.rows(silences)[0][0] == 0)
         self.check("and its launcher never ended it as silent", not self.said("; ending it"))
         pause = f"{self.longest:.0f} s"
+        hashed = re.findall(r"hashed the strategy code in \d+ ms", control("logs", BOT))
+        # On Windows the bot's container reads these files from the computer's own disk.
+        say(f"NOTE  the bot's launcher {', '.join(hashed) or 'did not hash the strategy code'}")
         say(f"NOTE  its longest pause between two reports, its restarts included  [{pause}]")
         halted = "SELECT set_by FROM halt_state WHERE account_id = :a AND halted AND level = 'L2'"
         control("kill", BOT)

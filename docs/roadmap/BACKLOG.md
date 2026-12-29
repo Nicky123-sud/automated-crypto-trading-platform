@@ -11,13 +11,13 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | Order | Track | Scope | Issue | Critical | Start when |
 |---|---|---|---|---|---|
 | 1 | Backend | S7-02 Part A: local reliability suite, C1 and C2 only | #94 | No | Scripts built (PR #435); a trial passed; next is the owner's own run |
-| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Step 1 done (PR #438, ADR-019); step 2 in review |
+| 2 | Backend | S4-28: real inputs for the permission gate | #426 | Yes | Every input the owner has decided is on `main` (PRs #438 to #501); the rest waits for ADR-019 questions 1, 2 and 8, #64 and #223 |
 | 3 | Backend | S3-15 Supervised market-data service | #324 | Yes (role, CI) | Built (PR #423); next is the 24-hour run on the owner's computer |
 | 4 | Laptop | The 72-hour run (#332), the alert drill (#334), the 24-hour recorder run and #323's download | #332, #334, #323 | No | The owner's computer |
 
 | State | Tickets |
 |---|---|
-| **IN REVIEW (each waits for its turn on `main`)** | S4-28 step 2 (#426); #441 S3-11 Part B (#57) |
+| **IN REVIEW (each waits for its turn on `main`)** | None from this list |
 | **Other open** | #205 (A59, to be superseded by the A61 recording PR); #308 (A63, replaced by A73, #339) |
 | **Issues open on purpose** | #232 (TD-28 cause, NOT VERIFIED), #223 (sideways rule, owner), #57 (Phase 3 gate report; Playwright case after #181), #67, #68, #217 and #235 (owner-run testnet cases) |
 | **WAITING** | None |
@@ -103,7 +103,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-26](issues/phase-02/TD-26-unavailable-data-regression-guard.md) #211 | Regression guard: no fabricated value when data is unavailable; HALTED always visible. **DONE** (PR #228, `3d89a8c`) | high | S2-10 | A40, NEW-7 |
 | [TD-27](issues/phase-02/TD-27-bandit-full-coverage.md) ⚠ #222 | Bandit scans engine, risk and backtest too. **DONE** (PR #229, `5a302cc`) | high | None | NEW-5 |
 | [TD-28](issues/phase-02/TD-28-deterministic-lockout-tests.md) #232 | Deterministic lockout tests: one clock for rows and requests. Per-test isolation **DONE** (PR #240, `badee17`); the cause of the one-off `assert 240 <= 60` stays **NOT VERIFIED** and #232 stays open (batch 11d analysis on #232; touch it only if a CI run fails the same way) | medium | S2-03, TD-03 | NFR-03 |
-| [TD-31](issues/phase-02/TD-31-credential-lifecycle.md) #254 | ASVS V2 (S2-12 finding): credential lifecycle (password change, breached-password screening, notifications). **Part A DONE** (PR #403, `5c57fbb`; A66); Parts B and C need their own approvals (critical: auth) | medium | S2-03, S2-12 | NFR-03, ASVS 2.1.5-2.1.7, 2.2.3, 2.8.5 |
+| [TD-31](issues/phase-02/TD-31-credential-lifecycle.md) #254 | ASVS V2 (S2-12 finding): credential lifecycle (password change, breached-password screening, notifications). **DONE** (Part A PR #403, `5c57fbb`; Part B PR #485, `840018c`; Part C with this row; A66, A82; critical: auth) | medium | S2-03, S2-12 | NFR-03, ASVS 2.1.5-2.1.7, 2.2.3, 2.8.5 |
 | [TD-32](issues/phase-02/TD-32-session-lifetime-and-list.md) #255 | ASVS V3 (S2-12 finding): session lifetime and session listing. **DONE** (PR #385, `558cf04`): 12 h maximum, 30 min idle (A67), list at `/sessions` (critical: auth) | medium | S2-03, S2-12 | NFR-03, ASVS 3.3.2, 3.3.4 |
 | [TD-52](issues/phase-02/TD-52-scan-every-image.md) #363 | Scan the risk, marketfeed and practicefeed images as well (filed as TD-50; that ID belongs to #364). **DONE** (PR #369, `cf37803`), with TD-15 items 2 and 3 | medium | S2-11 | NFR-03, A43 |
 | [TD-43](issues/phase-02/TD-43-price-socket-release.md) #347 | Free a closed page's live-price connection at once. **DONE** (PR #370, `6a148e4`) | low | S2-07 | FR-05 |
@@ -168,11 +168,11 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S3-14](issues/phase-03/S3-14-timeframes-15m-4h.md) ⚠ #323 | Add the 15m and 4h research timeframes end to end. **DONE in code** (PR #342, `2f755a6`, migration 0025); the real download is open | high | S1-08 (#9, DONE), TD-29 (#233, DONE) | FR-05, FR-06; owner directive, 24 Dec 2026 (section 2B) |
 | [S3-15](issues/phase-03/S3-15-market-data-service.md) ⚠ #324 | Supervised market-data service: scheduled candles, gap repair and the recorder. **DONE in code** (PR #423, `cafd41c`); the 24-hour run is open | high | S3-14 (#323), S1-09 (#10, DONE), S2-07 (#41) | FR-05, NEW-2, NFR-01 |
 | [S3-16](issues/phase-03/S3-16-backtest-matches-live-limits.md) ⚠ #424 | The backtest refuses what the risk engine refuses, and the candidates run on 1h and 4h candles. Part A **DONE** (PR #429, `68ff08a`); Part B **DONE in code** (PR #440); the judged runs are open | critical | S3-04 (#50), S4-04 Part B (#62), S3-06 (#52), S3-08 (#54), S3-14 (#323) | ADR-005, ADR-016, A72, FR-16, FR-17 |
-| [TD-65](issues/phase-03/TD-65-candle-service-pause.md) ⚠ #445 | The candle service and the recorder stop asking while Binance wants silence. **IN REVIEW** (critical: migration 0041) | medium | S4-28 step 2 (#426), S3-15 (#324) | NFR-05 |
-| [TD-71](issues/phase-03/TD-71-daily-pause-in-backtest.md) ⚠ #451 | The backtest stops for the day after a 2% loss, like the risk engine. **READY** (filed 28 Dec 2026) | high | S3-16 (#424) | NEW-2, FR-16, FR-22, A5 |
+| [TD-65](issues/phase-03/TD-65-candle-service-pause.md) ⚠ #445 | The candle service and the recorder stop asking while Binance wants silence. **DONE** (PR #461, `06aec4c`) | medium | S4-28 step 2 (#426), S3-15 (#324) | NFR-05 |
+| [TD-71](issues/phase-03/TD-71-daily-pause-in-backtest.md) ⚠ #451 | The backtest stops for the day after a 2% loss, like the risk engine. **DONE** (PR #460, `c2afb82`) | high | S3-16 (#424) | NEW-2, FR-16, FR-22, A5 |
 | [TD-74](issues/phase-03/TD-74-slow-gap-check.md) ⚠ #464 | The check for missing candles takes minutes on a long history. **DONE** (PR #478, `668435d`) | high | S3-15 (#324) | FR-05, NFR-05 |
 | [TD-46](issues/phase-03/TD-46-slippage-candle-size.md) ⚠ #353 | Charge the same slippage whatever the candle size. **DONE** (PR #357, `43f5213`) | high | S3-14 (#323) for the 15m and 4h candles | Owner directive, 24 Dec 2026 (realistic fees and slippage); G1, #64 |
-| [TD-76](issues/phase-03/TD-76-hour-binance-never-traded.md) ⚠ #463 | Runs on 1h candles pass over the one hour of 24 March 2023 that Binance never traded. **READY** (owner's choice of 29 Dec 2026, A80), built and reviewed: PASS; waits for the owner's "merge N" | high | S3-04 (#50) | FR-16, FR-17 |
+| [TD-76](issues/phase-03/TD-76-hour-binance-never-traded.md) ⚠ #463 | Runs on 1h candles pass over the one hour of 24 March 2023 that Binance never traded. **IN REVIEW**: the code is on `main` (PR #481, `1a57675`); open until both 1h runs have started on the owner's computer | high | S3-04 (#50) | FR-16, FR-17 |
 
 ### Phase 4: Risk and execution Exit: kill-switch drill.
 
@@ -218,7 +218,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S4-25](issues/phase-04/S4-25-bot-per-account.md) ⚠ #330 | One isolated bot, worker and key per account. **SPEC** (filed 24 Dec 2026) | medium | S4-22 (#327), S4-23 (#328), S4-24 (#329), TD-38 (#318) | ADR-012, ADR-014, A27 |
 | [S4-26](issues/phase-04/S4-26-signal-log-and-page.md) ⚠ #331 | Record every trading signal and show it. **DONE** (Part A PR #413, `4f8a524`; Part B PR #404, `ac593c0`) | medium | S4-09 (#67), S4-06 (#64), S4-22 (#327), S2-15j (#283) | NFR-06; owner directive, 24 Dec 2026 (section 2G) |
 | [S4-27](issues/phase-04/S4-27-stop-distance-limits.md) ⚠ #425 | Smallest and largest allowed stop distance: approved values and where they are read. **SPEC** (filed 27 Dec 2026) | critical | S4-04 (#62), S3-16 (#424), G1 and G2 runs | ADR-003, ADR-016, FR-20 |
-| [S4-28](issues/phase-04/S4-28-permission-gate-inputs.md) ⚠ #426 | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge. **IN REVIEW** (27 Dec 2026): step 1 is ADR-019; step 2 measures the market inputs for practice accounts. The rest waits for the owner's answers in ADR-019, #223 and #64 | critical | S4-06 (#64), S3-12 (#223), S3-15 (#324) | ADR-008, NEW-4, FR-25 |
+| [S4-28](issues/phase-04/S4-28-permission-gate-inputs.md) ⚠ #426 | Give the permission gate its real inputs: the G2 pass, losses, regime, volatility, spread, depth, data age and edge. **IN PROGRESS**: the market inputs, the losses, the passed test and the check of the running code are on `main` for practice accounts (PRs #438 to #501; A78, A83, A84). The rest waits for the owner: ADR-019 questions 1, 2 and 8, #223 and #64 | critical | S4-06 (#64), S3-12 (#223), S3-15 (#324) | ADR-008, NEW-4, FR-25 |
 | [TD-42](issues/phase-04/TD-42-practice-books-hardening.md) ⚠ #344 | Practice account books: recovery after a lost approval, price checks and a separate role. **DONE** (PR #379, `ce64b74`) | medium | S4-21 (#326, PR #341) | ADR-017, ADR-011 |
 | [TD-44](issues/phase-04/TD-44-stop-already-passed.md) ⚠ #349 | Close a trade at once when the price has already passed its approved stop. **DONE** (PR #350, `03deed0`) | critical | S3-01 (#121), S4-21 (#326) | A3, #122, ADR-009 |
 | [TD-45](issues/phase-04/TD-45-resend-ignored-order-list.md) ⚠ #351 | Send the practice bot's order list again when the books ignored it. **DONE** (PR #379, `ce64b74`) | medium | S4-22 (#327), PR #346 | ADR-017 |
@@ -229,9 +229,9 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-53](issues/phase-04/TD-53-freqtrade-image-findings.md) #378 | Judge and reduce the 13 fixable CRITICAL or HIGH findings in the Freqtrade image (from the review of PR #369). **DONE** (PR #433) | medium | TD-52 (#363) | NFR-03, A43 |
 | [TD-62](issues/phase-04/TD-62-equity-older-than-a-fill.md) ⚠ #420 | An entry right after a losing sale is judged on the equity from before it. **DONE** (PR #421, `9616d0a`) | high | S4-21 practice part (#326) | FR-22, FR-23, A5, A44, A72 |
 | [TD-67](issues/phase-04/TD-67-stricter-limits-per-account.md) ⚠ #447 | An account can choose stricter risk limits than the platform. **DONE** (Part A PR #477, `7767438`; Part B PR #479, `7e7955f`) | high | S4-03 to S4-05 (DONE), S4-17 (#297) | ADR-012, FR-21, FR-22, FR-23, A27 |
-| [TD-69](issues/phase-04/TD-69-exchange-rules-current.md) ⚠ #449 | Notice when Binance changes the order rules of a pair. **READY** (filed 28 Dec 2026) | medium | S4-28 step 2 (#426) | FR-19, NEW-6 |
+| [TD-69](issues/phase-04/TD-69-exchange-rules-current.md) ⚠ #449 | Notice when Binance changes the order rules of a pair. **DONE** (PR #468, `4c1cf75`) | medium | S4-28 step 2 (#426) | FR-19, NEW-6 |
 | [TD-72](issues/phase-04/TD-72-freqtrade-next-release.md) ⚠ #452 | Move to the next Freqtrade release and look at the 13 accepted findings again. **SPEC** (filed 28 Dec 2026) | medium | TD-53 (#378, DONE) | NFR-03, P3 |
-| [TD-75](issues/phase-04/TD-75-unused-approval.md) ⚠ #462 | An approval the bot never used stops blocking its pair for 15 minutes. **READY** (owner's choice of 29 Dec 2026, A79), built and reviewed: PASS; waits for the owner's "merge N" | medium | ADR-017 | NFR-05, NFR-06 |
+| [TD-75](issues/phase-04/TD-75-unused-approval.md) ⚠ #462 | An approval the bot never used stops blocking its pair for 15 minutes. **DONE** (PR #483, `e613324`; the owner's choice, A79) | medium | ADR-017 | NFR-05, NFR-06 |
 | [TD-78](issues/phase-04/TD-78-losses-per-strategy.md) ⚠ #480 | Two strategies on one account each count their own losses. **SPEC** (29 Dec 2026); needed only before two strategies are approved for one account | medium | S4-28 (#426), S3-16 (#424) | ADR-008, ADR-018 |
 
 ### Phase 5: Machine learning (conditional)
@@ -258,7 +258,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [S6-03](issues/phase-06/S6-03-backups-restore.md) #85 | Encrypted backups and restore drill | high | S6-02 | NFR-07 (daily encrypted backups, 90 days; Provisional quarterly restore test) |
 | [S6-04](issues/phase-06/S6-04-monitoring-alerts.md) #86 | Monitoring, heartbeats, Telegram and email alerts | critical | S6-02; owner provides alert recipients (M16) and creates the Telegram bot token, stored in Secrets Manager | FR-28, NFR-01, ADR-007 escalation |
 | [S6-05](issues/phase-06/S6-05-emergency-stop.md) ⚠ #87 | Emergency stop (web and Telegram), persistent. Part A (the dashboard) **IN REVIEW**; Part B (Telegram) waits: Telegram stays off | critical | S4-07, S6-04 | FR-29, NEW-7 |
-| [TD-64](issues/phase-06/TD-64-all-halts-for-the-platform-owner.md) ⚠ #454 | The platform owner can see every halt in the admin view. **READY** (found in S6-05 Part A) | high | S6-05 Part A | FR-29, NEW-7 |
+| [TD-64](issues/phase-06/TD-64-all-halts-for-the-platform-owner.md) ⚠ #454 | The platform owner can see every halt in the admin view. **DONE** (PR #466, `e47729b`) | high | S6-05 Part A | FR-29, NEW-7 |
 | [S6-06](issues/phase-06/S6-06-watchdog-service.md) ⚠ #88 | Watchdog service in the separate account | critical | S6-01 (watchdog account), S6-02; owner creates a **read-only** testnet key for the watchdog | NEW-1, ADR-004, P6 |
 | [S6-07](issues/phase-06/S6-07-watchdog-halt-escalation.md) ⚠ #89 | Watchdog halt path and escalation | critical | S6-06, S4-07 | NEW-1, ADR-004 |
 | [S6-08](issues/phase-06/S6-08-watchdog-drills.md) #90 | Watchdog drills | critical | S6-06, S6-07, S6-04 | A7 (watchdog testing before real capital), ADR-004 |

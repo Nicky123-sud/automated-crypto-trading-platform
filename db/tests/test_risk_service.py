@@ -78,6 +78,7 @@ def test_exact_table_grants(conn: Connection) -> None:
         # through capital_observe.
         ("equity_snapshots", "INSERT"),
         ("equity_snapshots", "SELECT"),
+        ("equity_day_lows", "SELECT"),  # 0050 (S4-28): a trigger writes it
         ("capital_floor_state", "SELECT"),
         # 0016 (S4-05): the daily-loss pause is read; written only through daily_loss_pause_*.
         ("daily_loss_pauses", "SELECT"),
@@ -89,9 +90,14 @@ def test_exact_table_grants(conn: Connection) -> None:
         ("practice_fills", "SELECT"),
         # 0026 (S4-22): orders are written only through practice_order_record and _close.
         ("practice_orders", "SELECT"),
+        # 0047 (TD-75): given back only through practice_unused_approval.
+        ("practice_unused_approvals", "SELECT"),
         # 0027 (S4-23): the approved configuration is read, to judge entries and to hand to the bot.
         ("config_approvals", "SELECT"),
         ("strategy_configs", "SELECT"),
+        # 0051 (S4-28): which passed test the approval names, and what that test said.
+        ("config_g2_records", "SELECT"),
+        ("g2_records", "SELECT"),
         # 0039 (S4-28): what the market looks like, for the permission gate; written by the feed
         # and by the candle service.
         ("market_books", "SELECT"),

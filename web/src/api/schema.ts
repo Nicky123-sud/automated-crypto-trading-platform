@@ -432,6 +432,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Own Notices */
+        get: operations["own_notices_api_v1_auth_notices_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/notices/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notices Seen */
+        post: operations["notices_seen_api_v1_auth_notices_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password": {
         parameters: {
             query?: never;
@@ -447,7 +481,7 @@ export interface paths {
          *
          *     It needs the current password and a fresh authenticator code, under the same throttle as a
          *     sign-in. Every other session and remembered device of the user ends; this browser gets a new
-         *     session with what is left of its 12 hours.
+         *     session with what is left of its 12 hours. A leaked new password is refused last (A82).
          */
         post: operations["change_password_api_v1_auth_password_post"];
         delete?: never;
@@ -1749,6 +1783,8 @@ export interface components {
             superseded_at: string | null;
             /** Superseded By */
             superseded_by: string | null;
+            /** Tests */
+            tests: components["schemas"]["TestOut"][];
             /** Timeframe */
             timeframe: string;
             /** Version */
@@ -1802,6 +1838,8 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /** Password Leaked */
+            password_leaked: boolean;
         };
         /** DailyLossOut */
         DailyLossOut: {
@@ -2371,6 +2409,33 @@ export interface components {
             /** Items */
             items: components["schemas"]["GateReasons"][];
         };
+        /** NoticeOut */
+        NoticeOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "password_changed" | "password_reset" | "key_added" | "key_removed" | "keys_reset" | "key_copied" | "code_reused";
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Seen */
+            seen: boolean;
+        };
+        /** NoticesOut */
+        NoticesOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Notices */
+            notices: components["schemas"]["NoticeOut"][];
+            /** Unseen */
+            unseen: number;
+        };
         /** OrderOut */
         OrderOut: {
             /**
@@ -2913,6 +2978,22 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** SeenIn */
+        SeenIn: {
+            /**
+             * Newest
+             * Format: date-time
+             */
+            newest: string;
+        };
+        /** SeenOut */
+        SeenOut: {
+            /**
+             * Status
+             * @constant
+             */
+            status: "seen";
+        };
         /** SeriesOut */
         SeriesOut: {
             gaps: components["schemas"]["GapsOut"] | null;
@@ -3106,6 +3187,39 @@ export interface components {
             checked_at: string;
             /** Components */
             components: components["schemas"]["Component"][];
+        };
+        /**
+         * TestOut
+         * @description The newest strategy test of these settings for one pair, or the one the approval names.
+         */
+        TestOut: {
+            /** Approved */
+            approved: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expected Edge */
+            expected_edge: string | null;
+            /** Pair */
+            pair: string;
+            /** Record Hash */
+            record_hash: string;
+            /**
+             * Record Id
+             * Format: uuid
+             */
+            record_id: string;
+            /** Stands */
+            stands: boolean;
+            /** Trades */
+            trades: number;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "pass" | "fail";
         };
         /** UserOut */
         UserOut: {
@@ -4218,6 +4332,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoutOut"];
+                };
+            };
+        };
+    };
+    own_notices_api_v1_auth_notices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoticesOut"];
+                };
+            };
+        };
+    };
+    notices_seen_api_v1_auth_notices_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

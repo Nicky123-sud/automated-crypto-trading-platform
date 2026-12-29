@@ -98,6 +98,7 @@ RISK_KEY_ENV: Final = "RISK_SERVICE_KEY"
 RISK_KEY_ID_ENV: Final = "RISK_SERVICE_KEY_ID"  # TD-33: set with a per-account key
 ACCOUNT_ENV: Final = "TRADEPLAT_ACCOUNT_ID"
 CONFIG_VERSION_ENV: Final = "TRADEPLAT_CONFIG_VERSION"
+CODE_ENV: Final = "TRADEPLAT_CODE_SHA256"  # S4-28: the launcher's hash of what it started
 CONFIG_STATUS_ENV: Final = "TRADEPLAT_CONFIG_STATUS"  # S4-23: what the launcher started, in words
 MIN_KEY_LENGTH: Final = 32  # as riskengine.auth
 DEFAULT_RISK_CONFIG: Final = "/opt/config/risk.toml"
@@ -214,6 +215,7 @@ class TradeSignalStrategy(IStrategy):
                 strategy=strategy_name(type(self).__name__),
                 config_version=version,
                 key_id=os.environ.get(RISK_KEY_ID_ENV) or None,
+                code_sha256=os.environ.get(CODE_ENV) or None,
             )
         except Exception as exc:  # fail closed: never shows the key
             log.warning(
@@ -343,6 +345,7 @@ class TradeSignalStrategy(IStrategy):
         side: str,
         **kwargs: Any,
     ) -> bool:
+        decision = None
         try:
             stop = self._pending_stops().get(pair)
             if side != "long" or stop is None:
@@ -361,6 +364,10 @@ class TradeSignalStrategy(IStrategy):
         except Exception as exc:  # fail closed: Freqtrade's wrapper would return True
             log.warning("entry_refused stage=approve error=%s", type(exc).__name__)
             self._answered(pair, REFUSED, "entry_error")
+            self._pending_approvals().pop(pair, None)
+            if decision is not None and is_approved(decision) and decision.request_id is not None:
+                # TD-75: approved, but no order will follow.
+                self._risk_client().give_back(decision.request_id)  # type: ignore[attr-defined]
         self._pending_stops().pop(pair, None)
         return False
 
@@ -390,6 +397,14 @@ class TradeSignalStrategy(IStrategy):
                 self._report_open_orders(Trades.get_open_trades())
         except Exception as exc:
             log.warning("fills_unreadable error=%s", type(exc).__name__)
+        try:
+            # TD-75: before the next entry is asked for. No order of the last loop is on its way.
+            waiting = self._risk_client().return_unused()  # type: ignore[attr-defined]
+            if waiting and not getattr(self, "_unused_waiting", 0):  # said once, sent every loop
+                log.warning("unused_approvals_unreported count=%s", waiting)
+            self._unused_waiting = waiting
+        except Exception as exc:  # the approval then counts for its 15 minutes
+            log.warning("unused_approvals_unreported error=%s", type(exc).__name__)
         self._record_signals()
 
     @final

@@ -36,8 +36,11 @@ from pathlib import Path
 from threading import Event
 from typing import Any, Final
 
+import engine.strategy
+import tradecore
 from engine.launcher.plan import CONFIG_FILE, Plan, plan_of, render
 from engine.strategy.risk_http import HttpRiskClient
+from tradecore.strategycode import StrategyCodeError, strategy_code_hash
 
 POLL_SECONDS: Final = 15.0
 FIRST_ANSWER_SECONDS: Final = 30.0
@@ -61,6 +64,7 @@ class Settings:
     strategies: Path
     guard: Path
     database: str
+    image: str = ""  # the pinned image this container was made from
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> Settings:
@@ -70,6 +74,7 @@ class Settings:
             strategies=Path(env.get("TRADEPLAT_STRATEGIES", f"{user_data}/strategies")),
             guard=Path("/guard/validate_config.py"),
             database=f"sqlite:///{user_data}/tradesv3.dryrun.sqlite",
+            image=env.get("TRADEPLAT_BOT_IMAGE", ""),
         )
 
 
@@ -179,6 +184,7 @@ class Launcher:
                 **os.environ,
                 "TRADEPLAT_CONFIG_VERSION": running.version,
                 "TRADEPLAT_CONFIG_STATUS": running.status,
+                "TRADEPLAT_CODE_SHA256": self._code(running, work) or "",
             },
         )
         if self._stopping.is_set():  # the signal came between the check above and the start
@@ -188,6 +194,21 @@ class Launcher:
     def _render(self, plan: Plan, work: Path) -> None:
         base = json.loads(self.settings.base_config.read_text(encoding="utf-8"))
         render(plan, base, self.settings.strategies, work)
+
+    def _code(self, plan: Plan, work: Path) -> str | None:
+        """S4-28: the hash of the very files the bot is about to load. The risk service compares it
+        with its own; a missing or different one only ever refuses entries."""
+        folders = [Path(package.__path__[0]) for package in (engine.strategy, tradecore)]
+        started = time.monotonic()
+        try:
+            found = strategy_code_hash(
+                work / "strategies" / f"{plan.strategy}.py", folders, self.settings.image
+            )
+            say(f"hashed the strategy code in {(time.monotonic() - started) * 1000:.0f} ms")
+            return found
+        except (StrategyCodeError, OSError) as error:
+            say(f"the code cannot be hashed ({error}); the risk service refuses every entry")
+            return None
 
     @staticmethod
     def _holds_parameters(work: Path) -> bool:

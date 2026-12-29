@@ -105,6 +105,18 @@ Rule (CLAUDE.md): no package, skill, MCP server or extension outside this list i
 
 No new tool. `engine/execution` uses the Python standard library (`urllib.request`, `hmac`, `hashlib`) for the signed Binance Spot Testnet client, as `engine/keycheck` does. CCXT was considered and not added: it would be a new dependency for five endpoints, and its own retry logic would sit between our lookup-before-retry rule and the exchange.
 
+## Leaked-password list (TD-31 Part B)
+
+No new tool and no network call. `api/src/tradeapi/auth/leaked_passwords.bin` is data: the 46,296 entries of 12 characters or more of the SecLists file `xato-net-10-million-passwords-1000000.txt`, each as the first 8 bytes of its SHA-256; no readable password. Approved by the owner on 29 Dec 2026 (A82).
+
+| Item | Value |
+|---|---|
+| Source | `danielmiessler/SecLists`, release 2026.2, commit `145f1f45ba7bc5fd6b3966d3a79bf95654deb20e`, `Passwords/Common-Credentials/` |
+| Licence | MIT; the text is beside the file, `leaked_passwords.LICENSE.txt` |
+| SHA-256 of the source | `424a3e03a17df0a2bc2b3ca749d81b04e79d59cb7aeec8876a5a3f308d0caf51` |
+| SHA-256 of our file | `3b5a989ca465d740612273bc17e8998ccb4ab9c3d6e7b52ab56896dbf5233b17` (370,368 bytes) |
+| Built with | `uv run python api/scripts/build_leaked_passwords.py <downloaded list>`, by hand, only when the list changes |
+
 ## Excluded or deferred
 
 - Any third-party Claude Code skills, MCP servers or VS Code extensions beyond the official Python, Ruff and Docker extensions: none approved.

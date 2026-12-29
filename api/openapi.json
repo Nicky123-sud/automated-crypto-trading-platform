@@ -1326,6 +1326,13 @@
             ],
             "title": "Superseded By"
           },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/TestOut"
+            },
+            "title": "Tests",
+            "type": "array"
+          },
           "timeframe": {
             "title": "Timeframe",
             "type": "string"
@@ -1364,7 +1371,8 @@
           "cancelled_at",
           "superseded_at",
           "superseded_by",
-          "withdrawn_at"
+          "withdrawn_at",
+          "tests"
         ],
         "title": "ConfigOut",
         "type": "object"
@@ -1466,6 +1474,10 @@
             "format": "date-time",
             "title": "Expires At",
             "type": "string"
+          },
+          "password_leaked": {
+            "title": "Password Leaked",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1475,6 +1487,7 @@
           "admin_view_available",
           "authenticator_changed_at",
           "authenticator_change_is_new",
+          "password_leaked",
           "expires_at",
           "as_of"
         ],
@@ -3123,6 +3136,68 @@
         "title": "NotTradingOut",
         "type": "object"
       },
+      "NoticeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "password_changed",
+              "password_reset",
+              "key_added",
+              "key_removed",
+              "keys_reset",
+              "key_copied",
+              "code_reused"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "occurred_at",
+          "seen"
+        ],
+        "title": "NoticeOut",
+        "type": "object"
+      },
+      "NoticesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/NoticeOut"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "unseen": {
+            "title": "Unseen",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "notices",
+          "unseen",
+          "as_of"
+        ],
+        "title": "NoticesOut",
+        "type": "object"
+      },
       "OrderOut": {
         "properties": {
           "created_at": {
@@ -4575,6 +4650,35 @@
         "title": "RunPage",
         "type": "object"
       },
+      "SeenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "newest": {
+            "format": "date-time",
+            "title": "Newest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newest"
+        ],
+        "title": "SeenIn",
+        "type": "object"
+      },
+      "SeenOut": {
+        "properties": {
+          "status": {
+            "const": "seen",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SeenOut",
+        "type": "object"
+      },
       "SeriesOut": {
         "properties": {
           "gaps": {
@@ -5080,6 +5184,73 @@
           "components"
         ],
         "title": "SystemHealthOut",
+        "type": "object"
+      },
+      "TestOut": {
+        "description": "The newest strategy test of these settings for one pair, or the one the approval names.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expected_edge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Edge"
+          },
+          "pair": {
+            "title": "Pair",
+            "type": "string"
+          },
+          "record_hash": {
+            "title": "Record Hash",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "stands": {
+            "title": "Stands",
+            "type": "boolean"
+          },
+          "trades": {
+            "title": "Trades",
+            "type": "integer"
+          },
+          "verdict": {
+            "enum": [
+              "pass",
+              "fail"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "record_hash",
+          "pair",
+          "verdict",
+          "trades",
+          "expected_edge",
+          "created_at",
+          "stands",
+          "approved"
+        ],
+        "title": "TestOut",
         "type": "object"
       },
       "UserOut": {
@@ -7002,9 +7173,71 @@
         ]
       }
     },
+    "/api/v1/auth/notices": {
+      "get": {
+        "operationId": "own_notices_api_v1_auth_notices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoticesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Own Notices",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/notices/seen": {
+      "post": {
+        "operationId": "notices_seen_api_v1_auth_notices_seen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Notices Seen",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v1/auth/password": {
       "post": {
-        "description": "The signed-in user changes their own password (TD-31 Part A, A66).\n\nIt needs the current password and a fresh authenticator code, under the same throttle as a\nsign-in. Every other session and remembered device of the user ends; this browser gets a new\nsession with what is left of its 12 hours.",
+        "description": "The signed-in user changes their own password (TD-31 Part A, A66).\n\nIt needs the current password and a fresh authenticator code, under the same throttle as a\nsign-in. Every other session and remembered device of the user ends; this browser gets a new\nsession with what is left of its 12 hours. A leaked new password is refused last (A82).",
         "operationId": "change_password_api_v1_auth_password_post",
         "requestBody": {
           "content": {

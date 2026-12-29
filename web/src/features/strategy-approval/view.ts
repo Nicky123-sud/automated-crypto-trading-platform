@@ -98,6 +98,34 @@ export function contentOf(config: StrategyConfig): { name: string; value: string
   ];
 }
 
+type Test = StrategyConfig["tests"][number];
+
+/** A passed test that the next approval may name (S4-28): the API and the database check it again. */
+const counts = (test: Test) => test.verdict === "pass" && test.stands;
+
+function resultText({ trades, expected_edge }: Test): string {
+  const average = expected_edge === null ? null : percent(expected_edge);
+  return `${trades} trades, ${average ?? "unavailable"} average result per trade before costs`;
+}
+
+/** What the strategy test of these settings means for one pair, in words. */
+function testText(test: Test | undefined, state: StrategyConfig["state"]): string {
+  const nothing = "The bot opens nothing for this pair.";
+  if (!test) return `No test of these settings is recorded. ${nothing}`;
+  if (test.verdict === "fail") return `Failed: ${resultText(test)}. ${nothing}`;
+  if (!test.stands) return `Passed once, but a later test of this strategy failed. ${nothing}`;
+  if (test.approved) return `Passed: ${resultText(test)}. Your approval names this test.`;
+  if (state === "proposed") return `Passed: ${resultText(test)}. It counts once you approve.`;
+  return `Passed: ${resultText(test)}. The approval does not name this test. Propose and approve these settings again to use it. ${nothing}`;
+}
+
+export function testsOf(config: StrategyConfig): { name: string; value: string }[] {
+  return config.pairs.map((pair) => ({
+    name: `Strategy test, ${pair}`,
+    value: testText(config.tests.find((t) => t.pair === pair), config.state),
+  }));
+}
+
 /**
  * The confirmation binds the configuration's fingerprint, so what is shown must be what has that
  * fingerprint: it is computed again here (`classify.config_hash`), and nothing can be confirmed if
@@ -110,15 +138,26 @@ export async function approveRequest(config: StrategyConfig): Promise<StepUpRequ
   const covered = [await payloadHash({ ...content, timeframe })];
   if (timeframe === "5m") covered.push(await payloadHash(content));
   if (!covered.includes(config.config_hash)) return null;
+  const tests = config.tests
+    .filter((t) => counts(t) && config.pairs.includes(t.pair))
+    .map(({ record_id, record_hash }) => ({ record_id, record_hash }));
   return {
     action: "strategy_config.approve",
-    payload: { config_id: config.config_id, config_hash: config.config_hash },
+    payload: {
+      config_id: config.config_id,
+      config_hash: config.config_hash,
+      ...(tests.length > 0 ? { tests } : {}),
+    },
     summary: [
       { name: "Strategy", value: nameOf(config) },
       ...contentOf(config),
+      ...testsOf(config),
       { name: "Timing, decided again on approval", value: timingText(config.risk_increasing) },
       { name: "Configuration ID", value: config.config_id },
       { name: "Fingerprint", value: config.config_hash },
+      ...(tests.length > 0
+        ? [{ name: "Fingerprint of each test", value: tests.map((t) => t.record_hash).join(", ") }]
+        : []),
     ],
   };
 }
@@ -207,6 +246,7 @@ const MESSAGES: Record<string, string> = {
   config_changed: "The service holds a different configuration. Nothing was approved.",
   already_approved: "This configuration is already approved.",
   config_invalid: "This configuration no longer passes the service's rules. Propose it again.",
+  test_does_not_count: "A strategy test no longer counts for these settings. Nothing was approved. Load the page again.",
   config_superseded: "A newer approval replaced this configuration. Propose it again.",
   not_cancellable: "It is already in force or already ended. If it is in force, withdraw it.",
   not_in_force: "It is not in force any more. Nothing was changed.",

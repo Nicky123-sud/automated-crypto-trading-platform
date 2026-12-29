@@ -187,6 +187,21 @@ EXCHANGE_RULES_SHA256 = "bb66142f9de2a0b4f40f44ead5bad1da61237684be83c008d139d10
 # TD-67: 0046 (TD-70) is frozen too now that 0045 builds on it.
 LOST_AUTHENTICATOR = BASELINE.with_name("0046_lost_authenticator.py")
 LOST_AUTHENTICATOR_SHA256 = "1198b171c654b557c93bbd76bd052f5574ad723a63515dfeb7105edc0fd4123f"
+# TD-75: 0045 (TD-67) is frozen too now that 0047 builds on it.
+ACCOUNT_LIMITS = BASELINE.with_name("0045_account_risk_limits.py")
+ACCOUNT_LIMITS_SHA256 = "f87179cdb05fc326af9cda63f676d454f1ef85697e50140e3bbc04c3649627dc"
+# S4-28: 0047 (TD-75) is frozen too now that 0050 builds on it.
+UNUSED_APPROVALS = BASELINE.with_name("0047_unused_approvals.py")
+UNUSED_APPROVALS_SHA256 = "b056a98284d50176f268dafc95541f40c046ea4f8c6a9ed18d9385a7720ab816"
+# TD-31 Part B: 0050 (S4-28) is frozen too now that 0048 builds on it.
+EQUITY_DAY_LOWS = BASELINE.with_name("0050_equity_day_lows.py")
+EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545b10b56ddd3"
+# S4-28: 0048 (TD-31 Part B) is frozen too now that 0051 builds on it.
+LEAK_NOTICE = BASELINE.with_name("0048_leaked_password_notice.py")
+LEAK_NOTICE_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
+# TD-31 Part C: 0051 (S4-28) is frozen too now that 0049 builds on it.
+G2_RECORDS = BASELINE.with_name("0051_g2_records.py")
+G2_RECORDS_SHA256 = "d9532b2e77f9d9920a831834e5693fb70ca00ba743fd033f680b0439440b9ca3"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -210,7 +225,8 @@ UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
        rolbypassrls, rolcanlogin) FROM pg_roles
-  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app')
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app',
+                    'verdict_app')
 ORDER BY 1, 2
 """
 
@@ -840,6 +856,117 @@ def test_exchange_rules_migration_is_unchanged() -> None:
 def test_lost_authenticator_migration_is_unchanged() -> None:
     content = LOST_AUTHENTICATOR.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
+
+
+def test_g2_records_migration_is_frozen_by_hash() -> None:
+    content = G2_RECORDS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == G2_RECORDS_SHA256
+
+
+def test_downgrade_of_the_sign_in_notices_restores_the_previous_shape_exactly() -> None:
+    """TD-31 Part C: 0049's downgrade drops its table, its index and its three functions."""
+    command.downgrade(alembic_config(), "0051")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0051")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_equity_day_lows_migration_is_frozen_by_hash() -> None:
+    content = EQUITY_DAY_LOWS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == EQUITY_DAY_LOWS_SHA256
+
+
+def test_leaked_password_notice_migration_is_frozen_by_hash() -> None:
+    content = LEAK_NOTICE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LEAK_NOTICE_SHA256
+
+
+def test_downgrade_of_the_g2_records_restores_the_previous_shape_exactly() -> None:
+    """S4-28: 0051's downgrade drops its two tables, its functions and the role."""
+    command.downgrade(alembic_config(), "0048")
+    try:
+        before = schema_shape()
+        assert owner_execute("SELECT 1 FROM pg_roles WHERE rolname = 'verdict_app'") == []
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0048")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_downgrade_of_the_leaked_password_notice_restores_the_previous_shape_exactly() -> None:
+    """TD-31 Part B: 0048's downgrade drops its one column."""
+    command.downgrade(alembic_config(), "0050")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0050")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_unused_approvals_migration_is_frozen_by_hash() -> None:
+    content = UNUSED_APPROVALS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == UNUSED_APPROVALS_SHA256
+
+
+def test_the_equity_day_lows_are_filled_and_the_downgrade_restores_the_previous_shape() -> None:
+    """S4-28: 0050 fills in the days from before; its downgrade drops the table and the trigger."""
+    command.downgrade(alembic_config(), "0047")
+    try:
+        before = schema_shape()
+        [(account,)] = owner_execute(
+            "INSERT INTO accounts (display_name) VALUES ('days') RETURNING id"
+        )
+        for kind, equity, at in (
+            ("periodic", 990, "2026-12-01T23:59:59Z"),
+            ("periodic", 980, "2026-12-01T00:00:00Z"),
+            ("start_of_day", 970, "2026-12-01T00:00:00Z"),
+            ("periodic", 995, "2026-12-02T00:00:00Z"),
+        ):
+            owner_execute(
+                "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day,"  # noqa: S608
+                f" source) VALUES ('{account}', '{kind}', {equity}, '{at}', '{at[:10]}',"
+                " 'simulated')"
+            )
+        command.upgrade(alembic_config(), "head")
+        assert owner_execute(
+            "SELECT trading_day::text, lowest::int FROM equity_day_lows"  # noqa: S608
+            f" WHERE account_id = '{account}' ORDER BY 1"
+        ) == [("2026-12-01", 980), ("2026-12-02", 995)]
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0047")
+        assert schema_shape() == before
+        owner_execute(f"DELETE FROM equity_snapshots WHERE account_id = '{account}'")  # noqa: S608
+    finally:
+        command.upgrade(alembic_config(), "head")
+
+
+def test_account_limits_migration_is_frozen_by_hash() -> None:
+    content = ACCOUNT_LIMITS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == ACCOUNT_LIMITS_SHA256
+
+
+def test_downgrade_of_the_unused_approvals_restores_the_previous_shape_exactly() -> None:
+    """TD-75: 0047's downgrade drops its table, its triggers and functions, and gives
+    ``practice_exposure`` back word for word."""
+    command.downgrade(alembic_config(), "0045")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0045")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_account_limits_restores_the_previous_shape_exactly() -> None:

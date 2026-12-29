@@ -6,7 +6,8 @@ import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } f
 import { createClient } from "@/api/client";
 import { BellClient } from "@/features/notifications/BellClient";
 
-import { ActiveAccountContext } from "./active-account";
+import { ActiveAccountContext, ViewContext } from "./active-account";
+import { SessionChangedContext } from "./session-changed";
 import { STOP_PAGE } from "./nav";
 import { Shell, type ShellView } from "./Shell";
 import { GlobalHaltClient, StatusBarClient } from "./StatusBarClient";
@@ -17,6 +18,8 @@ export function ShellClient({ children }: { children: ReactNode }) {
   const path = usePathname();
   const client = useMemo(() => createClient(), []);
   const [view, setView] = useState<ShellView>({ kind: "checking" });
+  const [changes, setChanges] = useState(0);
+  const sessionChanged = useCallback(() => setChanges((n) => n + 1), []);
 
   // TD-10: the shell renders only what GET /api/v1/auth/session returns, read on every load,
   // on every page change and after every switch; nothing is read from or written to browser storage.
@@ -36,7 +39,7 @@ export function ShellClient({ children }: { children: ReactNode }) {
     return () => {
       live = false;
     };
-  }, [client, router, path]);
+  }, [client, router, path, changes]);
 
   const onSwitch = useCallback(
     (accountId: string) => {
@@ -75,13 +78,18 @@ export function ShellClient({ children }: { children: ReactNode }) {
     <p className="muted">Halt state is shown in the account view.</p>
   );
   const bell =
-    view.kind === "ready" && view.context === "viewer" && active ? (
-      <BellClient key={account} accountId={account} />
+    // A person's own sign-in notices belong to no account, so the bell is there without one too.
+    view.kind === "ready" ? (
+      <BellClient key={`${view.context}-${account}`} accountId={view.context === "viewer" ? (active?.account_id ?? null) : null} />
     ) : null;
   return (
     <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient key={account} />} bell={bell} halt={halt}>
       <Fragment key={`page-${account}`}>
-        <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
+        <SessionChangedContext value={sessionChanged}>
+          <ViewContext value={view.kind === "ready" ? view.context : "viewer"}>
+            <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
+          </ViewContext>
+        </SessionChangedContext>
       </Fragment>
     </Shell>
   );

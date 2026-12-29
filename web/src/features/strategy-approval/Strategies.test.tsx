@@ -42,6 +42,18 @@ const CONFIG: StrategyConfig = {
   superseded_at: null,
   superseded_by: null,
   withdrawn_at: null,
+  tests: [],
+};
+const PASSED: StrategyConfig["tests"][number] = {
+  record_id: "r-1",
+  record_hash: "e".repeat(64),
+  pair: "BTC/USDT",
+  verdict: "pass",
+  trades: 48,
+  expected_edge: "0.0125",
+  created_at: "2026-12-25T09:05:00+00:00",
+  stands: true,
+  approved: false,
 };
 const config = (change: Partial<StrategyConfig>): StrategyConfig => ({ ...CONFIG, ...change });
 const listed = (...configs: StrategyConfig[]) =>
@@ -99,6 +111,17 @@ describe("the list", () => {
     expect(pending).toContain("Cancel this change");
     expect(pending).not.toMatch(/ Approve /);
   });
+  it("says for each pair what its strategy test means", () => {
+    const shown = (change: Partial<typeof PASSED> | null, state: StrategyConfig["state"] = "effective") =>
+      text(listed(config({ state, pairs: ["BTC/USDT"], tests: change ? [{ ...PASSED, ...change }] : [] })));
+    expect(shown(null)).toContain("No test of these settings is recorded. The bot opens nothing for this pair.");
+    expect(shown({ verdict: "fail", trades: 0, expected_edge: null })).toContain("Failed: 0 trades, unavailable average");
+    expect(shown({ approved: true })).toContain("Your approval names this test.");
+    expect(shown({ approved: true, stands: false })).toContain("a later test of this strategy failed. The bot opens nothing");
+    expect(shown({})).toContain("The approval does not name this test. Propose and approve these settings again");
+    expect(shown({}, "proposed")).toContain("It counts once you approve.");
+    expect(shown({}, "withdrawn")).not.toContain("Strategy test");
+  });
   it("a viewer sees the list without any button", () => {
     const view = strategiesView({ ...OWNER, owner: false }, { ok: true, data: { configs: [CONFIG], in_force: {} } });
     expect(renderToStaticMarkup(<StrategyLists view={view} />)).not.toContain("<button");
@@ -136,6 +159,23 @@ describe("approving", () => {
   ])("accepts a fingerprint that names %s", async (_, change) => {
     const request = await approveRequest(config(change));
     expect(request?.summary).toContainEqual({ name: "Candle size", value: config(change).timeframe });
+  });
+  it("names the passed tests, and only those, so one key press covers them", async () => {
+    const failed = { ...PASSED, record_id: "r-2", pair: "ETH/USDT", verdict: "fail" as const };
+    const request = await approveRequest(config({ tests: [PASSED, failed] }));
+    expect(request?.payload).toEqual({
+      config_id: "c-1",
+      config_hash: CONFIG.config_hash,
+      tests: [{ record_id: "r-1", record_hash: PASSED.record_hash }],
+    });
+    const shown = request?.summary.map(({ name, value }) => `${name}: ${value}`).join("\n");
+    expect(shown).toContain(
+      "Strategy test, BTC/USDT: Passed: 48 trades, 1.25% average result per trade before costs. It counts once you approve.",
+    );
+    expect(shown).toContain("Strategy test, ETH/USDT: Failed");
+    expect(shown).toContain(PASSED.record_hash);
+    const ended = await approveRequest(config({ tests: [{ ...PASSED, stands: false }] }));
+    expect(ended?.payload).not.toHaveProperty("tests");
   });
   it("tells when it takes effect, as the API decided", () => {
     const answer = { config_id: "c-1", approved_at: "2026-12-25T10:05:00Z", effective_at: "2026-12-26T10:05:00Z" };

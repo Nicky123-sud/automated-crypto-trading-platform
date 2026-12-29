@@ -33,6 +33,8 @@ Action = Literal[
     "auth.session.ended",  # TD-32: the user ended one of their own sessions from the list
     "auth.password.changed",  # TD-31: by the signed-in user; every other session ended
     "auth.password.change_failed",
+    # A82: a new password was refused as leaked (stage only). Never which password.
+    "auth.password.leaked_refused",
     "auth.password.reset",  # TD-54: with a link from the platform owner; every session ended
     "auth.password.reset_refused",  # reason only; no user unless the link and email were right
     # TD-70: a one-time link for a lost authenticator
