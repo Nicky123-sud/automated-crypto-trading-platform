@@ -21,6 +21,10 @@ imports neither Freqtrade nor pandas, so it is tested on the host too.
   :meth:`HttpRiskClient.report_closed_order` (TD-51) for an exit order that closed without a
   fill, ``POST /v1/practice/closed-orders``. :meth:`HttpRiskClient.report_signal` (S4-26) records
   an entry signal and what became of it, ``POST /v1/practice/signals``.
+- :meth:`HttpRiskClient.return_unused` (TD-75): tells the service about every approval request
+  whose answer this client will never use, ``POST /v1/practice/unused-approvals``, so the pair is
+  free again. The client forgets the approval **first**, and only then reports it: a request that
+  came too late, an approval that Freqtrade or :meth:`HttpRiskClient.approve` dropped.
 - :meth:`HttpRiskClient.configurations` (S4-23): the owner-approved strategy configurations in
   force, for the launcher that starts the bot.
 
@@ -79,6 +83,7 @@ CONFIGURATIONS_PATH: Final = "/v1/strategy-configurations"
 PRACTICE_FILLS_PATH: Final = "/v1/practice/fills"
 PRACTICE_ORDERS_PATH: Final = "/v1/practice/orders"
 PRACTICE_CLOSED_ORDERS_PATH: Final = "/v1/practice/closed-orders"
+PRACTICE_UNUSED_PATH: Final = "/v1/practice/unused-approvals"
 PRACTICE_SIGNALS_PATH: Final = "/v1/practice/signals"
 PRACTICE_HEARTBEAT_PATH: Final = "/v1/practice/heartbeat"
 TIMESTAMP_HEADER: Final = "X-Risk-Timestamp"
@@ -89,6 +94,7 @@ TIMEOUT_SECONDS: Final = 1.0
 # Provisional (A1.0): an approval is used within this many seconds or not at all. It may only be
 # lowered; the constructor refuses a larger value.
 APPROVAL_TTL_SECONDS: Final = 10.0
+UNUSED_SECONDS: Final = 15 * 60.0  # by then the service has stopped counting it by itself
 PRICE_PLACES: Final = Decimal("0.00000001")
 
 # Fixed refusal words (logged by the base as ``reason=``; never a value).
@@ -236,6 +242,7 @@ class Approval:
     client_order_id: str
     entry_price: Decimal  # the price it was sized at (TD-37)
     obtained_at: float  # monotonic seconds
+    request_id: str
 
 
 @dataclass(frozen=True)
@@ -293,7 +300,7 @@ def _order_body(order: PlacedOrder) -> dict[str, str | None]:
     }
 
 
-def _approval(pair: str, status: int, raw: bytes, now: float) -> Approval | str:
+def _approval(pair: str, status: int, raw: bytes, now: float, request_id: str) -> Approval | str:
     """The approval in an answer, or the fixed reason it is not one."""
     if status != 200:
         return RISK_STATUS
@@ -324,7 +331,9 @@ def _approval(pair: str, status: int, raw: bytes, now: float) -> Approval | str:
         and _CLIENT_ORDER_ID.fullmatch(client_id)
     ):
         return APPROVAL_INCOMPLETE
-    return Approval(pair, Decimal(quantity), approval_id, client_id, Decimal(price), now)
+    return Approval(
+        pair, Decimal(quantity), approval_id, client_id, Decimal(price), now, request_id
+    )
 
 
 class HttpRiskClient:
@@ -367,6 +376,8 @@ class HttpRiskClient:
         self._wall = wall_seconds
         self._new_request_id = new_request_id  # TD-36: a fresh id per halt check (tests replace it)
         self._approvals: dict[str, Approval] = {}
+        # Approval requests to give back, and when their first report was tried.
+        self._unused: dict[str, float | None] = {}
 
     def __repr__(self) -> str:  # the key never appears
         return f"HttpRiskClient(base_url={self._base!r}, account_id={self._account_id!r})"
@@ -391,7 +402,7 @@ class HttpRiskClient:
 
     def size(self, request: EntryRequest) -> RiskDecision:
         """Ask for an approval now; the stake is computed from its quantity only."""
-        self._approvals.pop(request.pair, None)  # never reuse an older approval
+        self._forget(request.pair)  # never reuse an older approval
         request_id = str(uuid.uuid4())
         try:
             body = approval_body(
@@ -405,11 +416,15 @@ class HttpRiskClient:
                 return refusal(NO_SIGNAL_TIME if request.signal_ts is None else INVALID_PRICE)
             answer = self._post(APPROVALS_PATH, body)
             if isinstance(answer, str):
+                self.give_back(request_id)  # it may be approved all the same
                 return refusal(answer, request_id)
-            found = _approval(request.pair, *answer, self._monotonic())
+            found = _approval(request.pair, *answer, self._monotonic(), request_id)
         except Exception:
+            self.give_back(request_id)
             return refusal(RISK_MALFORMED, request_id)
         if isinstance(found, str):
+            if found != RISK_REFUSED:  # a verified refusal reserved nothing
+                self.give_back(request_id)
             return refusal(found, request_id)
         self._approvals[request.pair] = found
         return RiskDecision(
@@ -426,6 +441,12 @@ class HttpRiskClient:
         found = self._approvals.pop(request.pair, None)
         if found is None:
             return refusal(APPROVAL_MISSING)
+        decision = self._checked(request, found)
+        if not decision.approved:
+            self.give_back(found.request_id)
+        return decision
+
+    def _checked(self, request: EntryRequest, found: Approval) -> RiskDecision:
         if self._monotonic() - found.obtained_at > self._ttl:
             return refusal(APPROVAL_STALE)
         if request.quantity <= 0 or request.quantity > found.quantity:
@@ -442,7 +463,45 @@ class HttpRiskClient:
             reason=APPROVED,
             approval_id=found.approval_id,
             client_order_id=found.client_order_id,
+            request_id=found.request_id,
         )
+
+    def _forget(self, pair: str) -> None:
+        found = self._approvals.pop(pair, None)
+        if found is not None:
+            self.give_back(found.request_id)
+
+    def give_back(self, request_id: str) -> None:
+        """This client will never use the answer to ``request_id``. The caller must have dropped
+        the approval already. Nothing is sent here: :meth:`return_unused` does that."""
+        self._unused.setdefault(request_id, None)
+
+    def return_unused(self) -> int:
+        """Between two rounds of the bot (TD-75): drop every approval still held, because no order
+        came of it, and report all that will not be used, oldest first. It stops at the first one
+        without a verified answer, or after one timeout; the rest goes with the next round. How
+        many still wait. Until a report arrives, the approval keeps counting."""
+        for pair in list(self._approvals):
+            self._forget(pair)
+        started = self._monotonic()
+        self._unused = {name: started if at is None else at for name, at in self._unused.items()}
+        for request_id, since in list(self._unused.items()):
+            now = self._monotonic()
+            if now - since <= UNUSED_SECONDS and (
+                now - started >= self._timeout or not self._returned(request_id)
+            ):
+                break
+            del self._unused[request_id]
+        return len(self._unused)
+
+    def _returned(self, request_id: str) -> bool:
+        """The service has answered for good: taken (200), still in use (409), or not a request it
+        takes from this account (400, 403)."""
+        body = json.dumps(
+            {"account_id": self._account_id, "request_id": request_id}, separators=(",", ":")
+        ).encode()
+        answer = self._post(PRACTICE_UNUSED_PATH, body)
+        return not isinstance(answer, str) and answer[0] in {200, 400, 403, 409}
 
     def report_fill(self, fill: FilledOrder) -> bool:
         """Report one fill to the practice books; True once they hold it (a repeat is safe)."""

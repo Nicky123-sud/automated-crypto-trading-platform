@@ -184,6 +184,9 @@ VIEWER_ACCESS_SHA256 = "291dfcf6788966ca861c07cc7479c137ee28bd9fcbf6f564a00dd302
 # TD-70: 0044 (TD-69) is frozen too now that 0046 builds on it.
 EXCHANGE_RULES = BASELINE.with_name("0044_exchange_rules.py")
 EXCHANGE_RULES_SHA256 = "bb66142f9de2a0b4f40f44ead5bad1da61237684be83c008d139d1058ac2485e"
+# TD-75: 0046 (TD-70) is frozen too now that 0047 builds on it.
+LOST_AUTHENTICATOR = BASELINE.with_name("0046_lost_authenticator.py")
+LOST_AUTHENTICATOR_SHA256 = "1198b171c654b557c93bbd76bd052f5574ad723a63515dfeb7105edc0fd4123f"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -832,6 +835,25 @@ def test_viewer_access_migration_is_unchanged() -> None:
 def test_exchange_rules_migration_is_unchanged() -> None:
     content = EXCHANGE_RULES.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == EXCHANGE_RULES_SHA256
+
+
+def test_lost_authenticator_migration_is_unchanged() -> None:
+    content = LOST_AUTHENTICATOR.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
+
+
+def test_downgrade_of_the_unused_approvals_restores_the_previous_shape_exactly() -> None:
+    """TD-75: 0047's downgrade drops its table, its triggers and functions, and gives
+    ``practice_exposure`` back word for word."""
+    command.downgrade(alembic_config(), "0046")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0046")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_lost_authenticator_link_restores_the_previous_shape_exactly() -> None:
