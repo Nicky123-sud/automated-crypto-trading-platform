@@ -41,6 +41,8 @@ Both candidates are written for 5m candles, so on 5m the bot would refuse nearly
 
 **The exchange's order rules (28 Dec 2026).** Binance changed BNB/USDT's price step from 0.01 to 0.1 after the snapshot of 9 Dec 2026. The judged runs use the snapshot of 28 Dec (`backtest/markets/`), taken before any of them, because they should answer whether a strategy works under the rules it would trade with now. The whole period uses it, so past BNB prices are rounded more coarsely than they were; the difference weighs more where BNB was cheap. Every report names its snapshot and each pair's price step.
 
+**The hour Binance never traded (29 Dec 2026, #463).** Both 1h runs cross 24 March 2023, when Binance halted trading and has no 1h candle for 13:00 UTC. By the owner's choice of 29 Dec the 4h runs go first, and the runner now passes over exactly that hour, named in `backtest.halts`. The declared periods, grids and strategies did not change. An order due at 12:00 UTC that day still has no traded minute to be charged on, and it leaves the run without a pass.
+
 ## Implementation scope
 **In:** the steps above, their tests and documentation.
 **Out:** Tuning a strategy until it passes; any change to a limit or to a gate's criteria. Any live mode, production credential or host, real money, risk-limit change or cloud spend.

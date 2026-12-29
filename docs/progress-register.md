@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 TD-76 (#463): a backtest passes over the one hour Binance never traded (Claude Web, cloud session)
+- **Objective:** the 1h runs of #424 can cover the years G1 asks for, without a guessed price.
+- **Implementation completed:** `backtest.halts` names the candles Binance does not have on 24 March 2023: one of 1 hour and 80 of 1 minute, for each of the three pairs, with the source. The loader passes over a gap only if it equals an entry exactly. The re-fill, the equity, the daily pause, the baseline and the walk-forward treat the hour as time without a trade, and both reports name it.
+- **Technical decisions:** no entry fills in the hour or straight after it, and none is taken on the flat candle Freqtrade adds. A held position goes on at the first price afterwards, or at its stop if that is worse. The ATR behind the slippage counts only the minutes since the reopening; mixed with the flat minutes before it, the slippage would be too low. The regime averages use the candles that exist.
+- **Files changed:** `backtest/src/backtest/{halts,candles,fills,minutes,daily_pause,report,run,walkforward,walkforward_run}.py`, `backtest/tests/{test_halts,test_fills}.py`, `engine/strategy/container_tests/test_missing_candle.py`, ADR-005, TESTING_STRATEGY, the tickets S3-04 and S3-16.
+- **Tests executed (VERIFIED, cloud session):** `backtest/tests`, `ml` and `engine/tests` with a real database: 2,550 passed, 4 skipped (owner-only testnet tests). Two new tests inside the pinned Freqtrade pass. Real Binance candles of 20 to 27 March 2023 went through the pinned Freqtrade with a strategy that signals on every candle: no fill entered at 13:00 or 14:00 UTC. A run without the hour gives the same two reports as before, except the new line. Ruff, mypy, the no-float check and Bandit pass.
+- **Security findings:** none. Public market data; no dependency, migration, workflow or limit changed.
+- **Known limitations:** Binance stopped earlier than its missing candles show: from 11:28 UTC its minutes have no volume. A market order due at 12:00 UTC that day still cannot be charged (`no_data`), on 1h and on 4h candles, and the run is then not judged a pass. No judged run was made and no verdict exists.
+- **Outstanding dependencies:** independent review and the owner's "merge N"; then both 1h runs on the owner's laptop.
+- **Next recommended task:** TD-75 (#462), the approval the bot does not use.
+
 ## 2026-12-28 TD-70 (#450): a way back in after losing the authenticator app (Claude Code, cloud session)
 - **Objective:** a person without their authenticator app gets a new one, and keeps their account, after the platform owner has checked who they are.
 - **Implementation completed:** the platform owner makes a one-time link with their security key; the person gives their password, confirms with their own security key if they have one, and types a code from the new app. Migration 0046 (`authenticator_resets`, `login_link_uses`, `totp_secrets.replaced_at`, eight functions for `api_app`), three routes, the page, a button on Users and invitations, a line at the sign-in code step, and a notice at the first sign-in afterwards and on Settings.
