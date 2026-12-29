@@ -73,13 +73,14 @@ def stored(conn: Connection, body: dict[str, Any], **row: Any) -> tuple[str, byt
         "kind": "walk_forward",
         "verdict": body["verdict"]["verdict"],
         "pairs": list(body["by_pair"]),
+        "hours_ago": 0,
     } | row
     (run,) = one(
         conn,
         "INSERT INTO research_runs (strategy, run_kind, period_start, period_end, pairs,"
-        " config_hash, inputs_hash, artifact_sha256, verdict) VALUES (:strategy, :kind,"
+        " config_hash, inputs_hash, artifact_sha256, verdict, created_at) VALUES (:strategy, :kind,"
         " now() - interval '3 years', now(), :pairs, repeat('1', 64), repeat('2', 64), :s,"
-        " :verdict) RETURNING id",
+        " :verdict, clock_timestamp() - make_interval(hours => :hours_ago)) RETURNING id",
         s=digest,
         **values,
     )
@@ -334,6 +335,26 @@ def test_a_later_fail_ends_a_pass_whatever_settings_it_chose(
     config = propose_config(conn, world)
     decide(conn, world, config)
     assert not bind(conn, world, config, (found, digest))
+
+
+@pytest.mark.parametrize("recorded_first", ["pass", "fail"])
+@pytest.mark.parametrize("ran_first", ["pass", "fail"])
+def test_later_means_the_run_and_not_when_it_was_recorded(
+    conn: Connection, recorded_first: str, ran_first: str
+) -> None:
+    runs = {
+        verdict: stored(
+            conn,
+            report(by_pair={"BTC/USDT": pair_block(verdict)}),
+            hours_ago=2 if verdict == ran_first else 1,
+        )
+        for verdict in ("pass", "fail")
+    }
+    order = sorted(runs, key=lambda verdict: verdict != recorded_first)
+    found = {verdict: add(conn, *runs[verdict])["BTC/USDT"][2] for verdict in order}
+    conn.execute(text("RESET ROLE"))
+    stands = one(conn, "SELECT g2_record_stands(:i)", i=found["pass"])
+    assert stands == (ran_first == "fail",)
 
 
 def test_nobody_binds_for_another_account(conn: Connection, world: World) -> None:
