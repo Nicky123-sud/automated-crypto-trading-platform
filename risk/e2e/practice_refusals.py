@@ -453,6 +453,7 @@ class Refusals(Run):
                 strategy=STRATEGY,
                 config_version=str(self.version),
                 request_id=name,
+                code_sha256=self.code,
             )
             answer = client._post(APPROVALS_PATH, body or b"")
             return {} if isinstance(answer, str) else dict(json.loads(answer[1]))

@@ -199,6 +199,9 @@ EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545
 # S4-28: 0048 (TD-31 Part B) is frozen too now that 0051 builds on it.
 LEAK_NOTICE = BASELINE.with_name("0048_leaked_password_notice.py")
 LEAK_NOTICE_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
+# TD-31 Part C: 0051 (S4-28) is frozen too now that 0049 builds on it.
+G2_RECORDS = BASELINE.with_name("0051_g2_records.py")
+G2_RECORDS_SHA256 = "d9532b2e77f9d9920a831834e5693fb70ca00ba743fd033f680b0439440b9ca3"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -853,6 +856,24 @@ def test_exchange_rules_migration_is_unchanged() -> None:
 def test_lost_authenticator_migration_is_unchanged() -> None:
     content = LOST_AUTHENTICATOR.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
+
+
+def test_g2_records_migration_is_frozen_by_hash() -> None:
+    content = G2_RECORDS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == G2_RECORDS_SHA256
+
+
+def test_downgrade_of_the_sign_in_notices_restores_the_previous_shape_exactly() -> None:
+    """TD-31 Part C: 0049's downgrade drops its table, its index and its three functions."""
+    command.downgrade(alembic_config(), "0051")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0051")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_equity_day_lows_migration_is_frozen_by_hash() -> None:

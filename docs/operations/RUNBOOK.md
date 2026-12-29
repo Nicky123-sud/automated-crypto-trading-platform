@@ -109,7 +109,8 @@ uv run python -m tradeapi.bootstrap_owner --email you@example.com
 - The password is read with `getpass`, twice, never from an argument or environment variable; at least 12 characters.
 - It creates the user (`platform_role = owner`), an `account_owner` membership on the `owner` account and an encrypted TOTP secret, and writes `auth.bootstrap` to the audit log.
 - It prints the `otpauth://` URI once. Add it to an authenticator app straight away; it is not shown again and is never logged.
-- Exit codes: 2 bad settings, bad input or an unreachable database (names only, never values); 3 not migrated; 4 an owner already exists.
+- It then asks for the code the app shows, at most five times, and stores nothing before one is right (TD-79). The database's clock decides; if this computer's clock differs from it by more than 30 seconds, it says so. The right code is used up, so sign in with the next one.
+- Exit codes: 2 bad settings, bad input, no right code or an unreachable database (names only, never values); 3 not migrated; 4 an owner already exists.
 
 **Reset.** There is no account lockout since TD-03 (8 Dec 2026): failed attempts only add a delay (`Retry-After`, at most 1 hour for one address, at most 60 seconds from failures elsewhere, none for a browser with the device cookie). Wait it out, or sign in from the browser you normally use. If the owner has lost the authenticator or suspects the password:
 
@@ -117,7 +118,7 @@ uv run python -m tradeapi.bootstrap_owner --email you@example.com
 uv run python -m tradeapi.bootstrap_owner --email you@example.com --reset
 ```
 
-It replaces the password and the TOTP secret, revokes every session and device cookie of the owner and clears their failed-login history. Add the new URI to the authenticator and delete the old entry.
+It replaces the password and the TOTP secret, revokes every session and device cookie of the owner and clears their failed-login history, but only after a right code from the new entry: until then the old login keeps working. Delete the old entry afterwards.
 
 **Rotating the auth secrets.** Changing `AUTH_HMAC_KEY` discards the throttle history, the rate-limit counters and every device cookie (harmless: users wait out nothing and get a new device cookie at their next full login). Changing `TOTP_KEK` makes every stored TOTP secret unreadable: run `--reset` straight afterwards. Both live only in `infra/compose/.env` (gitignored) for now, and in Secrets Manager later (S6-02).
 
@@ -137,6 +138,10 @@ DATABASE_URL=<research connection> VERDICT_DATABASE_URL=<verdict_login connectio
 ```
 
 It prints each pair with `pass` or `fail` and the record's id and hash. A record permits nothing: a pass counts only once the owner approves a configuration that names it. No service holds the verdict password; keep it out of `infra/compose/.env`.
+
+A pass counts only for exactly the code that was tested. So:
+- **After any update of the files, restart the bot** (`docker compose -f infra/compose/compose.yaml restart freqtrade`). Until then its entries are refused with `strategy_approved_input_unavailable`, or with `strategy_no_g2_pass` if the strategy code itself changed. Its open positions keep their stops and are still closed.
+- A change to the strategy's file, to `engine/strategy`, to `libs/tradecore/src/tradecore` or to the Freqtrade image ends the pass: the strategy test has to run again. **A stray file in one of these folders does the same**, a backup copy or an editor's leftover for example. Remove it and the pass counts again.
 
 ### 6.3 Hardware keys: loss and recovery (Current, S2-05)
 One key lost: sign in, revoke it with the other key (`POST /api/v1/webauthn/credentials/{id}/revoke` with a step-up), then register a replacement (fresh TOTP code plus a step-up with the remaining key).

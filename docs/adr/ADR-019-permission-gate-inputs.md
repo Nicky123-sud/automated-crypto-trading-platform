@@ -55,7 +55,21 @@ A change to any of these files ends the pass, even a small one, and the walk-for
 
 **As built (migration 0051).** The record names the strategy, the candle size, a hash of the parameters, the code and one pair. The approval ties it to one configuration, so pairs and allocation are bound there: a configuration of another version, or with another allocation, needs its own approval. A later `fail` of the same strategy, candle size, pair and code ends a pass whichever parameters it chose, because the test judges the way they are chosen. "Later" compares when the two runs were stored, never when their records were added, so recording an old pass after a newer fail does not bring it back; with equal times the fail counts.
 
+**The gate already asks both lists** (question 7). The present market type must be in the approved list and in the strategy's own tested list; each refuses with its own reason (`regime_not_validated...`, `regime_not_tested`), and a missing one is `regime_input_unavailable`. Nothing fills either today.
+
 **Not in the record yet: the market types** (question 7). No approved rule names them until #223 is decided. A later migration then adds an empty column for them. Records written before stay as they are, because nobody may change one; an empty value means "not known", which refuses. A strategy tested before that needs a new run.
+
+**How the owner approves it (API and page).** `POST /configs/{id}/approve` may carry `tests`: the id and hash of up to three records. They are part of what the security key signs. The database binds them in the transaction of the approval; if one does not count, nothing is approved, the answer is 409 `test_does_not_count`, and the refusal is audited. The page Strategies shows for each pair what its test says, names the passed tests in the confirmation, and never offers a failed one. A test that arrives after the approval needs the settings to be proposed and approved again.
+
+**How the risk service decides (`riskengine/evidence.py`).** At every request it reads the record that the approval in force names for the pair, asks the database whether it still stands, and hashes the deployed files itself. The bot sends the hash of what its launcher started with each request.
+
+| Situation | `g2_passed` |
+|---|---|
+| No record named, a later fail, or the deployed code is not the tested code | False: `strategy_no_g2_pass` |
+| The deployed files cannot be read, or the bot names no hash or another one | Unknown: `strategy_approved_input_unavailable` |
+| Everything agrees | True, and `expected_edge` comes from the same record |
+
+So after a change to the code on disk the pass ends at the next request, and a bot that still runs the old files is refused until it is started again. Exits never depend on any of this.
 
 **Who writes the G2 record.** A new database role for this alone, `verdict_app`. It may add a record through one function and change or delete nothing. The function takes a run's id and its stored report, whose SHA-256 must be the one in `research_runs`, and reads every value from that report. So the caller cannot type "pass" next to a failed run, nor an edge or a code hash. The API, the bot, the feed and `research_app` cannot write the record; `risk_app` may only read it.
 
@@ -88,17 +102,17 @@ A person who holds the research logins could still make up a run and its record.
 - *Match the research run by strategy name.* A pass of old parameters would open the gate for new ones. Rejected.
 - *Leave G2 to a person's judgement at approval.* Then the gate cannot refuse when the strategy or its code changes later. Rejected as the only control.
 
-**Open questions for the owner.** Merging this record approves the sources and rules above. It does not answer these. Until one is answered, its input stays unavailable and entries stay refused.
+**The owner's answers.** Merging this record approved the sources and rules above. The owner answered questions 3, 5, 6 and 7 (A78) and question 4 (A83) on 29 Dec 2026, each as recommended. Questions 1, 2 and 8 are open. Until one is answered, its input stays unavailable and entries stay refused.
 
-| # | Question | Recommendation |
+| # | Question | Recommendation, or the decision |
 |---|---|---|
 | 1 | How long does a G2 pass stay valid? | A fixed period, chosen with the first real results. No number is proposed |
 | 2 | How old may the slippage calibration be? | The same: decide with the first real calibration |
-| 3 | Who makes a pass count? | You do, in the step you already take: approving a configuration with the security key shows its G2 record, and the approval is bound to that record. No second key press. Until this is answered, no record counts |
-| 4 | Which parameters does a walk-forward verdict stand for? | The set chosen in the newest window. "Stable parameters" already means neighbouring windows agree |
-| 5 | From when does the pause count losses, and what ends it? | From the moment the configuration version took effect, with the open loss at the current bid included, measured against the approved share of the equity at that moment. Only a new approval ends it, never time alone |
-| 6 | Is the average the right "expected edge"? | Yes, it is what the 1.5 in P11 was meant for. A more cautious figure can replace it later |
-| 7 | One list of allowed regimes, or one per strategy? | Both: a strategy may trade only in the regimes of its own G2 record, and only if the approved list (#64) allows them |
+| 3 | Who makes a pass count? | **Decided (A78).** You do, in the step you already take: approving a configuration with the security key shows its G2 record, and the approval is bound to that record. No second key press |
+| 4 | Which parameters does a walk-forward verdict stand for? | **Decided (A83).** The set chosen in the newest window. "Stable parameters" already means neighbouring windows agree. Any other set needs a new test |
+| 5 | From when does the pause count losses, and what ends it? | **Decided (A78).** From the moment the configuration version took effect, with the open loss at the current bid included, measured against the approved share of the equity at that moment. Only a new approval ends it, never time alone |
+| 6 | Is the average the right "expected edge"? | **Decided (A78).** Yes, it is what the 1.5 in P11 was meant for. A more cautious figure can replace it later |
+| 7 | One list of allowed regimes, or one per strategy? | **Decided (A78).** Both: a strategy may trade only in the regimes of its own G2 record, and only if the approved list (#64) allows them |
 | 8 | For a testnet account: the order book of the testnet or of the real market? | The book of the place the order goes to, and candles from the real market. Decided with S4-24 (#329), not here |
 
 The threshold values stay with #64, and the sideways rule with #223.

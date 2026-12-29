@@ -8,6 +8,7 @@ anyone but an active owner of the session's account); ``api_app`` cannot write e
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -24,13 +25,16 @@ from tradeapi.strategies.classify import ConfigContent
 __all__ = [
     "Approval",
     "ConfigRow",
+    "TestRow",
     "Withdrawal",
     "approve",
+    "bind_tests",
     "by_id",
     "cancel",
     "effective",
     "list_configs",
     "propose",
+    "tests",
     "withdraw",
 ]
 
@@ -200,6 +204,74 @@ async def approve(  # noqa: PLR0913 - the actor, the account, the config and bot
     )
     row = result.one()
     return Approval(str(row[0]), row[1], row[2], row[3], tuple(row[4] or ()))
+
+
+async def bind_tests(  # noqa: PLR0913 - the actor, the account, the config and its records
+    conn: AsyncConnection,
+    actor: UUID,
+    account: UUID,
+    config: UUID,
+    records: Sequence[tuple[UUID, str]],
+    *,
+    assertion: str,
+) -> bool:
+    """Tie the approval made in this transaction to the passed tests it names (migration 0051).
+
+    ``False`` when any of them does not count for this configuration: roll the approval back."""
+    result = await _call(
+        conn,
+        "SELECT strategy_config_bind_g2(:u, :a, :c, :x, CAST(:ids AS uuid[]),"
+        " CAST(:hashes AS text[]))",
+        {
+            "u": actor,
+            "a": account,
+            "c": config,
+            "x": assertion,
+            "ids": [record for record, _ in records],
+            "hashes": [digest for _, digest in records],
+        },
+    )
+    return bool(result.scalar_one())
+
+
+@dataclass(frozen=True)
+class TestRow:
+    """What the newest strategy test of a configuration's settings says about one pair."""
+
+    __test__ = False  # not a test class, whatever pytest makes of its name
+
+    record_id: UUID
+    record_hash: str
+    pair: str
+    verdict: str
+    trades: int
+    expected_edge: Decimal | None
+    created_at: datetime  # when the test ran, not when it was recorded
+    stands: bool  # a pass, and no later test of the same strategy failed
+    approved: bool  # the approval names it
+
+
+# Of the settings the configuration names, and for its own pairs. The record that its approval names
+# comes before a newer one.
+_TESTS: Final = text(
+    "SELECT DISTINCT ON (c.id, g.pair) c.id AS config_id, g.id AS record_id, g.record_hash,"
+    " g.pair, g.verdict, g.trades, g.expected_edge, g.ran_at AS created_at,"
+    " g2_record_stands(g.id) AS stands, b.record_id IS NOT NULL AS approved"
+    " FROM strategy_configs c JOIN g2_records g ON g.strategy = c.strategy"
+    " AND g.timeframe = coalesce(c.timeframe, '5m') AND g.pair = ANY (c.pairs)"
+    " AND g.params_hash = g2_params_hash(c.params)"
+    " LEFT JOIN config_g2_records b ON b.config_id = c.id AND b.record_id = g.id"
+    " ORDER BY c.id, g.pair, (b.record_id IS NOT NULL) DESC, g.ran_at DESC"
+)
+
+
+async def tests(conn: AsyncConnection) -> dict[UUID, list[TestRow]]:
+    """The tests of every configuration of the session's account, one per pair."""
+    found: dict[UUID, list[TestRow]] = {}
+    for row in (await conn.execute(_TESTS)).mappings():
+        values = {name: row[name] for name in TestRow.__dataclass_fields__}
+        found.setdefault(row["config_id"], []).append(TestRow(**values))
+    return found
 
 
 async def cancel(conn: AsyncConnection, actor: UUID, account: UUID, config: UUID) -> str:

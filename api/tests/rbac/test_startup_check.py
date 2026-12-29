@@ -25,6 +25,8 @@ EXPECTED_ROUTES = {
     "POST /api/v1/auth/password": Declaration.SESSION,  # TD-31: the caller's own password
     "POST /api/v1/auth/logout": Declaration.PUBLIC,
     "GET /api/v1/auth/session": Declaration.SESSION,  # TD-10
+    "GET /api/v1/auth/notices": Declaration.SESSION,  # A82: the caller's own only
+    "POST /api/v1/auth/notices/seen": Declaration.SESSION,
     "GET /api/v1/auth/sessions": Declaration.SESSION,  # TD-32: the caller's own sessions
     "DELETE /api/v1/auth/sessions/{session_id}": Declaration.SESSION,
     # S2-05: hardware keys and step-up (owner/ping: local and test only)

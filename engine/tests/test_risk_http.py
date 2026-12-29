@@ -227,6 +227,24 @@ def test_generated_bodies_pass_the_contract(
     assert Decimal(raw["entry_price"]) >= entry_price and Decimal(raw["stop_price"]) <= stop
 
 
+@pytest.mark.parametrize("code", [None, "c" * 64])
+def test_a_request_names_the_code_the_bot_loaded_when_it_knows_it(code: str | None) -> None:
+    fake = Fake()
+    risk = HttpRiskClient(
+        "http://risk:8100",
+        KEY,
+        account_id=ACCOUNT,
+        strategy="signal_with_stop",
+        config_version="1",
+        transport=fake,
+        code_sha256=code,
+    )
+    risk.size(entry())
+    sent = json.loads(fake.sent[0][1])
+    assert sent.get("code_sha256") == code
+    assert ApprovalRequest.model_validate(sent).code_sha256 == code
+
+
 def test_the_strategy_name_follows_the_contract_pattern() -> None:
     assert strategy_name("SignalWithStop") == "signal_with_stop"
     assert strategy_name("TrendEmaRsi") == "trend_ema_rsi"

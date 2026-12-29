@@ -40,6 +40,7 @@ GOOD = GateInputs(
     allocation_loss_fraction=D("0.01"),
     consecutive_losses=1,
     regime="trend",
+    tested_regimes=frozenset({"trend", "sideways"}),
     atr_pct=D("0.02"),
     spread_fraction=D("0.0005"),
     depth_multiple=D("20"),
@@ -65,7 +66,16 @@ def test_all_eight_passing_lets_the_request_reach_sizing() -> None:
         (replace(GOOD, config_effective=False), ("strategy_config_not_effective",)),
         (replace(GOOD, allocation_loss_fraction=D("0.02")), ("strategy_paused",)),  # at the limit
         (replace(GOOD, consecutive_losses=5), ("strategy_paused",)),
+        # ADR-019 question 7: the approved list and the strategy's own test, each on its own.
         (replace(GOOD, regime="sideways"), ("regime_not_validated_rule_proposed",)),
+        (replace(GOOD, regime="range"), ("regime_not_tested",)),
+        (
+            replace(GOOD, regime="unknown"),
+            ("regime_not_validated_rule_proposed", "regime_not_tested"),
+        ),
+        (replace(GOOD, tested_regimes=frozenset()), ("regime_not_tested",)),
+        (replace(GOOD, tested_regimes=None), ("regime_input_unavailable",)),
+        (replace(GOOD, regime=None), ("regime_input_unavailable",)),
         (replace(GOOD, atr_pct=D("0.0099")), ("volatility_out_of_band",)),
         (replace(GOOD, atr_pct=D("0.0501")), ("volatility_out_of_band",)),
         (replace(GOOD, spread_fraction=D("0.0011")), ("spread_too_wide",)),

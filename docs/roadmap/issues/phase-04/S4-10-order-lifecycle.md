@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-10 |
 | Phase | 4: Risk and execution |
-| State | Code merged (PR #219, `1303026`). One addition **READY** (Claude Web, 29 Dec 2026): the testnet case that forces a partial fill, writing only. **Nobody runs a testnet case before the owner's written word for that run** |
+| State | Code **DONE** (PR #219, `1303026`; the testnet case that forces a partial fill PR #474, `5122226`: written, **not run**). #68 stays open: **nobody runs a testnet case before the owner's written word for that run** |
 | GitHub | #68 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | S4-01 (DONE), S4-02 (stack on it while unmerged); testnet orders authorised by the owner (A46, Binance Spot Testnet only); the owner's testnet trade key on their machine |

@@ -27,6 +27,7 @@ const config = (over: Partial<StrategyConfig> = {}): StrategyConfig => ({
   withdrawn_at: null,
   superseded_at: null,
   superseded_by: null,
+  tests: [],
   ...over,
 });
 const list = (configs: StrategyConfig[], in_force: Record<string, string> = {}): ApiResult<StrategyConfigs> => ({

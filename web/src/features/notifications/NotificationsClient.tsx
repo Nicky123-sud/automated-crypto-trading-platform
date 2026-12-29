@@ -1,24 +1,38 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { readAlertHistory, readAlerts } from "@/api/reads";
 import { createSecurityClient } from "@/api/security";
 import { AlertBanner } from "@/components/Messages";
 import { appended, type ListView, singleFlight } from "@/features/orders/view";
-import { useActiveAccount } from "@/features/shell/active-account";
+import { useActiveAccount, ViewContext } from "@/features/shell/active-account";
 import { useAccountRead } from "@/lib/useAccountRead";
 
 import { ALERTS_CHANGED } from "./Bell";
 import { Notifications } from "./Notifications";
+import { SignInNoticesClient } from "./SignInNoticesClient";
 import { type AlertRow, alertsView, historyView } from "./view";
+
+/** The person's own sign-in notices in both views; an account's alerts in the account view only. */
+export function NotificationsClient() {
+  const signIn = <SignInNoticesClient />;
+  if (useContext(ViewContext) !== "admin") return <AccountNotifications signIn={signIn} />;
+  return (
+    <div className="page stack">
+      <h1>Notifications</h1>
+      {signIn}
+      <p className="muted">The alerts of a trading account are shown in the account view.</p>
+    </div>
+  );
+}
 
 /**
  * The shell remounts the page when the account changes, so one account's alerts never show under
  * another. The list repeats every 30 s; the earlier ones are read once and after every mark.
  */
-export function NotificationsClient() {
+function AccountNotifications({ signIn }: { signIn: ReactNode }) {
   const router = useRouter();
   const account = useActiveAccount();
   const accountId = account?.account_id ?? null;
@@ -75,6 +89,7 @@ export function NotificationsClient() {
 
   return (
     <Notifications
+      signIn={signIn}
       accountName={account?.display_name ?? null}
       now={accountId === null ? { kind: "no_account" } : alertsView(now)}
       earlier={earlier}
