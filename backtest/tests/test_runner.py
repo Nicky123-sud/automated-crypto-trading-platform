@@ -165,11 +165,12 @@ def test_one_command_produces_the_full_report(files: dict[str, Path]) -> None:
             "trade_count",
         }
         assert data["by_pair"] and data["by_regime"]
-        assert data["fills_by_status"] == {"filled": 4}
+        # The first two trades lose over 2% of the day's 1,000; the third is asked for that day.
+        assert data["fills_by_status"] == {"daily_pause": 1, "filled": 3}
     x1, x2 = (Decimal(report["costs"][lv]["metrics"]["total_fees"]) for lv in ("x1", "x2"))
     assert x2 == 2 * x1  # the doubled-cost level doubles every component
     assert report["start_balance"]["label"].startswith("simulated")
-    assert report["verdict"] == "inconclusive"  # 4 trades: below the 30-trade minimum
+    assert report["verdict"] == "inconclusive"  # 3 trades: below the 30-trade minimum
     assert row.strategy == "signal_with_stop" and row.run_kind == "backtest"
     assert row.inputs_hash == report["inputs_hash"] and commit == "c" * 40
     assert all(isinstance(v, str) for v in (row.metrics or {}).values())
@@ -192,7 +193,8 @@ def test_the_report_counts_refused_entries_and_names_what_is_not_simulated(
     assert report["entries_refused"] == {"exposure_cap_pair": 3}
     assert b"exposure_cap_pair 3" in report_md
     assert report["not_simulated"] == list(rpt.NOT_SIMULATED)
-    assert b"the daily pause after a 2% loss" in report_md
+    assert b"the halt at the 10% drawdown floor" in report_md
+    assert b"daily pause after a 2% loss" not in report_md  # it is simulated since TD-71
     assert "exposure_cap_pair" not in s.out.getvalue()  # type: ignore[attr-defined]
 
 

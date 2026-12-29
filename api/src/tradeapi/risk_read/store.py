@@ -1,4 +1,5 @@
-"""The reads behind the risk and positions routes (S4-17 Part A; migration 0037).
+"""The reads behind the risk, positions and capital routes (S4-17 Part A, S4-13 Part C; migrations
+0037 and 0040).
 
 Every query runs inside ``tradeapi.db.account_tx`` and names the account as well (defence in
 depth). Ages are judged by the database clock, with the same limits as the risk service (a test
@@ -22,6 +23,7 @@ __all__ = [
     "BOT_SILENT_AFTER",
     "COMPARED_MAX_AGE",
     "EQUITY_MAX_AGE",
+    "FEE_RATE",
     "MARK_AHEAD",
     "MARK_MAX_AGE",
     "ORDERS_MAX_AGE",
@@ -29,6 +31,7 @@ __all__ = [
     "Capital",
     "Event",
     "Pause",
+    "Posting",
     "Snapshot",
     "Stop",
     "Valued",
@@ -37,8 +40,10 @@ __all__ = [
     "equity",
     "events",
     "exposure",
+    "exposure_and_cash",
     "open_fills",
     "pause",
+    "postings",
     "start_of_day",
     "stops",
     "watch",
@@ -50,6 +55,7 @@ MARK_AHEAD: Final = timedelta(seconds=5)  # riskengine.practice
 COMPARED_MAX_AGE: Final = timedelta(seconds=120)  # riskengine.reconciliation (ADR-011 R4)
 START_OF_DAY_TOLERANCE: Final = timedelta(minutes=5)  # riskengine.daily_loss
 BOT_SILENT_AFTER: Final = timedelta(minutes=2)  # riskengine.monitor
+FEE_RATE: Final = Decimal("0.001")  # riskengine.checks: what the books charge on a fill
 ORDERS_MAX_AGE: Final = timedelta(minutes=2)  # the bot lists its open orders every minute
 
 
@@ -232,3 +238,53 @@ async def events(conn: AsyncConnection, account: UUID, rows: int) -> list[Event]
         {"a": account, "n": rows},
     )
     return [Event(r.occurred_at, r.event_type, r.severity, r.pair, r.reasons) for r in found]
+
+
+@dataclass(frozen=True)
+class Posting:
+    id: int
+    occurred_at: datetime
+    entry_type: str
+    amount: Decimal
+    currency: str
+    pair: str | None
+    reverses: str | None
+    in_result: bool
+
+
+async def exposure_and_cash(
+    conn: AsyncConnection, account: UUID
+) -> tuple[list[Valued], Decimal | None]:
+    """:func:`exposure` and the USDT in the practice books. One statement, so one snapshot: a fill
+    is never in the one and missing in the other."""
+    rows = (
+        await conn.execute(
+            text(
+                "SELECT symbol, held, pending, bid, marked_at, practice_cash(:a) AS cash"
+                " FROM practice_exposure(:a)"
+            ),
+            {"a": account},
+        )
+    ).all()
+    pairs = [Valued(r.symbol, r.held, r.pending, r.bid, r.marked_at) for r in rows]
+    return pairs, rows[0].cash if rows else None
+
+
+async def postings(
+    conn: AsyncConnection, account: UUID, before: tuple[datetime, int] | None, rows: int
+) -> list[Posting]:
+    """The account's ledger rows, newest first, from below ``before`` (a time and an id)."""
+    at, key = before or (None, None)
+    found = await conn.execute(
+        text(
+            "SELECT id, occurred_at, entry_type, amount, currency, pair, reverses, in_result"
+            " FROM capital_postings(:a, CAST(:at AS timestamptz), CAST(:key AS bigint), :n)"
+        ),
+        {"a": account, "at": at, "key": key, "n": rows},
+    )
+    return [
+        Posting(
+            r.id, r.occurred_at, r.entry_type, r.amount, r.currency, r.pair, r.reverses, r.in_result
+        )
+        for r in found
+    ]

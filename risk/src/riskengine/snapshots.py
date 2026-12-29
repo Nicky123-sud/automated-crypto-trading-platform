@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from riskengine.capital import observe_equity
 from riskengine.equity import Balance, Mark, compute_equity, utc
+from tradecore import dayloss
 
 __all__ = [
     "EQUITY_MAX_AGE",
@@ -47,7 +48,7 @@ Source = Literal["testnet", "simulated"]
 
 def trading_day(moment: datetime) -> date:
     """The UTC day ``moment`` belongs to (A44: the daily reset is 00:00 UTC)."""
-    return utc(moment).date()
+    return dayloss.trading_day(utc(moment))
 
 
 @dataclass(frozen=True)

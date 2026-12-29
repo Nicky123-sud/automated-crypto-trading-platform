@@ -5,7 +5,8 @@ For each candle, from the candles **up to and including it** (no look-ahead):
 - trend: the close against its simple moving average over :data:`TREND_PERIOD` candles, and the
   average's slope over the same window: ``up`` (close above a rising average), ``down`` (close
   below a falling one), otherwise ``flat``;
-- volatility: the average true range over :data:`ATR_PERIOD` candles as a fraction of the close,
+- volatility: the average true range over :data:`ATR_PERIOD` candles as a fraction of the close
+  (``tradecore.volatility``, the same code the permission gate uses),
   ``high`` when above the median of that fraction so far, otherwise ``low``.
 
 The label is ``"<trend>_<volatility>"`` (for example ``up_high``), or ``warmup`` until both windows
@@ -32,6 +33,7 @@ from typing import Final
 
 from backtest.fills import Candle
 from backtest.g1 import SIDEWAYS_BAND, SIDEWAYS_DAYS, within_sideways_band
+from tradecore.volatility import ATR_PERIOD, atr_fraction
 
 __all__ = [
     "ATR_PERIOD",
@@ -46,7 +48,6 @@ __all__ = [
 ]
 
 TREND_PERIOD: Final = 50
-ATR_PERIOD: Final = 14
 WARMUP: Final = "warmup"
 REGIMES: Final = ("trend", "range", "sideways", "unknown")
 LABELS: Final = (
@@ -55,30 +56,18 @@ LABELS: Final = (
 )
 
 
-def _true_range(candle: Candle, previous_close: Decimal) -> Decimal:
-    return max(
-        candle.high - candle.low,
-        abs(candle.high - previous_close),
-        abs(candle.low - previous_close),
-    )
-
-
 def labels(candles: Sequence[Candle]) -> dict[datetime, str]:
     """The regime label of every candle, keyed by its open time."""
     out: dict[datetime, str] = {}
     closes: list[Decimal] = []
-    ranges: list[Decimal] = []
     fractions: list[Decimal] = []
     averages: list[Decimal] = []
     for index, candle in enumerate(candles):
         closes.append(candle.close)
-        if index > 0:
-            ranges.append(_true_range(candle, candles[index - 1].close))
         if len(closes) >= TREND_PERIOD:
             averages.append(sum(closes[-TREND_PERIOD:], Decimal(0)) / TREND_PERIOD)
-        if len(ranges) >= ATR_PERIOD:
-            atr = sum(ranges[-ATR_PERIOD:], Decimal(0)) / ATR_PERIOD
-            fractions.append(atr / candle.close)
+        if index >= ATR_PERIOD:
+            fractions.append(atr_fraction(candles[index - ATR_PERIOD : index + 1]))
         if len(averages) <= TREND_PERIOD or not fractions:
             out[candle.open_time] = WARMUP
             continue

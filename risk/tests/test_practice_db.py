@@ -13,7 +13,7 @@ import json
 import secrets
 import threading
 import uuid
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, time, timedelta
@@ -33,6 +33,7 @@ from riskengine.app import create_app
 from riskengine.checks import PreTrade
 from riskengine.contracts import PAIRS
 from riskengine.equity import Mark
+from riskengine.exchange_rules import Published, write_rules
 from riskengine.limits import load_limits
 from riskengine.snapshots import newest_equity, take_snapshot
 from sqlalchemy import Engine, make_url, text
@@ -41,6 +42,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 from sqlalchemy.pool import NullPool
 from test_pre_trade import BOUNDS
 from test_risk_service_db import new_account, owner, risk_url, set_scope  # noqa: F401
+
+from tradecore.money import SymbolRules
 
 D = Decimal
 ROOT = Path(__file__).resolve().parents[2]
@@ -63,6 +66,14 @@ def feed_url(owner_url: str) -> str:
         roles.provision_login(cur, password, roles.LOGINS["provision-feed-login"])
     login = make_url(owner_url).set(username="feed_login", password=password)
     return login.render_as_string(hide_password=False)
+
+
+def published(at: datetime, rules: Mapping[str, SymbolRules] = FILTERS) -> dict[str, Published]:
+    """What the exchange says when its rules are ``rules``."""
+    return {
+        pair: Published(at, one.tick_size, one.step_size, one.min_qty, one.min_notional)
+        for pair, one in rules.items()
+    }
 
 
 class Practice:
@@ -122,6 +133,7 @@ class Practice:
         async def work(conn: AsyncConnection) -> Any:
             marks = {p: Mark(p, D(v), now) for p, v in self.prices.items()}
             await practice.write_marks(conn, marks)
+            await write_rules(conn, published(now))
             await practice.reconcile(conn, self.account, trigger)
             balances = await practice.read_balances(conn, self.account)
             return await take_snapshot(conn, self.account, balances, marks, now, source="simulated")
@@ -833,6 +845,11 @@ def test_the_feeds_role_has_exactly_the_rights_it_uses(desk: Practice) -> None:
             ("practice_marks", "SELECT"),
             ("practice_marks", "INSERT"),
             ("equity_snapshots", "INSERT"),
+            ("market_books", "SELECT"),  # 0039 (S4-28)
+            ("market_rules", "SELECT"),  # 0044 (TD-69)
+            ("market_rules", "INSERT"),
+            ("market_books", "INSERT"),
+            ("market_rounds", "SELECT"),
         }
         assert {tuple(r) for r in columns} == {
             ("equity_snapshots", name, "SELECT")
@@ -981,3 +998,46 @@ def test_a_fill_between_the_first_decision_and_the_lock_refuses(
     monkeypatch.setattr(practice, "lock", after_a_sale)
     assert desk.ask("ETH/USDT")["reasons"] == ["equity_older_than_fill"]
     assert sold == ["late"]
+
+
+def exchange_says(desk: Practice, at: datetime | None = None, **changes: Any) -> None:
+    """The feed's newest answer: our rules, with ``changes`` for BTC/USDT."""
+    found = published(at or datetime.now(UTC))
+    found["BTC/USDT"] = replace(found["BTC/USDT"], **changes)
+    desk.run(lambda conn: write_rules(conn, found), desk.feed_url)
+
+
+@pytest.mark.parametrize("change", [{"step_size": D("0.0001")}, {"min_notional": None}])
+def test_a_changed_order_rule_stops_the_entries_of_its_pair_only(
+    desk: Practice, change: dict[str, Any]
+) -> None:
+    """TD-69: through the real service and the real feed role."""
+    assert desk.ask()["decision"] == "approve"
+    exchange_says(desk, **change)
+    answer = desk.ask()
+    assert (answer["decision"], answer["reasons"]) == ("refuse", ["exchange_rules_changed"])
+    assert desk.ask("ETH/USDT")["decision"] == "approve"
+    exchange_says(desk)
+    assert desk.ask("BTC/USDT")["reasons"] != ["exchange_rules_changed"]
+
+
+def test_order_rules_that_are_absent_or_old_refuse(desk: Practice) -> None:
+    with desk.owner.begin() as conn:
+        conn.execute(text("DELETE FROM market_rules"))
+    assert desk.ask()["reasons"] == ["exchange_rules_unknown"]
+    exchange_says(desk, datetime.now(UTC) - timedelta(seconds=31))
+    assert desk.ask()["reasons"] == ["exchange_rules_unknown"]
+    exchange_says(desk)
+    assert desk.ask()["decision"] == "approve"
+
+
+def test_changed_order_rules_never_keep_a_sale_out_of_the_books(desk: Practice) -> None:
+    """An exit asks for no approval; its report is accepted whatever the rules say."""
+    bought = desk.buy()
+    exchange_says(desk, step_size=None, tick_size=None, min_qty=None, min_notional=None)
+    before = desk.run(lambda conn: practice.read_balances(conn, desk.account))
+    sale = bought | {"fill_ref": "sale", "client_order_id": None, "side": "sell"}
+    assert desk.report(**sale) == (200, {"recorded": True, "result": "recorded"})
+    after = desk.run(lambda conn: practice.read_balances(conn, desk.account))
+    held = [{b.asset: b.total for b in found}.get("BTC", D(0)) for found in (before, after)]
+    assert held[0] > 0 == held[1]

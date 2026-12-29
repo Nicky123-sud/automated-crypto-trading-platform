@@ -57,6 +57,7 @@ from riskengine.environment import refusal as environment_refusal
 from riskengine.halt import Halt
 from riskengine.reconciliation import Reconciliation
 from riskengine.reconciliation import refusal as reconciliation_refusal
+from tradecore.dayloss import limit_reached
 from tradecore.environment import Environment
 
 __all__ = [
@@ -152,7 +153,7 @@ def _daily_check(daily: Daily | None, capital: Capital | None) -> Decision | Non
         unknown = Pause(daily.day, "equity_unknown", start.equity, None, None)
         return Decision("refuse", (DAILY_LOSS_LIMIT_HIT,), pause=unknown)
     loss = daily_loss(start.equity, equity)
-    if loss >= DAILY_LOSS_LIMIT:
+    if limit_reached(loss, DAILY_LOSS_LIMIT):
         hit = Pause(daily.day, "daily_loss_limit", start.equity, equity, loss)
         details = {"daily_loss": str(loss), "limit": str(DAILY_LOSS_LIMIT)}
         return Decision("refuse", (DAILY_LOSS_LIMIT_HIT,), details=details, pause=hit)
@@ -187,6 +188,8 @@ def _pre_trade(request: ApprovalRequest, equity: Decimal, pre: PreTrade) -> Deci
     refused = steps.stop(entry, stop_price, pre.stop_bounds)
     if refused is not None:
         return Decision("refuse", (refused,))
+    if pre.rules_refusal is not None:
+        return Decision("refuse", (pre.rules_refusal,))
     sized = steps.size(pre, equity, entry, stop_price, rules)
     if isinstance(sized, str):
         return Decision("refuse", (sized,))

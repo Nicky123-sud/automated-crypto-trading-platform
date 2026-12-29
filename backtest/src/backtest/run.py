@@ -44,6 +44,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final, TextIO
 
+from backtest import daily_pause
 from backtest import g1 as gate
 from backtest import report as rpt
 from backtest.calibrate import load_calibration
@@ -343,14 +344,20 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
     levels = [
         rpt.Level(
             m,
-            simulate(
+            daily_pause.apply(
                 intents,
+                simulate(
+                    intents,
+                    candles,
+                    rules,
+                    ready.costs[m],
+                    timeframe=step,
+                    entry_window=args.entry_window,
+                    minutes=minutes,
+                ),
                 candles,
-                rules,
-                ready.costs[m],
-                timeframe=step,
-                entry_window=args.entry_window,
-                minutes=minutes,
+                Decimal(args.balance),
+                step,
             ),
             ready.costs[m],
         )

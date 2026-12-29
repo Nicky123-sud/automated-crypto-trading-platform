@@ -11,9 +11,11 @@ import { StepUpDialog } from "@/features/security-keys/StepUpDialog";
 import { EmergencyStop, OutcomeText } from "./EmergencyStop";
 import {
   cancelled,
+  clearable,
   clearFailure,
   clearOutcome,
   clearRequest,
+  haltEntries,
   type Outcome,
   REPORT_MIN,
   type Scope,
@@ -45,12 +47,18 @@ export function EmergencyStopClient() {
   const [view, setView] = useState<StopView>({ kind: "checking" });
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [chosen, setChosen] = useState("");
 
   const load = useCallback(async (): Promise<StopView> => {
     const session = await client.session();
-    const readsHalt = session.ok && session.data.context === "viewer" && session.data.active_account_id !== null;
-    const [halt, keys] = await Promise.all([readsHalt ? client.halt() : null, security.keys()]);
-    return stopView(session, halt, keys);
+    const context = session.ok ? session.data.context : null;
+    const readsHalt = session.ok && context === "viewer" && session.data.active_account_id !== null;
+    const [halt, keys, every] = await Promise.all([
+      readsHalt ? client.halt() : null,
+      security.keys(),
+      context === "admin" ? client.everyHalt() : null,
+    ]);
+    return stopView(session, halt, keys, every);
   }, [client, security]);
 
   useEffect(() => {
@@ -64,11 +72,17 @@ export function EmergencyStopClient() {
   }, [load]);
 
   // The halt state alone is read again every 15 s, so typing in a form is never disturbed.
-  const watching = view.kind === "account";
+  const watching = view.kind === "account" || view.kind === "platform" ? view.kind : null;
   useEffect(() => {
-    if (!watching) return;
+    if (watching === null) return;
     let live = true;
     const timer = window.setInterval(() => {
+      if (watching === "platform") {
+        void client.everyHalt().then((every) => {
+          if (live) setView((now) => (now.kind === "platform" ? { ...now, halts: haltEntries(every) } : now));
+        });
+        return;
+      }
       void client.halt().then((halt) => {
         if (live) setView((now) => (now.kind === "account" ? { ...now, halt: haltView(halt) } : now));
       });
@@ -123,9 +137,8 @@ export function EmergencyStopClient() {
     event.preventDefault();
     if (view.kind !== "platform") return;
     const values = new FormData(event.currentTarget);
-    const chosen = String(values.get("scope") ?? "");
-    const account = view.accounts.find((a) => a.id === chosen);
-    const scope: Scope | null = account ? { kind: "account", account } : chosen === "platform" ? { kind: "platform" } : null;
+    const wanted = String(values.get("scope") ?? "");
+    const scope = clearable(view).find(({ id }) => id === wanted)?.scope ?? null;
     const report = String(values.get("report") ?? "").trim();
     if (scope === null || report.length < REPORT_MIN) {
       setOutcome({
@@ -143,10 +156,15 @@ export function EmergencyStopClient() {
         if (result.ok) answer = result.data;
         return result;
       },
-      done: () => clearOutcome(scope, answer),
+      done: (after) => clearOutcome(scope, answer, after),
       failure: clearFailure,
       cancelled: cancelled("clear", scope),
     });
+  }
+
+  function clearRow(id: string) {
+    setChosen(id);
+    document.getElementById("clear-report")?.focus();
   }
 
   function refused(failure: ApiFailure): boolean {
@@ -160,7 +178,14 @@ export function EmergencyStopClient() {
     <div className="page stack">
       <h1>Emergency stop</h1>
       <OutcomeText outcome={outcome} />
-      <EmergencyStop view={view} onStop={stop} onClear={clear} />
+      <EmergencyStop
+        view={view}
+        onStop={stop}
+        onClear={clear}
+        chosen={chosen}
+        onChoose={setChosen}
+        onClearRow={clearRow}
+      />
       {confirming ? (
         <StepUpDialog
           request={confirming.request}
