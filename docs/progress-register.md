@@ -78,7 +78,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Files changed:** `risk/src/riskengine/losses.py`, `app.py`, the gate's docstring, migration 0050, `risk/e2e/`, tests, RISK_ENGINE_ARCHITECTURE, DATABASE_ARCHITECTURE.
 - **Tests executed (VERIFIED, cloud session):** risk suite and database suite pass, with the service's own routes on PostgreSQL: an open loss, a price that comes back, a win after two losses, a new approval, the feed off at the start, another strategy, another account, a testnet account, each day since the start. Reading 180 days of equity value by value took 0.22 s; with the daily rows the read takes about 2 ms. The practice run passes with thresholds set for this check in the service that is not stubbed.
 - **Security findings:** none. No service may write the new table.
-- **Known limitations:** no threshold is approved (#64), so the check still refuses every entry. A trade counts as finished only when nothing of the coin is held. Testnet accounts have no source yet (S4-24).
+- **Known limitations:** no threshold is approved (#64), so the check still refuses every entry. Two strategies approved for one account would block each other: as soon as one buys, the other's losses are unknown (TD-78, to settle before two are approved; a bot runs one today, ADR-018). A trade counts as finished only when nothing of the coin is held. Testnet accounts have no source yet (S4-24).
 - **Outstanding dependencies:** critical (risk engine, a migration): an independent review and the owner's "merge N". The migration's place in the chain follows the order of the merges.
 - **Next recommended task:** the G2 record (ADR-019 questions 3 and 4) of #426.
 

@@ -19,6 +19,10 @@ approval, which has its own start, begins a new count.
 fills sell more than they bought, and when a position held since the start was bought by another
 strategy: its gain or loss is in the same equity and cannot be told apart. After that position is
 sold, a new approval starts a clean count.
+
+So this holds for **one strategy per account**, which is all a bot runs today (ADR-018: with two in
+force it stays in cash). Two strategies trading side by side would block each other here until each
+is counted from its own fills (TD-78).
 """
 
 from __future__ import annotations
