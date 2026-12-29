@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-31 |
 | Phase | 2: Backend and owner dashboard (security follow-up) |
-| State | **Part A DONE** (PR #403, `5c57fbb`; A66). Parts B and C: **READY** (marked by Claude Web on 29 Dec 2026, after the owner's "Build both", A82). Both are built, each in its own change, and each waits for review and the owner's "merge N" |
+| State | **DONE** (Part A PR #403, `5c57fbb`, A66; Part B PR #485, `840018c`; Part C with this line; A82) |
 | GitHub | #254 |
 | Labels | `type:security`, `priority:medium`, `area:backend` |
 | Depends on | S2-03, S2-12 Part A |
