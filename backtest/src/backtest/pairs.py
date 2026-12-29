@@ -7,8 +7,8 @@ side by side, so that neither has to be worked out again from the other:
 - ``with_whole_run``: ``pass`` only if the whole run passes too. The pair's trades were taken
   beside the others', and in a walk-forward with settings chosen on all of them.
 
-Which of the two decides whether a pair may be traded is **proposed** (the second) and OWNER
-DECISION REQUIRED. Nothing reads either of them yet. ``failed`` names the criteria that the pair
+The second one decides whether a pair passed (the owner's choice of 29 Dec 2026, A84). Nothing
+reads either of them yet. ``failed`` names the criteria that the pair
 did not meet, so a pair that fails on its number of trades alone can be told from the others.
 """
 
