@@ -32,6 +32,8 @@ WORKDIR /app
 COPY config config
 COPY db db
 COPY engine engine
+# S4-28: hashed with engine/strategy, as the code the bot runs.
+COPY libs/tradecore/src/tradecore libs/tradecore/src/tradecore
 COPY backtest/markets backtest/markets
 COPY risk/e2e risk/e2e
 # The folders shared with the bot: a new volume takes their owner.

@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0050 (0045 follows 0046, 0048 follows 0050); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0051 (0045 follows 0046, 0048 follows 0050, 0051 follows 0048, 0049 follows 0051); what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -79,8 +79,52 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Tests executed (VERIFIED, cloud session):** on the newest state of `main`: database suite 1168 passed; API suite 2262 passed; web suite 1156 passed; the new browser tests passed in both views; accessibility suite 116 passed; lint, types and governance check clean. NOT RUN here: the browser tests with the seeded backend, which run in GitHub only.
 - **Security findings:** none open.
 - **Known limitations:** in the app only, so a person learns it at their next visit; ASVS 2.2.3, 2.5.5 and 2.8.5 are therefore "pass with a condition" for the reviewer. A used code can be the person's own (a form sent twice); the page says so. The owner's `bootstrap_owner --reset` creates no notice.
-- **Outstanding dependencies:** Part B first (0049 follows 0048); the independent review passed at `0bcad79b`; the owner approved the merge on 29 Dec 2026 (11:52 UTC, on a decision card), once every check is green (critical: sign-in, a migration).
+- **Outstanding dependencies:** 0049 follows 0051; the independent review passed at `0bcad79b`; the owner approved the merge on 29 Dec 2026 (11:52 UTC, on a decision card), once every check is green (critical: sign-in, a migration).
 - **Next recommended task:** the Phase 2 report (#295).
+
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 3: the risk service checks the test and the running code (Claude Code, cloud session)
+
+- **Objective:** the permission gate's `g2_passed` and `expected_edge` come from the approved record, never from the bot.
+- **Implementation completed:** `riskengine/evidence.py` reads the record at every request and hashes the deployed strategy code itself. The launcher hashes what it starts; the bot sends that with each approval request (`code_sha256`, optional in the contract), and a missing or different hash refuses. Compose gives the risk service the same read-only folders and image digest as the bot.
+- **Files changed:** `risk/src/riskengine/{evidence,app,contracts}.py`, `engine/launcher/`, `engine/strategy/{base,risk_http}.py`, `infra/compose/compose.yaml`, `risk/e2e/`, tests, ADR-019, RISK_ENGINE_ARCHITECTURE, THREAT_MODEL (B-36).
+- **Tests executed and results (VERIFIED, local):** risk suite 1,126 passed on PostgreSQL 16; engine tests 1,687 passed; `practice_run.py` with the real bot in the pinned Freqtrade: 79 checks passed, its entries need the approved test and the code hash its launcher found; `practice_refusals.py`: 29 of 29 cases passed on the final service code. An earlier run of it had failed in one case, a repeated request, because the case itself named no code; the case now names it and its check is unchanged; container tests: 101 of 118 passed, the 17 others need the exchange's public market list, which only CI reaches.
+- **Security findings:** none new. A bot container that lies about its own hash is not detected (ADR-019); it still gets only what the service approves.
+- **Known limitations:** no gate threshold is approved, so the production service still refuses every entry. The practice run stubs the rest of the gate; its strategy test is made up and says nothing about a strategy. Hashing the code takes 3 to 6 ms on Linux and is done once for each request; on a Windows computer the same folders are read through Docker, which can be much slower, and the bot waits only one second. **The hash time on Windows is NOT VERIFIED**: the practice test prints it from the bot's own container, and the risk service logs it. The approval row does not store the code hash.
+- **Outstanding dependencies:** parts 1 and 2. The owner has answered question 4 (A83) and the pair rule (A84).
+- **Next recommended task:** question 7, the market types.
+
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 2: the owner approves the test with the settings (Claude Code, cloud session)
+
+- **Objective:** a passed strategy test counts only when the account's owner names it in an approval signed with the security key.
+- **Implementation completed:** `POST /configs/{id}/approve` takes `tests` (at most three, id and hash); the database binds them in the same transaction. `GET /strategies` lists the tests of each configuration's settings. The Strategies page says for each pair what its test means and puts the passed ones in the confirmation.
+- **Files changed:** `api/src/tradeapi/strategies/`, `web/src/features/strategy-approval/`, the API contract and types, tests, ADR-019, THREAT_MODEL (B-36).
+- **Tests executed and results (VERIFIED, local):** API strategy and contract tests 23 passed on PostgreSQL 16; web suite passed; ruff, mypy, eslint, no-float clean. The browser suite is NOT VERIFIED here, it runs in CI.
+- **Security findings:** none new. A test that does not count approves nothing and leaves an audit row.
+- **Known limitations:** nothing reads the bound test yet, so no entry becomes possible (part 3: risk service). A passed test stands for the settings of its newest window (A83), and a pair passes only with the whole run (A84).
+- **Outstanding dependencies:** part 1 (migration 0051).
+- **Next recommended task:** part 3.
+
+## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
+- **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.
+- **Implementation completed:** migration 0051 with `g2_records`, `config_g2_records`, the role `verdict_app` and the functions that write them; the command `python -m backtest.g2_record`; the login `verdict_login`.
+- **Technical decisions:** the database function gets the stored report, checks its hash against the run and reads everything from it, so a verdict, an edge or a code hash cannot be typed. A later `fail` of the same strategy, candle size, pair and code ends a pass. The approval and its records are written in one transaction with one security-key assertion. The record holds a hash of the parameters, never a value.
+- **Files changed:** `db/migrations/versions/0051_g2_records.py`, `db/roles.py`, `backtest/src/backtest/g2_record.py`, tests, ADR-019, DATABASE_ARCHITECTURE, RUNBOOK.
+- **Tests executed (VERIFIED, cloud session):** the report of the real runner (only Freqtrade is a stand-in) becomes one record per pair. Refused: a changed report, another kind of run, a report that does not match its run or lacks something, every other role, a change of a record, an approval of other settings, another candle size, another pair, a failed or ended record, a wrong hash, another transaction, another account.
+- **Security findings:** none.
+- **Known limitations:** nothing calls the binding yet (part 2, the API and the page), and the risk service does not read the records yet (part 3), so the gate still refuses. A test that failed and was never recorded cannot end a pass. The settings of the newest window stand for the test (A83), and a pair needs the whole run to pass too (A84): the owner's choices of 29 Dec 2026.
+- **Outstanding dependencies:** none. Critical (a migration, a new role, it feeds the gate): the independent review passed, and the owner approved the merge on 29 Dec 2026, 11:53 UTC, once every check is green.
+- **Next recommended task:** part 2.
+
+## 2026-12-29 S3-03 (#49), #424: the slippage calibration compares each trade with the right order book (Claude Code, cloud session)
+- **Objective:** the slippage of the judged runs of #424 comes from the last order book at or before each recorded trade.
+- **Implementation completed:** `backtest.calibrate` read the stored books without an order and took the last one read, which could be any earlier book. It now reads them in time order and finds the book by binary search. Trades are read as a stream, not all at once.
+- **Technical decisions:** the fit, the medians, the minimum of 1,000 trades and the file format are unchanged. A calibration file made before this change must be made again.
+- **Files changed:** `backtest/src/backtest/calibrate.py`, `backtest/tests/test_calibrate_db.py` (new).
+- **Tests executed (VERIFIED, cloud session):** on PostgreSQL with made-up books: stored in order, newest first and mixed give the same result; two of these three fail on the old code. A trade at the exact time of a book uses that book; a trade before the first book is left out. All 623 backtest tests, ruff, mypy, the no-float check and Bandit pass.
+- **Security findings:** none. Public market data; no dependency, migration or limit changed. `engine/strategy` is untouched, so the hash of the tested code stays the same.
+- **Known limitations:** the time and memory on a real week of recorded data are NOT VERIFIED here.
+- **Outstanding dependencies:** none. Critical (a financial calculation): the independent review passed, and the owner approved the merge on 29 Dec 2026, 15:21 UTC, once every check is green. No calibration is made before it is on `main`.
+- **Next recommended task:** the calibration on the owner's computer.
 
 ## 2026-12-29 TD-31 Part B (#254): leaked passwords are refused (Claude Code, cloud session)
 - **Objective:** nobody can choose a password that is on a public list of leaked ones, and a person who already uses one is told (A82).

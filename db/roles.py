@@ -18,6 +18,9 @@ with its password in ``FEED_DB_PASSWORD``.
 S3-15: ``provision-market-login``: ``market_login``, a member of ``market_app``, for the candle
 service and the recorder, with its password in ``MARKET_DB_PASSWORD``.
 
+S4-28: ``provision-verdict-login``: ``verdict_login``, a member of ``verdict_app``, for the command
+that records the verdict of a strategy test, with its password in ``VERDICT_DB_PASSWORD``.
+
 The password is read from the environment only. It is never printed or logged, never placed in a
 migration, and never sent to the server in plaintext: the server receives a SCRAM-SHA-256
 verifier computed here, so even a statement log holds no usable password.
@@ -71,6 +74,8 @@ LOGINS: Final = {
     "provision-feed-login": LoginSpec("feed_login", "feed_app", "FEED_DB_PASSWORD"),  # nosec B106
     # S3-15: the market-data services' login role. It can add market data, nothing else.
     "provision-market-login": LoginSpec("market_login", "market_app", "MARKET_DB_PASSWORD"),  # nosec B106
+    # S4-28: records the verdict of a strategy test through one function, and can do nothing else.
+    "provision-verdict-login": LoginSpec("verdict_login", "verdict_app", "VERDICT_DB_PASSWORD"),  # nosec B106
 }
 
 

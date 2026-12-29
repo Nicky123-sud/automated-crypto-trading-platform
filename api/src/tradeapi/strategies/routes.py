@@ -25,6 +25,11 @@ rate limit and, on every write, the CSRF check:
   (an audit row each, ``account.strategy_config.superseded``); a superseded configuration cannot
   be approved again (409 ``config_superseded``): propose it again, with the full delay if it is an
   increase. "In force" has one definition, the database's ``strategy_config_in_force``.
+  ``tests`` names the passed strategy tests (record id and hash) that this approval makes count
+  (S4-28, ADR-019): the same security-key press covers them, and the database checks that each is a
+  pass of exactly this strategy, candle size, settings and pair that no later test ended. If one is
+  not, nothing is approved (409 ``test_does_not_count``). Without one the configuration can still
+  be approved, and the permission gate refuses its entries.
 - ``POST configs/{config_id}/cancel`` (``account_owner``): cancels an approval that is not yet in
   force; once in force, a new decreasing configuration replaces it at once.
 - ``POST configs/{config_id}/withdraw`` (``account_owner``, step-up ``strategy_config.withdraw``
@@ -40,6 +45,7 @@ every entry still needs a risk approval.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import datetime
 from http import HTTPStatus
 from typing import Any, Final, Literal
@@ -49,6 +55,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tradeapi.admin import store as admin_store
 from tradeapi.auth.routes import CSRF, NO_STORE, auth_service, rate_limit
@@ -89,6 +96,18 @@ SUPERSEDED: Final = ApiError(
     "config_superseded",
     "A newer approval superseded this configuration; propose it again",
 )
+TEST_DOES_NOT_COUNT: Final = ApiError(
+    HTTPStatus.CONFLICT,
+    "test_does_not_count",
+    "A strategy test named here does not count for this configuration; nothing was approved",
+)
+# The answers of ``strategy_config_approve`` that approve nothing.
+REFUSALS: Final = {
+    "not_found": NOT_FOUND,
+    "hash_mismatch": HASH_MISMATCH,
+    "halted": HALTED,
+    "superseded": SUPERSEDED,
+}
 NO_ACCOUNT: Final = ApiError(
     HTTPStatus.FORBIDDEN, "no_active_account", "This session has no active account"
 )
@@ -123,6 +142,30 @@ class WithdrawPayload(_Body):
 class ApprovePayload(_Body):
     config_id: UUID
     config_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    tests: list[TestIn] = Field(default_factory=list, max_length=3)
+
+
+class TestIn(_Body):
+    __test__ = False
+
+    record_id: UUID
+    record_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class TestOut(BaseModel):
+    """The newest strategy test of these settings for one pair, or the one the approval names."""
+
+    __test__ = False
+
+    record_id: UUID
+    record_hash: str
+    pair: str
+    verdict: Literal["pass", "fail"]
+    trades: int
+    expected_edge: str | None  # the average result per test trade before costs, as a fraction
+    created_at: datetime
+    stands: bool  # a pass that no later test of the same strategy ended
+    approved: bool  # the approval names it, so it counts for the permission gate
 
 
 class ConfigOut(BaseModel):
@@ -152,6 +195,7 @@ class ConfigOut(BaseModel):
     superseded_at: datetime | None
     superseded_by: UUID | None
     withdrawn_at: datetime | None
+    tests: list[TestOut]  # one per pair that has one, in the order of the pairs' names
 
 
 class ListOut(BaseModel):
@@ -245,7 +289,7 @@ def _state(  # noqa: PLR0911 - one return per state
     return "inactive"
 
 
-def _out(row: store.ConfigRow, state: str) -> ConfigOut:
+def _out(row: store.ConfigRow, state: str, tests: Sequence[store.TestRow]) -> ConfigOut:
     return ConfigOut(
         config_id=row.id,
         strategy=row.strategy,
@@ -264,6 +308,20 @@ def _out(row: store.ConfigRow, state: str) -> ConfigOut:
         superseded_at=row.superseded_at,
         superseded_by=row.superseded_by,
         withdrawn_at=row.withdrawn_at,
+        tests=[
+            TestOut(
+                record_id=t.record_id,
+                record_hash=t.record_hash,
+                pair=t.pair,
+                verdict=t.verdict,  # type: ignore[arg-type]
+                trades=t.trades,
+                expected_edge=None if t.expected_edge is None else _text(t.expected_edge),
+                created_at=t.created_at,
+                stands=t.stands,
+                approved=t.approved,
+            )
+            for t in tests
+        ],
     )
 
 
@@ -274,6 +332,7 @@ async def list_strategies(request: Request) -> JSONResponse:
     authz = authz_of(request)
     async with account_tx(auth_service(request).engine, authz) as conn:
         rows = await store.list_configs(conn)
+        tests = await store.tests(conn)
         now = (await conn.execute(_NOW)).scalar_one()
         in_force: dict[str, UUID] = {}
         db_in_force: set[UUID] = set()
@@ -285,7 +344,7 @@ async def list_strategies(request: Request) -> JSONResponse:
             if _valid(current):
                 in_force[strategy] = current.id
     out = ListOut(
-        configs=[_out(r, _state(r, in_force, db_in_force, now)) for r in rows],
+        configs=[_out(r, _state(r, in_force, db_in_force, now), tests.get(r.id, ())) for r in rows],
         in_force=in_force,
     )
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
@@ -343,6 +402,19 @@ async def propose(strategy: str, request: Request) -> JSONResponse:
     )
 
 
+async def _refused(engine: AsyncEngine, authz: Any, config: UUID, **details: str) -> None:
+    """Audit a refusal in a transaction of its own, so that it stays when the other rolls back."""
+    async with account_tx(engine, authz) as conn:
+        await admin_store.record_admin(
+            conn,
+            "account.strategy_config.refused",
+            user_of(authz),
+            _account_of(authz),
+            config=str(config),
+            **details,
+        )
+
+
 @router.post("/configs/{config_id}/approve", response_model=ApprovedOut, dependencies=OWNER_WRITE)
 async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONResponse:
     try:
@@ -365,57 +437,63 @@ async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONRe
     except ConfigError as exc:
         invalid = str(exc)[:200]
     if invalid is not None:
-        # Audited in its own transaction, so the refusal is recorded (the content never changes:
-        # no role can UPDATE strategy_configs, and the approval re-checks the hash).
+        # The content never changes: no role can UPDATE strategy_configs, and the approval re-checks
+        # the hash.
+        await _refused(engine, authz, config_id, result="config_invalid", reason=invalid)
+        raise CONFIG_INVALID
+    try:
         async with account_tx(engine, authz) as conn:
+            decided = await store.approve(
+                conn,
+                actor,
+                account,
+                config_id,
+                digest=payload.config_hash,
+                assertion=step.payload_hash.hex(),
+            )
+            if (
+                decided.result == "approved"
+                and payload.tests
+                and not await store.bind_tests(
+                    conn,
+                    actor,
+                    account,
+                    config_id,
+                    [(t.record_id, t.record_hash) for t in payload.tests],
+                    assertion=step.payload_hash.hex(),
+                )
+            ):
+                raise TEST_DOES_NOT_COUNT  # rolls the approval back
+            for replaced in decided.superseded:
+                await admin_store.record_admin(
+                    conn,
+                    "account.strategy_config.superseded",
+                    actor,
+                    account,
+                    config=str(replaced),
+                    superseded_by=str(config_id),
+                )
             await admin_store.record_admin(
                 conn,
-                "account.strategy_config.refused",
+                "account.strategy_config.approved"
+                if decided.result == "approved"
+                else "account.strategy_config.refused",
                 actor,
                 account,
                 config=str(config_id),
-                result="config_invalid",
-                reason=invalid,
+                result=decided.result,
+                risk_increasing=decided.risk_increasing,
+                effective_at=None
+                if decided.effective_at is None
+                else decided.effective_at.isoformat(),
+                strategy_tests=",".join(str(t.record_id) for t in payload.tests) or None,
             )
-        raise CONFIG_INVALID
-    async with account_tx(engine, authz) as conn:
-        decided = await store.approve(
-            conn,
-            actor,
-            account,
-            config_id,
-            digest=payload.config_hash,
-            assertion=step.payload_hash.hex(),
-        )
-        for replaced in decided.superseded:
-            await admin_store.record_admin(
-                conn,
-                "account.strategy_config.superseded",
-                actor,
-                account,
-                config=str(replaced),
-                superseded_by=str(config_id),
-            )
-        await admin_store.record_admin(
-            conn,
-            "account.strategy_config.approved"
-            if decided.result == "approved"
-            else "account.strategy_config.refused",
-            actor,
-            account,
-            config=str(config_id),
-            result=decided.result,
-            risk_increasing=decided.risk_increasing,
-            effective_at=None if decided.effective_at is None else decided.effective_at.isoformat(),
-        )
-    if decided.result == "not_found":
-        raise NOT_FOUND
-    if decided.result == "hash_mismatch":
-        raise HASH_MISMATCH
-    if decided.result == "halted":
-        raise HALTED
-    if decided.result == "superseded":
-        raise SUPERSEDED
+    except ApiError as error:
+        if error is TEST_DOES_NOT_COUNT:
+            await _refused(engine, authz, config_id, result=error.code)
+        raise
+    if decided.result in REFUSALS:
+        raise REFUSALS[decided.result]
     if (
         decided.result != "approved"
         or decided.approved_at is None

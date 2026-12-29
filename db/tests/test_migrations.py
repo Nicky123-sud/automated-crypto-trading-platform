@@ -196,9 +196,12 @@ UNUSED_APPROVALS_SHA256 = "b056a98284d50176f268dafc95541f40c046ea4f8c6a9ed18d938
 # TD-31 Part B: 0050 (S4-28) is frozen too now that 0048 builds on it.
 EQUITY_DAY_LOWS = BASELINE.with_name("0050_equity_day_lows.py")
 EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545b10b56ddd3"
-# TD-31 Part C: 0048 (Part B) is frozen too now that 0049 builds on it.
-LEAKED_PASSWORDS = BASELINE.with_name("0048_leaked_password_notice.py")
-LEAKED_PASSWORDS_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
+# S4-28: 0048 (TD-31 Part B) is frozen too now that 0051 builds on it.
+LEAK_NOTICE = BASELINE.with_name("0048_leaked_password_notice.py")
+LEAK_NOTICE_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
+# TD-31 Part C: 0051 (S4-28) is frozen too now that 0049 builds on it.
+G2_RECORDS = BASELINE.with_name("0051_g2_records.py")
+G2_RECORDS_SHA256 = "d9532b2e77f9d9920a831834e5693fb70ca00ba743fd033f680b0439440b9ca3"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -222,7 +225,8 @@ UNION ALL SELECT 'function', format('%s %s', proname, md5(prosrc))
   FROM pg_proc WHERE pronamespace = 'public'::regnamespace
 UNION ALL SELECT 'role', format('%s super=%s bypassrls=%s login=%s', rolname, rolsuper,
        rolbypassrls, rolcanlogin) FROM pg_roles
-  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app')
+  WHERE rolname IN ('trading_app', 'api_app', 'risk_app', 'feed_app', 'market_app', 'research_app',
+                    'verdict_app')
 ORDER BY 1, 2
 """
 
@@ -854,19 +858,19 @@ def test_lost_authenticator_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
 
 
-def test_leaked_password_migration_is_unchanged() -> None:
-    content = LEAKED_PASSWORDS.read_bytes().replace(b"\r\n", b"\n")
-    assert hashlib.sha256(content).hexdigest() == LEAKED_PASSWORDS_SHA256
+def test_g2_records_migration_is_frozen_by_hash() -> None:
+    content = G2_RECORDS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == G2_RECORDS_SHA256
 
 
 def test_downgrade_of_the_sign_in_notices_restores_the_previous_shape_exactly() -> None:
     """TD-31 Part C: 0049's downgrade drops its table, its index and its three functions."""
-    command.downgrade(alembic_config(), "0048")
+    command.downgrade(alembic_config(), "0051")
     try:
         before = schema_shape()
         command.upgrade(alembic_config(), "head")
         assert schema_shape() != before
-        command.downgrade(alembic_config(), "0048")
+        command.downgrade(alembic_config(), "0051")
         assert schema_shape() == before
     finally:
         command.upgrade(alembic_config(), "head")
@@ -875,6 +879,25 @@ def test_downgrade_of_the_sign_in_notices_restores_the_previous_shape_exactly() 
 def test_equity_day_lows_migration_is_frozen_by_hash() -> None:
     content = EQUITY_DAY_LOWS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == EQUITY_DAY_LOWS_SHA256
+
+
+def test_leaked_password_notice_migration_is_frozen_by_hash() -> None:
+    content = LEAK_NOTICE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LEAK_NOTICE_SHA256
+
+
+def test_downgrade_of_the_g2_records_restores_the_previous_shape_exactly() -> None:
+    """S4-28: 0051's downgrade drops its two tables, its functions and the role."""
+    command.downgrade(alembic_config(), "0048")
+    try:
+        before = schema_shape()
+        assert owner_execute("SELECT 1 FROM pg_roles WHERE rolname = 'verdict_app'") == []
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0048")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_leaked_password_notice_restores_the_previous_shape_exactly() -> None:

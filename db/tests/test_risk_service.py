@@ -95,6 +95,9 @@ def test_exact_table_grants(conn: Connection) -> None:
         # 0027 (S4-23): the approved configuration is read, to judge entries and to hand to the bot.
         ("config_approvals", "SELECT"),
         ("strategy_configs", "SELECT"),
+        # 0051 (S4-28): which passed test the approval names, and what that test said.
+        ("config_g2_records", "SELECT"),
+        ("g2_records", "SELECT"),
         # 0039 (S4-28): what the market looks like, for the permission gate; written by the feed
         # and by the candle service.
         ("market_books", "SELECT"),

@@ -21,7 +21,7 @@ function writes it.
 Rollback: the downgrade drops the functions, the table and the index. No event is lost.
 
 Revision ID: 0049
-Revises: 0048 (TD-31 Part B)
+Revises: 0051 (S4-28)
 Create Date: 2026-12-29
 """
 
@@ -30,7 +30,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0049"
-down_revision = "0048"
+down_revision = "0051"
 branch_labels = None
 depends_on = None
 

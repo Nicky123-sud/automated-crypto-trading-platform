@@ -205,6 +205,16 @@ def test_the_market_login_is_a_member_of_its_own_group() -> None:
     )
 
 
+def test_the_verdict_login_is_a_member_of_its_own_group() -> None:
+    """S4-28: who records a verdict holds no research, risk or API right."""
+    spec = roles.LOGINS["provision-verdict-login"]
+    assert (spec.login, spec.group, spec.secret_env_name) == (
+        "verdict_login",
+        "verdict_app",
+        "VERDICT_DB_PASSWORD",
+    )
+
+
 def test_the_feed_login_is_a_member_of_its_own_group() -> None:
     """TD-42: the practice feed never connects as the risk service."""
     spec = roles.LOGINS["provision-feed-login"]
