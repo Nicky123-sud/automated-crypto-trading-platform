@@ -26,7 +26,7 @@ Refined by Claude Web on 8 Dec 2026 against `main` at `29f3afe`, after the owner
 1. Pairs are BTC/USDT, ETH/USDT and BNB/USDT only (A30); anything else is refused.
 2. Freqtrade runs in the pinned image with the dry-run guard applied, from local candles only (no exchange call). 5m candles for research, 1m for validation.
 3. Every report goes through the S3-10 store and gets a `research_runs` row; only a redacted summary (strategy, verdict, inputs hash) may be committed. No balances are real: the starting balance is a labelled simulation value.
-4. Any candle gap in the period refuses the run (no interpolation). Any `NoCost` model refuses the report.
+4. Any candle gap in the period refuses the run (no interpolation). Changed on 29 Dec 2026 by the owner's choice in #463: a gap that equals an entry of `backtest.halts` exactly (candles Binance itself does not have) is passed over and named in the report. Any `NoCost` model refuses the report.
 5. Times are UTC-aware everywhere (A44); naive timestamps are refused.
 
 ### Failure modes

@@ -60,8 +60,10 @@ from backtest.freqtrade_job import (
     rules_from_snapshot,
     run_in_docker,
 )
+from backtest.halts import Closed, closed_times, passed_over
 from backtest.intents import IntentFormatError, from_freqtrade
 from backtest.minutes import TIMEFRAME, Minutes, MinutesUnreadableError, from_database
+from backtest.pairs import printed
 from backtest.regime import ATR_PERIOD, labels
 from backtest.store import Store, StoreError, open_store
 from backtest.store.catalog import Run
@@ -200,8 +202,11 @@ def minutes_for(  # noqa: PLR0913, PLR0917 - the seam, the loaded candles and th
 ) -> Minutes:
     """The 1-minute candles slippage is charged on (TD-46): the run's own if it is a 1m run."""
     if timeframe == TIMEFRAME:
-        return Minutes.of(candles)
-    return (seams.minutes or _minutes_from_database(environ))(sorted(candles), start, end)
+        minutes = Minutes.of(candles)
+    else:
+        minutes = (seams.minutes or _minutes_from_database(environ))(sorted(candles), start, end)
+    minutes.closed = closed_times(sorted(candles), TIMEFRAME, start, end)
+    return minutes
 
 
 def _record_in_database(environ: Mapping[str, str]) -> Recorder:
@@ -281,7 +286,8 @@ def _evaluated(
     """G1 over the reference pair's daily closes; the report with it, and the ``research_runs``
     row (the G1 verdict and the 2x-cost metrics with the G1 flags). ``ids``: the catalog name,
     the configuration hash and the inputs hash."""
-    evaluated = gate.g1(built, gate.daily_closes(loaded[rpt.BASELINE_SYMBOL]))
+    closes = gate.daily_closes(loaded[rpt.BASELINE_SYMBOL])
+    evaluated = gate.g1(built, closes)
     name, config_hash, inputs_hash = ids
     run = Run(
         strategy=name,
@@ -294,7 +300,8 @@ def _evaluated(
         verdict=evaluated["verdict"],
         metrics=_run_metrics(built, evaluated),
     )
-    return {**built, "g1": gate.summary(evaluated)}, run
+    by_pair = gate.g1_by_pair(built, closes, evaluated)
+    return {**built, "g1": gate.summary(evaluated), "g1_by_pair": by_pair}, run
 
 
 @dataclass(frozen=True)
@@ -341,6 +348,7 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
     if unknown:
         err.write(f"REFUSED: the export trades pairs outside the run: {unknown}\n")
         return REFUSED
+    closed: Closed = closed_times(sorted(loaded), args.timeframe, args.start, args.end)
     levels = [
         rpt.Level(
             m,
@@ -354,10 +362,12 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
                     timeframe=step,
                     entry_window=args.entry_window,
                     minutes=minutes,
+                    closed=closed,
                 ),
                 candles,
                 Decimal(args.balance),
                 step,
+                closed=closed,
             ),
             ready.costs[m],
         )
@@ -397,8 +407,10 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
         entry_index=ATR_PERIOD + 1,
         minutes=minutes,
         refused=refused,
+        closed_at=closed,
     )
     built["exchange_rules"] = rpt.exchange_rules(args.markets, rules)
+    built["passed_over"] = passed_over(sorted(loaded), args.timeframe, args.start, args.end)
     built, run = _evaluated(
         args, built, loaded, (ready.name, hashlib.sha256(rpt.canonical(config)).hexdigest(), hashed)
     )
@@ -415,6 +427,7 @@ def _run(args: argparse.Namespace, ready: _Ready, seams: Seams, env: Mapping[str
         return STORE_FAILED
     seams.out.write(
         f"strategy={args.strategy} verdict={built['verdict']} g1={run.verdict}"
+        f" {printed(built['g1_by_pair'])}"
         f" inputs_hash={hashed}"
         f" report={report_sha} run={run_id}\n"
     )

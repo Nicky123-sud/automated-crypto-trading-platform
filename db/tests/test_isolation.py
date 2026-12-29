@@ -183,6 +183,20 @@ PER_ACCOUNT = {
         " WHERE account_id = :a LIMIT 1), gen_random_uuid()), :u, now(), now(), repeat('0', 64))",
         "assertion_hash = assertion_hash",
     ),
+    # TD-75 (0047): approvals the practice bot gave back (one function writes them in use).
+    "practice_unused_approvals": (
+        "INSERT INTO practice_unused_approvals (account_id, approval_id) VALUES (:a,"
+        " coalesce((SELECT id FROM risk_approvals WHERE account_id = :a LIMIT 1),"
+        " gen_random_uuid()))",
+        "given_back_at = given_back_at",
+    ),
+    # S4-28 (0050): the lowest equity of each day. The trigger has written today's row already when
+    # the snapshot above was added.
+    "equity_day_lows": (
+        "INSERT INTO equity_day_lows (account_id, trading_day, lowest)"
+        " VALUES (:a, (now() AT TIME ZONE 'UTC')::date, 1) ON CONFLICT DO NOTHING",
+        "lowest = lowest",
+    ),
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
 # app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.

@@ -220,3 +220,46 @@ def test_repeated_dates_are_not_consecutive_days() -> None:
     block = [(START + timedelta(days=i), D(100)) for i in range(60)]
     doubled = sorted(block + block)  # every day twice, in order: no window is 60 distinct days
     assert g1.sideways_runs(doubled) == 0
+
+
+# Per pair (ADR-013) ------------------------------------------------------------------------------
+
+
+def two_pairs(btc: int, eth: int) -> dict[str, Any]:
+    """A run whose pairs differ only in their number of trades."""
+    built = report() | {"pairs": ["BTC/USDT", "ETH/USDT"]}
+    for level in built["costs"].values():
+        level["metrics_by_pair"] = {
+            pair: {"fills_by_status": {}, "metrics": metrics(trade_count=count)}
+            for pair, count in (("BTC/USDT", btc), ("ETH/USDT", eth))
+        }
+    return built
+
+
+def test_each_pair_needs_its_own_100_trades_and_the_reason_is_named() -> None:
+    built = two_pairs(100, 99)
+    whole = g1.g1(built, closes())
+    found = g1.g1_by_pair(built, closes(), whole)
+    assert whole["verdict"] == "pass"
+    assert (found["BTC/USDT"]["own_verdict"], found["BTC/USDT"]["failed"]) == ("pass", [])
+    assert (found["ETH/USDT"]["own_verdict"], found["ETH/USDT"]["failed"]) == (
+        "fail",
+        ["trade_count"],
+    )
+    assert found["ETH/USDT"]["reasons"] == ["trades: 99 trades; G1 needs at least 100"]
+
+
+def test_a_pairs_own_pass_is_kept_beside_a_whole_run_that_fails() -> None:
+    built = two_pairs(100, 100)
+    built["costs"]["x1"]["metrics"] = metrics(max_drawdown="0.2")
+    found = g1.g1_by_pair(built, closes(), g1.g1(built, closes()))
+    assert {(v["own_verdict"], v["with_whole_run"]) for v in found.values()} == {("pass", "fail")}
+
+
+def test_a_pair_without_numbers_fails_and_is_not_left_out() -> None:
+    built = two_pairs(100, 100)
+    for level in built["costs"].values():
+        del level["metrics_by_pair"]["ETH/USDT"]
+    seen = g1.g1_by_pair(built, closes(), g1.g1(built, closes()))["ETH/USDT"]
+    assert seen["own_verdict"] == "fail"
+    assert {"full_metric_set", "trade_count", "every_order_charged"} <= set(seen["failed"])

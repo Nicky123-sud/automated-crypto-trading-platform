@@ -313,9 +313,9 @@ def test_each_pair_is_indexed_once_for_all_its_intents(monkeypatch: pytest.Monke
     built: list[int] = []
     original = fills._Series.of.__func__  # type: ignore[attr-defined]
 
-    def of(cls: type, candles: list[Candle]) -> object:
+    def of(cls: type, candles: list[Candle], closed: frozenset[datetime]) -> object:
         built.append(len(candles))
-        return original(cls, candles)
+        return original(cls, candles, closed)
 
     monkeypatch.setattr(fills._Series, "of", classmethod(of))
     result = run(flat(500), *(intent(id=i) for i in range(200)))

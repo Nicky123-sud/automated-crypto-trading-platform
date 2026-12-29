@@ -32,7 +32,7 @@ Command line (output only under ``backtest/.private/``, git-ignored, A32)::
         --tol-expectancy 0.30 --tol-win-rate 0.30 --tol-slippage-ratio 2
 
 ``--paper`` is a summary file (:data:`SUMMARY_VERSION`, the fields of :class:`Summary` as strings);
-``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v4``) or a summary file. A report with
+``--backtest`` is an S3-04 report (``report_version`` ``s3-04/v5``) or a summary file. A report with
 an order left out because it could not be charged (``no_data``) is refused, with the count. A
 summary file has no such count: whoever writes one from a backtest must have checked it.
 """

@@ -6,7 +6,7 @@ Every candle and source here is synthetic (Decimal, no float); nothing comes fro
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from itertools import pairwise
@@ -452,7 +452,7 @@ def test_the_report_is_private_and_the_summary_is_redacted() -> None:
     result = walkforward.run(momentum, MOMENTUM_GRID, RISING, PERIODS, setup())
     g2 = verdict.g2(result)
     full = walkforward.report(result, g2)
-    assert full["report_version"] == "s3-05/v4"
+    assert full["report_version"] == "s3-05/v5"
     assert full["start_balance"]["label"].startswith("simulated")
     assert full["trials"] == 30
     assert [w["params"] for w in full["windows"]] == [{"lookback": "1", "hold": "3"}] * 5
@@ -471,3 +471,91 @@ def test_the_report_shows_what_could_not_be_computed() -> None:
     assert full["combined"]["x1"]["deflated_sharpe"] is None
     assert full["combined"]["x2"]["monte_carlo"] is None
     assert full["verdict"]["verdict"] == "fail"
+
+
+# Each pair by itself (ADR-013) and the edge before costs (S4-28) ----------------------------------
+
+OTHER = "ETH/USDT"
+
+
+def test_each_pair_is_seen_alone_and_together_they_are_the_whole() -> None:
+    falling = market([D(2000 - 5 * i) for i in range(150)])[PAIR]
+    both = {PAIR: RISING[PAIR], OTHER: falling}
+
+    def hold(
+        candles: Mapping[str, Sequence[Candle]], params: Params, start: datetime, end: datetime
+    ) -> list[Intent]:
+        """Always in the market, whatever the price does."""
+        out: list[Intent] = []
+        for pair, series in candles.items():
+            inside = [c for c in series if c.open_time >= start]
+            for i in range(0, len(inside) - 1, 10):
+                last = inside[min(i + 9, len(inside) - 1)]
+                out.append(replace(intent(len(out), inside[i], last), pair=pair))
+        return out
+
+    rules = {pair: replace(RULES[PAIR], symbol=pair) for pair in both}
+    whole = walkforward.run(hold, Grid.of({"x": [1, 2]}), both, PERIODS, setup(rules=rules))
+    assert set(whole.by_pair) == {PAIR, OTHER}
+    up, down = whole.by_pair[PAIR], whole.by_pair[OTHER]
+    for i, seen in enumerate(whole.windows):
+        for m in (1, 2):
+            parts = [part.windows[i].levels[m] for part in (up, down)]
+            assert parts[0].change + parts[1].change == seen.levels[m].change
+            assert sorted(parts[0].pnls + parts[1].pnls) == sorted(seen.levels[m].pnls)
+            assert {t.pair for t in parts[0].trades} == {PAIR}
+            assert parts[0].still_open + parts[1].still_open == seen.levels[m].still_open
+        assert seen.params == up.windows[i].params == down.windows[i].params
+    found = verdict.g2_by_pair(whole, verdict.g2(whole))
+    assert found[OTHER]["criteria"]["x1"]["profitable_windows"] is False
+    assert found[PAIR]["criteria"]["x1"]["profitable_windows"] is True
+    built = walkforward.report(whole, verdict.g2(whole), found)
+    assert built["by_pair"][OTHER]["verdict"]["own_verdict"] == "fail"
+    assert built["by_pair"][PAIR]["changes"]["x1"] == [
+        format(w.levels[1].change, "f") for w in up.windows
+    ]
+
+
+def test_with_one_pair_the_pair_is_the_whole_run() -> None:
+    whole = walkforward.run(momentum, MOMENTUM_GRID, RISING, PERIODS, setup())
+    alone = whole.by_pair[PAIR]
+    assert alone.combined == whole.combined and alone.trial_sharpes == whole.trial_sharpes
+    assert [replace(w, by_pair={}) for w in whole.windows] == list(alone.windows)
+
+
+def test_a_trade_still_open_at_the_end_is_counted_and_not_in_the_average() -> None:
+    def to_the_end(
+        candles: Mapping[str, Sequence[Candle]], params: Params, start: datetime, end: datetime
+    ) -> list[Intent]:
+        inside = [c for c in candles[PAIR] if c.open_time >= start]
+        # The exit on the last candle would fill on the next one, which the period does not have.
+        return [intent(0, inside[0], inside[3]), intent(1, inside[5], inside[-1])]
+
+    whole = walkforward.run(to_the_end, Grid.of({"x": [1]}), RISING, PERIODS, setup())
+    built = walkforward.report(whole, verdict.g2(whole))
+    for window in built["windows"]:
+        assert window["costs"]["x1"]["open_at_end"] == 1
+        assert len(window["costs"]["x1"]["trades"]) == 1
+    assert built["edge_before_costs"]["trades"] == len(PERIODS)
+
+
+def test_the_edge_is_the_plain_average_before_every_cost() -> None:
+    whole = walkforward.run(momentum, MOMENTUM_GRID, RISING, PERIODS, setup())
+    trades = [t for w in whole.windows for t in w.levels[1].trades]
+    assert len(trades) == sum(len(w.levels[1].pnls) for w in whole.windows)
+    for t in trades:
+        assert t.net_pnl < t.bought * t.before_costs  # the costs are taken from the second only
+    edge = walkforward.edge_before_costs(whole)
+    assert edge == sum((t.before_costs for t in trades), D(0)) / len(trades)
+    dearer = walkforward.run(
+        momentum,
+        MOMENTUM_GRID,
+        RISING,
+        PERIODS,
+        setup(costs={m: FlatCosts(D("0.0011"), m) for m in (1, 2)}),
+    )
+    assert walkforward.edge_before_costs(dearer) == edge
+    nothing = walkforward.run(never, Grid.of({"x": [1, 2]}), RISING, PERIODS, setup())
+    assert walkforward.edge_before_costs(nothing) is None
+    built = walkforward.report(nothing, verdict.g2(nothing))
+    assert built["edge_before_costs"] == {"average": None, "trades": 0}
