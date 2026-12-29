@@ -44,7 +44,7 @@ The share may not pass 30%. So `d` has to be at least:
 | 0.5% | 71.5% | Refused by the 30% cap |
 | 1.0% | 41.7% | Refused |
 | 1.468% | 30.0% | The edge |
-| 2.0% | 22.8% | Fits |
+| 2.0% | 22.7% | Fits |
 | 5.0% | 9.6% | Fits |
 | 10.0% | 4.9% | Fits, at the bot's own backstop |
 
