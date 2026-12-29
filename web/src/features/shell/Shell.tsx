@@ -10,6 +10,7 @@ import { LogoSymbol } from "@/components/Logo";
 import { NavItem } from "@/components/NavItem";
 import { Wordmark } from "@/components/Wordmark";
 import { ViewSwitch } from "@/features/admin-view/ViewSwitch";
+import { when } from "@/features/security-keys/keys";
 
 import { ADMIN_NAV, entriesFor, HELP_NAV, isActive, NAV, pageTitle, STOP_PAGE } from "./nav";
 
@@ -30,6 +31,8 @@ export type ShellView =
       activeAccountId: string | null;
       /** The API says this person may open the admin view (TD-41). */
       adminView?: boolean;
+      /** Set during the first sign-in after a one-time link replaced the authenticator (TD-70). */
+      authenticatorChanged?: string | null;
       switchError: string | null;
     };
 
@@ -88,6 +91,17 @@ function Switcher({ view, onSwitch }: { view: Ready; onSwitch: Props["onSwitch"]
       <button type="submit">Switch</button>
       {view.switchError ? <p role="alert">{view.switchError}</p> : null}
     </form>
+  );
+}
+
+function AuthenticatorNotice({ at }: { at: string }) {
+  return (
+    <section className="panel" role="note" aria-label="Your authenticator was changed">
+      <p>
+        <strong>Your authenticator app was replaced on {when(at)}</strong>, with a one-time link. If that was not you, tell
+        the person who invited you now and <Link href="/settings">change your password</Link>.
+      </p>
+    </section>
   );
 }
 
@@ -175,6 +189,7 @@ export function Shell({ view, onSwitch, path = "/", status, bell, halt, children
           {ready ? (
             <>
               <Switcher view={ready} onSwitch={onSwitch} />
+              {ready.authenticatorChanged ? <AuthenticatorNotice at={ready.authenticatorChanged} /> : null}
               {halt}
               {children}
             </>

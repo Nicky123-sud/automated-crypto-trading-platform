@@ -40,6 +40,8 @@ const session = (view: View): CurrentSession => ({
   accounts: [{ account_id: ACCOUNT_ID, display_name: "Example account", role: "account_owner" }],
   active_account_id: ACCOUNT_ID,
   admin_view_available: view === "admin",
+  authenticator_changed_at: null,
+  authenticator_change_is_new: false,
   as_of: T,
   expires_at: "2026-01-15T18:00:00.000Z",
 });

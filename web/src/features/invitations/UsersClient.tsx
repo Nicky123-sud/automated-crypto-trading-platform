@@ -12,6 +12,8 @@ import { StepUpDialog } from "@/features/security-keys/StepUpDialog";
 import { InviteForm, PrivateLink, UserList } from "./Users";
 import {
   actionRefusal,
+  authenticatorLink,
+  authenticatorRequest,
   erasedText,
   eraseRequest,
   gate,
@@ -108,18 +110,20 @@ export function UsersClient() {
     });
   }
 
-  function reset(user: UserRow) {
-    const request = resetRequest(user);
+  function makeLink(user: UserRow, kind: "reset" | "authenticator") {
+    const lost = kind === "authenticator";
+    const request = lost ? authenticatorRequest(user) : resetRequest(user);
+    const send = lost ? security.authenticatorReset : security.passwordReset;
     let made: ResetLink | null = null;
     open({
       request,
       perform: async (proof) => {
-        const result = await security.passwordReset(user.id, request.payload, proof);
+        const result = await send(user.id, request.payload, proof);
         if (result.ok) made = result.data;
         return result;
       },
       done: () => {
-        const next = made && resetLink(window.location.origin, user.name, made);
+        const next = made && (lost ? authenticatorLink : resetLink)(window.location.origin, user.name, made);
         setLink(next);
         close(next ? {} : { error: "The link was made, but it could not be read. Make another one." });
       },
@@ -162,7 +166,7 @@ export function UsersClient() {
           Each change needs your security key. You can add one on the <Link href="/security-keys">Security keys</Link> page.
         </p>
       ) : null}
-      <UserList view={view} onStatus={setStatus} onReset={reset} onErase={erase} />
+      <UserList view={view} onStatus={setStatus} onReset={(user) => makeLink(user, "reset")} onLost={(user) => makeLink(user, "authenticator")} onErase={erase} />
       {confirming ? (
         <StepUpDialog
           request={confirming.request}

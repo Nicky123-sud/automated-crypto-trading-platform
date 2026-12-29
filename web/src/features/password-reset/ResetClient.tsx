@@ -3,24 +3,30 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { createClient } from "@/api/client";
-import { tokenFrom } from "@/features/invitations/view";
+import { authenticatorTokenFrom, tokenFrom } from "@/features/invitations/view";
+import { LostAuthenticatorClient } from "@/features/lost-authenticator/LostAuthenticatorClient";
 
 import { resetMessage, type ResetStep, ResetView } from "./Reset";
 
-/** Like the invitation page: the token leaves the address at once and is held in memory only. */
+/**
+ * Like the invitation page: the token leaves the address at once and is held in memory only. A link
+ * for a lost authenticator (TD-70) opens the same address and is told apart by the token's name.
+ */
 export function ResetClient() {
   const client = useMemo(() => createClient(), []);
   const token = useRef<string | null>(null);
+  const [lost, setLost] = useState<string | null>(null);
   const [step, setStep] = useState<ResetStep>({ kind: "checking" });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     token.current ??= tokenFrom(window.location.hash);
+    const other = authenticatorTokenFrom(window.location.hash);
     if (window.location.hash) window.history.replaceState(null, "", window.location.pathname);
-    const timer = window.setTimeout(
-      () => setStep(token.current ? { kind: "form", busy: false } : { kind: "no_token" }),
-      0,
-    );
+    const timer = window.setTimeout(() => {
+      if (other) setLost(other);
+      else setStep(token.current ? { kind: "form", busy: false } : { kind: "no_token" });
+    }, 0);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -50,9 +56,10 @@ export function ResetClient() {
     setStep({ kind: "form", busy: false });
   }
 
+  if (lost) return <LostAuthenticatorClient token={lost} />;
   return (
     <main className="login">
-      <h1>Choose a new password</h1>
+      <h1>{step.kind === "checking" ? "Your link" : "Choose a new password"}</h1>
       <ResetView step={step} error={error} onSubmit={(event) => void submit(event)} />
     </main>
   );
