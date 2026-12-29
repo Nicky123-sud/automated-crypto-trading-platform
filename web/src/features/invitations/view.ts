@@ -4,6 +4,7 @@ import type { ApiFailure, ApiResult, CurrentSession } from "@/api/client";
 import type { Erased, Invitation, PlatformUser, ResetLink } from "@/api/security";
 import { when } from "@/features/security-keys/keys";
 import type { StepUpRequest } from "@/features/security-keys/stepup";
+import { LEAKED } from "@/features/settings/password";
 
 // The users list --------------------------------------------------------------------------------
 
@@ -225,6 +226,7 @@ export function acceptMessage(failure: ApiFailure): string {
   if (failure.code === "invalid_invitation") {
     return "This invitation cannot be used. Check that the email is the one that was invited, or ask for a new link.";
   }
+  if (failure.code === "password_leaked") return LEAKED;
   if (failure.code === "validation_error") return "Check the email and the password: at least 12 characters.";
   if (failure.code === "csrf_failed") return "Security check failed. Open the link again.";
   if (failure.status === 429) return "Too many attempts. Wait a minute and try again.";

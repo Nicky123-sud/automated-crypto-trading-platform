@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import type { ApiFailure } from "@/api/client";
 import { PasswordField } from "@/components/PasswordField";
+import { LEAKED } from "@/features/settings/password";
 
 /** The page behind a password-reset link (TD-54), presentational only. */
 
@@ -13,6 +14,7 @@ export function resetMessage(failure: ApiFailure): string {
   if (failure.code === "invalid_reset") {
     return "That did not work. Check your email and use a new authenticator code. If it is refused again, ask for a new link.";
   }
+  if (failure.code === "password_leaked") return LEAKED;
   if (failure.code === "validation_error") return "Check the email, the 6-number code and the password: at least 12 characters.";
   if (failure.code === "csrf_failed") return "Security check failed. Open the link again.";
   if (failure.status === 429) return "Too many attempts. Wait a minute and try again.";
