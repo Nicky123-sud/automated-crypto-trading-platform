@@ -73,6 +73,7 @@ def _switch_off(name: str) -> None:
 # Synthetic values for the checks the running feed must satisfy (S4-28); no proposal.
 _MARKET_GATE: Final = {
     "approved": True,
+    "strategy_pause": {"max_loss_fraction_of_allocation": "0.5", "max_consecutive_losses": "9"},
     "volatility": {"atr_pct_min": "0", "atr_pct_max": "1"},
     "liquidity": {
         "spread_max_fraction": "0.001",

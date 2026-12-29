@@ -746,10 +746,13 @@ class Run:
         def market_words() -> list[str]:
             return [reason for reason in reasons() if reason.split("_")[0] in words]
 
-        self.wait(
-            "the unstubbed gate answers", lambda: "strategy_pause_not_configured" in reasons(), 30
-        )
+        self.wait("the unstubbed gate answers", lambda: "regime_not_configured" in reasons(), 30)
         found = reasons()
+        self.check(
+            "the strategy's losses since its approval satisfy it, from the running books",
+            not any("strategy_pause" in reason for reason in found),
+            ",".join(found),
+        )
         self.check(
             "the feed's order book, data age and exchange status satisfy the unstubbed gate",
             not market_words() and "volatility_input_unavailable" in found,

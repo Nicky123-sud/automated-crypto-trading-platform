@@ -184,6 +184,9 @@ VIEWER_ACCESS_SHA256 = "291dfcf6788966ca861c07cc7479c137ee28bd9fcbf6f564a00dd302
 # TD-70: 0044 (TD-69) is frozen too now that 0046 builds on it.
 EXCHANGE_RULES = BASELINE.with_name("0044_exchange_rules.py")
 EXCHANGE_RULES_SHA256 = "bb66142f9de2a0b4f40f44ead5bad1da61237684be83c008d139d1058ac2485e"
+# S4-28: 0046 (TD-70) is frozen too now that 0050 builds on it.
+LOST_AUTHENTICATOR = BASELINE.with_name("0046_lost_authenticator.py")
+LOST_AUTHENTICATOR_SHA256 = "1198b171c654b557c93bbd76bd052f5574ad723a63515dfeb7105edc0fd4123f"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -832,6 +835,43 @@ def test_viewer_access_migration_is_unchanged() -> None:
 def test_exchange_rules_migration_is_unchanged() -> None:
     content = EXCHANGE_RULES.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == EXCHANGE_RULES_SHA256
+
+
+def test_lost_authenticator_migration_is_unchanged() -> None:
+    content = LOST_AUTHENTICATOR.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
+
+
+def test_the_equity_day_lows_are_filled_and_the_downgrade_restores_the_previous_shape() -> None:
+    """S4-28: 0050 fills in the days from before; its downgrade drops the table and the trigger."""
+    command.downgrade(alembic_config(), "0046")
+    try:
+        before = schema_shape()
+        [(account,)] = owner_execute(
+            "INSERT INTO accounts (display_name) VALUES ('days') RETURNING id"
+        )
+        for kind, equity, at in (
+            ("periodic", 990, "2026-12-01T23:59:59Z"),
+            ("periodic", 980, "2026-12-01T00:00:00Z"),
+            ("start_of_day", 970, "2026-12-01T00:00:00Z"),
+            ("periodic", 995, "2026-12-02T00:00:00Z"),
+        ):
+            owner_execute(
+                "INSERT INTO equity_snapshots (account_id, kind, equity, taken_at, trading_day,"  # noqa: S608
+                f" source) VALUES ('{account}', '{kind}', {equity}, '{at}', '{at[:10]}',"
+                " 'simulated')"
+            )
+        command.upgrade(alembic_config(), "head")
+        assert owner_execute(
+            "SELECT trading_day::text, lowest::int FROM equity_day_lows"  # noqa: S608
+            f" WHERE account_id = '{account}' ORDER BY 1"
+        ) == [("2026-12-01", 980), ("2026-12-02", 995)]
+        assert schema_shape() != before  # the comparison below is not vacuous
+        command.downgrade(alembic_config(), "0046")
+        assert schema_shape() == before
+        owner_execute(f"DELETE FROM equity_snapshots WHERE account_id = '{account}'")  # noqa: S608
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_lost_authenticator_link_restores_the_previous_shape_exactly() -> None:
