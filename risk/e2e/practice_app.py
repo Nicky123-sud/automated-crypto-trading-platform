@@ -23,8 +23,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Final
 
+import practice_bot
 from fastapi import FastAPI, Request, Response
-from riskengine import app, auth, pipeline, practice, store
+from riskengine import app, auth, evidence, pipeline, practice, store
 from riskengine.app import create_app
 from riskengine.checks import PreTrade, StopBounds, steps
 from riskengine.environment import environment_from_env
@@ -33,12 +34,22 @@ from riskengine.limits import Values, limits_from_env, strictest
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
+ROOT: Final = Path(__file__).resolve().parents[2]
+#: What the practice bot runs, from the same files its container mounts (S4-28).
+DEPLOYED: Final = evidence.Deployed(
+    ROOT / "risk" / "e2e" / "strategies",
+    (ROOT / "engine" / "strategy", ROOT / "libs" / "tradecore" / "src" / "tradecore"),
+    practice_bot.IMAGE,
+)
+
 
 def _open_gate(pre: PreTrade) -> PreTrade:
-    """Everything but the approved configuration (S4-23): a request that does not name the one in
-    force meets the closed gate, as in production."""
+    """Everything but the approved configuration (S4-23) and its approved strategy test (S4-28): a
+    request that does not name the one in force, or a bot that runs other code than was tested,
+    meets the closed gate, as in production."""
     bounds = StopBounds(Decimal("0.01"), Decimal("0.05"))
-    return replace(pre, gate_stub_pass=pre.gate_inputs.config_effective is True, stop_bounds=bounds)
+    known = pre.gate_inputs.config_effective is True and pre.gate_inputs.g2_passed is True
+    return replace(pre, gate_stub_pass=known, stop_bounds=bounds)
 
 
 def _twice_the_size(pre: PreTrade, equity: Decimal, *rest: Any) -> steps.Sized | str:
@@ -138,5 +149,6 @@ def _service(**choices: Any) -> FastAPI:
         limits=limits_from_env(os.environ),
         practice_filters=practice.filters_from_env(os.environ),
         environment=environment_from_env,
+        deployed=DEPLOYED,
         **choices,
     )

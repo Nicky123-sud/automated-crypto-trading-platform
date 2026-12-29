@@ -21,6 +21,7 @@ export type AlertsAnswer = components["schemas"]["AlertsOut"];
 export type AlertItem = components["schemas"]["AlertOut"];
 export type AlertHistory = components["schemas"]["AlertHistoryPage"];
 export type AlertCount = components["schemas"]["AlertCountOut"];
+export type SignInNotices = components["schemas"]["NoticesOut"];
 /** Checked where it is used: only a known mode that the API calls verified is ever named. */
 export type EnvironmentAnswer = Record<string, unknown>;
 
@@ -162,5 +163,14 @@ export async function readAlertCount(accountId: string, fetcher: Fetcher = brows
   if (!result.ok) return result;
   return typeof result.data.unseen === "number" && typeof result.data.critical === "number"
     ? { ok: true, data: result.data as unknown as AlertCount }
+    : { ok: false, status: 200, code: "invalid_response" };
+}
+
+/** What changed in the caller's own sign-in details; outside the API's limit of 20 a minute. */
+export async function readSignInNotices(fetcher: Fetcher = browserFetch): Promise<ApiResult<SignInNotices>> {
+  const result = await get("/api/v1/auth/notices", fetcher);
+  if (!result.ok) return result;
+  return typeof result.data.unseen === "number" && Array.isArray(result.data.notices)
+    ? { ok: true, data: result.data as unknown as SignInNotices }
     : { ok: false, status: 200, code: "invalid_response" };
 }

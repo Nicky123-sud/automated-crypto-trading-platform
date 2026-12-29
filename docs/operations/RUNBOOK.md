@@ -139,6 +139,10 @@ DATABASE_URL=<research connection> VERDICT_DATABASE_URL=<verdict_login connectio
 
 It prints each pair with `pass` or `fail` and the record's id and hash. A record permits nothing: a pass counts only once the owner approves a configuration that names it. No service holds the verdict password; keep it out of `infra/compose/.env`.
 
+A pass counts only for exactly the code that was tested. So:
+- **After any update of the files, restart the bot** (`docker compose -f infra/compose/compose.yaml restart freqtrade`). Until then its entries are refused with `strategy_approved_input_unavailable`, or with `strategy_no_g2_pass` if the strategy code itself changed. Its open positions keep their stops and are still closed.
+- A change to the strategy's file, to `engine/strategy`, to `libs/tradecore/src/tradecore` or to the Freqtrade image ends the pass: the strategy test has to run again. **A stray file in one of these folders does the same**, a backup copy or an editor's leftover for example. Remove it and the pass counts again.
+
 ### 6.3 Hardware keys: loss and recovery (Current, S2-05)
 One key lost: sign in, revoke it with the other key (`POST /api/v1/webauthn/credentials/{id}/revoke` with a step-up), then register a replacement (fresh TOTP code plus a step-up with the remaining key).
 
