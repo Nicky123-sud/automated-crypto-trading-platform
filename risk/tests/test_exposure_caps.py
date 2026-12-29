@@ -24,7 +24,7 @@ from riskengine.capital import CapitalState
 from riskengine.checks import Exposure, ExposureCaps, PreTrade, steps
 from riskengine.contracts import ApprovalRequest
 from riskengine.halt import Halt
-from riskengine.limits import Limits, limits_from_env, load_limits, pre_trade
+from riskengine.limits import CEILINGS, Limits, Values, limits_from_env, load_limits, pre_trade
 from riskengine.pipeline import Capital
 from test_pre_trade import BOUNDS, GATE_REFUSES, NOT_HALTED, RECONCILED, RULES, body, good_day
 
@@ -56,7 +56,7 @@ def opened(pre: PreTrade, exposure: Exposure | None) -> PreTrade:
 
 
 def test_the_repository_config_carries_the_approved_values() -> None:
-    assert approved() == Limits(D("0.005"), ExposureCaps(D("0.30"), D("0.60")))
+    assert approved() == Limits(CEILINGS, ExposureCaps(D("0.30"), D("0.60")))
 
 
 @pytest.mark.parametrize("label", ["simulated", "testnet"])
@@ -120,6 +120,7 @@ def decide(
         pre,
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
 
 
@@ -168,6 +169,7 @@ def test_no_approval_ever_exceeds_a_cap_or_the_risk_per_trade(
         opened(pre_trade(approved(), capital.state), exposure),
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
     if decision.decision == "approve":
         assert decision.quantity is not None and decision.risk_amount is not None
@@ -198,6 +200,9 @@ def test_the_service_passes_the_limits_and_still_refuses_at_the_gate(
     async def money(*_: object) -> Capital:
         return Capital(state(), EQUITY)
 
+    async def own(*_: object) -> Values:
+        return CEILINGS
+
     async def active(*_: object) -> bool:
         return True
 
@@ -206,6 +211,7 @@ def test_the_service_passes_the_limits_and_still_refuses_at_the_gate(
         "_reconciliation_of": reconciled,
         "_daily_of": day,
         "_capital_of": money,
+        "_own_values_of": own,
         "_account_active": active,  # TD-38 K-4: read in single-key mode too
     }.items():
         monkeypatch.setattr(service, name, fake)

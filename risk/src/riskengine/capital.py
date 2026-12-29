@@ -8,6 +8,8 @@
 - The **effective floor** is ``max(base floor, stored floor, ratchet floor)``. The stored floor
   never decreases (this module and the database trigger, migration 0015); disabling the ratchet or
   changing the fraction never lowers a floor already reached.
+- An account's own stricter drawdown (TD-67) raises its base floor when a decision is made. It is
+  never written to the stored floor, so going back returns to the platform's 10% (A76).
 
 The ratchet adds protection only: it never changes the 0.5%, 2% or 10% limits.
 """

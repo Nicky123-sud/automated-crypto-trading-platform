@@ -331,6 +331,7 @@ def test_giving_and_ending_at_once_never_leave_access_without_a_line(by: str) ->
                 "DELETE FROM viewer_access WHERE account_id = :a",
                 "DELETE FROM account_memberships WHERE account_id = :a",
                 "DELETE FROM halt_state WHERE account_id = :a",
+                "DELETE FROM account_risk_limits WHERE account_id = :a",
                 "DELETE FROM accounts WHERE id = :a",
             ):
                 clean.execute(text(sql), {"a": account})

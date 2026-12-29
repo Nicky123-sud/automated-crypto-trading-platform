@@ -15,6 +15,7 @@ import pytest
 from riskengine import gate, pipeline
 from riskengine.contracts import ApprovalRequest
 from riskengine.gate import CHECKS, THRESHOLDS, GateConfig, GateInputs, evaluate, load, parse
+from riskengine.limits import CEILINGS
 from test_pre_trade import NOT_HALTED, body, capital, good_day, ready
 
 D = Decimal
@@ -175,7 +176,7 @@ def test_the_repository_config_sets_no_value() -> None:
 def test_production_refuses_every_entry_with_each_checks_reason() -> None:
     request = ApprovalRequest.model_validate(body())
     decision = pipeline.decide(
-        request, NOT_HALTED, good_day(), capital(), ready(gate_stub_pass=False)
+        request, NOT_HALTED, good_day(), capital(), ready(gate_stub_pass=False), limits=CEILINGS
     )
     assert decision.decision == "refuse"
     assert decision.reasons == evaluate(GateConfig(), GateInputs())

@@ -10,6 +10,8 @@ import { reasonText } from "@/features/positions/words";
 import { formatExact, formatPercentExact } from "@/lib/money";
 import { utcSecond } from "@/lib/time";
 
+import { readable } from "./limits";
+
 /** A part of the answer: known with its figures, or the reason why it is not. */
 export type Part<T> = { known: true; data: T } | { known: false; reason: string };
 
@@ -19,6 +21,12 @@ export interface LimitRow {
   inForce: string | null;
   maximum: string;
   own: string;
+}
+
+export interface WaitingChange {
+  id: string;
+  values: string;
+  from: string;
 }
 
 export interface HaltLine {
@@ -54,6 +62,8 @@ export interface RiskReady {
   asOf: string;
   limits: LimitRow[];
   limitsReason: string | null;
+  /** A change of the account's own limits that has not taken effect (TD-67). */
+  waiting: WaitingChange | null;
   equity: Part<{ value: string | null; takenAt: string | null }>;
   daily: {
     use: Part<{ used: string | null; loss: string | null; gain: boolean }>;
@@ -79,11 +89,11 @@ export interface RiskReady {
 export type RiskView = Gate | RiskReady;
 
 const LIMITS = [
-  ["risk_per_trade", "Risk per trade", "of equity"],
-  ["daily_loss", "Loss in one day", "of the equity at the start of the day"],
-  ["max_drawdown", "Maximum drawdown", "of the starting capital"],
-  ["pair_exposure", "Exposure in one pair", "of equity"],
-  ["total_exposure", "Exposure in all pairs", "of equity"],
+  ["risk_per_trade", "Risk per trade", "of equity", true],
+  ["daily_loss", "Loss in one day", "of the equity at the start of the day", true],
+  ["max_drawdown", "Maximum drawdown", "of the starting capital", true],
+  ["pair_exposure", "Exposure in one pair", "of equity", false],
+  ["total_exposure", "Exposure in all pairs", "of equity", false],
 ] as const;
 
 const EVENTS: Record<string, string> = {
@@ -120,16 +130,29 @@ function halt(name: string, row: RiskAnswer["account_halt"] | undefined): HaltLi
 }
 
 function limits(served: RiskAnswer["limits"]): LimitRow[] {
-  return LIMITS.map(([key, name, of]) => {
+  // The API says "unknown" with a word; without the account's row its own value is not known either.
+  const ownKnown = readable(served);
+  return LIMITS.map(([key, name, of, choice]) => {
     const own = served[key].account_value;
+    const none = !choice ? "The same for every account" : ownKnown ? "No stricter value is set" : "UNAVAILABLE";
     return {
       name,
       of,
       inForce: served.status === "known" ? formatPercentExact(served[key].in_force) : null,
       maximum: text(formatPercentExact(served[key].platform_maximum)),
-      own: own === null ? "No stricter value is set" : text(formatPercentExact(own)),
+      own: own === null ? none : text(formatPercentExact(own)),
     };
   });
+}
+
+function waiting(change: RiskAnswer["limits"]["waiting"]): WaitingChange | null {
+  if (!change) return null;
+  const shown = (value: string) => text(formatPercentExact(value));
+  return {
+    id: change.id,
+    values: `risk per trade ${shown(change.risk_per_trade)}, loss in one day ${shown(change.daily_loss)}, maximum drawdown ${shown(change.max_drawdown)}`,
+    from: utcSecond(change.effective_at) ?? "an unknown time",
+  };
 }
 
 function ready(risk: RiskAnswer): RiskReady {
@@ -141,6 +164,7 @@ function ready(risk: RiskAnswer): RiskReady {
     asOf: utcSecond(risk.as_of) ?? "an unknown time",
     limits: limits(risk.limits),
     limitsReason: risk.limits.status === "known" ? null : reasonText(risk.limits.reason),
+    waiting: waiting(risk.limits.waiting),
     equity: part(equity, { value: equity.value, takenAt: utcSecond(equity.taken_at) }),
     daily: {
       use: part(daily, {
