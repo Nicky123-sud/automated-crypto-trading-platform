@@ -18,6 +18,8 @@ export type StartingBalance = Schemas["StartingOut"];
 export type PlatformUser = Schemas["UserOut"];
 export type Invitation = Schemas["InvitationOut"];
 export type PlatformAccount = Schemas["PlatformAccountOut"];
+// S2-26: what is wrong with the machine; the answer names no account.
+export type MachineAlerts = Schemas["MachineAlertsOut"];
 export type AccountStatus = Schemas["AccountStatusOut"];
 // S2-25: the open invitations; the answer never holds a token or an address.
 export type OpenInvitation = Schemas["OpenInvitationOut"];
@@ -125,6 +127,10 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         undefined,
         { account_id: accountId, alert_id: alertId },
       ),
+    /** S2-26: the platform owner, in the admin view. */
+    machineAlerts: () => call<MachineAlerts>(fetcher, "/api/v1/platform/machine-alerts", { method: "GET" }),
+    acknowledgeMachineAlert: (kind: string) =>
+      send<Schemas["AcknowledgeOut"]>("POST", "/api/v1/platform/machine-alerts/{kind}/acknowledge", undefined, { kind }),
     keys: () => call<SecurityKey[]>(fetcher, "/api/v1/webauthn/credentials", { method: "GET" }),
     /** A challenge bound by the API to this session, the action and the payload's hash. */
     challenge: (action: string, payload: Payload) =>

@@ -2889,6 +2889,121 @@
         "title": "LogoutOut",
         "type": "object"
       },
+      "MachineAlertOut": {
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "kind": {
+            "enum": [
+              "backup_failed",
+              "disk_low",
+              "memory_low"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "seen_at": {
+            "format": "date-time",
+            "title": "Seen At",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "warning",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "times": {
+            "title": "Times",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "severity",
+          "opened_at",
+          "seen_at",
+          "times",
+          "resolved_at",
+          "acknowledged_at"
+        ],
+        "title": "MachineAlertOut",
+        "type": "object"
+      },
+      "MachineAlertsOut": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MachineAlertOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "last_round_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Round At"
+          },
+          "watching": {
+            "enum": [
+              "running",
+              "not_running",
+              "no_account"
+            ],
+            "title": "Watching",
+            "type": "string"
+          }
+        },
+        "required": [
+          "watching",
+          "last_round_at",
+          "items",
+          "as_of"
+        ],
+        "title": "MachineAlertsOut",
+        "type": "object"
+      },
       "MarketDataOut": {
         "properties": {
           "checked_at": {
@@ -8497,6 +8612,74 @@
         "summary": "Withdraw Invitation",
         "tags": [
           "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/machine-alerts": {
+      "get": {
+        "operationId": "machine_alerts_api_v1_platform_machine_alerts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineAlertsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Machine Alerts",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/platform/machine-alerts/{kind}/acknowledge": {
+      "post": {
+        "operationId": "acknowledge_machine_alert_api_v1_platform_machine_alerts__kind__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "backup_failed",
+                "disk_low",
+                "memory_low"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcknowledgeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Machine Alert",
+        "tags": [
+          "alerts"
         ]
       }
     },

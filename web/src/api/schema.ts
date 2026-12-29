@@ -998,6 +998,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/machine-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Machine Alerts */
+        get: operations["machine_alerts_api_v1_platform_machine_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/machine-alerts/{kind}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge Machine Alert */
+        post: operations["acknowledge_machine_alert_api_v1_platform_machine_alerts__kind__acknowledge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/users": {
         parameters: {
             query?: never;
@@ -2324,6 +2358,52 @@ export interface components {
              * @constant
              */
             status: "logged_out";
+        };
+        /** MachineAlertOut */
+        MachineAlertOut: {
+            /** Acknowledged At */
+            acknowledged_at: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "backup_failed" | "disk_low" | "memory_low";
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Seen At
+             * Format: date-time
+             */
+            seen_at: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "warning" | "critical";
+            /** Times */
+            times: number;
+        };
+        /** MachineAlertsOut */
+        MachineAlertsOut: {
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Items */
+            items: components["schemas"]["MachineAlertOut"][];
+            /** Last Round At */
+            last_round_at: string | null;
+            /**
+             * Watching
+             * @enum {string}
+             */
+            watching: "running" | "not_running" | "no_account";
         };
         /** MarketDataOut */
         MarketDataOut: {
@@ -5257,6 +5337,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WithdrawnInvitationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    machine_alerts_api_v1_platform_machine_alerts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineAlertsOut"];
+                };
+            };
+        };
+    };
+    acknowledge_machine_alert_api_v1_platform_machine_alerts__kind__acknowledge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "backup_failed" | "disk_low" | "memory_low";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcknowledgeOut"];
                 };
             };
             /** @description Validation Error */

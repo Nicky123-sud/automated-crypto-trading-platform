@@ -205,6 +205,9 @@ G2_RECORDS_SHA256 = "d9532b2e77f9d9920a831834e5693fb70ca00ba743fd033f680b0439440
 # S2-25: 0052 (S2-24) is frozen too now that 0053 builds on it.
 PLATFORM_ACCOUNTS = BASELINE.with_name("0052_platform_accounts.py")
 PLATFORM_ACCOUNTS_SHA256 = "4651539e9a2f7232e780afbedd6f1bcbfc3194475da052571b4ad04eee0a83b1"
+# S2-26: 0053 (S2-25) is frozen too now that 0055 builds on it.
+OPEN_INVITATIONS = BASELINE.with_name("0053_open_invitations.py")
+OPEN_INVITATIONS_SHA256 = "5aef824a250e3b32eecb5a0e9616af82d255b229ca96a92026bd282994b37825"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -879,6 +882,24 @@ def test_g2_records_migration_is_frozen_by_hash() -> None:
 def test_platform_accounts_migration_is_frozen_by_hash() -> None:
     content = PLATFORM_ACCOUNTS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == PLATFORM_ACCOUNTS_SHA256
+
+
+def test_open_invitations_migration_is_frozen_by_hash() -> None:
+    content = OPEN_INVITATIONS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == OPEN_INVITATIONS_SHA256
+
+
+def test_downgrade_of_the_machine_alerts_restores_the_previous_shape_exactly() -> None:
+    """S2-26: 0055's downgrade drops its three functions."""
+    command.downgrade(alembic_config(), "0053")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0053")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_open_invitations_restores_the_previous_shape_exactly() -> None:

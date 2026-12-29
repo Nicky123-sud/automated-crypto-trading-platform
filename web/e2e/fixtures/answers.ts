@@ -17,12 +17,13 @@ import type {
   Metrics,
   NotTrading,
   OrderPage,
+  PlatformActivityPage,
   Portfolio,
   Prices,
   SystemHealth,
 } from "../../src/api/client";
 import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
-import type { ExchangeKeyStatus, OpenInvitation, OwnSessions, PlatformAccount, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
+import type { ExchangeKeyStatus, MachineAlerts, OpenInvitation, OwnSessions, PlatformAccount, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
 export type FixtureState = (typeof STATES)[number];
@@ -401,6 +402,24 @@ const activity: ActivityPage = {
     { reference: "1", at: "2026-01-15T11:00:00.000Z", by: "risk service", description: "Example event", details: { reason: "example" }, severity: "warning", type: "risk" },
   ],
 };
+const platformActivity: PlatformActivityPage = {
+  as_of: T,
+  next_cursor: null,
+  items: [
+    { reference: "4", at: T, by: "platform owner", description: "A user was disabled", details: { result: "ok" }, severity: "critical", type: "access", user_id: "00000000-0000-4000-8000-0000000000c1" },
+    { reference: "3", at: "2026-01-15T11:00:00.000Z", by: "platform owner", description: "An invitation was created", details: {}, severity: "warning", type: "access", user_id: "00000000-0000-4000-8000-0000000000c1" },
+  ],
+};
+const machineAlert = { opened_at: "2026-01-15T11:30:00.000Z", seen_at: T, times: 1, resolved_at: null, acknowledged_at: null };
+const machineAlerts = (state: FixtureState): MachineAlerts => ({
+  watching: state === "stale" ? "not_running" : "running",
+  last_round_at: state === "stale" ? "2026-01-15T11:40:00.000Z" : T,
+  as_of: T,
+  items: [
+    { ...machineAlert, kind: "disk_low", severity: "critical" },
+    { ...machineAlert, kind: "backup_failed", severity: "warning", acknowledged_at: T },
+  ],
+});
 const keys: SecurityKey[] = [
   { id: "k1", label: "Example key", aaguid: null, transports: ["usb"], backup_eligible: false, backup_state: false, created_at: T, last_used_at: null, revoked_at: null, revoked_reason: null },
 ];
@@ -493,6 +512,8 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     "/platform/users": users,
     "/platform/invitations": invitations,
     "/platform/accounts": platformAccounts(state),
+    "/platform/activity": platformActivity,
+    "/platform/machine-alerts": machineAlerts(state),
     [`/accounts/${ACCOUNT_ID}/activity`]: activity,
     [`/accounts/${ACCOUNT_ID}/risk`]: risk(state),
     [`/accounts/${ACCOUNT_ID}/capital`]: capital(state),

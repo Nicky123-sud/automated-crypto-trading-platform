@@ -6,7 +6,7 @@ Messages to your phone are off until you switch them on (below). Until then an a
 ## What runs
 1. The bot tells the risk service every 15 seconds that its loop runs.
 2. The risk service looks at every practice account whose bot it has ever heard, every 10 seconds.
-3. What it finds is stored as an alert. An alert stays until the problem is over **and** the account owner has marked it as seen.
+3. What it finds is stored as an alert. An alert stays until the problem is over **and** the account owner has marked it as seen. The platform owner also sees and marks the alerts about the backups, the disk and the memory on the admin view's first page.
 
 ## The alerts
 

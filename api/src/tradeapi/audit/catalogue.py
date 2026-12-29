@@ -162,6 +162,9 @@ EVENTS: Final[dict[str, Event]] = {
     "admin.invitation.withdrawn": Event(
         "access", "warning", "An invitation was withdrawn", ("result",)
     ),
+    "admin.machine_alert.acknowledged": Event(
+        "system", "info", "An alert about the machine was marked as seen", ("kind",)
+    ),
     "admin.user.disabled": Event("access", "critical", "A user was disabled", ("result",)),
     "admin.user.enabled": Event("access", "warning", "A user was enabled", ("result",)),
     "admin.user.password_reset_link": Event(

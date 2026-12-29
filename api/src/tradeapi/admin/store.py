@@ -62,6 +62,7 @@ log = get_logger("tradeapi.admin")
 AdminAction = Literal[
     "admin.invitation.created",
     "admin.invitation.withdrawn",  # S2-25: details carry the invitation id and the result
+    "admin.machine_alert.acknowledged",  # S2-26: details carry the kind only
     "admin.user.disabled",
     "admin.user.enabled",
     "admin.user.password_reset_link",  # TD-54: details carry the user id and expiry only

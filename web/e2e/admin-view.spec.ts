@@ -30,6 +30,18 @@ test("the platform owner opens the admin view and Backtests, and returns", async
   await dialog.getByRole("button", { name: "Open admin view" }).click();
   await expect(page.getByText("Platform admin view")).toBeVisible();
   await expect(dialog).toHaveCount(0);
+
+  // S2-26: "/" is the platform's own page now, every card has an answer, and nothing of the account stays.
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: "The platform" })).toBeVisible();
+  await expect(main.getByRole("heading", { level: 1, name: /^Overview/ })).toHaveCount(0);
+  for (const title of ["Halts", "Services", "Backups, disk and memory", "Accounts"]) {
+    await expect(main.getByRole("region", { name: title, exact: true })).toBeVisible();
+  }
+  await expect(main.getByText(/^Checking/)).toHaveCount(0);
+  await expect(main.getByText("It could not be read")).toHaveCount(0);
+  await expect(main.getByRole("table", { name: "Latest activity" })).toBeVisible();
+  await expect(main.getByText("USDT")).toHaveCount(0);
   await backtests.click();
   await expect(page).toHaveURL(/\/backtests$/);
   await expect(page.getByText(/not permitted|not available in this view/i)).toHaveCount(0);
@@ -40,6 +52,8 @@ test("the platform owner opens the admin view and Backtests, and returns", async
   await dialog.getByRole("button", { name: "Return to account view" }).click();
   await expect(open).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: /^Overview/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "The platform" })).toHaveCount(0);
   await expect(backtests).toHaveCount(0);
 });
 

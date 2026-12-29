@@ -39,7 +39,7 @@ from tradeapi.errors import ApiError
 from tradeapi.owner.stepup import authz_of
 from tradeapi.rbac import Declaration, requires
 
-__all__ = ["DEFAULT_LIMIT", "MAX_LIMIT", "router"]
+__all__ = ["DEFAULT_LIMIT", "MAX_LIMIT", "platform_read_router", "router"]
 
 MAX_LIMIT: Final = 100
 DEFAULT_LIMIT: Final = 50
@@ -55,6 +55,8 @@ UNAVAILABLE: Final = ApiError(
 )
 
 router = APIRouter(prefix="/api/v1", tags=["activity"], dependencies=[Depends(rate_limit)])
+# Without the login limiter, as in TD-10: the platform home reads it (S2-26).
+platform_read_router = APIRouter(prefix="/api/v1", tags=["activity"])
 
 # Fully literal statements: bound values only. Rows are written under one lock (the hash chain), so
 # the id is also the order in time, and paging by id alone never skips or repeats a row.
@@ -219,7 +221,7 @@ async def account_activity(account_id: UUID, request: Request, wanted: Wanted) -
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
-@router.get(
+@platform_read_router.get(
     "/platform/activity",
     response_model=PlatformActivityPage,
     dependencies=[requires(Declaration.PLATFORM_OWNER)],

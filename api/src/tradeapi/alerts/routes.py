@@ -46,7 +46,7 @@ from tradeapi.orders.routes import (
 from tradeapi.owner.stepup import authz_of, user_of
 from tradeapi.rbac import Authz, Declaration, requires
 
-__all__ = ["MACHINE", "WATCH_AGE", "count_router", "router"]
+__all__ = ["MACHINE", "WATCH_AGE", "count_router", "router", "watching"]
 
 router = APIRouter(prefix="/api/v1/accounts", tags=["alerts"], dependencies=[Depends(rate_limit)])
 count_router = APIRouter(prefix="/api/v1/accounts", tags=["alerts"])
@@ -143,7 +143,7 @@ def _mine(authz: Authz, account_id: UUID) -> dict[str, object]:
     }
 
 
-def _watching(last_round: datetime | None, now: datetime) -> Literal["running", "not_running"]:
+def watching(last_round: datetime | None, now: datetime) -> Literal["running", "not_running"]:
     fresh = last_round is not None and now - last_round <= WATCH_AGE
     return "running" if fresh else "not_running"
 
@@ -159,7 +159,7 @@ async def list_alerts(account_id: UUID, request: Request) -> JSONResponse:
     except (DBAPIError, OSError):
         raise UNAVAILABLE from None
     out = AlertsOut(
-        watching=_watching(watch.last_round, watch.now),
+        watching=watching(watch.last_round, watch.now),
         last_round_at=watch.last_round,
         items=[AlertOut(**row) for row in rows],
         as_of=watch.now,
@@ -205,7 +205,7 @@ async def count_alerts(account_id: UUID, request: Request) -> JSONResponse:
     except (DBAPIError, OSError):
         raise UNAVAILABLE from None
     out = AlertCountOut(
-        watching=_watching(watch.last_round, watch.now),
+        watching=watching(watch.last_round, watch.now),
         unseen=found.unseen,
         critical=found.critical,
         as_of=watch.now,

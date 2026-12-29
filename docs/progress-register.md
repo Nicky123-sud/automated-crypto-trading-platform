@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S2-26 (#492): the admin view opens on the state of the whole platform (Claude Code, cloud session)
+- **Objective:** opening the admin view answers "is anything wrong, and where do I act?".
+- **Implementation completed:** `/` in the admin view is the page **The platform**: cards for halts, services, machine alerts, accounts, users and open invitations, and the last ten platform events. Migration 0055 and `GET /api/v1/platform/machine-alerts` with `POST .../{kind}/acknowledge` for the platform owner. The account's Overview is unchanged.
+- **Technical decisions:** the monitor stores a machine alert once for each watched account, so the copies are shown as one row and marked together. While no practice bot was ever heard nobody checks the machine, and the card says so. The platform owner's reads of users, accounts, invitations and activity no longer count towards the 20 sign-in requests per minute (as `GET /auth/session`, TD-10): going back to the home page four times in a minute would otherwise have locked the owner out of signing in.
+- **Files changed:** `db/migrations/versions/0055_machine_alerts.py`, `api/src/tradeapi/alerts/`, `api/src/tradeapi/admin/routes.py`, `api/src/tradeapi/audit/`, `web/src/features/admin-home/`, shell, tests, SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE, SECURITY_CONTROLS, THREAT_MODEL (B-37), DESIGN_SYSTEM, RUN_IN_BROWSER, MONITORING_AND_ALERTING.
+- **Tests executed:** see the pull request.
+- **Security findings:** none open.
+- **Known limitations:** only the platform owner has machine alerts and most cards; the "platform administrator" role sees the services card only, and nobody can be given that role today.
+- **Outstanding dependencies:** S2-24 and S2-25 (stacked on them); independent review and the owner's merge word (critical: access rights, a migration with grants, a rate-limit change).
+- **Next recommended task:** S2-27 (#493).
+
 ## 2026-12-29 S2-25 (#491): the platform owner sees the open invitations and withdraws one (Claude Code, cloud session)
 - **Objective:** an invitation sent to the wrong person can be taken back.
 - **Implementation completed:** migration 0053 (`invitations.withdrawn_at`, `platform_invitations`, `platform_withdraw_invitation`); `GET /api/v1/platform/invitations`; `POST .../{id}/withdraw` with the new step-up action `platform.invitation.withdraw`; the list **Open invitations** on the Users page.

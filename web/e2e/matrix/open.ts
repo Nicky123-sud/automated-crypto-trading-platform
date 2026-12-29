@@ -34,6 +34,7 @@ export const OTHER_SCREENS: readonly Screen[] = [
   { name: "settings", path: "/settings", view: "viewer", heading: /^Settings/ },
   { name: "read-only-access", path: "/read-only-access", view: "viewer", heading: /^Read-only access/ },
   { name: "exchange-key", path: "/exchange-key", view: "viewer", heading: /^Exchange key/ },
+  { name: "admin-home", path: "/", view: "admin", heading: /^The platform/ },
   { name: "users", path: "/users", view: "admin", heading: /^Users and invitations/ },
   { name: "accounts", path: "/accounts", view: "admin", heading: /^Accounts/ },
   { name: "practice-balance", path: "/practice-balance", view: "admin", heading: /^Practice balance/ },

@@ -6,7 +6,7 @@ import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useState } f
 import { createClient } from "@/api/client";
 import { BellClient } from "@/features/notifications/BellClient";
 
-import { ActiveAccountContext } from "./active-account";
+import { ActiveAccountContext, ViewContext } from "./active-account";
 import { SessionChangedContext } from "./session-changed";
 import { STOP_PAGE } from "./nav";
 import { Shell, type ShellView } from "./Shell";
@@ -70,6 +70,8 @@ export function ShellClient({ children }: { children: ReactNode }) {
   // account's data nor an answer still on its way for it can show under the new one.
   // Parts that end up next to each other in <main> need different keys: with the same key React loses
   // track of one of them, and a halt banner stayed on screen after the halt was lifted.
+  // The view is part of the key: "/" is one page in the account view and another in the admin view.
+  const context = view.kind === "ready" ? view.context : "viewer";
   const account = active?.account_id ?? "none";
   // The halt endpoint answers in the account view only (the API refuses it to the admin view).
   const halt = view.kind !== "ready" || path === "/" || path === STOP_PAGE.href ? null : view.context === "viewer" ? (
@@ -83,9 +85,11 @@ export function ShellClient({ children }: { children: ReactNode }) {
     ) : null;
   return (
     <Shell view={view} onSwitch={onSwitch} path={path} status={<StatusBarClient key={account} />} bell={bell} halt={halt}>
-      <Fragment key={`page-${account}`}>
+      <Fragment key={`page-${context}-${account}`}>
         <SessionChangedContext value={sessionChanged}>
-          <ActiveAccountContext value={active ?? null}>{children}</ActiveAccountContext>
+          <ActiveAccountContext value={active ?? null}>
+            <ViewContext value={context}>{children}</ViewContext>
+          </ActiveAccountContext>
         </SessionChangedContext>
       </Fragment>
     </Shell>

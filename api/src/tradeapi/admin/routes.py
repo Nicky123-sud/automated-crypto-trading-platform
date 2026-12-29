@@ -1,6 +1,7 @@
 """Invitations and user administration, API only (S2-13a; the screens are S2-13b).
 
-Under ``/api/v1``, with the per-client rate limit and, on every write, the CSRF check:
+Under ``/api/v1``, with the CSRF check on every write, and the per-client rate limit on everything
+but the platform owner's own reads (S2-26):
 
 - ``POST auth/accept-invitation`` (``public``; decision 3): token, email and password. Creates the
   user, their own new account (halted, like every new account), the ``account_owner`` membership and
@@ -76,6 +77,7 @@ __all__ = [
     "INVITATION_TTL_HOURS",
     "accounts_router",
     "invite_router",
+    "platform_read_router",
     "platform_router",
 ]
 
@@ -109,6 +111,9 @@ invite_router = APIRouter(prefix="/api/v1/auth", tags=["auth"], dependencies=[De
 platform_router = APIRouter(
     prefix="/api/v1/platform", tags=["platform"], dependencies=[Depends(rate_limit)]
 )
+# Signed-in reads of the platform owner, without the login limiter (as in TD-10): the platform home
+# reads them all at once, and must not spend the budget of the sign-in (S2-26).
+platform_read_router = APIRouter(prefix="/api/v1/platform", tags=["platform"])
 accounts_router = APIRouter(
     prefix="/api/v1/accounts", tags=["accounts"], dependencies=[Depends(rate_limit)]
 )
@@ -384,7 +389,7 @@ async def invite(body: StepUpBody, request: Request) -> JSONResponse:
     )
 
 
-@platform_router.get(
+@platform_read_router.get(
     "/invitations",
     response_model=list[OpenInvitationOut],
     dependencies=[requires(Declaration.PLATFORM_OWNER)],
@@ -436,7 +441,7 @@ async def withdraw_invitation(
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
-@platform_router.get(
+@platform_read_router.get(
     "/users", response_model=list[UserOut], dependencies=[requires(Declaration.PLATFORM_OWNER)]
 )
 async def users(request: Request) -> JSONResponse:
@@ -499,7 +504,7 @@ async def user_status(user_id: UUID, body: StepUpBody, request: Request) -> JSON
     return JSONResponse(out.model_dump(mode="json"), headers=NO_STORE)
 
 
-@platform_router.get(
+@platform_read_router.get(
     "/accounts",
     response_model=list[PlatformAccountOut],
     dependencies=[requires(Declaration.PLATFORM_OWNER)],

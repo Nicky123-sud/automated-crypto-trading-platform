@@ -67,20 +67,26 @@ function about(kind: string, detail: string | null): string | null {
   return plain(detail);
 }
 
-function status(item: AlertItem): string {
+/** The words for a kind of alert; one we have none for is shown as it came. */
+export function alertWords(kind: string): readonly [what: string, advice: string | null] {
+  const known = Object.hasOwn(KINDS, kind) ? KINDS[kind] : undefined;
+  return known ?? [plain(kind), null];
+}
+
+export function alertStatus(item: Pick<AlertItem, "resolved_at" | "acknowledged_at">): string {
   if (item.resolved_at === null) return item.acknowledged_at === null ? "Still true, not seen yet" : "Still true, seen";
   return item.acknowledged_at === null ? "Over, not seen yet" : "Over, seen";
 }
 
 function row(item: AlertItem): AlertRow {
-  const known = Object.hasOwn(KINDS, item.kind) ? KINDS[item.kind] : undefined;
+  const [what, advice] = alertWords(item.kind);
   return {
     key: item.id,
-    what: known?.[0] ?? plain(item.kind),
-    advice: item.resolved_at === null ? (known?.[1] ?? null) : null,
+    what,
+    advice: item.resolved_at === null ? advice : null,
     about: about(item.kind, item.detail),
     severity: SEVERITIES[item.severity] ?? plain(item.severity),
-    status: status(item),
+    status: alertStatus(item),
     seen: item.acknowledged_at !== null,
     opened: text(utcSecond(item.opened_at)),
     lastFound: text(utcSecond(item.seen_at)),

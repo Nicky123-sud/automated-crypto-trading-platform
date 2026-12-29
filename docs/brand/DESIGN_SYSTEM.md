@@ -220,7 +220,7 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 ### Sidebar (13 items, owner's order)
 | Item | State when this was written (25 Dec 2026) | Built by |
 |---|---|---|
-| Overview | Live (`/`) | S2-15e #285 restyles it |
+| Overview | Live (`/`): the active account in the account view, "The platform" in the admin view | S2-15e #285 restyles it, S2-26 #492 (admin view) |
 | Markets | Live (`/markets`) | S2-18 #291 |
 | Strategies | Live (`/strategies`) | S2-20 #293 (read), S3-09b #55 (propose, approve, cancel, withdraw) |
 | Research & backtests (under Strategies) | Live (`/backtests`) | S2-15k #286 restyles it |
