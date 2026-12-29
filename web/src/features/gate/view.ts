@@ -31,6 +31,7 @@ const KNOWN: Record<string, string> = {
   regime_not_validated_rule_proposed:
     "The regime is not one the strategy was validated in (the sideways rule is still proposed)",
   regime_not_validated: "The regime is not one the strategy was validated in",
+  regime_not_tested: "The strategy's own approved test does not support this regime",
   volatility_out_of_band: "Volatility outside the validated band",
   spread_too_wide: "Spread wider than the limit",
   depth_too_thin: "Order book too thin",

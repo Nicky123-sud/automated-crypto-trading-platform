@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S4-28 (#426), ADR-019 question 7: the gate asks both lists of market types (Claude Code, cloud session)
+
+- **Objective:** a strategy may trade only in the market types of its own passed test, and only if the approved list allows them too (the owner's choice of 29 December, A78).
+- **Implementation completed:** the gate's regime check needs the present regime, the approved list and the tested list. Each list refuses with its own reason; a missing input refuses as unavailable. The dashboard has words for the new reason `regime_not_tested`.
+- **Files changed:** `risk/src/riskengine/gate/__init__.py`, `web/src/features/gate/view.ts`, tests, ADR-019.
+- **Tests executed and results (VERIFIED, local):** permission gate and pre-trade tests 106 passed; web gate tests 6 passed.
+- **Security findings:** none; the change can only refuse more.
+- **Known limitations:** nothing fills the present regime or the tested list. Both need the rule of #223, which the owner has not decided. Until then every entry is refused here.
+- **Outstanding dependencies:** #223; part 3 of question 3.
+- **Next recommended task:** the round-trip cost, once the owner answers question 2.
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 3: the risk service checks the test and the running code (Claude Code, cloud session)
 
 - **Objective:** the permission gate's `g2_passed` and `expected_edge` come from the approved record, never from the bot.
