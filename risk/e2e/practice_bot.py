@@ -56,7 +56,7 @@ def bot_command(root: PurePath, config: object, data: object, network: str) -> l
         "TRADEPLAT_STRATEGIES": "/strategies",
     }
     return [
-        *("run", "-d", "--name", BOT, "--network", network, "--tmpfs", "/tmp"),  # noqa: S108
+        *("run", "-d", "--name", BOT, "--network", network, "--tmpfs", "/tmp"),  # noqa: S108 # nosec B108
         *("--cap-drop", "ALL", "--security-opt", "no-new-privileges:true"),  # as in compose
         *[part for source, target in mounts.items() for part in ("-v", f"{source}:{target}")],
         *[part for name, value in env.items() for part in ("-e", f"{name}={value}")],
