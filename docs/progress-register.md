@@ -82,6 +82,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** critical (risk engine, order path, a migration): an independent review and the owner's "merge N".
 - **Next recommended task:** #426, the four inputs the owner approved.
 
+## 2026-12-29 TD-77 (#475): an old halt banner no longer stays on screen (Claude Code, cloud session)
+- **Objective:** the dashboard shows one halt banner, and it always says what the backend says now.
+- **Implementation completed:** in the shell the halt banner and the page had the same React key inside `<main>`; each now has its own, still with the account in it. A person could see the banner twice, and an old "Account: HALTED" after the halt was lifted, until a reload.
+- **Technical decisions:** the failing test on PR #474 (`shell.spec.ts:32`) was right, so it is unchanged. The new test uses made-up answers, because the seeded backend's halt cannot be lifted in the middle of a test.
+- **Files changed:** `web/src/features/shell/ShellClient.tsx`, `web/e2e/matrix/halt-banner.spec.ts`, the ticket, the backlog.
+- **Tests executed (VERIFIED, cloud session, production build):** the new test failed 10 of 10 times without the change and passed 10 of 10 with it; two banners in 9 of 14 page changes before, 0 of 14 after. Web suite 1091 passed; lint, types and governance check clean.
+- **Security findings:** none. In the runs a real halt was always shown, and the backend enforces it without this banner.
+- **Known limitations:** the seeded browser tests and the page pictures run only in CI.
+- **Outstanding dependencies:** none. The independent review passed at `1904c56`; the owner's "merge N".
+- **Next recommended task:** #447 Parts A and B, then #464, once the owner has decided on them.
+
 ## 2026-12-28 TD-70 (#450): a way back in after losing the authenticator app (Claude Code, cloud session)
 - **Objective:** a person without their authenticator app gets a new one, and keeps their account, after the platform owner has checked who they are.
 - **Implementation completed:** the platform owner makes a one-time link with their security key; the person gives their password, confirms with their own security key if they have one, and types a code from the new app. Migration 0046 (`authenticator_resets`, `login_link_uses`, `totp_secrets.replaced_at`, eight functions for `api_app`), three routes, the page, a button on Users and invitations, a line at the sign-in code step, and a notice at the first sign-in afterwards and on Settings.
