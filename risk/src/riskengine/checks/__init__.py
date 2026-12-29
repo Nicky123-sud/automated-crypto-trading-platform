@@ -108,6 +108,8 @@ class PreTrade:
     fee_rate: Decimal = MIN_FEE_RATE
     stop_bounds: StopBounds | None = None
     rules: Mapping[str, SymbolRules] = field(default_factory=dict)  # exchange filters per pair
+    # TD-69: why the exchange's own rules do not confirm ours for this pair; refuses if set.
+    rules_refusal: str | None = None
     exposure: Exposure | None = None
     caps: ExposureCaps | None = None  # set only for simulated and testnet accounts (A72)
     # S4-06 Part A: the permission gate's approved thresholds (an empty, unapproved config: every

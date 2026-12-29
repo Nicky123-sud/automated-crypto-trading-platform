@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "code": "630     spec = importlib.util.spec_from_file_location(f\"_m_{filename[:4]}\", _HERE / filename)\n631     assert spec is not None and spec.loader is not None  # noqa: S101\n632     module = importlib.util.module_from_spec(spec)\n",
+      "col_offset": 4,
+      "end_col_offset": 55,
+      "filename": "db/migrations/versions/0009_crypto_shredding.py",
+      "issue_confidence": "HIGH",
+      "issue_cwe": {
+        "id": 703,
+        "link": "https://cwe.mitre.org/data/definitions/703.html"
+      },
+      "issue_severity": "LOW",
+      "issue_text": "Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.",
+      "line_number": 631,
+      "line_range": [
+        631
+      ],
+      "more_info": "https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html",
+      "test_id": "B101",
+      "test_name": "assert_used"
+    }
+  ]
+}

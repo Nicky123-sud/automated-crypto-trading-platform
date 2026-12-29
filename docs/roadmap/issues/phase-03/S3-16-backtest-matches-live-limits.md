@@ -39,6 +39,8 @@ Both candidates are written for 5m candles, so on 5m the bot would refuse nearly
 
 **Part B, what was built.** The target is gone: a trend strategy earns from its few long moves, and a target that scales with the stop would be a fourth value to choose. The report of every backtest now counts refused entries by reason (`entries_refused`) and lists what is not simulated (`not_simulated`): the daily pause, the halt at the drawdown floor and the permission gate. Each of those can only stop entries, but a stopped entry can make room for a later one, so practice may trade differently and not only less. Since TD-71 (#451) the daily pause is simulated. The count is of tries: a signal that lasts is tried again on every candle.
 
+**The exchange's order rules (28 Dec 2026).** Binance changed BNB/USDT's price step from 0.01 to 0.1 after the snapshot of 9 Dec 2026. The judged runs use the snapshot of 28 Dec (`backtest/markets/`), taken before any of them, because they should answer whether a strategy works under the rules it would trade with now. The whole period uses it, so past BNB prices are rounded more coarsely than they were; the difference weighs more where BNB was cheap. Every report names its snapshot and each pair's price step.
+
 ## Implementation scope
 **In:** the steps above, their tests and documentation.
 **Out:** Tuning a strategy until it passes; any change to a limit or to a gate's criteria. Any live mode, production credential or host, real money, risk-limit change or cloud spend.

@@ -175,13 +175,20 @@ Through the API, as the platform owner in the admin context (`POST /api/v1/auth/
 | List users (status only) | `GET /api/v1/platform/users` | none |
 | Disable or enable a user | `PATCH /api/v1/platform/users/{id}` `{"payload": {"user_id", "disabled"}}` | `platform.user.disable` / `.enable`, `DISABLE USER` / `ENABLE USER` |
 | Password-reset link | `POST /api/v1/platform/users/{id}/password-reset` `{"payload": {"user_id"}}` | `platform.user.password_reset`, `RESET PASSWORD` |
+| New-authenticator link | `POST /api/v1/platform/users/{id}/authenticator-reset` `{"payload": {"user_id"}}` | `platform.user.totp_reset`, `RESET AUTHENTICATOR` |
 | Disable or enable an account | `PATCH /api/v1/platform/accounts/{id}` `{"payload": {"account_id", "status"}}` | `platform.account.disable` / `.enable`, `DISABLE ACCOUNT` / `ENABLE ACCOUNT` |
 
 - The invitation answer holds the token **once**. Send the link (`accept_path`, a `#token=` fragment) to the person yourself over a private channel; it expires after 72 hours and works once. If it leaks before use, invite again; the old link stays usable until it expires (no revoke call yet).
 - The invited person accepts with the token, their email and a password, scans the TOTP URI, signs in, and registers a hardware key. Their new account starts **halted**; clearing it is the owner's decision and needs the halt-clearing procedure (section 2), not this one.
 - Disabling a user ends their sessions and device cookies at once. Disabling an account halts it; enabling it again leaves it halted.
-- **Forgotten password:** first make sure the request is really from that person (call them). Then **Users and invitations**, **Reset password** beside the user. Copy the link and send it privately. It works once, for 24 hours, and only with their email and their own authenticator code. A person who also lost their authenticator cannot use it. Your own password is reset with `bootstrap_owner --reset` instead.
-- Account owners grant or revoke viewers themselves (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
+- **Forgotten password:** first make sure the request is really from that person (call them). Then **Users and invitations**, **Reset password** beside the user. Copy the link and send it privately. It works once, for 24 hours, and only with their email and their own authenticator code. A person who also lost their authenticator cannot use it: see the next point. Your own password is reset with `bootstrap_owner --reset` instead.
+- **Lost authenticator (TD-70).** A new authenticator is the most powerful thing you can hand out, above all for a login without a security key. Before you make the link:
+  1. Speak to the person, by phone or face to face, on a number or in a way you **already** had. Never use a number or address given in the request, and never act on an email or a message alone.
+  2. Ask why, and whether their phone was stolen. If it was, disable the user first; enable them again when you have spoken to them.
+  3. If they also lost their security key, remove it first with `bootstrap_owner webauthn-reset --email` on your computer. The link needs the key as long as one is registered.
+
+  Then **Users and invitations**, **New authenticator** beside the user. Send the link privately. It works once, for 1 hour, with their email, their password and their own security key if they have one. The old app works until they type a code from the new one. If they forgot the password as well, wait 24 hours between the two links: the API refuses to make the second one earlier. Afterwards ask them to register a security key if they have none. Your own authenticator is replaced with `bootstrap_owner --reset` instead.
+- Account owners give and end read-only access themselves, in the dashboard under **Settings > Read-only access** (TD-68), or through the API (`POST /api/v1/accounts/{id}/viewers`, step-up `account.viewer.grant` / `.revoke`); the answer is always 202 `request_recorded` (it never says whether the email is registered; the audit row has the outcome), at most 10 attempts per hour per account owner.
 
 ### 8.3 Erase a user's personal data (Current, TD-07)
 In the dashboard: **Users and invitations**, then **Erase** beside the user. The page shows the reference once; record it as in step 3. Through the API, as the platform owner in the admin context, with a registered hardware key:
@@ -196,11 +203,12 @@ Erasure is irreversible. It disables the user, ends their sessions, deletes thei
 Before `alembic upgrade head` reaches 0009 on a database with users: add `PII_KEK` to `infra/compose/.env` (generation command in `.env.example`), back it up offline, and run the migration with `PII_KEK` and `AUTH_HMAC_KEY` exported (`set -a; . infra/compose/.env; set +a`). The migration encrypts every existing email and owned account name in place and aborts, changing nothing, if a key is missing. Then restart the API (it refuses to start without `PII_KEK`).
 
 ### 8.5 Stored market data: start, stop and gap repair (Current, S3-15)
-Two opt-in services keep public market data: `candles` (closed candles of all six timeframes, every minute) and `recorder` (order books every 5 seconds, all trades). They use no exchange key, and nothing that trades reads what they store.
+Two opt-in services keep public market data: `candles` (closed candles of all six timeframes, every minute) and `recorder` (order books every 5 seconds, all trades). They use no exchange key, and neither can trade. **Practice entries need `candles`:** the permission gate measures volatility from them (S4-28) and refuses the entry when they are not current. Nothing that trades reads what `recorder` stores.
 
 - **On:** `.\afrikafx.cmd market-data`. It is remembered: `start` brings them back. **Off:** `.\afrikafx.cmd market-data --off`. What is recorded stays.
 - **State:** `.\afrikafx.cmd status` has a `Market data` line; then `logs candles` and `logs recorder`.
 - **Gap repair is automatic.** On start and once a day the whole stored history is checked. Missing candles are read again from Binance. An empty database gets the last 30 days; load older history with `python -m engine.downloader`, and the service checks that too.
+- **Is it current?** The System Health page says so for each pair and series, at the latest 5 minutes after a service stopped, together with what is still missing (TD-66).
 - **What stays missing** is in `market_data_gaps` with an empty `closed_at`: a candle the exchange never had (looked for again every day), and order books or trades from a time when the recorder was away. Those cannot be read again. The trades missing are counted exactly, by their numbers.
 - **Is everything there since a given time?** `uv run python -m engine.marketdata.check --since 2026-12-27T12:00:00+00:00` with `DATABASE_URL` set as in 6.1. Exit code 0 means yes.
 - **The proof run:** `.\afrikafx.cmd market-data --test-hours 24` breaks both services off for ten minutes half way, and writes a report into `reports/market-data/`.

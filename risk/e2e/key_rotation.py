@@ -26,7 +26,7 @@ from __future__ import annotations
 import os
 import secrets
 import shutil
-import subprocess
+import subprocess  # fixed arguments, no shell  # nosec B404
 import sys
 import time
 from pathlib import Path
@@ -65,7 +65,7 @@ def docker() -> str:
 
 
 def compose(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 - fixed arguments; keys only in the environment
+    return subprocess.run(  # noqa: S603 - fixed arguments; keys only in the environment # nosec B603
         [docker(), "compose", *COMPOSE, *args],
         env=env,
         capture_output=True,

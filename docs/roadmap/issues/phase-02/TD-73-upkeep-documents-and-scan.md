@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-73 |
 | Phase | 2: Backend and owner dashboard |
-| State | Part A (the documents): **READY** (marked by Claude Web on 28 Dec 2026). Part B (the scan of the chaos scripts): **READY** (28 Dec 2026, for the security thread) |
+| State | **DONE**: Part B (the scan) in PR #469, `7c14662`; Part A (the documents) in the pull request that brings this line |
 | GitHub | #453 |
 | Labels | `priority:low`, `type:documentation`, `area:devops` |
 | Depends on | None |

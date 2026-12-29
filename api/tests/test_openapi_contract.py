@@ -24,6 +24,8 @@ def test_the_committed_openapi_schema_is_current() -> None:
         "/api/v1/prices",
         "/api/v1/portfolio",
         "/api/v1/halt",
+        "/api/v1/halt/all",
         "/api/v1/metrics",
+        "/api/v1/system/market-data",
     ):
         assert path in current

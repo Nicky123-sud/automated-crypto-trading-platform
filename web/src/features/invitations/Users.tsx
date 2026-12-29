@@ -48,6 +48,12 @@ const LINK_WORDS = {
     label: "Password-reset link",
     warning: "Be sure it is really them who asked, and send it in a private message. They also need their authenticator code.",
   },
+  authenticator: {
+    region: "New link for a lost authenticator",
+    label: "New-authenticator link",
+    warning:
+      "Send it only after you have spoken to them, in a private message. They also need their password and, if they have one, their security key.",
+  },
 } as const;
 
 export function PrivateLink({ link, onDone }: { link: OneTimeLink; onDone?: () => void }) {
@@ -72,10 +78,11 @@ interface ListProps {
   view: UsersView;
   onStatus?: (row: UserRow, disable: boolean) => void;
   onReset?: (row: UserRow) => void;
+  onLost?: (row: UserRow) => void;
   onErase?: (row: UserRow) => void;
 }
 
-export function UserList({ view, onStatus, onReset, onErase }: ListProps) {
+export function UserList({ view, onStatus, onReset, onLost, onErase }: ListProps) {
   if (view.kind === "unavailable") {
     return (
       <section className="panel" role="alert" aria-label="Unavailable">
@@ -109,9 +116,14 @@ export function UserList({ view, onStatus, onReset, onErase }: ListProps) {
                     {user.state === "Disabled" ? "Enable" : "Disable"}
                   </Button>
                   {user.state === "Active" ? (
-                    <Button aria-label={`Reset password of ${user.name}`} onClick={() => onReset?.(user)}>
-                      Reset password
-                    </Button>
+                    <>
+                      <Button aria-label={`Reset password of ${user.name}`} onClick={() => onReset?.(user)}>
+                        Reset password
+                      </Button>
+                      <Button aria-label={`New authenticator for ${user.name}`} onClick={() => onLost?.(user)}>
+                        New authenticator
+                      </Button>
+                    </>
                   ) : null}
                   <Button variant="destructive" aria-label={`Erase ${user.name}`} onClick={() => onErase?.(user)}>
                     Erase

@@ -25,3 +25,15 @@ test("system health: services as reported, and a user without a bot sees UNVERIF
   await expect(services.getByRole("row", { name: /^Database healthy/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Trading bot" })).toContainText("UNVERIFIED");
 });
+
+test("system health: market data services that are off are never called current", async ({ page }) => {
+  await page.goto("/system-health");
+  const data = page.getByRole("region", { name: "Market data" });
+  for (const [name, rows] of [["Stored candles", 18], ["Order books and trades", 6]] as const) {
+    const service = data.getByRole("region", { name });
+    await expect(service).toContainText("Not running: nothing was completed in the last 5 minutes.");
+    await expect(service.getByRole("rowheader")).toHaveCount(rows);
+    await expect(service.getByRole("row", { name: /not running never/ })).toHaveCount(rows);
+  }
+  await expect(data.getByText("current", { exact: true })).toHaveCount(0);
+});

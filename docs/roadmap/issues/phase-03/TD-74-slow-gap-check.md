@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-74 |
 | Phase | 3: Trading research and backtesting |
-| State | **IN REVIEW** (READY by Claude Web on 29 Dec 2026, built the same day; waits for the owner's "merge N") |
+| State | **IN REVIEW** (READY by Claude Web on 29 Dec 2026, built the same day; the owner approved the merge on 29 Dec 2026) |
 | GitHub | #464 |
 | Labels | `priority:high`, `type:bug`, `area:trading` |
 | Depends on | S3-15 (#324, DONE in code) |

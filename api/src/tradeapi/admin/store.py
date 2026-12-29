@@ -35,17 +35,21 @@ __all__ = [
     "Invitation",
     "NewUser",
     "UserListRow",
+    "ViewerRow",
     "accept_invitation",
+    "create_authenticator_reset",
     "create_invitation",
     "create_password_reset",
+    "end_viewer",
     "erase_user",
+    "grant_viewer",
     "invitation_account_name",
     "list_users",
+    "list_viewers",
     "purge_invitation_names",
     "record_admin",
     "set_account_status",
     "set_user_disabled",
-    "set_viewer",
 ]
 
 log = get_logger("tradeapi.admin")
@@ -55,6 +59,7 @@ AdminAction = Literal[
     "admin.user.disabled",
     "admin.user.enabled",
     "admin.user.password_reset_link",  # TD-54: details carry the user id and expiry only
+    "admin.user.authenticator_reset_link",  # TD-70: the same
     "admin.account.disabled",
     "admin.account.enabled",
     "account.viewer.granted",
@@ -101,6 +106,14 @@ class UserListRow:
     disabled: bool
     erased: bool
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class ViewerRow:
+    id: UUID
+    email: str | None  # None: removed when the person was erased, or never recorded (earlier)
+    earlier: bool
+    granted_at: datetime
 
 
 @dataclass(frozen=True)
@@ -206,6 +219,19 @@ async def create_password_reset(
     return str(row[0]), row[1]
 
 
+async def create_authenticator_reset(
+    conn: AsyncConnection, actor: UUID, target: UUID, token_hash: str
+) -> tuple[str, datetime | None]:
+    """TD-70: the result, and the expiry of the new link when there is one."""
+    row = (
+        await conn.execute(
+            text("SELECT result, expires_at FROM platform_create_authenticator_reset(:a, :u, :t)"),
+            {"a": actor, "u": target, "t": token_hash},
+        )
+    ).one()
+    return str(row[0]), row[1]
+
+
 async def set_account_status(
     conn: AsyncConnection, actor: UUID, target: UUID, status: Literal["active", "disabled"]
 ) -> str:
@@ -216,16 +242,79 @@ async def set_account_status(
     return str(result.scalar_one())
 
 
-async def set_viewer(
-    conn: AsyncConnection, actor: UUID, account: UUID, email_hash: str, *, grant: bool
-) -> tuple[str, UUID | None]:
+async def _own_key(conn: AsyncConnection, actor: UUID, kek: bytes) -> bytes:
+    """The signed-in account owner's data key. Raises :class:`pii.PiiError` without one."""
     row = (
         await conn.execute(
-            text("SELECT result, viewer_id FROM account_set_viewer(:a, :acc, :e, :g)"),
-            {"a": actor, "acc": account, "e": email_hash, "g": grant},
+            text("SELECT wrapped_dek, dek_nonce, kek_version FROM auth_user_pii(:u)"), {"u": actor}
+        )
+    ).one_or_none()
+    key = (
+        None
+        if row is None or row[0] is None
+        else pii.WrappedKey(bytes(row[0]), bytes(row[1]), int(row[2]))
+    )
+    return pii.unwrap(kek, actor, key)
+
+
+async def grant_viewer(  # noqa: PLR0913 - the address in both of its stored forms
+    conn: AsyncConnection, actor: UUID, account: UUID, *, email: str, email_hash: str, kek: bytes
+) -> tuple[str, UUID | None]:
+    """Give access and keep the address on the account owner's list (TD-68). The result says
+    whether the address has a login: for the audit row only."""
+    dek = await _own_key(conn, actor, kek)
+    sealed = pii.seal_viewer_email(dek, account, actor, email)
+    row = (
+        await conn.execute(
+            text("SELECT result, viewer_id FROM account_viewer_grant(:a, :acc, :h, :c, :n)"),
+            {
+                "a": actor,
+                "acc": account,
+                "h": email_hash,
+                "c": sealed.ciphertext,
+                "n": sealed.nonce,
+            },
         )
     ).one()
     return str(row[0]), row[1]
+
+
+async def end_viewer(
+    conn: AsyncConnection, actor: UUID, account: UUID, entry: UUID | None, email_hash: str | None
+) -> tuple[str, UUID | None]:
+    """End the access behind one line of the list, or behind an address."""
+    row = (
+        await conn.execute(
+            text("SELECT result, viewer_id FROM account_viewer_end(:a, :acc, :e, :h)"),
+            {"a": actor, "acc": account, "e": entry, "h": email_hash},
+        )
+    ).one()
+    return str(row[0]), row[1]
+
+
+async def list_viewers(
+    conn: AsyncConnection, actor: UUID, account: UUID, kek: bytes
+) -> list[ViewerRow]:
+    """The account owner's own list, newest first. Raises :class:`pii.PiiError` for an address
+    that exists but does not open."""
+    dek = await _own_key(conn, actor, kek)
+    rows = await conn.execute(
+        text(
+            "SELECT id, email_ct, email_nonce, earlier, granted_at FROM account_viewers(:a, :acc)"
+        ),
+        {"a": actor, "acc": account},
+    )
+    return [
+        ViewerRow(
+            entry,
+            None
+            if ct is None
+            else pii.open_viewer_email(dek, account, actor, pii.Sealed(bytes(ct), bytes(nonce))),
+            bool(earlier),
+            granted,
+        )
+        for entry, ct, nonce, earlier, granted in rows
+    ]
 
 
 async def list_users(conn: AsyncConnection, actor: UUID, kek: bytes) -> list[UserListRow]:

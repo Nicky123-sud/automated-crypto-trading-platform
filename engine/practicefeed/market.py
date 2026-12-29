@@ -11,6 +11,10 @@ of them, from Binance's public market-data host, without a key. ``riskengine.mar
   until the time the exchange names, also after a restart. After 30 seconds the inputs are too old
   and entries are refused. No other host is tried: a ban would also reach the bot's exits, which
   use the same address.
+- **The order rules (TD-69).** The same ``exchangeInfo`` answer holds each pair's price step,
+  quantity step and minimums. They are stored for ``riskengine.exchange_rules``, which compares
+  them with ours. A value that is missing or malformed is stored as missing. Without an answer
+  nothing is stored, and what is stored grows too old.
 """
 
 from __future__ import annotations
@@ -20,21 +24,31 @@ import http.client
 import json
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Final
 from urllib.parse import quote, urlencode
 
 import structlog
 from riskengine.contracts import PAIRS
+from riskengine.exchange_rules import Published, write_rules
 from riskengine.market import Book, Round, write_round
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from engine.recorder.binance_public import REST_BASE_URL
 
-__all__ = ["Answer", "Market", "RateLimitedError", "book_from", "fetch", "trading_from"]
+__all__ = [
+    "Answer",
+    "Market",
+    "RateLimitedError",
+    "book_from",
+    "fetch",
+    "rules_from",
+    "trading_from",
+]
 
 LEVELS: Final = 1000
 GAP_SECONDS: Final = 9  # just under the feed's 10: a round that is a little early still counts
@@ -111,6 +125,45 @@ def trading_from(raw: bytes) -> dict[str, bool]:
     return {NAMES[row["symbol"]]: row.get("status") == "TRADING" for row in rows}
 
 
+def rules_from(raw: bytes, at: datetime) -> dict[str, Published]:
+    """The order rules of each approved pair, from an ``exchangeInfo`` answer that
+    :func:`trading_from` accepts."""
+    return {
+        NAMES[row["symbol"]]: Published(
+            at,
+            tick_size=_rule(row, "PRICE_FILTER", "tickSize"),
+            step_size=_rule(row, "LOT_SIZE", "stepSize"),
+            min_qty=_rule(row, "LOT_SIZE", "minQty"),
+            min_notional=_rule(row, "NOTIONAL", "minNotional"),
+        )
+        for row in json.loads(raw)["symbols"]
+    }
+
+
+def _rule(row: Mapping[str, object], kind: str, name: str) -> Decimal | None:
+    """One positive value, or ``None`` if the answer does not say exactly one."""
+    filters = row.get("filters")
+    if not isinstance(filters, list):
+        return None
+    found = [one for one in filters if isinstance(one, dict) and one.get("filterType") == kind]
+    value = found[0].get(name) if len(found) == 1 else None
+    if not isinstance(value, str):  # a JSON number would be a float
+        return None
+    try:
+        number = Decimal(value)
+    except InvalidOperation:
+        return None
+    return number if number.is_finite() and number > 0 else None
+
+
+@dataclass(frozen=True)
+class _Asked:
+    rounds: Sequence[Round] = ()
+    rules: Mapping[str, Published] = field(default_factory=dict)
+    weight: int = 0  # the most request units used
+    wait: int | None = None  # seconds of silence, if any answer asked for that
+
+
 @dataclass
 class Market:
     engine: AsyncEngine
@@ -158,28 +211,28 @@ class Market:
         if not await self._claim():
             return False
         at = self.now()
-        rounds, weight, wait = await self._ask(at, priced=priced)
-        if wait is not None:
-            log.warning("market_round_rate_limited", wait_seconds=wait)
-            await self.silence(wait)
+        asked = await self._ask(at, priced=priced)
+        if asked.wait is not None:
+            log.warning("market_round_rate_limited", wait_seconds=asked.wait)
+            await self.silence(asked.wait)
             return False
         async with self.engine.begin() as conn:
-            await write_round(conn, rounds)
+            await write_round(conn, asked.rounds)
+            await write_rules(conn, asked.rules)
             await conn.execute(
                 text(
                     "UPDATE market_rounds SET peak_day = (now() AT TIME ZONE 'UTC')::date,"
                     " peak_weight = CASE WHEN peak_day = (now() AT TIME ZONE 'UTC')::date"
                     " THEN greatest(peak_weight, :w) ELSE :w END"
                 ),
-                {"w": weight},
+                {"w": asked.weight},
             )
-        healthy = all(one.answered and one.trading for one in rounds)
-        (log.info if healthy else log.warning)("market_round", healthy=healthy, weight=weight)
+        healthy = all(one.answered and one.trading for one in asked.rounds)
+        (log.info if healthy else log.warning)("market_round", healthy=healthy, weight=asked.weight)
         return True
 
-    async def _ask(self, at: datetime, *, priced: bool) -> tuple[list[Round], int, int | None]:
-        """All requests at the same time: the pairs' rounds, the most units used, and how long to
-        wait if any answer asked for that."""
+    async def _ask(self, at: datetime, *, priced: bool) -> _Asked:
+        """All requests at the same time."""
         symbols = json.dumps(list(NAMES), separators=(",", ":"))
         status = f"exchangeInfo?symbols={quote(symbols)}&showPermissionSets=false"
         paths = {
@@ -195,8 +248,11 @@ class Market:
         )
         waits = [a.wait_seconds for a in answers if isinstance(a, RateLimitedError)]
         if waits:
-            return [], 0, max(waits)
+            return _Asked(wait=max(waits))
         trading = _parsed(answers[-1], trading_from, "exchangeInfo")
+        rules: Mapping[str, Published] = {}
+        if trading is not None and isinstance(answers[-1], Answer):
+            rules = rules_from(answers[-1].body, at)
         books = {
             pair: _parsed(answer, book_from, pair)
             for pair, answer in zip(paths, answers[:-1], strict=True)
@@ -207,7 +263,7 @@ class Market:
             Round(pair, at, answered, states.get(pair, False), book) for pair, book in books.items()
         ]
         weights = [a.weight for a in answers if isinstance(a, Answer) and a.weight is not None]
-        return rounds, max(weights, default=0), None
+        return _Asked(rounds, rules, max(weights, default=0))
 
 
 def _parsed[T](answer: Answer | BaseException, parse: Callable[[bytes], T], what: str) -> T | None:

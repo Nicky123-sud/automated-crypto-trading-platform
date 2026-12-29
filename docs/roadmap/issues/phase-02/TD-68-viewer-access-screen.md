@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-68 |
 | Phase | 2: Backend and owner dashboard |
-| State | **SPEC**, filed 28 Dec 2026 after the owner asked what is still missing. Not READY: Claude Web refines it against the code and marks it READY |
+| State | **DONE** (PR #467, `72787f5`) |
 | GitHub | #448 |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S2-13a (DONE), S2-13b (#110, DONE) |
@@ -18,6 +18,8 @@ The right exists since S2-13a, but it can be used only by calling the API by han
 
 ## Background
 VERIFIED on 28 Dec 2026: `POST /api/v1/accounts/{account_id}/viewers` grants and revokes with a security key. No page calls it, and no read lists who has access now.
+
+Decision of the owner, 8 Dec 2026: giving access never tells whether an address has a login. A list of memberships would tell exactly that, so the list holds what the account owner gave: each address and since when.
 
 ## Detailed instructions
 1. Add a read for the account owner: who may look, and since when.
@@ -42,8 +44,8 @@ The answer to an unknown email address must not tell whether that person has a l
 - A viewer whose access ended is refused on the next request.
 
 ## Acceptance criteria
-- [ ] The owner of an account can see, give and end access without the API.
-- [ ] A viewer can change nothing, tested on every changing route.
+- [x] The owner of an account can see, give and end access without the API.
+- [x] A viewer can change nothing, tested on every changing route.
 
 ## Definition of done
 `docs/quality/DEFINITION_OF_DONE.md`, with evidence from real runs and a progress register entry.

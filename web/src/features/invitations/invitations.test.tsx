@@ -15,6 +15,8 @@ import {
   gate,
   inviteRequest,
   oneTimeLink,
+  authenticatorLink,
+  authenticatorRequest,
   resetLink,
   resetRequest,
   setupKey,
@@ -51,6 +53,7 @@ describe("the users list", () => {
     expect(buttons({ kind: "ready", rows: [rowOf()] })).toEqual([
       "Disable person@example.invalid",
       "Reset password of person@example.invalid",
+      "New authenticator for person@example.invalid",
       "Erase person@example.invalid",
     ]);
     expect(buttons({ kind: "ready", rows: [rowOf({ disabled: true })] })).toEqual([
@@ -101,6 +104,20 @@ describe("what each action binds", () => {
     expect(eraseRequest(rowOf())).toMatchObject({ action: "user.erase", payload: { user_id: rowOf().id } });
   });
 
+  it("says what to check before a new-authenticator link is made, and shows it with its own words (TD-70)", () => {
+    const request = authenticatorRequest(rowOf());
+    expect(request).toMatchObject({ action: "platform.user.totp_reset", payload: { user_id: rowOf().id } });
+    const steps = request.summary.map(({ name }) => name);
+    expect(steps.indexOf("Check first")).toBeLessThan(steps.indexOf("What happens"));
+    const made = (reset_path: string) => ({ user_id: "u", token: TOKEN, reset_path, expires_at: "2026-12-26T10:05:00Z" });
+    const link = authenticatorLink("https://site.invalid", "a@example.invalid", made(`/reset#authenticator=${TOKEN}`));
+    expect(link?.url).toBe(`https://site.invalid/reset#authenticator=${TOKEN}`);
+    if (!link) return;
+    expect(renderToStaticMarkup(<PrivateLink link={link} />)).toContain("their password and, if they have one, their security key");
+    expect(authenticatorLink("https://site.invalid", "a", made(`/reset#token=${TOKEN}`))).toBeNull();
+    expect(resetLink("https://site.invalid", "a", made(`/reset#authenticator=${TOKEN}`))).toBeNull();
+  });
+
   it("binds a password-reset link to one user, and shows it with its own words (TD-54)", () => {
     expect(resetRequest(rowOf())).toMatchObject({
       action: "platform.user.password_reset",
@@ -129,7 +146,7 @@ describe("what each action binds", () => {
   });
 
   it("explains the refusals of the action itself, and leaves the rest to the dialog", () => {
-    for (const code of ["cannot_change_self", "cannot_change_owner", "cannot_reset_owner", "user_not_active", "last_owner", "not_found", "invalid_payload"]) {
+    for (const code of ["cannot_change_self", "cannot_change_owner", "cannot_reset_owner", "other_link_just_used", "user_not_active", "last_owner", "not_found", "invalid_payload"]) {
       expect(actionRefusal(failure(409, code)), code).not.toBeNull();
     }
     for (const code of ["step_up_failed", "step_up_required", "confirmation_required"]) {
