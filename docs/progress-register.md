@@ -229,6 +229,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-28 TD-73 Part A (#453): the status documents say what the code does (Claude Web, cloud session)
+- **Objective:** a reviewer or a new session no longer reads "not built" for a control that works.
+- **Implementation completed:** every status in FINANCIAL_SAFETY_SPEC, SYSTEM_ARCHITECTURE and the traceability matrix was compared with the code, and each built one now names its test. What is built but was never run against an exchange says so. Documents only.
+- **Technical decisions:** no value changed. Three rows showed owner decisions as open that are approved: O12 (A44), O10 (A45) and O4 (A53). "Built" is never written for a gate: the evidence still owed is named.
+- **Files changed:** the three documents and this entry.
+- **Tests executed (VERIFIED):** the governance check; every file named in a changed line exists in the repository (checked by a script).
+- **Security findings:** none.
+- **Known limitations:** Part B (Bandit on `tests/chaos`) is a CI change and stays open. DATABASE_ARCHITECTURE and the register's status table were not checked again.
+- **Outstanding dependencies:** independent review and the owner's "merge N" (financial safety document).
+- **Next recommended task:** TD-73 Part B, when it is marked READY.
+
 ## 2026-12-28 TD-69 (#449): notice when Binance changes the order rules of a pair (Claude Web, cloud session)
 - **Objective:** practice trading uses the exchange's order rules as they are today, or stops.
 - **Implementation completed:** the practice feed stores the price step, quantity step and minimums from the `exchangeInfo` answer it already gets (migration 0044, `market_rules`). The risk service compares them with `config/practice_filters.toml` at each decision and refuses entries for a pair that differs (`exchange_rules_changed`) or was not read in the last 30 seconds (`exchange_rules_unknown`). One alert names the pair and the rule, on the dashboard, in `status` and in the log. The steps to accept a new rule are in MONITORING_AND_ALERTING.
