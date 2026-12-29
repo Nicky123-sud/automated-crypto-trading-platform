@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 TD-66 (#446): the System Health page says whether market data is current (Claude Code, cloud session)
+- **Objective:** the owner sees for each pair and candle size when it was last complete, and what was missed.
+- **Implementation completed:** `GET /api/v1/system/market-data` (signed in) and a "Market data" part on the System Health page: 18 candle series and 6 order book and trade series, each with a state, the last complete time and the gaps still open.
+- **Technical decisions:** late means 5 minutes, as in `afrikafx status`; both services write at least once a minute. A service that completed nothing in that time is "not running", with a sentence that it may be off, stopped or cut off from the exchange, because the database cannot tell these apart. A series that never had a row is "never complete". The page says what each service is for: practice entries need the candles, because the permission gate measures volatility from them (#426); the recorder is for research only. Only the database's clock is used, and a time in the future is not current. A gap that was filled is not counted. No migration and no new database right: 0038 already lets the API read both tables.
+- **Files changed:** `api/src/tradeapi/system/market_data.py`, `web/src/features/system/`, the client, made-up answers, tests, SYSTEM_ARCHITECTURE, THREAT_MODEL, RUNBOOK, RUN_IN_BROWSER, DESIGN_SYSTEM.
+- **Tests executed (VERIFIED, cloud session):** API suite 2034 passed; current, late, never filled, off, stopped, a time in the future, open and filled gaps, database down (503) and no session (401) against a real database; web suite 1057 passed; the page in the accessibility checks (both themes, keyboard, 320 to 1440 px). Lint, types and build clean. The browser test against the seeded backend runs only in CI.
+- **Security findings:** none. Public market data; no host, address or account in the answer.
+- **Known limitations:** not yet seen with the two services running for a day; that needs the owner's computer (#324). A series that stops while its service goes on is shown as late after 5 minutes, not at once. When Binance asks for silence (#445), the page shows the service as not running, perhaps cut off from the exchange; `afrikafx status` names the silence and how long it lasts.
+- **Outstanding dependencies:** none on `main`. The review passed; the owner approved the merge on 28 Dec 2026 (18:59 UTC, on a decision card).
+- **Next recommended task:** TD-68 (#448), the read-only access screen.
+
 ## 2026-12-28 TD-65 (#445): the market-data services keep the silence Binance asks for (Claude Web, cloud session)
 - **Objective:** when Binance answers "too many requests", the candle service, the recorder and the practice feed are all silent for the time it names.
 - **Implementation completed:** the candle service reads `market_rounds.quiet_until` before every request and asks for nothing until then; on its own 429 or 418 it stores the end there. The recorder does the same before each order book request: the trades go on, and the books start again afterwards with the hole recorded as a gap. Migration 0041; a line in `status`; the operations and database documents.

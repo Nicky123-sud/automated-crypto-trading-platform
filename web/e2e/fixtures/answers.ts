@@ -12,6 +12,7 @@ import type {
   CurrentSession,
   FillPage,
   Halt,
+  MarketData,
   Metrics,
   NotTrading,
   OrderPage,
@@ -134,6 +135,46 @@ const health: SystemHealth = {
     { name: "migrations", state: "healthy", reason: null },
     { name: "risk_service", state: "healthy", reason: null },
     { name: "bot", state: "unavailable", reason: "no answer" },
+  ],
+};
+
+const PAIRS = ["BTC/USDT", "ETH/USDT", "BNB/USDT"] as const;
+
+/** The candle service runs with one late series and one with a gap; the recorder is off. */
+const marketData: MarketData = {
+  checked_at: T,
+  late_after_seconds: 300,
+  services: [
+    {
+      name: "candles",
+      running: true,
+      series: PAIRS.flatMap((symbol) =>
+        (["1m", "5m", "15m", "1h", "4h", "1d"] as const).map((series) => {
+          const late = symbol === "BNB/USDT" && series === "1m";
+          const gap = symbol === "ETH/USDT" && series === "1m";
+          return {
+            symbol,
+            series,
+            state: late ? ("late" as const) : ("current" as const),
+            last_complete_at: late ? "2026-01-15T11:40:03Z" : T,
+            gaps: gap ? { count: 1, missing: 12, first: "2026-01-14T09:00:00Z", last: "2026-01-14T09:11:00Z" } : null,
+          };
+        }),
+      ),
+    },
+    {
+      name: "recorder",
+      running: false,
+      series: PAIRS.flatMap((symbol) =>
+        (["book", "trades"] as const).map((series) => ({
+          symbol,
+          series,
+          state: "not_running" as const,
+          last_complete_at: null,
+          gaps: null,
+        })),
+      ),
+    },
   ],
 };
 
@@ -362,6 +403,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     "/metrics": metrics,
     "/bot": bot(state),
     "/system/health": health,
+    "/system/market-data": marketData,
     "/environment": { mode: "paper", verified: true, exchange: null, checked_at: T, reasons: [] },
     [`/accounts/${ACCOUNT_ID}/orders`]: orders,
     [`/accounts/${ACCOUNT_ID}/fills`]: fills,

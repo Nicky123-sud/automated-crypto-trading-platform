@@ -112,7 +112,7 @@ State at `main` = `244ac7c` (27 Dec 2026). A47 stands: a PR waits for the owner'
 | [TD-59](issues/phase-02/TD-59-browser-check-in-parts.md) ⚠ #396 | Run the browser check (`e2e`) as parts side by side. **DONE** (PR #397, `063818b`) | high | TD-58 | NFR-03, A43 |
 | [TD-63](issues/phase-02/TD-63-pictures-part.md) ⚠ #437 | Pictures and accessibility checks as their own part of the browser check. **IN REVIEW** (critical: CI workflow) | medium | TD-59 | NFR-03, A43 |
 | [TD-61](issues/phase-02/TD-61-request-id-digits.md) #417 | A random request ID must not look like a card number to the ZAP check. **IN REVIEW** | medium | None | NFR-03, A43 |
-| [TD-66](issues/phase-02/TD-66-market-data-on-health-page.md) #446 | The System Health page shows whether market data is current. **SPEC** (filed 28 Dec 2026) | medium | S3-15 (#324) | FR-25, NFR-01 |
+| [TD-66](issues/phase-02/TD-66-market-data-on-health-page.md) #446 | The System Health page shows whether market data is current. **READY** (28 Dec 2026), built and reviewed | medium | S3-15 (#324) | FR-25, NFR-01 |
 | [TD-68](issues/phase-02/TD-68-viewer-access-screen.md) ⚠ #448 | A screen to give and take back read-only access to an account. **SPEC** (filed 28 Dec 2026) | medium | S2-13a (DONE), S2-13b (#110, DONE) | FR-02, ADR-012 |
 | [TD-70](issues/phase-02/TD-70-lost-authenticator.md) ⚠ #450 | A user who lost their authenticator can get back in safely. **SPEC** (filed 28 Dec 2026) | medium | TD-54 (#381, DONE) | FR-01, NFR-03 |
 | [TD-73](issues/phase-02/TD-73-upkeep-documents-and-scan.md) ⚠ #453 | Bring the status documents up to date, and scan the chaos scripts too. Parts A and B **READY** (filed 28 Dec 2026) | low | None | NEW-5 |
