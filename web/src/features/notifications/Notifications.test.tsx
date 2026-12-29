@@ -26,11 +26,13 @@ const count = (data: Partial<AlertCount>) => ok<AlertCount>({ watching: "running
 const own = (unseen: number, notices: SignInNotices["notices"] = []) => ok<SignInNotices>({ notices, unseen, as_of: AT });
 const MARKING: Marking = { busy: null, onMark: () => undefined };
 
+const words = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+
 function page(now: ApiResult<AlertsAnswer> | null, earlier: ApiResult<AlertHistory> = past([]), marking: Marking | null = MARKING) {
   const html = renderToStaticMarkup(
     <Notifications accountName="Main" now={alertsView(now)} earlier={historyView(earlier)} marking={marking} onMore={() => undefined} />,
   );
-  return { html, text: html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ") };
+  return { html, text: words(html) };
 }
 
 describe("notifications", () => {
@@ -141,7 +143,7 @@ describe("bell", () => {
 describe("your sign-in", () => {
   const show = (result: Parameters<typeof signInView>[0]) => {
     const html = renderToStaticMarkup(<SignInPart view={signInView(result)} busy={false} onSeen={() => undefined} />);
-    return { html, text: html.replace(/<[^>]*>/g, "").replace(/&#x27;/g, "'") };
+    return { html, text: words(html).replace(/ ([,.])/g, "$1") };
   };
   type Kind = SignInNotices["notices"][number]["kind"];
 
