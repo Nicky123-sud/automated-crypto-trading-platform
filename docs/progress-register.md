@@ -229,6 +229,17 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
 
+## 2026-12-28 S3-16 (#424): the exchange's order rules of 28 December for the judged runs (Claude Web, cloud session)
+- **Objective:** the judged runs use the order rules a strategy would trade with now.
+- **Implementation completed:** a new snapshot of Binance's public `exchangeInfo` for the three pairs, now the default of both runners. Both reports name the snapshot and each pair's price step, and list the rules of past days as not simulated.
+- **Technical decisions:** Binance changed BNB/USDT's price step from 0.01 to 0.1 since 9 Dec 2026; the only other difference is the largest market order, which changes daily and is not read. One snapshot covers the whole period. The older file stays for older reports. No declaration of #424 names a file, so none had to change.
+- **Files changed:** `backtest/markets/`, `backtest/src/backtest/{freqtrade_job,report,run,walkforward_run}.py`, two tests, TESTING_STRATEGY, the ticket S3-16.
+- **Tests executed (VERIFIED, cloud session):** backtest suite 558 passed (2 database modules run in CI). Ruff, mypy, no-float and governance clean.
+- **Security findings:** none. The file holds public market data; no dependency, limit or workflow changed.
+- **Known limitations:** past BNB prices are rounded more coarsely than the exchange did then, which weighs more where BNB was cheap. No judged run was made.
+- **Outstanding dependencies:** independent review and the owner's "merge N"; #451 first.
+- **Next recommended task:** the four declared runs on the owner's laptop.
+
 ## 2026-12-28 TD-73 Part A (#453): the status documents say what the code does (Claude Web, cloud session)
 - **Objective:** a reviewer or a new session no longer reads "not built" for a control that works.
 - **Implementation completed:** every status in FINANCIAL_SAFETY_SPEC, SYSTEM_ARCHITECTURE and the traceability matrix was compared with the code, and each built one now names its test. What is built but was never run against an exchange says so. Documents only.
