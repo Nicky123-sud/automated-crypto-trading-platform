@@ -4,7 +4,7 @@
 |---|---|
 | ID | S6-18 |
 | Phase | 6: Paper trading and operational monitoring |
-| State | **REFINED**, filed 29 Dec 2026 on the owner's request. READY once Claude Web marks it |
+| State | **READY** to build and test with the local mailbox (marked by Claude Web on 29 Dec 2026). Sending real email stays off until the owner approves the service |
 | GitHub | #499 |
 | Labels | `priority:high`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | TD-54 (#381, DONE). To send real email: S6-01 (#83), the domain (S6-17, #494) and the owner's approval of the email service |
@@ -31,7 +31,7 @@ VERIFIED at `0d24a6b`: `api/src/tradeapi/admin/password_reset.py` makes the link
 ## Detailed instructions
 1. `POST /api/v1/auth/forgot-password` (public, CSRF): takes an email address. The answer is always the same, in the same time, whether or not the address has a login (A50): "If this address has a login, a link is on its way."
 2. For a real, active user it makes the same kind of link as TD-54, but valid for **30 minutes** (a proposal; the owner accepts it by merging). Nothing is made for a disabled or erased user, or for the platform owner, who keeps the `owner --reset` command.
-3. Making and sending happen after the answer, outside the request, so that neither the time nor an error tells anything. The raw token is never written to the database or a log in readable form.
+3. Making and sending happen after the answer, outside the request, so that neither the time nor an error tells anything. The raw token is never written to the database or a log in readable form: if the job between the answer and the email is stored, the token in it is encrypted and removed after sending.
 4. Limits: per address, per IP and in total per day. Asking again within a few minutes sends nothing new and does not end the first link. A link the platform owner made is never replaced by this route.
 5. The link's address comes from the configured origin, never from the request. The token stays behind the `#`.
 6. `reset-password` does not change: email, new password (leaked ones refused) and a fresh authenticator code are still needed. The email alone never opens an account.
@@ -40,7 +40,7 @@ VERIFIED at `0d24a6b`: `api/src/tradeapi/admin/password_reset.py` makes the link
 9. The sign-in page gets **Forgot password?**; the platform owner's link on the Users page stays for people whose email does not work.
 
 ## Scope
-**In:** the steps above, one migration if needed, tests and documents.
+**In:** the steps above, one migration if needed (0054), tests and documents.
 **Out:** opening an account with an email service, or any cost; a lost authenticator (TD-70 stays with the platform owner); marketing email; invitations by email. Any live mode, production credential or host, real money, risk-limit change or cloud spend.
 
 ## Files or components (hypotheses until refined against the code)
