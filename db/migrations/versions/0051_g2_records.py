@@ -14,7 +14,8 @@
   row-level security. Written only by ``strategy_config_bind_g2``, in the same transaction as the
   approval and with the same security-key assertion. A record on its own never counts.
 
-Which parameters a walk-forward stands for is question 4 of ADR-019: those of its newest window.
+Decided by the owner on 29 Dec 2026: a walk-forward stands for the parameters of its newest window
+(A83, question 4 of ADR-019), and a pair passes only with the whole run (A84).
 
 Revision ID: 0051
 Revises: 0050
