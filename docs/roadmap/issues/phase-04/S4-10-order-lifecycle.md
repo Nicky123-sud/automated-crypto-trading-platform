@@ -4,7 +4,7 @@
 |---|---|
 | ID | S4-10 |
 | Phase | 4: Risk and execution |
-| State | REFINED (8 Dec 2026). READY when the owner names it in the Claude Code prompt |
+| State | Code **DONE** (PR #219, `1303026`; the testnet case that forces a partial fill PR #474, `5122226`: written, **not run**). #68 stays open: **nobody runs a testnet case before the owner's written word for that run** |
 | GitHub | #68 (published 3 Dec 2026 on the owner's instruction, A25; label `status:not-authorised`) |
 | Labels | `priority:critical`, `type:feature`, `area:trading` |
 | Depends on | S4-01 (DONE), S4-02 (stack on it while unmerged); testnet orders authorised by the owner (A46, Binance Spot Testnet only); the owner's testnet trade key on their machine |
@@ -40,6 +40,15 @@ As below: duplicate-request and restart tests show exactly one exchange order on
 
 ### Rollback
 Revert; the downgrade drops `orders` and `fills`. Cancel any open testnet orders left by a failed run.
+
+### Addition: a partial fill on the testnet (Claude Web, 29 Dec 2026; writing it only)
+The testnet requirement names a partial fill, and no case forced one. `test_a_fill_is_read_back_in_full` accepts a split fill but does not need it.
+- **The order:** one buy at the best ask, for all that this price offers plus one smallest order. The offer is taken and the rest waits.
+- **What it checks:** the order is "partially filled", its trades add up to the filled part, and after the cancel the filled part and its trades are the same.
+- **Ceiling:** the whole order is worth at most `CEILING`, three times `NOTIONAL` (36 USDT of testnet money), as in the amend case. If the best ask offers too much for it, nothing is placed. The owner may raise it later.
+- **A skip is no evidence.** If the offer is too large, or the order is filled in full or not at all, no partial fill happened. The case skips with the reason and does not try again. The criterion then stays "not run".
+- **In CI:** the size, the decision to place nothing and every check run against the mocked exchange (`engine/tests/test_testnet_partial_fill.py`). The host allowlist and both environment guards are unchanged.
+- **To run it:** the owner's written word for that run, on the owner's machine, with the owner's testnet key.
 
 ## Objective
 Model every order our own code places (kill-switch ladder, cancels) and every order Freqtrade places (observed), with deterministic client order IDs, lookup-before-retry, partial-fill handling, rate-limit backoff and a complete state history.
