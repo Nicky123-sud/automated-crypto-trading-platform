@@ -484,8 +484,9 @@ class HttpRiskClient:
         for pair in list(self._approvals):
             self._forget(pair)
         started = self._monotonic()
-        self._unused = {name: started if at is None else at for name, at in self._unused.items()}
-        for request_id, since in list(self._unused.items()):
+        waiting = {name: started if at is None else at for name, at in self._unused.items()}
+        self._unused = {**waiting}
+        for request_id, since in waiting.items():
             now = self._monotonic()
             if now - since <= UNUSED_SECONDS and (
                 now - started >= self._timeout or not self._returned(request_id)
