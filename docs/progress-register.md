@@ -82,6 +82,39 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Outstanding dependencies:** OWNER DECISION REQUIRED on both tickets.
 - **Next recommended task:** the merges the owner approved on 28 Dec 2026.
 
+## 2026-12-29 TD-74 (#464): the check for missing candles is fast on a long history (Claude Web, cloud session)
+- **Objective:** the candle service checks years of stored candles in seconds. On the owner's laptop its first pass took 75 minutes.
+- **Implementation completed:** `find_gaps` reads the stored candles of a series once and compares neighbours, instead of joining them to a list of every expected candle.
+- **Files changed:** `engine/downloader/store.py`, its two test files, the ticket, BACKLOG and this entry.
+- **Technical decisions:** no planner setting and no index. A timeframe of one day is 24 hours whatever the session's time zone. The health check is unchanged: during a first pass the candles are not current, and the start period of ten minutes covers it.
+- **Tests executed and results (VERIFIED, cloud session):** the same gaps as the old check on 240 random series of all six timeframes, with gaps at both edges, empty series and rows off the grid. On five years over some 60 chunks the plan has no join and reads each chunk once. Five years of 5m candles: 0.3 s; the old check, forced to look candles up one by one as on the laptop, was stopped after 70 s. Five years of 1m candles: 1.3 s.
+- **Security findings:** none.
+- **Known limitations:** the time on the owner's laptop is NOT VERIFIED.
+- **Outstanding dependencies:** none. The review passed; the owner approved the merge on 29 Dec 2026 (06:27 UTC, on a decision card) once every check is green.
+- **Next recommended task:** the 1m history on the laptop after the 24-hour test (#324).
+
+## 2026-12-29 TD-77 (#475): an old halt banner no longer stays on screen (Claude Code, cloud session)
+- **Objective:** the dashboard shows one halt banner, and it always says what the backend says now.
+- **Implementation completed:** in the shell the halt banner and the page had the same React key inside `<main>`; each now has its own, still with the account in it. A person could see the banner twice, and an old "Account: HALTED" after the halt was lifted, until a reload.
+- **Technical decisions:** the failing test on PR #474 (`shell.spec.ts:32`) was right, so it is unchanged. The new test uses made-up answers, because the seeded backend's halt cannot be lifted in the middle of a test.
+- **Files changed:** `web/src/features/shell/ShellClient.tsx`, `web/e2e/matrix/halt-banner.spec.ts`, the ticket, the backlog.
+- **Tests executed (VERIFIED, cloud session, production build):** the new test failed 10 of 10 times without the change and passed 10 of 10 with it; two banners in 9 of 14 page changes before, 0 of 14 after. Web suite 1091 passed; lint, types and governance check clean.
+- **Security findings:** none. In the runs a real halt was always shown, and the backend enforces it without this banner.
+- **Known limitations:** the seeded browser tests and the page pictures run only in CI.
+- **Outstanding dependencies:** none. The independent review passed at `1904c56`; the owner's "merge N".
+- **Next recommended task:** #447 Parts A and B, then #464, once the owner has decided on them.
+
+## 2026-12-28 TD-70 (#450): a way back in after losing the authenticator app (Claude Code, cloud session)
+- **Objective:** a person without their authenticator app gets a new one, and keeps their account, after the platform owner has checked who they are.
+- **Implementation completed:** the platform owner makes a one-time link with their security key; the person gives their password, confirms with their own security key if they have one, and types a code from the new app. Migration 0046 (`authenticator_resets`, `login_link_uses`, `totp_secrets.replaced_at`, eight functions for `api_app`), three routes, the page, a button on Users and invitations, a line at the sign-in code step, and a notice at the first sign-in afterwards and on Settings.
+- **Technical decisions:** A77 holds the owner's two answers. The ticket says two routes; there are three, because showing the secret and confirming it are separate calls. The challenge for the person's key is kept in the link's row, not in `webauthn_challenges`, so it cannot be used anywhere else. The key rule is also enforced by the database, when the secret is prepared, read and put in place, so a key registered in between is needed too. The ticket says the last used time step is cleared; it is set to the step of the code that confirmed the new app, so that code is not good a second time. The link opens `/reset`, told apart by the name of its token, so the sign-in gate is unchanged. Wrong passwords, keys, codes and emails all count towards the five tries.
+- **Files changed:** `db/migrations/versions/0046_lost_authenticator.py`, `api/src/tradeapi/admin/authenticator_reset.py`, `api/src/tradeapi/auth/authenticator_links.py`, `api/src/tradeapi/owner/stepup.py` (the key check is shared; its rules are unchanged), `password_reset.py`, the session answer, `web/src/features/lost-authenticator/`, Users, sign-in, shell and Settings, tests, SECURITY_CONTROLS, THREAT_MODEL, RUNBOOK, RUN_IN_BROWSER, DATABASE_ARCHITECTURE, the decision register.
+- **Tests executed (VERIFIED, cloud session):** API suite 2141 passed, database suite 1057, risk suite 1010, web suite 1082; lint, types, build and governance check clean. Among them, with a software key that signs for real: foreign, revoked, tampered, replayed, expired and other-site answers, and a step-up challenge used here; nine refusals, each byte for byte the same after one password check; the fifth wrong try; the old app after the change; the confirming code twice; two uses at once and a password link made at the same moment; 24 hours less and plus one second; the down migration. The new pages pass the accessibility checks (both themes, keyboard, 320 to 1440 px).
+- **Security findings:** none open. A login **without** a security key is given to whoever has both the link and the password; only the platform owner's check of the person stands in between (THREAT_MODEL B-32, RUNBOOK 8.2).
+- **Known limitations:** the browser test with a real sign-in (`lost-authenticator.keys.spec.ts`) runs only in CI and has NOT run yet. A person who lost the security key as well needs the command on the owner's computer first. Someone who still has the old app cannot change to a new phone by themselves (not in this ticket).
+- **Outstanding dependencies:** none on `main`; 0046 follows 0044, and 0045 (#447) will follow 0046. The independent review passed; critical (sign-in, a migration), and the owner approved the merge on 28 Dec 2026 (19:38 UTC, on a decision card), once the browser test is green.
+- **Next recommended task:** a small ticket for changing the authenticator while the old one still works.
+
 ## 2026-12-28 TD-73 Part B (#453): the security scan reads every folder of ours (Claude Code, cloud session)
 - **Objective:** Bandit in CI reads all our Python code outside the tests, and also `tests/chaos`, whose programs start and stop containers.
 - **Implementation completed:** `tests/chaos`, `risk/e2e`, `db`, `.github/zap` and `spikes` are added to the Bandit step. The 11 points it reported there are judged: ten in `risk/e2e` are marked in the code with their rule and reason, and one is in a baseline file.

@@ -39,6 +39,8 @@ FIELDS = {
     "active_account_id",
     "accounts",
     "admin_view_available",
+    "authenticator_changed_at",  # TD-70
+    "authenticator_change_is_new",
     "expires_at",
     "as_of",
 }

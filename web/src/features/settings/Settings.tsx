@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 
 import { PasswordField } from "@/components/PasswordField";
+import { when } from "@/features/security-keys/keys";
 import styles from "@/features/security-keys/security.module.css";
 
 /** The Settings page (S2-23), presentational only. */
@@ -40,6 +41,13 @@ export function PasswordForm({ busy, error, notice, onSubmit }: FormProps) {
       </form>
     </section>
   );
+}
+
+/** TD-70. Nothing is said when it was never replaced, or when the session could not be read. */
+export function AuthenticatorLine({ changedAt }: { changedAt: string | null }) {
+  return changedAt ? (
+    <p className="muted">Your authenticator app was last replaced with a one-time link on {when(changedAt)}.</p>
+  ) : null;
 }
 
 /** Only pages that exist. A later ticket adds its page here. */

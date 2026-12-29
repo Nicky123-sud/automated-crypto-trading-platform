@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from tradeapi import __version__
 from tradeapi.account.routes import router as account_router
+from tradeapi.admin.authenticator_reset import router as authenticator_reset_router
 from tradeapi.admin.erase import admin_router
 from tradeapi.admin.password_reset import router as password_reset_router
 from tradeapi.admin.routes import accounts_router, invite_router, platform_router
@@ -205,6 +206,7 @@ def create_app(  # noqa: PLR0913 - test seams are keyword-only
     app.include_router(invite_router)  # S2-13a: invitations and user administration
     app.include_router(platform_router)
     app.include_router(password_reset_router)  # TD-54: a one-time link for a forgotten password
+    app.include_router(authenticator_reset_router)  # TD-70: and one for a lost authenticator
     app.include_router(accounts_router)
     app.include_router(admin_router)  # TD-07: erasure
     app.include_router(keys_router)  # S2-14a: testnet exchange keys

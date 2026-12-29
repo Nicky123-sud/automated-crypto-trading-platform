@@ -37,6 +37,7 @@ __all__ = [
     "UserListRow",
     "ViewerRow",
     "accept_invitation",
+    "create_authenticator_reset",
     "create_invitation",
     "create_password_reset",
     "end_viewer",
@@ -58,6 +59,7 @@ AdminAction = Literal[
     "admin.user.disabled",
     "admin.user.enabled",
     "admin.user.password_reset_link",  # TD-54: details carry the user id and expiry only
+    "admin.user.authenticator_reset_link",  # TD-70: the same
     "admin.account.disabled",
     "admin.account.enabled",
     "account.viewer.granted",
@@ -211,6 +213,19 @@ async def create_password_reset(
     row = (
         await conn.execute(
             text("SELECT result, expires_at FROM platform_create_password_reset(:a, :u, :t)"),
+            {"a": actor, "u": target, "t": token_hash},
+        )
+    ).one()
+    return str(row[0]), row[1]
+
+
+async def create_authenticator_reset(
+    conn: AsyncConnection, actor: UUID, target: UUID, token_hash: str
+) -> tuple[str, datetime | None]:
+    """TD-70: the result, and the expiry of the new link when there is one."""
+    row = (
+        await conn.execute(
+            text("SELECT result, expires_at FROM platform_create_authenticator_reset(:a, :u, :t)"),
             {"a": actor, "u": target, "t": token_hash},
         )
     ).one()

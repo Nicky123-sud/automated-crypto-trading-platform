@@ -175,6 +175,11 @@ export function createClient(fetcher: Fetcher = browserFetch) {
     acceptInvitation: (body: Schemas["AcceptIn"]) => post<Accepted>("/api/v1/auth/accept-invitation", body),
     /** TD-54: public. A link from the platform owner, and the person's own authenticator code. */
     resetPassword: (body: Schemas["ResetIn"]) => post<Schemas["ResetOut"]>("/api/v1/auth/reset-password", body),
+    /** TD-70: public. The first answer asks for the person's security key, if their login has one. */
+    startAuthenticatorReset: (body: Schemas["AuthenticatorStartIn"]) =>
+      post<Schemas["AuthenticatorStartOut"]>("/api/v1/auth/authenticator-reset/start", body),
+    confirmAuthenticatorReset: (body: Schemas["AuthenticatorConfirmIn"]) =>
+      post<Schemas["AuthenticatorChangedOut"]>("/api/v1/auth/authenticator-reset/confirm", body),
     logout: () => post<Schemas["LogoutOut"]>("/api/v1/auth/logout"),
     /**
      * The current session as the server sees it now (TD-10): context, active account and the

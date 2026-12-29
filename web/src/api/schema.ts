@@ -296,6 +296,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/authenticator-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_v1_auth_authenticator_reset_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/authenticator-reset/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_auth_authenticator_reset_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/context": {
         parameters: {
             query?: never;
@@ -929,6 +963,23 @@ export interface paths {
         patch: operations["user_status_api_v1_platform_users__user_id__patch"];
         trace?: never;
     };
+    "/api/v1/platform/users/{user_id}/authenticator-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Authenticator Link */
+        post: operations["create_authenticator_link_api_v1_platform_users__user_id__authenticator_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/users/{user_id}/password-reset": {
         parameters: {
             query?: never;
@@ -1378,6 +1429,78 @@ export interface components {
             sha256: components["schemas"]["LabelledText"];
             size_bytes: components["schemas"]["LabelledInt"];
         };
+        /** AuthenticatorChangedOut */
+        AuthenticatorChangedOut: {
+            /**
+             * Next
+             * @constant
+             */
+            next: "login";
+            /**
+             * Status
+             * @constant
+             */
+            status: "changed";
+        };
+        /** AuthenticatorConfirmIn */
+        AuthenticatorConfirmIn: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /** AuthenticatorLinkOut */
+        AuthenticatorLinkOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Reset Path */
+            reset_path: string;
+            /** Token */
+            token: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** AuthenticatorStartIn */
+        AuthenticatorStartIn: {
+            /** Credential */
+            credential?: {
+                [key: string]: unknown;
+            } | null;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
+        /**
+         * AuthenticatorStartOut
+         * @description ``key``: confirm ``options`` with the security key and ask again. ``code``: the new
+         *     secret, shown once, to be confirmed with a code from it.
+         */
+        AuthenticatorStartOut: {
+            /**
+             * Next
+             * @enum {string}
+             */
+            next: "key" | "code";
+            /** Options */
+            options?: {
+                [key: string]: unknown;
+            } | null;
+            /** Totp Uri */
+            totp_uri?: string | null;
+        };
         /** Balance */
         Balance: {
             /** Asset */
@@ -1629,6 +1752,10 @@ export interface components {
              * Format: date-time
              */
             as_of: string;
+            /** Authenticator Change Is New */
+            authenticator_change_is_new: boolean;
+            /** Authenticator Changed At */
+            authenticator_changed_at: string | null;
             /**
              * Context
              * @enum {string}
@@ -3774,6 +3901,72 @@ export interface operations {
             };
         };
     };
+    confirm_api_v1_auth_authenticator_reset_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorChangedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_auth_authenticator_reset_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthenticatorStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorStartOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     context_api_v1_auth_context_post: {
         parameters: {
             query?: never;
@@ -4796,6 +4989,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_authenticator_link_api_v1_platform_users__user_id__authenticator_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepUpBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthenticatorLinkOut"];
                 };
             };
             /** @description Validation Error */

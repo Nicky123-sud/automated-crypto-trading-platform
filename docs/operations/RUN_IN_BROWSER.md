@@ -49,6 +49,8 @@ If you already have a login, it says so and changes nothing. If you lost the pas
 .\afrikafx.cmd owner --reset
 ```
 
+Somebody you invited who lost their password or authenticator needs a link from you: **Users and invitations** in the admin view. Read [RUNBOOK 8.2](RUNBOOK.md) first; it says what to check.
+
 ## Links
 
 | Open | What it is |

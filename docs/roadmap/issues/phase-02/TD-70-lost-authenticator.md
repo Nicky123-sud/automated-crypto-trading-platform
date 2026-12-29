@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-70 |
 | Phase | 2: Backend and owner dashboard |
-| State | **SPEC**, refined against the code of `main` at `80eb80b` on 28 Dec 2026. Not READY: the owner answers the two choices below, then Claude Web marks it READY. The instructions are written for the recommended answers |
+| State | **READY** (marked by Claude Web on 28 Dec 2026), built and reviewed the same day; the owner approved the merge |
 | GitHub | #450 |
 | Labels | `priority:medium`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | TD-54 (#381, DONE) |
@@ -85,6 +85,8 @@ Its own draft PR from the template, every section filled.
 High if done badly. To roll back, revert the change; the downgrade drops the table and open links stop working. Until it exists there is no way back that keeps the account.
 
 ## Two choices for the owner
+**Answered by the owner on 28 Dec 2026 (A77): a one-time link from the platform owner, and yes, their own security key as well.** The choices as they were asked:
+
 **1. How does a person get back in?**
 - **A one-time link from you (recommended).** The same way you chose for forgotten passwords: you check who the person is and make the link with your security key. Nothing has to be kept safe beforehand.
 - Printed recovery codes. Each person gets a list of codes when they join and keeps it on paper. They need nobody, but whoever finds the paper and knows the password is in, and people who already joined have no list.

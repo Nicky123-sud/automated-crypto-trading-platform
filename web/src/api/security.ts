@@ -158,6 +158,14 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
         { payload, step_up: proof },
         { user_id: userId },
       ),
+    /** TD-70: the same for a lost authenticator. */
+    authenticatorReset: (userId: string, payload: Payload, proof: StepUpProof) =>
+      send<ResetLink>(
+        "POST",
+        "/api/v1/platform/users/{user_id}/authenticator-reset",
+        { payload, step_up: proof },
+        { user_id: userId },
+      ),
     /** `key` stays the same for every try of one erasure, so a lost answer is never a second one. */
     eraseUser: (userId: string, payload: Payload, key: string, proof: StepUpProof) =>
       send<Erased>(

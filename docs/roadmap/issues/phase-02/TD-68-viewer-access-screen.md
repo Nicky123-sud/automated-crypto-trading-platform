@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-68 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (marked by Claude Web on 28 Dec 2026), built and reviewed the same day; the owner approved the merge |
+| State | **DONE** (PR #467, `72787f5`) |
 | GitHub | #448 |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S2-13a (DONE), S2-13b (#110, DONE) |
