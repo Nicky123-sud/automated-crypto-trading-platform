@@ -17,6 +17,7 @@ function ok(data: Partial<CurrentSession>): ApiResult<CurrentSession> {
       admin_view_available: false,
       authenticator_changed_at: null,
       authenticator_change_is_new: false,
+      password_leaked: false,
       expires_at: "2026-12-08T10:00:00+00:00",
       as_of: "2026-12-08T09:00:00+00:00",
       ...data,
@@ -33,6 +34,7 @@ describe("viewForSession (TD-10)", () => {
       activeAccountId: "b-2",
       adminView: false,
       authenticatorChanged: null,
+      passwordLeaked: false,
       switchError: null,
     });
   });
@@ -45,6 +47,14 @@ describe("viewForSession (TD-10)", () => {
     const view = viewForSession(ok({ authenticator_changed_at: at, authenticator_change_is_new: isNew }));
     expect(view).toMatchObject({ authenticatorChanged: expected });
   });
+
+  it.each([[true, true], [false, false], [undefined, false], ["yes", false]])(
+    "tells of a leaked password only when the API says so: %s (A82)",
+    (said, expected) => {
+      const view = viewForSession(ok({ password_leaked: said as boolean }));
+      expect(view).toMatchObject({ kind: "ready", passwordLeaked: expected });
+    },
+  );
 
   it("sends a 401 (expired, revoked, logged out) to sign-in", () => {
     expect(viewForSession({ ok: false, status: 401, code: "unauthorized" })).toEqual({ kind: "signin" });

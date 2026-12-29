@@ -50,6 +50,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from tradeapi.auth import pii
 from tradeapi.auth.crypto import email_hash, normalise_email, seal_totp_secret
+from tradeapi.auth.leaked import load as load_leaked
 from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, Passwords
 from tradeapi.auth.totp import new_secret, provisioning_uri
 from tradeapi.health import migration_heads
@@ -144,6 +145,8 @@ def _password(prompt: Prompt) -> str:
         raise InputError(f"the password must be at least {MIN_PASSWORD_LENGTH} characters")
     if len(first) > MAX_PASSWORD_LENGTH:
         raise InputError(f"the password must be at most {MAX_PASSWORD_LENGTH} characters")
+    if first in load_leaked():  # A82
+        raise InputError("this password is on a public list of leaked passwords; choose another")
     if prompt("Repeat the password: ") != first:
         raise InputError("the passwords do not match")
     return first

@@ -5,7 +5,7 @@
 
 Reads the local recorder tables (``public_trades``, ``orderbook_snapshots``, 1-minute
 ``candles``; public data, S1-08 and S1-09). For each trade, the impact is its distance from the
-mid of the last book snapshot before it; slippage is fitted as
+mid of the last book snapshot at or before it; slippage is fitted as
 ``impact / atr = k * (size / volume) ** alpha`` by least squares on the logs (Decimal, precision
 28). Half-spreads are medians of ``(ask - bid) / 2 / mid`` by UTC hour of day.
 
@@ -24,6 +24,7 @@ import argparse
 import os
 import sys
 import tomllib
+from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -166,7 +167,7 @@ def _load_from_database(
     since: datetime, until: datetime
 ) -> tuple[
     dict[str, list[Observation]], list[tuple[str, datetime, Decimal]]
-]:  # pragma: no cover - needs a recorder database; the fit and the CLI are tested on fakes
+]:  # pragma: no cover - needs a recorder database: test_calibrate_db.py
     import psycopg  # noqa: PLC0415
 
     url = os.environ.get("DATABASE_URL", "").replace("postgresql+psycopg://", "postgresql://", 1)
@@ -177,13 +178,16 @@ def _load_from_database(
     with psycopg.connect(url) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT symbol, exchange_ts, (bids->0->>0)::numeric, (asks->0->>0)::numeric"
-            " FROM orderbook_snapshots WHERE exchange_ts >= %s AND exchange_ts < %s",
+            " FROM orderbook_snapshots WHERE exchange_ts >= %s AND exchange_ts < %s"
+            " ORDER BY symbol, exchange_ts, last_update_id",
             (since, until),
         )
-        books: dict[str, list[tuple[datetime, Decimal]]] = defaultdict(list)
+        book_times: dict[str, list[datetime]] = defaultdict(list)  # in order, for the search below
+        mids: dict[str, list[Decimal]] = defaultdict(list)
         for symbol, at, bid, ask in cur.fetchall():
             mid = (bid + ask) / 2
-            books[symbol].append((at, mid))
+            book_times[symbol].append(at)
+            mids[symbol].append(mid)
             spreads.append((symbol, at, (ask - bid) / 2 / mid))
         cur.execute(
             "SELECT symbol, open_time, high, low, close, volume FROM candles"
@@ -207,20 +211,24 @@ def _load_from_database(
                     for j, r in enumerate(window)
                 ]
                 minutes[(symbol, rows[i][1])] = (rows[i][5], sum(trs) / 14)
-        cur.execute(
-            "SELECT symbol, exchange_ts, price, amount FROM public_trades"
-            " WHERE exchange_ts >= %s AND exchange_ts < %s ORDER BY symbol, exchange_ts",
-            (since, until),
-        )
-        for symbol, at, price, amount in cur.fetchall():
-            minute = at.replace(second=0, microsecond=0)
-            volume_atr = minutes.get((symbol, minute))
-            before = [mid for t, mid in books.get(symbol, []) if t <= at]
-            if volume_atr is None or not before:
-                continue
-            observations[symbol].append(
-                Observation(amount, volume_atr[0], volume_atr[1], abs(price - before[-1]))
+        with conn.cursor(name="calibrate_trades") as trades:  # streamed: a week is many trades
+            trades.itersize = 10_000
+            trades.execute(
+                "SELECT symbol, exchange_ts, price, amount FROM public_trades"
+                " WHERE exchange_ts >= %s AND exchange_ts < %s ORDER BY symbol, exchange_ts",
+                (since, until),
             )
+            for symbol, at, price, amount in trades:
+                minute = at.replace(second=0, microsecond=0)
+                volume_atr = minutes.get((symbol, minute))
+                earlier = bisect_right(book_times[symbol], at)  # books at or before the trade
+                if volume_atr is None or not earlier:
+                    continue
+                observations[symbol].append(
+                    Observation(
+                        amount, volume_atr[0], volume_atr[1], abs(price - mids[symbol][earlier - 1])
+                    )
+                )
     return observations, spreads
 
 

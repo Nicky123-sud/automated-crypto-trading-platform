@@ -45,9 +45,11 @@ from tradeapi.auth.passwords import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from tradeapi.auth.routes import (
     CSRF,
     NO_STORE,
+    PASSWORD_LEAKED,
     AuthService,
     Client,
     Service,
+    audit_leaked,
     auth_service,
     check_throttle,
     check_totp,
@@ -187,7 +189,10 @@ async def reset_password(body: ResetIn, request: Request, service: Service) -> J
             user = await auth_store.user_by_id(conn, link.user_id) if allowed else None
             if user is None or await check_totp(conn, service, user, body.code) != "ok":
                 reason = "code"
-        if link.user_id is not None and reason == "ok":
+        leaked = reason == "ok" and body.new_password in service.leaked
+        if leaked:
+            await conn.rollback()  # as if it had not been asked: the link and the code stay good
+        elif link.user_id is not None and reason == "ok":
             ended = await auth_store.reset_password(conn, token_h, email_h, new_hash)
             if ended is None:  # another use came first: this one is rolled back whole
                 raise RESET_REFUSED
@@ -200,6 +205,9 @@ async def reset_password(body: ResetIn, request: Request, service: Service) -> J
                 conn, token_h
             )
             await _audit_refusal(conn, service, client, _Refusal(link.user_id, reason, spent))
+    if leaked:
+        await audit_leaked(service, link.user_id, "reset", str(link.user_id))
+        raise PASSWORD_LEAKED
     if reason != "ok":
         raise RESET_REFUSED
     out = ResetOut(status="changed", next="login")

@@ -1,7 +1,7 @@
 /**
  * TD-55 (#382): advice while a new password is chosen. It only advises: the API's rule (12 to 1,024
  * characters) is the only one that decides. It never says that a password is safe, because a leaked
- * password can be long and look random; leaked passwords are not checked here (#254 Part B).
+ * password can be long and look random; the API compares it with one list when it is sent (#254 Part B, A82).
  *
  * Nothing is stored, sent or logged, and the advice never repeats what was typed.
  */
@@ -56,5 +56,5 @@ export function passwordAdvice(password: string): Advice | null {
     return { level: 1, text: "Easy to guess: common words, rows of keys or repeats. Add more words that do not belong together." };
   }
   if (length < LONG) return { level: 2, text: "Long enough. A few more characters make it harder to guess." };
-  return { level: 3, text: "Long, and no common pattern found. Use it only here: leaked passwords are not checked." };
+  return { level: 3, text: "Long, and no common pattern found. Use it only here: any password can leak." };
 }

@@ -28,6 +28,7 @@ describe("the password-reset page", () => {
   it("gives one answer for every refused link, and says so when no answer came", () => {
     const failure = (status: number, code: string) => resetMessage({ ok: false, status, code });
     expect(failure(400, "invalid_reset")).not.toMatch(/\b(expired|used|unknown)\b/);
+    expect(failure(422, "password_leaked")).toContain("public list of leaked passwords");
     expect(failure(0, "network")).toContain("Try to sign in with the new password");
     expect(failure(429, "throttled")).toContain("Too many attempts");
   });

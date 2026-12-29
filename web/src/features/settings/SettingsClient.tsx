@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, use, useEffect, useMemo, useState } from "react";
 
 import { createClient } from "@/api/client";
+import { SessionChangedContext } from "@/features/shell/session-changed";
 
 import { done, mistake, refusal } from "./password";
 import { AuthenticatorLine, PasswordForm, SettingsLinks } from "./Settings";
@@ -11,6 +12,7 @@ import { AuthenticatorLine, PasswordForm, SettingsLinks } from "./Settings";
 /** The signed-in person's own settings. Passwords are read from the form once and never kept. */
 export function SettingsClient() {
   const router = useRouter();
+  const sessionChanged = use(SessionChangedContext);
   const client = useMemo(() => createClient(), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,7 @@ export function SettingsClient() {
     setBusy(false);
     if (result.ok) {
       setNotice(done(result.data.other_sessions_ended));
+      sessionChanged(); // a notice about the old password goes away
     } else if (result.status === 401) {
       router.replace("/login");
     } else {
