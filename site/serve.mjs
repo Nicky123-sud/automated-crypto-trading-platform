@@ -25,10 +25,10 @@ http
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
     };
-    const url = new URL(request.url ?? "/", "http://localhost");
-    const file = path.join(DIST, path.normalize(url.pathname === "/" ? "/index.html" : url.pathname));
-    const type = TYPES[path.extname(file)];
     try {
+      const url = new URL(request.url ?? "/", "http://localhost"); // an odd address is a 404, not a crash
+      const file = path.join(DIST, path.normalize(url.pathname === "/" ? "/index.html" : url.pathname));
+      const type = TYPES[path.extname(file)];
       if (!file.startsWith(DIST + path.sep) || type === undefined) throw new Error("not a page");
       const body = await readFile(file);
       response.writeHead(200, { ...headers, "Content-Type": type }).end(body);
