@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0040; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0041; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -70,6 +70,16 @@
 | Owner decisions outstanding | The A61 recording PR (#204, after this PR); the #223 sideways rule; O1 (kept unset); the S4-06 thresholds (after calibration and backtests); see the owner decision queue in [decision-register.md](decision-register.md). The decisions of 24 Dec 2026 are A64 to A71 (#320, `1833be6`) |
 
 One entry per task, newest first, in the format required by CLAUDE.md.
+
+## 2026-12-28 TD-65 (#445): the market-data services keep the silence Binance asks for (Claude Web, cloud session)
+- **Objective:** when Binance answers "too many requests", the candle service, the recorder and the practice feed are all silent for the time it names.
+- **Implementation completed:** the candle service reads `market_rounds.quiet_until` before every request and asks for nothing until then; on its own 429 or 418 it stores the end there. The recorder does the same before each order book request: the trades go on, and the books start again afterwards with the hole recorded as a gap. Migration 0041; a line in `status`; the operations and database documents.
+- **Technical decisions:** the service gets no right to change the table. The function `market_silence` moves the end later, never earlier, by three days at most (the longest ban Binance documents). It waits in steps of one hour at most and then reads the end again. If the end cannot be read, nothing is asked. If it cannot be stored, this service still waits.
+- **Tests executed:** see the pull request for the counts. New, on a real database: a stored silence across restarts, one that begins in the middle of a round and the repair afterwards without a missing candle, 429 on the time and on the candles, a shorter, negative, empty and huge wait, an end that is unreadable or not there, and the exact rights. The recorder: no order book request during a silence over two connections and two processes, its own 429 stored for the others, also when the connection ends meanwhile, and the trades complete throughout.
+- **Security findings:** none. No key, no new dependency, no new host.
+- **Known limitations:** the bot asks through Freqtrade and does not read the silence (outside this ticket). A real 429 from Binance was not provoked: NOT VERIFIED.
+- **Outstanding dependencies:** none; the owner approved the merge on 28 Dec 2026 (18:59 UTC) once every check is green.
+- **Next recommended task:** the 24-hour market data run on the owner's computer (#324).
 
 ## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
 - **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.

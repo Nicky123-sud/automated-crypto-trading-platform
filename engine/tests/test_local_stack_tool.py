@@ -516,6 +516,8 @@ def test_market_data_needs_a_running_system(
         ({"candles": "healthy", "recorder": "healthy"}, [], False, "0 of 24"),
         ({"candles": "healthy", "recorder": "stopped"}, ["24"], False, "recorder is not"),
         ({}, ["24"], False, "candles is not"),
+        ({"candles": "healthy", "recorder": "healthy"}, ["24:"], True, "candles current"),
+        ({"candles": "unhealthy", "recorder": "healthy"}, ["3:12"], False, "about 12 more min"),
     ],
 )
 def test_the_market_data_line(

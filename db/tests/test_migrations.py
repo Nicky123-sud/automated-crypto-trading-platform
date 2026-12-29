@@ -169,6 +169,9 @@ MARKET_DATA_STATUS_SHA256 = "f3f11b917a25599e7c90bf7b6cb45e2e34f846000f1292abb81
 # S4-13 Part C: 0039 (S4-28) is frozen too now that 0040 builds on it.
 GATE_MARKET_INPUTS = BASELINE.with_name("0039_gate_market_inputs.py")
 GATE_MARKET_INPUTS_SHA256 = "0ae39929e325bf9aa9ed7b2fc7afb03a970fb94e72cd2bd67bbaa3771c75c5d4"
+# TD-65: 0040 (S4-13 Part C) is frozen too now that 0041 builds on it.
+CAPITAL_READS = BASELINE.with_name("0040_capital_reads.py")
+CAPITAL_READS_SHA256 = "03ee29a0feaa781cd42cc2cc0b68cffad1a95f2d5a7a7257d80e714389750aa9"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -792,6 +795,24 @@ def test_market_data_status_migration_is_unchanged() -> None:
 def test_gate_market_inputs_migration_is_unchanged() -> None:
     content = GATE_MARKET_INPUTS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == GATE_MARKET_INPUTS_SHA256
+
+
+def test_capital_reads_migration_is_unchanged() -> None:
+    content = CAPITAL_READS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == CAPITAL_READS_SHA256
+
+
+def test_downgrade_of_the_candle_silence_restores_the_previous_shape_exactly() -> None:
+    """TD-65: 0041's downgrade drops its function and the services' read of one column."""
+    command.downgrade(alembic_config(), "0040")
+    try:
+        before = schema_shape()
+        command.upgrade(alembic_config(), "head")
+        assert schema_shape() != before
+        command.downgrade(alembic_config(), "0040")
+        assert schema_shape() == before
+    finally:
+        command.upgrade(alembic_config(), "head")
 
 
 def test_downgrade_of_the_capital_reads_restores_the_previous_shape_exactly() -> None:

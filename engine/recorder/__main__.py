@@ -7,6 +7,9 @@ the recorder only stops at the deadline. Without ``--duration-hours`` it has non
 ``recorder`` service). What was missed while it was away, by a cut connection or because it was not
 running, is written to ``market_data_gaps`` with the first rows after it. A summary goes to stdout
 and to --report when given.
+
+Order books start from a REST request. While the exchange wants silence (TD-65) none is sent: the
+trades go on, and the books start again afterwards, with the hole recorded as a gap.
 """
 
 from __future__ import annotations
@@ -19,7 +22,6 @@ import math
 import os
 import sys
 import tempfile
-import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -29,13 +31,16 @@ from urllib.parse import urlencode
 import psycopg
 import websockets
 
-from engine.marketdata.store import GAP_SQL, STATUS_SQL
+from engine.marketdata.klines import RateLimitedError, UpstreamError, http_get
+from engine.marketdata.store import GAP_SQL, SILENCE_LEFT_SQL, SILENCE_SQL, STATUS_SQL
 from engine.recorder.binance_public import REST_BASE_URL, WS_BASE_URL, stream_url
 from engine.recorder.continuity import Continuity, Missed
 from engine.recorder.session import APPROVED_PAIRS, RecorderSession, pair_for
 
 EXCHANGE = "binance"
 SNAPSHOT_LIMIT = 1000
+LAST_ANSWER_SECONDS = 2  # what a cut connection waits for an order book on its way
+SILENCE_CHECK_SECONDS = 60  # a stored silence is read again after this long at most
 HEARTBEAT = Path(tempfile.gettempdir()) / "recorder.tick"
 log = logging.getLogger("recorder")
 
@@ -79,14 +84,44 @@ def backoff(attempt: int, cap: float = 60.0) -> float:
 
 
 def _fetch_snapshot(rest_base: str, symbol: str) -> dict[str, Any]:
-    if not rest_base.startswith("https://"):
-        raise ValueError("only https REST URLs are allowed")
     query = urlencode({"symbol": symbol, "limit": SNAPSHOT_LIMIT})
     url = f"{rest_base.rstrip('/')}/api/v3/depth?{query}"
-    # https only, checked above (B310 is about file: and custom schemes)
-    with urllib.request.urlopen(url, timeout=10) as response:  # noqa: S310  # nosec B310
-        body: dict[str, Any] = json.loads(response.read())
+    body: dict[str, Any] = json.loads(http_get(url))  # https only
     return body
+
+
+@dataclass
+class Silence:
+    """Whether the exchange may be asked now. Lives as long as the recorder, so that a new
+    connection does not ask either if the silence could not be stored."""
+
+    conn: psycopg.AsyncConnection[Any]
+    until: float = 0.0  # on the event loop's clock
+
+    async def may_ask(self) -> bool:
+        now = asyncio.get_running_loop().time()
+        if now < self.until:
+            return False
+        left = SILENCE_CHECK_SECONDS
+        try:
+            row = await (await self.conn.execute(SILENCE_LEFT_SQL)).fetchone()
+            if row is not None:
+                left = int(row[0])
+        except psycopg.Error as error:  # nobody can say: no request
+            log.error("silence_not_read reason=%s", type(error).__name__)
+        if left > 0:
+            log.warning("quiet wait_seconds=%d: no order book is asked for", left)
+            self.until = now + min(left, SILENCE_CHECK_SECONDS)
+        return left <= 0
+
+    async def begin(self, seconds: int) -> None:
+        """The exchange asked for it: nobody on this computer asks."""
+        self.until = max(self.until, asyncio.get_running_loop().time() + seconds)
+        log.warning("rate_limited wait_seconds=%d", seconds)
+        try:
+            await self.conn.execute(SILENCE_SQL, (seconds,))
+        except psycopg.Error as error:  # the recorder keeps it all the same
+            log.error("silence_not_stored reason=%s", type(error).__name__)
 
 
 async def _last_recorded(conn: psycopg.AsyncConnection[Any], interval: float) -> Continuity:
@@ -173,6 +208,15 @@ async def _write(
     return resync
 
 
+async def _last_answers(tasks: list[asyncio.Task[dict[str, Any]]], silence: Silence) -> None:
+    """The connection ends, but an answer still on its way may be a request for silence."""
+    if tasks:
+        await asyncio.wait(tasks, timeout=LAST_ANSWER_SECONDS)
+    for task in tasks:
+        if not task.cancel() and isinstance(error := task.exception(), RateLimitedError):
+            await silence.begin(error.wait_seconds)
+
+
 async def _connection(  # noqa: PLR0913 - one connection's settings, all keyword-only
     conn: psycopg.AsyncConnection[Any],
     *,
@@ -183,6 +227,7 @@ async def _connection(  # noqa: PLR0913 - one connection's settings, all keyword
     deadline: float,
     totals: Totals,
     seen: Continuity,
+    silence: Silence,
 ) -> None:
     loop = asyncio.get_running_loop()
     session = RecorderSession()
@@ -190,37 +235,40 @@ async def _connection(  # noqa: PLR0913 - one connection's settings, all keyword
         log.info("connected to %s", url)
         pending: dict[str, asyncio.Task[dict[str, Any]]] = {}
 
-        def request_snapshot(symbol: str) -> None:
-            pending[symbol] = asyncio.create_task(
-                asyncio.to_thread(_fetch_snapshot, rest_base, symbol)
-            )
+        wanted = set(session.books)  # they need an order book from the exchange
 
-        for symbol in session.books:
-            request_snapshot(symbol)
         next_write = loop.time() + interval
         try:
             while loop.time() < deadline:
+                for symbol in sorted(wanted - set(pending)):
+                    if not await silence.may_ask():
+                        session.books[symbol].reset()  # nothing piles up until it can be asked for
+                        continue
+                    wanted.discard(symbol)
+                    pending[symbol] = asyncio.create_task(
+                        asyncio.to_thread(_fetch_snapshot, rest_base, symbol)
+                    )
                 wait = max(0.01, min(deadline, next_write) - loop.time())
                 try:
                     raw = await asyncio.wait_for(ws.recv(), timeout=wait)
                 except TimeoutError:
                     raw = None
-                resync: list[str] = session.handle(raw) if raw is not None else []
+                wanted.update(session.handle(raw) if raw is not None else [])
                 for symbol, task in list(pending.items()):
                     if task.done():
                         del pending[symbol]
-                        resync += session.load_snapshot(symbol, task.result())
+                        try:
+                            wanted.update(session.load_snapshot(symbol, task.result()))
+                        except RateLimitedError as limited:
+                            await silence.begin(limited.wait_seconds)
+                            wanted.add(symbol)
                 if loop.time() >= next_write:
-                    resync += await _write(conn, session, depth, totals, seen)
+                    wanted.update(await _write(conn, session, depth, totals, seen))
                     next_write += interval
-                for symbol in resync:
-                    if symbol not in pending:
-                        request_snapshot(symbol)
         finally:
             totals.resyncs += session.resyncs
             await _write(conn, session, depth, totals, seen)
-            for task in pending.values():
-                task.cancel()
+            await _last_answers(list(pending.values()), silence)
 
 
 async def run(args: argparse.Namespace) -> Totals:
@@ -232,6 +280,7 @@ async def run(args: argparse.Namespace) -> Totals:
     failures = 0
     async with await psycopg.AsyncConnection.connect(_dsn(), autocommit=True) as conn:
         seen = await _last_recorded(conn, args.interval)
+        silence = Silence(conn)
         while loop.time() < deadline:
             written = totals.snapshots
             try:
@@ -244,9 +293,16 @@ async def run(args: argparse.Namespace) -> Totals:
                     deadline=deadline,
                     totals=totals,
                     seen=seen,
+                    silence=silence,
                 )
                 failures = 0
-            except (OSError, TimeoutError, ValueError, websockets.WebSocketException) as exc:
+            except (
+                OSError,
+                TimeoutError,
+                ValueError,
+                UpstreamError,
+                websockets.WebSocketException,
+            ) as exc:
                 # A connection that worked ends the earlier failures: Binance cuts every one daily.
                 failures = 1 if totals.snapshots > written else failures + 1
                 totals.reconnects += 1
