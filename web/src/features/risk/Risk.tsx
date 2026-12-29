@@ -158,23 +158,25 @@ interface Props {
   accountName: string | null;
   view: RiskView;
   positions: PositionsView;
+  /** The form for the account's own limits (TD-67), from the client; nothing here can change them. */
+  change?: ReactNode;
 }
 
 /** How close the account is to each limit, and whether each position is protected. Presentational only. */
-export function Risk({ accountName, view, positions }: Props) {
+export function Risk({ accountName, view, positions, change }: Props) {
   return (
     <div className="page stack">
       <h1>{accountName ? `Risk Management: ${accountName}` : "Risk Management: no active account"}</h1>
       <p className="muted">
-        What the risk service works with, read only. A limit is where new entries are refused or trading is halted. It
+        What the risk service works with. A limit is where new entries are refused or trading is halted. It
         is not a guarantee: a fast market can take a loss past it.
       </p>
-      {view.kind === "ready" ? <Ready view={view} positions={positions} /> : <GateState gate={view} what="Risk figures" />}
+      {view.kind === "ready" ? <Ready view={view} positions={positions} change={change} /> : <GateState gate={view} what="Risk figures" />}
     </div>
   );
 }
 
-function Ready({ view, positions }: { view: RiskReady; positions: PositionsView }) {
+function Ready({ view, positions, change }: { view: RiskReady; positions: PositionsView; change: ReactNode }) {
   const { daily, capital, exposure } = view;
   return (
     <>
@@ -217,6 +219,13 @@ function Ready({ view, positions }: { view: RiskReady; positions: PositionsView 
           rowKey={(r) => r.name}
           state={{ kind: "ready", data: view.limits }}
         />
+        {view.waiting === null ? null : (
+          <p>
+            <StatusBadge status="WARNING" /> A change waits: {view.waiting.values}. It counts from {view.waiting.from};
+            until then the limits above stay in force.
+          </p>
+        )}
+        {change}
       </Section>
       <Section name="Protective stops" view={view}>
         <Stops view={positions} />

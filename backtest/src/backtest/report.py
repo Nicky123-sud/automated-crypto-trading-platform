@@ -527,7 +527,7 @@ def pairs_table(by_pair: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """The two verdicts of each pair (``backtest.pairs``) as Markdown lines."""
     return [
         "",
-        "| Pair | Own trades | With the whole run (proposed rule) | Criteria not met |",
+        "| Pair | Own trades | With the whole run (counts, A84) | Criteria not met |",
         "|---|---|---|---|",
         *(
             f"| {pair} | {v['own_verdict']} | {v['with_whole_run']}"
