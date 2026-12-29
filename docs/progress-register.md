@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0042; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0044; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -217,6 +217,19 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** the page does not say who marked an alert: the API's database role may not read that column, and only the account's owner can mark. Practice accounts only.
 - **Outstanding dependencies:** independent review and the owner's "merge N".
 - **Next recommended task:** the owner's alert drill (#334), which now shows on this page.
+
+## 2026-12-28 TD-69 (#449): notice when Binance changes the order rules of a pair (Claude Web, cloud session)
+- **Objective:** practice trading uses the exchange's order rules as they are today, or stops.
+- **Implementation completed:** the practice feed stores the price step, quantity step and minimums from the `exchangeInfo` answer it already gets (migration 0044, `market_rules`). The risk service compares them with `config/practice_filters.toml` at each decision and refuses entries for a pair that differs (`exchange_rules_changed`) or was not read in the last 30 seconds (`exchange_rules_unknown`). One alert names the pair and the rule, on the dashboard, in `status` and in the log. The steps to accept a new rule are in MONITORING_AND_ALERTING.
+- **Finding (VERIFIED, 28 Dec 2026):** the price step of BNB/USDT at Binance is 0.1. Our file, copied on 9 Dec, said 0.01. The file is corrected here.
+- **Technical decisions:** a looser rule stops entries too, because nobody decided to use it. The exchange's value never replaces ours. No extra request is made.
+- **Files changed:** `risk/src/riskengine/{exchange_rules,app,market,monitor,notify,pipeline}.py`, `engine/practicefeed/market.py`, migration 0044, `config/practice_filters.toml`, the alert's words in `api/`, `web/` and `scripts/`, `risk/e2e/practice_run.py`, tests, four documents and the ticket.
+- **Tests executed (VERIFIED, cloud session):** risk and feed suites 1,097 passed, database suite 962 passed, API alerts 12 passed, dashboard words 38 passed. The practice run with the real bot passes all 76 checks: a rule changed while the account held ETH, its entries stopped, the alert appeared, and the resting stop still closed the position. `risk/e2e/practice_refusals.py`: all 11 cases refuse as they should and all 12 switched-off checks are noticed. Its first run failed: without a feed the order rules are too old before the price is, so that case no longer tested the old price; it now tests both. After #445, #446, #454 and #448 came in (29 Dec): database suite 1,044, risk and engine suites 2,720 passed; one engine test read the list of alert kinds from an older migration and now reads it from 0044. The practice run's first run failed at a later step, because one of its new checks was itself an approved request; that check was removed, a database test covers it.
+- **Security findings:** none. Public data; the service may only read the new table, and the feed may not delete from it.
+- **Known limitations:** only the four rules the platform applies are compared. The backtest still uses the snapshot of 9 Dec, so BNB/USDT is tested with the smaller price step. Practice accounts only.
+- **Outstanding dependencies:** independent review and the owner's "merge N".
+- **Next recommended task:** the owner decides whether a new exchange snapshot is taken before the declared runs of #424.
+
 
 ## 2026-12-28 TD-71 (#451): the backtest stops for the day after a 2% loss (Claude Web, cloud session)
 - **Objective:** a judged run counts only the trades the risk engine would have allowed after a losing day.

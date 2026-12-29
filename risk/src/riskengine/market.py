@@ -35,7 +35,7 @@ from riskengine.equity import MARK_MAX_AGE, Mark, utc
 from riskengine.practice import MARK_AHEAD
 from tradecore.volatility import ATR_PERIOD, atr_fraction
 
-__all__ = ["MAX_AGE", "Book", "Round", "measured", "read_round", "write_round"]
+__all__ = ["MAX_AGE", "Book", "Round", "age", "measured", "read_round", "write_round"]
 
 EXCHANGE: Final = "binance"
 MAX_AGE: Final = MARK_MAX_AGE  # ADR-019: 30 s; the approved max_data_age_seconds may be shorter
@@ -167,13 +167,13 @@ async def read_round(conn: AsyncConnection, symbol: str) -> Round | None:
     return Round(symbol, row.asked_at, row.answered, row.trading, book)
 
 
-def _age(at: datetime, now: datetime) -> Decimal | None:
+def age(at: datetime, now: datetime) -> Decimal | None:
     """Seconds since ``at``, or ``None`` if it is too old or from the future. A few seconds ahead
     are two clocks, or a row stored while the request was decided, and count as no age."""
-    age = now - utc(at)
-    if not -MARK_AHEAD <= age <= MAX_AGE:
+    passed = now - utc(at)
+    if not -MARK_AHEAD <= passed <= MAX_AGE:
         return None
-    return Decimal(max(age, timedelta(0)) // timedelta(microseconds=1)) / 1_000_000
+    return Decimal(max(passed, timedelta(0)) // timedelta(microseconds=1)) / 1_000_000
 
 
 async def _atr(conn: AsyncConnection, symbol: str, size: str, now: datetime) -> Decimal | None:
@@ -222,19 +222,19 @@ async def measured(  # noqa: PLR0913 - what the inputs depend on
     if size is not None:
         inputs = replace(inputs, atr_pct=await _atr(conn, symbol, size, now))
     latest = await read_round(conn, symbol)
-    age = None if latest is None else _age(latest.asked_at, now)
-    if latest is None or age is None:
+    asked = None if latest is None else age(latest.asked_at, now)
+    if latest is None or asked is None:
         return replace(pre, gate_inputs=inputs)
     inputs = replace(inputs, exchange_healthy=latest.answered and latest.trading)
     book = latest.book
     if book is None:
         return replace(pre, gate_inputs=inputs)
     mark = marks.get(symbol)
-    priced = None if mark is None else _age(mark.at, now)
+    priced = None if mark is None else age(mark.at, now)
     inputs = replace(
         inputs,
         spread_fraction=book.spread_fraction,
-        data_age_seconds=None if priced is None else max(age, priced),
+        data_age_seconds=None if priced is None else max(asked, priced),
     )
     limits = None if pre.gate is None else gate.thresholds(pre.gate, "liquidity")
     band = None if limits is None else limits["depth_band_fraction"]

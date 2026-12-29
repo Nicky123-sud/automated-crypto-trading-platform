@@ -1304,7 +1304,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "bot_silent" | "balance_unknown" | "stop_missing" | "halted" | "prices_stale" | "backup_failed" | "disk_low" | "memory_low";
+            kind: "bot_silent" | "balance_unknown" | "stop_missing" | "halted" | "prices_stale" | "backup_failed" | "disk_low" | "memory_low" | "exchange_rules_changed";
             /** Notices */
             notices: number;
             /** Notified At */

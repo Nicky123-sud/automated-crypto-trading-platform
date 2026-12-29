@@ -367,7 +367,8 @@
               "prices_stale",
               "backup_failed",
               "disk_low",
-              "memory_low"
+              "memory_low",
+              "exchange_rules_changed"
             ],
             "title": "Kind",
             "type": "string"
