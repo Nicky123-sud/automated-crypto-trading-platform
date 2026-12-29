@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-70 |
 | Phase | 2: Backend and owner dashboard |
-| State | **DONE** (PR #473, `2650344`) |
+| State | **READY** (marked by Claude Web on 28 Dec 2026), built and reviewed the same day; the owner approved the merge |
 | GitHub | #450 |
 | Labels | `priority:medium`, `type:feature`, `type:security`, `area:backend`, `area:frontend` |
 | Depends on | TD-54 (#381, DONE) |
