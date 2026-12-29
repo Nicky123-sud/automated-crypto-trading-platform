@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 The owner's answers of 29 December, three tickets and the Phase 4 report draft (Claude Web, cloud session)
+- **Objective:** the owner's decisions of 29 Dec 2026 stand in the register, and the documents say what is decided, built and open.
+- **Implementation completed:** documents only. Decisions A78 to A81, A83 and A84 (A82 belongs to #254); ADR-019 with five of its eight questions answered; the tickets TD-75 (#462), TD-76 (#463) and TD-78 (#480); the choices of #426 as they were put to the owner; a draft of the Phase 4 completion report (#299) with the verdict **awaiting**.
+- **Technical decisions:** none beyond the owner's. In THREAT_MODEL two rows were called B-32; the one of TD-70 is now B-34.
+- **Files changed:** `docs/decision-register.md`, ADR-019, THREAT_MODEL, BACKLOG, the ticket files, `docs/reports/PHASE_4_COMPLETION_REPORT.md`, this file.
+- **Tests executed (VERIFIED, cloud session):** for TD-75, the bot's client, the risk service and a real database with the first answer held back for 1.3 s: refused for the bot, recorded as approved, the pair blocked after 14 minutes and free after 16. For TD-76, Binance's public host has no 1h candle for 24 March 2023, 13:00 UTC. The governance check passes.
+- **Security findings:** none.
+- **Known limitations:** no code changes here. The report is not signed, and Phase 4 is not complete.
+- **Outstanding dependencies:** governance documents, so the owner's "merge N". OWNER DECISION REQUIRED: questions 1, 2 and 8 of ADR-019, the thresholds (#64), the stop limits (#425) and the sideways rule (#223).
+- **Next recommended task:** the record that makes a passed strategy test count (#426).
+
 ## 2026-12-29 TD-79 (#496): the login setup checks one authenticator code first (Claude Code, cloud session)
 - **Objective:** a login whose authenticator entry does not match is found at setup, not at the next sign-in. The owner could not sign in on 29 Dec 2026: every code was refused.
 - **Implementation completed:** `bootstrap_owner` shows the key, asks for a code (five tries) and only then writes. The database's clock decides, and a difference with the computer's clock is named. The accepted code is used up. Every other refusal now comes before a key is shown. `afrikafx.py owner --reset` no longer touches a service.

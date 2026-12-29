@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-77 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (marked by Claude Web on 29 Dec 2026); built and reviewed, waits for the owner's "merge N" |
+| State | **DONE** (PR #476, `4657388`, 29 Dec 2026) |
 | GitHub | #475 |
 | Labels | `priority:high`, `type:bug`, `area:frontend` |
 | Depends on | S2-15j (#283), done |

@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-79 |
 | Phase | 2: Backend and dashboard |
-| State | **IN REVIEW** (filed 29 Dec 2026 after the owner could not sign in) |
+| State | **DONE** (PR #498, `e514ee5`; filed 29 Dec 2026 after the owner could not sign in) |
 | GitHub | #496 |
 | Labels | `priority:high`, `type:bug`, `area:backend` |
 | Depends on | S2-03 (#37, DONE), TD-40 (#321, DONE) |

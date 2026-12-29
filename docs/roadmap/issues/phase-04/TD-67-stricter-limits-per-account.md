@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-67 |
 | Phase | 4: Risk and execution |
-| State | **SPEC**, refined against the code of `main` at `80eb80b` on 28 Dec 2026. Not READY: the owner answers the two choices below, then Claude Web marks it READY |
+| State | **DONE** (Part A PR #477, `7767438`; Part B PR #479, `7e7955f`, 29 Dec 2026; the owner's two answers are A76) |
 | GitHub | #447 |
 | Labels | `priority:high`, `type:feature`, `area:risk`, `area:backend`, `area:frontend` |
 | Depends on | S4-03 to S4-05 (DONE), S4-17 (#297, closed) |
