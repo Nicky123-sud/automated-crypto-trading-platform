@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S4-10 (#68): a testnet case that forces a partial fill, written and not run (Claude Code, cloud session)
+- **Objective:** the exit criterion of Phase 4 names a partial fill on the testnet, and no case forced one.
+- **Implementation completed:** one more case in `engine/tests/test_testnet_orders.py`. It buys all that the best ask offers plus one smallest order, checks the partial fill and its trades, cancels the rest and checks that the filled part stays.
+- **Technical decisions:** the whole order is worth at most three times `NOTIONAL` (36 USDT of testnet money), the largest order the file already had. When no partial fill happens the case skips with the reason; it never passes and never tries again. The logic stands apart from the network, so CI tests it.
+- **Files changed:** `engine/tests/testnet_partial_fill.py`, `engine/tests/test_testnet_partial_fill.py`, `engine/tests/test_testnet_orders.py`, the S4-10 ticket, BACKLOG, this file. No code of the platform changed.
+- **Tests executed (VERIFIED, cloud session):** the new file has 19 tests, all passed; `engine/tests` 1,701 passed and 5 skipped (the five cases that place testnet orders); lint, types, no-float and governance checks clean. Six planted faults (a full or missing fill accepted, a higher ceiling, three checks removed) each made a test fail.
+- **Security findings:** none. The host allowlist, the key check and both environment guards are unchanged.
+- **Known limitations:** **NOT RUN on the testnet.** The offer at the best ask may often be too large for the ceiling, and then the case skips.
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: it places testnet orders when the owner runs it). A run needs the owner's testnet key and written word. #68 stays open.
+- **Next recommended task:** the documents PR for #299, #426, #425, #462 and #463.
+
 ## 2026-12-29 TD-67 Part B (#447): the owner changes the account's own risk limits on the Risk page (Claude Web, cloud session)
 - **Objective:** an account's owner lowers their own limits, or goes back, with their security key, and knows beforehand what it does.
 - **Implementation completed:** `POST .../risk-limits` with step-up `risk.limits.change`, and `.../risk-limits/{change}/cancel`. The Risk page shows the platform's maximum, the account's own value, the value in force and a change that waits, and has the form for the owner. A viewer reads only.
