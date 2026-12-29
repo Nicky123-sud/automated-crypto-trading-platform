@@ -5012,6 +5012,43 @@
         "title": "VerdictOut",
         "type": "object"
       },
+      "ViewerEntryOut": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "granted_at": {
+            "format": "date-time",
+            "title": "Granted At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "recorded": {
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "recorded",
+          "granted_at"
+        ],
+        "title": "ViewerEntryOut",
+        "type": "object"
+      },
       "ViewerOut": {
         "description": "The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the\nemail belongs to a registered user. The audit row keeps the true outcome.",
         "properties": {
@@ -5040,6 +5077,28 @@
           "access"
         ],
         "title": "ViewerOut",
+        "type": "object"
+      },
+      "ViewersOut": {
+        "properties": {
+          "account_id": {
+            "format": "uuid",
+            "title": "Account Id",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ViewerEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "account_id",
+          "entries"
+        ],
+        "title": "ViewersOut",
         "type": "object"
       },
       "WithdrawnOut": {
@@ -6096,6 +6155,47 @@
       }
     },
     "/api/v1/accounts/{account_id}/viewers": {
+      "get": {
+        "operationId": "viewer_list_api_v1_accounts__account_id__viewers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Viewer List",
+        "tags": [
+          "accounts"
+        ]
+      },
       "post": {
         "operationId": "viewers_api_v1_accounts__account_id__viewers_post",
         "parameters": [

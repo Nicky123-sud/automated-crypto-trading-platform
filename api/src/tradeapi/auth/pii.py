@@ -73,6 +73,10 @@ def _name_aad(account_id: UUID, owner_id: UUID) -> bytes:
     return b"tradeapi.pii.v1:accounts.display_name:" + account_id.bytes + owner_id.bytes
 
 
+def _viewer_aad(account_id: UUID, owner_id: UUID) -> bytes:
+    return b"tradeapi.pii.v1:viewer_access.email:" + account_id.bytes + owner_id.bytes
+
+
 def _seal(key: bytes, plain: str, aad: bytes) -> Sealed:
     nonce = secrets.token_bytes(NONCE_BYTES)
     return Sealed(AESGCM(key).encrypt(nonce, plain.encode("utf-8"), aad), nonce)
@@ -118,6 +122,15 @@ def seal_email(dek: bytes, user_id: UUID, email: str) -> Sealed:
 
 def open_email(dek: bytes, user_id: UUID, sealed: Sealed) -> str:
     return _open(dek, sealed, _email_aad(user_id))
+
+
+def seal_viewer_email(dek: bytes, account_id: UUID, owner_id: UUID, email: str) -> Sealed:
+    """TD-68: an address the account owner gave access to, under the account owner's own key."""
+    return _seal(dek, email, _viewer_aad(account_id, owner_id))
+
+
+def open_viewer_email(dek: bytes, account_id: UUID, owner_id: UUID, sealed: Sealed) -> str:
+    return _open(dek, sealed, _viewer_aad(account_id, owner_id))
 
 
 def seal_account_name(dek: bytes, account_id: UUID, owner_id: UUID, name: str) -> Sealed:

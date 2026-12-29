@@ -4,7 +4,7 @@
 |---|---|
 | ID | TD-66 |
 | Phase | 2: Backend and owner dashboard |
-| State | **READY** (marked by Claude Web on 28 Dec 2026), built and reviewed the same day; the owner approved the merge |
+| State | **DONE** (PR #465, `a1eafaf`) |
 | GitHub | #446 |
 | Labels | `priority:medium`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S3-15 (#324) |

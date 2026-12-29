@@ -234,7 +234,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Viewer List */
+        get: operations["viewer_list_api_v1_accounts__account_id__viewers_get"];
         put?: never;
         /** Viewers */
         post: operations["viewers_api_v1_accounts__account_id__viewers_post"];
@@ -2999,6 +3000,23 @@ export interface components {
              */
             status: "pass" | "fail" | "inconclusive" | "not_evaluated";
         };
+        /** ViewerEntryOut */
+        ViewerEntryOut: {
+            /** Email */
+            email: string | null;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Recorded */
+            recorded: boolean;
+        };
         /**
          * ViewerOut
          * @description The same answer whatever happened (owner decision, 8 Dec 2026): it never says whether the
@@ -3020,6 +3038,16 @@ export interface components {
              * @constant
              */
             status: "request_recorded";
+        };
+        /** ViewersOut */
+        ViewersOut: {
+            /**
+             * Account Id
+             * Format: uuid
+             */
+            account_id: string;
+            /** Entries */
+            entries: components["schemas"]["ViewerEntryOut"][];
         };
         /** WithdrawnOut */
         WithdrawnOut: {
@@ -3564,6 +3592,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SignalPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    viewer_list_api_v1_accounts__account_id__viewers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewersOut"];
                 };
             };
             /** @description Validation Error */

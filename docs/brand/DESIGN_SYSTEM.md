@@ -232,7 +232,7 @@ Thresholds: text 4.5:1; UI boundaries, focus and meaningful graphics 3:1. **103 
 | Activity Logs | Live (`/activity`) | S2-21 #294 |
 | Notifications | Live (`/notifications`) | S6-12 #302 |
 | System Health | Live (`/system-health`) | S2-17 #290, TD-66 #446 |
-| Settings | Live (`/settings`) | S2-23 #380 |
+| Settings | Live (`/settings`, with `/read-only-access`) | S2-23 #380, TD-68 #448 |
 
 A PLANNED item shows a PLANNED tag, is not a link, and is announced as "Markets, planned, unavailable". It becomes a link only in the PR that ships its page with real backend data. No page exists only to show a placeholder. The "Why is the bot not trading?" page (`/not-trading`) is live and is reached from the link in the header today; S2-15j (#283) keeps it reachable.
 
