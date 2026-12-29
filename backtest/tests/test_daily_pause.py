@@ -69,7 +69,7 @@ def engine_pauses(start: Decimal, equity: Decimal | None, moment: datetime) -> b
     """The risk engine's own check, given the same two numbers."""
     day = trading_day(moment)
     daily = Daily(day, StartOfDay(start, midnight(day)), paused=False)
-    found = pipeline._daily_check(daily, pipeline.Capital(None, equity))
+    found = pipeline._daily_check(daily, pipeline.Capital(None, equity), DAILY_LOSS_LIMIT)
     assert found is None or (found.pause is not None and found.reasons == ("daily_loss_limit",))
     return found is not None
 

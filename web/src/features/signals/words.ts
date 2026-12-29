@@ -47,6 +47,7 @@ const RISK: Record<string, string> = {
   "environment:engine_config_refused": "The bot's configuration did not pass its start check",
   "environment:deployment_not_development": "Development mode is set in a production deployment",
   "environment:check_failed": "The environment check itself failed",
+  account_limits_unknown: "The account's own risk limits could not be read",
   capital_unknown: "The capital record could not be read",
   no_starting_capital: "No starting capital is recorded",
   equity_unknown: "The account's equity is not known",

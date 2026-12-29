@@ -19,12 +19,12 @@ from decimal import Decimal
 from typing import Any, Final
 
 from fastapi import FastAPI
-from riskengine import auth, pipeline, practice, store
+from riskengine import app, auth, pipeline, practice, store
 from riskengine.app import create_app
 from riskengine.checks import PreTrade, StopBounds, steps
 from riskengine.environment import environment_from_env
 from riskengine.gate import parse
-from riskengine.limits import limits_from_env
+from riskengine.limits import Values, limits_from_env, strictest
 from sqlalchemy import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -48,6 +48,15 @@ def _ignoring(reason: str) -> Callable[..., str | None]:
     return exposure
 
 
+def _platforms(name: str) -> Callable[[Values, Values], Values]:
+    """The account's own choice of this one limit does not count (TD-67)."""
+
+    def chosen(platform: Values, own: Values) -> Values:
+        return replace(strictest(platform, own), **{name: getattr(platform, name)})
+
+    return chosen
+
+
 _SIZE: Final = steps.size
 _EXPOSURE: Final = steps.exposure
 
@@ -56,8 +65,11 @@ BREAKS: Final[dict[str, tuple[Any, str, object]]] = {
     "size": (steps, "size", _twice_the_size),
     "pair_cap": (steps, "exposure", _ignoring(steps.EXPOSURE_CAP_PAIR)),
     "total_cap": (steps, "exposure", _ignoring(steps.EXPOSURE_CAP_TOTAL)),
-    "daily_loss": (pipeline, "DAILY_LOSS_LIMIT", Decimal(1)),
-    "floor": (pipeline, "effective_floor", lambda _state: Decimal(0)),
+    "daily_loss": (pipeline, "daily_loss", lambda *_: Decimal(0)),
+    "floor": (pipeline, "effective_floor", lambda *_: Decimal(0)),
+    "own_risk": (app, "strictest", _platforms("risk_per_trade")),
+    "own_daily_loss": (app, "strictest", _platforms("daily_loss_limit")),
+    "own_floor": (app, "strictest", _platforms("max_drawdown")),
     "stale_price": (practice, "MARK_MAX_AGE", timedelta(days=1)),
     "halt": (pipeline, "_halt_check", lambda _halt: None),
     "request_reuse": (store, "_same_request", lambda _stored, _params: True),

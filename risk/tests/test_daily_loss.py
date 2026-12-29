@@ -27,6 +27,7 @@ from riskengine.daily_loss import (
 from riskengine.gate import GateConfig, GateInputs
 from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
+from riskengine.limits import CEILINGS
 from riskengine.pipeline import Capital
 from riskengine.reconciliation import Reconciliation
 
@@ -85,6 +86,7 @@ def decide(
         capital(equity),
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
     assert decision.decision == "refuse" and decision.quantity is None
     return decision
@@ -165,6 +167,7 @@ def test_unreadable_capital_refuses_without_a_pause() -> None:
         None,
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
     assert decision.reasons == ("capital_unknown",) and decision.pause is None
 
@@ -195,6 +198,7 @@ def test_the_daily_check_comes_before_the_capital_floor() -> None:
         below_floor,
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
     assert decision.reasons == ("daily_loss_limit",)
 
@@ -277,5 +281,5 @@ def test_exits_never_ask_for_an_approval() -> None:
 
 def test_the_capital_check_alone_still_refuses_unknown_equity() -> None:
     """Defence in depth: S4-05 meets missing equity first; S4-03's own check still refuses it."""
-    alone = pipeline._capital_check(capital(None))
+    alone = pipeline._capital_check(capital(None), CEILINGS.max_drawdown)
     assert isinstance(alone, pipeline.Decision) and alone.reasons == ("equity_unknown",)
