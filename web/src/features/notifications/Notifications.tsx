@@ -54,13 +54,16 @@ interface Props {
   message?: ReactNode;
   loading?: boolean;
   onMore?: () => void;
+  /** The person's own sign-in notices: theirs alone, and the same whichever account is shown. */
+  signIn?: ReactNode;
 }
 
 /** What is wrong with the account, and what was. Presentational only. */
-export function Notifications({ accountName, now, earlier, marking, message, loading = false, onMore }: Props) {
+export function Notifications({ accountName, now, earlier, marking, message, loading = false, onMore, signIn }: Props) {
   return (
     <div className="page stack">
       <h1>{accountName ? `Notifications: ${accountName}` : "Notifications: no active account"}</h1>
+      {signIn}
       <p className="muted">
         What the risk service found wrong with this practice account. Marking an alert as seen is recorded. It solves
         nothing and clears no halt.

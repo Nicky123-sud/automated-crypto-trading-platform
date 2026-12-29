@@ -21,7 +21,7 @@ import type {
   Prices,
   SystemHealth,
 } from "../../src/api/client";
-import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
+import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignInNotices, SignalPage, StrategyConfigs } from "../../src/api/reads";
 import type { ExchangeKeyStatus, OpenInvitation, OwnSessions, PlatformAccount, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
@@ -252,7 +252,7 @@ const notTrading: NotTrading = {
   items: [{ strategy: "example_strategy", pair: "BTC/USDT", reasons: ["strategy_no_g2_pass", "spread_too_wide"], as_of: T }],
 };
 
-const config = { strategy: "example_strategy", pairs: ["BTC/USDT", "ETH/USDT"], timeframe: "1h", allocation: "0.10", params: { example_setting: "1" }, config_hash: "d".repeat(64), created_at: T, cancelled_at: null, withdrawn_at: null, superseded_at: null, superseded_by: null };
+const config = { strategy: "example_strategy", pairs: ["BTC/USDT", "ETH/USDT"], timeframe: "1h", allocation: "0.10", params: { example_setting: "1" }, config_hash: "d".repeat(64), created_at: T, cancelled_at: null, withdrawn_at: null, superseded_at: null, superseded_by: null, tests: [] };
 const strategies: StrategyConfigs = {
   configs: [
     { ...config, config_id: "c2", version: 2, risk_increasing: true, state: "proposed", approved_at: null, effective_at: null },
@@ -393,6 +393,15 @@ const alertHistory: AlertHistory = {
 };
 const alertCount = (state: FixtureState): AlertCount => ({ watching: alerts(state).watching, unseen: 2, critical: 1, as_of: T });
 
+const signInNotices: SignInNotices = {
+  as_of: T,
+  unseen: 0,
+  notices: [
+    { kind: "code_reused", occurred_at: "2026-01-14T09:30:00.000Z", seen: true },
+    { kind: "password_changed", occurred_at: "2026-01-12T08:00:00.000Z", seen: true },
+  ],
+};
+
 const activity: ActivityPage = {
   as_of: T,
   next_cursor: "next",
@@ -503,6 +512,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/accounts/${ACCOUNT_ID}/alerts/count`]: alertCount(state),
     "/webauthn/credentials": keys,
     "/auth/sessions": ownSessions,
+    "/auth/notices": signInNotices,
   };
   return answers[path] ?? null;
 }
