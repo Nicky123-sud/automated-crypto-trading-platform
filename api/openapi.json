@@ -964,6 +964,17 @@
             ],
             "title": "Above Floor"
           },
+          "drawdown_fraction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawdown Fraction"
+          },
           "floor": {
             "anyOf": [
               {
@@ -1024,7 +1035,8 @@
           "starting",
           "floor",
           "floor_updated_at",
-          "above_floor"
+          "above_floor",
+          "drawdown_fraction"
         ],
         "title": "CapitalOut",
         "type": "object"
@@ -2718,6 +2730,43 @@
         "title": "Limit",
         "type": "object"
       },
+      "LimitsCancelledOut": {
+        "properties": {
+          "result": {
+            "const": "cancelled",
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "LimitsCancelledOut",
+        "type": "object"
+      },
+      "LimitsChangedOut": {
+        "properties": {
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "set",
+              "waiting"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "effective_at"
+        ],
+        "title": "LimitsChangedOut",
+        "type": "object"
+      },
       "LimitsOut": {
         "properties": {
           "daily_loss": {
@@ -2753,6 +2802,16 @@
           },
           "total_exposure": {
             "$ref": "#/components/schemas/Limit"
+          },
+          "waiting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaitingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2762,7 +2821,8 @@
           "daily_loss",
           "max_drawdown",
           "pair_exposure",
-          "total_exposure"
+          "total_exposure",
+          "waiting"
         ],
         "title": "LimitsOut",
         "type": "object"
@@ -5387,6 +5447,47 @@
         "title": "ViewersOut",
         "type": "object"
       },
+      "WaitingOut": {
+        "properties": {
+          "daily_loss": {
+            "title": "Daily Loss",
+            "type": "string"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "string"
+          },
+          "risk_per_trade": {
+            "title": "Risk Per Trade",
+            "type": "string"
+          },
+          "set_at": {
+            "format": "date-time",
+            "title": "Set At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "risk_per_trade",
+          "daily_loss",
+          "max_drawdown",
+          "set_at",
+          "effective_at"
+        ],
+        "title": "WaitingOut",
+        "type": "object"
+      },
       "WithdrawnOut": {
         "properties": {
           "cancelled": {
@@ -6363,6 +6464,112 @@
           }
         },
         "summary": "Risk",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/risk-limits": {
+      "post": {
+        "operationId": "change_api_v1_accounts__account_id__risk_limits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepUpBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsChangedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change",
+        "tags": [
+          "risk"
+        ]
+      }
+    },
+    "/api/v1/accounts/{account_id}/risk-limits/{change_id}/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_accounts__account_id__risk_limits__change_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsCancelledOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
         "tags": [
           "risk"
         ]

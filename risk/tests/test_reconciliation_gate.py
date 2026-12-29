@@ -18,6 +18,7 @@ from riskengine import pipeline
 from riskengine import reconciliation as gate
 from riskengine.contracts import ApprovalRequest
 from riskengine.halt import Halt
+from riskengine.limits import CEILINGS
 from riskengine.reconciliation import Reconciliation
 from test_pre_trade import NOT_HALTED, body, capital, good_day, ready
 
@@ -35,6 +36,7 @@ def decide(reconciliation: Reconciliation | None, halt: Halt | None = NOT_HALTED
         ready(),
         environment=PAPER,
         reconciliation=reconciliation,
+        limits=CEILINGS,
     )
 
 
@@ -87,6 +89,7 @@ def test_the_reconciliation_refuses_before_the_day_and_capital_checks() -> None:
         None,
         environment=PAPER,
         reconciliation=None,
+        limits=CEILINGS,
     )
     assert decision.reasons == (gate.UNKNOWN,)
 

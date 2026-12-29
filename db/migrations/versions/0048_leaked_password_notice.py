@@ -12,7 +12,7 @@ and cannot change it afterwards: it may update only ``revoked_at`` and ``last_se
 Rollback: the downgrade drops the column. Nobody is told any more; no sign-in changes.
 
 Revision ID: 0048
-Revises: 0046 (TD-70)
+Revises: 0045 (TD-67)
 Create Date: 2026-12-29
 """
 
@@ -21,7 +21,7 @@ from __future__ import annotations
 from alembic import op
 
 revision = "0048"
-down_revision = "0046"
+down_revision = "0045"
 branch_labels = None
 depends_on = None
 

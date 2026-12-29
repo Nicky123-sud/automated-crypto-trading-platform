@@ -187,6 +187,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "capital.starting.set",  # S4-03
         "capital.ratchet.set",
         "capital.sweep.confirm",  # S4-13
+        "risk.limits.change",  # TD-67
     }
     # Every action has its own phrase, so a typed confirmation names exactly one action.
     assert len({spec.phrase for spec in ACTIONS.values()}) == len(ACTIONS)
@@ -201,6 +202,7 @@ def test_step_up_rejects_an_unknown_action() -> None:
         "strategy_config.withdraw",
         "halt.stop.account",  # S4-07a: bound to the session's account
         "capital.sweep.confirm",  # S4-13: bound to the session's account
+        "risk.limits.change",  # TD-67: bound to the session's account
     }
 
 

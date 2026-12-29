@@ -1,9 +1,10 @@
 """The daily loss limit and the L1 pause (S4-05, #63; FR-22, A5, A44, ADR-007 L1).
 
 ``daily_loss = (start_of_day_equity - equity) / start_of_day_equity``, Decimal only. At or above
-:data:`DAILY_LOSS_LIMIT` (2%, the approved ceiling; A5) the account pauses new entries (L1) for the
-rest of the UTC day; the pause ends by itself at the next 00:00 UTC (A44), when the service records
-that it expired (logged and audited, migration 0016). Unknown equity counts as breached (ticket
+the limit in force (:data:`DAILY_LOSS_LIMIT`, 2%, the approved ceiling, A5; or the account's own
+stricter one, TD-67) the account pauses new entries (L1) for the rest of the UTC day; the pause ends
+by itself at the next 00:00 UTC (A44), when the service records that it expired (logged and audited,
+migration 0016). Unknown equity counts as breached (ticket
 decision 2): it pauses too.
 
 Start of day (owner's acceptance criterion, batch 8b): the daily loss is computed only from a
@@ -48,7 +49,7 @@ __all__ = [
 ]
 
 # The approved platform maximum (A5); tested equal to tradecore.config.APPROVED_CEILINGS. An
-# account may later set a stricter value, never a looser one (ADR-012).
+# account may set a stricter value, never a looser one (ADR-012, TD-67).
 DAILY_LOSS_LIMIT: Final = Decimal("0.02")
 # Provisional (owner's acceptance criterion: "5 minutes, at most").
 START_OF_DAY_TOLERANCE: Final = timedelta(minutes=5)
@@ -85,6 +86,7 @@ class Pause:
     start_equity: Decimal | None
     equity: Decimal | None
     loss: Decimal | None
+    limit: Decimal  # the one that was in force
 
 
 @dataclass(frozen=True)
@@ -129,7 +131,7 @@ async def read_daily(conn: AsyncConnection, account_id: UUID, now: datetime) -> 
 
 
 async def pause(conn: AsyncConnection, account_id: UUID, wanted: Pause) -> str:
-    """Record ``wanted`` (``paused`` or ``already_paused``), with the approved limit."""
+    """Record ``wanted`` (``paused`` or ``already_paused``), with the limit that was in force."""
     await _account(conn, account_id)
     result = await conn.execute(
         text("SELECT daily_loss_pause_set(:a, :d, :r, :s, :e, :l, :f)"),
@@ -140,7 +142,7 @@ async def pause(conn: AsyncConnection, account_id: UUID, wanted: Pause) -> str:
             "s": wanted.start_equity,
             "e": wanted.equity,
             "l": wanted.loss,
-            "f": DAILY_LOSS_LIMIT,
+            "f": wanted.limit,
         },
     )
     return str(result.scalar_one())

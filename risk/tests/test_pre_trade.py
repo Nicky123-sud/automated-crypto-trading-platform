@@ -34,6 +34,7 @@ from riskengine.daily_loss import Daily, StartOfDay
 from riskengine.gate import GateConfig, GateInputs
 from riskengine.gate import evaluate as evaluate_gate
 from riskengine.halt import Halt
+from riskengine.limits import CEILINGS, Values
 from riskengine.pipeline import Capital
 from riskengine.reconciliation import Reconciliation
 
@@ -111,6 +112,7 @@ def decide(pre: PreTrade | None, equity: Decimal | None = EQUITY, **overrides: A
         pre,
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
 
 
@@ -144,6 +146,9 @@ def test_the_service_never_enables_the_gate_stub_whatever_the_environment(
     async def money(*_: object) -> Capital:
         return capital()
 
+    async def own(*_: object) -> Values:
+        return CEILINGS
+
     async def reconciled(*_: object) -> Reconciliation:
         return RECONCILED
 
@@ -154,6 +159,7 @@ def test_the_service_never_enables_the_gate_stub_whatever_the_environment(
     monkeypatch.setattr(service, "_reconciliation_of", reconciled)
     monkeypatch.setattr(service, "_daily_of", day)
     monkeypatch.setattr(service, "_capital_of", money)
+    monkeypatch.setattr(service, "_own_values_of", own)
     monkeypatch.setattr(service, "_account_active", reconciled_active)  # TD-38 K-4
     client = signing_client(service.create_app(None, TEST_KEY, environment=paper))
     response = client.post("/v1/approvals", json=body())
@@ -223,15 +229,17 @@ def test_a_size_below_the_minimum_notional_is_refused() -> None:
 def test_the_earlier_checks_still_come_first() -> None:
     request = ApprovalRequest.model_validate(body())
     halted = Halt(True, "L2", False, None)
-    assert pipeline.decide(request, halted, good_day(), capital(), ready()).reasons == (
-        "account_halt:L2",
+    assert pipeline.decide(
+        request, halted, good_day(), capital(), ready(), limits=CEILINGS
+    ).reasons == ("account_halt:L2",)
+    paused = pipeline.decide(
+        request, NOT_HALTED, good_day(paused=True), capital(), ready(), limits=CEILINGS
     )
-    paused = pipeline.decide(request, NOT_HALTED, good_day(paused=True), capital(), ready())
     assert paused.reasons == ("daily_loss_limit",)
     floor = Capital(CapitalState(D("1000"), D("900"), D("1000")), D("900"))
-    assert pipeline.decide(request, NOT_HALTED, good_day(D("900")), floor, ready()).reasons == (
-        "capital_floor_breached",
-    )
+    assert pipeline.decide(
+        request, NOT_HALTED, good_day(D("900")), floor, ready(), limits=CEILINGS
+    ).reasons == ("capital_floor_breached",)
 
 
 def test_an_invalid_input_inside_a_check_is_a_refusal_never_an_approval() -> None:
@@ -368,7 +376,9 @@ def test_approved_risk_never_exceeds_half_a_percent_of_equity_including_fees(
     if request is None:
         return
     pre = ready(risk_per_trade=risk, fee_rate=fee, stop_bounds=StopBounds(D("0.009"), D("0.051")))
-    decision = pipeline.decide(request, NOT_HALTED, good_day(equity), capital(equity), pre)
+    decision = pipeline.decide(
+        request, NOT_HALTED, good_day(equity), capital(equity), pre, limits=CEILINGS
+    )
     if decision.decision != "approve":
         # Rounding the stop to the tick can move a cheap pair's distance outside the bounds.
         allowed = {
@@ -413,5 +423,6 @@ def test_no_approval_when_equity_floor_day_or_caps_refuse(
         pre,
         environment=PAPER,
         reconciliation=RECONCILED,
+        limits=CEILINGS,
     )
     assert decision.decision == "refuse" and decision.quantity is None
