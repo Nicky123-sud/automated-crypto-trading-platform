@@ -10,7 +10,7 @@
 | Working mode | A47: every PR waits for the owner's "merge N". A59 (parallel workstreams, caps: at most 2 critical PRs open in workstream A): approved 10 Dec 2026 14:32 UTC; in force; recording pending (#204). A61 is approved by the owner as written (15 Dec 2026) but takes effect only when its recording PR merges on the owner's "merge N". A73 (24 Dec 2026, #339): GitHub auto-merge for eligible, non-critical PRs only; in force since 25 Dec 2026, 08:32 UTC |
 | Issues closed per phase (GitHub milestones, 27 Dec 2026, 11:55 UTC, read from the API) | P1 14/18; P2 67/80; P3 13/20; P4 30/51; P5 0/10; P6 1/16; P7 0/10; P8 0/7; P9 0/3 |
 | Gates | G1: Awaiting (evaluator merged, S3-12; every verdict provisional until the owner's #223 sideways rule). G2, G3: Awaiting. None assessed; development approval never passes a gate (A37) |
-| Migrations on `main` | 0001 to 0039; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
+| Migrations on `main` | 0001 to 0040; what each one does: [DATABASE_ARCHITECTURE.md](architecture/DATABASE_ARCHITECTURE.md). |
 | CI on `main` | Every merge up to `f2fdc38` came from a green, up-to-date head (ruleset); see the Actions tab for the run on `main` |
 | Not authorised | Live mode, real money, production credentials or infrastructure, `terraform apply` and cloud spend, risk-limit or scope changes. Testnet order runs only on the owner's machine with the owner's testnet key, never in CI (A46) |
 
@@ -71,6 +71,63 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-28 Development work that had no issue: nine tickets filed (Claude Web, cloud session)
+- **Objective:** answer the owner's question whether anything is missing beside the 83 open issues.
+- **Implementation completed:** the open issues were compared with the code, the ticket files, the registers' "known limitations", the ADRs and the requirements. Nine gaps had no issue; they are TD-65 to TD-73 (#445 to #453). A tenth, TD-64, was specified in PR #442 and is now #454.
+- **Files changed:** nine ticket files, the state of TD-64, BACKLOG and this entry.
+- **Tests executed and results:** `test_publish_issues.py` and the governance check pass (VERIFIED). Each gap was checked in the code at `9323824`.
+- **Security findings:** none new.
+- **Known limitations:** `publish_issues.py --apply` calls `gh issue create`, which a cloud session refuses, so the issues were created with the REST call. New candidate strategies are not filed: they are needed only if the four declared runs of #424 all fail.
+- **Outstanding dependencies:** Claude Web marked TD-64, TD-69, TD-71 and TD-73 READY; the others are SPEC. TD-67 and TD-70 need the owner's word first.
+- **Next recommended task:** TD-71, before the declared runs of #424 are judged.
+
+## 2026-12-28 S5-03 (#76): labels that follow the backtest's own fills and costs (Claude Web, cloud session)
+- **Objective:** say for each past signal whether its target, its stop or the time limit came first, after costs, and keep training data apart from test data.
+- **Implementation completed:** `ml/src/ml/labels.py`: `triple_barrier` and `divide` (purge and embargo). Research only, as S5-02 (A75).
+- **Technical decisions:** the trade is filled by `backtest.fills.simulate`, not by a copy of its rules. A target that does not pay its costs is 0, not +1. A window that is not complete gives no label even when a barrier was already touched. The embargo counts from the moment the last test label is known.
+- **Files changed:** `ml/src/ml/labels.py`, `ml/tests/test_labels.py` and the documents.
+- **Tests executed and results:** 259 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). 400 made-up markets agree with the rules written a second time.
+- **Security findings:** none. No third-party package, no key, no network.
+- **Known limitations:** made-up prices only. The trend strategy has no fixed target (S3-16), so the target to train it with is open for S5-04.
+- **Outstanding dependencies:** #74 for every later step.
+- **Next recommended task:** none in Phase 5 before a strategy passes G2.
+
+## 2026-12-28 S5-02 (#75): features that know nothing from after their moment (Claude Web, cloud session)
+- **Objective:** the features a later signal filter may use, computed only from data available at the decision, and proof of it.
+- **Implementation completed:** the package `ml/` with 17 features from closed candles and order books, a hash of exactly what was computed, and a scaler that learns from the training window only. Research only: no model, no service imports it, no image holds it (A75).
+- **Technical decisions:** a feature receives a view of its moment and never the history, so looking ahead is not possible by accident. All windows have a fixed length, so a value does not depend on how much history was handed in. The average true range is the gate's own code.
+- **Files changed:** `ml/`, `pyproject.toml`, `uv.lock` (our own package only), `ci.yml`, `.pre-commit-config.yaml`, one line in five Dockerfiles, the two tickets and the documents they name.
+- **Tests executed and results:** 228 tests in `ml/tests`, coverage 100% (VERIFIED locally; CI in the pull request). The lookahead check also catches two features that peek on purpose.
+- **Security findings:** none. No third-party package, no key, no network.
+- **Known limitations:** tested on made-up prices only (A75). There is no recorded order book from before the recorder ran, so the two book features are unavailable for older history. Whether any feature is useful is NOT VERIFIED and not claimed. Labels are S5-03.
+- **Outstanding dependencies:** S5-01 (#74) still needs a strategy with a G2 pass; training and any use in trading stay closed.
+- **Next recommended task:** S5-03 (#76), the labels.
+
+
+
+## 2026-12-27 S4-13 Part C (#71): the Capital page, read only (Claude Code, cloud session)
+- **Objective:** the owner sees what the account started with, what is free and what is tied up, and its ledger, without a figure that nobody recorded.
+- **Implementation completed:** `GET .../capital` and `GET .../capital/postings`; the Capital Management page, which replaces the last PLANNED item of the menu; migration 0040.
+- **Technical decisions:** capital, equity and exposure come from the same read as the Risk page, so the two cannot disagree. Cash, holdings and waiting entries come from one statement, so a fill is never in one and missing in another. Free is the cash less what approved entries may still take, with the 0.1% fee the books charge; it is unavailable, never negative. A ledger without rows is "unknown", because nothing writes postings for practice trades yet (#327).
+- **Files changed:** `db/migrations/versions/0040_capital_reads.py`, `api/src/tradeapi/risk_read/`, `web/src/features/capital/`, the menu, the reads, tests, DATABASE_ARCHITECTURE, SYSTEM_ARCHITECTURE, SECURITY_CONTROLS, DESIGN_SYSTEM, ticket, backlog.
+- **Tests executed (VERIFIED, cloud session):** API suite 2015 passed; database suite 979 passed, among them another account, a session without an account, the other roles, rows of one moment, the row limit, the down migration and the frozen 0039; the cash and the fee compared with the risk service's own; risk suite 1010 passed; web suite 1045 passed; the page in the accessibility checks (both themes, keyboard, 320 to 1440 px). 80 reference pictures retaken: they differ from before only in the menu, where Capital Management is now a link. Lint, types and build clean. The browser test against the seeded backend runs in CI only (NOT VERIFIED yet).
+- **Security findings:** none open. 0040 adds functions that read across row-level security (critical): own account only, also refused without an account in the session; no other role may call them; `api_app` still has no right on the two tables.
+- **Known limitations:** no posting exists yet for any account, so the ledger table is shown with made-up answers in tests only. Testnet accounts have no books to show (S4-24). The split ratio (O1) stays undecided: no figure, form or instruction.
+- **Outstanding dependencies:** independent review. The owner approved the merge on 28 Dec 2026 (17:49 UTC, on a decision card), if the review finds no blocker and every check is green.
+- **Next recommended task:** postings for practice trades (#327), which would fill this ledger.
+
+## 2026-12-27 S7-09 Part C (#335): the practice trade test on the owner's Windows computer, with one command (Claude Code, cloud session)
+- **Objective:** the owner starts the whole practice run on Windows with one command and gets a plain result to hand back.
+- **Implementation completed:** `.\afrikafx.cmd practice-test` (`--all`, `--only`, `--clean`). The programs need Linux, so they run in a container of their own, beside a throwaway database and the pinned bot. The three share one inner network and nothing else. The command refuses when Docker is off, less than 10 GB is free, or another run exists; waits when a part would cross 00:00 UTC; writes a result file with pass or fail and the time per part; and removes everything, also after a failure or Ctrl+C. CI job `practice-failures` now uses the same command, and also runs the normal part.
+- **Files changed:** `scripts/{afrikafx,afrikafx_practice}.py`, `risk/e2e/` (four programs, a new Dockerfile), `engine/tests/test_practice_tool.py`, `risk/tests/test_practice_cases.py`, `.github/workflows/ci.yml`, `pyproject.toml` (type check list), `.gitignore`, five documents. No product code.
+- **Technical decisions:** no Docker socket in the container. A program asks the tool in fixed words (create, start, stop, restart, kill, logs, remove; bot or database), and the tool finds the container by the id Docker gave it. The bot's `docker run` is written once (`practice_bot.py`) and used by both ways to start it. The new Dockerfile is built and scanned by the `images` job like the others.
+- **Tests executed (VERIFIED, cloud session):** the command itself, on Linux. Normal part: 65 checks, all passed (7 min 56 s). Refusals: all 23 cases (5 min 59 s). Recovery: the first run failed 1 of 20 cases and stopped there (16 passed, 3 not run), the fixed one passed 20 of 20. The failure was the test's, not the bot's: with the database gone the bot cancelled its waiting entry, as it must when it cannot read the halt (S4-22), a moment before the test moved the price. Both now happen between two rounds of the bot. A failure, one and two Ctrl+C, and a killed command followed by `--clean` left no container, volume or image. `engine/tests/test_practice_tool.py`: all passed. Ruff, mypy, governance clean.
+- **Security checks:** before each part no interface but the inner one may be up, no route may leave it, and an outside connection must fail; otherwise nothing runs, and the result file names what was found. Placeholder tunnels that are down, which Docker Desktop's kernel is said to add, do not count (INFERRED; tested with made-up lists). The same check fails on a computer with a network (tested). Keys are throwaway and never on a command line, in the output or in the result file. Bandit clean.
+- **For the reviewer:** the test that nothing in use names the practice programs now expects one exact exception, the new `scripts/afrikafx_practice.py`.
+- **Security findings:** none in the product. The first version compared the text of Docker commands, and its own tests got past it with `--privileged` and a second `--network`. It was replaced by the fixed words before the pull request.
+- **Known limitations:** seen on Windows: NOT VERIFIED until the owner has run it; Windows CI tests the tool without containers. Closing the window instead of Ctrl+C leaves containers behind, which `--clean` removes. The comparison with the dashboard's screens stays in CI only (`practice-e2e`).
+- **Outstanding dependencies:** independent review; the owner's "merge N" (critical: CI workflow); the owner's run on Windows. #335 stays open for that and the testnet cases.
+- **Next recommended task:** the owner runs `.\afrikafx.cmd practice-test --all` and hands back the result file.
 ## 2026-12-27 S4-28 step 2 (#426): the permission gate measures the market (Claude Web, cloud session)
 - **Objective:** real values for every gate input whose source ADR-019 settles without an open question: volatility, spread, depth, data age and exchange health.
 - **Implementation completed:** `riskengine/market.py` measures them for practice accounts at the decision; the practice feed asks for order books and the pairs' status once for all accounts (`engine/practicefeed/market.py`); migration 0039; the research's average true range moved to `tradecore.volatility`, so both use the same code. `create_app` takes the gate's thresholds; the production service passes none, so **every entry is still refused**.
@@ -84,6 +141,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Next recommended task:** the owner's answers to questions 3 to 5, then the G2 record and the pause.
 
 
+
+
 ## 2026-12-27 S3-11 Part B, browser case (#57): the backtest pages in a real browser (Claude Code, cloud session)
 - **Objective:** the case that waited for #181: the backtest list and one report, from the database through the API to the page.
 - **Implementation completed:** `web/e2e/backtests.spec.ts`. The platform owner opens the list and the report, and sees the simulated label, "fail (provisional)" with its reason (#223), each criterion, and two missing values, the report body and the charts as unavailable. An ordinary account is refused, on the page and by the API.
@@ -94,6 +153,8 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Known limitations:** no real result is shown anywhere. The API serves no report body or chart.
 - **Outstanding dependencies:** independent review and the owner's "merge N". #57 stays open for the Phase 3 gate report, which needs real G1 and G2 runs.
 - **Next recommended task:** #432, the recovery and refusal tests.
+
+
 ## 2026-12-27 S4-28 step 1 (#426): one source per input of the permission gate (Claude Web, cloud session)
 - **Objective:** settle where each input of the gate comes from and how old it may be, before any code.
 - **Implementation completed:** ADR-019 (Provisional), its rows in the ADR index and the decision register (P18), and a line in the owner decision queue. Documents only: no code, threshold or migration.

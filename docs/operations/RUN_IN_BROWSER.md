@@ -132,6 +132,24 @@ To prove that it works for a whole day. Keep the window open and the computer aw
 
 At the end it says `PASSED` or `NOT PASSED`, and where the report is.
 
+## Test whole practice trades (optional)
+
+This proves on your computer that a practice trade works from signal to sale. It uses a made-up market, pretend money and a throwaway system of its own. That system has no network, so it cannot reach an exchange. Your AfrikaFX, its database and its settings are not used, and it may keep running.
+
+```powershell
+.\afrikafx.cmd practice-test
+```
+
+The first time it downloads and builds for several minutes. The test then takes about eight. Each step shows `PASS` or `FAIL`. At the end it says `PASSED` or `NOT PASSED` and where the result file is, in `reports\practice-test`. Send that file to Claude: it holds no personal data, address or balance of yours.
+
+The long version also kills every service at every step of a trade, and tries every refusal. It takes about half an hour:
+
+```powershell
+.\afrikafx.cmd practice-test --all
+```
+
+To stop, press Ctrl+C once and wait: it removes everything it started. If the window was closed instead, `.\afrikafx.cmd practice-test --clean` removes what is left. Keep the computer awake meanwhile. A test that would run across 00:00 UTC (03:00 in Nairobi) waits until after it.
+
 ## If something is wrong
 
 Every failure prints `PROBLEM` and `WHAT TO DO`. To read one service's last messages, for example the backend's:
