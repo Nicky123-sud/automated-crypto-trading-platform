@@ -53,6 +53,7 @@ CREATE TABLE g2_records (
     trades         INTEGER     NOT NULL CHECK (trades >= 0),
     expected_edge  NUMERIC     CHECK (expected_edge NOT IN ('NaN', 'Infinity', '-Infinity')),
     record_hash    TEXT        NOT NULL CHECK (record_hash ~ '^[0-9a-f]{64}$'),
+    ran_at         TIMESTAMPTZ NOT NULL,  -- when the run was stored: what "a later test" means
     created_at     TIMESTAMPTZ NOT NULL,
     UNIQUE (run_id, pair),
     CHECK ((expected_edge IS NULL) = (trades = 0)),
@@ -60,7 +61,7 @@ CREATE TABLE g2_records (
 );
 COMMENT ON TABLE g2_records IS
     'S4-28: the G2 verdict of one pair of a recorded walk-forward; written only by g2_record_add';
-CREATE INDEX g2_records_tested ON g2_records (strategy, timeframe, pair, code_sha256, created_at);
+CREATE INDEX g2_records_tested ON g2_records (strategy, timeframe, pair, code_sha256, ran_at);
 CREATE TRIGGER g2_records_append_only BEFORE UPDATE OR DELETE ON g2_records
     FOR EACH ROW EXECUTE FUNCTION research_append_only();
 
@@ -106,7 +107,6 @@ DECLARE
     edge NUMERIC;
     trades INTEGER;
     new_id UUID;
-    now_at TIMESTAMPTZ;
 BEGIN
     SELECT * INTO ran FROM public.research_runs r WHERE r.id = g2_record_add.run;
     IF NOT FOUND OR ran.run_kind <> 'walk_forward' OR ran.verdict IS NULL THEN
@@ -126,9 +126,6 @@ BEGIN
        OR jsonb_array_length(body -> 'windows') < 1 THEN
         RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'the report does not match its run';
     END IF;
-    -- One writer at a time, and a time taken after the lock: "the newest record" has one meaning.
-    PERFORM pg_advisory_xact_lock(hashtextextended('g2_records', 0));
-    now_at := clock_timestamp();
     chosen := public.g2_params_hash(body #> '{windows,-1,params}');
     IF chosen IS NULL THEN
         RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'the report names no parameters';
@@ -144,7 +141,7 @@ BEGIN
         new_id := gen_random_uuid();
         INSERT INTO public.g2_records
             (id, run_id, report_sha256, strategy, timeframe, params_hash, code_sha256, pair,
-             verdict, trades, expected_edge, record_hash, created_at)
+             verdict, trades, expected_edge, record_hash, ran_at, created_at)
         VALUES (new_id, ran.id, ran.artifact_sha256, ran.strategy, tested ->> 'timeframe',
                 chosen, tested ->> 'code_sha256', seen.name, result, trades, edge,
                 encode(sha256(convert_to(jsonb_build_object(
@@ -153,7 +150,7 @@ BEGIN
                     'params', chosen, 'code', tested ->> 'code_sha256', 'pair', seen.name,
                     'verdict', result, 'trades', trades, 'edge', edge::text)::text, 'UTF8')),
                     'hex'),
-                now_at)
+                ran.created_at, clock_timestamp())
         ON CONFLICT (run_id, pair) DO NOTHING;
     END LOOP;
     RETURN QUERY SELECT g.id, g.pair, g.verdict, g.record_hash FROM public.g2_records g
@@ -162,7 +159,8 @@ END
 $$;
 
 -- A later fail of the same strategy, candle size, pair and code ends a pass, whichever parameters
--- it chose: the test judges the way they are chosen.
+-- it chose: the test judges the way they are chosen. "Later" is the time of the runs, so the order
+-- in which they were recorded changes nothing, and in doubt the fail counts.
 CREATE FUNCTION g2_record_stands(record uuid) RETURNS boolean
     LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     SELECT EXISTS (
@@ -172,7 +170,7 @@ CREATE FUNCTION g2_record_stands(record uuid) RETURNS boolean
                SELECT 1 FROM public.g2_records later
                 WHERE later.strategy = g.strategy AND later.timeframe = g.timeframe
                   AND later.pair = g.pair AND later.code_sha256 = g.code_sha256
-                  AND later.verdict = 'fail' AND later.created_at >= g.created_at))
+                  AND later.verdict = 'fail' AND later.ran_at >= g.ran_at))
 $$;
 
 -- Ties the approval made in this very transaction to the records the owner's key confirmed.

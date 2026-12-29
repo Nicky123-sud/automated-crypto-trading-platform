@@ -452,9 +452,9 @@ def strategy_test(
         " config_hash, inputs_hash, artifact_sha256, verdict) SELECT :s, 'walk_forward',"
         " now() - interval '1 day', now(), ARRAY[:p], :r, :r, sha256, :v FROM stored RETURNING id)"
         " INSERT INTO g2_records (run_id, report_sha256, strategy, timeframe, params_hash,"
-        " code_sha256, pair, verdict, trades, expected_edge, record_hash, created_at)"
+        " code_sha256, pair, verdict, trades, expected_edge, record_hash, ran_at, created_at)"
         " SELECT id, :r, :s, :tf, g2_params_hash(CAST(:params AS jsonb)), repeat('c', 64), :p, :v,"
-        " 48, CAST(:edge AS numeric), :r, clock_timestamp() FROM ran",
+        " 48, CAST(:edge AS numeric), :r, clock_timestamp(), clock_timestamp() FROM ran",
         r=report,
         s=strategy,
         p=pair,
@@ -499,6 +499,13 @@ def test_one_key_press_approves_the_settings_and_their_test(
         "approved": False,
     }
     assert approve(alice, proposed, tests=[test]).status_code == 200
+    ((named_tests,),) = owner_rows(
+        services,
+        "SELECT details ->> 'strategy_tests' FROM audit_log WHERE account_id = :a"
+        " AND action = 'account.strategy_config.approved'",
+        a=alice.user.accounts[0],
+    )
+    assert named_tests == test["record_id"]  # the audit chain says which test was accepted
     assert [(t["approved"], t["stands"]) for t in shown()] == [(True, True)]
     # A newer pass does not take the approved one's place; a later fail ends it, and shows so.
     strategy_test(services, strategy=strategy)

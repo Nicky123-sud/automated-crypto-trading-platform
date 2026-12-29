@@ -486,6 +486,7 @@ async def approve(config_id: UUID, body: StepUpBody, request: Request) -> JSONRe
                 effective_at=None
                 if decided.effective_at is None
                 else decided.effective_at.isoformat(),
+                strategy_tests=",".join(str(t.record_id) for t in payload.tests) or None,
             )
     except ApiError as error:
         if error is TEST_DOES_NOT_COUNT:
