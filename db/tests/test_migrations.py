@@ -178,6 +178,9 @@ CANDLE_SILENCE_SHA256 = "6fd86949e82d12bee2370a176f8ee61745856d6c5c5af9ee37944fc
 # TD-68: 0042 (TD-64) is frozen too now that 0043 builds on it.
 PLATFORM_HALTS = BASELINE.with_name("0042_platform_halts.py")
 PLATFORM_HALTS_SHA256 = "d13e090eeb43e74847512c50ec1eb2852fdf6c83398935e680680de1aac8a773"
+# TD-69: 0043 (TD-68) is frozen too now that 0044 builds on it.
+VIEWER_ACCESS = BASELINE.with_name("0043_viewer_access.py")
+VIEWER_ACCESS_SHA256 = "291dfcf6788966ca861c07cc7479c137ee28bd9fcbf6f564a00dd30226460465"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -818,14 +821,19 @@ def test_platform_halts_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == PLATFORM_HALTS_SHA256
 
 
+def test_viewer_access_migration_is_unchanged() -> None:
+    content = VIEWER_ACCESS.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == VIEWER_ACCESS_SHA256
+
+
 def test_downgrade_of_the_exchange_rules_restores_the_previous_shape_exactly() -> None:
     """TD-69: 0044's downgrade drops its table and the new kind of alert."""
-    command.downgrade(alembic_config(), "0039")
+    command.downgrade(alembic_config(), "0043")
     try:
         before = schema_shape()
         command.upgrade(alembic_config(), "head")
         assert schema_shape() != before
-        command.downgrade(alembic_config(), "0039")
+        command.downgrade(alembic_config(), "0043")
         assert schema_shape() == before
     finally:
         command.upgrade(alembic_config(), "head")
