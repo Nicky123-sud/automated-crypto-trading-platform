@@ -79,13 +79,23 @@ A market type is, for example, "trend" or "sideways". **Refused until answered:*
 
 **Why A:** it can only refuse more than B or C, and you keep one switch for all strategies.
 
+### 5. Which settings may a strategy trade with after it passes its test? (question 4)
+The test tunes the strategy again for each of its windows, so one passed test holds several sets of settings. This has to be fixed before the first judged result of #424 is read, so that nobody picks the set that looks best afterwards. **Refused until answered:** every entry, because a passed test does not yet name one approved version.
+
+| Option | What it means for you |
+|---|---|
+| **A. Those chosen in the newest window (recommended)** | The strategy trades with the settings the test itself arrived at last; you approve exactly that set, and any other needs a new test |
+| B. Those chosen in most windows | A set that often won, but maybe years ago; if no set wins more often than the others, there is no answer and nothing trades |
+| C. A new tuning on all data up to today | The freshest settings, but no test has ever judged that set, so your approval would rest on trust |
+
+**Why A:** it is the only choice that is always one set, needs no decision after the results are seen, and was itself tested on later data it was not tuned on. The test already fails if the settings jump by more than one step between two windows.
+
 ### Not asked now
 
 | Question of ADR-019 | Why not | When |
 |---|---|---|
 | 1. How long a pass stays valid | The answer is a period, and nothing measured says how fast a result ages | With the first real walk-forward result |
 | 2. How old the slippage calibration may be | No real calibration exists yet | With the first one, after the 24-hour recording |
-| 4. Which parameters a verdict stands for | It belongs to the plan of the judged runs (#424), and should be fixed before their results are read | With that plan |
 | 8. Whose order book a testnet account uses | Testnet mode is not designed yet | With the ADR of #329 |
 
 ## Implementation scope
