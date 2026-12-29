@@ -31,7 +31,7 @@ It is not a fail: no exit criterion was tested and missed.
 | Boundary tests at the floor | **Met (VERIFIED)** | `risk/tests/test_adversarial_db.py::test_the_floor_holds_at_full_precision`: at 9,000 and just below it, for a start of 10,000 |
 | Testnet: duplicate request gives one order | **Not run** | The test exists (`engine/tests/test_testnet_orders.py`) and is skipped without the owner's key. With a simulated exchange it passes |
 | Testnet: restart in the middle of an order | **Not run** | As above |
-| Testnet: partial fill | **Not run, and no testnet test for it was found** | That file covers a duplicate, a restart, an amendment and a full fill. Partial fills are tested with a simulated exchange, and in practice mode |
+| Testnet: partial fill | **Not run, and no testnet test forces one** | That file covers a duplicate, a restart, an amendment and a fill, which the testnet may or may not split. Partial fills are tested with a simulated exchange, and in practice mode |
 | Every entry has a resting stop on the exchange | **Not met** | #69 waits for the owner's M19 probe (#12). In practice mode the bot's simulated stops are checked and a missing one raises an alert |
 | Risk service down: entries refused, exits still possible | **Met in practice mode (VERIFIED)** | `practice recovery` job: the risk service is killed at 5 steps of a trade |
 | Signal to order under 2 seconds (NFR-02) | **NOT VERIFIED** | No measurement was found. S4-09's entry in the progress register says the same |
@@ -81,7 +81,7 @@ All of this is simulated money. The prices in these runs are made up, so they sh
 | #73 kill-switch drill | #66 and #69 first, then the drill and its written result | The owner runs it and records it | Not without changing the exit criterion |
 | #69 stop on the exchange | The M19 probe (#12) with a testnet key, then the code | The owner starts the probe; then Claude builds | Not without changing the exit criterion |
 | #66 L3 ladder | The code. It needs #69's result. Today equity at the floor refuses entries; it does not raise L3, and the owner's button raises L2 | Claude, after #69 | No: the drill tests it |
-| #68 order lifecycle | The four testnet tests that exist, and one for a partial fill | Claude writes the missing one; the owner runs them | Not without changing the exit criterion |
+| #68 order lifecycle | The four testnet tests that exist, and one that forces a partial fill | Claude writes the missing one; the owner runs them | Not without changing the exit criterion |
 | #67 and #217 risk client and halt check | An entry refused while halted, on the testnet. The testnet path of the bot (#329) does not exist yet | Claude builds #329 after its ADR is approved; the owner runs it | Yes. Practice mode covers the same code |
 | #235 cancel on halt | A testnet test (not written) and its run. In practice mode the cancel is wired and tested | Claude writes it; the owner runs it | Yes, into the drill #73 |
 | #70 reconciler | Part B: is a stop there for each position, the schedule for testnet accounts, and a run with a planted difference | Claude after #69; the owner runs it | No: the drill reconciles |
