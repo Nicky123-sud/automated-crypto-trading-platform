@@ -71,6 +71,16 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 Tickets for the admin side and the official website (#490 to #494, #499, #500) (Claude Web, cloud session)
+- **Objective:** the owner asked on 29 Dec 2026 for a complete admin side and an official website; find what is missing and file it.
+- **Implementation completed:** specifications and issues: S2-24 #490 (accounts page), S2-25 #491 (open invitations), S2-26 #492 (admin home page), S2-27 #493 (website, built locally), S6-17 #494 (website online, BLOCKED). Rows in BACKLOG and the issue index. No code.
+- **Findings (VERIFIED at `0d24a6b`):** the API can switch an account off, but no page does and no route lists the accounts; an open invitation can be neither listed nor withdrawn; the admin view has no home page of its own. No website ticket existed. Added the same day: S6-18 #499 (password-reset link by email), after the owner said yes to it at 16:59 UTC; it changes the choice of 25 Dec 2026 in TD-54. No email service is opened or paid for. Also S2-28 #500 (public applications): On 29 Dec 2026 (17:06 UTC) the owner chose "Anyone applies, you approve" on a decision card asking "Who should be able to create an account?" It amends ADR-012 point 7 through its own ADR, which comes first; until that is merged, ADR-012 stands.
+- **Tests executed:** governance check, 0 problems. Every issue title compared with the existing ones first: no duplicate.
+- **Security findings:** none new.
+- **Known limitations:** `gh issue create` needs GraphQL, which this cloud session does not offer, so the issues were created with the REST API, using the same titles, labels and milestones as the publishing script's dry run.
+- **Outstanding dependencies:** On 29 Dec 2026 (16:54 UTC) the owner reported that their lawyer said the AfrikaFX name and logo may be used in public. This records the owner's statement; Claude has not seen the advice. The website may be built; publishing it still waits for the owner's approval of the cost and of the publication (#494). BRAND_GUIDELINES section 5 and the decision register still show the check as open; they are governance or brand documents and change with S6-17.
+- **Next recommended task:** S2-24, S2-25 and S2-27 (READY from 29 Dec 2026), then S2-26, after the approved merges.
+
 ## 2026-12-29 The owner's answers of 29 December, three tickets and the Phase 4 report draft (Claude Web, cloud session)
 - **Objective:** the owner's decisions of 29 Dec 2026 stand in the register, and the documents say what is decided, built and open.
 - **Implementation completed:** documents only. Decisions A78 to A81, A83 and A84 (A82 belongs to #254); ADR-019 with five of its eight questions answered; the tickets TD-75 (#462), TD-76 (#463) and TD-78 (#480); the choices of #426 as they were put to the owner; a draft of the Phase 4 completion report (#299) with the verdict **awaiting**.
