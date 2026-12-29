@@ -26,6 +26,7 @@ from ..auth.conftest import (  # noqa: F401 - `services` is the session fixture,
     AuthClient,
     SeededUser,
     fresh_peer,
+    make_auth,
     services,
 )
 from ..conftest import LogCapture

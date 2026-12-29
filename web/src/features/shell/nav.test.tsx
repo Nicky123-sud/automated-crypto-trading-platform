@@ -54,6 +54,11 @@ describe("sidebar", () => {
     expect(sidebar("viewer")).not.toContain("Users and invitations");
   });
 
+  it("lists Accounts in the admin view only", () => {
+    expect(sidebar("admin")).toContain('href="/accounts"');
+    expect(sidebar("viewer")).not.toContain('href="/accounts"');
+  });
+
   it("lists the practice balance in the admin view only", () => {
     expect(sidebar("admin")).toContain('href="/practice-balance"');
     expect(sidebar("viewer")).not.toContain("Practice balance");

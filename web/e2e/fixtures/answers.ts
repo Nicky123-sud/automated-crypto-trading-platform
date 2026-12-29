@@ -22,7 +22,7 @@ import type {
   SystemHealth,
 } from "../../src/api/client";
 import type { AlertCount, AlertHistory, AlertItem, AlertsAnswer, CapitalAnswer, PositionItem, PositionsAnswer, PostingPage, RiskAnswer, SignalPage, StrategyConfigs } from "../../src/api/reads";
-import type { ExchangeKeyStatus, OwnSessions, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
+import type { ExchangeKeyStatus, OwnSessions, PlatformAccount, PlatformUser, SecurityKey, Viewers } from "../../src/api/security";
 
 export const STATES = ["ready", "unavailable", "stale", "halted"] as const;
 export type FixtureState = (typeof STATES)[number];
@@ -423,6 +423,37 @@ const users: PlatformUser[] = [
   { ...user, id: "00000000-0000-4000-8000-0000000000c4", email: null, disabled: true, erased: true },
 ];
 
+/** Made-up accounts for the platform owner's list (S2-24): one runs, one is off, one has no name. */
+const platformAccounts = (state: FixtureState): PlatformAccount[] => [
+  {
+    id: ACCOUNT_ID,
+    name: "Example account",
+    owner_email: "owner@example.invalid",
+    status: "active",
+    halted: state === "halted",
+    halt_level: state === "halted" ? "L2" : null,
+    created_at: T,
+  },
+  {
+    id: "e1000000-0000-4000-8000-000000000001",
+    name: "Second example",
+    owner_email: "person@example.invalid",
+    status: "disabled",
+    halted: true,
+    halt_level: "L2",
+    created_at: T,
+  },
+  {
+    id: "e1000000-0000-4000-8000-000000000002",
+    name: null,
+    owner_email: null,
+    status: "active",
+    halted: null,
+    halt_level: null,
+    created_at: T,
+  },
+];
+
 /** The answer for one read, or `null` for "service unavailable". */
 export function answer(url: URL, state: FixtureState, view: View): object | null {
   const path = url.pathname.replace("/api/v1", "");
@@ -451,6 +482,7 @@ export function answer(url: URL, state: FixtureState, view: View): object | null
     [`/accounts/${ACCOUNT_ID}/exchange-key`]: exchangeKey,
     [`/accounts/${ACCOUNT_ID}/viewers`]: viewers,
     "/platform/users": users,
+    "/platform/accounts": platformAccounts(state),
     [`/accounts/${ACCOUNT_ID}/activity`]: activity,
     [`/accounts/${ACCOUNT_ID}/risk`]: risk(state),
     [`/accounts/${ACCOUNT_ID}/capital`]: capital(state),

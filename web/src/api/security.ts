@@ -17,6 +17,8 @@ export type OwnSession = Schemas["OwnSessionOut"];
 export type StartingBalance = Schemas["StartingOut"];
 export type PlatformUser = Schemas["UserOut"];
 export type Invitation = Schemas["InvitationOut"];
+export type PlatformAccount = Schemas["PlatformAccountOut"];
+export type AccountStatus = Schemas["AccountStatusOut"];
 export type UserStatus = Schemas["UserStatusOut"];
 export type ResetLink = Schemas["ResetLinkOut"];
 export type Erased = Schemas["ErasedOut"];
@@ -152,6 +154,15 @@ export function createSecurityClient(fetcher: Fetcher = browserFetch) {
       send<Invitation>("POST", "/api/v1/platform/invitations", { payload, step_up: proof }),
     setUserStatus: (userId: string, payload: Payload, proof: StepUpProof) =>
       send<UserStatus>("PATCH", "/api/v1/platform/users/{user_id}", { payload, step_up: proof }, { user_id: userId }),
+    /** S2-24: every trading account, without any amount. */
+    accounts: () => call<PlatformAccount[]>(fetcher, "/api/v1/platform/accounts", { method: "GET" }),
+    setAccountStatus: (accountId: string, payload: Payload, proof: StepUpProof) =>
+      send<AccountStatus>(
+        "PATCH",
+        "/api/v1/platform/accounts/{account_id}",
+        { payload, step_up: proof },
+        { account_id: accountId },
+      ),
     /** TD-54: a one-time link; the answer holds its token once. */
     passwordReset: (userId: string, payload: Payload, proof: StepUpProof) =>
       send<ResetLink>(

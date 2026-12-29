@@ -71,6 +71,17 @@
 
 One entry per task, newest first, in the format required by CLAUDE.md.
 
+## 2026-12-29 S2-24 (#490): a page with every trading account, and switching one off or on (Claude Code, cloud session)
+- **Objective:** the platform owner sees every account in one list and can switch one off or on in the browser.
+- **Implementation completed:** migration 0052 (`platform_accounts`, read only); `GET /api/v1/platform/accounts`; the page **Accounts** in the admin menu with **Switch off** and **Switch on**, each with the existing security-key step-up.
+- **Technical decisions:** the dialog's text comes from the code: nothing is sold; a running bot keeps its positions, stops and exits; a bot that starts again while the account is off gets no approved configuration, so only the stops still sell; the monitor watches active accounts only. The owner is warned before switching off their own account. The answer has no halt reason; that is on the Emergency stop page.
+- **Files changed:** `db/migrations/versions/0052_platform_accounts.py`, `api/src/tradeapi/admin/`, `web/src/features/accounts/`, menu, step-up list, tests, RUNBOOK, RUN_IN_BROWSER, SECURITY_CONTROLS, THREAT_MODEL (B-34), SYSTEM_ARCHITECTURE, DATABASE_ARCHITECTURE.
+- **Tests executed:** see the pull request.
+- **Security findings:** none open. `api_app` gets one new function; no policy or table grant changes.
+- **Known limitations:** no alert is sent about an account that is switched off, although its bot may still hold positions.
+- **Outstanding dependencies:** independent review and the owner's merge word (critical: access rights, a migration with a grant).
+- **Next recommended task:** S2-25 (#491).
+
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
 - **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.
 - **Implementation completed:** migration 0051 with `g2_records`, `config_g2_records`, the role `verdict_app` and the functions that write them; the command `python -m backtest.g2_record`; the login `verdict_login`.

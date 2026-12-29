@@ -3456,6 +3456,84 @@
         "title": "PasswordOut",
         "type": "object"
       },
+      "PlatformAccountOut": {
+        "description": "What the platform owner sees of an account: never money, orders, positions or keys.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "halt_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Halt Level"
+          },
+          "halted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Halted"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "owner_email",
+          "status",
+          "halted",
+          "halt_level",
+          "created_at"
+        ],
+        "title": "PlatformAccountOut",
+        "type": "object"
+      },
       "PlatformActivityOut": {
         "additionalProperties": false,
         "properties": {
@@ -8042,6 +8120,31 @@
         "summary": "Challenge",
         "tags": [
           "owner"
+        ]
+      }
+    },
+    "/api/v1/platform/accounts": {
+      "get": {
+        "operationId": "accounts_api_v1_platform_accounts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlatformAccountOut"
+                  },
+                  "title": "Response Accounts Api V1 Platform Accounts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Accounts",
+        "tags": [
+          "platform"
         ]
       }
     },

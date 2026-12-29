@@ -51,6 +51,8 @@ If you already have a login, it says so and changes nothing. If you lost the pas
 
 Somebody you invited who lost their password or authenticator needs a link from you: **Users and invitations** in the admin view. Read [RUNBOOK 8.2](RUNBOOK.md) first; it says what to check.
 
+**Accounts** in the admin view lists every trading account. You can switch one off or on there with your security key; the page says what happens to its trades before you confirm.
+
 ## Links
 
 | Open | What it is |
