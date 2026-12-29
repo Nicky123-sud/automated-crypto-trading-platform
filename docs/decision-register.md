@@ -95,6 +95,7 @@ Mirror of the Decision register tab in the planning blueprint (https://claude.ai
 | P16 | Database hosting | Provisional | Self-hosted Postgres + TimescaleDB on EC2. Conflict found: the SDLC document's later "RDS" option does not support TimescaleDB on RDS for PostgreSQL | Sprint 6 |
 | P17 | Order-submission authority | **Approved (A60, 11 Dec 2026)** | Freqtrade is the only order placer; the platform client reads, reconciles and cancels entry orders on halt; `place`/`amend` are test and probe only (ADR-014) | Resolved |
 | P18 | Sources and age limits of the permission gate's inputs | Provisional | One trusted source per input, computed by the risk service; missing or old refuses (ADR-019). Values stay with #64, #223 and its eight open questions | Before S4-28 step 2 |
+| P19 | How a live start becomes possible | Provisional | Two barriers with nothing in common: the owner's signed approval, and a network list the owner opens by hand (ADR-020). Design only; live trading stays not authorised | Before any code of S8-03 (#103) or S8-08 (#428) |
 | O1 | Profit split ratio | Open | No default; owner's explicit written approval required. Kept unset by the owner on 24 Dec 2026 until the outstanding safety requirements are complete; no automatic sweeps (A70) | After the safety requirements |
 | O2 | Final exchange | Open | Must serve Kenya, sub-accounts, IP-locked keys; cancel-only preferred | Sprint 3 |
 | O3 | Starting and small-live capital | Open | Undecided by design | Sprint 8 |
