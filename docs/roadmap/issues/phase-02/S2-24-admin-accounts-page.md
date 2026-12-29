@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-24 |
 | Phase | 2: Backend and owner dashboard |
-| State | **REFINED**, filed 29 Dec 2026 (owner's request for a complete admin side). READY once Claude Web marks it |
+| State | **READY** (marked by Claude Web on 29 Dec 2026). Filed 29 Dec 2026 on the owner's request |
 | GitHub | #490 |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S2-13a (DONE), S2-13b (#110, DONE), TD-64 (#454, DONE) |

@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-26 |
 | Phase | 2: Backend and owner dashboard |
-| State | **REFINED**, filed 29 Dec 2026 (owner's request for a complete admin side). READY once Claude Web marks it |
+| State | **READY after S2-24 and S2-25 are merged** (marked by Claude Web on 29 Dec 2026). Filed 29 Dec 2026 on the owner's request |
 | GitHub | #492 |
 | Labels | `priority:high`, `type:feature`, `area:backend`, `area:frontend` |
 | Depends on | S2-24 (accounts list), S2-25 (open invitations); S6-16 (#334) parts A and B (DONE); TD-64 (#454, DONE) |

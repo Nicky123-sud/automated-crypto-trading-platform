@@ -79,7 +79,7 @@ One entry per task, newest first, in the format required by CLAUDE.md.
 - **Security findings:** none new.
 - **Known limitations:** `gh issue create` needs GraphQL, which this cloud session does not offer, so the issues were created with the REST API, using the same titles, labels and milestones as the publishing script's dry run.
 - **Outstanding dependencies:** On 29 Dec 2026 (16:54 UTC) the owner reported that their lawyer said the AfrikaFX name and logo may be used in public. This records the owner's statement; Claude has not seen the advice. The website may be built; publishing it still waits for the owner's approval of the cost and of the publication (#494). BRAND_GUIDELINES section 5 and the decision register still show the check as open; they are governance or brand documents and change with S6-17.
-- **Next recommended task:** S2-24, once marked READY and after the approved merges.
+- **Next recommended task:** S2-24, S2-25 and S2-27 (READY from 29 Dec 2026), then S2-26, after the approved merges.
 
 ## 2026-12-29 S4-28 (#426), ADR-019 question 3, part 1: the record of a passed strategy test (Claude Code, cloud session)
 - **Objective:** a strategy test can count for trading only through a record that nobody can type, and only when the owner's approval names it.

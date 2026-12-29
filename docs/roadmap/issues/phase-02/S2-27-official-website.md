@@ -4,7 +4,7 @@
 |---|---|
 | ID | S2-27 |
 | Phase | 2: Backend and owner dashboard |
-| State | **REFINED**, filed 29 Dec 2026 (owner's request for an official website). READY once Claude Web marks it |
+| State | **READY** (marked by Claude Web on 29 Dec 2026). Filed 29 Dec 2026 on the owner's request |
 | GitHub | #493 |
 | Labels | `priority:medium`, `type:feature`, `area:frontend` |
 | Depends on | S2-15a (#281, DONE), S2-15b (#279, DONE), S2-15b-2 (#280, DONE) |
