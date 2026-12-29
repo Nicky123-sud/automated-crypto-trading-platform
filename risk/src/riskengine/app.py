@@ -99,7 +99,16 @@ from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
-from riskengine import auth, configuration, exchange_rules, market, monitor, notify, practice
+from riskengine import (
+    auth,
+    configuration,
+    exchange_rules,
+    losses,
+    market,
+    monitor,
+    notify,
+    practice,
+)
 from riskengine.capital import read_capital
 from riskengine.checks import PreTrade
 from riskengine.contracts import (
@@ -480,6 +489,7 @@ class _Inputs:
             pre = configuration.applied(pre, request, approved)
             if marks is not None and capital is not None:
                 named = configuration.named(request, approved)
+                pre = await losses.measured(conn, pre, request.account_id, named)
                 size = None if named is None else named.candle_size
                 pre = await market.measured(
                     conn,
