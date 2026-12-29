@@ -197,6 +197,7 @@ PER_ACCOUNT = {
         " VALUES (:a, (now() AT TIME ZONE 'UTC')::date, 1) ON CONFLICT DO NOTHING",
         "lowest = lowest",
     ),
+<<<<<<< HEAD
     # S4-28 (0051): the G2 records an approval names. The record itself belongs to no account.
     "config_g2_records": (
         "WITH stored AS (INSERT INTO research_artifacts (sha256, kind, size_bytes, backend,"
@@ -216,6 +217,8 @@ PER_ACCOUNT = {
         " LIMIT 1), gen_random_uuid()), 'BTC/USDT', id, repeat('0', 64), now() FROM record",
         "assertion_hash = assertion_hash",
     ),
+=======
+>>>>>>> origin/main
 }
 # S2-05 (0006): webauthn_challenges has an account_id; both WebAuthn tables are per user (keyed on
 # app.user_id), and db/tests/test_webauthn.py checks forced RLS on webauthn_credentials too.

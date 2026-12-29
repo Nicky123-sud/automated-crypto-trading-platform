@@ -193,9 +193,12 @@ ACCOUNT_LIMITS_SHA256 = "f87179cdb05fc326af9cda63f676d454f1ef85697e50140e3bbc04c
 # S4-28: 0047 (TD-75) is frozen too now that 0050 builds on it.
 UNUSED_APPROVALS = BASELINE.with_name("0047_unused_approvals.py")
 UNUSED_APPROVALS_SHA256 = "b056a98284d50176f268dafc95541f40c046ea4f8c6a9ed18d9385a7720ab816"
+<<<<<<< HEAD
 # S4-28: 0050 is frozen too now that 0051 builds on it.
 EQUITY_DAY_LOWS = BASELINE.with_name("0050_equity_day_lows.py")
 EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545b10b56ddd3"
+=======
+>>>>>>> origin/main
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -852,6 +855,7 @@ def test_lost_authenticator_migration_is_unchanged() -> None:
     assert hashlib.sha256(content).hexdigest() == LOST_AUTHENTICATOR_SHA256
 
 
+<<<<<<< HEAD
 def test_equity_day_lows_migration_is_unchanged() -> None:
     content = EQUITY_DAY_LOWS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == EQUITY_DAY_LOWS_SHA256
@@ -871,6 +875,8 @@ def test_downgrade_of_the_g2_records_restores_the_previous_shape_exactly() -> No
         command.upgrade(alembic_config(), "head")
 
 
+=======
+>>>>>>> origin/main
 def test_unused_approvals_migration_is_frozen_by_hash() -> None:
     content = UNUSED_APPROVALS.read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(content).hexdigest() == UNUSED_APPROVALS_SHA256
