@@ -197,8 +197,8 @@ UNUSED_APPROVALS_SHA256 = "b056a98284d50176f268dafc95541f40c046ea4f8c6a9ed18d938
 EQUITY_DAY_LOWS = BASELINE.with_name("0050_equity_day_lows.py")
 EQUITY_DAY_LOWS_SHA256 = "5be8ae352ed5cdd1d3acd101df72a5510310a53b0ca9ed4bcf8545b10b56ddd3"
 # S4-28: 0048 (TD-31 Part B) is frozen too now that 0051 builds on it.
-LEAKED_PASSWORD_NOTICE = BASELINE.with_name("0048_leaked_password_notice.py")
-LEAKED_PASSWORD_NOTICE_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
+LEAK_NOTICE = BASELINE.with_name("0048_leaked_password_notice.py")
+LEAK_NOTICE_SHA256 = "0c89e16c7a5c019958456bea0b7d353d378257d27decb08a671961999f9352cb"
 
 # Everything that defines the public schema's shape: columns (in order), constraints, indexes,
 # triggers, table and column grants, RLS flags, policies, function bodies and role attributes.
@@ -861,8 +861,8 @@ def test_equity_day_lows_migration_is_frozen_by_hash() -> None:
 
 
 def test_leaked_password_notice_migration_is_frozen_by_hash() -> None:
-    content = LEAKED_PASSWORD_NOTICE.read_bytes().replace(b"\r\n", b"\n")
-    assert hashlib.sha256(content).hexdigest() == LEAKED_PASSWORD_NOTICE_SHA256
+    content = LEAK_NOTICE.read_bytes().replace(b"\r\n", b"\n")
+    assert hashlib.sha256(content).hexdigest() == LEAK_NOTICE_SHA256
 
 
 def test_downgrade_of_the_g2_records_restores_the_previous_shape_exactly() -> None:
