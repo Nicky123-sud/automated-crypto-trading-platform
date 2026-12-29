@@ -134,7 +134,10 @@ def passed_over_text(report: Mapping[str, Any]) -> str:
         f" {e['used_for']})"
         for e in found
     )
-    line = f"- Passed over because Binance never traded: {named}."
+    line = (
+        f"- Passed over because Binance never traded: {named}. Its minutes before a halt can have"
+        " no volume; a market order due in one of them is `no_data`, and the run has no verdict."
+    )
     if all(e["used_for"] != "the strategy" for e in found):
         return line
     return (
